@@ -1,6 +1,6 @@
-// pnpm check: TypeScript only, types, lint, unit tests, every web/TV build with its syntax gate, then what each build contains. The
-// steps run side by side (a build's es-check as soon as it is built, build-contents once all are); each step's output
-// is printed whole when it ends, and the check fails if any step fails.
+// pnpm check: TypeScript only, types, lint, formatting, unit tests, every web/TV build with its syntax gate, then what
+// each build contains. The steps run side by side (a build's es-check as soon as it is built, build-contents once all
+// are); each step's output is printed whole when it ends, and the check fails if any step fails.
 import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,7 @@ const codes = await Promise.all([
   run('typecheck', 'pnpm', ['-r', '--workspace-concurrency=8', 'typecheck']),
   run('typecheck node', bin('tsc'), ['-p', 'tsconfig.json']),
   run('oxlint', bin('oxlint'), []),
+  run('oxfmt', bin('oxfmt'), ['--check']),
   run('vitest', bin('vitest'), ['run']),
   Promise.all(builds).then((c) =>
     c.some(Boolean) ? 1 : run('build-contents', process.execPath, ['tests/build-contents.ts']),

@@ -8,17 +8,17 @@ researching again. Platforms are picked by `platform.look` and the chrome idioms
 
 ## Decisions that differ by ecosystem
 
-| | iPhone / iPad | Android phone / tablet | Apple TV | Android TV / Google TV | Fire TV / Vega | Tizen / webOS / VIDAA | Desktop / web |
-|---|---|---|---|---|---|---|---|
-| Back | Edge swipe (iOS 26: content swipe); ‹ in the bar | System back with predictive back | Menu: the **parent** screen; top level → Home Screen | Previous page; from a row → the menu first | Previous page | Return/Back: previous page | History: browser Back, Alt+←, ⌘[, mouse back; Esc closes the top layer first |
-| Exit from Home | System | System | Menu leaves | **No exit confirmation** (Google) | Confirmation allowed | **Confirmation required** (Samsung, LG): only Yes exits | Window close |
-| Options on an item | Long press: item shrinks then lifts into a preview, background dims, **impact haptic**, context menu beside it | Long press: ripple, `LONG_PRESS` haptic, bottom sheet (anchored menu on tablets) | Press and hold → context menu | Held Select / OK → options | Menu key → options | Held OK, colour keys optional | Right-click, Ctrl-click, menu key |
-| Haptics | selection / impact / notification, by meaning only | `performHapticFeedback` constants | — | — | — | — | — |
-| Focus | Touch, no focus | Touch, no focus | System focus: grows, shadow, parallax; never moved for the user | Scale 1.1 + outline/glow, never colour alone | Draw it yourself (border/scale); High Contrast | One clear style; webOS pointer: hover moves focus, ring hidden while the pointer shows | `:focus-visible` only; hover tints, never moves focus |
-| Safe area | Insets | Edge-to-edge + insets | 60 pt top/bottom, 80 pt sides | 48 × 27 dp (5 %) | Central 90 % | ≥ 20 px inside each edge | Window width breakpoints 640 / 1008 |
-| Text min | Body 17 pt (min 11) | 48 dp targets | Body 29 pt (min 23) | M3 TV scale | Body ≥ 14 sp | ≥ 20 px at 1080p, body 24–28 | — |
-| Typing | System keyboard | System keyboard | System keyboard (Continuity) | System IME + voice | System keyboard | IME; keep ⅓ of the screen free below the field | — |
-| Profile photo | Photos picker, then the system's square crop | System photo picker, then a square crop | None: no photo library (says so; avatars) | System picker where the TV has one, centre square, no editor (as ARVIO); none → says so | None (says so) | None: no file dialog (says so) | File dialog, centre square |
+|                    | iPhone / iPad                                                                                                  | Android phone / tablet                                                           | Apple TV                                                        | Android TV / Google TV                                                                  | Fire TV / Vega                                 | Tizen / webOS / VIDAA                                                                  | Desktop / web                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Back               | Edge swipe (iOS 26: content swipe); ‹ in the bar                                                               | System back with predictive back                                                 | Menu: the **parent** screen; top level → Home Screen            | Previous page; from a row → the menu first                                              | Previous page                                  | Return/Back: previous page                                                             | History: browser Back, Alt+←, ⌘[, mouse back; Esc closes the top layer first |
+| Exit from Home     | System                                                                                                         | System                                                                           | Menu leaves                                                     | **No exit confirmation** (Google)                                                       | Confirmation allowed                           | **Confirmation required** (Samsung, LG): only Yes exits                                | Window close                                                                 |
+| Options on an item | Long press: item shrinks then lifts into a preview, background dims, **impact haptic**, context menu beside it | Long press: ripple, `LONG_PRESS` haptic, bottom sheet (anchored menu on tablets) | Press and hold → context menu                                   | Held Select / OK → options                                                              | Menu key → options                             | Held OK, colour keys optional                                                          | Right-click, Ctrl-click, menu key                                            |
+| Haptics            | selection / impact / notification, by meaning only                                                             | `performHapticFeedback` constants                                                | —                                                               | —                                                                                       | —                                              | —                                                                                      | —                                                                            |
+| Focus              | Touch, no focus                                                                                                | Touch, no focus                                                                  | System focus: grows, shadow, parallax; never moved for the user | Scale 1.1 + outline/glow, never colour alone                                            | Draw it yourself (border/scale); High Contrast | One clear style; webOS pointer: hover moves focus, ring hidden while the pointer shows | `:focus-visible` only; hover tints, never moves focus                        |
+| Safe area          | Insets                                                                                                         | Edge-to-edge + insets                                                            | 60 pt top/bottom, 80 pt sides                                   | 48 × 27 dp (5 %)                                                                        | Central 90 %                                   | ≥ 20 px inside each edge                                                               | Window width breakpoints 640 / 1008                                          |
+| Text min           | Body 17 pt (min 11)                                                                                            | 48 dp targets                                                                    | Body 29 pt (min 23)                                             | M3 TV scale                                                                             | Body ≥ 14 sp                                   | ≥ 20 px at 1080p, body 24–28                                                           | —                                                                            |
+| Typing             | System keyboard                                                                                                | System keyboard                                                                  | System keyboard (Continuity)                                    | System IME + voice                                                                      | System keyboard                                | IME; keep ⅓ of the screen free below the field                                         | —                                                                            |
+| Profile photo      | Photos picker, then the system's square crop                                                                   | System photo picker, then a square crop                                          | None: no photo library (says so; avatars)                       | System picker where the TV has one, centre square, no editor (as ARVIO); none → says so | None (says so)                                 | None: no file dialog (says so)                                                         | File dialog, centre square                                                   |
 
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
@@ -29,12 +29,14 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 ### iOS / iPadOS
 
 **Navigation and bars**
+
 - **Tab bar.** It holds sections, never actions, and stays visible; only a modal covers it. Search can be its own tab at the trailing end. On iPad the tab bar sits near the top and can turn into a sidebar. (…/tab-bars, …/searching)
 - **Liquid Glass (iOS 26).** The tab bar floats on glass and can shrink while the user scrolls. Glass is only for controls and navigation, never for cards or content. Over bright video or art, use the clear variant with a 35% dimming layer. (…/materials)
 - **Toolbars.** No background or tint of their own: use the scroll edge effect instead. Use the standard Back and Close icons, never the words. Large titles shrink as the page scrolls; titles stay under 15 characters. (…/toolbars)
 - **Back.** A swipe from the left edge, and since iOS 26 a horizontal swipe anywhere in the content. Never use horizontal swipes for anything else on a pushed screen. ([interactiveContentPopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivecontentpopgesturerecognizer))
 
 **Long press, context menus and haptics**
+
 - **Long press opens the context menu.** (…/context-menus)
   - The item lifts into a preview, the background dims, and the menu sits beside it. The preview keeps its corner shape.
   - At most about three groups and one level of submenus.
@@ -48,6 +50,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
   - **Notification** (success, warning, error): a task's result.
 
 **Sheets, alerts and controls**
+
 - **Sheets.** (…/sheets)
   - Detents: medium (about half) and large. A resizable sheet has a grabber.
   - Swiping down closes it; if it has unsaved changes, ask first.
@@ -63,17 +66,20 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
   rubber band as a negative `contentOffset.y` while dragging (`scrollViewDidScroll`).
 
 **Sizes, text and motion**
+
 - **Touch targets.** 44×44 pt, never below 28. (…/accessibility)
 - **Text.** Body is 17 pt, never below 11. The sizes:
 
   | Large Title | Title 1 | Title 2 | Title 3 | Body / Headline | Callout | Subhead | Footnote | Caption 1 / 2 |
-  |---|---|---|---|---|---|---|---|---|
-  | 34 | 28 | 22 | 20 | 17 | 16 | 15 | 13 | 12 / 11 |
+  | ----------- | ------- | ------- | ------- | --------------- | ------- | ------- | -------- | ------------- |
+  | 34          | 28      | 22      | 20      | 17              | 16      | 15      | 13       | 12 / 11       |
 
   Support Dynamic Type up to at least 200%. (…/typography)
+
 - **Motion.** Motion has a purpose, stays short and can be interrupted. Nothing animates on frequent actions. Reduce Motion cuts zoom, scale and looping. The default spring is 0.5 s with no bounce. (…/motion)
 
 **Video**
+
 - Keep the original aspect ratio.
 - Resume without asking.
 - Leaving the player lands on the title page with Resume.
@@ -83,6 +89,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 ### tvOS
 
 **Focus and layout**
+
 - **Focus.** (…/focus-and-selection)
   - The remote moves focus; selecting is a separate press.
   - Never move focus on the user's behalf, except when the focused item goes away. There is no pointer.
@@ -97,6 +104,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
   - Artwork runs edge to edge.
 
 **Remote and player**
+
 - **Siri Remote.** (…/remotes)
   - Swipe moves, press selects.
   - Back goes to the **parent** screen; from the top level it goes to the Home Screen.
@@ -111,15 +119,17 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
   - Subtitles and audio are in the controls; tabs underneath (Info, Episodes) give more.
 
 **Chrome, text and other screens**
+
 - **Tab bar.** See-through, 68 pt high, 46 pt from the top. It scrolls away on single-view screens. (…/tab-bars)
 - **Glass.** tvOS 26 puts Liquid Glass on navigation, and on buttons and images when they are focused.
 - **Text.** Body is 29 pt, never below 23. The sizes:
 
   | Title 1 | Title 2 | Title 3 | Headline | Callout | Body | Caption 1 / 2 |
-  |---|---|---|---|---|---|---|
-  | 76 | 57 | 48 | 38 | 31 | 29 | 25 / 23 |
+  | ------- | ------- | ------- | -------- | ------- | ---- | ------------- |
+  | 76      | 57      | 48      | 38       | 31      | 29   | 25 / 23       |
 
   (…/typography)
+
 - **Typing.** Use the system keyboard; a nearby iPhone or iPad can type through Continuity Keyboard, so use real text fields with the right content type. (…/virtual-keyboards)
 - **Alerts.** The remote's Back cancels them.
 - **Top Shelf.** A carousel or a row of content, with Play and More Info: what to resume and personal picks, no ads. (…/top-shelf)
@@ -131,6 +141,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 ### MonkTV must
 
 **iOS / iPadOS**
+
 1. Native stack and tabs: the edge swipe and the iOS 26 content swipe go back, and the tab bar floats.
 2. The same long-press context menu on every card: a lifting preview, a dimmed background, short, destructive items last.
    Done (Dec 2026): the held item sinks over the hold, an impact haptic, then our sheet over the dimmed page. Not done:
@@ -144,6 +155,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 6. Glass only on bars and controls over video, dimmed; never on cards.
 
 **tvOS**
+
 1. Focus grows with a shadow and parallax. No pointer. Focus never moves without the user, and there is room around every item.
 2. Margins of 60 pt top and bottom and 80 pt at the sides; the grid widths and the 40/100 pt gaps; text of 29 pt or more (never below 23).
 3. Back goes to the parent and, from the top, leaves the app. Play/Pause, the 10 s skips, Guide and Page Up/Down work as listed above.
@@ -152,9 +164,10 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 
 ## Android phones and tablets, Android TV / Google TV, Fire TV / Vega OS
 
-M3 component rules come from Material 3. Its pages did not render for the research tool, so check them there before relying on a detail. Rules marked *(observed)* describe Google's and Amazon's own apps, not an official document.
+M3 component rules come from Material 3. Its pages did not render for the research tool, so check them there before relying on a detail. Rules marked _(observed)_ describe Google's and Amazon's own apps, not an official document.
 
 ### Android phones and tablets
+
 - **Navigation.**
   - Bottom navigation bar with 3–5 destinations under 600 dp ([nav bar](https://m3.material.io/components/navigation-bar/guidelines)).
   - Navigation rail from 600 dp ([rail](https://m3.material.io/components/navigation-rail/guidelines)).
@@ -167,6 +180,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - keep touch targets out of the gesture areas.
 
   [predictive back](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)
+
 - **Edge-to-edge.** Draw behind the system bars and pad with the insets. Android 15 enforces it at target SDK 35. [edge-to-edge](https://developer.android.com/develop/ui/views/layout/edge-to-edge)
 - **Touch.** Targets are at least 48×48 dp ([large controls](https://developer.android.com/guide/topics/ui/accessibility/apps#large-controls)), and every pressable thing gets a bounded ripple (`android_ripple`).
 - **Overscroll.** Android 12+ stretches the content at an edge (EdgeEffect); no haptic. React Native's ScrollView
@@ -186,24 +200,25 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - Search: a search bar that expands into a full-screen search view ([search](https://m3.material.io/components/search/guidelines)).
 - **Motion.** Values from [Motion.md](https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md).
 
-  | Easing | cubic-bezier |
-  |---|---|
-  | standard | (0.2, 0, 0, 1) |
-  | standard decelerate | (0, 0, 0, 1) |
-  | standard accelerate | (0.3, 0, 1, 1) |
+  | Easing                        | cubic-bezier        |
+  | ----------------------------- | ------------------- |
+  | standard                      | (0.2, 0, 0, 1)      |
+  | standard decelerate           | (0, 0, 0, 1)        |
+  | standard accelerate           | (0.3, 0, 1, 1)      |
   | emphasized decelerate (enter) | (0.05, 0.7, 0.1, 1) |
-  | emphasized accelerate (exit) | (0.3, 0, 0.8, 0.15) |
+  | emphasized accelerate (exit)  | (0.3, 0, 0.8, 0.15) |
 
-  | M3 Expressive spring | damping / stiffness | used for |
-  |---|---|---|
-  | fast spatial | 0.9 / 1400 | buttons, switches |
-  | default spatial | 0.9 / 700 | sheets |
-  | slow spatial | 0.9 / 300 | full screen |
-  | effects | 1 / 3800, 1600, 800 | opacity and colour |
+  | M3 Expressive spring | damping / stiffness | used for           |
+  | -------------------- | ------------------- | ------------------ |
+  | fast spatial         | 0.9 / 1400          | buttons, switches  |
+  | default spatial      | 0.9 / 700           | sheets             |
+  | slow spatial         | 0.9 / 300           | full screen        |
+  | effects              | 1 / 3800, 1600, 800 | opacity and colour |
 
   Durations run from 50 ms to 1000 ms; larger or longer moves get longer durations.
 
 ### Android TV / Google TV
+
 - **Canvas.** 960×540 dp with 1080p assets. The safe margin is 5%: 48 dp left and right, 27 dp top and bottom. Backgrounds and partly visible rows stay full bleed. [layouts](https://developer.android.com/design/ui/tv/guides/styles/layouts)
 - **D-pad.** [navigation on TV](https://developer.android.com/design/ui/tv/guides/foundations/navigation-on-tv)
   - Everything is reached in straight lines: rows are vertical, items move horizontally.
@@ -222,15 +237,17 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - Cards and buttons scale by 1.1 (Compose `focusedScale = 1.1f`), and the grid leaves room for it.
 
   [focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system), [CardDefaults](https://developer.android.com/reference/kotlin/androidx/tv/material3/CardDefaults)
+
 - **Hero.** An immersive list: a 16:9 backdrop of the focused card, a scrim, the subject top right, and details revealed as focus moves ([immersive list](https://developer.android.com/design/ui/tv/guides/components/immersive-list)). Promoted items go in a featured carousel ([featured carousel](https://developer.android.com/design/ui/tv/guides/components/featured-carousel)).
 - **Type.** The M3 type scale. Display only for the main heading; headline for row headings, title for cards. [typography](https://developer.android.com/design/ui/tv/guides/styles/typography)
 - **Text.** The system keyboard, which has a voice key; the remote's microphone opens Assistant or voice input.
 - **Watch Next.** Continue watching goes to the system row with the title id and a deep link only. [Watch Next](https://developer.android.com/training/tv/discovery/watch-next-add-programs)
-- **Reference apps** *(observed)*.
+- **Reference apps** _(observed)_.
   - Google TV and YouTube: top tabs and a full-bleed hero; Back from a row goes to the menu.
   - Prime Video title page: backdrop, Play / Trailer / Watchlist, then episodes and "More like this".
 
 ### Fire TV / Vega OS
+
 - **Layout.**
   - 1080p (960×540 dp).
   - Focus and text stay inside the central 90%.
@@ -238,12 +255,14 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - Body text at least 14 sp (about 28 px at 1080p).
 
   [design guidelines](https://developer.amazon.com/docs/fire-tv/design-and-user-experience-guidelines.html)
+
 - **Focus.**
   - Always obvious; Select shows a short selected state.
   - Vega draws no focus style of its own, so draw it in `onFocus` / `onBlur` with a border or scale, never colour alone (High Contrast).
   - Navigation goes to the nearest item. Override it with `nextFocus*`, `TVFocusGuideView` and `hasTVPreferredFocus`.
 
   [Vega focus](https://developer.amazon.com/docs/vega/latest/focus-management.html)
+
 - **Keys.** [controller behaviour](https://developer.amazon.com/docs/fire-tv/controller-behavior-guidelines.html)
   - Home and the microphone are the system's: save state on pause, and pause or mute video while voice search runs.
   - Menu opens the options; in the player it shows or hides the controls.
@@ -253,6 +272,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 - **Reference patterns.** A left global menu with horizontal rows; wide lists wrap from the end back to the first item; on the details page the actions sit under the description, with related content beside them.
 
 ### MonkTV must
+
 1. **Phones.**
    - A bottom bar with 3–5 destinations; a rail from 600 dp.
    - Edge-to-edge with insets.
@@ -276,6 +296,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 ## Smart TVs on the web engine (Tizen, webOS, VIDAA)
 
 ### Samsung Tizen
+
 - **Navigation.** The four directions plus Select reach every feature on the basic remote. Focusable items sit in a grid with no diagonal moves. Focus stops at the first and last item and never wraps. Holding a direction speeds it up. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
 - **Focus.** Only one item is focused at a time, with one clear look across the app. Feedback is instant, and a loader shows whenever a load is noticeable. [UX checklist](https://developer.samsung.com/smarttv/design/ux-checklist.html), [design principles](https://developer.samsung.com/smarttv/design/design-principles.html)
 - **Scrolling.** Show a scroll indicator when content overflows. Never put selectable areas at the ends of scrolling lists. [UX checklist](https://developer.samsung.com/smarttv/design/ux-checklist.html)
@@ -290,6 +311,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 - **Chromium by year.** 2017 M47, 2018 M56, 2019 M63, 2020 M69, 2021 M76, 2022 M85, 2023 M94, 2024 M108, 2025 M120, 2026 M130. 2016 is WebKit. [web engine](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 
 ### LG webOS
+
 - **Two modes.** The Magic Remote pointer is the main mode. An arrow key switches to 5-way and hides the pointer; shaking the remote brings it back. Apps must work fully in 5-way. [Magic Remote](https://webostv.developer.lge.com/develop/guides/magic-remote)
 - **Pointer visibility.** `cursorStateChange` (`event.detail.visibility`, webOS 2+); keys 1536/1537 on webOS 1. When the Launcher or Settings opens over the app, the window gets `blur` and pointer events stop. [system UI visibility](https://webostv.developer.lge.com/develop/guides/system-ui-visibility)
 - **Self-checklist.**
@@ -300,6 +322,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - Loading has a visual cue.
 
   [self-checklist](https://webostv.developer.lge.com/distribute/app-self-checklist)
+
 - **Keys.** OK 13, Back 461, colour keys 403–406, Play 415, Pause 19, FF 417, Rewind 412, Stop 413. Holding Back exits to Home.
 - **Back.**
   - Back goes to the previous page.
@@ -309,6 +332,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - **No close button:** apps may not draw one.
 
   Check the current self-checklist before submitting: for webOS 23–25 it says Back on the entry page must show Home. [back button](https://webostv.developer.lge.com/develop/guides/back-button)
+
 - **Lifecycle.** `visibilitychange` with `document.hidden` means suspended. `webOSRelaunch` fires when a running app is launched again. [app lifecycle](https://webostv.developer.lge.com/develop/guides/app-lifecycle-management)
 - **Sizes.**
   - 1920×1080 by default; `"resolution": "1280x720"` in appinfo.json for 720p.
@@ -317,13 +341,16 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - Button images at least 75×75.
 
   [resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution), [overscan](https://webostv.developer.lge.com/develop/guides/overscan)
+
 - **Keyboard.** Full width and a third of the height: keep a third of the screen free below each field. It cannot be turned off. [virtual keyboard](https://webostv.developer.lge.com/develop/guides/virtual-keyboard)
 - **Theme.** Dark by default. [color](https://webostv.developer.lge.com/develop/guides/color)
 - **Chromium by version.** webOS 3 (2016–17) 38, webOS 4 (2018–19) 53, webOS 5 (2020) 68, webOS 6 (2021) 79, webOS 22 87, webOS 23 94, webOS 24 108, webOS 25 120, webOS 26 132. [web engine](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
 - **`play()` returns nothing before Chromium 50** (webOS 3 and 4; seen on a webOS 3 TV): never chain `.catch` on it.
 
 ### Hisense VIDAA
+
 No official documentation could be read; the store takes only partners' hosted HTTPS apps. The notes below come from community ports and are unverified ([stremio-vidaa-tv](https://github.com/NoobyGains/stremio-vidaa-tv), [vidaa-edge](https://github.com/weinzii/vidaa-edge)).
+
 - **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
 - **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96.
 - **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
@@ -332,6 +359,7 @@ No official documentation could be read; the store takes only partners' hosted H
 - **Keys.** Back is Backspace 8 (some remotes send Escape 27); CH± is 427/428. These codes are in `packages/platform/src/dom/keys-vidaa.ts`, taken from community ports and never checked on a TV.
 
 ### MonkTV must
+
 1. Run on the arrows, OK and Back alone everywhere; colour keys stay optional shortcuts.
 2. Give every focusable thing one focus style. Focus stops at row ends without wrapping, and holding a key speeds it up.
 3. **With a pointer** (webOS, the VIDAA browser, a Tizen mouse):
@@ -386,11 +414,12 @@ No official documentation could be read; the store takes only partners' hosted H
 
 - **Layout**: by window width, in effective pixels. ([breakpoints](https://learn.microsoft.com/en-us/windows/apps/design/layout/screen-sizes-and-breakpoints-for-responsive-design))
 
-  | Size | Width (epx) |
-  |---|---|
-  | Small | < 640 |
-  | Medium | 641–1007 |
-  | Large | ≥ 1008 |
+  | Size   | Width (epx) |
+  | ------ | ----------- |
+  | Small  | < 640       |
+  | Medium | 641–1007    |
+  | Large  | ≥ 1008      |
+
 - **Keyboard**:
   - Tab moves between groups, and the arrows move inside a list or grid.
   - Home and End go to the first and last item; Page Up and Page Down move one viewport.
@@ -444,4 +473,3 @@ No official documentation could be read; the store takes only partners' hosted H
      - whether Qt WebEngine passes the mouse back button through is untested.
 9. **Web**: Media Session metadata and handlers; PiP and full screen only from a user gesture.
 10. **Reduced motion**: slides and zooms become fades or nothing.
-
