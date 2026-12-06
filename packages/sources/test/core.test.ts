@@ -29,7 +29,7 @@ import { listSource } from '../src/core/library';
 import { forget, kvGetRows, kvSet, kvSetRows, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
-import type { Prog } from '../src/xmltv/index';
+import type { Progs } from '../src/xmltv/index';
 import { bounded, get, getJsonItems, jsonItems } from '../src/core/http';
 import type { Body } from '../src/core/http';
 import { PE, U, P, kvWrites, startIptvMock, type Mock } from './helpers';
@@ -473,7 +473,7 @@ describe('m3u parser', () => {
 
 describe('xmltv', () => {
   const run = async (name: string, owned: string[], gz = false) => {
-    const into = new Map<string, Prog[]>();
+    const into = new Map<string, Progs>();
     const bytes = read(`xmltv/${name}`);
     await parseXmltv(
       bodyOf(gz ? gzipSync(bytes) : bytes, 64),
@@ -495,17 +495,17 @@ describe('xmltv', () => {
 
   it('dedupes duplicates, same-title overlaps and fillers', async () => {
     const list = (await run('duplicates-overlaps.xml', ['dup.it'])).get('dup.it')!;
-    expect(dedupe(list, 0).map((p) => p.title)).toEqual(['Notiziario', 'Quiz della Sera']);
+    expect(dedupe(list, 0).title).toEqual(['Notiziario', 'Quiz della Sera']);
   });
 
   it('decodes entities and CDATA, matches ids loosely, keeps a truncated file', async () => {
-    expect((await run('entities-cdata.xml', ['ent.it'])).get('ent.it')!.map((p) => p.title)).toEqual([
+    expect((await run('entities-cdata.xml', ['ent.it'])).get('ent.it')!.title).toEqual([
       'Gatti & Topi <Speciale> "Live" \'s',
       'Caffè Insieme',
     ]);
     const ml = (await run('multilang-doctype-bom.xml', ['ml.it'])).get('ml.it')!;
-    expect(ml.map((p) => p.title)).toEqual(['Titolo', 'Id con spazio e maiuscole']);
-    expect((await run('truncated.xml', ['tr.it'])).get('tr.it')!.map((p) => p.title)).toContain('Completo');
+    expect(ml.title).toEqual(['Titolo', 'Id con spazio e maiuscole']);
+    expect((await run('truncated.xml', ['tr.it'])).get('tr.it')!.title).toContain('Completo');
     expect((await run('empty.xml', ['x'])).size).toBe(0);
   });
 
@@ -542,6 +542,30 @@ describe('xmltv', () => {
       ]);
       // No catch-up: nothing older than 6 hours.
       expect(g.window('2', 0, now - 6 * 3600 - 60)).toEqual([]);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+
+  it('builds one block per guide channel, shared by the channels that name it, its texts once per page', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const fmt = (t: number) => `${new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
+    let x = '<tv>';
+    for (let k = 0; k < 4; k++)
+      for (const ch of ['a.it', 'b.it'])
+        x += `<programme channel="${ch}" start="${fmt(now + k * 3600)}" stop="${fmt(now + (k + 1) * 3600)}"><title>T${k}</title><desc>Same text</desc></programme>`;
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = async () => new Response(`${x}</tv>`);
+    try {
+      const live = { ids: ['1', '2', '3'], epg: ['a.it', 'b.it', 'a.it'], shift: [0, 0, 60], days: [0, 0, 0] };
+      const got = (await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!;
+      expect(got.guide.blocks).toEqual([0, 1, 0]);
+      expect(got.guide.shifts).toEqual([0, 0, 3600]);
+      expect(got.guide.b.map((b) => b[2])).toEqual([
+        ['T0', 'T1', 'T2', 'T3'],
+        ['T0', 'T1', 'T2', 'T3'],
+      ]);
+      expect(got.texts).toEqual([[got.guide.s, ['Same text'], [1, 1, 1, 1, 1, 1, 1, 1]]]);
     } finally {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }

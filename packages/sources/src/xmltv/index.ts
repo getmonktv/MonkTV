@@ -1,21 +1,40 @@
 // Streaming XMLTV ingest: bytes → gzip sniff (native DecompressionStream, else fflate) → charset → SAX (htmlparser2) →
 // only programmes of owned channels inside their window → per-channel trim and dedupe → compact GuideData. Unowned
-// programmes are skipped while parsing, so memory stays bounded on 100 MB guides. Loaded only during a sync.
+// programmes are skipped while parsing, so memory stays bounded on 100 MB guides; a kept programme is a place in its
+// channel's arrays, and its title and description are copies (own), each text once. Loaded only during a sync.
 import { Parser } from 'htmlparser2';
 import { bounded, get } from '../core/http';
 import type { Body } from '../core/http';
 import type { GuideChannels } from '../core/library';
-import { abortError, isAbort, pacer } from '../core/util';
+import { abortError, isAbort, own, pacer } from '../core/util';
 import { TextPages } from './guide';
 import type { GuideData, TextPage } from './guide';
 
-export interface Prog {
-  start: number;
-  stop: number;
-  title: string;
-  desc: string;
-  i: number;
+/** The programmes of one XMLTV channel, in parallel arrays (no object per programme), in the order they came. */
+export class Progs {
+  start: number[] = [];
+  stop: number[] = [];
+  title: string[] = [];
+  desc: string[] = [];
+  get length(): number {
+    return this.start.length;
+  }
+  push(start: number, stop: number, title: string, desc: string): void {
+    this.start.push(start);
+    this.stop.push(stop);
+    this.title.push(title);
+    this.desc.push(desc);
+  }
+  /** The programmes at these places, in this order. */
+  pick(ix: number[]): Progs {
+    const out = new Progs();
+    for (const i of ix) out.push(this.start[i]!, this.stop[i]!, this.title[i]!, this.desc[i]!);
+    return out;
+  }
 }
+
+/** Places sorted by start, then by arrival (an explicit tie-break: Array#sort is not stable before Chromium 70). */
+const byStart = (p: Progs): number[] => p.start.map((_s, i) => i).sort((a, b) => p.start[a]! - p.start[b]! || a - b);
 
 const LIMITS = { programmes: 500_000, perChannel: 1200, title: 300, desc: 1000, depth: 32 };
 const FILLERS = new Set(['epg non disponibile', 'no information', 'nessuna informazione', 'no programme information']);
@@ -87,15 +106,14 @@ async function gunzip(src: Body): Promise<Body> {
  * Keeps at most `perChannel` programmes, the ones around `now`: a third of them from the past (for catch-up), the rest
  * from now on. A file lists a channel in any order, so the oldest are not always the first.
  */
-export function trim(list: Prog[], now: number): Prog[] {
+export function trim(list: Progs, now: number): Progs {
   const cap = LIMITS.perChannel;
   if (list.length <= cap) return list;
-  // Explicit tie-break: Array#sort is not stable before Chromium 70.
-  list.sort((a, b) => a.start - b.start || a.i - b.i);
+  const ix = byStart(list);
   let k = 0;
-  while (k < list.length && list[k]!.start <= now) k++;
-  const from = Math.max(0, Math.min(k - Math.floor(cap / 3), list.length - cap));
-  return list.slice(from, from + cap);
+  while (k < ix.length && list.start[ix[k]!]! <= now) k++;
+  const from = Math.max(0, Math.min(k - Math.floor(cap / 3), ix.length - cap));
+  return list.pick(ix.slice(from, from + cap));
 }
 
 /** Reads until `min` bytes are there; the returned Body replays them first. */
@@ -141,16 +159,25 @@ function decoderFor(b: Uint8Array): TextDecoder {
 
 /**
  * Parses one XMLTV body into `into` (programmes per owned channel id, lowercased, not yet deduped). `owned` maps each
- * channel to the start of its window, which ends at `to`. Returns true when a cap stopped it.
+ * channel to the start of its window, which ends at `to`. `texts` holds one copy of each title and description (shared
+ * by the bodies of one guide). Returns true when a cap stopped it.
  */
 export async function parseXmltv(
   raw: Body,
   owned: ReadonlyMap<string, number>,
   now: number,
   to: number,
-  into: Map<string, Prog[]>,
+  into: Map<string, Progs>,
   signal: AbortSignal,
+  texts: Map<string, string> = new Map(),
 ): Promise<boolean> {
+  const once = (v: string): string => {
+    const t = texts.get(v);
+    if (t !== undefined) return t;
+    const o = own(v);
+    texts.set(o, o);
+    return o;
+  };
   let { head, body } = await peek(raw, 2);
   // Inflated chunks are several times the network's: bounded again.
   if (head[0] === 0x1f && head[1] === 0x8b) body = bounded(await gunzip(body));
@@ -160,8 +187,7 @@ export async function parseXmltv(
     total = 0,
     depth = 0,
     capped = false,
-    stop = false,
-    seq = 0;
+    stop = false;
   /** 0 outside, 1 kept programme, 2 skipped programme. */
   let mode = 0;
   let field: '' | 'title' | 'desc' = '',
@@ -204,14 +230,14 @@ export async function parseXmltv(
         depth--;
         if (field && name === field) {
           const v = text.trim();
-          if (field === 'title') title = v.slice(0, LIMITS.title);
-          else desc = v.slice(0, LIMITS.desc);
+          if (field === 'title') title = once(v.slice(0, LIMITS.title));
+          else desc = once(v.slice(0, LIMITS.desc));
           field = '';
         } else if (name === 'programme' && mode) {
           if (mode === 1 && title && (!end || end > from) && (!end || end > start)) {
             let list = into.get(ch);
-            if (!list) into.set(ch, (list = []));
-            list.push({ start, stop: end, title, desc: desc || '', i: seq++ });
+            if (!list) into.set(own(ch), (list = new Progs()));
+            list.push(start, end, title, desc || '');
             if (list.length >= 2 * LIMITS.perChannel) into.set(ch, trim(list, now));
             if (++total >= LIMITS.programmes) stop = capped = true;
           }
@@ -239,21 +265,22 @@ export async function parseXmltv(
 
 /** Sorted, without duplicates, same-title overlaps, fillers or programmes that end before `from`. Different-title
  *  overlaps keep the first. A missing stop becomes the next start. */
-export function dedupe(list: Prog[], from: number): Prog[] {
-  // Explicit tie-break: Array#sort is not stable before Chromium 70.
-  list.sort((a, b) => a.start - b.start || a.i - b.i);
-  const out: Prog[] = [];
-  for (let k = 0; k < list.length; k++) {
-    const p = list[k]!;
-    let stop = p.stop;
-    for (let j = k + 1; !stop && j < list.length; j++) if (list[j]!.start > p.start) stop = list[j]!.start;
-    if (stop <= p.start || stop <= from || FILLERS.has(p.title.toLowerCase())) continue;
-    const last = out[out.length - 1];
-    if (last && p.start < last.stop) {
-      if (p.title === last.title && !last.desc) last.desc = p.desc;
+export function dedupe(list: Progs, from: number): Progs {
+  const ix = byStart(list),
+    out = new Progs();
+  for (let k = 0; k < ix.length; k++) {
+    const i = ix[k]!,
+      start = list.start[i]!,
+      title = list.title[i]!;
+    let stop = list.stop[i]!;
+    for (let j = k + 1; !stop && j < ix.length; j++) if (list.start[ix[j]!]! > start) stop = list.start[ix[j]!]!;
+    if (stop <= start || stop <= from || FILLERS.has(title.toLowerCase())) continue;
+    const last = out.length - 1;
+    if (last >= 0 && start < out.stop[last]!) {
+      if (title === out.title[last] && !out.desc[last]) out.desc[last] = list.desc[i]!;
       continue;
     }
-    out.push({ start: p.start, stop, title: p.title, desc: p.desc, i: p.i });
+    out.push(start, stop, title, list.desc[i]!);
   }
   return out;
 }
@@ -278,16 +305,18 @@ export async function ingestGuide(
   }
   if (!owned.size) return undefined;
   const to = now + 4 * 86400;
-  const into = new Map<string, Prog[]>();
+  const into = new Map<string, Progs>(),
+    seen = new Map<string, string>();
   for (const url of urls) {
     try {
       const res = await get(url, { signal: o.signal, scope: o.scope, timeout: 30_000 });
       if (!res.ok) continue;
-      if (await parseXmltv(res.body, owned, now, to, into, o.signal)) break;
+      if (await parseXmltv(res.body, owned, now, to, into, o.signal, seen)) break;
     } catch (e) {
       if (isAbort(e) || o.signal.aborted) throw abortError();
     }
   }
+  seen.clear();
   if (!into.size) return undefined;
   const texts = new TextPages(Date.now());
   const data: GuideData = { v: 2, ids: [], blocks: [], shifts: [], s: texts.stamp, tp: texts.starts, b: [] };
@@ -296,15 +325,17 @@ export async function ingestGuide(
     // A list of 300k channels takes long even when they share a few blocks.
     if (!(i & 1023)) await tick();
     const epg = live.epg[i]!;
-    const list = into.get(epg);
-    if (!list) continue;
     let b = blockOf.get(epg);
     if (b === undefined) {
+      const list = into.get(epg);
+      if (!list) continue;
+      // Each channel's programmes leave memory as their block is made.
+      into.delete(epg);
       const kept = dedupe(trim(list, now), owned.get(epg)!);
       b = data.b.length;
       blockOf.set(epg, b);
-      data.b.push([kept.map((p) => p.start), kept.map((p) => p.stop), kept.map((p) => p.title)]);
-      for (const p of kept) texts.add(p.desc);
+      data.b.push([kept.start, kept.stop, kept.title]);
+      for (const d of kept.desc) texts.add(d);
       await tick();
     }
     data.ids.push(live.ids[i]!);
