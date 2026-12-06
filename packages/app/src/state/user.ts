@@ -98,6 +98,7 @@ export function snap(t: Title): Title {
   if (t.imdb) out.imdb = t.imdb;
   if (t.originalName) out.originalName = t.originalName;
   if (t.year) out.year = t.year;
+  if (t.released) out.released = t.released;
   if (t.poster) out.poster = t.poster;
   if (t.backdrop) out.backdrop = t.backdrop;
   if (t.overview) out.overview = t.overview;

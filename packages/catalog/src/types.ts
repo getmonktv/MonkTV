@@ -13,6 +13,8 @@ export interface Title {
   name: string;
   originalName?: string;
   year?: number;
+  /** The film's release or the series' first air date, as the list gave it ('YYYY-MM-DD'): a calendar day. */
+  released?: string;
   poster?: string;
   backdrop?: string;
   overview?: string;

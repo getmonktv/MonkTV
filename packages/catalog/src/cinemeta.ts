@@ -29,6 +29,8 @@ interface Meta {
   name?: string;
   year?: string | number;
   releaseInfo?: string;
+  /** ISO date and time of the release (a day at 00:00 UTC). */
+  released?: string;
   description?: string;
   runtime?: string;
   genres?: string[];
@@ -72,7 +74,8 @@ export function createCinemeta(language: string): Provider {
     kinds.set(imdb, type);
     const tmdb = Number(m.moviedb_id),
       year = /\d{4}/.exec(String(m.year || m.releaseInfo || '')),
-      rating = parseFloat(String(m.imdbRating));
+      rating = parseFloat(String(m.imdbRating)),
+      day = /^\d{4}-\d{2}-\d{2}/.exec(m.released || '');
     return {
       id: `imdb:${imdb}`,
       type,
@@ -80,6 +83,7 @@ export function createCinemeta(language: string): Provider {
       tmdb: tmdb > 0 ? tmdb : undefined,
       name: m.name,
       year: year ? Number(year[0]) : undefined,
+      released: day ? day[0] : undefined,
       poster: m.poster && m.poster.replace(/\/poster\/(small|medium|large)\//, `/poster/${posterSize}/`),
       backdrop: m.background,
       overview: m.description || undefined,

@@ -309,7 +309,9 @@ export function createTmdb(key: string, language: string): Provider {
     const name = r.title || r.name;
     if (!type || r.adult || !(r.id > 0) || !name) return undefined;
     const orig = r.original_title || r.original_name;
-    const year = /^\d{4}/.exec(r.release_date || r.first_air_date || '');
+    const date = r.release_date || r.first_air_date || '';
+    const year = /^\d{4}/.exec(date),
+      day = /^\d{4}-\d{2}-\d{2}/.exec(date);
     const g = r.genres ? r.genres.map((x) => x.name) : (r.genre_ids || []).map((id) => genres[id]);
     return {
       id: `tmdb:${kindOf(type)}:${r.id}`,
@@ -318,6 +320,7 @@ export function createTmdb(key: string, language: string): Provider {
       name,
       originalName: orig && orig !== name ? orig : undefined,
       year: year ? Number(year[0]) : undefined,
+      released: day ? day[0] : undefined,
       poster: img(r.poster_path, size.poster),
       backdrop: img(r.backdrop_path, size.backdrop),
       overview: r.overview || undefined,
