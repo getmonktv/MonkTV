@@ -1,6 +1,7 @@
 // What the tests share: the app opened offline, a remote's keys, the mock's counters and screenshots.
 import { expect, type Page, type Route } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import type { MockStats } from '../../../../tests/iptv-mock/server.ts';
 import { join } from 'node:path';
 
 export const mock = (): string => process.env.MONKTV_E2E_MOCK!;
@@ -381,17 +382,6 @@ export async function clippedRing(page: Page): Promise<string | null> {
   });
 }
 
-export interface MockStats {
-  maxStreams: number;
-  streamOpens: number;
-  /** Streams the panel refused because the account was full (maxconn). */
-  stream458: number;
-  inFlight: { api: number; streams: number };
-  /** Every stream asked: `closed` when the client closed it while the panel still counts it (tslag), `t1` once the
-   *  panel stopped counting it. */
-  streams: Array<{ id: number; t0: number; t1: number | null; closed?: boolean }>;
-  apiByAction: Record<string, number>;
-}
 export async function stats(): Promise<MockStats> {
   return (await fetch(`${mock()}/__stats`)).json() as Promise<MockStats>;
 }

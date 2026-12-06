@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/// <reference types="node" />
 // Local IPTV mock: node:http/https only, data from fixtures/iptv/gen.ts (synthetic).
 // Toggles live in a path prefix: /x/<k=v;k=v>/<route>  (URL-encoded or not).
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
@@ -17,18 +18,172 @@
 // /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /mdblist/lists/*/json, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
 // /youtube/iframe_api (a stand-in for YouTube's IFrame API: window.__ytMode = ok | error150-first | error153 |
 // never-ready) and /youtube/log?e=… (its beacons, logged as {cls: 'youtube', action}).
-// startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.mjs --scale user
+// startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.ts --scale user
 import { createServer } from 'node:http';
+import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
+import type { Server as HttpsServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, createReadStream } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
+import type { TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { generate, STALKER_MAC } from '../../fixtures/iptv/gen.ts';
-import { STREAMS as FOUND_STREAMS } from '../test-streams.mjs';
+import { generate, SCALES, STALKER_MAC } from '../../fixtures/iptv/gen.ts';
+import type { ScaleName } from '../../fixtures/iptv/lib/catalog.ts';
+import { STREAMS as FOUND_STREAMS } from '../test-streams.ts';
+
+// ---------- types ----------
+/** The mock's switches, from the /x/<k=v;…>/ path prefix. */
+type Toggles = Partial<Record<string, string>>;
+/** A body made of text pieces, generated as it is read. */
+type Chunks = Iterable<string>;
+type Req = IncomingMessage;
+type Res = ServerResponse;
+type ServerKind = 'http' | 'http2' | 'https';
+
+/** What the panel's player_api answers depend on (fixtures/iptv/lib/xtream.mjs). */
+interface PlayerApiContext {
+  user: string;
+  pass: string;
+  status: string;
+  outputs: string | undefined;
+  maxConnections: number;
+  activeCons: number;
+  now: number;
+  host: string;
+  port: string;
+  httpsPort: string;
+  protocol: string;
+  empty: string | undefined;
+  ignorecat: boolean;
+  adult: boolean;
+}
+/** A Stalker portal's JSON answer when it is an object under `js` (which the toggles may rewrite). */
+interface StalkerJson {
+  js: Record<string, unknown>;
+}
+/** The generated provider the mock serves (fixtures/iptv), and its catalog. */
+export type Fixture = ReturnType<typeof generate>;
+export type FixtureCatalog = Fixture['catalog'];
+/** A scale named in a toggle or on the command line (small, user, huge). */
+const isScale = (name: string): name is ScaleName => name in SCALES;
+export function scaleOf(name: string): ScaleName {
+  if (isScale(name)) return name;
+  throw new Error(`scale: ${Object.keys(SCALES).join(', ')}`);
+}
+
+/** A request in the log: its class (player_api, stream, tmdb…) and what it asked. */
+export interface RequestEntry {
+  /** ms since the counters started. */
+  t: number;
+  cls: string;
+  action?: string;
+  status?: number;
+  id?: string;
+  range?: string | null;
+}
+/** One counted stream (connection audits): opened at t0, closed at t1 (null while the panel counts it), its last
+ *  request, the requests it made; `closed` when the client closed it while the panel still counts it (tslag). */
+export interface StreamEntry {
+  id: number;
+  kind: string;
+  port?: number;
+  method?: string;
+  range?: string | null;
+  hls?: boolean;
+  t0: number;
+  t1: number | null;
+  last: number;
+  reqs: number;
+  closed?: boolean;
+}
+interface Stats {
+  maxApiConcurrent: number;
+  maxStreams: number;
+  maxStreamsPlusApi: number;
+  streamOpens: number;
+  /** Streams the panel refused because the account was full (maxconn). */
+  stream458: number;
+  preflights: number;
+  nonSimple: number;
+  apiByAction: Record<string, number>;
+  byClass: Record<string, number>;
+  requests: RequestEntry[];
+  streams: StreamEntry[];
+  apiInFlight: number;
+  streamsInFlight: number;
+  startedAt: number;
+}
+/** GET /__stats and stats(): the counters since the last reset. */
+export interface MockStats extends Omit<Stats, 'apiInFlight' | 'streamsInFlight' | 'startedAt'> {
+  inFlight: { api: number; streams: number };
+  max: { api: number; streams: number; streamsPlusApi: number };
+}
+export interface MockOptions {
+  scale?: ScaleName;
+  /** 0: a free port. */
+  port?: number;
+  port2?: number;
+  /** false: no https server. */
+  httpsPort?: number | false;
+  user?: string;
+  pass?: string;
+  seed?: number;
+  host?: string;
+  /** The guide's clock (unix seconds), else the current hour. */
+  anchor?: number;
+}
+export interface IptvMock {
+  url: string;
+  /** The second port, on 127.0.0.1 (another host for the app: cross-host redirects, the edge). */
+  url2: string;
+  httpsUrl: string | null;
+  /** https: false when started without it. */
+  ports: { http: number; http2: number; https: number | false };
+  creds: { user: string; pass: string };
+  stats(): MockStats;
+  reset(): void;
+  fixture(scale?: ScaleName): Fixture;
+  close(): Promise<void>;
+}
+/** Ends a counted request or stream (once); a stream's also records requests (touch) and a client-side close. */
+interface End {
+  (): void;
+  touch?: () => void;
+  closed?: () => void;
+}
+interface HlsSession {
+  key: string;
+  sid: string;
+  end: End;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  idleMs: number;
+}
+/** What send() writes: a status, a type and one of json, text, buf or chunks. */
+interface Body {
+  status?: number;
+  type?: string;
+  json?: unknown;
+  text?: string | undefined;
+  buf?: Buffer;
+  chunks?: Chunks | undefined;
+  cacheKey?: string | null;
+  truncate?: boolean;
+  headers?: OutgoingHttpHeaders;
+  raw?: boolean;
+  head?: boolean;
+}
+/** A Stalker request the toggles answer themselves (`done`), or the fixture's answer with this identity and profile. */
+interface StalkerExtra {
+  done?: (req: Req, res: Res, t: Toggles) => unknown;
+  authorization?: string | undefined;
+  profile?: string | undefined;
+  after?: (r: StalkerJson) => void;
+}
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WS = resolve(HERE, '../..');
@@ -42,8 +197,8 @@ const PNG_1X1 = Buffer.from(
 const API_CLASSES = new Set(['player_api', 'get.php', 'xmltv.php', 'stalker']);
 const REQUEST_LOG_CAP = 20000;
 
-function parseToggles(seg) {
-  const t = {};
+function parseToggles(seg: string): Toggles {
+  const t: Toggles = {};
   if (!seg || seg === '-') return t;
   for (const kv of decodeURIComponent(seg).split(/[;&]/)) {
     if (!kv) continue;
@@ -53,11 +208,11 @@ function parseToggles(seg) {
   }
   return t;
 }
-const toggleSeg = (t) =>
+const toggleSeg = (t: Toggles): string =>
   Object.entries(t)
     .map(([k, v]) => (v === '1' && k === 'get884' ? k : `${k}=${v}`))
     .join(';');
-const dec = (s) => {
+const dec = (s: string): string | null => {
   try {
     return decodeURIComponent(s);
   } catch {
@@ -65,7 +220,7 @@ const dec = (s) => {
   }
 };
 
-function newStats() {
+function newStats(): Stats {
   return {
     maxApiConcurrent: 0,
     maxStreams: 0,
@@ -85,28 +240,28 @@ function newStats() {
 }
 
 /** Reads a 33-bit PTS or DTS written at `o` (5 bytes). */
-const readPts = (b, o) =>
-  ((b[o] >> 1) & 7) * 2 ** 30 + (((b[o + 1] << 7) | (b[o + 2] >> 1)) << 15) + ((b[o + 3] << 7) | (b[o + 4] >> 1));
+const readPts = (b: Buffer, o: number): number =>
+  ((b[o]! >> 1) & 7) * 2 ** 30 + (((b[o + 1]! << 7) | (b[o + 2]! >> 1)) << 15) + ((b[o + 3]! << 7) | (b[o + 4]! >> 1));
 
 /** Where a TS packet at `i` starts a PES with a PTS: the PES header's offset, else -1. */
-function pesAt(b, i) {
-  if (b[i] !== 0x47 || !(b[i + 1] & 0x40)) return -1;
-  const afc = (b[i + 3] >> 4) & 3;
-  const p = afc & 2 ? i + 5 + b[i + 4] : i + 4;
+function pesAt(b: Buffer, i: number): number {
+  if (b[i] !== 0x47 || !(b[i + 1]! & 0x40)) return -1;
+  const afc = (b[i + 3]! >> 4) & 3;
+  const p = afc & 2 ? i + 5 + b[i + 4]! : i + 4;
   if (!(afc & 1) || p + 14 > i + 188 || b[p] !== 0 || b[p + 1] !== 0 || b[p + 2] !== 1) return -1;
-  return (b[p + 7] >> 6) & 2 ? p : -1;
+  return (b[p + 7]! >> 6) & 2 ? p : -1;
 }
 
 /** The fixture's clock (PTS, DTS, PCR) moved by `ticks` (90 kHz), so a looped file reads as one endless stream: a player
  *  buffers past the file's end, as on a real channel. Returns a copy. */
-export function shiftTs(buf, ticks) {
+export function shiftTs(buf: Buffer, ticks: number): Buffer {
   const out = Buffer.from(buf);
-  const shift = (o) => {
+  const shift = (o: number): void => {
     const v = (readPts(out, o) + ticks) % 2 ** 33;
     const hi = Math.floor(v / 2 ** 30),
       mid = Math.floor(v / 2 ** 15) & 0x7fff,
       lo = v & 0x7fff;
-    out[o] = (out[o] & 0xf0) | (hi << 1) | 1;
+    out[o] = (out[o]! & 0xf0) | (hi << 1) | 1;
     out[o + 1] = mid >> 7;
     out[o + 2] = ((mid & 0x7f) << 1) | 1;
     out[o + 3] = lo >> 7;
@@ -115,35 +270,40 @@ export function shiftTs(buf, ticks) {
   for (let i = 0; i + 188 <= out.length; i += 188) {
     if (out[i] !== 0x47) continue;
     // PCR: a 33-bit base over 6 bytes (then 6 reserved bits and a 9-bit extension, kept).
-    if ((out[i + 3] >> 4) & 2 && out[i + 4] > 0 && out[i + 5] & 0x10) {
+    if ((out[i + 3]! >> 4) & 2 && out[i + 4]! > 0 && out[i + 5]! & 0x10) {
       const o = i + 6;
       const base =
-        (out[o] * 2 ** 25 + (out[o + 1] << 17) + (out[o + 2] << 9) + (out[o + 3] << 1) + (out[o + 4] >> 7) + ticks) %
+        (out[o]! * 2 ** 25 +
+          (out[o + 1]! << 17) +
+          (out[o + 2]! << 9) +
+          (out[o + 3]! << 1) +
+          (out[o + 4]! >> 7) +
+          ticks) %
         2 ** 33;
       out[o] = Math.floor(base / 2 ** 25) & 0xff;
       out[o + 1] = Math.floor(base / 2 ** 17) & 0xff;
       out[o + 2] = Math.floor(base / 2 ** 9) & 0xff;
       out[o + 3] = Math.floor(base / 2) & 0xff;
-      out[o + 4] = ((base & 1) << 7) | (out[o + 4] & 0x7f);
+      out[o + 4] = ((base & 1) << 7) | (out[o + 4]! & 0x7f);
     }
     const p = pesAt(out, i);
     if (p < 0) continue;
     shift(p + 9);
-    if (out[p + 7] >> 6 === 3 && p + 19 <= i + 188) shift(p + 14);
+    if (out[p + 7]! >> 6 === 3 && p + 19 <= i + 188) shift(p + 14);
   }
   return out;
 }
 
 /** How long the fixture plays, in 90 kHz ticks: per stream from its first PTS to its last plus a frame (the median
  *  gap); the shortest (an audio PES holds several frames, so its last gap overshoots). */
-export function tsLength(buf) {
-  const by = new Map();
+export function tsLength(buf: Buffer): number {
+  const by = new Map<number, number[]>();
   for (let i = 0; i + 188 <= buf.length; i += 188) {
     const p = pesAt(buf, i);
     if (p < 0) continue;
-    const pid = ((buf[i + 1] & 0x1f) << 8) | buf[i + 2];
+    const pid = ((buf[i + 1]! & 0x1f) << 8) | buf[i + 2]!;
     if (!by.has(pid)) by.set(pid, []);
-    by.get(pid).push(readPts(buf, p + 9));
+    by.get(pid)!.push(readPts(buf, p + 9));
   }
   let len = 0;
   for (const all of by.values()) {
@@ -152,17 +312,17 @@ export function tsLength(buf) {
     if (n < 2) continue;
     const gaps = all
       .slice(1)
-      .map((v, i) => v - all[i])
+      .map((v, i) => v - all[i]!)
       .sort((a, b) => a - b);
-    const one = all[n - 1] - all[0] + gaps[gaps.length >> 1];
+    const one = all[n - 1]! - all[0]! + gaps[gaps.length >> 1]!;
     len = len ? Math.min(len, one) : one;
   }
   return len;
 }
 
-export async function startMock(o = {}) {
+export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
   const cfg = {
-    scale: 'small',
+    scale: 'small' as ScaleName,
     port: 4100,
     port2: 4101,
     httpsPort: 4543,
@@ -173,17 +333,21 @@ export async function startMock(o = {}) {
     ...o,
   };
   let stats = newStats();
-  const fixtures = new Map();
-  const bodyCache = new Map();
-  const liveConns = new Set();
-  const openStreams = new Set(); // every counted non-HLS stream response (for /__drop)
+  const fixtures = new Map<string, Fixture>();
+  const bodyCache = new Map<string, Buffer>();
+  const liveConns = new Set<Res>();
+  const openStreams = new Set<Res>(); // every counted non-HLS stream response (for /__drop)
   let downUntil = 0; // /__drop?down=<ms>: stream sockets are destroyed on arrival until then (network outage)
-  const edgeTokens = new Map(); // edge=1: token -> requests made with it
+  const edgeTokens = new Map<string, number>(); // edge=1: token -> requests made with it
   let edgeSeq = 0;
-  let ports = { http: cfg.port, http2: cfg.port2, https: cfg.httpsPort };
-  const anchorNow = () => o.anchor ?? Math.floor(Date.now() / 3600000) * 3600;
+  let ports: { http: number; http2: number; https: number | false } = {
+    http: cfg.port,
+    http2: cfg.port2,
+    https: cfg.httpsPort,
+  };
+  const anchorNow = (): number => o.anchor ?? Math.floor(Date.now() / 3600000) * 3600;
 
-  const fixtureFor = (scale, base) => {
+  const fixtureFor = (scale: ScaleName, base: string): Fixture => {
     const key = `${scale}|${base}`;
     let fx = fixtures.get(key);
     if (!fx) {
@@ -194,22 +358,25 @@ export async function startMock(o = {}) {
   };
 
   // ---------- accounting ----------
-  const log = (e) => {
+  const log = (e: Omit<RequestEntry, 't'>): void => {
     if (stats.requests.length < REQUEST_LOG_CAP) stats.requests.push({ t: Date.now() - stats.startedAt, ...e });
   };
   /** Counts one API request or stream as in flight; the returned function ends it (once, on the stats object it began on). */
   // Stream timeline (connection audits): one entry per counted stream {id, kind, port, t0 open, t1 close|null, last
   // request, reqs}; an HLS session's t1 is the panel-side end (last request + hlsidle).
-  const slot = (cls, info) => {
+  const slot = (
+    cls: string,
+    info?: { kind: string; port?: number; method?: string; range?: string | null; hls?: boolean },
+  ): End => {
     const isApi = API_CLASSES.has(cls),
       isStream = cls === 'stream';
     if (isApi) stats.apiInFlight++;
-    let tl;
+    let tl: StreamEntry | undefined;
     if (isStream) {
       stats.streamsInFlight++;
       stats.streamOpens++;
       const t0 = Date.now() - stats.startedAt;
-      tl = { id: stats.streams.length + 1, ...info, t0, t1: null, last: t0, reqs: info?.hls ? 0 : 1 };
+      tl = { id: stats.streams.length + 1, kind: '', ...info, t0, t1: null, last: t0, reqs: info?.hls ? 0 : 1 };
       if (stats.streams.length < REQUEST_LOG_CAP) stats.streams.push(tl);
     }
     stats.maxApiConcurrent = Math.max(stats.maxApiConcurrent, stats.apiInFlight);
@@ -217,35 +384,36 @@ export async function startMock(o = {}) {
     stats.maxStreamsPlusApi = Math.max(stats.maxStreamsPlusApi, stats.apiInFlight + stats.streamsInFlight);
     const gen = stats;
     let done = false;
-    const end = () => {
+    const end: End = () => {
       if (done) return;
       done = true;
       if (gen !== stats) return;
       if (isApi) stats.apiInFlight--;
-      if (isStream) {
+      if (tl) {
         stats.streamsInFlight--;
         tl.t1 = Date.now() - stats.startedAt;
       }
     };
-    if (tl)
+    if (tl) {
+      const s = tl;
       end.touch = () => {
         if (gen === stats) {
-          tl.last = Date.now() - stats.startedAt;
-          tl.reqs++;
+          s.last = Date.now() - stats.startedAt;
+          s.reqs++;
         }
       };
-    // Client side closed while the panel still counts the stream (tslag): `last` = the close, `closed` = true.
-    if (tl)
+      // Client side closed while the panel still counts the stream (tslag): `last` = the close, `closed` = true.
       end.closed = () => {
         if (gen === stats) {
-          tl.last = Date.now() - stats.startedAt;
-          tl.closed = true;
+          s.last = Date.now() - stats.startedAt;
+          s.closed = true;
         }
       };
+    }
     return end;
   };
   /** `lag` (tslag): the panel keeps counting the stream (active_cons, maxconn) for that long after its socket closed. */
-  const begin = (cls, res, info, lag = 0) => {
+  const begin = (cls: string, res: Res, info?: Parameters<typeof slot>[1], lag = 0): void => {
     const end = slot(cls, info);
     if (cls === 'stream') {
       openStreams.add(res);
@@ -268,48 +436,48 @@ export async function startMock(o = {}) {
   // (route, credentials, stream id, client address); playlist and segment requests keep it alive; it ends after
   // `hlsidle` ms without a request (default 3 target durations = 6 s). Segment URLs carry the session id like token edges.
   const HLS_IDLE_MS = 6000;
-  const hlsSessions = new Map(); // key -> { key, sid, end, timer, idleMs }
-  const hlsBySid = new Map();
+  const hlsSessions = new Map<string, HlsSession>();
+  const hlsBySid = new Map<string, HlsSession>();
   let hlsSeq = 0;
-  function hlsEnd(s) {
+  function hlsEnd(s: HlsSession): void {
     clearTimeout(s.timer);
     hlsSessions.delete(s.key);
     hlsBySid.delete(s.sid);
     s.end();
   }
-  function hlsTouch(s) {
+  function hlsTouch(s: HlsSession): void {
     s.end.touch?.();
     clearTimeout(s.timer);
     s.timer = setTimeout(() => hlsEnd(s), s.idleMs);
     s.timer.unref?.();
   }
-  function hlsEndAll() {
+  function hlsEndAll(): void {
     for (const s of [...hlsSessions.values()]) hlsEnd(s);
   }
 
   // ---------- body sending: cache, encoding, truncate, drip ----------
-  function negotiate(req, t) {
+  function negotiate(req: Req, t: Toggles): string | null {
     if (t.enc) return t.enc === 'none' ? null : t.enc;
     const ae = String(req.headers['accept-encoding'] ?? '');
     return /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
   }
-  const compressSync = (buf, enc) =>
+  const compressSync = (buf: Buffer, enc: string): Buffer =>
     enc === 'br'
       ? zlib.brotliCompressSync(buf, {
           params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length },
         })
       : zlib.gzipSync(buf, { level: 5 });
-  const compressStream = (enc) =>
+  const compressStream = (enc: string): Transform =>
     enc === 'br'
       ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } })
       : zlib.createGzip({ level: 1 });
 
-  function dripper(kbps) {
+  function dripper(kbps: number): Transform {
     const perTick = Math.max(64, Math.floor((kbps * 1000) / 8 / 20)); // 50 ms ticks
     return new Transform({
-      transform(chunk, _e, cb) {
+      transform(chunk: Buffer, _e, cb: TransformCallback) {
         let off = 0;
-        const step = () => {
+        const step = (): void => {
           if (off >= chunk.length) return cb();
           this.push(chunk.subarray(off, off + perTick));
           off += perTick;
@@ -319,10 +487,10 @@ export async function startMock(o = {}) {
       },
     });
   }
-  function truncator(max) {
+  function truncator(max: number): Transform {
     let n = 0;
     return new Transform({
-      transform(chunk, _e, cb) {
+      transform(chunk: Buffer, _e, cb: TransformCallback) {
         if (n >= max) return cb();
         const take = chunk.subarray(0, max - n);
         n += take.length;
@@ -331,10 +499,9 @@ export async function startMock(o = {}) {
     });
   }
 
-  /** b: {status, type, json?|text?|buf?|chunks?, cacheKey?, truncate?} */
-  async function send(req, res, t, b) {
+  async function send(req: Req, res: Res, t: Toggles, b: Body): Promise<unknown> {
     const enc = b.raw ? null : negotiate(req, t);
-    const headers = {
+    const headers: OutgoingHttpHeaders = {
       'Content-Type': b.type ?? 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       ...b.headers,
@@ -344,17 +511,18 @@ export async function startMock(o = {}) {
       res.writeHead(b.status ?? 200, headers);
       return res.end();
     }
-    let buf =
+    let buf: Buffer | null | undefined =
       b.buf ??
       (b.json !== undefined ? Buffer.from(JSON.stringify(b.json)) : b.text !== undefined ? Buffer.from(b.text) : null);
     const cacheable = !buf && b.cacheKey;
     if (cacheable) {
-      buf = bodyCache.get(b.cacheKey);
+      const key = b.cacheKey!;
+      buf = bodyCache.get(key);
       if (!buf) {
-        const parts = [];
-        for (const c of b.chunks) parts.push(c);
+        const parts: string[] = [];
+        for (const c of b.chunks!) parts.push(c);
         buf = Buffer.from(parts.join(''));
-        bodyCache.set(b.cacheKey, buf);
+        bodyCache.set(key, buf);
       }
     }
     if (buf) {
@@ -375,34 +543,36 @@ export async function startMock(o = {}) {
     }
     // Streamed (huge scale): never buffered.
     res.writeHead(b.status ?? 200, headers);
-    const stages = [
+    const chunks = b.chunks!;
+    const stages: (Readable | Transform)[] = [
       Readable.from(
         (function* () {
-          for (const c of b.chunks) yield Buffer.from(c);
+          for (const c of chunks) yield Buffer.from(c);
         })(),
       ),
     ];
     if (b.truncate) stages.push(truncator(4 * 1048576));
     if (enc) stages.push(compressStream(enc));
     if (t.drip) stages.push(dripper(Number(t.drip)));
-    return pipeline(...stages, res).catch(() => {});
+    return pipeline([...stages, res]).catch(() => {});
   }
 
   // ---------- media ----------
   const MEDIA = { ts: 'ts_h264_aac.ts', mp4: 'mp4_h264_aac.mp4', mkv: 'webm_vp9_opus.webm' };
-  const MIME = {
+  const MIME: Partial<Record<string, string>> & { ts: string; mp4: string; m3u8: string } = {
     ts: 'video/mp2t',
     mp4: 'video/mp4',
     mkv: 'video/x-matroska',
     avi: 'video/x-msvideo',
     m3u8: 'application/vnd.apple.mpegurl',
   };
-  let tsBuf;
-  let tsTicks;
-  const mediaPath = (f) => join(STREAMS, f);
+  let tsBuf: Buffer | undefined;
+  let tsTicks: number | undefined;
+  const mediaPath = (f: string): string => join(STREAMS, f);
 
-  function serveFile(req, res, file, type, t = {}) {
-    const body = (src) => (t.drip ? pipeline(src, dripper(Number(t.drip)), res) : pipeline(src, res)).catch(() => {});
+  function serveFile(req: Req, res: Res, file: string, type: string, t: Toggles = {}): unknown {
+    const body = (src: Readable): Promise<void> =>
+      (t.drip ? pipeline(src, dripper(Number(t.drip)), res) : pipeline(src, res)).catch(() => {});
     const p = mediaPath(file);
     if (!existsSync(p)) {
       res.writeHead(503, { 'Content-Type': 'text/plain' });
@@ -429,7 +599,7 @@ export async function startMock(o = {}) {
   }
 
   /** Endless live MPEG-TS: the fixture file looped, chunked, burst 512 KiB then paced (drip kbps or 4 Mbps). */
-  function liveTs(req, res, t) {
+  function liveTs(req: Req, res: Res, t: Toggles): unknown {
     const p = mediaPath(MEDIA.ts);
     if (!existsSync(p)) {
       res.writeHead(503);
@@ -440,22 +610,23 @@ export async function startMock(o = {}) {
     if (req.method === 'HEAD') return res.end();
     const perTick = Math.floor((Number(t.drip ?? 4000) * 1000) / 8 / 20);
     const stallAt = t.tsstall ? Date.now() + Number(t.tsstall) : Infinity;
-    tsTicks ??= tsLength(tsBuf);
+    const file = tsBuf;
+    const ticks = (tsTicks ??= tsLength(file));
     // Each pass of the file runs on the clock of the one before (shiftTs): one endless stream.
     let off = 0,
       pass = 0,
-      chunk = tsBuf,
+      chunk = file,
       burst = 512 * 1024,
       closed = false,
-      timer;
+      timer: ReturnType<typeof setTimeout> | undefined;
     liveConns.add(res);
-    const stop = () => {
+    const stop = (): void => {
       closed = true;
       clearTimeout(timer);
       liveConns.delete(res);
     };
     res.on('close', stop);
-    const tick = () => {
+    const tick = (): void => {
       if (closed || Date.now() > stallAt) return; // stalled: nothing more is sent, the socket stays open
       let n = burst || perTick;
       burst = 0;
@@ -464,7 +635,7 @@ export async function startMock(o = {}) {
         const take = Math.min(n, chunk.length - off);
         ok = res.write(chunk.subarray(off, off + take));
         off = (off + take) % chunk.length;
-        if (off === 0) chunk = shiftTs(tsBuf, ++pass * tsTicks);
+        if (off === 0) chunk = shiftTs(file, ++pass * ticks);
         n -= take;
       }
       if (!ok)
@@ -477,7 +648,7 @@ export async function startMock(o = {}) {
   }
 
   const LIVE_START = Date.now();
-  function liveHls(res, prefix, sid) {
+  function liveHls(res: Res, prefix: string, sid: string | null): unknown {
     const dir = mediaPath('hls_live_src');
     if (!existsSync(dir)) {
       res.writeHead(503);
@@ -498,19 +669,19 @@ export async function startMock(o = {}) {
   }
 
   // ---------- request handler ----------
-  function handler(kind) {
+  function handler(kind: ServerKind): (req: Req, res: Res) => void {
     return (req, res) => {
-      handle(kind, req, res).catch((e) => {
+      handle(kind, req, res).catch((e: unknown) => {
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'text/plain' });
-          res.end(String(e?.message ?? e));
+          res.end(String((e as { message?: unknown } | null | undefined)?.message ?? e));
         } else res.destroy();
       });
     };
   }
 
-  async function handle(kind, req, res) {
-    const url = new URL(req.url, 'http://x');
+  async function handle(kind: ServerKind, req: Req, res: Res): Promise<unknown> {
+    const url = new URL(req.url!, 'http://x');
     if (url.pathname === '/__stats') {
       res.writeHead(200, {
         'Content-Type': 'application/json',
@@ -546,12 +717,12 @@ export async function startMock(o = {}) {
     }
 
     let path = url.pathname,
-      t = {},
+      t: Toggles = {},
       prefix = '';
     const mx = /^\/x\/([^/]+)(\/.*)$/.exec(path);
     if (mx) {
-      t = parseToggles(mx[1]);
-      path = mx[2];
+      t = parseToggles(mx[1]!);
+      path = mx[2]!;
       prefix = `/x/${mx[1]}`;
     }
     const proto = kind === 'https' ? 'https' : 'http';
@@ -608,20 +779,20 @@ export async function startMock(o = {}) {
     if (t.ttfb) await new Promise((r) => setTimeout(r, Number(t.ttfb)));
     if (res.destroyed) return;
 
-    const scale = t.scale ?? cfg.scale;
+    const scale = t.scale === undefined ? cfg.scale : scaleOf(t.scale);
     const fx = fixtureFor(scale, base);
     const cat = fx.catalog;
     const huge = scale === 'huge';
-    const credsOk = (u, p) => t.auth !== '0' && u === cfg.user && p === cfg.pass;
+    const credsOk = (u: string | null, p: string | null): boolean => t.auth !== '0' && u === cfg.user && p === cfg.pass;
     const q = url.searchParams;
     const status = t.status ?? 'Active';
     const active = status === 'Active';
-    const rateLimited = (cls) => {
+    const rateLimited = (cls: string): boolean => {
       if (t.rate !== '429') return false;
       const n = (stats.byClass[`${cls}:seen`] = (stats.byClass[`${cls}:seen`] ?? 0) + 1);
       return n > Number(t.after ?? 0);
     };
-    const reply429 = () =>
+    const reply429 = (): Promise<unknown> =>
       send(req, res, t, {
         status: 429,
         type: 'text/plain',
@@ -629,7 +800,7 @@ export async function startMock(o = {}) {
         headers: { 'Retry-After': String(t.retry ?? 30) },
         raw: true,
       });
-    const ck = (s) => `${scale}|${base}|${t.adult ?? ''}|${t.ignorecat ?? ''}|${t.empty ?? ''}|${s}`;
+    const ck = (s: string): string => `${scale}|${base}|${t.adult ?? ''}|${t.ignorecat ?? ''}|${t.empty ?? ''}|${s}`;
 
     // ---------- Xtream API ----------
     if (apiPath === '/player_api.php') {
@@ -640,7 +811,7 @@ export async function startMock(o = {}) {
       if (rateLimited(cls)) return reply429();
       const ok = credsOk(q.get('username'), q.get('password'));
       if (!ok) return send(req, res, t, { json: { user_info: { auth: 0 } } });
-      const ctx = {
+      const ctx: PlayerApiContext = {
         user: cfg.user,
         pass: cfg.pass,
         status,
@@ -711,12 +882,17 @@ export async function startMock(o = {}) {
       const r = fx.stalker(
         q,
         { cookie: req.headers.cookie, authorization: x.authorization },
-        { profileStatus: x.profile },
+        { profileStatus: x.profile === undefined ? undefined : Number(x.profile) },
       );
-      if (x.after) x.after(r);
+      let json: unknown = r.json;
+      if (x.after && r.json && !Array.isArray(r.json.js)) {
+        const j: StalkerJson = { js: r.json.js };
+        x.after(j);
+        json = j;
+      }
       return r.text !== undefined
         ? send(req, res, t, { type: 'text/html; charset=utf-8', text: r.text })
-        : send(req, res, t, { json: r.json, type: 'text/javascript; charset=utf-8' });
+        : send(req, res, t, { json, type: 'text/javascript; charset=utf-8' });
     }
     // hint=1: the address itself redirects to the install path (the only request that carries no identity).
     if (path === '/' && t.hint) {
@@ -799,14 +975,14 @@ export async function startMock(o = {}) {
     return stream(req, res, t, path, q, fx, cat, prefix);
   }
 
-  function count(action) {
+  function count(action: string): void {
     stats.apiByAction[action] = (stats.apiByAction[action] ?? 0) + 1;
   }
-  function bump(cls) {
+  function bump(cls: string): void {
     stats.byClass[cls] = (stats.byClass[cls] ?? 0) + 1;
   }
 
-  function subs(req, res, t, rest, q) {
+  function subs(req: Req, res: Res, t: Toggles, rest: string, q: URLSearchParams): unknown {
     if (rest === 'search') {
       const imdb = q.get('imdb') ?? '';
       if (!/^tt\d+$/.test(imdb)) return send(req, res, t, { json: [] });
@@ -820,12 +996,12 @@ export async function startMock(o = {}) {
     }
     const m = /^(?:file\/)?([\w.-]+)\.(srt|vtt)$/.exec(rest);
     if (!m) return send(req, res, t, { status: 404, type: 'text/plain', text: 'not found' });
-    const cues = [
+    const cues: [number, number, string][] = [
       [1, 4, 'Prima riga sintetica'],
       [5, 8, 'Seconda riga\ncon due righe'],
       [9, 12, `Fonte ${m[1]}`],
     ];
-    const ts = (s, sep) => `00:00:${String(s).padStart(2, '0')}${sep}000`;
+    const ts = (s: number, sep: string): string => `00:00:${String(s).padStart(2, '0')}${sep}000`;
     const body =
       m[2] === 'vtt'
         ? `WEBVTT\n\n${cues.map(([a, b, x]) => `${ts(a, '.')} --> ${ts(b, '.')}\n${x}`).join('\n\n')}\n`
@@ -836,7 +1012,7 @@ export async function startMock(o = {}) {
     });
   }
 
-  function list(req, res, t, name, fx) {
+  function list(req: Req, res: Res, t: Toggles, name: string, fx: Fixture): unknown {
     if (name === 'plain.m3u') {
       const b = fx.base;
       const body = [
@@ -864,21 +1040,32 @@ export async function startMock(o = {}) {
     return send(req, res, t, { status: 404, type: 'text/plain', text: 'not found' });
   }
 
-  function stream(req, res, t, path, q, fx, cat, prefix) {
+  function stream(
+    req: Req,
+    res: Res,
+    t: Toggles,
+    path: string,
+    q: URLSearchParams,
+    fx: Fixture,
+    cat: FixtureCatalog,
+    prefix: string,
+  ): unknown {
     if (Date.now() < downUntil && !path.startsWith('/logos/')) {
       log({ cls: 'stream', action: 'down', status: 0 });
       return req.socket.destroy();
     }
     const port = req.socket.localPort;
-    const segs = path.split('/').slice(1).map(dec);
-    const okCreds = (u, p) =>
+    const decoded = path.split('/').slice(1).map(dec);
+    // Every part decoded (checked below, before any is read).
+    const segs = decoded as string[];
+    const okCreds = (u: string | null | undefined, p: string | null | undefined): boolean =>
       t.auth !== '0' && ((u === cfg.user && p === cfg.pass) || (u === 'stbuser' && p === 'stbpass'));
-    const deny = (code, msg) => {
+    const deny = (code: number, msg: string): void => {
       log({ cls: 'stream', action: 'denied', status: code });
       res.writeHead(code, { 'Content-Type': 'text/plain' });
       res.end(msg);
     };
-    const admit = (kindTag) => {
+    const admit = (kindTag: string): boolean => {
       if (t.maxconn && stats.streamsInFlight >= Number(t.maxconn)) {
         stats.stream458++;
         log({ cls: 'stream', action: kindTag, status: 458 });
@@ -892,7 +1079,7 @@ export async function startMock(o = {}) {
       }
       return true;
     };
-    const open = (kindTag) => {
+    const open = (kindTag: string): boolean => {
       if (!admit(kindTag)) return false;
       begin(
         'stream',
@@ -904,7 +1091,7 @@ export async function startMock(o = {}) {
       return true;
     };
     /** HLS playlist: joins the client's session for this stream, or opens a new one (maxconn/458 apply to new sessions only). */
-    const openHls = (kindTag, streamKey) => {
+    const openHls = (kindTag: string, streamKey: string): string | null => {
       const key = `${kindTag}|${streamKey}|${req.socket.remoteAddress ?? ''}`;
       let s = hlsSessions.get(key);
       if (s) {
@@ -927,11 +1114,11 @@ export async function startMock(o = {}) {
       log({ cls: 'stream', action: kindTag });
       return s.sid;
     };
-    if (segs.some((s) => s === null)) return deny(400, 'bad path');
+    if (decoded.some((s) => s === null)) return deny(400, 'bad path');
     // The panel's streaming edge: a token URL that counts nothing (edge=1); edge401=<n>: the token expires.
-    if (segs[0] === 'edge' && segs.length === 4 && edgeTokens.has(segs[1])) {
-      const n = edgeTokens.get(segs[1]) + 1;
-      edgeTokens.set(segs[1], n);
+    if (segs[0] === 'edge' && segs.length === 4 && edgeTokens.has(segs[1]!)) {
+      const n = edgeTokens.get(segs[1]!)! + 1;
+      edgeTokens.set(segs[1]!, n);
       bump('edge');
       if (t.edge401 && n > Number(t.edge401)) {
         log({ cls: 'edge', status: 401 });
@@ -939,19 +1126,19 @@ export async function startMock(o = {}) {
         return res.end('Token expired');
       }
       log({ cls: 'edge', range: req.headers.range ?? null });
-      const ext = /\.(\w+)$/.exec(segs[3])?.[1] ?? 'mp4';
+      const ext = /\.(\w+)$/.exec(segs[3]!)?.[1] ?? 'mp4';
       return serveFile(req, res, ext === 'mkv' ? MEDIA.mkv : MEDIA.mp4, MIME[ext] ?? 'application/octet-stream', t);
     }
     // HLS segments of the live playlist (no credentials, like token edges).
-    if (segs[0] === 'hlsr' && segs.length === 3 && /^s[0-9a-z]+$/.test(segs[1]) && /^[\w.-]+\.ts$/.test(segs[2])) {
-      const s = hlsBySid.get(segs[1]);
+    if (segs[0] === 'hlsr' && segs.length === 3 && /^s[0-9a-z]+$/.test(segs[1]!) && /^[\w.-]+\.ts$/.test(segs[2]!)) {
+      const s = hlsBySid.get(segs[1]!);
       if (s) hlsTouch(s);
       bump('segment');
-      return serveFile(req, res, join('hls_live_src', segs[2]), MIME.ts);
+      return serveFile(req, res, join('hls_live_src', segs[2]!), MIME.ts);
     }
-    if (segs[0] === 'hlsr' && segs.length === 2 && /^[\w.-]+\.ts$/.test(segs[1])) {
+    if (segs[0] === 'hlsr' && segs.length === 2 && /^[\w.-]+\.ts$/.test(segs[1]!)) {
       bump('segment');
-      return serveFile(req, res, join('hls_live_src', segs[1]), MIME.ts);
+      return serveFile(req, res, join('hls_live_src', segs[1]!), MIME.ts);
     }
     if (segs[0] === 'media') {
       const name = segs.slice(1).join('/');
@@ -966,7 +1153,7 @@ export async function startMock(o = {}) {
       return deny(404, 'not found');
     }
     if (segs[0] === 'play' && segs[1] === 'live.php') {
-      if (!q.get('mac') || decodeURIComponent(q.get('mac')).toUpperCase() !== STALKER_MAC)
+      if (!q.get('mac') || decodeURIComponent(q.get('mac')!).toUpperCase() !== STALKER_MAC)
         return deny(403, 'forbidden');
       if (cat.ids.liveIndex(Number(q.get('stream'))) < 0) return deny(404, 'not found');
       return open('live') && liveTs(req, res, t);
@@ -978,9 +1165,9 @@ export async function startMock(o = {}) {
     }
     const s = segs[0] === 'panel' ? segs.slice(1) : segs;
     const kindSeg = s[0];
-    if (['live', 'movie', 'series'].includes(kindSeg) && s.length === 4) {
+    if (kindSeg !== undefined && ['live', 'movie', 'series'].includes(kindSeg) && s.length === 4) {
       if (!okCreds(s[1], s[2])) return deny(401, 'Unauthorized');
-      const m = /^(\d+)(?:-\d+)?(?:\.([\w\]]+))?$/.exec(s[3]);
+      const m = /^(\d+)(?:-\d+)?(?:\.([\w\]]+))?$/.exec(s[3]!);
       if (!m) return deny(404, 'not found');
       const id = Number(m[1]),
         ext = m[2] ?? (kindSeg === 'live' ? 'ts' : 'mp4');
@@ -1014,12 +1201,12 @@ export async function startMock(o = {}) {
     }
     if (kindSeg === 'timeshift' && s.length === 6) {
       if (!okCreds(s[1], s[2])) return deny(401, 'Unauthorized');
-      if (!/^\d+$/.test(s[3]) || !/^\d{4}-\d{2}-\d{2}:\d{2}-\d{2}$/.test(s[4])) return deny(400, 'bad timeshift');
-      const m = /^(\d+)\.(ts|m3u8)$/.exec(s[5]);
+      if (!/^\d+$/.test(s[3]!) || !/^\d{4}-\d{2}-\d{2}:\d{2}-\d{2}$/.test(s[4]!)) return deny(400, 'bad timeshift');
+      const m = /^(\d+)\.(ts|m3u8)$/.exec(s[5]!);
       if (!m || cat.ids.liveIndex(Number(m[1])) < 0) return deny(404, 'not found');
       return open('timeshift') && serveFile(req, res, MEDIA.ts, MIME.ts);
     }
-    if (s.length === 3 && /^\d+$/.test(s[2])) {
+    if (s.length === 3 && /^\d+$/.test(s[2]!)) {
       // short /U/P/ID = live
       if (!okCreds(s[0], s[1])) return deny(401, 'Unauthorized');
       if (cat.ids.liveIndex(Number(s[2])) < 0) return deny(404, 'not found');
@@ -1032,8 +1219,8 @@ export async function startMock(o = {}) {
 
   // ---------- Stalker toggles (see README) ----------
   // Per toggle prefix: the tokens given so far (`gen`), the calls made with the current one, and whether do_auth passed.
-  const stalkerState = new Map();
-  const STALKER_LINKS = {
+  const stalkerState = new Map<string, { gen: number; calls: number; loggedIn: boolean }>();
+  const STALKER_LINKS: Partial<Record<string, (u: string) => string>> = {
     quoted: (u) => `ffmpeg "${u}"`,
     ffrt: (u) => `ffrt3 ${u}`,
     auto: (u) => `auto ${u}`,
@@ -1047,30 +1234,44 @@ export async function startMock(o = {}) {
     cdn: () => 'ffmpeg http://cdn.example.test/live/1.ts?play_token=synthetic',
   };
   /** `done`: answers the request itself. Otherwise the fixture answers, with this `authorization` and `profile`. */
-  function stalkerExtra(req, res, t, path, url, q, action, fx, key) {
+  function stalkerExtra(
+    req: Req,
+    res: Res,
+    t: Toggles,
+    path: string,
+    url: URL,
+    q: URLSearchParams,
+    action: string,
+    fx: Fixture,
+    key: string,
+  ): StalkerExtra {
     const st = stalkerState.get(key) ?? { gen: 0, calls: 0, loggedIn: false };
     stalkerState.set(key, st);
-    const answer = (js) => ({ done: (rq, rs, tt) => send(rq, rs, tt, { json: { js } }) });
-    const text = (body, status = 200) => ({
+    const answer = (js: unknown): StalkerExtra => ({
+      done: (rq, rs, tt) => send(rq, rs, tt, { json: { js } }),
+    });
+    const text = (body: string | undefined, status = 200): StalkerExtra => ({
       done: (rq, rs, tt) => send(rq, rs, tt, { status, type: 'text/html; charset=utf-8', text: body }),
     });
-    const go = (location) => ({
+    const go = (location: string): StalkerExtra => ({
       done: () => {
         res.writeHead(302, { Location: location });
         res.end();
       },
     });
     const on = !t.on || t.on === action;
-    const rest = (p) => `${key === '-' ? '' : key}${p}${url.search}`;
+    const rest = (p: string): string => `${key === '-' ? '' : key}${p}${url.search}`;
     if (
       t.ep &&
       path !==
-        {
-          load: '/server/load.php',
-          portal: '/portal.php',
-          stalker: '/stalker_portal/server/load.php',
-          install: '/install/server/load.php',
-        }[t.ep]
+        (
+          {
+            load: '/server/load.php',
+            portal: '/portal.php',
+            stalker: '/stalker_portal/server/load.php',
+            install: '/install/server/load.php',
+          } as Partial<Record<string, string>>
+        )[t.ep]
     )
       return text('not found', 404);
     if (t.hop === 'loop') return go(rest(path));
@@ -1079,13 +1280,15 @@ export async function startMock(o = {}) {
     if (t.code && on) return text('refused', Number(t.code));
     if (t.body && on)
       return text(
-        {
-          html: '<html><body>{"not":"a portal"}</body></html>',
-          empty: '',
-          bad: '{"js":{"data":[',
-          refused: 'Authorization failed.',
-          nojs: '{"result":1}',
-        }[t.body],
+        (
+          {
+            html: '<html><body>{"not":"a portal"}</body></html>',
+            empty: '',
+            bad: '{"js":{"data":[',
+            refused: 'Authorization failed.',
+            nojs: '{"result":1}',
+          } as Partial<Record<string, string>>
+        )[t.body],
       );
     if (t.macq && /\.(handshake|get_profile|do_auth|create_link)$/.test(action) && q.get('mac') !== STALKER_MAC)
       return text('');
@@ -1102,7 +1305,7 @@ export async function startMock(o = {}) {
       return {
         authorization: undefined,
         after: (r) => {
-          if (r.json && rotates) r.json.js.token += `-${st.gen}`;
+          if (rotates) r.js.token = `${String(r.js.token)}-${st.gen}`;
         },
       };
     }
@@ -1143,7 +1346,7 @@ export async function startMock(o = {}) {
         return {
           authorization,
           after: (r) => {
-            r.json.js.total_items = 9999;
+            r.js.total_items = 9999;
           },
         };
       }
@@ -1151,7 +1354,7 @@ export async function startMock(o = {}) {
         return {
           authorization,
           after: (r) => {
-            r.json.js = r.json.js.data;
+            r.js = r.js.data as Record<string, unknown>;
           },
         };
       // total=<n>: endless pages of synthetic rows.
@@ -1213,7 +1416,7 @@ export async function startMock(o = {}) {
     if (/\.create_link$/.test(action)) {
       log({
         cls: 'create_link',
-        action: `${q.get('type')}|${q.get('series')}|${q.get('cmd').replace(STALKER_MAC, '{mac}')}`,
+        action: `${q.get('type')}|${q.get('series')}|${q.get('cmd')!.replace(STALKER_MAC, '{mac}')}`,
       });
       if (q.get('type') === 'tv_archive')
         return answer({ cmd: `ffmpeg http://${req.headers.host}/media/catchup.ts?play_token=synthetic`, error: '' });
@@ -1224,14 +1427,14 @@ export async function startMock(o = {}) {
         return {
           authorization,
           after: (r) => {
-            r.json.js.cmd = STALKER_LINKS[t.link](r.json.js.cmd.replace('ffmpeg ', ''));
+            r.js.cmd = STALKER_LINKS[t.link!]!(String(r.js.cmd).replace('ffmpeg ', ''));
           },
         };
     }
     return { authorization, profile: t.profile };
   }
 
-  function publicStats() {
+  function publicStats(): MockStats {
     const { apiInFlight, streamsInFlight, startedAt, ...rest } = stats;
     const byClass = Object.fromEntries(Object.entries(rest.byClass).filter(([k]) => !k.endsWith(':seen')));
     return {
@@ -1242,7 +1445,7 @@ export async function startMock(o = {}) {
     };
   }
   /** New counters; requests in flight at reset time keep decrementing the old object only. */
-  function reset() {
+  function reset(): void {
     hlsEndAll();
     downUntil = 0;
     stats = newStats();
@@ -1250,13 +1453,13 @@ export async function startMock(o = {}) {
   }
 
   // ---------- servers ----------
-  const servers = [];
-  const listen = (srv, port) =>
+  const servers: (Server | HttpsServer)[] = [];
+  const listen = (srv: Server | HttpsServer, port: number): Promise<number> =>
     new Promise((ok, ko) => {
       srv.once('error', ko);
       srv.listen(port, () => {
         srv.off('error', ko);
-        ok(srv.address().port);
+        ok((srv.address() as AddressInfo).port);
       });
     });
   const s1 = createServer(handler('http'));
@@ -1265,7 +1468,7 @@ export async function startMock(o = {}) {
   const s2 = createServer(handler('http2'));
   servers.push(s2);
   ports.http2 = await listen(s2, cfg.port2);
-  let httpsUrl = null;
+  let httpsUrl: string | null = null;
   if (cfg.httpsPort !== false) {
     const c = cert();
     if (c) {
@@ -1292,7 +1495,7 @@ export async function startMock(o = {}) {
       await Promise.all(
         servers.map(
           (s) =>
-            new Promise((ok) => {
+            new Promise<void>((ok) => {
               s.close(() => ok());
               s.closeAllConnections?.();
             }),
@@ -1306,7 +1509,7 @@ export async function startMock(o = {}) {
  *  moving picture and the video id, and YouTube's chrome where the real one draws it: a title bar along the frame's top
  *  edge and a logo at its bottom right (data-yt-chrome; the app must keep both outside its box); it acts like the real one per window.__ytMode and beacons play, mute, unmute and
  *  destroy to `base`/youtube/log, so the mock's request log orders them against stream requests. */
-function youtubeStub(base) {
+function youtubeStub(base: string): string {
   return `(function () {
   var beacon = function (e, id) { new Image().src = ${JSON.stringify(base)} + '/youtube/log?e=' + e + '&id=' + id + '&n=' + Math.random(); };
   function Player(el, o) {
@@ -1343,7 +1546,7 @@ function youtubeStub(base) {
 `;
 }
 
-function cert() {
+function cert(): { key: Buffer; cert: Buffer } | null {
   const dir = join(HERE, '.certs');
   const key = join(dir, 'key.pem'),
     crt = join(dir, 'cert.pem');
@@ -1379,12 +1582,12 @@ function cert() {
 // ---------- CLI ----------
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const arg = (k, d) => {
+  const arg = <T>(k: string, d: T): string | T | undefined => {
     const i = args.indexOf(`--${k}`);
     return i >= 0 ? args[i + 1] : d;
   };
   const m = await startMock({
-    scale: arg('scale', 'small'),
+    scale: scaleOf(String(arg('scale', 'small'))),
     port: Number(arg('port', 4100)),
     port2: Number(arg('port2', 4101)),
     httpsPort: Number(arg('https-port', 4543)),

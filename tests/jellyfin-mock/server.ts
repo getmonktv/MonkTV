@@ -1,18 +1,74 @@
+/// <reference types="node" />
 // Mock Jellyfin server: Node only, deterministic synthetic data, the few endpoints @monktv/sources uses for Jellyfin. It follows
 // the server source (v12.4): the token is read from `Authorization: MediaBrowser … Token="…"` or `?ApiKey=`, never from
 // `api_key`; a sign-in revokes the user's older tokens of the same DeviceId; image GETs need no token.
-//   import { start } from './server.mjs';  const jf = await start({ movies: 1200 });  …  await jf.close();
-//   node tests/jellyfin-mock/server.mjs [port]     GET /__stats answers the counters.
+//   import { start } from './server.ts';  const jf = await start({ movies: 1200 });  …  await jf.close();
+//   node tests/jellyfin-mock/server.ts [port]     GET /__stats answers the counters.
 // `options` can be changed while it runs (see DEFAULTS).
 import { createServer } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 
 export const USER = 'mock user',
   PASSWORD = 'p"ä,ss=1';
 const USER_ID = '00000000000000000000000000000001';
-const DEFAULTS = {
+
+/** A film or a series as the server lists it. */
+export interface JellyfinItem {
+  Id: string;
+  Name: string;
+  Type: string;
+  MediaType?: string;
+  VideoType?: string;
+  LocationType: string;
+  ProductionYear: number;
+  CommunityRating: number;
+  DateCreated: string;
+  DateLastMediaAdded?: string;
+  Container?: string;
+  ProviderIds: Record<string, string>;
+  ImageTags: Record<string, string>;
+  OfficialRating?: string;
+}
+/** What `onPage` may change while the mock runs. */
+export interface JellyfinState {
+  movies: JellyfinItem[];
+  series: JellyfinItem[];
+}
+export type PageKind = 'movies' | 'series' | 'episodes';
+export interface JellyfinOptions {
+  port: number;
+  /** Sub-path of the server ('/jellyfin'). */
+  base: string;
+  movies: number;
+  series: number;
+  /** Answers CORS headers and preflights. */
+  cors: boolean;
+  /** Delay of every API answer (ms). */
+  delayMs: number;
+  /** An account without a password also signs in with ''. */
+  emptyPassword: boolean;
+  /** Every library request answers 401, like a revoked token. */
+  revoked: boolean;
+  /** A library without items. */
+  empty: boolean;
+  /** The server ignores StartIndex. */
+  ignoreStart: boolean;
+  /** Largest page the server gives (0: what was asked). */
+  maxPage: number;
+  /** Total to answer instead of the real one. */
+  total: ((startIndex: number, kind: PageKind) => number) | undefined;
+  /** Before a page is cut: can change `state`. */
+  onPage: ((startIndex: number, kind: PageKind, state: JellyfinState) => void) | undefined;
+  /** Status to answer instead of the page. */
+  failPage: ((startIndex: number, kind: PageKind) => number | undefined) | undefined;
+  /** Media file for the streams; without one a 64 KiB pattern is sent. */
+  file: string | undefined;
+}
+const DEFAULTS: JellyfinOptions = {
   port: 0,
   /** Sub-path of the server ('/jellyfin'). */
   base: '',
@@ -42,17 +98,17 @@ const DEFAULTS = {
   file: undefined,
 };
 
-const id = (prefix, n) => prefix + n.toString(16).padStart(32 - prefix.length, '0');
-export const movieId = (n) => id('a', n);
-export const seriesId = (n) => id('b', n);
-export const episodeId = (s, n) => id('c', s * 1000 + n);
-const iso = (n) => new Date(Date.UTC(2024, 0, 1) + n * 60_000).toISOString().replace('Z', '0000Z');
+const id = (prefix: string, n: number): string => prefix + n.toString(16).padStart(32 - prefix.length, '0');
+export const movieId = (n: number): string => id('a', n);
+export const seriesId = (n: number): string => id('b', n);
+export const episodeId = (s: number, n: number): string => id('c', s * 1000 + n);
+const iso = (n: number): string => new Date(Date.UTC(2024, 0, 1) + n * 60_000).toISOString().replace('Z', '0000Z');
 
 /** Film n. Fixed oddities: 3 no provider ids, 4 a comma-list container, 5 an unknown one, 6 none, 7 a DVD folder,
  *  8 a Blu-ray folder, 9 rated XXX, 10 no image, 11 a virtual item, 14 a media source whose id is not the item's.
  *  Every 7th after 20 has two versions. */
-function movie(n) {
-  const m = {
+function movie(n: number): JellyfinItem {
+  const m: JellyfinItem = {
     Id: movieId(n),
     Name: `Mock Film ${n}`,
     Type: 'Movie',
@@ -78,7 +134,7 @@ function movie(n) {
   if (n === 11) m.LocationType = 'Virtual';
   return m;
 }
-const serie = (n) => ({
+const serie = (n: number): JellyfinItem => ({
   Id: seriesId(n),
   Name: `Mock Series ${n}`,
   Type: 'Series',
@@ -91,9 +147,9 @@ const serie = (n) => ({
   ImageTags: { Primary: `stag${n}` },
 });
 /** Season 0 (2 specials), season 1 (3, the last one missing), season 2 (a DVD folder, an mkv); series 1 has 450 in season 1. */
-function episodes(s) {
-  const out = [];
-  const add = (season, ep, more = {}) =>
+function episodes(s: number): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const add = (season: number, ep: number, more: Record<string, unknown> = {}) =>
     out.push({
       Id: episodeId(s, out.length + 1),
       Name: `S${season}E${ep}`,
@@ -118,9 +174,44 @@ function episodes(s) {
   return out;
 }
 
-export async function start(options = {}) {
-  const o = Object.assign({}, DEFAULTS, options);
-  const stats = {
+export interface JellyfinStats {
+  signIn: number;
+  signInRejected: number;
+  me: number;
+  views: number;
+  items: number;
+  item: number;
+  seasons: number;
+  episodes: number;
+  image: number;
+  stream: number;
+  subtitle: number;
+  preflight: number;
+  unauthorized: number;
+  legacyToken: number;
+  unknown: number;
+  transcode: number;
+  apiConcurrent: number;
+  maxApiConcurrent: number;
+}
+export interface JellyfinMock {
+  url: string;
+  /** Can be changed while it runs. */
+  options: JellyfinOptions;
+  stats: JellyfinStats;
+  /** Every request, without its query values. */
+  requests: string[];
+  /** Transcode URLs asked (there must be none). */
+  transcodeUrls: string[];
+  state: JellyfinState;
+  /** Forgets every token, like an administrator who signs all devices out. */
+  revokeAll(): void;
+  close(): Promise<void>;
+}
+
+export async function start(options: Partial<JellyfinOptions> = {}): Promise<JellyfinMock> {
+  const o: JellyfinOptions = Object.assign({}, DEFAULTS, options);
+  const stats: JellyfinStats = {
     signIn: 0,
     signInRejected: 0,
     me: 0,
@@ -141,25 +232,27 @@ export async function start(options = {}) {
     maxApiConcurrent: 0,
   };
   /** Every request, without its query values; transcode URLs are listed on their own. */
-  const requests = [],
-    transcodeUrls = [];
-  const state = {
+  const requests: string[] = [],
+    transcodeUrls: string[] = [];
+  const state: JellyfinState = {
     movies: Array.from({ length: o.movies }, (_, i) => movie(i + 1)),
     series: Array.from({ length: o.series }, (_, i) => serie(i + 1)),
   };
-  const tokens = new Map(); // token → device id
+  const tokens = new Map<string | null, string | undefined>(); // token → device id
   let issued = 0;
   const pattern = Buffer.alloc(65_536, 'mock');
 
-  const parts = (h) =>
-    Object.fromEntries(Array.from((h ?? '').matchAll(/(\w+)="([^"]*)"/g), (m) => [m[1], decodeURIComponent(m[2])]));
-  const tokenOf = (req, q) => {
+  const parts = (h: string | undefined): Record<string, string | undefined> =>
+    Object.fromEntries(
+      Array.from((h ?? '').matchAll(/(\w+)="([^"]*)"/g), (m) => [m[1], decodeURIComponent(m[2] ?? '')]),
+    );
+  const tokenOf = (req: IncomingMessage, q: URLSearchParams): string | null => {
     if (q.has('api_key') || req.headers['x-emby-token'] || req.headers['x-mediabrowser-token']) stats.legacyToken++;
     const h = req.headers.authorization;
     return (h && /^MediaBrowser /i.test(h) && parts(h).Token) || q.get('ApiKey');
   };
   /** Only the untouched original file may be asked for (a subtitle file is not the video). */
-  const transcodes = (path, q) =>
+  const transcodes = (path: string, q: URLSearchParams): boolean =>
     (!/\/Subtitles\//.test(path) &&
       /\.(m3u8|mpd)$|\/(hls\d?|live|master|main)\b|PlaybackInfo|\/stream\.|\/universal/i.test(path)) ||
     (/\/stream$/.test(path) &&
@@ -167,10 +260,10 @@ export async function start(options = {}) {
         Array.from(q.keys()).some((k) => !['static', 'mediaSourceId', 'ApiKey'].includes(k))));
 
   const server = createServer(async (req, res) => {
-    const u = new URL(req.url, 'http://mock');
+    const u = new URL(req.url ?? '/', 'http://mock');
     const q = u.searchParams;
     const cors = o.cors ? { 'Access-Control-Allow-Origin': '*' } : {};
-    const json = (status, body) => {
+    const json = (status: number, body?: unknown): void => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...cors });
       res.end(body === undefined ? '' : JSON.stringify(body));
     };
@@ -269,7 +362,7 @@ export async function start(options = {}) {
       }
     });
     if (o.delayMs)
-      await new Promise((r) => {
+      await new Promise<void>((r) => {
         setTimeout(r, o.delayMs);
       });
 
@@ -284,7 +377,7 @@ export async function start(options = {}) {
       });
     if (path === '/Users/AuthenticateByName' && req.method === 'POST') {
       let body = '';
-      for await (const c of req) body += c;
+      for await (const c of req) body += String(c);
       const h = parts(req.headers.authorization);
       if (
         !/^MediaBrowser /.test(req.headers.authorization ?? '') ||
@@ -294,7 +387,7 @@ export async function start(options = {}) {
         !h.Version
       )
         return json(400);
-      const b = JSON.parse(body);
+      const b: { Username?: string; Pw?: string } = JSON.parse(body);
       if (b.Username !== USER || !(b.Pw === PASSWORD || (o.emptyPassword && b.Pw === ''))) {
         stats.signInRejected++;
         return json(401);
@@ -332,7 +425,7 @@ export async function start(options = {}) {
       }));
       return json(200, { Items: items, TotalRecordCount: items.length, StartIndex: 0 });
     }
-    const page = (all, kind) => {
+    const page = (all: readonly unknown[], kind: PageKind): void => {
       const start = Number(q.get('StartIndex') ?? 0);
       const bad = o.failPage && o.failPage(start, kind);
       if (bad) return json(bad);
@@ -364,8 +457,9 @@ export async function start(options = {}) {
     m = /^\/Items\/([0-9a-f]+)$/.exec(path);
     if (m) {
       stats.item++;
-      const film = state.movies.find((x) => x.Id === m[1]);
-      const item = film ?? state.series.find((x) => x.Id === m[1]);
+      const want = m[1];
+      const film = state.movies.find((x) => x.Id === want);
+      const item = film ?? state.series.find((x) => x.Id === want);
       if (!item) return json(404);
       return json(200, {
         ...item,
@@ -418,15 +512,18 @@ export async function start(options = {}) {
       });
     }
     m = /^\/Shows\/([0-9a-f]+)\/(Seasons|Episodes)$/.exec(path);
-    const index = m ? state.series.findIndex((x) => x.Id === m[1]) : -1;
+    const show = m?.[1];
+    const index = show ? state.series.findIndex((x) => x.Id === show) : -1;
     if (m && index >= 0) {
       if (m[2] === 'Seasons') {
         stats.seasons++;
-        const items = [
-          [0, 'Specials'],
-          [1, 'Season 1'],
-          [2, 'Season 2'],
-        ].map(([n, Name]) => ({
+        const items = (
+          [
+            [0, 'Specials'],
+            [1, 'Season 1'],
+            [2, 'Season 2'],
+          ] as const
+        ).map(([n, Name]) => ({
           Id: id('e', index * 10 + n),
           Name,
           IndexNumber: n,
@@ -440,11 +537,11 @@ export async function start(options = {}) {
     stats.unknown++;
     return json(404);
   });
-  await new Promise((ok, bad) => {
+  await new Promise<void>((ok, bad) => {
     server.once('error', bad);
     server.listen(o.port, '127.0.0.1', ok);
   });
-  const url = `http://127.0.0.1:${server.address().port}${o.base}`;
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}${o.base}`;
   return {
     url,
     options: o,
@@ -455,7 +552,7 @@ export async function start(options = {}) {
     /** Forgets every token, like an administrator who signs all devices out. */
     revokeAll: () => tokens.clear(),
     close: () =>
-      new Promise((ok) => {
+      new Promise<void>((ok) => {
         server.close(() => ok());
         server.closeAllConnections();
       }),

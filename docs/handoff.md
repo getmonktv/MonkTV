@@ -122,6 +122,6 @@ microphone key opens Google's assistant, not the app.
 **Testing**
 
 - Run `pnpm fixtures` before browser tests: without `test-streams/` the IPTV mock answers 503 for media. A worktree uses
-  the main checkout's through `tests/test-streams.mjs`.
+  the main checkout's through `tests/test-streams.ts`.
 - A Mac that sleeps during a test invalidates it. A killed run can keep its Vite port: kill it or move the ports
   (`MONKTV_E2E_PORT`, `MONKTV_PERF_PORT`, `MONKTV_PERF_WEB_PORT`, `MONKTV_PERF_FRONT_PORT`).

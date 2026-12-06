@@ -11,7 +11,7 @@
     "e2e:iphone": "playwright test -c apps/web/tests/e2e/playwright.config.ts --project=webkit-iphone",
     "perf": "playwright test -c apps/web/tests/perf/playwright.config.ts",
     "e2e:player": "playwright test -c packages/player/test/browser/playwright.config.ts",
-    "mock": "node tests/iptv-mock/server.mjs",
+    "mock": "node tests/iptv-mock/server.ts",
     "fixtures": "bash fixtures/gen.sh",
     "native:export": "pnpm --filter @monktv/native export",
     "vega:bundle": "pnpm --filter @monktv/vega bundle",

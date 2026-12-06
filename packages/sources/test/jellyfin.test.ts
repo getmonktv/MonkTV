@@ -3,19 +3,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { addSource, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
-// @ts-ignore -- plain ESM module without types
-import { start, PASSWORD, USER, movieId, seriesId, episodeId } from '../../../tests/jellyfin-mock/server.mjs';
+import {
+  start,
+  PASSWORD,
+  USER,
+  movieId,
+  seriesId,
+  episodeId,
+  type JellyfinMock,
+} from '../../../tests/jellyfin-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
 
-interface JfMock {
-  url: string;
-  stats: { signIn: number; signInRejected: number; stream: number; item: number; subtitle: number };
-  requests: string[];
-  transcodeUrls: string[];
-  close(): Promise<void>;
-}
-
-let jf: JfMock;
+let jf: JellyfinMock;
 const fetch0 = platform.fetch;
 const web = (on: boolean): void => {
   (platform as { webSecurity: boolean }).webSecurity = on;

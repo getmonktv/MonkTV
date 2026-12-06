@@ -2,19 +2,19 @@
 // through process.env.
 // The perf suite asks for a bigger scale (MONKTV_MOCK_SCALE).
 import { join } from 'node:path';
-// @ts-ignore untyped .mjs test helper
-import { startMock } from '../../../../tests/iptv-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { start as startStremio } from '../../../../tests/stremio-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { start as startTrackers } from '../../../../tests/trackers-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { STREAMS } from '../../../../tests/test-streams.mjs';
+import { scaleOf, startMock } from '../../../../tests/iptv-mock/server.ts';
+import { start as startStremio } from '../../../../tests/stremio-mock/server.ts';
+import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.ts';
+import { start as startTrackers } from '../../../../tests/trackers-mock/server.ts';
+import { STREAMS } from '../../../../tests/test-streams.ts';
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
-  const m = await startMock({ scale: process.env.MONKTV_MOCK_SCALE || 'small', port: 0, port2: 0, httpsPort: 0 });
+  const m = await startMock({
+    scale: scaleOf(process.env.MONKTV_MOCK_SCALE || 'small'),
+    port: 0,
+    port2: 0,
+    httpsPort: 0,
+  });
   const s = await startStremio();
   const j = await startJellyfin({
     movies: 30,

@@ -6,13 +6,11 @@ import { simkl, trakt, type Tracker } from '../src/state/trackers';
 import { MAIN } from '../src/state/profiles';
 import { createUser, titleKey, type UserStore } from '../src/state/user';
 import { testKv } from './kv';
-// @ts-ignore untyped .mjs test helper
-import { start } from '../../../tests/trackers-mock/server.mjs';
+import { start, type TrackersMock } from '../../../tests/trackers-mock/server.ts';
 
-type Mock = { url: string; close(): Promise<void> };
-let mock: Mock;
+let mock: TrackersMock;
 beforeAll(async () => {
-  mock = (await start()) as Mock;
+  mock = await start();
 });
 afterAll(() => mock.close());
 beforeEach(() => fetch(`${mock.url}/__reset`));

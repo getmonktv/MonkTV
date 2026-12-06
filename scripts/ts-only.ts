@@ -3,17 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 /** JavaScript a tool loads only as JavaScript; each says why in its first lines. */
-const ALLOWED = new Set([
-  'apps/vega/index.js',
-  // The test suite and its mocks, until their TypeScript rewrite lands.
-  'packages/sources/test/ts-server.mjs',
-  'tests/build-contents.mjs',
-  'tests/test-streams.mjs',
-  'tests/iptv-mock/server.mjs',
-  'tests/jellyfin-mock/server.mjs',
-  'tests/stremio-mock/server.mjs',
-  'tests/trackers-mock/server.mjs',
-]);
+const ALLOWED = new Set(['apps/vega/index.js']);
 
 // Tracked and new (not ignored) files: a JavaScript file fails before it is committed.
 const files = execFileSync(

@@ -3,16 +3,11 @@
 // helpers through process.env. Specs import `test` from here.
 import { join } from 'node:path';
 import { test as base } from '@playwright/test';
-// @ts-ignore untyped .mjs test helper
-import { startMock } from '../../../../tests/iptv-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { start as startStremio } from '../../../../tests/stremio-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { start as startTrackers } from '../../../../tests/trackers-mock/server.mjs';
-// @ts-ignore untyped .mjs test helper
-import { STREAMS } from '../../../../tests/test-streams.mjs';
+import { startMock } from '../../../../tests/iptv-mock/server.ts';
+import { start as startStremio } from '../../../../tests/stremio-mock/server.ts';
+import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.ts';
+import { start as startTrackers } from '../../../../tests/trackers-mock/server.ts';
+import { STREAMS } from '../../../../tests/test-streams.ts';
 
 export const test = base.extend<{ fresh: void }, { mocks: void }>({
   // Every test starts with the mock's counters at zero (streams opened, in flight, requests).

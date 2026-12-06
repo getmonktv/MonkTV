@@ -43,7 +43,7 @@ const codes = await Promise.all([
   run('oxlint', bin('oxlint'), []),
   run('vitest', bin('vitest'), ['run']),
   Promise.all(builds).then((c) =>
-    c.some(Boolean) ? 1 : run('build-contents', process.execPath, ['tests/build-contents.mjs']),
+    c.some(Boolean) ? 1 : run('build-contents', process.execPath, ['tests/build-contents.ts']),
   ),
 ]);
 const failed = codes.some(Boolean);

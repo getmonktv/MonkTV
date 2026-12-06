@@ -6,18 +6,8 @@ import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
 import { chips } from '../src/stremio/index';
-// @ts-ignore -- plain ESM module without types
-import { start } from '../../../tests/stremio-mock/server.mjs';
+import { start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
-
-interface StremioMock {
-  url: string;
-  manifest(name: string, conf?: string): string;
-  count(name: string, r?: string): number;
-  stats(): { media: number };
-  reset(): void;
-  close(): Promise<void>;
-}
 
 let m: StremioMock;
 beforeAll(async () => {

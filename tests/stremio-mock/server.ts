@@ -1,16 +1,19 @@
+/// <reference types="node" />
 // Mock of Stremio add-ons (docs: github.com/Stremio/stremio-addon-sdk/docs): Node only, deterministic synthetic data.
-//   import { start } from './server.mjs';  const m = await start();  m.manifest('simple')  …  await m.close();
-//   node tests/stremio-mock/server.mjs [port]     GET /__stats answers the log and the counters.
+//   import { start } from './server.ts';  const m = await start();  m.manifest('simple')  …  await m.close();
+//   node tests/stremio-mock/server.ts [port]     GET /__stats answers the log and the counters.
 // Every add-on is at /<name>/manifest.json, or /<name>/<configuration>/manifest.json (kept as it is, also its query).
 // The media is at /media/<file>: the repo's test-streams when they are there, else a pattern. `media` counts those
 // requests: it must stay 0 until Play. The other stream URLs are example.org and are never to be opened.
 import { createServer } from 'node:http';
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { STREAMS } from '../test-streams.mjs';
+import { STREAMS } from '../test-streams.ts';
 
-const TYPES = {
+const TYPES: Record<string, string> = {
   mp4: 'video/mp4',
   webm: 'video/webm',
   ts: 'video/mp2t',
@@ -20,7 +23,7 @@ const TYPES = {
 };
 
 export const HASH = '0123456789abcdef0123456789abcdef01234567';
-const base = (name, more = {}) => ({
+const base = (name: string, more: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: `org.example.${name}`,
   version: '1.0.0',
   name: `Mock ${name}`,
@@ -31,8 +34,9 @@ const base = (name, more = {}) => ({
   ...more,
 });
 
+type Manifest = Record<string, unknown>;
 /** name → manifest, or (configuration) → manifest. */
-export const MANIFESTS = {
+export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => Manifest)> = {
   simple: base('simple', { idPrefixes: ['tt'], logo: 'https://example.org/logo.png' }),
   object: base('object', {
     types: ['movie'],
@@ -42,7 +46,7 @@ export const MANIFESTS = {
   prefixes: base('prefixes', { idPrefixes: ['mock:'] }),
   tmdb: base('tmdb', { idPrefixes: ['tmdb:'] }),
   // As the SDK does: the configured manifest no longer says that it needs a configuration.
-  config: (configuration) =>
+  config: (configuration?: string) =>
     base('config', {
       idPrefixes: ['tt'],
       behaviorHints: configuration ? {} : { configurable: true, configurationRequired: true },
@@ -88,7 +92,7 @@ export const MANIFESTS = {
   huge: base('huge', { description: 'x'.repeat(2 * 1024 * 1024) }),
 };
 
-function answer(name, origin, n) {
+function answer(name: string, origin: string, n: number): Record<string, unknown> {
   const file = {
     name: 'Mock 360p',
     description: `Mock answer ${n}`,
@@ -193,12 +197,12 @@ function answer(name, origin, n) {
   }
 }
 
-function catalogPage(id, extra) {
+function catalogPage(id: string, extra: Record<string, string>) {
   if (extra.search)
     return { metas: extra.search === 'a & b=c/è' ? [{ id: 'tt0000009', type: 'movie', name: 'Found' }] : [] };
   const skip = Number(extra.skip ?? 0),
     total = id === 'genre' ? 30 : 130;
-  const metas = [];
+  const metas: Record<string, string>[] = [];
   for (let i = skip; i < Math.min(skip + 100, total); i++) {
     metas.push({
       id: `tt${String(i + 1).padStart(7, '0')}`,
@@ -211,18 +215,55 @@ function catalogPage(id, extra) {
   return { metas };
 }
 
-export async function start(options = {}) {
+/** A request the mock saw. */
+export interface StremioRequest {
+  method: string;
+  /** The add-on, or 'media'. */
+  name: string;
+  /** With its query. */
+  path: string;
+  /** manifest, stream, catalog, subtitles, configure, media or unknown. */
+  resource: string;
+  headers: IncomingHttpHeaders;
+}
+/** What GET /__stats and stats() answer. `aborted`: add-on requests that the client ended before their answer. */
+export interface StremioStats {
+  requests: StremioRequest[];
+  media: number;
+  aborted: number;
+  preflights: number;
+}
+export interface StremioOptions {
+  port?: number;
+  /** How long the 'slow' add-on takes to answer, ms. */
+  slowMs?: number;
+}
+export interface StremioMock {
+  url: string;
   /** Can be changed while it runs. `down`: these add-ons answer 500 to every request but the manifest. */
-  const state = { slowMs: 60_000, down: new Set(), ...options };
+  state: { slowMs: number; down: Set<string> };
+  stats(): StremioStats;
+  /** The install URL of an add-on; `configuration` is put in its path as it is. */
+  manifest(name: string, configuration?: string): string;
+  /** Requests of one add-on for a resource. */
+  count(name: string, resource?: string): number;
+  reset(): void;
+  close(): Promise<void>;
+}
+
+export async function start(options: StremioOptions = {}): Promise<StremioMock> {
+  /** Can be changed while it runs. `down`: these add-ons answer 500 to every request but the manifest. */
+  const state = { slowMs: 60_000, down: new Set<string>(), ...options };
   /** Every request: {method, name, path (with its query), resource, headers}. Media requests are counted apart too. */
-  let log = [],
+  let log: StremioRequest[] = [],
     media = 0,
     aborted = 0;
   let origin = '';
-  const timers = new Set();
+  const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const server = createServer((req, res) => {
-    const [path, query] = req.url.split('?');
+    const url = req.url ?? '/';
+    const [path = ''] = url.split('?');
     if (path === '/__stats') {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Content-Type', 'application/json');
@@ -231,25 +272,25 @@ export async function start(options = {}) {
     }
     if (path.startsWith('/media/')) {
       media++;
-      log.push({ method: req.method, name: 'media', path: req.url, resource: 'media', headers: req.headers });
+      log.push({ method: req.method ?? '', name: 'media', path: url, resource: 'media', headers: req.headers });
       sendMedia(req, res, path.slice('/media/'.length));
       return;
     }
     const seg = path.split('/').slice(1),
-      name = seg[0];
+      name = seg[0] ?? '';
     const entry = Object.prototype.hasOwnProperty.call(MANIFESTS, name) ? MANIFESTS[name] : undefined;
-    const last = seg[seg.length - 1];
+    const last = seg[seg.length - 1] ?? '';
     const at = seg.findIndex(
       (s, i) => i > 0 && (s === 'stream' || s === 'catalog' || s === 'subtitles') && seg.length - i >= 3,
     );
     const resource =
-      last === 'manifest.json' ? 'manifest' : at > 0 ? seg[at] : last === 'configure' ? 'configure' : 'unknown';
-    log.push({ method: req.method, name, path: req.url, resource, headers: req.headers });
+      last === 'manifest.json' ? 'manifest' : at > 0 ? seg[at]! : last === 'configure' ? 'configure' : 'unknown';
+    log.push({ method: req.method ?? '', name, path: url, resource, headers: req.headers });
     if (name !== 'nocors') res.setHeader('Access-Control-Allow-Origin', '*'); // "each route must serve CORS headers that allow all origins"
     res.on('close', () => {
       if (!res.writableFinished) aborted++;
     });
-    const json = (o, status = 200) => {
+    const json = (o: unknown, status = 200): void => {
       res.statusCode = status;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify(o));
@@ -259,7 +300,7 @@ export async function start(options = {}) {
       return;
     }
     if (resource === 'manifest') {
-      json(typeof entry === 'function' ? entry(seg.length > 2 ? seg[1] : undefined, query) : entry);
+      json(typeof entry === 'function' ? entry(seg.length > 2 ? seg[1] : undefined) : entry);
       return;
     }
     if (state.down.has(name) || name === 'fail') {
@@ -272,11 +313,11 @@ export async function start(options = {}) {
     }
     if (resource === 'catalog') {
       const extra = seg.length - at > 3 ? Object.fromEntries(new URLSearchParams(last.slice(0, -5))) : {};
-      json(catalogPage(decodeURIComponent(seg[at + 2].replace(/\.json$/, '')), extra));
+      json(catalogPage(decodeURIComponent(seg[at + 2]!.replace(/\.json$/, '')), extra));
       return;
     }
     if (resource === 'subtitles') {
-      const vid = decodeURIComponent(seg[at + 2].replace(/\.json$/, ''));
+      const vid = decodeURIComponent(seg[at + 2]!.replace(/\.json$/, ''));
       json({
         subtitles: [
           { id: 'a', url: `${origin}/media/subs.vtt`, lang: 'ita' },
@@ -314,12 +355,14 @@ export async function start(options = {}) {
     } else send();
   });
 
-  function sendMedia(req, res, file) {
+  function sendMedia(req: IncomingMessage, res: ServerResponse, file: string): void {
     const ext = file.slice(file.lastIndexOf('.') + 1);
     const root = STREAMS && resolve(STREAMS),
       full = root && resolve(root, file);
     const real =
-      full && full.startsWith(join(root, '/')) && existsSync(full) && statSync(full).isFile() ? full : undefined;
+      root && full && full.startsWith(join(root, '/')) && existsSync(full) && statSync(full).isFile()
+        ? full
+        : undefined;
     const size = real ? statSync(real).size : 65536;
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Accept-Ranges', 'bytes');
@@ -347,12 +390,17 @@ export async function start(options = {}) {
   }
 
   /** `aborted`: add-on requests that the client ended before their answer. */
-  const stats = () => ({ requests: log, media, aborted, preflights: log.filter((l) => l.method === 'OPTIONS').length });
-  await new Promise((ok, bad) => {
+  const stats = (): StremioStats => ({
+    requests: log,
+    media,
+    aborted,
+    preflights: log.filter((l) => l.method === 'OPTIONS').length,
+  });
+  await new Promise<void>((ok, bad) => {
     server.once('error', bad);
     server.listen(options.port ?? 0, '127.0.0.1', ok);
   });
-  origin = `http://127.0.0.1:${server.address().port}`;
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     url: origin,
     state,
@@ -368,7 +416,7 @@ export async function start(options = {}) {
       state.down.clear();
     },
     close: () =>
-      new Promise((ok) => {
+      new Promise<void>((ok) => {
         for (const t of timers) clearTimeout(t);
         timers.clear();
         server.close(() => ok());

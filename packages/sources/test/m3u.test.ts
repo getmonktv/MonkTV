@@ -5,8 +5,7 @@ import { addSource, openSource, removeSource } from '../src/index';
 import { kvGetRows } from '../src/core/store';
 import type { SourceError, Source } from '../src/index';
 import { add, allChannels, leaked, PE, signal, startIptvMock, U } from './helpers';
-// @ts-ignore -- plain ESM module without types
-import { startTsServer } from './ts-server.mjs';
+import { startTsServer } from './ts-server.ts';
 import type { Mock } from './helpers';
 
 vi.mock('@monktv/player', () => ({ support: (f: string) => (f === 'ts' ? 'yes' : 'maybe') }));
@@ -76,7 +75,7 @@ describe('addSource', () => {
   });
 
   it('a link that does not look like a list is fetched only after the user says it is a playlist', async () => {
-    const srv = (await startTsServer()) as { url: string; paths: string[]; open(): number; close(): Promise<void> };
+    const srv = await startTsServer();
     const base = srv.url,
       paths = srv.paths;
     try {

@@ -34,7 +34,7 @@ Only by **package export conditions**, never by runtime checks on the platform o
   React Native resolved as `@amazon-devices/react-native-kepler`, Amazon's ports for svg and safe-area; platform
   `kepler` (`native/input.kepler.tsx`).
 - TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`.
-- `tests/build-contents.mjs` (in `pnpm check`) proves each bundle carries only its target's code.
+- `tests/build-contents.ts` (in `pnpm check`) proves each bundle carries only its target's code.
 
 ## One connection
 
@@ -356,6 +356,9 @@ file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles
   soon as it is built, build-contents once all are; a step's output prints whole when it ends, any failure fails it
   (about 25 s). Unit tests never wait on real timers meant for servers: the sources' host spacing (`http.ts` `spacing`)
   and the trackers' poll second (`createAccounts` `secondMs`) are shortened in tests.
+- `tests/` (the mocks, `build-contents.ts`, `test-streams.ts`) is TypeScript that Node runs as it is (type stripping:
+  erasable syntax only, imports name their `.ts` files), typechecked by `tests/tsconfig.json`; the mocks export the
+  types of what they answer, and tests import them by their `.ts` names.
 
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
   and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), 57 tests on 8

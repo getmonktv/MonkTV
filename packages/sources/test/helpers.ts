@@ -1,7 +1,6 @@
 // Shared test setup: the IPTV mock, and a record of every kv write (credentials must never land there).
 import { platform } from '@monktv/platform';
-// @ts-ignore -- plain ESM module without types
-import { startMock } from '../../../tests/iptv-mock/server.mjs';
+import { startMock, type IptvMock } from '../../../tests/iptv-mock/server.ts';
 import { addSource } from '../src/index';
 import { spacing } from '../src/core/http';
 import type { SourceEntry, SourceInput } from '../src/index';
@@ -10,24 +9,7 @@ export const U = 'u1',
   P = 'p@ss/1',
   PE = encodeURIComponent(P);
 
-export interface Mock {
-  url: string;
-  url2: string;
-  stats(): {
-    apiByAction: Record<string, number>;
-    streamOpens: number;
-    byClass: Record<string, number>;
-    requests: Array<{ cls: string; action?: string }>;
-  };
-  reset(): void;
-  close(): Promise<void>;
-  fixture(): {
-    catalog: Record<string, (...a: number[]) => Record<string, unknown>> & {
-      S: Record<string, number>;
-      vod: { unique: number };
-    };
-  };
-}
+export type Mock = IptvMock;
 
 // Hosts are spaced 200 ms apart in the app; a sync of many requests would wait seconds here (core.test.ts checks it).
 spacing.ms = 5;

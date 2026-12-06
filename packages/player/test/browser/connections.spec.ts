@@ -7,36 +7,23 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-// @ts-expect-error plain JS mock without types
-import { startMock } from '../../../../tests/iptv-mock/server.mjs';
-// @ts-expect-error plain JS helper without types
-import { STREAMS } from '../../../../tests/test-streams.mjs';
+import { startMock, type IptvMock } from '../../../../tests/iptv-mock/server.ts';
+import { STREAMS } from '../../../../tests/test-streams.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../../../test-results/player-browser');
 const MEDIA: string = STREAMS ?? join(HERE, '../../../../test-streams');
 const PASS = encodeURIComponent('p@ss/1');
-interface Stats {
-  maxStreams: number;
-  stream458: number;
-  streamOpens: number;
-}
-interface Mock {
-  url: string;
-  stats(): Stats;
-  reset(): void;
-  close(): Promise<void>;
-}
 type Result = { ok: true } | { ok: false; superseded?: true; failure?: { reason: string; status?: number } } | null;
 
-let mock: Mock;
+let mock: IptvMock;
 let bundle = '';
 let live: number[] = [];
 let vod = 0;
 const webkit = () => test.info().project.name === 'webkit';
 
 test.beforeAll(async () => {
-  mock = (await startMock({ port: 0, port2: 0, httpsPort: false })) as Mock;
+  mock = await startMock({ port: 0, port2: 0, httpsPort: false });
   const api = (a: string) =>
     fetch(`${mock.url}/player_api.php?username=u1&password=${PASS}&action=${a}`).then((r) => r.json()) as Promise<
       Array<{ stream_id: number }>
@@ -315,7 +302,7 @@ test('an XC_VM panel counts every redirect it hands out: a film opened and seeke
     expect(shown).toBeGreaterThanOrEqual(12);
     await page.screenshot({ path: join(OUT, `edge-${ext}-${test.info().project.name}.png`) });
     await page.evaluate(() => (window as any).H.playback.close());
-    const stats = mock.stats() as unknown as { streams: Array<{ kind: string }>; byClass: Record<string, number> };
+    const stats = mock.stats();
     const edge = seen.all.filter((x) => /\/edge\//.test(new URL(x.req.url()).pathname));
     expect(stats.streams.map((x) => x.kind)).toEqual(['movie-redirect']);
     expect(seen.all.length).toBe(1 + edge.length); // one request to the panel, everything else to the edge
@@ -351,7 +338,7 @@ test('an XC_VM redirect target that expires ends the film as network: the panel 
   const state = await page.evaluate(() => (window as any).H.playback.state());
   await pause(page, 2000); // anything the browser would still send
   await page.evaluate(() => (window as any).H.playback.close());
-  const stats = mock.stats() as unknown as { streams: Array<{ kind: string }>; byClass: Record<string, number> };
+  const stats = mock.stats();
   expect(state.failure).toMatchObject({ reason: 'network' });
   expect(stats.streams.map((x) => x.kind)).toEqual(['movie-redirect']); // one panel connection, never a second
   expect(
@@ -374,8 +361,9 @@ async function youtube(page: Page, mode = 'ok') {
 const trailerStates = (page: Page) => page.evaluate(() => [...(window as any).H.trailerStates] as string[]);
 /** The mock's log: YouTube beacons and stream requests, in arrival order. */
 const order = () =>
-  (mock.stats() as unknown as { requests: Array<{ cls: string; action?: string }> }).requests
-    .filter((r) => r.cls === 'youtube' || r.cls === 'stream')
+  mock
+    .stats()
+    .requests.filter((r) => r.cls === 'youtube' || r.cls === 'stream')
     .map((r) => (r.cls === 'youtube' ? `yt:${r.action}` : `stream:${r.action}`));
 
 for (const hls of [false, true])

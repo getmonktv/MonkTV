@@ -6,16 +6,20 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let failed = 0;
 
+/** What a build's code is searched for: a label and its pattern. */
+type Marker = readonly [label: string, re: RegExp];
+type Target = 'tizen' | 'webos' | 'vidaa' | 'web' | 'desktop';
+
 // Web and TV (apps/web): the built code is searched for each target's markers. A build carries only its own target's
 // keys and device APIs.
 const WEB_DIST = resolve(root, 'apps/web/dist');
-const WAKE_LOCK = ['Wake Lock', /wakeLock/];
+const WAKE_LOCK: Marker = ['Wake Lock', /wakeLock/];
 // YouTube's player for trailers: the builds served over http(s) (web, VIDAA). Tizen, webOS and the desktop run from
 // file://, which YouTube refuses.
-const YOUTUBE = ['YouTube driver', /iframe_api|youtube-nocookie/];
+const YOUTUBE: Marker = ['YouTube driver', /iframe_api|youtube-nocookie/];
 // A profile's photo from the system's file dialog: browsers and the desktop; TVs have none.
-const FILE_PHOTO = ['photo file dialog', /accept=["`]image\/\*["`]/];
-const MARK = {
+const FILE_PHOTO: Marker = ['photo file dialog', /accept=["`]image\/\*["`]/];
+const MARK: Record<Target, Marker[]> = {
   tizen: [
     ['tizen.tvinputdevice', /tvinputdevice/],
     ['Tizen webapis', /webapis/],
@@ -39,37 +43,37 @@ const MARK = {
   // screen on with Wake Lock as browsers do, and carries no browser engine (hls.js, mpegts.js).
   desktop: [['desktop shell player', /__monktvShell/], ['gamepad keys', /gamepadconnected/], FILE_PHOTO],
 };
-const WEB_ENGINES = [
+const WEB_ENGINES: Marker[] = [
   ['hls.js', /hlsjs|Hls\.isSupported|enableWorker/],
   ['mpegts.js', /mpegts/],
 ];
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
 // system's; voice search is expo-speech-recognition; phones play trailers from an extracted stream, else in a WebView), the native animation kit (CSS runs the
 // web and TVs), Liquid Glass and the system's tab bar (iOS).
-const NATIVE_MARK = [
+const NATIVE_MARK: Marker[] = [
   ['expo-image', /ExpoImage/],
   ['expo-splash-screen', /ExpoSplashScreen/],
   ['expo-speech-recognition', /ExpoSpeechRecognition/],
 ];
 // Trailers: every native build extracts the stream; only store builds (MONKTV_TRAILER_EMBED=1, never exported here)
 // use YouTube's player in a WebView instead, so the exports carry no WebView.
-const WEBVIEW = [['react-native-webview', /RNCWebView/]];
-const EXTRACT = [['trailer extraction', /youtubei\/v1\/player/]];
-const TRAILERS = [...WEBVIEW, ...EXTRACT];
+const WEBVIEW: Marker[] = [['react-native-webview', /RNCWebView/]];
+const EXTRACT: Marker[] = [['trailer extraction', /youtubei\/v1\/player/]];
+const TRAILERS: Marker[] = [...WEBVIEW, ...EXTRACT];
 // Typing a form on a phone: Android TV builds only (packages/platform/src/phone-page.ts, native/phone-input.ts).
-const PHONE_INPUT = [
+const PHONE_INPUT: Marker[] = [
   ['phone input page', /var inputs=C\.fields/],
   ['phone input module', /MonkPhoneInput/],
 ];
 // Android TV's launcher row (Watch Next): the TV bundle only.
-const LAUNCHER = [['launcher Watch Next', /monktv:\/\/title\//]];
+const LAUNCHER: Marker[] = [['launcher Watch Next', /monktv:\/\/title\//]];
 // The player's gestures set the brightness on phones and tablets; TV builds carry neither (platform's native entry).
-const GESTURES = [['expo-brightness', /ExpoBrightness/]];
+const GESTURES: Marker[] = [['expo-brightness', /ExpoBrightness/]];
 // Haptics (platform.haptic): phones and tablets only, as the gestures.
-const HAPTICS = [['expo-haptics', /ExpoHaptics/]];
+const HAPTICS: Marker[] = [['expo-haptics', /ExpoHaptics/]];
 // A profile's photo from the system's picker: phones, tablets and Android TV (tvOS has no photo library).
-const PHOTO = [['expo-image-picker', /ExponentImagePicker/]];
-const NATIVE_ONLY = [
+const PHOTO: Marker[] = [['expo-image-picker', /ExponentImagePicker/]];
+const NATIVE_ONLY: Marker[] = [
   ...PHONE_INPUT,
   ...NATIVE_MARK,
   ...TRAILERS,
@@ -84,33 +88,30 @@ const NATIVE_ONLY = [
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
 // Vega's player and remote (apps/vega): in no other build.
-const VEGA = [
+const VEGA: Marker[] = [
   ['react-native-w3cmedia', /KeplerVideoSurfaceView/],
   ['Vega remote names', /skip_forward/],
 ];
 // Each web build: no other target's markers, native or Vega code. The desktop shares the browsers' Wake Lock and has
 // no browser engine.
+const TARGETS = Object.keys(MARK) as Target[];
 const DENY = Object.fromEntries(
-  Object.keys(MARK).map((t) => [
+  TARGETS.map((t) => [
     t,
-    [
-      ...Object.entries(MARK).flatMap(([k, m]) => (k === t ? [] : m.filter((x) => !MARK[t].includes(x)))),
-      ...NATIVE_ONLY,
-      ...VEGA,
-    ],
+    [...TARGETS.flatMap((k) => (k === t ? [] : MARK[k].filter((x) => !MARK[t].includes(x)))), ...NATIVE_ONLY, ...VEGA],
   ]),
-);
+) as Record<Target, Marker[]>;
 DENY.desktop = [...DENY.desktop.filter((m) => m !== WAKE_LOCK), ...WEB_ENGINES];
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
-// are Apple's: in the iOS bundle, never on Android (react-native.config.js links react-native-screens on iOS only,
-// app.config.js leaves expo-video out of Android: its trailers play in react-native-video).
-const APPLE = [
+// are Apple's: in the iOS bundle, never on Android (react-native.config.ts links react-native-screens on iOS only,
+// app.config.ts leaves expo-video out of Android: its trailers play in react-native-video).
+const APPLE: Marker[] = [
   ['expo-video', /ExpoVideo/],
   ['expo-glass-effect', /ExpoGlassEffect/],
   ['react-native-screens tab bar', /RNSTabsHostIOS/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
-for (const t of Object.keys(MARK)) {
+for (const t of TARGETS) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
     console.error(`FAIL app ${t}: no build (run pnpm --filter @monktv/web build)`);
@@ -118,7 +119,7 @@ for (const t of Object.keys(MARK)) {
     continue;
   }
   const files = readdirSync(dir).filter((f) => f.endsWith('.js'));
-  const errs = [];
+  const errs: string[] = [];
   for (const f of files) {
     const code = readFileSync(resolve(dir, f), 'utf8');
     for (const [label, re] of DENY[t]) if (re.test(code)) errs.push(`${f}: ${label}`);
@@ -141,7 +142,7 @@ for (const t of Object.keys(MARK)) {
 // expo-video and it has no photo picker. Only phones and tablets carry the player's gestures and haptics. Only Android TV types forms on a phone
 // and publishes to the launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
-const NATIVE_DENY = [
+const NATIVE_DENY: Marker[] = [
   ['hls.js', /hls\.js/],
   ['mpegts.js', /mpegts/],
   // Not react-native-webview (apps/native's package.json is in the bundle for its version).
@@ -155,13 +156,13 @@ const NATIVE_DENY = [
   ...MARK.desktop,
   ...VEGA,
 ];
-const BUNDLES = [
+const BUNDLES: [name: string, dir: string][] = [
   ['android', '_expo/static/js/android'],
   ['ios', '_expo/static/js/ios'],
   ['tv', 'tv/_expo/static/js/android'],
   ['tvos', 'tv/_expo/static/js/ios'],
 ];
-// Apple TV (dist/tv's iOS bundle): a TV build without what tvOS lacks or does not link (app.config.js): voice search
+// Apple TV (dist/tv's iOS bundle): a TV build without what tvOS lacks or does not link (app.config.ts): voice search
 // (no Speech framework), Android TV's phone input and launcher row, and Apple's phone-only parts.
 const SPEECH = NATIVE_MARK.filter(([label]) => label === 'expo-speech-recognition');
 if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
@@ -191,7 +192,7 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
       ...(tvos ? [...SPEECH, ...PHOTO] : []),
     ];
-    const errs = [];
+    const errs: string[] = [];
     let all = '';
     for (const f of readdirSync(at).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {
       const code = readFileSync(resolve(at, f)).toString('latin1');
@@ -212,7 +213,7 @@ const VEGA_BUNDLE = resolve(root, 'apps/vega/dist/index.bundle');
 if (existsSync(VEGA_BUNDLE)) {
   const code = readFileSync(VEGA_BUNDLE, 'utf8');
   const own = VEGA;
-  const deny = [
+  const deny: Marker[] = [
     ...NATIVE_DENY.filter((m) => !VEGA.includes(m)),
     ...NATIVE_ONLY.filter(([label]) => label !== 'Animated (native kit)'),
     ['Expo modules', /ExpoModulesCore|requireNativeModule\(/],

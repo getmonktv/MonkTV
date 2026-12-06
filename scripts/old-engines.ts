@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream } 
 import { type Server, createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { extname, join } from 'node:path';
-import { startMock } from '../tests/iptv-mock/server.mjs';
+import { startMock } from '../tests/iptv-mock/server.ts';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const [version = '38', outArg, ...tourArgs] = process.argv.slice(2);

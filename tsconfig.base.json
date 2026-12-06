@@ -13,6 +13,8 @@
     "declaration": true,
     "skipLibCheck": true,
     "noEmit": true,
+    // Tests import the repo's Node tools (tests/*, which Node runs as they are) by their .ts names.
+    "allowImportingTsExtensions": true,
     "types": []
   }
 }

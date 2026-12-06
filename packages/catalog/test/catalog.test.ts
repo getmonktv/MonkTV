@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-// @ts-ignore -- plain ESM module without types
-import { startMock } from '../../../tests/iptv-mock/server.mjs';
+import { startMock } from '../../../tests/iptv-mock/server.ts';
 import {
   createCatalog,
   listLink,

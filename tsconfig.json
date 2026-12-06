@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   // What Node runs (`node file.ts`, type stripping) or loads as a tool's config: scripts, the fixture generator, the
-  // native shells' configs. Erasable syntax only; imports name their .ts files.
+  // test servers and tools (tests/), the native shells' configs. Erasable syntax only; imports name their .ts files.
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
@@ -9,13 +9,12 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
-    "declaration": false,
-    // Only until tests/iptv-mock/server.mjs is TypeScript: scripts/old-engines.ts imports it, typed by inference.
-    "allowJs": true
+    "declaration": false
   },
   "include": [
     "scripts",
     "fixtures/iptv",
+    "tests",
     "packages/player/native/mpv-player/scripts",
     "apps/native/*.config.ts",
     "apps/native/scripts",
