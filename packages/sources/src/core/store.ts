@@ -20,8 +20,6 @@ export interface State {
   /** Aborts the running sync. */
   stop?: AbortController;
   cache: Map<string, Promise<unknown>>;
-  /** Timers that drop an idle cache entry (memo's `idle`). */
-  idle: Map<string, ReturnType<typeof setTimeout>>;
 }
 const states = new Map<string, State>();
 /** Removed ids: a find or a stream still running must not write them back. */
@@ -29,7 +27,7 @@ const removed = new Set<string>();
 
 export function state(id: string): State {
   let s = states.get(id);
-  if (!s) states.set(id, (s = { gone: removed.has(id), cache: new Map(), idle: new Map() }));
+  if (!s) states.set(id, (s = { gone: removed.has(id), cache: new Map() }));
   return s;
 }
 
@@ -235,27 +233,14 @@ export async function wipe(id: string, reuse = false): Promise<void> {
   if (reuse) removed.delete(id);
 }
 
-/** Loads once per source and key; `forget` drops it after a sync wrote new data. With `idle` (ms) it is also dropped
- *  once no call has asked for it for that long, for what is needed only now and then. A caller still using what it got
- *  keeps it; the next call loads again. */
-export function memo<T>(id: string, key: string, load: () => Promise<T>, idle?: number): Promise<T> {
+/** Loads once per source and key; `forget` drops it after a sync wrote new data. */
+export function memo<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
   const s = state(id),
     c = s.cache;
   let p = c.get(key) as Promise<T> | undefined;
   if (!p) {
     c.set(key, (p = load()));
     p.then(undefined, () => c.delete(key));
-  }
-  if (idle) {
-    clearTimeout(s.idle.get(key));
-    const loaded = p;
-    s.idle.set(
-      key,
-      setTimeout(() => {
-        s.idle.delete(key);
-        if (c.get(key) === loaded) c.delete(key);
-      }, idle),
-    );
   }
   return p;
 }
@@ -264,11 +249,6 @@ export function memo<T>(id: string, key: string, load: () => Promise<T>, idle?: 
 export function forget(id: string, key?: string, only?: Promise<unknown>): void {
   const s = state(id);
   if (key !== undefined && only && s.cache.get(key) !== only) return;
-  const keys = key === undefined ? Array.from(s.idle.keys()) : [key];
-  for (const k of keys) {
-    clearTimeout(s.idle.get(k));
-    s.idle.delete(k);
-  }
   if (key === undefined) s.cache.clear();
   else s.cache.delete(key);
 }

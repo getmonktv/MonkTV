@@ -105,9 +105,6 @@ async function loadGuide(id: string): Promise<GuideData | undefined> {
   return { ...head, b: rows.slice(1) as GuideData['b'] };
 }
 
-/** How long the index of a source's films or series stays in memory after Play or a stream last asked for it. */
-export const VOD_IDLE = 3 * 60_000;
-
 /** A string's 32-bit FNV-1a over UTF-16 units: memory only, never stored. */
 function hash(s: string): number {
   let h = 0x811c9dc5;
@@ -147,7 +144,8 @@ class Lookup {
 }
 
 /** What Play needs to find a film or a series without keeping the list: row places by TMDB id, by title and by key
- *  (a series row by its episodes' keys). The rows stay in storage. */
+ *  (a series row by its episodes' keys). The rows stay in storage. Kept until a sync replaces the list: it is small
+ *  (~1 MB for 31k films), and building it again reads every stored page. */
 interface VodIndex {
   g: number;
   tmdb: Lookup;
@@ -157,29 +155,24 @@ interface VodIndex {
 type VodList = 'movies' | 'series';
 
 function vodIndex(id: string, name: VodList): Promise<VodIndex | undefined> {
-  return memo(
-    id,
-    `${name}Index`,
-    async () => {
-      let ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
-      const g = await kvEachPage<MovieRow | SeriesRow>(id, name, (rows, page) => {
-        // Page 0 again: a sync replaced the list meanwhile.
-        if (!page) ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
-        for (let i = 0; i < rows.length; i++) {
-          const r = rows[i]!,
-            place = page * SLOT + i;
-          if (r.tmdb) ix.tmdb.add(r.tmdb, place);
-          if (r.title) ix.titles.add(hash(r.title), place);
-          const eps = (r as SeriesRow).episodes;
-          if (name === 'movies') ix.keys.add(hash(r.key), place);
-          else if (eps) for (const e of eps) ix.keys.add(hash(e.key), place);
-        }
-      });
-      if (g === undefined) return undefined;
-      return { g, tmdb: ix.tmdb.seal(), titles: ix.titles.seal(), keys: ix.keys.seal() };
-    },
-    VOD_IDLE,
-  );
+  return memo(id, `${name}Index`, async () => {
+    let ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
+    const g = await kvEachPage<MovieRow | SeriesRow>(id, name, (rows, page) => {
+      // Page 0 again: a sync replaced the list meanwhile.
+      if (!page) ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i]!,
+          place = page * SLOT + i;
+        if (r.tmdb) ix.tmdb.add(r.tmdb, place);
+        if (r.title) ix.titles.add(hash(r.title), place);
+        const eps = (r as SeriesRow).episodes;
+        if (name === 'movies') ix.keys.add(hash(r.key), place);
+        else if (eps) for (const e of eps) ix.keys.add(hash(e.key), place);
+      }
+    });
+    if (g === undefined) return undefined;
+    return { g, tmdb: ix.tmdb.seal(), titles: ix.titles.seal(), keys: ix.keys.seal() };
+  });
 }
 
 /** The rows at the places `pick` gives, in provider order, read page by page from storage; undefined when no list is

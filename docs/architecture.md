@@ -79,8 +79,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   order: `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation). A list source keeps no film or series
-  list in memory: `find` and `stream` use an index of row places by TMDB id, title and key (8 bytes a row, built from
-  the stored pages, dropped after 3 min unused: `VOD_IDLE`) and read only the pages holding the rows they need.
+  list in memory: `find` and `stream` use an index of row places by TMDB id, title and key (8 bytes a row, built once from
+  the stored pages and kept until a sync replaces the list) and read only the pages holding the rows they need.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use

@@ -1,10 +1,10 @@
 // Pure parts: URL credentials, ids, title matching, M3U and XMLTV parsing, the stored guide.
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
-import { loadLive, rowByKey, titleFields, VOD_IDLE } from '../src/core/library';
+import { loadLive, rowByKey, titleFields } from '../src/core/library';
 import type { Lists, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
@@ -26,7 +26,7 @@ import { detectXtream } from '../src/xtream/detect';
 import { CompactGuide, TextPages } from '../src/xmltv/guide';
 import type { GuideData, TextPage } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
-import { forget, kvGetRows, kvSet, kvSetRows, memo, state } from '../src/core/store';
+import { forget, kvGetRows, kvSet, kvSetRows, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
@@ -756,38 +756,7 @@ describe('stored lists', () => {
     await removeSource(id);
   });
 
-  it('an idle cache entry is dropped; a caller holding it keeps it, the next call loads again', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      const id = 'src_memo_idle';
-      let loads = 0;
-      const load = async (): Promise<number[]> => [++loads];
-      const first = await memo(id, 'k', load, 1000);
-      vi.advanceTimersByTime(900);
-      // Asked again before the end: the wait starts over.
-      expect(await memo(id, 'k', load, 1000)).toBe(first);
-      vi.advanceTimersByTime(900);
-      expect(await memo(id, 'k', load, 1000)).toBe(first);
-      vi.advanceTimersByTime(1000);
-      const second = await memo(id, 'k', load, 1000);
-      expect(second).not.toBe(first);
-      expect(first).toEqual([1]);
-      expect(loads).toBe(2);
-      // A sync's forget clears the timer: a reload after it is not dropped by the old one.
-      forget(id);
-      const third = await memo(id, 'k', load, 1000);
-      vi.advanceTimersByTime(999);
-      expect(await memo(id, 'k', load, 1000)).toBe(third);
-      expect(vi.getTimerCount()).toBe(1);
-      forget(id);
-      expect(vi.getTimerCount()).toBe(0);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('Play keeps only an index of films and series, reads their rows from storage and drops it when idle', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  it('Play keeps only an index of films and series, reads their rows from storage', async () => {
     const id = 'src_vod_index';
     try {
       const film = (i: number, name: string, tmdb?: number): MovieRow => ({
@@ -831,18 +800,13 @@ describe('stored lists', () => {
       await kvSetRows(id, 'movies', movies, signal());
       expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m7']);
 
-      // Zapping asks for channels only: the index still goes once Play has not asked for a while.
-      vi.advanceTimersByTime(VOD_IDLE - 1);
+      // Zapping asks for channels only: it builds no index.
+      forget(id);
       expect((await rowByKey(id, 'c1'))?.name).toBe('One');
-      expect(cache.has('moviesIndex')).toBe(true);
-      vi.advanceTimersByTime(1);
       expect(Array.from(cache.keys())).toEqual(['live']);
-      expect(vi.getTimerCount()).toBe(0);
-      expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m7']);
       expect(await loadLive(id)).toBe(await loadLive(id));
     } finally {
       await removeSource(id);
-      vi.useRealTimers();
     }
   });
 
