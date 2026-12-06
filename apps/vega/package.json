@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "React Native for Vega shell: Fire TV on Vega OS. Its own React Native (Amazon's), the shared packages through the 'vega' condition.",
+  "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "start": "react-native start",

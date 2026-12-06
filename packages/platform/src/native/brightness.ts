@@ -1,5 +1,5 @@
 // Phones and tablets: the screen's brightness for the player (expo-brightness). TV builds never import it and do not link
-// the module (apps/native/app.config.js).
+// the module (apps/native/app.config.ts).
 import { Platform as RN } from 'react-native';
 import * as B from 'expo-brightness';
 import type { Brightness } from '../types';

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Expo shell: Android phone/tablet/TV, iPhone/iPad, Apple TV. Metro only: no web engines.",
+  "type": "module",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",

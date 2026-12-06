@@ -4,7 +4,7 @@ import { App, configure } from '@monktv/app';
 import { version } from './package.json';
 import { name } from './app.json';
 
-// Inlined at build time (metro.config.js, babel.config.js); empty without them.
+// Inlined at build time (metro.config.ts, babel.config.ts); empty without them.
 configure({
   tmdbKey: process.env.MONKTV_TMDB_KEY || '',
   trakt: {

@@ -13,7 +13,7 @@ case "$TO" in
   *.app) SDK=appletvsimulator; DEST='generic/platform=tvOS Simulator'; ARGS=("ARCHS=$(uname -m)" CODE_SIGN_IDENTITY=-) ;;
   *) echo "The output ends in .ipa (Apple TV) or .app (tvOS Simulator)."; exit 1 ;;
 esac
-node "$N/scripts/tmdb-key.js" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
+node "$N/scripts/tmdb-key.ts" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
 for v in $(env | sed -n 's/^\(EXPO_PUBLIC_MONKTV_[A-Z0-9_]*\)=.*/\1/p'); do unset "$v"; done # no test switch
 export EXPO_TV=1 LANG=en_US.UTF-8 CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true METRO_MAX_WORKERS=$WORKERS
 mkdir -p "$OUT"
@@ -40,7 +40,7 @@ video = any('RCTVideo' in d for d, _, _ in walk)
 print('foreign code:', bad or 'none', '| root certificates:', pem, '| react-native-video:', video)
 sys.exit(1 if bad or not pem or video else 0)
 PY
-node "$N/scripts/tmdb-key.js" "$APP/main.jsbundle" || [ "${NO_TMDB:-}" = 1 ] || exit 1
+node "$N/scripts/tmdb-key.ts" "$APP/main.jsbundle" || [ "${NO_TMDB:-}" = 1 ] || exit 1
 /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" | sed 's/^/tvOS at least /'
 if [ "$SDK" = appletvsimulator ]; then rm -rf "$TO" && cp -R "$APP" "$TO"; else
   rm -rf "$OUT/tvos-app" && mkdir -p "$OUT/tvos-app/Payload" && cp -R "$APP" "$OUT/tvos-app/Payload/"

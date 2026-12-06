@@ -30,7 +30,7 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - Metro: package exports on; `.android`/`.ios` suffixes apply to relative imports inside the native entry. Build-time
   switches are inlined `EXPO_PUBLIC_*` values (`EXPO_PUBLIC_TV`, `EXPO_PUBLIC_TRAILER_EMBED`) so Metro drops the imports
   a build has not.
-- Vega (`apps/vega/metro.config.js`): the `vega` condition (not `import`: Babel's ESM helpers break Vega's bundle),
+- Vega (`apps/vega/metro.config.ts`): the `vega` condition (not `import`: Babel's ESM helpers break Vega's bundle),
   React Native resolved as `@amazon-devices/react-native-kepler`, Amazon's ports for svg and safe-area; platform
   `kepler` (`native/input.kepler.tsx`).
 - TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`.
@@ -236,8 +236,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   right click (or menu key) is the long press. TVs: held OK or Menu, unchanged.
   - **Haptics** (`platform.haptic`, phones and tablets only): expo-haptics, the Expo SDK's module. iOS: the system's
     generators ('impact' medium, 'select'); Android only `performAndroidHapticsAsync` (the view's own feedback: no
-    VIBRATE permission, which app.config.js blocks; its Vibrator calls are never used). 'select' only for a switch, a
-    segmented choice and a dropped row. TV builds leave it out (app.config.js, `build-contents`); the DOM has none.
+    VIBRATE permission, which app.config.ts blocks; its Vibrator calls are never used). 'select' only for a switch, a
+    segmented choice and a dropped row. TV builds leave it out (app.config.ts, `build-contents`); the DOM has none.
   - **The menu is our sheet**, not iOS's own UIContextMenu (measured Dec 2026: `@react-native-menu/menu` 2.4.0 opens
     one on a long press under Fabric; zeego and react-native-ios-context-menu sit on it or on an unmaintained
     utilities package). A native menu declares its actions before the press, so every card would carry a native view

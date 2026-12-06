@@ -14,7 +14,7 @@ export const controls = video.controls;
 // No tab slot: one app instance per device.
 export const playback: Playback = createPlayback(engine, platform);
 
-/** Inlined by Metro (apps/native/metro.config.js): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
+/** Inlined by Metro (apps/native/metro.config.ts): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
  *  '1' in TV builds (EXPO_TV=1). */
 declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
 /** The trailer in the device's player (direct.ts: the stream from youtube.ts, no YouTube marks); when that has no

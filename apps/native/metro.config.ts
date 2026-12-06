@@ -1,9 +1,9 @@
 // Expo's defaults already fit the workspace: they watch every package, resolve package exports and add the
 // 'react-native' condition on Android and iOS, so @monktv/* load their native entries (docs/architecture.md).
-const { getDefaultConfig } = require('expo/metro-config');
-const { ENV_FILE, accountKeys, tmdbKey } = require('./scripts/tmdb-key');
+import { getDefaultConfig } from 'expo/metro-config';
+import { ENV_FILE, accountKeys, tmdbKey } from './scripts/tmdb-key.ts';
 
-// The bundled TMDB key (scripts/tmdb-key.js). Metro workers inherit process.env, and babel-preset-expo inlines
+// The bundled TMDB key (scripts/tmdb-key.ts). Metro workers inherit process.env, and babel-preset-expo inlines
 // EXPO_PUBLIC_* into the bundle. It is never logged. Without one Metro stops, unless NO_TMDB=1 asks for a build on
 // Cinemeta: `expo start` (what a Debug run in Xcode loads the app from: Xcode's bundle step skips Debug builds) and the
 // bundle step of Release builds (Xcode's Archive, ipa.sh, Gradle's assembleRelease, apk.sh).
@@ -37,10 +37,13 @@ if (embed) process.env.EXPO_PUBLIC_TRAILER_EMBED = '1';
 const tv = process.env.EXPO_TV === '1';
 process.env.EXPO_PUBLIC_TV = tv ? '1' : '0';
 
-const config = getDefaultConfig(__dirname);
-// The key and the switches are inlined when a file is transformed: a cache made without them (or with them) must not
-// be reused.
-config.cacheVersion = `${config.cacheVersion}:${key ? 'tmdb-key' : 'no-tmdb-key'}:${embed ? 'embed' : 'direct'}:${tv ? 'tv' : 'phone'}:${accounts}`;
-// Fewer parallel transforms on a small or hot machine.
-if (process.env.METRO_MAX_WORKERS) config.maxWorkers = Number(process.env.METRO_MAX_WORKERS);
-module.exports = config;
+const config = getDefaultConfig(import.meta.dirname);
+const workers = Number(process.env.METRO_MAX_WORKERS);
+export default {
+  ...config,
+  // The key and the switches are inlined when a file is transformed: a cache made without them (or with them) must not
+  // be reused.
+  cacheVersion: `${config.cacheVersion}:${key ? 'tmdb-key' : 'no-tmdb-key'}:${embed ? 'embed' : 'direct'}:${tv ? 'tv' : 'phone'}:${accounts}`,
+  // Fewer parallel transforms on a small or hot machine (METRO_MAX_WORKERS).
+  ...(workers ? { maxWorkers: workers } : {}),
+};

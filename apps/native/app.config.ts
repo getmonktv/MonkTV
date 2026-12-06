@@ -1,9 +1,21 @@
 // One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; Apple TV
 // with -p ios) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
-const { withAndroidManifest, withPodfile, withSettingsGradle } = require('expo/config-plugins');
+// Expo evaluates this file as CommonJS (its own TypeScript transform): no import.meta, paths come from projectRoot.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+import {
+  type ConfigPlugin,
+  withAndroidManifest,
+  withPlugins,
+  withPodfile,
+  withSettingsGradle,
+} from 'expo/config-plugins';
+import { version } from './package.json';
+
+/** Expo's config, with plugins as Expo applies them (withPlugins): its ExpoConfig type leaves function plugins out. */
+type AppConfig = Omit<ExpoConfig, 'plugins'> & { plugins: Parameters<typeof withPlugins>[1] };
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0A1020';
 // The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
@@ -12,11 +24,11 @@ const NAVY = '#182E5A';
 
 // expo-video plays trailers on iPhone, iPad and Apple TV (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
-// (an Expo module: react-native.config.js cannot leave it out). @monktv/platform's Android module (the phone input's
+// (an Expo module: react-native.config.ts cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
 // TV builds have no player gestures, no portrait lock and no haptics, so no expo-brightness, expo-screen-orientation or
 // expo-haptics.
-function withAndroidExcludes(config) {
+const withAndroidExcludes: ConfigPlugin = (config) => {
   const out = [
     'expo-video',
     ...(tv ? ['expo-brightness', 'expo-screen-orientation', 'expo-haptics'] : ['@monktv/platform']),
@@ -29,7 +41,7 @@ function withAndroidExcludes(config) {
     c.modResults.contents = c.modResults.contents.replace(at, `expoAutolinking.exclude = [${out}]\n${at}`);
     return c;
   });
-}
+};
 
 // Apple TV links no Liquid Glass (TV builds show none), nor what tvOS lacks: brightness, screen orientation, the Speech
 // framework, haptics, a photo library (autolinking would skip these with a warning; the image manipulator only serves
@@ -43,7 +55,7 @@ const APPLE_TV_EXCLUDES = [
   'expo-image-picker',
   'expo-image-manipulator',
 ];
-function withAppleTVExcludes(config) {
+const withAppleTVExcludes: ConfigPlugin = (config) => {
   if (!tv) return config;
   return withPodfile(config, (c) => {
     const at = 'use_expo_modules!';
@@ -52,13 +64,13 @@ function withAppleTVExcludes(config) {
     c.modResults.contents = c.modResults.contents.replace(`  ${at}\n`, `  ${at}(exclude: [${list}])\n`);
     return c;
   });
-}
+};
 
 // The Apple TV icon and Top Shelf: the splash's logo on the navy it melts into, sized by macOS's sips at prebuild into
 // .expo/tvos (not committed; remade when the splash changes). Flat: every layer of the icon is the same image.
-function appleTVImages() {
-  const src = path.join(__dirname, 'assets/splash.png');
-  const dir = path.join(__dirname, '.expo/tvos');
+function appleTVImages(root: string) {
+  const src = join(root, 'assets/splash.png');
+  const dir = join(root, '.expo/tvos');
   const sizes = {
     icon: [1280, 768, 540],
     iconSmall: [400, 240, 170],
@@ -67,35 +79,36 @@ function appleTVImages() {
     topShelf2x: [3840, 1440, 880],
     topShelfWide: [2320, 720, 440],
     topShelfWide2x: [4640, 1440, 880],
-  };
-  const out = {};
-  for (const [name, [w, h, logo]] of Object.entries(sizes)) {
-    const to = (out[name] = path.join(dir, `${name}.png`));
-    if (fs.existsSync(to) && fs.statSync(to).mtimeMs > fs.statSync(src).mtimeMs) continue;
-    fs.mkdirSync(dir, { recursive: true });
-    const run = (...a) => execFileSync('sips', a, { stdio: 'ignore' });
-    run('-Z', String(logo), src, '--out', to);
-    run('-p', String(h), String(w), '--padColor', NAVY.slice(1), to, '--out', to);
-  }
-  return out;
+  } satisfies Record<string, [number, number, number]>;
+  const run = (...a: string[]) => execFileSync('sips', a, { stdio: 'ignore' });
+  return Object.fromEntries(
+    Object.entries(sizes).map(([name, [w, h, logo]]) => {
+      const to = join(dir, `${name}.png`);
+      if (!existsSync(to) || statSync(to).mtimeMs <= statSync(src).mtimeMs) {
+        mkdirSync(dir, { recursive: true });
+        run('-Z', String(logo), src, '--out', to);
+        run('-p', String(h), String(w), '--padColor', NAVY.slice(1), to, '--out', to);
+      }
+      return [name, to];
+    }),
+  );
 }
 
 // react-native-svg's podspec finds React Native by the folder above `require.resolve('react-native/package.json')`:
 // under pnpm that is the store's react-native-tvos, whose node_modules has no `react-native`, and `pod install` stops
 // ("Invalid RNSVG.podspec"). Its documented fallback is REACT_NATIVE_NODE_MODULES_DIR: this app's node_modules, where
 // `react-native` is linked. Set at the top of the Podfile, so every `pod install` has it (a value from the shell wins).
-function withReactNativeDir(config) {
-  return withPodfile(config, (c) => {
+const withReactNativeDir: ConfigPlugin = (config) =>
+  withPodfile(config, (c) => {
     const line = "ENV['REACT_NATIVE_NODE_MODULES_DIR'] ||= File.expand_path('../node_modules', __dir__)";
     if (!c.modResults.contents.includes(line)) c.modResults.contents = `${line}\n${c.modResults.contents}`;
     return c;
   });
-}
 
 // Voice search asks for RECORD_AUDIO, which on its own makes Google Play offer the app only to devices with a microphone:
 // most TVs and boxes have none of their own. Without one, Search shows no microphone or the recognizer says so.
-function withOptionalMicrophone(config) {
-  return withAndroidManifest(config, (c) => {
+const withOptionalMicrophone: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (c) => {
     const m = c.modResults.manifest;
     const features = (m['uses-feature'] = m['uses-feature'] || []);
     const name = 'android.hardware.microphone';
@@ -103,12 +116,11 @@ function withOptionalMicrophone(config) {
       features.push({ $: { 'android:name': name, 'android:required': 'false' } });
     return c;
   });
-}
 
-module.exports = {
+export default ({ projectRoot }: ConfigContext): AppConfig => ({
   name: 'MonkTV',
   slug: 'monktv',
-  version: require('./package.json').version,
+  version,
   orientation: 'default',
   icon: './assets/icon.png',
   // Phones and tablets report the device's appearance (Settings › Appearance › Auto; the app forces Dark or Light
@@ -144,17 +156,17 @@ module.exports = {
     // The Android TV launcher banner (320×180; Fire TV ignores it: its store listing sets one), the Apple TV icon and
     // Top Shelf (only on a Mac, where tvOS builds are made), tvOS at least as the iOS build (16.4).
     ...(tv
-      ? [
+      ? ([
           [
             '@react-native-tvos/config-tv',
             {
               isTV: true,
               androidTVBanner: './assets/tv_banner.png',
               tvosDeploymentTarget: '16.4',
-              ...(process.platform === 'darwin' ? { appleTVImages: appleTVImages() } : {}),
+              ...(process.platform === 'darwin' ? { appleTVImages: appleTVImages(projectRoot) } : {}),
             },
           ],
-        ]
+        ] satisfies AppConfig['plugins'])
       : []),
     // The big logo, until the first screen is ready (platform.ready()). iOS: 260 pt wide, the logo about 213 pt.
     // Android 12+ shows only the 192 dp circle of a 288 dp icon area: the logo, centred on its smallest enclosing
@@ -172,7 +184,7 @@ module.exports = {
     'expo-system-ui',
     // Cleartext: most IPTV panels are http only and Android blocks it by default.
     ['expo-build-properties', { android: { usesCleartextTraffic: true }, ios: { deploymentTarget: '16.4' } }],
-    // Media3 is the Android engine; iOS uses mpv (react-native.config.js keeps the library out of the iOS build).
+    // Media3 is the Android engine; iOS uses mpv (react-native.config.ts keeps the library out of the iOS build).
     [
       'react-native-video',
       {
@@ -213,4 +225,4 @@ module.exports = {
     withAppleTVExcludes,
     withReactNativeDir,
   ],
-};
+});

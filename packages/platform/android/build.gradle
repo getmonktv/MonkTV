@@ -1,5 +1,5 @@
 // The phone input's server (src/native/phone-input.ts) and the launcher's Watch Next row (src/native/launcher.ts):
-// linked into Android TV builds only (apps/native/app.config.js).
+// linked into Android TV builds only (apps/native/app.config.ts).
 plugins {
   id 'com.android.library'
   id 'expo-module-gradle-plugin'

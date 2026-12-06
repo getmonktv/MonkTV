@@ -16,6 +16,9 @@
   "include": [
     "scripts",
     "fixtures/iptv",
-    "packages/player/native/mpv-player/scripts"
+    "packages/player/native/mpv-player/scripts",
+    "apps/native/*.config.ts",
+    "apps/native/scripts",
+    "apps/vega/*.config.ts"
   ]
 }

@@ -1,4 +1,4 @@
-/** Inlined at build time (babel.config.js). */
+/** Inlined at build time (babel.config.ts). */
 declare const process: {
   env: {
     MONKTV_TMDB_KEY?: string;

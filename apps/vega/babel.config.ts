@@ -1,5 +1,5 @@
-// The keys of metro.config.js are inlined here, and only these: the rest of process.env stays out of the bundle.
-module.exports = {
+// The keys of metro.config.ts are inlined here, and only these: the rest of process.env stays out of the bundle.
+export default {
   presets: ['module:@react-native/babel-preset'],
   plugins: [
     // htmlparser2 (XMLTV guides) re-exports namespaces, which the React Native preset does not transform.

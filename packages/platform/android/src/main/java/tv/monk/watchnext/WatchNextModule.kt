@@ -39,7 +39,7 @@ class Item : Record {
  * Android TV's Watch Next row (Google TV: Continue watching) mirrors the app's Continue watching: one program per title,
  * kept by its catalog id (the internal provider id), updated in place, deleted when the app's row no longer has it.
  * A program the user removed from the launcher stays removed until the title is watched again (a newer `at`). The
- * provider only returns this app's own programs. Linked in TV builds only (app.config.js); a no-op on phones.
+ * provider only returns this app's own programs. Linked in TV builds only (app.config.ts); a no-op on phones.
  */
 class WatchNextModule : Module() {
   private val context: Context

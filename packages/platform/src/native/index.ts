@@ -109,7 +109,7 @@ const systemScheme: SystemScheme | undefined = RN.isTV
 
 let launched = false;
 
-/** Inlined by Metro (apps/native/metro.config.js): '1' in TV builds (EXPO_TV=1), '0' in the others. */
+/** Inlined by Metro (apps/native/metro.config.ts): '1' in TV builds (EXPO_TV=1), '0' in the others. */
 declare const process: { env: { EXPO_PUBLIC_TV?: string } };
 declare const require: (id: string) => unknown;
 /** The player's gestures, brightness and the phone's portrait lock: not in TV builds, whose production bundle drops
