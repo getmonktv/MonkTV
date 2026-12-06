@@ -7,6 +7,8 @@ import type {
   Candidate,
   Channel,
   Guide,
+  GuideFrom,
+  GuideStatus,
   InUse,
   Programme,
   Source,
@@ -99,12 +101,20 @@ export interface GuideChannels {
   days: number[];
 }
 
+/** A sync's guide links (they may hold credentials: memory only), where they came from, and whether the source has
+ *  a guide of its own (a user's link replaces it). */
+export interface GuideLinks {
+  urls: string[];
+  from: Exclude<GuideFrom, 'none'>;
+  own: boolean;
+}
+
 export interface ListKind {
   /** The stages of its sync in order, each with its share (Meter): its downloads, the lists stored, the guide. */
   plan?: readonly Stage[];
-  /** Downloads the lists, handing each to `save`, and gives the XMLTV URLs for the guide (they may hold credentials:
-   *  memory only). Tells `meter` each download's stage, bytes and items found, and yields often. */
-  lists(signal: AbortSignal, meter: Meter, save: Save): Promise<string[]>;
+  /** Downloads the lists, handing each to `save`, and gives the guide's links. Tells `meter` each download's stage,
+   *  bytes and items found, and yields often. */
+  lists(signal: AbortSignal, meter: Meter, save: Save): Promise<GuideLinks>;
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
   /** Episodes of a series whose row carries none. */
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
@@ -127,6 +137,26 @@ export function onChannelsChanged(fn: (sourceId: string) => void): () => void {
 
 /** What each download of the last sync found (core/progress Counts). */
 const COUNTS = 'syncCounts';
+/** What the last sync found of the guide (GuideStatus). */
+const GUIDE_STATUS = 'guideStatus';
+
+/** The guide status a sync records from its links and what came of them. A failure, or a sync with no link, keeps
+ *  the earlier guide (it stays in use), so its numbers stay too. */
+export function guideStatus(
+  links: GuideLinks,
+  got: { matched: number; until: number } | { error: GuideStatus['error'] } | undefined,
+  channels: number,
+  before: GuideStatus | undefined,
+  at: number,
+): GuideStatus {
+  const out: GuideStatus = { from: links.urls.length ? links.from : 'none', own: links.own };
+  if (got && 'matched' in got) out.guide = { matched: got.matched, channels, until: got.until, at };
+  else {
+    if (got && got.error) out.error = got.error;
+    if (before?.guide) out.guide = before.guide;
+  }
+  return out;
+}
 
 /** The guide is stored as a list: its head, then the programmes of each XMLTV channel (xmltv/guide guideRows). Their
  *  descriptions are the list `guideText`, one TextPage per stored page. */
@@ -415,6 +445,8 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     signal = controller.signal;
     const run = (async () => {
       let chans: GuideChannels | undefined;
+      /** Channels in the new list. */
+      let channels = 0;
       // What the last sync found moves a download that says no length.
       meter.guess(await kvGet<Counts>(id, COUNTS));
       // What memory holds of the old lists goes before the new ones download, not after.
@@ -426,6 +458,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         let stored = 0;
         if (name === 'live') {
           const c: GuideChannels = (chans = { ids: [], epg: [], shift: [], days: [] });
+          channels = rows.length;
           for (let i = 0; i < rows.length; i++) {
             if (!(i & 1023)) await tick();
             const r = rows[i] as LiveRow;
@@ -458,29 +491,39 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         forget(id, name === 'live' ? 'live' : `${name}Index`);
         if (head) listeners.forEach((f) => f(id));
       };
-      const epg = await kind.lists(signal, meter, save);
+      const links = await kind.lists(signal, meter, save);
+      const epg = links.urls;
       forget(id);
+      let got: Parameters<typeof guideStatus>[1];
+      if (epg.length && chans && !chans.ids.length) got = { error: 'unmatched' };
       if (epg.length && chans && chans.ids.length) {
         try {
           meter.stage('guide', false);
           const { ingestGuide } = await import('../xmltv');
-          const got = await ingestGuide(epg, chans, { signal, scope: id, meter });
-          if (got) {
+          const g = await ingestGuide(epg, chans, { signal, scope: id, meter });
+          got = 'error' in g ? g : { matched: g.matched, until: g.until };
+          if (!('error' in g)) {
             meter.stage('guide', true);
-            const { rows, weight } = guideRows(got.guide);
-            const total = got.texts.length + rows.length;
+            const { rows, weight } = guideRows(g.guide);
+            const total = g.texts.length + rows.length;
             let stored = 0;
             const each = (page: unknown[]): void => meter.count((stored += page.length), total);
             // Texts first: until the guide switches too, its old one finds another stamp on them and shows none.
-            await kvSetRows(id, TEXT, got.texts, signal, () => Infinity, each);
+            await kvSetRows(id, TEXT, g.texts, signal, () => Infinity, each);
             await kvSetRows(id, 'guide', rows, signal, weight, each);
           }
           forget(id, 'guideObject');
         } catch (e) {
-          // The lists are saved; a broken guide keeps the previous one.
+          // The lists are saved; a guide that could not be stored keeps the previous one, and so does its status.
           if (isAbort(e)) throw e;
+          got = undefined;
         }
       }
+      // A source with no channels has no guide to speak of.
+      if (channels && kind.setGuide) {
+        const before = await kvGet<GuideStatus>(id, GUIDE_STATUS);
+        await kvSet(id, GUIDE_STATUS, guideStatus(links, got, channels, before, Date.now()));
+      } else if (await kvGet(id, GUIDE_STATUS)) await kvSet(id, GUIDE_STATUS, null);
       meter.end();
       await kvSet(id, COUNTS, meter.counts).catch(() => undefined);
     })();
@@ -509,6 +552,9 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     guide: (signal) =>
       ready(() => memo(id, 'guideObject', async () => loadGuide(id, (await guideShift()) * 60)), signal),
     guideShift,
+    async guideStatus() {
+      return (await kvGet<GuideStatus | null>(id, GUIDE_STATUS)) ?? undefined;
+    },
     async setGuideShift(minutes) {
       const m = Math.max(-720, Math.min(720, Math.round(minutes / 30) * 30));
       await kvSet(id, GUIDE_SHIFT, m);

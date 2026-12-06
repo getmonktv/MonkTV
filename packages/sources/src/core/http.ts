@@ -92,6 +92,16 @@ export function statusError(status: number): SourceError {
   return new SourceError('unreachable', `The server answered HTTP ${status}.`);
 }
 
+/** Errors of a server that did not answer in time (isTimeout). */
+const timeouts = new WeakSet<Error>();
+function timeoutError(detail: string): SourceError {
+  const e = new SourceError('unreachable', detail);
+  timeouts.add(e);
+  return e;
+}
+/** The server did not answer, or stopped sending, in time. */
+export const isTimeout = (e: unknown): boolean => e instanceof Error && timeouts.has(e);
+
 export async function get(url: string, o: GetOptions): Promise<Res> {
   const u = parseUrl(url);
   if (!u || (u.scheme !== 'http' && u.scheme !== 'https'))
@@ -161,7 +171,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     free();
     o.signal.removeEventListener('abort', onAbort);
     if (o.signal.aborted) throw abortError();
-    if (timedOut) throw new SourceError('unreachable', 'The server did not answer in time.');
+    if (timedOut) throw timeoutError('The server did not answer in time.');
     if (e instanceof SourceError) throw e;
     // Browsers report CORS refusals and unreachable servers alike.
     throw web
@@ -207,10 +217,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
             ? Promise.resolve(undefined)
             : ((gotWhole = true), res.arrayBuffer().then((b) => (b.byteLength ? new Uint8Array(b) : undefined)));
         const stalled = new Promise<never>((_r, reject) => {
-          idle = setTimeout(
-            () => reject(new SourceError('unreachable', 'The server stopped sending data.')),
-            BODY_IDLE_MS,
-          );
+          idle = setTimeout(() => reject(timeoutError('The server stopped sending data.')), BODY_IDLE_MS);
         });
         const chunk = await raceAbort(Promise.race([next, stalled]), o.signal);
         if (chunk === undefined) {

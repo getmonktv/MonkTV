@@ -94,6 +94,12 @@ describe('a synced panel', () => {
     expect(Object.keys(w[0]!)).toEqual(['start', 'end', 'title']);
     const texts = await Promise.all(onAir.map((c) => g.description(c.id, g.nowNext(c.id, now)![0]!.start)));
     expect(texts.filter((d) => d && d.length > 10).length).toBeGreaterThan(3);
+    // Its status: the panel's own guide, some channels with programmes of all of them, no link kept.
+    const st = (await src.guideStatus!())!;
+    expect(st).toMatchObject({ from: 'panel', own: true, guide: { channels: ch.length } });
+    expect(st.guide!.matched).toBeGreaterThan(5);
+    expect(st.guide!.until).toBeGreaterThan(now);
+    expect(JSON.stringify(st)).not.toMatch(/http|xmltv/);
   });
 
   it('finds a movie by tmdb id, and by exact title and year', async () => {

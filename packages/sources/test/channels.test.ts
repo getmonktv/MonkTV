@@ -32,7 +32,7 @@ async function synced(id: string, live: LiveRow[]): Promise<ChannelList> {
         await save('live', live.slice());
         await save('movies', []);
         await save('series', []);
-        return [];
+        return { urls: [], from: 'playlist', own: false };
       },
       stream: () => Promise.reject(new Error('no stream here')),
     },

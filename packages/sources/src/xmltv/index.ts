@@ -3,11 +3,13 @@
 // programmes are skipped while parsing, so memory stays bounded on 100 MB guides; a kept programme is a place in its
 // channel's arrays, and its title and description are copies (own), each text once. Loaded only during a sync.
 import { Parser } from 'htmlparser2';
-import { bounded, get } from '../core/http';
+import { bounded, get, isTimeout } from '../core/http';
 import type { Body } from '../core/http';
 import type { GuideChannels } from '../core/library';
 import type { Meter } from '../core/progress';
 import { abortError, isAbort, own, pacer } from '../core/util';
+import { SourceError } from '../types';
+import type { GuideError } from '../types';
 import { TextPages } from './guide';
 import type { GuideData, TextPage } from './guide';
 
@@ -158,10 +160,21 @@ function decoderFor(b: Uint8Array): TextDecoder {
   return new TextDecoder('utf-8');
 }
 
+/** What one XMLTV body held: whether a cap stopped it, characters read, a <tv> root seen, programmes in all, those of
+ *  owned channels (in their window or not), those kept. */
+export interface Parsed {
+  capped: boolean;
+  chars: number;
+  tv: boolean;
+  all: number;
+  mine: number;
+  kept: number;
+}
+
 /**
  * Parses one XMLTV body into `into` (programmes per owned channel id, lowercased, not yet deduped). `owned` maps each
  * channel to the start of its window, which ends at `to`. `texts` holds one copy of each title and description (shared
- * by the bodies of one guide). `onCount` hears the programmes kept so far. Returns true when a cap stopped it.
+ * by the bodies of one guide). `onCount` hears the programmes kept so far.
  */
 export async function parseXmltv(
   raw: Body,
@@ -172,7 +185,7 @@ export async function parseXmltv(
   signal: AbortSignal,
   texts: Map<string, string> = new Map(),
   onCount?: (kept: number) => void,
-): Promise<boolean> {
+): Promise<Parsed> {
   const once = (v: string): string => {
     const t = texts.get(v);
     if (t !== undefined) return t;
@@ -187,6 +200,10 @@ export async function parseXmltv(
   const dec = decoderFor(head);
   let from = 0,
     total = 0,
+    all = 0,
+    mine = 0,
+    chars = 0,
+    tv = false,
     depth = 0,
     capped = false,
     stop = false;
@@ -208,9 +225,12 @@ export async function parseXmltv(
           stop = capped = true;
           return;
         }
-        if (mode === 0 && name === 'programme') {
+        if (name === 'tv') tv = true;
+        else if (mode === 0 && name === 'programme') {
           ch = (a.channel || '').trim().toLowerCase();
           const f = owned.get(ch);
+          all++;
+          if (f !== undefined) mine++;
           start = parseXmltvTime(a.start);
           end = a.stop ? parseXmltvTime(a.stop) : 0;
           mode = f !== undefined && start === start && end === end && start < to ? 1 : 2;
@@ -254,7 +274,9 @@ export async function parseXmltv(
   const tick = pacer(signal);
   try {
     for (let c = await body.read(); c && !stop; c = await body.read()) {
-      parser.write(dec.decode(c, { stream: true }));
+      const text = dec.decode(c, { stream: true });
+      chars += text.length;
+      parser.write(text);
       await tick();
     }
     if (stop) body.cancel();
@@ -263,8 +285,28 @@ export async function parseXmltv(
     body.cancel();
     throw e;
   }
-  return capped;
+  return { capped, chars, tv, all, mine, kept: total };
 }
+
+/** Why one guide link gave nothing: its answer, or what it threw. */
+function failure(e: unknown): GuideError {
+  if (!(e instanceof SourceError)) return 'format';
+  if (isTimeout(e)) return 'timeout';
+  if (e.reason === 'blocked-here') return 'blocked';
+  return e.reason === 'auth' ? 'refused' : 'unreachable';
+}
+const statusFailure = (status: number): GuideError =>
+  status === 404 || status === 410 ? 'not-found' : status === 401 || status === 403 ? 'refused' : 'unreachable';
+/** Why a body that parsed gave no programme for these channels; undefined when it gave some. */
+function emptiness(p: Parsed): GuideError | undefined {
+  if (p.kept) return undefined;
+  if (!p.tv && !p.all) return p.chars ? 'format' : 'empty';
+  return !p.all ? 'empty' : !p.mine ? 'unmatched' : 'old';
+}
+
+/** A guide built by ingestGuide: the data and its text pages, the channels with programmes, the day most of them
+ *  reach. Else why there is none. */
+export type Ingested = { guide: GuideData; texts: TextPage[]; matched: number; until: number } | { error: GuideError };
 
 /** Sorted, without duplicates, same-title overlaps, fillers or programmes that end before `from`. Different-title
  *  overlaps keep the first. A missing stop becomes the next start. */
@@ -288,13 +330,13 @@ export function dedupe(list: Progs, from: number): Progs {
   return out;
 }
 
-/** Downloads every URL in turn and builds the guide for the channels and its text pages. Undefined when nothing usable
- *  arrived. */
+/** Downloads every URL in turn and builds the guide for the channels and its text pages; when nothing usable arrived,
+ *  why (the first link's reason). Never puts a link in what it returns. */
 export async function ingestGuide(
   urls: string[],
   live: GuideChannels,
   o: { signal: AbortSignal; scope?: string; now?: number; meter?: Meter },
-): Promise<{ guide: GuideData; texts: TextPage[] } | undefined> {
+): Promise<Ingested> {
   const now = o.now ?? Math.floor(Date.now() / 1000);
   // Each guide channel from its own catch-up start (at most 7 days back), else 6 hours back.
   const owned = new Map<string, number>();
@@ -306,13 +348,14 @@ export async function ingestGuide(
     const from = now - (days ? Math.min(days, 7) * 86400 : 6 * 3600);
     owned.set(epg, Math.min(from, owned.get(epg) ?? from));
   }
-  if (!owned.size) return undefined;
+  if (!owned.size) return { error: 'unmatched' };
   const to = now + 4 * 86400;
   const into = new Map<string, Progs>(),
     seen = new Map<string, string>();
   const m = o.meter;
   // Programmes kept by the guides before this one.
   let kept = 0;
+  let error: GuideError | undefined;
   for (let i = 0; i < urls.length; i++) {
     try {
       if (m) m.part(i, urls.length);
@@ -322,19 +365,28 @@ export async function ingestGuide(
         timeout: 30_000,
         onBytes: m ? (n, size) => m.bytes(n, size) : undefined,
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        error = error ?? statusFailure(res.status);
+        continue;
+      }
       const before = kept;
       const count = m ? (n: number): void => m.count((kept = before + n)) : undefined;
-      if (await parseXmltv(res.body, owned, now, to, into, o.signal, seen, count)) break;
+      const p = await parseXmltv(res.body, owned, now, to, into, o.signal, seen, count);
+      error = error ?? emptiness(p);
+      if (p.capped) break;
     } catch (e) {
       if (isAbort(e) || o.signal.aborted) throw abortError();
+      error = error ?? failure(e);
     }
   }
   seen.clear();
-  if (!into.size) return undefined;
+  if (!into.size) return { error: error ?? 'empty' };
   const texts = new TextPages(Date.now());
   const data: GuideData = { v: 2, ids: [], blocks: [], shifts: [], s: texts.stamp, tp: texts.starts, b: [] };
   const blockOf = new Map<string, number>();
+  /** Each block's last end, and the channels that have one with programmes. */
+  const ends: number[] = [];
+  let matched = 0;
   for (let i = 0; i < live.ids.length; i++) {
     // A list of 300k channels takes long even when they share a few blocks.
     if (!(i & 1023)) await tick();
@@ -348,6 +400,7 @@ export async function ingestGuide(
       const kept = dedupe(trim(list, now), owned.get(epg)!);
       b = data.b.length;
       blockOf.set(epg, b);
+      if (kept.length) ends.push(kept.stop[kept.length - 1]!);
       data.b.push([kept.start, kept.stop, kept.title]);
       for (const d of kept.desc) texts.add(d);
       await tick();
@@ -355,6 +408,10 @@ export async function ingestGuide(
     data.ids.push(live.ids[i]!);
     data.blocks.push(b);
     data.shifts.push(live.shift[i]! * 60);
+    if (data.b[b]![0].length) matched++;
   }
-  return { guide: data, texts: texts.done() };
+  if (!matched) return { error: error ?? 'old' };
+  // The day most guide channels reach: one channel with a longer guide does not speak for the rest.
+  ends.sort((a, z) => a - z);
+  return { guide: data, texts: texts.done(), matched, until: ends[ends.length >> 1]! };
 }

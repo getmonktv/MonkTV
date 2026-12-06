@@ -79,6 +79,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   M3U parser resolves ids at the end from parallel arrays (a repeat is known only then). The XMLTV ingest keeps a
   channel's programmes as parallel arrays (`Progs`) with each title and description once, and drops them as the
   channel's block is made.
+- **Guide status** (`GuideStatus`, kv `guideStatus`, kinds with `setGuide`): each sync records where the guide links
+  came from (`ListKind.lists` gives `GuideLinks`: the user's, the panel's xmltv.php, the playlist's url-tvg, or none),
+  whether the source has one of its own, why its links gave nothing (the first link's reason: HTTP status, timeout,
+  not XMLTV, no programmes, other channels' ids, only past ones), and of the guide in use the channels with programmes
+  of all, the day most of them reach and when it was stored. A failure keeps the earlier guide and its numbers. Never a
+  link. The source page, its row ("No guide") and TV's empty guide read it.
 - **Sync progress** (`core/progress.ts`, as ARVIO's `IptvLoadProgress` but with counts): `Source.sync(signal, progress)`
   hears at most 4 times a second the list at work, downloading or storing, items found (channels, films, series,
   playlist entries, programmes) or rows stored of their total, bytes received and a share of the whole that never goes

@@ -5,7 +5,7 @@ import type { Stream } from '@monktv/player/types';
 import { getJson, getJsonItems } from '../core/http';
 import type { GetOptions } from '../core/http';
 import { listSource, titleFields } from '../core/library';
-import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
+import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
@@ -248,10 +248,12 @@ export function open(entry: SourceEntry): Source {
     return l;
   };
 
-  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<string[]> {
+  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const l = await login();
     const o: GetOptions = { signal, scope: id, timeout: 30_000 };
-    const epg = [l.epg || `${l.base}/xmltv.php?username=${enc(l.user)}&password=${enc(l.pass)}`];
+    const epg: GuideLinks = l.epg
+      ? { urls: [l.epg], from: 'user', own: true }
+      : { urls: [`${l.base}/xmltv.php?username=${enc(l.user)}&password=${enc(l.pass)}`], from: 'panel', own: true };
     try {
       m.stage('account', false);
       const j = await getJson(api(l), o);
@@ -284,7 +286,7 @@ export function open(entry: SourceEntry): Source {
       );
       for (const s of p.series) s.episodes = asXtream(s.episodes || [], (e) => XT_ID.test(e.key));
       await save('series', p.series);
-      return l.epg ? epg : p.epg.length ? p.epg : epg;
+      return l.epg || !p.epg.length ? epg : { urls: p.epg, from: 'panel', own: true };
     }
   }
 

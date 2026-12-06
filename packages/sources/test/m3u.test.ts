@@ -168,6 +168,26 @@ describe('a synced playlist', () => {
   });
 });
 
+describe('the guide status', () => {
+  it("says the playlist's own guide, none, or why the user's link failed", async () => {
+    const tvg = await openSource(await add({ url: `${m.url}/lists/bom-crlf.m3u` }));
+    await tvg.sync!(signal());
+    const got = (await tvg.guideStatus!())!;
+    expect(got).toMatchObject({ from: 'playlist', own: true });
+    expect(got.guide!.matched).toBeGreaterThan(0);
+    const plain = await openSource(await add({ url: `${m.url}/lists/plain.m3u` }));
+    await plain.sync!(signal());
+    expect(await plain.guideStatus!()).toEqual({ from: 'none', own: false });
+    // A broken link of the user's: why, and the playlist's guide stays in use until another works.
+    await tvg.setGuide!(`${m.url}/lists/missing.xml`);
+    await tvg.sync!(signal());
+    expect(await tvg.guideStatus!()).toEqual({ from: 'user', own: true, error: 'not-found', guide: got.guide });
+    await tvg.setGuide!('');
+    await tvg.sync!(signal());
+    expect((await tvg.guideStatus!())!.from).toBe('playlist');
+  });
+});
+
 describe('a first sync', () => {
   it('find says not-ready at once until the lists are stored, never "nothing found"', async () => {
     const src = await openSource(await add({ url: `${m.url}/lists/18-xtream-shapes.m3u` }));

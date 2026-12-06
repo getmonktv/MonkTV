@@ -4,8 +4,8 @@ import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
-import { rowByKey, titleFields } from '../src/core/library';
-import type { ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
+import { guideStatus, rowByKey, titleFields } from '../src/core/library';
+import type { GuideChannels, ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
   brand,
@@ -50,7 +50,7 @@ const handing =
     await save('live', l.live.slice());
     await save('movies', l.movies.slice());
     await save('series', l.series.slice());
-    return l.epg;
+    return { urls: l.epg, from: 'playlist', own: l.epg.length > 0 };
   };
 const CORPUS = new URL('../../../fixtures/iptv/corpus/', import.meta.url).pathname;
 const read = (p: string): Uint8Array => new Uint8Array(readFileSync(CORPUS + p));
@@ -472,6 +472,13 @@ describe('m3u parser', () => {
   });
 });
 
+/** A guide ingestGuide built (the test fails when it built none). */
+async function built(urls: string[], live: GuideChannels, now: number) {
+  const got = await ingestGuide(urls, live, { signal: never, now });
+  if ('error' in got) throw new Error(`no guide: ${got.error}`);
+  return got;
+}
+
 describe('xmltv', () => {
   const run = async (name: string, owned: string[], gz = false) => {
     const into = new Map<string, Progs>();
@@ -534,7 +541,7 @@ describe('xmltv', () => {
     (platform as { fetch: typeof fetch }).fetch = async () => new Response(`${x}</tv>`);
     try {
       const live = { ids: ['1', '2'], epg: ['n.it', 'm.it'], shift: [0, 0], days: [7, 0] };
-      const g = PagedGuide.of((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!.guide);
+      const g = PagedGuide.of((await built(['http://g.test/x.xml'], live, now)).guide);
       expect(g.nowNext('1', now)![0]).toBeDefined();
       expect(g.window('1', now - 7 * 86400, now)!.length).toBeGreaterThan(600);
       expect(g.nowNext('2', now)).toEqual([
@@ -559,7 +566,7 @@ describe('xmltv', () => {
     (platform as { fetch: typeof fetch }).fetch = async () => new Response(`${x}</tv>`);
     try {
       const live = { ids: ['1', '2', '3'], epg: ['a.it', 'b.it', 'a.it'], shift: [0, 0, 60], days: [0, 0, 0] };
-      const got = (await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!;
+      const got = await built(['http://g.test/x.xml'], live, now);
       expect(got.guide.blocks).toEqual([0, 1, 0]);
       expect(got.guide.shifts).toEqual([0, 0, 3600]);
       expect(got.guide.b.map((b) => b[2])).toEqual([
@@ -570,6 +577,67 @@ describe('xmltv', () => {
     } finally {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }
+  });
+
+  it('says why a guide link gave nothing, and how much a guide covers', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const fmt = (t: number) => `${new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
+    const prog = (ch: string, at: number, h = 1) =>
+      `<programme channel="${ch}" start="${fmt(at)}" stop="${fmt(at + h * 3600)}"><title>T</title></programme>`;
+    const bodies: Record<string, () => Response | Promise<Response>> = {
+      missing: () => new Response('no', { status: 404 }),
+      refused: () => new Response('no', { status: 403 }),
+      down: () => Promise.reject(new TypeError('fetch failed')),
+      html: () => new Response('<html><body>Login</body></html>'),
+      blank: () => new Response(''),
+      none: () => new Response('<tv></tv>'),
+      other: () => new Response(`<tv>${prog('other.it', now)}</tv>`),
+      old: () => new Response(`<tv>${prog('a.it', now - 3 * 86400)}</tv>`),
+      good: () => new Response(`<tv>${prog('a.it', now)}${prog('a.it', now + 3600, 47)}${prog('b.it', now, 23)}</tv>`),
+    };
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = async (u) => bodies[new URL(String(u)).hostname.split('.')[0]!]!();
+    try {
+      const live = { ids: ['1', '2', '3'], epg: ['a.it', 'b.it', 'c.it'], shift: [0, 0, 0], days: [0, 0, 0] };
+      const why = async (...hosts: string[]) => {
+        const got = await ingestGuide(
+          hosts.map((h) => `http://${h}.test/x.xml`),
+          live,
+          { signal: never, now },
+        );
+        return 'error' in got ? got.error : { matched: got.matched, until: got.until };
+      };
+      expect(await why('missing')).toBe('not-found');
+      expect(await why('refused')).toBe('refused');
+      expect(await why('down')).toBe('unreachable');
+      expect(await why('html')).toBe('format');
+      expect(await why('blank')).toBe('empty');
+      expect(await why('none')).toBe('empty');
+      expect(await why('other')).toBe('unmatched');
+      expect(await why('old')).toBe('old');
+      // The first link's reason; any link that gives programmes makes a guide. 2 of 3 channels have one; the day most
+      // guide channels reach (a.it to now + 2 days, b.it to now + 1 day: the later of two is the median).
+      expect(await why('missing', 'other')).toBe('not-found');
+      expect(await why('missing', 'good')).toEqual({ matched: 2, until: now + 2 * 86400 });
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+
+  it('records where the guide came from, and keeps the guide in use when a sync gets none', () => {
+    const ok = guideStatus({ urls: ['u'], from: 'panel', own: true }, { matched: 9, until: 5 }, 10, undefined, 1);
+    expect(ok).toEqual({ from: 'panel', own: true, guide: { matched: 9, channels: 10, until: 5, at: 1 } });
+    const user = { urls: ['mine'], from: 'user' as const, own: true };
+    expect(guideStatus(user, { error: 'timeout' }, 12, ok, 2)).toEqual({
+      from: 'user',
+      own: true,
+      error: 'timeout',
+      guide: ok.guide,
+    });
+    expect(guideStatus({ urls: [], from: 'playlist', own: false }, undefined, 3, undefined, 2)).toEqual({
+      from: 'none',
+      own: false,
+    });
   });
 
   it('answers now/next and windows from the compact guide, with the channel shift', async () => {
@@ -809,7 +877,7 @@ describe('stored lists', () => {
           expect(await kvGetRows(id, 'live')).toEqual(live);
           await save('movies', []);
           await save('series', []);
-          return [];
+          return { urls: [], from: 'playlist', own: false };
         },
         stream: () => Promise.reject(new Error('no stream here')),
       },

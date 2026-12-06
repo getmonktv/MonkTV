@@ -254,6 +254,9 @@ export interface Source {
   channels?(signal: AbortSignal): Promise<ChannelList | undefined>;
   /** The guide saved by the last sync. */
   guide?(signal: AbortSignal): Promise<Guide | undefined>;
+  /** What the last sync found of the guide: where it came from, whether it loaded, how much it covers. Undefined
+   *  before a sync that recorded it, or when the source has no channels. Only kinds that offer `setGuide`. */
+  guideStatus?(): Promise<GuideStatus | undefined>;
   /** Sets the XMLTV link used instead of the source's own guide ('' goes back to its own). Stored as a secret; the next
    *  sync reads it. Only kinds that have a guide offer it. */
   setGuide?(url: string): Promise<void>;
@@ -284,6 +287,36 @@ export interface Source {
   /** Refreshes lists, the VOD match index and the guide. Never opens a stream. `progress` hears how far it is, at most
    *  4 times a second. */
   sync?(signal: AbortSignal, progress?: (p: SyncProgress) => void): Promise<void>;
+}
+
+/** Where a source's guide links came from: the user's own link, the panel's (Xtream's xmltv.php), the playlist's
+ *  header (url-tvg, x-tvg-url), or none at all. */
+export type GuideFrom = 'user' | 'panel' | 'playlist' | 'none';
+
+/** Why a sync got no guide from its links: the server said there is none (404), refused it (401/403), could not be
+ *  reached or failed, did not answer in time, is not reachable from this browser, sent something that is not XMLTV,
+ *  an XMLTV with no programmes, programmes only for other channels, or only programmes that are over. */
+export type GuideError =
+  | 'not-found'
+  | 'refused'
+  | 'unreachable'
+  | 'timeout'
+  | 'blocked'
+  | 'format'
+  | 'empty'
+  | 'unmatched'
+  | 'old';
+
+/** What the last sync found of a source's guide. Never holds a link. */
+export interface GuideStatus {
+  from: GuideFrom;
+  /** The source has a guide of its own (what it goes back to when the user's link is removed). */
+  own: boolean;
+  /** Why this sync got no guide from its links (absent when it got one, or had none to try). */
+  error?: GuideError;
+  /** The guide in use: this sync's, else the one an earlier sync stored. Channels with programmes, of the channels in
+   *  the list then; the day most of them reach (epoch seconds); when it was stored (ms). */
+  guide?: { matched: number; channels: number; until: number; at: number };
 }
 
 /** What a sync works on: the account, a playlist holding every list (M3U), one list, or the guide. */

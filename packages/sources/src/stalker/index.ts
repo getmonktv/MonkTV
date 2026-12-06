@@ -8,7 +8,7 @@ import { platform } from '@monktv/platform';
 import { get, jsonItems, readAll, statusError } from '../core/http';
 import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
-import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
+import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
@@ -544,7 +544,7 @@ export function open(entry: SourceEntry): Source {
     });
   const saveTable = (t: Map<string, number>): Promise<void> => secretSet(id, Array.from(t.keys()), 'vals');
 
-  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<string[]> {
+  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     m.stage('account', false);
     const l = await login();
     const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
@@ -644,7 +644,8 @@ export function open(entry: SourceEntry): Source {
     m.stage('series', false);
     await section('series', (o) => show(o, `s:${str(o.id)}`));
     await save('series', series);
-    return [];
+    // Portals' own guide (get_epg_info) is not read yet.
+    return { urls: [], from: 'panel', own: false };
   }
 
   /** Seasons and episodes of a show, named `S1E2`. Episodes keep their command when the portal gives it with the list. */

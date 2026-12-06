@@ -3,7 +3,7 @@ import { StreamError } from '@monktv/player/types';
 import type { Format, Stream } from '@monktv/player/types';
 import { get, statusError } from '../core/http';
 import { listSource, rowByKey } from '../core/library';
-import type { LiveRow, Save } from '../core/library';
+import type { GuideLinks, LiveRow, Save } from '../core/library';
 import { formatOfExt } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
@@ -102,7 +102,7 @@ export function open(entry: SourceEntry): Source {
   };
   const values = (): Promise<string[]> => memo(id, 'vals', async () => (await secretGet<string[]>(id, 'vals')) ?? []);
 
-  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<string[]> {
+  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const s = await saved();
     // Seeded with the earlier values, so references in rows stored before stay valid.
     const table = new Map<string, number>();
@@ -114,7 +114,8 @@ export function open(entry: SourceEntry): Source {
     await save('live', p.live);
     await save('movies', p.movies);
     await save('series', p.series);
-    return s.epg ? [s.epg] : p.epg;
+    const own = p.epg.length > 0;
+    return s.epg ? { urls: [s.epg], from: 'user', own } : { urls: p.epg, from: 'playlist', own };
   }
 
   async function stream(key: string, _signal: AbortSignal, catchup?: Programme): Promise<Stream> {
