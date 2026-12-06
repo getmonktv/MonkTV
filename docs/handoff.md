@@ -6,7 +6,7 @@ What is verified where, how to build, what the owners must decide, and the traps
 ## State per platform
 
 - **Web.** `pnpm e2e` (Chromium keys and taps) and `pnpm e2e:iphone` (WebKit) cover every screen and source kind but Stalker; `pnpm e2e:player`: one stream in Chromium and WebKit. Never run: Firefox, Safari proper, real IPTV panels.
-- **Tizen, webOS.** Builds contain only their code and pass es-check. `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels) within budget at 1× and 6×. `scripts/old-engines.mjs` (Dec 2026): in Chromium 38, 53 and 68 the remote's focus stays on screen through Home, the title page, Movies' rows and grid, Search, Library, TV's channels and guide, Settings, and the pointer then the arrows. Never run: a TV (LG's engine has its own fonts and media pipeline), video in those Chromium builds (no H.264), `wgt.sh` / `ipk.sh` (no CLI or Samsung certificate here).
+- **Tizen, webOS.** Builds contain only their code and pass es-check. `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels) within budget at 1× and 6×. `scripts/old-engines.ts` (Dec 2026): in Chromium 38, 53 and 68 the remote's focus stays on screen through Home, the title page, Movies' rows and grid, Search, Library, TV's channels and guide, Settings, and the pointer then the arrows. Never run: a TV (LG's engine has its own fonts and media pipeline), video in those Chromium builds (no H.264), `wgt.sh` / `ipk.sh` (no CLI or Samsung certificate here).
 - **iPhone, iPad.** The owners build and use it (Dec 2026). Never run: most features below on a device; see the list.
 - **Android phone, Android TV.** `apk.sh` builds the TV APK (Gradle passes; its last check no longer takes `react-native-webview` for `react-native-web`, not rerun since). Never run: any Android device; no phone APK built.
 - **Apple TV.** `tvos.sh` builds the unsigned IPA; Simulator driven with the Siri Remote: Home, focus, live and films play under mpv, one stream. Never run: a real Apple TV (signing, 4K/HDR, audio), subtitles, the Playback sheet.
@@ -103,7 +103,7 @@ microphone key opens Google's assistant, not the app.
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or
   `Cookie`, so no Stalker.
 - TV builds target Chromium 68 from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
-  syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.mjs` (a missing DOM method fails
+  syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
   silently: react-native-web skips the measure, Legend List the scroll).
 - Chromium reads a variable font (`woff2-variations`) from 62, and 38 skips woff2: TVs ship Onest's static woff2 and
   woff (`apps/web/src/onest-tv.css`). In the 38, 53 and 68 snapshots every weight draws in Onest; never seen on a TV.

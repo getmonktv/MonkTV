@@ -9,9 +9,13 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
-    "declaration": false
+    "declaration": false,
+    // Only until tests/iptv-mock/server.mjs is TypeScript: scripts/old-engines.ts imports it, typed by inference.
+    "allowJs": true
   },
   "include": [
-    "fixtures/iptv"
+    "scripts",
+    "fixtures/iptv",
+    "packages/player/native/mpv-player/scripts"
   ]
 }

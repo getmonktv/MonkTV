@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "react"],
-  "jsPlugins": ["./scripts/oxlint-monktv.js"],
+  "jsPlugins": ["./scripts/oxlint-monktv.ts"],
   "categories": { "correctness": "error" },
   "ignorePatterns": ["**/dist/**", "apps/native/android/**", "apps/native/ios/**", "apps/vega/build/**"],
   "rules": {

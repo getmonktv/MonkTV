@@ -343,7 +343,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
 
 Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured and rejected, Dec 2026). oxlint
 enforces import boundaries (`packages/app` imports only package roots and `/types`; `catalog` never imports `sources`)
-and no flex `gap` (Chromium 68). es-check gates the TV builds' syntax.
+and no flex `gap` (Chromium 68, `scripts/oxlint-monktv.ts`). es-check gates the TV builds' syntax.
 
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
   and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), about 48 tests on 4
@@ -354,6 +354,6 @@ and no flex `gap` (Chromium 68). es-check gates the TV builds' syntax.
   `MONKTV_E2E_THEME=<family>[-light][-oled]` runs a spec in a theme. Helpers seed a set-up profile with hints seen.
 - `pnpm e2e:player` (one-stream tests of the web engines), `pnpm e2e:vidaa`, `pnpm perf` (webOS build at CPU throttle
   1×/6×/20×: key → frame budgets, sync longest task, cold and warm start). Not part of `pnpm check`.
-- `node scripts/old-engines.mjs <38|53|68>`: the webOS build in those Chromium snapshots (Docker, linux/amd64, Xvfb),
+- `node scripts/old-engines.ts <38|53|68>`: the webOS build in those Chromium snapshots (Docker, linux/amd64, Xvfb),
   offline on the mock, driven by the remote's keys and the pointer over the DevTools protocol; it prints where the focus
   is (`OFF SCREEN` when outside the window) and saves a screenshot per key to look at.

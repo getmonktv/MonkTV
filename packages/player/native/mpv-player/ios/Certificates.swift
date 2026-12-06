@@ -1,7 +1,7 @@
 import Foundation
 
 /// FFmpeg checks no certificate unless it is told to, and cannot read the roots of iOS. These are Mozilla's, from Node
-/// (`tls.rootCertificates`; scripts/cacert.mjs writes the file again). Without the file every https request fails.
+/// (`tls.rootCertificates`; scripts/cacert.ts writes the file again). Without the file every https request fails.
 enum Certificates {
   static let file: String = {
     let here = Bundle(for: MpvPlayerView.self)

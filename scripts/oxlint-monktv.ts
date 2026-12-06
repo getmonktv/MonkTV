@@ -1,4 +1,6 @@
 // Rules of our own, run by oxlint (jsPlugins in .oxlintrc.json).
+import type { Plugin } from '@oxlint/plugins';
+
 export default {
   meta: { name: 'monktv' },
   rules: {
@@ -12,4 +14,4 @@ export default {
       }),
     },
   },
-};
+} satisfies Plugin;

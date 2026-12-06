@@ -1,4 +1,4 @@
-// Writes Mozilla's root certificates, as this Node has them, for mpv and FFmpeg: node modules/mpv-player/scripts/cacert.mjs
+// Writes Mozilla's root certificates, as this Node has them, for mpv and FFmpeg: node modules/mpv-player/scripts/cacert.ts
 import { writeFileSync } from 'node:fs';
 import { rootCertificates } from 'node:tls';
 writeFileSync(
