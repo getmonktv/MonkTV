@@ -5,7 +5,7 @@ Fire TV (Fire OS) and Apple TV. [index.ts](index.ts) configures [@monktv/app](..
 registers it; Metro resolves the packages' `react-native` entries (`.ios` / `.android` files inside them), and the
 build-time switches `EXPO_PUBLIC_TV` and `EXPO_PUBLIC_TRAILER_EMBED` drop what a build does not have (touch code from TV
 builds, trailer extraction from store builds). Only native engines: no web engine is bundled. React Native is
-react-native-tvos. The app's settings are in [app.config.js](app.config.js); the player's native modules in
+react-native-tvos. The app's settings are in [app.config.ts](app.config.ts); the player's native modules in
 [packages/player/native](../../packages/player/native).
 
 ## Develop
@@ -32,7 +32,7 @@ bundle holds only its own engine. `MONKTV_TRAILER_EMBED=1` makes a store build (
 
 The repo-root `.env.local` of the machine that bundles (never committed, never printed): `MONKTV_TMDB_KEY`, else Metro
 stops; `NO_TMDB=1` builds on Cinemeta on purpose. `MONKTV_TRAKT_CLIENT_ID` / `_SECRET` and `MONKTV_SIMKL_CLIENT_ID` turn
-on Accounts. [metro.config.js](metro.config.js) inlines them as `EXPO_PUBLIC_*`.
+on Accounts. [metro.config.ts](metro.config.ts) inlines them as `EXPO_PUBLIC_*`.
 
 ## Docs
 

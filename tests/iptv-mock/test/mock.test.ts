@@ -123,7 +123,7 @@ describe('routes', () => {
     expect(x).toMatch(/ \+0[12]00"/);
     expect(await (await fetch(`${m.url}/lists/plain.m3u`)).text()).toContain('/media/live.ts');
     expect(await (await fetch(`${m.url}/lists/13-single-quotes.m3u`)).text()).toContain("tvg-id='sq.one'");
-    expect((await fetch(`${m.url}/lists/../gen.mjs`)).status).toBe(404);
+    expect((await fetch(`${m.url}/lists/../gen.ts`)).status).toBe(404);
     expect((await stats()).apiByAction).toMatchObject({ 'get.php': 4, 'xmltv.php': 1 });
   });
 

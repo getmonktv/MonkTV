@@ -50,7 +50,7 @@ pnpm e2e           # the app like a user (Chromium, keys and taps) against the m
 pnpm e2e:iphone    # @phone tests in WebKit
 pnpm e2e:vidaa     # VIDAA's user agent and key codes
 pnpm perf          # the webOS build at CPU throttle (takes minutes)
-node scripts/old-engines.mjs 38   # the webOS build in Chromium 38, 53 or 68 (Docker)
+node scripts/old-engines.ts 38   # the webOS build in Chromium 38, 53 or 68 (Docker)
 ```
 
 Run `pnpm fixtures` once first; in a worktree outside the main checkout set
