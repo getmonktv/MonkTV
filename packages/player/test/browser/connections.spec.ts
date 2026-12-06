@@ -378,6 +378,45 @@ const order = () =>
     .filter((r) => r.cls === 'youtube' || r.cls === 'stream')
     .map((r) => (r.cls === 'youtube' ? `yt:${r.action}` : `stream:${r.action}`));
 
+for (const hls of [false, true])
+  test(`live ${hls ? 'HLS' : 'TS'}: paused, behind live and gone back inside what it holds, on its one connection`, async ({
+    page,
+  }) => {
+    await harness(page);
+    mock.reset();
+    const r = await result(
+      page,
+      await open(page, `${mock.url}/live/u1/${PASS}/${live[0]}.${hls ? 'm3u8' : 'ts'}`, hls ? 'hls' : 'ts', true),
+    );
+    expect(short(r)).toBe('ok');
+    const state = () =>
+      page.evaluate(() => {
+        const s = (window as any).H.playback.state();
+        return { status: s.status, position: s.position, behind: s.behind, back: s.back, ahead: s.ahead, full: s.full };
+      });
+    await expect.poll(async () => (await state()).position, { timeout: 15_000 }).toBeGreaterThan(5);
+    await page.evaluate(() => (window as any).H.playback.pause());
+    // The mock's playlist holds 12 s (6 segments): a longer pause slides the picture to its start.
+    await pause(page, hls ? 2500 : 6000);
+    const paused = await state();
+    expect(paused.status).toBe('paused');
+    expect(paused.behind).toBeGreaterThan(hls ? 1.5 : 4);
+    if (!hls) expect(paused.full).toBe(true); // the mock sends 4× faster than the picture: 30 s held, then it waits
+    expect(paused.back).toBeGreaterThan(1);
+    // Back as far as it holds (4 s at most), without a request of its own.
+    const to = paused.position - Math.min(4, paused.back);
+    await page.evaluate(([t]) => (window as any).H.playback.seek(t), [to]);
+    await page.evaluate(() => (window as any).H.playback.resume());
+    await expect.poll(async () => (await state()).status).toBe('playing');
+    const back = await state();
+    expect(back.position).toBeLessThan(paused.position + 1);
+    expect(back.behind).toBeGreaterThan(paused.behind);
+    const st = mock.stats();
+    expect(st.streamOpens).toBe(1);
+    expect(st.maxStreams).toBe(1);
+    await page.screenshot({ path: join(OUT, `live-paused-${hls ? 'hls' : 'ts'}-${test.info().project.name}.png`) });
+  });
+
 test('a trailer plays muted with nothing over it, and an open stops it before any stream request', async ({ page }) => {
   const phone = webkit();
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1920, height: 1080 });
