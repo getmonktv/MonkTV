@@ -50,7 +50,8 @@ offline → online change, a live stream buffering for 20 s ends as 'network'. `
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
-- **Live controls** (as ARVIO's full-screen HUD): Restart is the programme on air through catch-up; Back to live seeks to
+- **Live controls** (as ARVIO's full-screen HUD): Restart is the programme on air through catch-up, else
+  (as ARVIO's) the channel opened again; Back to live seeks to
   the end of what the stream holds when that reaches the edge, else opens the channel again through `playChannel`
   (closed first, as every open). Over a past programme it always opens the channel.
 - **Pausing live** keeps the one connection: the engine stops reading once it holds `LIVE_BUFFER_S` (30 s) ahead (web:

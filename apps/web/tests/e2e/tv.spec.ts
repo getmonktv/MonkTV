@@ -130,7 +130,7 @@ test.describe('phone', () => {
     await oneStream();
   });
 
-  test('T2. @phone live controls by touch: play/pause in the middle keeps the one connection, back 10 s, Back to live; Restart says why it cannot', async ({
+  test('T2. @phone live controls by touch: play/pause in the middle keeps the one connection, back 10 s, Back to live; Restart without catch-up opens the channel again', async ({
     page,
   }) => {
     await openApp(page);
@@ -166,15 +166,19 @@ test.describe('phone', () => {
     await expectVideoPlays(page, 1);
 
     await showHud(page);
-    await page.getByTestId('player-restart').click();
-    await expect(page.getByText('Restart: this channel keeps no past programmes')).toBeVisible();
-
-    await showHud(page);
     await page.getByTestId('player-tolive').click();
     await expect(page.getByTestId('player-live')).toBeVisible();
     await expectVideoPlays(page, 1);
-    const s = await stats();
-    expect(s.streamOpens).toBe(1);
+
+    // Pause, the 10 s and Back to live all stayed on the one connection.
+    expect((await stats()).streamOpens).toBe(1);
+
+    await showHud(page);
+    await page.getByTestId('player-restart').click();
+    // No catch-up: the channel opens again (closed first, as ARVIO's reload), live, never two at once.
+    await expect.poll(async () => (await stats()).streamOpens).toBe(2);
+    await expect(page.getByTestId('player-live')).toBeVisible();
+    await expectVideoPlays(page, 1);
     await oneStream();
   });
 });

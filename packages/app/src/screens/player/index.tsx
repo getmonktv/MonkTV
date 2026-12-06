@@ -14,8 +14,8 @@
 // the tap, which shows "Tap to unlock" (as does Back) for a few seconds.
 // Over a live channel, Left (or Guide, or the Channels button) opens the channel list and the guide (Channels.tsx):
 // browsing there opens nothing; OK or a tap on a channel plays it through playChannel.
-// A live channel's controls follow ARVIO's: Restart (the programme on air from its start, through catch-up; translucent
-// and saying why without it), the previous channel, back 10 s, play/pause (the remote's first focus), forward 10 s, the
+// A live channel's controls follow ARVIO's: Restart (the programme on air from its start, through catch-up; without it
+// the channel opens again), the previous channel, back 10 s, play/pause (the remote's first focus), forward 10 s, the
 // next channel, Back to live; phones keep play/pause and the 10 s in the middle. Pause keeps the one connection, the
 // 10 s stay inside what the stream holds, and Back to live seeks there when it holds the edge, else opens the channel
 // again (model.ts liveButtons, toLive). The remote's Play/Pause, Rewind and Fast-forward keys do the same, also with
@@ -1311,22 +1311,20 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     </View>
   );
   // ── Live controls (as ARVIO's): Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
-  //    Back to live; then the panels. Restart without catch-up stays, translucent, saying why (a tap says it too). ──
+  //    Back to live; then the panels. Restart without catch-up opens the channel again, as ARVIO's. ──
   const nowSec = Math.floor(Date.now() / 1000);
   const onAir = prog.now && prog.now.start <= nowSec && prog.now.end > nowSec ? prog.now : undefined;
   const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, nowSec);
-  const restartWhy =
-    shown && shown.kind === 'channel' && (shown.channel.catchupDays ?? 0) > 0 ? t.noProgramme : t.noCatchup;
+  /** Restart, as ARVIO's: the programme on air from its start through catch-up; without catch-up (or a programme on
+   *  air) it opens the channel again, closed first as every open (a stuck picture comes back). */
   const restart = (): void => {
     show(false);
     const p = player.getState().playing;
-    if (!canRestart || !onAir || !p || p.kind !== 'channel') {
-      toast(restartWhy);
-      return;
-    }
+    if (!p || p.kind !== 'channel') return;
     void sources.get(p.sourceId).then((source) => {
-      if (source) void player.playChannel(source, p.channel, { catchup: onAir });
-      else toast(t.sourceGone, 'error');
+      if (!source) toast(t.sourceGone, 'error');
+      else if (canRestart && onAir) void player.playChannel(source, p.channel, { catchup: onAir });
+      else void player.playChannel(source, p.channel);
     });
   };
   const zapBy = (dir: 1 | -1): void => {
@@ -1342,7 +1340,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   ) : null;
   const liveTransport = live
     ? [
-        icon(RESTART, 'restart', canRestart ? t.restart : restartWhy, restart, !canRestart),
+        icon(RESTART, 'restart', t.restart, restart),
         <View key="gap" style={{ width: gapX * 2 }} />,
         icon(PREV_CH, 'previous', t.chDown, () => zapBy(-1)),
         canBack ? icon(BACK_10, 'rewind', t.rewind, () => liveSeek(-1)) : null,
@@ -1459,7 +1457,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {info}
         </View>
         <FocusGroup focusKey="player-buttons" style={{ flexDirection: 'row', marginLeft: 8 }}>
-          {live ? icon(RESTART, 'restart', canRestart ? t.restart : restartWhy, restart, !canRestart) : null}
+          {live ? icon(RESTART, 'restart', t.restart, restart) : null}
           {panelIcons}
         </FocusGroup>
       </View>
