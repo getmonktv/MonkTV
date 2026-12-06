@@ -7,6 +7,8 @@
 //   Stalker: ep, hop, hint, macq, cookie, login, device, rotate, expire, noall, nosec, repeat, total, link, with on=<type.action>: body, code, to2
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 //   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
+// A live TS is the 20 s fixture looped, each pass on the clock of the one before (shiftTs): one endless stream, sent
+// 4 Mbps (drip) and waiting on the socket's flow control like a real panel.
 //   edge=1 (an XC_VM-style panel: /movie/ and /series/ answer 302 to a token URL on the second port, /edge/<token>/…;
 //   each redirect issued counts as one stream with tslag, requests to the edge count nothing) edge401=<n> (a token
 //   expires after n requests to the edge: 401)
@@ -80,6 +82,82 @@ function newStats() {
     streamsInFlight: 0,
     startedAt: Date.now(),
   };
+}
+
+/** Reads a 33-bit PTS or DTS written at `o` (5 bytes). */
+const readPts = (b, o) =>
+  ((b[o] >> 1) & 7) * 2 ** 30 + (((b[o + 1] << 7) | (b[o + 2] >> 1)) << 15) + ((b[o + 3] << 7) | (b[o + 4] >> 1));
+
+/** Where a TS packet at `i` starts a PES with a PTS: the PES header's offset, else -1. */
+function pesAt(b, i) {
+  if (b[i] !== 0x47 || !(b[i + 1] & 0x40)) return -1;
+  const afc = (b[i + 3] >> 4) & 3;
+  const p = afc & 2 ? i + 5 + b[i + 4] : i + 4;
+  if (!(afc & 1) || p + 14 > i + 188 || b[p] !== 0 || b[p + 1] !== 0 || b[p + 2] !== 1) return -1;
+  return (b[p + 7] >> 6) & 2 ? p : -1;
+}
+
+/** The fixture's clock (PTS, DTS, PCR) moved by `ticks` (90 kHz), so a looped file reads as one endless stream: a player
+ *  buffers past the file's end, as on a real channel. Returns a copy. */
+export function shiftTs(buf, ticks) {
+  const out = Buffer.from(buf);
+  const shift = (o) => {
+    const v = (readPts(out, o) + ticks) % 2 ** 33;
+    const hi = Math.floor(v / 2 ** 30),
+      mid = Math.floor(v / 2 ** 15) & 0x7fff,
+      lo = v & 0x7fff;
+    out[o] = (out[o] & 0xf0) | (hi << 1) | 1;
+    out[o + 1] = mid >> 7;
+    out[o + 2] = ((mid & 0x7f) << 1) | 1;
+    out[o + 3] = lo >> 7;
+    out[o + 4] = ((lo & 0x7f) << 1) | 1;
+  };
+  for (let i = 0; i + 188 <= out.length; i += 188) {
+    if (out[i] !== 0x47) continue;
+    // PCR: a 33-bit base over 6 bytes (then 6 reserved bits and a 9-bit extension, kept).
+    if ((out[i + 3] >> 4) & 2 && out[i + 4] > 0 && out[i + 5] & 0x10) {
+      const o = i + 6;
+      const base =
+        (out[o] * 2 ** 25 + (out[o + 1] << 17) + (out[o + 2] << 9) + (out[o + 3] << 1) + (out[o + 4] >> 7) + ticks) %
+        2 ** 33;
+      out[o] = Math.floor(base / 2 ** 25) & 0xff;
+      out[o + 1] = Math.floor(base / 2 ** 17) & 0xff;
+      out[o + 2] = Math.floor(base / 2 ** 9) & 0xff;
+      out[o + 3] = Math.floor(base / 2) & 0xff;
+      out[o + 4] = ((base & 1) << 7) | (out[o + 4] & 0x7f);
+    }
+    const p = pesAt(out, i);
+    if (p < 0) continue;
+    shift(p + 9);
+    if (out[p + 7] >> 6 === 3 && p + 19 <= i + 188) shift(p + 14);
+  }
+  return out;
+}
+
+/** How long the fixture plays, in 90 kHz ticks: per stream from its first PTS to its last plus a frame (the median
+ *  gap); the shortest (an audio PES holds several frames, so its last gap overshoots). */
+export function tsLength(buf) {
+  const by = new Map();
+  for (let i = 0; i + 188 <= buf.length; i += 188) {
+    const p = pesAt(buf, i);
+    if (p < 0) continue;
+    const pid = ((buf[i + 1] & 0x1f) << 8) | buf[i + 2];
+    if (!by.has(pid)) by.set(pid, []);
+    by.get(pid).push(readPts(buf, p + 9));
+  }
+  let len = 0;
+  for (const all of by.values()) {
+    all.sort((a, b) => a - b);
+    const n = all.length;
+    if (n < 2) continue;
+    const gaps = all
+      .slice(1)
+      .map((v, i) => v - all[i])
+      .sort((a, b) => a - b);
+    const one = all[n - 1] - all[0] + gaps[gaps.length >> 1];
+    len = len ? Math.min(len, one) : one;
+  }
+  return len;
 }
 
 export async function startMock(o = {}) {
@@ -320,6 +398,7 @@ export async function startMock(o = {}) {
     m3u8: 'application/vnd.apple.mpegurl',
   };
   let tsBuf;
+  let tsTicks;
   const mediaPath = (f) => join(STREAMS, f);
 
   function serveFile(req, res, file, type, t = {}) {
@@ -361,7 +440,11 @@ export async function startMock(o = {}) {
     if (req.method === 'HEAD') return res.end();
     const perTick = Math.floor((Number(t.drip ?? 4000) * 1000) / 8 / 20);
     const stallAt = t.tsstall ? Date.now() + Number(t.tsstall) : Infinity;
+    tsTicks ??= tsLength(tsBuf);
+    // Each pass of the file runs on the clock of the one before (shiftTs): one endless stream.
     let off = 0,
+      pass = 0,
+      chunk = tsBuf,
       burst = 512 * 1024,
       closed = false,
       timer;
@@ -378,9 +461,10 @@ export async function startMock(o = {}) {
       burst = 0;
       let ok = true;
       while (n > 0 && ok) {
-        const take = Math.min(n, tsBuf.length - off);
-        ok = res.write(tsBuf.subarray(off, off + take));
-        off = (off + take) % tsBuf.length;
+        const take = Math.min(n, chunk.length - off);
+        ok = res.write(chunk.subarray(off, off + take));
+        off = (off + take) % chunk.length;
+        if (off === 0) chunk = shiftTs(tsBuf, ++pass * tsTicks);
         n -= take;
       }
       if (!ok)

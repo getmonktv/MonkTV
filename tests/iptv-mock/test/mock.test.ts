@@ -633,3 +633,32 @@ describe('user scale', () => {
     expect((await vod('br')).byteLength).toBe(cold.byteLength);
   }, 30_000);
 });
+
+describe('live MPEG-TS clock', () => {
+  /** One TS packet starting a video PES with this PTS. */
+  const packet = (pts: number): Buffer => {
+    const b = Buffer.alloc(188, 0xff);
+    b.set([0x47, 0x41, 0x00, 0x10, 0, 0, 1, 0xe0, 0, 0, 0x80, 0x80, 5], 0);
+    b[13] = 0x21 | (Math.floor(pts / 2 ** 30) << 1);
+    b[14] = (Math.floor(pts / 2 ** 15) & 0x7fff) >> 7;
+    b[15] = (((Math.floor(pts / 2 ** 15) & 0x7f) << 1) | 1) & 0xff;
+    b[16] = (pts & 0x7fff) >> 7;
+    b[17] = (((pts & 0x7f) << 1) | 1) & 0xff;
+    return b;
+  };
+  const ptsOf = (b: Buffer, at = 0): number =>
+    ((b[at + 13]! >> 1) & 7) * 2 ** 30 +
+    (((b[at + 14]! << 7) | (b[at + 15]! >> 1)) << 15) +
+    ((b[at + 16]! << 7) | (b[at + 17]! >> 1));
+
+  it('a looped file runs on: each pass starts where the last one ended', async () => {
+    const { shiftTs, tsLength } = await import('../server.mjs');
+    const file = Buffer.concat([packet(126_000), packet(129_600), packet(133_200)]);
+    expect(ptsOf(file, 188)).toBe(129_600);
+    const len = tsLength(file);
+    expect(len).toBe(10_800);
+    const next = shiftTs(file, len);
+    expect([0, 188, 376].map((o) => ptsOf(next, o))).toEqual([136_800, 140_400, 144_000]);
+    expect(ptsOf(file)).toBe(126_000); // a copy
+  });
+});
