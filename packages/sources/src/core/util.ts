@@ -36,6 +36,10 @@ export function childController(parent: AbortSignal): { controller: AbortControl
   return { controller, done: () => parent.removeEventListener('abort', onAbort) };
 }
 
+/** A copy of `s` that keeps nothing else alive. Engines share a substring's characters with the text it was cut from,
+ *  so a value a parser keeps from a 16 KB piece of a body would hold that whole piece, and a list of them the body. */
+export const own = (s: string): string => ` ${s}`.slice(1);
+
 const MARKS_RE = /[\u0300-\u036f]/g;
 const PUNCT_RE =
   /[\s|:;,.!?'"`()[\]{}<>/\\_\-+*#@&=~^\u00a1\u00ab\u00b7\u00bb\u00bf\u2010-\u2015\u2018-\u201f\u2022\u2026]+/g;

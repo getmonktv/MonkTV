@@ -7,7 +7,7 @@ import type { EpisodeRow, LiveRow, MovieRow, SeriesRow } from '../core/library';
 import { titleFields } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import { fnv1a, parseXtreamPath, ridOf, seal, sealValue, urlHash } from '../core/url';
-import { pacer } from '../core/util';
+import { own, pacer } from '../core/util';
 
 /** Group or channel names that say adult content. */
 export const ADULT_RE =
@@ -134,9 +134,14 @@ export function createParser(
   table: Map<string, number>,
 ): { text(piece: string): void; end(): Parsed } {
   const out: Parsed = { live: [], movies: [], series: [], epg: [] };
-  /** Rows waiting for their id: whether an id repeats is known only at the end. */
-  const ids: Array<{ ns: string; rid: string; hash: string; set: (id: string) => void }> = [];
+  /** Rows waiting for their id, whether an id repeats being known only at the end: the row, its raw id and its URL's
+   *  hash when the id is a tvg-id. A film's or an episode's key holds its suffix until then. */
+  const rows: Array<LiveRow | MovieRow | EpisodeRow> = [],
+    rids: string[] = [],
+    hashes: string[] = [];
   const seriesByName = new Map<string, SeriesRow>();
+  /** One copy of each group name. */
+  const groups = new Map<string, string>();
   let carry = '',
     skipping = false,
     started = false;
@@ -167,7 +172,8 @@ export function createParser(
     const line = inf;
     inf = null;
     if (line === null) return;
-    let url = rawUrl;
+    // What a row keeps of its lines is copied (own): never parts of the body's pieces.
+    let url = own(rawUrl);
     const bar = url.indexOf('|');
     if (bar > 0 && bar < url.length - 1) {
       for (const part of url.slice(bar + 1).split('&')) {
@@ -185,7 +191,7 @@ export function createParser(
     if (bar >= 0) url = url.slice(0, bar);
     url = resolveUrl(url.trim(), playlistUrl);
     const { name: n, attrs: a } = scanLine(line, 8, true);
-    const name = n || a['tvg-name'] || '';
+    const name = own(n || a['tvg-name'] || '');
     const x = parseXtreamPath(url);
     const path = url.split(/[?#]/)[0] ?? '';
     const ext = x ? x.ext : (/\.([a-z0-9]{2,4})$/i.exec(path) || [])[1];
@@ -193,32 +199,37 @@ export function createParser(
     const se = SE_RE.exec(name);
     const kind =
       x && x.kind ? x.kind : se ? 'series' : YEAR_RE.test(name) || (http && FILE_EXT_RE.test(path)) ? 'movie' : 'live';
-    const group = a['group-title'] || grp;
+    let group = a['group-title'] || grp;
+    if (group) {
+      const g = groups.get(group);
+      if (g) group = g;
+      else groups.set(group, (group = own(group)));
+    }
     const sealed = seal(url, table);
     const format: Format = !http ? 'other' : x && !x.ext && kind === 'live' ? 'ts' : formatOfExt(ext);
     const suffix = x && ext ? `.${ext}` : '';
     const extra = headers;
     headers = undefined;
-    const { rid, tvg } = ridOf(url, a['tvg-id']);
-    const hash = tvg ? urlHash(url) : '';
-    const later = (ns: string, set: (id: string) => void): void => {
-      ids.push({ ns, rid, hash, set });
+    const { rid: r, tvg } = ridOf(url, a['tvg-id']);
+    const rid = own(r);
+    const later = (row: LiveRow | MovieRow | EpisodeRow): void => {
+      rows.push(row);
+      rids.push(rid);
+      hashes.push(tvg ? urlHash(url) : '');
     };
 
     if (kind === 'live') {
       if (isSeparator(name)) return;
       const row: LiveRow = { id: '', name, url: sealed, format };
-      later('live', (v) => {
-        row.id = v;
-      });
+      later(row);
       const num = intOf(a['tvg-chno']);
       if (num) row.number = num;
-      if (a['tvg-logo']) row.logo = a['tvg-logo'];
+      if (a['tvg-logo']) row.logo = own(a['tvg-logo']);
       if (group) row.group = group;
       // Playlists have no adult flag: a group or a channel named so is taken as one (conservative: names only).
       if (ADULT_RE.test(group || '') || ADULT_RE.test(name) || /^(1|true|yes)$/i.test(a['tvg-adult'] || a.adult || ''))
         row.adult = true;
-      if (a['tvg-id'] && a['tvg-id'].trim()) row.epg = a['tvg-id'].trim().toLowerCase();
+      if (a['tvg-id'] && a['tvg-id'].trim()) row.epg = own(a['tvg-id'].trim().toLowerCase());
       const shift = parseFloat(a['tvg-shift'] || '');
       if (shift) row.shift = Math.round(shift * 60);
       const type = CATCHUP_TYPE[(a.catchup || (a.timeshift ? 'shift' : '')).toLowerCase()];
@@ -226,15 +237,13 @@ export function createParser(
       const source = a['catchup-source'];
       if (type && days && (type === 'shift' || source)) {
         row.catchupDays = days;
-        row.catchup = source ? { type, source: sealKnown(source) } : { type };
+        row.catchup = source ? { type, source: own(sealKnown(source)) } : { type };
       }
       if (extra) row.headers = extra;
       out.live.push(row);
     } else if (kind === 'movie') {
-      const row: MovieRow = { key: '', name, format, url: sealed, ...titleFields(name) };
-      later('m', (v) => {
-        row.key = `m:${v}${suffix}`;
-      });
+      const row: MovieRow = { key: suffix, name, format, url: sealed, ...titleFields(name) };
+      later(row);
       if (extra) row.headers = extra;
       out.movies.push(row);
     } else {
@@ -247,16 +256,14 @@ export function createParser(
         out.series.push(s);
       }
       const ep: EpisodeRow = {
-        key: '',
+        key: suffix,
         name,
         format,
         url: sealed,
         season: se ? Number(se[1] ?? se[3]) : 0,
         episode: se ? Number(se[2] ?? se[4]) : 0,
       };
-      later('e', (v) => {
-        ep.key = `e:${v}${suffix}`;
-      });
+      later(ep);
       if (extra) ep.headers = extra;
       s.episodes!.push(ep);
     }
@@ -337,16 +344,24 @@ export function createParser(
       carry = '';
       // A repeated tvg-id takes the URL's hash, whatever the order; what still repeats (the same stream listed twice)
       // takes #2, #3.
+      const ns = (r: LiveRow | MovieRow | EpisodeRow): string => ('id' in r ? 'l' : 'season' in r ? 'e' : 'm');
       const count = new Map<string, number>(),
         seen = new Map<string, number>();
-      for (const r of ids) count.set(`${r.ns}|${r.rid}`, (count.get(`${r.ns}|${r.rid}`) ?? 0) + 1);
-      for (const r of ids) {
-        const rid = r.hash && count.get(`${r.ns}|${r.rid}`)! > 1 ? `${r.rid}#${r.hash}` : r.rid;
-        const n = (seen.get(`${r.ns}|${rid}`) ?? 0) + 1;
-        seen.set(`${r.ns}|${rid}`, n);
-        r.set(n === 1 ? rid : `${rid}#${n}`);
+      for (let i = 0; i < rows.length; i++) {
+        const k = `${ns(rows[i]!)}|${rids[i]}`;
+        count.set(k, (count.get(k) ?? 0) + 1);
       }
-      ids.length = 0;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i]!,
+          n = ns(r);
+        const rid = hashes[i] && count.get(`${n}|${rids[i]}`)! > 1 ? `${rids[i]}#${hashes[i]}` : rids[i]!;
+        const k = (seen.get(`${n}|${rid}`) ?? 0) + 1;
+        seen.set(`${n}|${rid}`, k);
+        const v = k === 1 ? rid : `${rid}#${k}`;
+        if (n === 'l') (r as LiveRow).id = v;
+        else (r as MovieRow).key = `${n}:${v}${(r as MovieRow).key}`;
+      }
+      rows.length = rids.length = hashes.length = 0;
       return out;
     },
   };

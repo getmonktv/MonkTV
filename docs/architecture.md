@@ -74,7 +74,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (Stalker's `get_all_channels` too, inside `js.data`: no size cap), lists and guide stored in pages of ~1000 rows
   (`kvSetRows`) into the slot not in use, switched last. A sync first drops what memory holds of the old lists; each
   list is stored as soon as it has downloaded and then emptied (`Save`), so the next one downloads without it, and the
-  guide gets only the channels' guide ids, shifts and catch-up days (`GuideChannels`). The guide in memory holds times
+  guide gets only the channels' guide ids, shifts and catch-up days (`GuideChannels`). Text parsers copy what they keep
+  (`own`): engines share a substring with the piece it was cut from, so kept names would hold the whole body. The
+  M3U parser resolves ids at the end from parallel arrays (a repeat is known only then). The guide in memory holds times
   and titles only: descriptions are text pages apart (`guideText`, ~32k characters each, a text
   once per page), and `Guide.description` reads the one page a programme needs (4 kept), once the keys rest. A guide
   stored before them keeps its descriptions inline until the next sync.
