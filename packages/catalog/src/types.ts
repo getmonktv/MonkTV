@@ -153,6 +153,11 @@ export interface Catalog {
    *  catalog's ids are sent. Cached. */
   imdbRating(t: Title, signal: AbortSignal): Promise<number | undefined>;
   episodes(id: string, season: number, signal: AbortSignal): Promise<Episode[]>;
+  /** What `title` answered for this id in the last 30 minutes (about the 30 most recent titles), without a request: a
+   *  page Back returns to shows at once. Every caller shares it, so details are asked once. */
+  knownTitle(id: string): TitleDetail | undefined;
+  /** The same for `episodes`: the 30 most recent seasons. */
+  knownEpisodes(id: string, season: number): Episode[] | undefined;
   /** A person by TMDB id (`Person.id`), in one request. Rejects with 404 on Cinemeta, which has no people. */
   person(id: number, signal: AbortSignal): Promise<PersonDetail>;
   /** Titles of one type when `type` is given, else of both. */

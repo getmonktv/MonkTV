@@ -1,6 +1,20 @@
+import { lru } from '@monktv/platform';
 import { createCinemeta } from './cinemeta';
+import type { Provider } from './http';
 import { createTmdb } from './tmdb';
-import type { Catalog, CatalogOptions, CatalogStore, ListLink, MediaType, Row, RowDef, Title, TmdbPage } from './types';
+import type {
+  Catalog,
+  CatalogOptions,
+  CatalogStore,
+  Episode,
+  ListLink,
+  MediaType,
+  Row,
+  RowDef,
+  Title,
+  TitleDetail,
+  TmdbPage,
+} from './types';
 
 export type * from './types';
 export { findSegments } from './segments';
@@ -58,7 +72,39 @@ export function createCatalog(options: CatalogOptions): Catalog {
   const inner = options.tmdbKey ? createTmdb(options.tmdbKey, options.language) : createCinemeta(options.language);
   // TMDB answers depend on the language; Cinemeta is English only. The key itself is never part of it.
   const id = options.tmdbKey ? `tmdb|${options.language}` : 'cinemeta';
-  return options.store ? kept(inner, options.store, id) : inner;
+  const catalog = remembered(inner);
+  return options.store ? kept(catalog, options.store, id) : catalog;
+}
+
+const KNOWN_MAX = 30;
+const KNOWN_MS = 30 * 60_000;
+
+/** Recent details and seasons, mapped (a TMDB detail is 100-400 KB raw, a few KB mapped; the raw answer is not kept):
+ *  the one copy the title page, the player and Home share. A title is kept under each id it answers to (the one asked,
+ *  its own, its IMDb id): up to 3 keys of the 2 × KNOWN_MAX. */
+function remembered(inner: Provider): Catalog {
+  const titles = lru<string, TitleDetail>(KNOWN_MAX * 2, { ttl: KNOWN_MS });
+  const seasons = lru<string, Episode[]>(KNOWN_MAX, { ttl: KNOWN_MS });
+  return {
+    ...inner,
+    async title(id, signal) {
+      const known = titles.get(id);
+      if (known) return known;
+      const d = await inner.title(id, signal);
+      for (const k of [d.imdb ? `imdb:${d.imdb}` : '', d.id, id]) if (k) titles.set(k, d);
+      return d;
+    },
+    async episodes(id, season, signal) {
+      const key = `${id}|${season}`;
+      const known = seasons.get(key);
+      if (known) return known;
+      const list = await inner.episodes(id, season, signal);
+      seasons.set(key, list);
+      return list;
+    },
+    knownTitle: (id) => titles.get(id),
+    knownEpisodes: (id, season) => seasons.get(`${id}|${season}`),
+  };
 }
 
 const FRESH_MS = 6 * 3600_000; // younger: no request at all

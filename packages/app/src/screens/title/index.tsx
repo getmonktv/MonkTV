@@ -11,7 +11,7 @@ import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
 import { nav, useKey, type Params } from '../../nav';
-import { Gradient, animation, platform } from '../../platform';
+import { Gradient, animation, lru, platform, type Lru } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
 import {
   getCatalog,
@@ -97,23 +97,13 @@ type SheetState = { kind: 'sources'; ep?: EpisodeRef; subtitle?: string } | { ki
 /** The trailer that plays: the muted preview in the box, or the Trailer action's, full screen with sound. */
 type Run = 'preview' | 'full';
 
-// ── Answers kept per catalog, so Back to a title (from the player or another title) shows it at once ──
-const answers = new WeakMap<Catalog, Map<string, unknown>>();
-function cached<T>(catalog: Catalog, key: string): T | undefined {
-  return answers.get(catalog)?.get(key) as T | undefined;
-}
-function remember(catalog: Catalog, key: string, value: unknown): void {
-  let m = answers.get(catalog);
-  if (!m) {
-    m = new Map();
-    answers.set(catalog, m);
-  }
-  m.delete(key);
-  m.set(key, value);
-  if (m.size > 60) {
-    const oldest = m.keys().next();
-    if (!oldest.done) m.delete(oldest.value);
-  }
+// Back to a title (from the player or another title) shows it at once: the catalog keeps recent details and seasons
+// (`knownTitle`, `knownEpisodes`); the page keeps the last sagas.
+const sagas = new WeakMap<Catalog, Lru<number, Title[]>>();
+function sagasOf(catalog: Catalog): Lru<number, Title[]> {
+  let m = sagas.get(catalog);
+  if (!m) sagas.set(catalog, (m = lru(10)));
+  return m;
 }
 /** Titles whose trailer played in this run: the preview does not start by itself again (Back from the player). */
 const played = new Set<string>();
@@ -152,14 +142,12 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const box = useMemo(() => heroBox(u, frame), [u, frame]);
 
   // ── The title: a snapshot the user data kept is the first paint; the catalog's detail follows ──
-  const [detail, setDetail] = useState<TitleDetail | undefined>(() =>
-    id ? cached<TitleDetail>(catalog, `t:${id}`) : undefined,
-  );
+  const [detail, setDetail] = useState<TitleDetail | undefined>(() => (id ? catalog.knownTitle(id) : undefined));
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!id) return undefined;
-    const known = cached<TitleDetail>(catalog, `t:${id}`);
+    const known = catalog.knownTitle(id);
     if (known) {
       setDetail(known);
       return undefined;
@@ -168,7 +156,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     setFailed(false);
     catalog.title(id, ctl.signal).then(
       (d) => {
-        remember(catalog, `t:${id}`, d);
         if (!ctl.signal.aborted) setDetail(d);
       },
       () => {
@@ -214,7 +201,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const [epTries, setEpTries] = useState(0);
   useEffect(() => {
     if (!epKey || season === undefined) return undefined;
-    const known = cached<Episode[]>(catalog, epKey);
+    const known = catalog.knownEpisodes(id, season);
     if (known) {
       setEps({ key: epKey, list: known });
       return undefined;
@@ -222,7 +209,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const ctl = new AbortController();
     catalog.episodes(id, season, ctl.signal).then(
       (list) => {
-        remember(catalog, epKey, list);
         if (!ctl.signal.aborted) setEps({ key: epKey, list });
       },
       () => {
@@ -517,8 +503,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const [saga, setSaga] = useState<{ id: number; titles: Title[] } | undefined>();
   useEffect(() => {
     if (!sagaId) return undefined;
-    const key = `c:${sagaId}`;
-    const known = cached<Title[]>(catalog, key);
+    const known = sagasOf(catalog).get(sagaId);
     if (known) {
       setSaga({ id: sagaId, titles: known });
       return undefined;
@@ -526,7 +511,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const ctl = new AbortController();
     catalog.preview({ kind: 'tmdb', of: 'collection', id: sagaId }, ctl.signal).then(
       (r) => {
-        remember(catalog, key, r.titles);
+        sagasOf(catalog).set(sagaId, r.titles);
         if (!ctl.signal.aborted) setSaga({ id: sagaId, titles: r.titles });
       },
       () => undefined,

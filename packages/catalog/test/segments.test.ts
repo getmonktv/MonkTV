@@ -3,7 +3,8 @@ import { findSegments } from '../src/index';
 
 // Every request is answered here: the URL decides, nothing leaves the machine.
 const h = vi.hoisted(() => ({ webSecurity: false, answers: {} as Record<string, unknown>, urls: [] as string[] }));
-vi.mock('@monktv/platform', () => ({
+vi.mock('@monktv/platform', async () => ({
+  lru: (await import('../../platform/src/lru')).lru,
   platform: {
     get webSecurity() {
       return h.webSecurity;

@@ -19,7 +19,8 @@ const h = vi.hoisted(() => ({
   webSecurity: false,
   fetch: (_u: string, _i?: RequestInit): Promise<Response> => Promise.reject(new Error('unset')),
 }));
-vi.mock('@monktv/platform', () => ({
+vi.mock('@monktv/platform', async () => ({
+  lru: (await import('../../platform/src/lru')).lru,
   platform: {
     get lowEnd() {
       return h.lowEnd;
@@ -250,8 +251,12 @@ describe('TMDB', () => {
     expect(u.searchParams.get('include_image_language')).toBe('it,en,null');
     expect(u.searchParams.get('include_video_language')).toBe('it,en,null');
     urls = [];
-    expect(await c.title('imdb:tt1000001', signal())).toEqual(d);
-    expect(urls.map(pathOf)).toEqual(['find/tt1000001']); // details came from the cache
+    // Kept mapped under each id it answers to, the raw answer not at all.
+    expect(await c.title('imdb:tt1000001', signal())).toBe(d);
+    expect(c.knownTitle('tmdb:movie:10003')).toBe(d);
+    expect(urls).toEqual([]);
+    expect(await tmdb().title('imdb:tt1000001', signal())).toEqual(d);
+    expect(urls.map(pathOf)).toEqual(['find/tt1000001', 'movie/10003']);
   });
 
   it('more like this: recommendations first, else similar; the director once, first; each actor once', async () => {

@@ -1,11 +1,16 @@
 // Every catalog request: a GET through platform.fetch, cached in memory, shared while in flight, a few at a time.
-import { platform } from '@monktv/platform';
+import { lru, platform } from '@monktv/platform';
+import type { Catalog } from './types';
 
-export type Get = <T>(path: string, signal: AbortSignal) => Promise<T>;
+/** `keep` false: the answer is not cached raw (a big one whose mapped value the catalog keeps instead). */
+export type Get = <T>(path: string, signal: AbortSignal, keep?: boolean) => Promise<T>;
 export type CatalogError = Error & { status?: number };
+/** What TMDB and Cinemeta implement: createCatalog adds the memory of recent details. */
+export type Provider = Omit<Catalog, 'knownTitle' | 'knownEpisodes'>;
 
 const TTL_MS = 30 * 60_000;
-const CACHE_MAX = 100;
+/** Raw answers kept: list pages, searches, genres (tens of KB each); details and seasons are kept mapped. */
+const CACHE_MAX = 30;
 const TIMEOUT_MS = 20_000;
 const RETRY_AFTER_MAX_MS = 15_000;
 
@@ -60,7 +65,7 @@ interface Waiter {
  * pauses everything for its Retry-After, then the request is tried once more.
  */
 export function createGet(name: string, base: string, secret = '', concurrency = 6): Get {
-  const cache = new Map<string, { until: number; json: unknown }>();
+  const cache = lru<string, unknown>(CACHE_MAX, { ttl: TTL_MS });
   const flights = new Map<string, Flight>();
   const queue: Waiter[] = [];
   let active = 0;
@@ -135,11 +140,10 @@ export function createGet(name: string, base: string, secret = '', concurrency =
     }
   }
 
-  return function get<T>(path: string, signal: AbortSignal): Promise<T> {
+  return function get<T>(path: string, signal: AbortSignal, keep = true): Promise<T> {
     if (signal.aborted) return Promise.reject(abortError());
     const hit = cache.get(path);
-    if (hit && hit.until > Date.now()) return Promise.resolve(hit.json as T);
-    if (hit) cache.delete(path);
+    if (hit !== undefined) return Promise.resolve(hit as T);
     let f = flights.get(path);
     if (!f) {
       const ctl = new AbortController();
@@ -148,8 +152,7 @@ export function createGet(name: string, base: string, secret = '', concurrency =
         if (flights.get(path) === flight) flights.delete(path);
       };
       flight.promise.then((json) => {
-        cache.set(path, { until: Date.now() + TTL_MS, json });
-        if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+        if (keep) cache.set(path, json);
         done();
       }, done);
       flights.set(path, flight);

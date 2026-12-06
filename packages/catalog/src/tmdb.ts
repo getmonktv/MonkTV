@@ -1,9 +1,8 @@
 // TMDB v3. The key travels as the api_key query parameter, never a header, so web and TV requests stay simple
 // (no CORS preflight).
 import { platform } from '@monktv/platform';
-import { createGet, fail, interleave, notKept } from './http';
+import { createGet, fail, interleave, notKept, type Provider } from './http';
 import type {
-  Catalog,
   Credit,
   Episode,
   MediaType,
@@ -272,7 +271,7 @@ const typeOf = (k: Kind): MediaType => (k === 'movie' ? 'movie' : 'series');
 const kindOf = (t: MediaType): Kind => (t === 'movie' ? 'movie' : 'tv');
 const isTitle = (t: Title | undefined): t is Title => !!t;
 
-export function createTmdb(key: string, language: string): Catalog {
+export function createTmdb(key: string, language: string): Provider {
   const get = createGet('TMDB', API, `api_key=${encodeURIComponent(key)}`);
   const mdb = createGet('MDBList', MDBLIST);
   // IMDb scores, as ARVIO: Cinemeta's meta by IMDb id (no key).
@@ -403,6 +402,7 @@ export function createTmdb(key: string, language: string): Catalog {
         `${kind === 'movie' ? 'release_dates' : 'content_ratings'}&include_image_language=${lang},en,null` +
         `&include_video_language=${lang === 'en' ? 'en' : `${lang},en`},null`,
       signal,
+      false,
     );
     const t = toTitle(d, type, {});
     if (!t) throw fail(`TMDB: no title for ${id}`, 404);
@@ -514,7 +514,11 @@ export function createTmdb(key: string, language: string): Catalog {
    *  translations appended). */
   async function person(id: number, signal: AbortSignal): Promise<PersonDetail> {
     askGenres();
-    const r = await get<TmdbPerson>(`person/${id}?${lp}&append_to_response=combined_credits,translations`, signal);
+    const r = await get<TmdbPerson>(
+      `person/${id}?${lp}&append_to_response=combined_credits,translations`,
+      signal,
+      false,
+    );
     if (!r.name) throw fail(`TMDB: no person ${id}`, 404);
     const c = worksOf(r);
     const credit = (x: Item): Credit | undefined => {
@@ -746,6 +750,7 @@ export function createTmdb(key: string, language: string): Catalog {
       const r = await cine<{ meta?: { imdbRating?: string | number } | null }>(
         `meta/${t.type}/${imdb}.json`,
         signal,
+        false,
       ).catch(() => ({ meta: undefined }));
       const v = parseFloat(String(r.meta?.imdbRating));
       return v > 0 && v <= 10 ? v : undefined;
@@ -753,7 +758,7 @@ export function createTmdb(key: string, language: string): Catalog {
     async episodes(id, season, signal) {
       const [kind, n] = await resolve(id, signal);
       if (kind !== 'tv') return [];
-      const r = await get<SeasonDetail>(`tv/${n}/season/${season}?${lp}`, signal);
+      const r = await get<SeasonDetail>(`tv/${n}/season/${season}?${lp}`, signal, false);
       const list = (r.episodes || []).map((e): Episode => ({
         season,
         episode: e.episode_number,
@@ -766,7 +771,9 @@ export function createTmdb(key: string, language: string): Catalog {
       // Untranslated episodes: English fills only what is missing, with one more request per season at most. A
       // failed fallback keeps the season as it is.
       if (lang === 'en' || !list.some((e) => !e.overview || placeholder(e.name, e.episode))) return list;
-      const en = await get<SeasonDetail>(`tv/${n}/season/${season}?language=en-US`, signal).catch(() => undefined);
+      const en = await get<SeasonDetail>(`tv/${n}/season/${season}?language=en-US`, signal, false).catch(
+        () => undefined,
+      );
       const byNumber = new Map(((en && en.episodes) || []).map((e) => [e.episode_number, e]));
       return list.map((e) => {
         const x = byNumber.get(e.episode);
