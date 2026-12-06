@@ -10,10 +10,12 @@ export interface Profile {
   id: string;
   /** '' until the user names it: shown as the app's default name. */
   name: string;
-  /** Index into AVATAR_COLORS. */
+  /** Index into AVATAR_COLORS: the initial's background when the profile has no avatar. */
   color: number;
-  /** One of AVATARS (an emoji drawn on the colour); none: the name's initial. */
-  avatar?: string;
+  /** One of the 84 avatars (ARVIO's ids, `ui/avatars`); none: the name's initial on its colour. */
+  avatar?: number;
+  /** The profile's own photo (kv `photoKey(id)`), drawn over its avatar: when it was chosen, so a new one is read. */
+  photo?: number;
   /** Digits, asked before the profile opens (and before it is edited from another profile). */
   pin?: string;
   /** No adult content, no sources and no settings but switching profile. */
@@ -31,45 +33,59 @@ export interface ProfilesState {
   loaded: boolean;
 }
 
-/** Avatars to pick from, as ARVIO's (animals, characters, media, nature): emoji drawn on the profile's colour. */
-export const AVATARS: readonly string[] = [
-  '🐱',
-  '🐶',
-  '🦊',
-  '🐼',
-  '🐨',
-  '🦁',
-  '🐯',
-  '🐸',
-  '🐵',
-  '🦉',
-  '🐧',
-  '🐙',
-  '🦄',
-  '🐲',
-  '👽',
-  '🤖',
-  '👻',
-  '🦸',
-  '🧙',
-  '🥷',
-  '🎬',
-  '🍿',
-  '🎮',
-  '🎧',
-  '🎸',
-  '⚽',
-  '🏀',
-  '🚀',
-  '🌵',
-  '🌻',
-  '🍄',
-  '🌊',
-  '🔥',
-  '⭐',
-  '🌙',
-  '🍕',
-];
+/** How many avatars there are (ids 1 to this). */
+export const AVATAR_COUNT = 84;
+
+/** The emoji avatars profiles had before ARVIO's images, to the nearest of them. */
+const FROM_EMOJI: Readonly<Record<string, number>> = {
+  '🐱': 1,
+  '🐶': 2,
+  '🦊': 3,
+  '🦉': 4,
+  '🐧': 5,
+  '🐼': 6,
+  '🤖': 7,
+  '👽': 8,
+  '👻': 9,
+  '🍿': 13,
+  '🎬': 14,
+  '🎮': 15,
+  '🚀': 16,
+  '⭐': 17,
+  '🔥': 18,
+  '🌵': 19,
+  '🍄': 20,
+  '🦄': 21,
+  '🐲': 22,
+  '🌻': 24,
+  '🐸': 28,
+  '🐵': 29,
+  '🦁': 30,
+  '🐯': 31,
+  '🐨': 32,
+  '🐙': 35,
+  '🌊': 34,
+  '🦸': 40,
+  '🥷': 49,
+  '🎸': 57,
+  '🎧': 58,
+  '⚽': 59,
+  '🧙': 60,
+  '🍕': 13,
+  '🏀': 68,
+  '🌙': 81,
+};
+
+/** A profile as stored, in today's shape: an emoji avatar becomes the nearest image (or the initial). */
+export function migrateProfile(p: Profile): Profile {
+  const a: unknown = p.avatar;
+  if (a === undefined || (typeof a === 'number' && a >= 1 && a <= AVATAR_COUNT)) return p;
+  const out: Profile = { ...p };
+  const id = typeof a === 'string' ? FROM_EMOJI[a] : undefined;
+  if (id) out.avatar = id;
+  else delete out.avatar;
+  return out;
+}
 
 /** Avatar colours (fixed in every theme: white initials on them). */
 export const AVATAR_COLORS: readonly string[] = [
@@ -87,6 +103,9 @@ export const MAIN = 'main';
 /** At most, as ARVIO and the big services. */
 export const MAX_PROFILES = 6;
 const KEY = 'app:profiles';
+
+/** The kv key of a profile's own photo: a small square JPEG as a data URL. */
+export const photoKey = (id: string): string => `app:photo:${id}`;
 
 /** The kv key of a profile's user data: the main profile keeps the one the app had before profiles. */
 export const userKey = (id: string): string => (id === MAIN ? 'app:user' : `app:user:${id}`);
@@ -116,6 +135,8 @@ export interface ProfilesStore extends StoreApi<ProfilesState> {
   now(): Profile;
   add(p: Omit<Profile, 'id'>): Profile | undefined;
   edit(id: string, patch: Partial<Omit<Profile, 'id'>>): void;
+  /** Gives a profile its own photo (a data URL), or takes it away (undefined). */
+  setPhoto(id: string, photo: string | undefined): Promise<void>;
   /** Removes a profile and its user data; never the one in use or the last one. */
   remove(id: string): Promise<void>;
   /** Marks `id` as the profile in use and closes the picker (the caller loads its data first). */
@@ -129,7 +150,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
     const { list, current } = store.getState();
     void kv.set(KEY, { list, current }).catch(() => undefined);
   };
-  return Object.assign(store, {
+  const api: ProfilesStore = Object.assign(store, {
     async load(fresh?: () => Promise<boolean>) {
       let saved: { list?: Profile[]; current?: string } | undefined;
       try {
@@ -137,7 +158,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       } catch {
         /* storage blocked: the main profile */
       }
-      const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string');
+      const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string').map(migrateProfile);
       const isNew = !list.length && !saved && !!fresh && (await fresh());
       if (!list.length) list.push(isNew ? { ...first(), setup: true } : first());
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
@@ -166,10 +187,19 @@ export function createProfiles(kv: Kv): ProfilesStore {
           if (!out.kids) delete out.kids;
           if (!out.setup) delete out.setup;
           if (!out.avatar) delete out.avatar;
+          if (!out.photo) delete out.photo;
           return out;
         }),
       }));
       save();
+    },
+    async setPhoto(id: string, photo: string | undefined) {
+      try {
+        await (photo ? kv.set(photoKey(id), photo) : kv.del(photoKey(id)));
+      } catch {
+        return;
+      }
+      api.edit(id, { photo: photo ? Date.now() : 0 });
     },
     async remove(id: string) {
       const s = store.getState();
@@ -181,6 +211,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
         kv.del(recentKey(id)),
         kv.del(settingsKey(id)),
         kv.del(listsKey(id)),
+        kv.del(photoKey(id)),
       ]).catch(() => undefined);
     },
     use(id: string) {
@@ -191,4 +222,5 @@ export function createProfiles(kv: Kv): ProfilesStore {
       store.setState({ picking: how });
     },
   });
+  return api;
 }

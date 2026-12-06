@@ -66,6 +66,11 @@ interface OverlayProps {
   testID?: string;
 }
 
+interface DialogProps extends OverlayProps {
+  /** Wide screens: room for a form beside a list (the profile dialog, as ARVIO's). */
+  wide?: boolean;
+}
+
 interface SheetProps extends OverlayProps {
   /** 'full': from the status bar to the bottom on phones (a long list with a filter at the top); the side sheet
    *  elsewhere. Default: as tall as its content. */
@@ -245,7 +250,7 @@ function SheetBody(p: SheetProps): ReactElement {
   );
 }
 
-function DialogBody(p: OverlayProps): ReactElement {
+function DialogBody(p: DialogProps): ReactElement {
   const u = useUi();
   const c = useChrome();
   const st = styles(u);
@@ -261,7 +266,15 @@ function DialogBody(p: OverlayProps): ReactElement {
     >
       <FocusContext.Provider value={focusKey}>
         {/* At most the room it has (above the keyboard too): what does not fit scrolls, never under the keyboard. */}
-        <MotionView ref={ref} style={[st.dialog, { flexShrink: 1, maxHeight: '100%' }, enter as object]}>
+        <MotionView
+          ref={ref}
+          style={[
+            st.dialog,
+            p.wide && !u.stacked ? { width: u.px(1400) } : null,
+            { flexShrink: 1, maxHeight: '100%' },
+            enter as object,
+          ]}
+        >
           <Surface
             fill={c.colors.sheet}
             scheme={scheme()}
@@ -296,7 +309,7 @@ export function Sheet(p: SheetProps): ReactElement {
   );
 }
 
-export function Dialog(p: OverlayProps): ReactElement {
+export function Dialog(p: DialogProps): ReactElement {
   return (
     <Portal>
       <DialogBody {...p} />

@@ -129,6 +129,8 @@ export default defineConfig(({ mode, command }) => {
       outDir: `dist/${target}`,
       emptyOutDir: true,
       sourcemap: !tv,
+      // The profile avatars stay files (packages/app/src/ui/avatars): inlined, all 84 would sit in the code's memory.
+      assetsInlineLimit: (file: string) => (/[\\/]avatars[\\/]/.test(file) ? false : undefined),
       rolldownOptions: { shimMissingExports: true },
       ...(tv ? {} : { target: ['chrome87', 'edge88', 'firefox78', 'safari15'] }),
     },

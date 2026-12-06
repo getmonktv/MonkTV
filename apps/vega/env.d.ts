@@ -10,3 +10,8 @@ declare const process: {
 declare module '@sinonjs/text-encoding' {
   export const TextDecoder: typeof globalThis.TextDecoder;
 }
+/** A bundled image (the profile avatars): Metro's asset id. */
+declare module '*.webp' {
+  const asset: number;
+  export default asset;
+}

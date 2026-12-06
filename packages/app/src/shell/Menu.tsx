@@ -29,16 +29,9 @@ import {
   type Ui,
 } from '../ui/theme';
 import { Text } from '../ui/Text';
-import {
-  SEARCH,
-  SECTIONS,
-  menuKey,
-  phoneTabs,
-  type Section,
-  type SectionId,
-} from './sections';
+import { SEARCH, SECTIONS, menuKey, phoneTabs, type Section, type SectionId } from './sections';
 import { profiles, useProfiles } from '../state';
-import { Avatar } from './Profiles';
+import { Avatar } from './Avatar';
 import { topBarHeight, useCards } from './screen';
 import { shellStrings } from './strings';
 

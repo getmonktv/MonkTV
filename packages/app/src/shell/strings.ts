@@ -23,8 +23,18 @@ interface ProfileStrings {
   addTitle: string;
   name: string;
   nameNeeded: string;
-  color: string;
   create: string;
+  cancel: string;
+  chooseAvatar: string;
+  categories: Record<'animals' | 'characters' | 'media' | 'nature', string>;
+  /** An avatar's name for assistive technology, before its number. */
+  avatar: string;
+  noAvatar: string;
+  uploadPhoto: string;
+  changePhoto: string;
+  removePhoto: string;
+  noPicker: string;
+  photoFailed: string;
 }
 
 /** The PIN dialog (a profile's, adult content's). */
@@ -127,8 +137,17 @@ export const shellStrings: Dict<{
       addTitle: 'New profile',
       name: 'Name',
       nameNeeded: 'Give it a name.',
-      color: 'Colour',
       create: 'Create',
+      cancel: 'Cancel',
+      chooseAvatar: 'Choose an avatar',
+      categories: { animals: 'Animals', characters: 'Characters', media: 'Media', nature: 'Nature' },
+      avatar: 'Avatar',
+      noAvatar: 'No avatar: the initial',
+      uploadPhoto: 'Upload photo',
+      changePhoto: 'Change photo',
+      removePhoto: 'Remove photo',
+      noPicker: 'This device has no photo picker. Choose an avatar instead.',
+      photoFailed: 'No photo could be opened. Choose an avatar instead.',
     },
     pin: { label: 'PIN', ok: 'OK', cancel: 'Cancel', wrong: 'That PIN is not right.', shape: 'Use 4 to 8 digits.' },
   },
@@ -197,8 +216,17 @@ export const shellStrings: Dict<{
       addTitle: 'Nuovo profilo',
       name: 'Nome',
       nameNeeded: 'Dagli un nome.',
-      color: 'Colore',
       create: 'Crea',
+      cancel: 'Annulla',
+      chooseAvatar: 'Scegli un avatar',
+      categories: { animals: 'Animali', characters: 'Personaggi', media: 'Media', nature: 'Natura' },
+      avatar: 'Avatar',
+      noAvatar: 'Nessun avatar: l’iniziale',
+      uploadPhoto: 'Carica foto',
+      changePhoto: 'Cambia foto',
+      removePhoto: 'Rimuovi foto',
+      noPicker: 'Questo dispositivo non ha un selettore di foto. Scegli un avatar.',
+      photoFailed: 'Non è stato possibile aprire una foto. Scegli un avatar.',
     },
     pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'Il PIN non è corretto.', shape: 'Usa da 4 a 8 cifre.' },
   },

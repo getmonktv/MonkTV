@@ -1,5 +1,5 @@
-// Settings › Profiles: switch profile (the picker), the device's profiles and a new one; a profile's page (name, colour,
-// kids, PIN, remove). A kids profile sees only Switch profile. A profile with a PIN asks it before its page opens,
+// Settings › Profiles: switch profile (the picker), the device's profiles and a new one; a profile's page (name, avatar
+// or photo, kids, PIN, remove). A kids profile sees only Switch profile. A profile with a PIN asks it before its page opens,
 // unless it is the one in use.
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
@@ -7,7 +7,8 @@ import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import { MAX_PROFILES, profiles, removeProfile, useProfile, useProfiles, type Profile } from '../../state';
 import { Button, Dialog, Focusable, Icon, Line, Text, TextField, color, lineStyles, toast, useUi } from '../../ui';
-import { Avatar, ColorSwatches, PinDialog, ProfileMaker, profileName } from '../../shell/Profiles';
+import { Avatar, ProfileDialog } from '../../shell/Avatar';
+import { PinDialog, ProfileMaker, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import { Actions, Page, Section } from './controls';
 import type { Go } from './Sources';
@@ -85,7 +86,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
   const current = useProfiles((s) => s.current);
   const count = useProfiles((s) => s.list.length);
   const [open, setOpen] = useState(() => !profile?.pin || id === current);
-  const [ask, setAsk] = useState<'name' | 'pin' | 'remove' | undefined>();
+  const [ask, setAsk] = useState<'name' | 'avatar' | 'pin' | 'remove' | undefined>();
   if (!profile) return null;
   const name = profileName(profile, shell.main);
   if (!open)
@@ -109,8 +110,13 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
         testID="settings-profile-name"
         onPress={() => setAsk('name')}
       />
-      <Section label={p.color} />
-      <ColorSwatches value={profile.color} onPick={(i) => profiles.edit(id, { color: i })} label={p.color} />
+      <Line
+        label={p.avatar}
+        chevron
+        focusKey="settings-profile-avatar"
+        testID="settings-profile-avatar"
+        onPress={() => setAsk('avatar')}
+      />
       <Line
         label={p.kids}
         note={inUse ? p.kidsInUse : p.kidsNote}
@@ -155,6 +161,20 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           name={profile.name}
           onSave={(n) => profiles.edit(id, { name: n })}
           onClose={() => setAsk(undefined)}
+        />
+      ) : ask === 'avatar' ? (
+        <ProfileDialog
+          title={p.avatar}
+          confirm={t.save}
+          profile={profile}
+          askName={false}
+          testID="profile-avatar-dialog"
+          onClose={() => setAsk(undefined)}
+          onDone={(c) => {
+            setAsk(undefined);
+            profiles.edit(id, { avatar: c.avatar });
+            if (c.photo !== undefined) void profiles.setPhoto(id, c.photo ?? undefined);
+          }}
         />
       ) : ask === 'pin' ? (
         <PinDialog

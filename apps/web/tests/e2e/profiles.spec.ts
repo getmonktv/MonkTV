@@ -1,5 +1,6 @@
 // Profiles as a user meets them: the single user's Continue watching kept in the first profile, a second profile
-// added in Settings › Profiles (kids, its own empty Continue watching), "Who's watching?" at start with a remote, a
+// added in Settings › Profiles (kids, a photo then an avatar, its own empty Continue watching), an avatar of before
+// (an emoji) shown as its image, "Who's watching?" at start with a remote, a
 // kids profile's Settings (Switch profile only), switching back from Settings, a profile's PIN (taps on a phone, at
 // every start), what a kids profile never sees (adult groups, source buttons), recent searches kept per profile and a
 // profile removed with its data.
@@ -93,8 +94,50 @@ test.describe('TV', () => {
     await anna.click();
     await expect(page.getByTestId('settings-profile-page')).toBeVisible();
     await page.getByTestId('settings-profile-kids').click();
-    await page.getByTestId('settings-profile-color-3').click();
     await shot(page, 'P1-profile-page');
+    // Its avatar, by keys first: Right from the buttons goes into the rows, which follow the focus.
+    await page.getByTestId('settings-profile-avatar').click();
+    await expect(page.getByTestId('profile-avatar-dialog')).toBeVisible();
+    await shot(page, 'P1-avatar-dialog');
+    await press(page, 'ArrowRight', 1, 200);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-\d+$/);
+    await press(page, 'ArrowRight', 10, 120);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-\d+$/);
+    await shot(page, 'P1-avatar-keys');
+    // A photo from the computer: cut to its centre square and kept at the avatar's size.
+    const png = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 400;
+      const g = c.getContext('2d')!;
+      const grad = g.createLinearGradient(0, 0, 640, 400);
+      grad.addColorStop(0, '#f76b15');
+      grad.addColorStop(1, '#2f6fed');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 640, 400);
+      return c.toDataURL('image/png').split(',')[1]!;
+    });
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('profile-photo').click();
+    await (await chooser).setFiles({ name: 'anna.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(page.getByTestId('profile-photo-remove')).toBeVisible();
+    await shot(page, 'P1-avatar-photo');
+    await page.getByTestId('profile-avatar-dialog-ok').click();
+    await expect.poll(() => getKv<string>(page, `app:photo:${annaId}`)).toMatch(/^data:image\/jpeg;base64,/);
+    const stored = (await getKv<string>(page, `app:photo:${annaId}`))!;
+    const size = await page.evaluate(async (src) => {
+      const i = new Image();
+      i.src = src;
+      await i.decode();
+      return [i.naturalWidth, i.naturalHeight];
+    }, stored);
+    expect(size).toEqual([256, 256]);
+    // An avatar instead (the lion, off the first view of its row): the photo goes, as ARVIO.
+    await page.getByTestId('settings-profile-avatar').click();
+    await page.getByTestId('profile-avatar-30').click();
+    await expect(page.getByTestId('profile-photo-remove')).toHaveCount(0);
+    await page.getByTestId('profile-avatar-dialog-ok').click();
+    await expect.poll(() => getKv(page, `app:photo:${annaId}`)).toBeUndefined();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId(`settings-profile-${annaId}`)).toContainText('Kids');
     await shot(page, 'P1-settings-profiles');
@@ -230,7 +273,8 @@ test.describe('phone', () => {
         putKv(page, 'app:profiles', {
           list: [
             { id: 'main', name: '', color: 0 },
-            { id: 'p-luca', name: 'Luca', color: 4, pin: '2468' },
+            // An avatar of before (an emoji): the panda's image now.
+            { id: 'p-luca', name: 'Luca', color: 4, pin: '2468', avatar: '🐼' },
           ],
           current: 'main',
         }),
@@ -269,6 +313,10 @@ test.describe('phone', () => {
     await page.getByTestId('settings-profile-main').click();
     await expect(page.getByTestId('settings-profile-page')).toBeVisible();
     await expect(page.getByTestId('settings-profile-remove')).toBeVisible();
+    await page.getByTestId('settings-profile-avatar').click();
+    await expect(page.getByTestId('profile-avatar-dialog')).toBeVisible();
+    await shot(page, 'P2-avatar-phone');
+    await page.getByTestId('profile-avatar-dialog-cancel').click();
     await page.getByTestId('header-back').click();
 
     // Switch profile, then ✕ (a phone has no Back key): Luca stays.

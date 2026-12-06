@@ -62,7 +62,15 @@ export {
 export { FAVOURITES, MAX_NAME, WATCHLIST, type ListInfo } from './lists';
 export { playable } from './sources';
 export type { Entry as SourceItem, SourcesState } from './sources';
-export { AVATARS, AVATAR_COLORS, MAX_PROFILES, isDraft, recentKey, type Profile, type ProfilesState } from './profiles';
+export {
+  AVATAR_COLORS,
+  MAX_PROFILES,
+  isDraft,
+  photoKey,
+  recentKey,
+  type Profile,
+  type ProfilesState,
+} from './profiles';
 
 export function useSettings<T>(selector: (s: Settings) => T): T {
   return useStore(settings, selector);

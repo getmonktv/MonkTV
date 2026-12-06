@@ -22,7 +22,9 @@ TV's Watch Next row and "Type on your phone", haptics (expo-haptics: iOS generat
 held press's sink on iOS (seen only in a browser with `?look=apple`), reordering by drag on native (PanResponder inside a ScrollView), an add-on's Set up QR code scanned from a real TV, Liquid Glass and the system tab bar (its Library tab, Series in Movies' tab), the edge swipe, sheet drag, Android
 predictive back and ripple, `setAppearance`, voice search (no real recognizer in tests), profiles' PIN entry on a TV
 or iPhone keyboard, the Cards layout on a real TV, Trakt and SIMKL against the real services (only the mock), MDBList
-rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), the film redirect reuse in
+rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), a profile's photo from the system
+picker (expo-image-picker and expo-image-manipulator on iPhone, Android and Android TV; Qt WebEngine's file dialog),
+the avatars' WebP on Vega (Amazon does not list its Image's formats), the film redirect reuse in
 `HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read
 page by page from storage (measured only in Chromium, up to the mock's 300k channels; never on a TV's IndexedDB, the
 native SQLite store or Vega's AsyncStorage).
@@ -54,7 +56,8 @@ microphone key opens Google's assistant, not the app.
 
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
-  needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing. TMDB's free API is non-commercial and
+  needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing (the avatars' MIT licence sits beside
+  them in `packages/app/src/ui/avatars/LICENSE`). TMDB's free API is non-commercial and
   needs attribution.
 - **Signing**: Android uses the debug key (a release key is needed); desktop needs Developer ID + notarization (Mac)
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.

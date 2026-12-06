@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
 import { createRecent } from '../src/screens/search/model';
-import { createProfiles, MAIN, recentKey, userKey } from '../src/state/profiles';
+import { createProfiles, MAIN, migrateProfile, photoKey, recentKey, userKey } from '../src/state/profiles';
 import { createUser, titleKey } from '../src/state/user';
 import { testKv } from './kv';
 
@@ -31,6 +31,45 @@ describe('profiles', () => {
     await user.open(userKey(profiles.getState().current));
     expect(user.resumeAt(titleKey(movie))).toBe(1200);
     expect(kv.data.get('app:user')).toBe(stored);
+  });
+
+  it('an emoji avatar of before becomes the nearest image; a photo is kept apart and leaves with its profile', async () => {
+    expect(migrateProfile({ id: 'a', name: 'A', color: 1, avatar: '🦊' as never })).toEqual({
+      id: 'a',
+      name: 'A',
+      color: 1,
+      avatar: 3,
+    });
+    // One with no image like it: its initial on its colour.
+    expect(migrateProfile({ id: 'b', name: 'B', color: 2, avatar: '🫠' as never })).toEqual({
+      id: 'b',
+      name: 'B',
+      color: 2,
+    });
+    const today = { id: 'c', name: 'C', color: 0, avatar: 84 };
+    expect(migrateProfile(today)).toBe(today);
+
+    const kv = testKv();
+    await kv.set('app:profiles', {
+      list: [
+        { id: MAIN, name: 'Me', color: 0, avatar: '🍿' },
+        { id: 'p-1', name: 'Anna', color: 3, avatar: '🐼' },
+      ],
+      current: MAIN,
+    });
+    const profiles = createProfiles(kv);
+    await profiles.load();
+    expect(profiles.getState().list.map((p) => p.avatar)).toEqual([13, 6]);
+
+    await profiles.setPhoto('p-1', 'data:image/jpeg;base64,AAAA');
+    expect(kv.data.get(photoKey('p-1'))).toBeDefined();
+    expect(profiles.getState().list[1]!.photo).toBeGreaterThan(0);
+    await profiles.setPhoto('p-1', undefined);
+    expect(kv.data.has(photoKey('p-1'))).toBe(false);
+    expect(profiles.getState().list[1]!.photo).toBeUndefined();
+    await profiles.setPhoto('p-1', 'data:image/jpeg;base64,BBBB');
+    await profiles.remove('p-1');
+    expect(kv.data.has(photoKey('p-1'))).toBe(false);
   });
 
   it('keeps each profile’s data apart, writes what is pending to the profile it belongs to, and removes it with it', async () => {

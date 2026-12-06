@@ -105,6 +105,14 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   Watchlist, lists, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
+  - **Avatars** (as ARVIO's): a profile shows its photo, else one of ARVIO's 84 avatars (`Profile.avatar`, its ids and
+    order: Fluent Emoji 3D, MIT, `ui/avatars/`: 160 px WebP files, never inlined by Vite, each on ARVIO's dark gradient),
+    else its initial on its colour. Older profiles' emoji become the nearest image at load (`migrateProfile`). One
+    dialog (`shell/Avatar.tsx`) makes a profile and edits its avatar: preview with Upload / Change / Remove photo, the
+    name, a sideways row per category that draws only the avatars in and beside its view. A photo replaces the avatar
+    and an avatar the photo. `platform.pickPhoto` (docs/platforms.md) gives the centre square at 256 px as a JPEG data
+    URL (`squareCrop`; native decodes a camera photo at twice that at most), kept in kv `app:photo:<id>`;
+    `Profile.photo` is when it was chosen, and the profiles on screen keep their photo (6 at most).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),
   with a small title snapshot so Home renders without catalog requests. A watched episode keeps the one after it
   (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its

@@ -23,7 +23,7 @@ export interface ProfilesStrings {
   newTitle: string;
   inUse: string;
   name: string;
-  color: string;
+  avatar: string;
   kids: string;
   kidsNote: string;
   kidsInUse: string;
@@ -555,7 +555,7 @@ export const strings: Dict<SettingsStrings> = {
       newTitle: 'New profile',
       inUse: 'In use',
       name: 'Name',
-      color: 'Colour',
+      avatar: 'Avatar',
       kids: 'Kids profile',
       kidsNote: 'No adult content; Settings shows only Switch profile.',
       kidsInUse: 'Switch to another profile to change this one.',
@@ -926,7 +926,7 @@ export const strings: Dict<SettingsStrings> = {
       newTitle: 'Nuovo profilo',
       inUse: 'In uso',
       name: 'Nome',
-      color: 'Colore',
+      avatar: 'Avatar',
       kids: 'Profilo bambini',
       kidsNote: 'Niente contenuti per adulti; Opzioni mostra solo Cambia profilo.',
       kidsInUse: 'Passa a un altro profilo per modificare questo.',

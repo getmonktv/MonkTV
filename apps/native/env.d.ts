@@ -7,3 +7,8 @@ declare const process: {
     EXPO_PUBLIC_SIMKL_CLIENT_ID?: string;
   };
 };
+/** A bundled image (the profile avatars): Metro's asset id. */
+declare module '*.webp' {
+  const asset: number;
+  export default asset;
+}
