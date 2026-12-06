@@ -5,6 +5,7 @@
 import { platform } from '@monktv/platform';
 import { SourceError } from '../types';
 import type { SourceErrorReason } from '../types';
+import { byteMeter } from './progress';
 import { parseUrl } from './url';
 import { abortError, pacer, raceAbort } from './util';
 
@@ -33,6 +34,8 @@ export interface GetOptions {
   private?: boolean;
   /** Do not follow redirects: the 3xx is the result (for requests whose identity must not reach another origin). */
   redirect?: 'manual';
+  /** Hears the body's bytes as they arrive, and its length when it can be trusted (core/progress byteMeter). */
+  onBytes?: (received: number, size?: number) => void;
 }
 
 export interface Body {
@@ -226,6 +229,20 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     cancel,
   };
   if (status < 200 || status >= 300) cancel();
+  else if (o.onBytes) {
+    const count = byteMeter(
+      res.headers.get('content-length'),
+      res.headers.get('content-encoding'),
+      res.type !== 'cors' && res.type !== 'opaque',
+      o.onBytes,
+    );
+    const read = body.read;
+    body.read = async () => {
+      const c = await read();
+      if (c) count(c);
+      return c;
+    };
+  }
   return {
     status,
     ok: status >= 200 && status < 300,

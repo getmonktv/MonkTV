@@ -5,6 +5,7 @@ import { get, statusError } from '../core/http';
 import { listSource, rowByKey } from '../core/library';
 import type { LiveRow, Save } from '../core/library';
 import { formatOfExt } from '../core/match';
+import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memo, secretGet, secretSet } from '../core/store';
 import { brand, parseUrl, parseXtreamPath, unseal } from '../core/url';
@@ -56,6 +57,16 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   return { name: own || (u && brand(u.host)) || 'Playlist', save: (id) => secretSet(id, saved) };
 }
 
+/** Shares of a sync's stages: one download holds every list. */
+const PLAN: readonly Stage[] = [
+  ['playlist', false, 50],
+  ['live', true, 6],
+  ['movies', true, 6],
+  ['series', true, 4],
+  ['guide', false, 26],
+  ['guide', true, 8],
+];
+
 const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
 /** catchup-source placeholders: {utc} {start} {utcend} {end} {lutc} {now} {duration} {offset}, ${...} forms, and
@@ -91,16 +102,15 @@ export function open(entry: SourceEntry): Source {
   };
   const values = (): Promise<string[]> => memo(id, 'vals', async () => (await secretGet<string[]>(id, 'vals')) ?? []);
 
-  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void, save: Save): Promise<string[]> {
+  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<string[]> {
     const s = await saved();
     // Seeded with the earlier values, so references in rows stored before stay valid.
     const table = new Map<string, number>();
     (await values()).forEach((v, i) => table.set(v, i));
-    progress(0, 1);
-    const p = await fetchPlaylist(s.url, signal, id, table);
+    m.stage('playlist', false);
+    const p = await fetchPlaylist(s.url, signal, id, table, m);
     await secretSet(id, Array.from(table.keys()), 'vals');
     forget(id, 'vals');
-    progress(1, 1);
     await save('live', p.live);
     await save('movies', p.movies);
     await save('series', p.series);
@@ -153,5 +163,5 @@ export function open(entry: SourceEntry): Source {
     forget(id, 'saved');
   }
 
-  return listSource(entry, { lists, stream, setGuide, limited: true });
+  return listSource(entry, { plan: PLAN, lists, stream, setGuide, limited: true });
 }

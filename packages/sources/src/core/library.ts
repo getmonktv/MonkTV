@@ -2,8 +2,21 @@
 // guide from XMLTV. Kinds that have lists (Xtream, M3U) only say how to download them and how to build a stream.
 import type { Format, Stream } from '@monktv/player/types';
 import { SourceError } from '../types';
-import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
+import type {
+  Account,
+  Candidate,
+  Channel,
+  Guide,
+  InUse,
+  Programme,
+  Source,
+  SourceEntry,
+  SyncProgress,
+  TitleQuery,
+} from '../types';
 import { HeadBuilder, openList, saveHead } from './channels';
+import { Meter } from './progress';
+import type { Stage } from './progress';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
 import {
@@ -87,9 +100,11 @@ export interface GuideChannels {
 }
 
 export interface ListKind {
+  /** The stages of its sync in order, each with its share (Meter): its downloads, the lists stored, the guide. */
+  plan?: readonly Stage[];
   /** Downloads the lists, handing each to `save`, and gives the XMLTV URLs for the guide (they may hold credentials:
-   *  memory only). Reports progress over its own steps and yields often. */
-  lists(signal: AbortSignal, progress: (done: number, total: number) => void, save: Save): Promise<string[]>;
+   *  memory only). Tells `meter` each download's stage, bytes and items found, and yields often. */
+  lists(signal: AbortSignal, meter: Meter, save: Save): Promise<string[]>;
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
   /** Episodes of a series whose row carries none. */
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
@@ -364,22 +379,24 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     return out;
   }
 
-  async function sync(signal: AbortSignal, progress?: (done: number, total?: number) => void): Promise<void> {
+  async function sync(signal: AbortSignal, progress?: (p: SyncProgress) => void): Promise<void> {
     const st = state(id);
     if (st.sync) return raceAbort(st.sync, signal);
     if (st.gone) throw abortError();
-    const report = progress || (() => undefined);
+    const meter = new Meter(kind.plan ?? [], progress || (() => undefined));
     // removeSource aborts it too.
     const { controller, done } = childController(signal);
     st.stop = controller;
     signal = controller.signal;
     const run = (async () => {
-      let steps = 1,
-        chans: GuideChannels | undefined;
+      let chans: GuideChannels | undefined;
       // What memory holds of the old lists goes before the new ones download, not after.
       for (const k of ['live', 'moviesIndex', 'seriesIndex', 'guideObject']) forget(id, k);
       const tick = pacer(signal);
       const save = async (name: 'live' | VodList, rows: Array<LiveRow | MovieRow | SeriesRow>): Promise<void> => {
+        meter.stage(name, true);
+        meter.count(0, rows.length);
+        let stored = 0;
         if (name === 'live') {
           const c: GuideChannels = (chans = { ids: [], epg: [], shift: [], days: [] });
           for (let i = 0; i < rows.length; i++) {
@@ -402,11 +419,11 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
           rows,
           signal,
           (r) => (name === 'series' ? 1 + ((r as SeriesRow).episodes?.length ?? 0) : 1),
-          ix
-            ? (page, i) => addRows(ix, name as VodList, page as Array<MovieRow | SeriesRow>, i)
-            : (page) => {
-                for (const r of page) head!.add(r as LiveRow);
-              },
+          (page, i) => {
+            if (ix) addRows(ix, name as VodList, page as Array<MovieRow | SeriesRow>, i);
+            else for (const r of page) head!.add(r as LiveRow);
+            meter.count((stored += page.length), rows.length);
+          },
         );
         if (ix) await kvSet(id, `${name}Index`, indexBytes(sealed(g, ix)));
         if (head) await saveHead(id, head, g, signal);
@@ -414,24 +431,22 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         forget(id, name === 'live' ? 'live' : `${name}Index`);
         if (head) listeners.forEach((f) => f(id));
       };
-      const epg = await kind.lists(
-        signal,
-        (d, t) => {
-          steps = t + 1;
-          report(d, steps);
-        },
-        save,
-      );
+      const epg = await kind.lists(signal, meter, save);
       forget(id);
       if (epg.length && chans && chans.ids.length) {
         try {
+          meter.stage('guide', false);
           const { ingestGuide } = await import('../xmltv');
-          const got = await ingestGuide(epg, chans, { signal, scope: id });
+          const got = await ingestGuide(epg, chans, { signal, scope: id, meter });
           if (got) {
-            // Texts first: until the guide switches too, its old one finds another stamp on them and shows none.
-            await kvSetRows(id, TEXT, got.texts, signal, () => Infinity);
+            meter.stage('guide', true);
             const { rows, weight } = guideRows(got.guide);
-            await kvSetRows(id, 'guide', rows, signal, weight);
+            const total = got.texts.length + rows.length;
+            let stored = 0;
+            const each = (page: unknown[]): void => meter.count((stored += page.length), total);
+            // Texts first: until the guide switches too, its old one finds another stamp on them and shows none.
+            await kvSetRows(id, TEXT, got.texts, signal, () => Infinity, each);
+            await kvSetRows(id, 'guide', rows, signal, weight, each);
           }
           forget(id, 'guideObject');
         } catch (e) {
@@ -439,8 +454,9 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
           if (isAbort(e)) throw e;
         }
       }
-      report(steps, steps);
+      meter.end();
     })();
+    run.then(undefined, () => meter.stop());
     st.sync = run;
     const clear = (): void => {
       done();

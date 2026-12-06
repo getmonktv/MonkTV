@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, removeSource, SourceError } from '../src/index';
-import type { Source } from '../src/index';
+import type { Source, SyncProgress } from '../src/index';
 import { add, allChannels, kvWrites, leaked, P, PE, signal, startIptvMock, U } from './helpers';
 import type { Mock } from './helpers';
 
@@ -63,9 +63,11 @@ describe('a synced panel', () => {
   let src: Source;
   beforeAll(async () => {
     src = await openSource(await add({ url: m.url, user: U, pass: P }));
-    const steps: number[][] = [];
-    await src.sync!(signal(), (d, t) => steps.push([d, t!]));
-    expect(steps[steps.length - 1]).toEqual([5, 5]);
+    const seen: SyncProgress[] = [];
+    await src.sync!(signal(), (p) => seen.push(p));
+    // How far it is never goes back, and ends at 100 % (core/progress has the rest).
+    expect(seen.map((p) => p.ratio)).toEqual(seen.map((p) => p.ratio).sort((a, b) => a - b));
+    expect(seen[seen.length - 1]!.ratio).toBe(1);
   });
 
   it('lists channels with stable numeric ids, without separators', async () => {

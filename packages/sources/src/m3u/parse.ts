@@ -3,6 +3,7 @@
 // Every URL is sealed: its credentials go to the secret table, never to kv.
 import type { Format } from '@monktv/player/types';
 import { get, statusError } from '../core/http';
+import type { Meter } from '../core/progress';
 import type { EpisodeRow, LiveRow, MovieRow, SeriesRow } from '../core/library';
 import { titleFields } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
@@ -132,7 +133,7 @@ export interface Parsed {
 export function createParser(
   playlistUrl: string,
   table: Map<string, number>,
-): { text(piece: string): void; end(): Parsed } {
+): { text(piece: string): void; end(): Parsed; size(): number } {
   const out: Parsed = { live: [], movies: [], series: [], epg: [] };
   /** Rows waiting for their id, whether an id repeats being known only at the end: the row, its raw id and its URL's
    *  hash when the id is a tvg-id. A film's or an episode's key holds its suffix until then. */
@@ -313,6 +314,8 @@ export function createParser(
 
   const BREAK = /[\r\n]/g;
   return {
+    /** Entries found so far. */
+    size: () => rows.length,
     text(piece) {
       let s = piece;
       if (!started && s) {
@@ -373,8 +376,10 @@ export async function fetchPlaylist(
   signal: AbortSignal,
   scope: string,
   table: Map<string, number>,
+  m?: Meter,
 ): Promise<Parsed> {
-  const res = await get(url, { signal, scope, timeout: 30_000 });
+  const onBytes = m ? (n: number, size?: number): void => m.bytes(n, size) : undefined;
+  const res = await get(url, { signal, scope, timeout: 30_000, onBytes });
   if (!res.ok) throw statusError(res.status);
   const parser = createParser(url, table);
   const dec = new TextDecoder('utf-8');
@@ -382,6 +387,7 @@ export async function fetchPlaylist(
   try {
     for (let c = await res.body.read(); c; c = await res.body.read()) {
       parser.text(dec.decode(c, { stream: true }));
+      if (m) m.count(parser.size());
       await tick();
     }
   } finally {

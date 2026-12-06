@@ -79,6 +79,13 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   M3U parser resolves ids at the end from parallel arrays (a repeat is known only then). The XMLTV ingest keeps a
   channel's programmes as parallel arrays (`Progs`) with each title and description once, and drops them as the
   channel's block is made.
+- **Sync progress** (`core/progress.ts`, as ARVIO's `IptvLoadProgress` but with counts): `Source.sync(signal, progress)`
+  hears at most 4 times a second the list at work, downloading or storing, items found (channels, films, series,
+  playlist entries, programmes) or rows stored of their total, bytes received and a share of the whole that never goes
+  back. Each kind gives its stages with a weight (`ListKind.plan`); inside a stage the share moves only by what is known
+  (rows of their total, bytes of a trusted length, categories or guide links done). Content-Length counts the bytes
+  sent: it is trusted only when the answer shows no Content-Encoding (a browser hides that header cross-origin, so
+  there only for a gzip file, seen by its first bytes), and dropped once more bytes arrive.
 - **Live without the lists in memory** (as ARVIO's channel store past 10,000 channels): beside a source's channel pages
   the sync stores a header built from the pages as they are written (`core/channels.ts`: category names, per category
   and adult flag the count, catch-up count, first position and common provider tag; runs of positions by category; runs

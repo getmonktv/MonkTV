@@ -6,6 +6,7 @@ import { Parser } from 'htmlparser2';
 import { bounded, get } from '../core/http';
 import type { Body } from '../core/http';
 import type { GuideChannels } from '../core/library';
+import type { Meter } from '../core/progress';
 import { abortError, isAbort, own, pacer } from '../core/util';
 import { TextPages } from './guide';
 import type { GuideData, TextPage } from './guide';
@@ -160,7 +161,7 @@ function decoderFor(b: Uint8Array): TextDecoder {
 /**
  * Parses one XMLTV body into `into` (programmes per owned channel id, lowercased, not yet deduped). `owned` maps each
  * channel to the start of its window, which ends at `to`. `texts` holds one copy of each title and description (shared
- * by the bodies of one guide). Returns true when a cap stopped it.
+ * by the bodies of one guide). `onCount` hears the programmes kept so far. Returns true when a cap stopped it.
  */
 export async function parseXmltv(
   raw: Body,
@@ -170,6 +171,7 @@ export async function parseXmltv(
   into: Map<string, Progs>,
   signal: AbortSignal,
   texts: Map<string, string> = new Map(),
+  onCount?: (kept: number) => void,
 ): Promise<boolean> {
   const once = (v: string): string => {
     const t = texts.get(v);
@@ -240,6 +242,7 @@ export async function parseXmltv(
             list.push(start, end, title, desc || '');
             if (list.length >= 2 * LIMITS.perChannel) into.set(ch, trim(list, now));
             if (++total >= LIMITS.programmes) stop = capped = true;
+            if (onCount) onCount(total);
           }
           mode = 0;
         }
@@ -290,7 +293,7 @@ export function dedupe(list: Progs, from: number): Progs {
 export async function ingestGuide(
   urls: string[],
   live: GuideChannels,
-  o: { signal: AbortSignal; scope?: string; now?: number },
+  o: { signal: AbortSignal; scope?: string; now?: number; meter?: Meter },
 ): Promise<{ guide: GuideData; texts: TextPage[] } | undefined> {
   const now = o.now ?? Math.floor(Date.now() / 1000);
   // Each guide channel from its own catch-up start (at most 7 days back), else 6 hours back.
@@ -307,11 +310,22 @@ export async function ingestGuide(
   const to = now + 4 * 86400;
   const into = new Map<string, Progs>(),
     seen = new Map<string, string>();
-  for (const url of urls) {
+  const m = o.meter;
+  // Programmes kept by the guides before this one.
+  let kept = 0;
+  for (let i = 0; i < urls.length; i++) {
     try {
-      const res = await get(url, { signal: o.signal, scope: o.scope, timeout: 30_000 });
+      if (m) m.part(i, urls.length);
+      const res = await get(urls[i]!, {
+        signal: o.signal,
+        scope: o.scope,
+        timeout: 30_000,
+        onBytes: m ? (n, size) => m.bytes(n, size) : undefined,
+      });
       if (!res.ok) continue;
-      if (await parseXmltv(res.body, owned, now, to, into, o.signal, seen)) break;
+      const before = kept;
+      const count = m ? (n: number): void => m.count((kept = before + n)) : undefined;
+      if (await parseXmltv(res.body, owned, now, to, into, o.signal, seen, count)) break;
     } catch (e) {
       if (isAbort(e) || o.signal.aborted) throw abortError();
     }

@@ -272,8 +272,29 @@ export interface Source {
   catalogs?(): Promise<AddonCatalog[]>;
   /** A page of a list, from `skip`. */
   catalog?(key: string, skip: number, signal: AbortSignal): Promise<CatalogItem[]>;
-  /** Refreshes lists, the VOD match index and the guide. Never opens a stream. */
-  sync?(signal: AbortSignal, progress?: (done: number, total?: number) => void): Promise<void>;
+  /** Refreshes lists, the VOD match index and the guide. Never opens a stream. `progress` hears how far it is, at most
+   *  4 times a second. */
+  sync?(signal: AbortSignal, progress?: (p: SyncProgress) => void): Promise<void>;
+}
+
+/** What a sync works on: the account, a playlist holding every list (M3U), one list, or the guide. */
+export type SyncList = 'account' | 'playlist' | 'live' | 'movies' | 'series' | 'guide';
+
+/** How far a sync is. Never holds a link or a credential. */
+export interface SyncProgress {
+  list: SyncList;
+  /** Storing what downloaded (else downloading it). */
+  saving: boolean;
+  /** Items found so far (channels, films, series, playlist entries, programmes); rows stored while saving. */
+  count: number;
+  /** Their total, when known (always while saving). */
+  total?: number;
+  /** Bytes received of the download at hand. */
+  bytes: number;
+  /** Its length, when the server gave one that can be trusted. */
+  size?: number;
+  /** 0–1 over the whole sync; never goes back. */
+  ratio: number;
 }
 
 /** A list an add-on offers: a Home row of its own. */

@@ -10,6 +10,7 @@ import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
 import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
+import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, memoRecent, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
@@ -56,6 +57,16 @@ const DEAD_RE = /^(authorization failed|not_valid_token|(invalid|empty) token)/i
 const TTL_MS: [number, number, number] = [60_000, 300_000, 900_000]; // min, usual, max
 const PAGES = 200;
 const SERIES_CACHE_MS = 7 * 86_400_000;
+/** Shares of a sync's stages: a portal gives no guide file. */
+const PLAN: readonly Stage[] = [
+  ['account', false, 2],
+  ['live', false, 30],
+  ['live', true, 8],
+  ['movies', false, 30],
+  ['movies', true, 8],
+  ['series', false, 16],
+  ['series', true, 6],
+];
 const LOOPBACK = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\])$/i;
 
 const enc = encodeURIComponent;
@@ -402,7 +413,9 @@ async function readList(
   seen: Set<string>,
   budget: { left: number },
   onRow: (o: J) => void,
+  m?: Meter,
 ): Promise<void> {
+  const from = seen.size;
   let got = 0;
   for (let p = 1; budget.left > 0; p++) {
     budget.left--;
@@ -416,6 +429,8 @@ async function readList(
       fresh++;
       onRow(o);
     }
+    // Rows read of the total the list says, after those of the lists read before it.
+    if (m) m.count(seen.size, total !== undefined ? Math.max(from + total, seen.size) : undefined);
     if (!fresh || (total !== undefined ? got >= total : size === undefined || items.length < size)) return;
   }
 }
@@ -529,12 +544,13 @@ export function open(entry: SourceEntry): Source {
     });
   const saveTable = (t: Map<string, number>): Promise<void> => secretSet(id, Array.from(t.keys()), 'vals');
 
-  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void, save: Save): Promise<string[]> {
+  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<string[]> {
+    m.stage('account', false);
     const l = await login();
     const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
     const endpoint = (await session(id, l, signal)).endpoint;
     const vals = await table();
-    progress(0, 3);
+    m.stage('live', false);
     const genres = new Map<string, string>();
     for (const g of pageOf(await ask({ type: 'itv', action: 'get_genres' })).items) {
       const k = str(g.id);
@@ -565,6 +581,7 @@ export function open(entry: SourceEntry): Source {
       if (k && !seenLive.has(k)) {
         seenLive.add(k);
         addLive(o);
+        m.count(live.length);
       }
     });
     if (!live.length)
@@ -574,12 +591,12 @@ export function open(entry: SourceEntry): Source {
         seenLive,
         { left: PAGES },
         addLive,
+        m,
       );
     seenLive.clear();
     // Rows are stored after the credentials their commands refer to.
     await saveTable(vals);
     await save('live', live);
-    progress(1, 3);
 
     /** Rows of one section: all at once ('*'), or category by category when that gives nothing. */
     const section = async (type: string, onRow: (o: J) => void): Promise<void> => {
@@ -589,8 +606,12 @@ export function open(entry: SourceEntry): Source {
         .items.map((c) => str(c.id))
         .filter((c): c is string => !!c && c !== '*');
       const params = (category: string): Params => ({ type, action: 'get_ordered_list', category, sortby: 'added' });
-      await readList(ask, params('*'), seen, budget, onRow);
-      if (!seen.size) for (const c of cats) await readList(ask, params(c), seen, budget, onRow);
+      await readList(ask, params('*'), seen, budget, onRow, m);
+      if (!seen.size)
+        for (let i = 0; i < cats.length; i++) {
+          m.part(i, cats.length);
+          await readList(ask, params(cats[i]!), seen, budget, onRow, m);
+        }
     };
     const movies: MovieRow[] = [],
       series: SeriesRow[] = [];
@@ -603,6 +624,7 @@ export function open(entry: SourceEntry): Source {
         ),
       );
     };
+    m.stage('movies', false);
     await section('vod', (o) => {
       const vid = str(o.id)!;
       // A show filed among the films: its seasons are asked with type=vod.
@@ -619,10 +641,9 @@ export function open(entry: SourceEntry): Source {
     });
     await saveTable(vals);
     await save('movies', movies);
-    progress(2, 3);
+    m.stage('series', false);
     await section('series', (o) => show(o, `s:${str(o.id)}`));
     await save('series', series);
-    progress(3, 3);
     return [];
   }
 
@@ -777,6 +798,7 @@ export function open(entry: SourceEntry): Source {
 
   return listSource(entry, {
     limited: true,
+    plan: PLAN,
     lists,
     stream,
     episodes: async (row, signal) =>

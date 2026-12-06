@@ -7,6 +7,7 @@ import type { GetOptions } from '../core/http';
 import { listSource, titleFields } from '../core/library';
 import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
+import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, kvGet, kvSet, memo, memoRecent, secretGet, secretSet } from '../core/store';
 import { brand, parseUrl } from '../core/url';
@@ -146,8 +147,10 @@ async function list<R extends { key?: string; id?: string }>(
   l: Login,
   actions: [string, string],
   norm: Norm<R>,
-  o: GetOptions,
+  base: GetOptions,
+  m: Meter,
 ): Promise<R[]> {
+  const o: GetOptions = { ...base, onBytes: (n, size) => m.bytes(n, size) };
   const cats = new Map<string, string>();
   try {
     const c = await getJson(api(l, actions[0]), o);
@@ -167,7 +170,7 @@ async function list<R extends { key?: string; id?: string }>(
     const k = r && (r.key || r.id);
     if (r && k && !seen.has(k)) {
       seen.add(k);
-      rows.push(r);
+      m.count(rows.push(r));
     }
   };
   let complete = false;
@@ -178,7 +181,10 @@ async function list<R extends { key?: string; id?: string }>(
   }
   if (!complete) {
     let fails = 0;
-    for (const cid of Array.from(cats.keys())) {
+    const ids = Array.from(cats.keys());
+    for (let i = 0; i < ids.length; i++) {
+      const cid = ids[i]!;
+      m.part(i, ids.length);
       let got = 0,
         foreign = 0,
         ok = false;
@@ -217,6 +223,20 @@ function asXtream<R extends { url?: string; headers?: Record<string, string> }>(
   return rows;
 }
 
+/** Shares of a sync's stages: the lists download and parse in one go, storing them is quicker; a big guide is the
+ *  longest. */
+const PLAN: readonly Stage[] = [
+  ['account', false, 2],
+  ['live', false, 16],
+  ['live', true, 6],
+  ['movies', false, 14],
+  ['movies', true, 6],
+  ['series', false, 8],
+  ['series', true, 4],
+  ['guide', false, 34],
+  ['guide', true, 10],
+];
+
 const XT_ID = /^(?:[me]:)?\d+(?:#\d+)?(?:\.[a-z0-9]+)?$/i;
 
 export function open(entry: SourceEntry): Source {
@@ -227,30 +247,29 @@ export function open(entry: SourceEntry): Source {
     return l;
   };
 
-  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void, save: Save): Promise<string[]> {
+  async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<string[]> {
     const l = await login();
     const o: GetOptions = { signal, scope: id, timeout: 30_000 };
     const epg = [l.epg || `${l.base}/xmltv.php?username=${enc(l.user)}&password=${enc(l.pass)}`];
     try {
-      progress(0, 4);
+      m.stage('account', false);
       const j = await getJson(api(l), o);
       await kvSet(id, 'account', accountOf(account(j)));
       await kvSet(id, 'clock', clockOf(j));
-      progress(1, 4);
-      await save('live', await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o));
-      progress(2, 4);
-      await save('movies', await list(l, ['get_vod_categories', 'get_vod_streams'], movieRow, o));
-      progress(3, 4);
-      await save('series', await list(l, ['get_series_categories', 'get_series'], seriesRow, o));
-      progress(4, 4);
+      m.stage('live', false);
+      await save('live', await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o, m));
+      m.stage('movies', false);
+      await save('movies', await list(l, ['get_vod_categories', 'get_vod_streams'], movieRow, o, m));
+      m.stage('series', false);
+      await save('series', await list(l, ['get_series_categories', 'get_series'], seriesRow, o, m));
       return epg;
     } catch (e) {
       // Only an API that failed falls back: not a write, an abort or a refused account.
       if (isAbort(e) || !l.m3u || !(e instanceof SourceError) || e.reason === 'auth' || e.reason === 'expired') throw e;
       // The account's playlist carries the same stream ids, so channels and keys stay the same.
       const { fetchPlaylist } = await import('../m3u/parse');
-      const p = await fetchPlaylist(l.m3u, signal, id, new Map());
-      progress(4, 4);
+      m.stage('playlist', false);
+      const p = await fetchPlaylist(l.m3u, signal, id, new Map(), m);
       await save(
         'live',
         asXtream(p.live, (r) => {
@@ -367,6 +386,7 @@ export function open(entry: SourceEntry): Source {
   }
 
   return listSource(entry, {
+    plan: PLAN,
     lists,
     stream,
     episodes,
