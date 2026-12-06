@@ -114,7 +114,7 @@ describe('visitor', () => {
   it("the guest session's visitor id, or nothing", async () => {
     const { visitor } = await load();
     expect(visitor(SW)).toBe('VID');
-    expect(visitor(')]}\'\n[]')).toBeUndefined();
+    expect(visitor(")]}'\n[]")).toBeUndefined();
     expect(visitor('<html>')).toBeUndefined();
   });
 });
@@ -123,7 +123,7 @@ describe('resolve', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("a guest session first, then the visionOS app with its visitor id: one POST to the player API", async () => {
+  it('a guest session first, then the visionOS app with its visitor id: one POST to the player API', async () => {
     const { resolve } = await load();
     const f = fakeFetch([{ json: IOS_OK }]);
     expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: HLS, hls: true });
@@ -246,7 +246,10 @@ describe('resolve', () => {
 
 const fetchFor = vi.hoisted(() => ({ fetch: undefined as unknown as typeof globalThis.fetch }));
 const clips = vi.hoisted(() => [] as Array<{ url: string; closed: boolean; done(): void }>);
-vi.mock('@monktv/platform', () => ({ platform: { fetch: (...a: Parameters<typeof fetch>) => fetchFor.fetch(...a) } }));
+vi.mock('@monktv/platform', async () => ({
+  lru: (await import('../../platform/src/lru')).lru,
+  platform: { fetch: (...a: Parameters<typeof fetch>) => fetchFor.fetch(...a) },
+}));
 vi.mock('../src/native/clip', () => ({
   clip: (src: { url: string }) => {
     let done = () => undefined as void;

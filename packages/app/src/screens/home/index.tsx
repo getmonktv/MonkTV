@@ -72,6 +72,7 @@ import {
   heroRows,
   homeOrder,
   loadedRows,
+  onlyRows,
   mountedRows,
   pickHero,
   shortOverview,
@@ -206,10 +207,13 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const data = state.catalog === catalog ? state.rows : cachedRows(catalog, extra);
   const dataNow = useRef(data);
   dataNow.current = data;
+  /** The ids of the catalog rows Home shows (set below, once the blocks are known): only those stay loaded. */
+  const shown = useRef<ReadonlySet<string> | undefined>(undefined);
   const setData = useCallback(
     (f: (d: Readonly<Record<string, RowData>>) => Readonly<Record<string, RowData>>) => {
       setState((s) => {
-        const rows = f(s.catalog === catalog ? s.rows : cachedRows(catalog, extra));
+        const all = f(s.catalog === catalog ? s.rows : cachedRows(catalog, extra));
+        const rows = shown.current ? onlyRows(all, shown.current) : all;
         loadedRows.set(catalog, rows);
         return { catalog, rows };
       });
@@ -461,6 +465,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const heroFrom = useMemo(
     () => heroRows(order.flatMap((e) => (e.custom || !builtIn.has(e.id) ? [] : [builtIn.get(e.id)!]))),
     [order, builtIn],
+  );
+  shown.current = useMemo(
+    () => new Set(blocks.flatMap((b) => (b.row ? [b.row.id] : [])).concat(heroFrom.map((r) => r.id))),
+    [blocks, heroFrom],
   );
   const pages = visitOf(catalog, heroFrom, data);
   const pick = pages?.[0];

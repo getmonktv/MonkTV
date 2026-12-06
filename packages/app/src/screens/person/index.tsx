@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import type { Catalog, Credit, PersonDetail } from '@monktv/catalog';
 import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
+import { lru, type Lru } from '../../platform';
 import { openTitle, useCatalog } from '../../state';
 import {
   BackButton,
@@ -30,11 +31,11 @@ interface PersonSaved {
   focus?: string;
 }
 
-// People asked this run, per catalog: Back to a person shows them at once.
-const known = new WeakMap<Catalog, Map<number, PersonDetail>>();
-const keptOf = (c: Catalog): Map<number, PersonDetail> => {
+// The last people opened, per catalog: Back to a person shows them at once.
+const known = new WeakMap<Catalog, Lru<number, PersonDetail>>();
+const keptOf = (c: Catalog): Lru<number, PersonDetail> => {
   let m = known.get(c);
-  if (!m) known.set(c, (m = new Map()));
+  if (!m) known.set(c, (m = lru(10)));
   return m;
 };
 

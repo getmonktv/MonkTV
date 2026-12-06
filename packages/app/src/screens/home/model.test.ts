@@ -12,6 +12,7 @@ import {
   homeOrder,
   loadedRows,
   mountedRows,
+  onlyRows,
   orderWith,
   pickHero,
   shortOverview,
@@ -220,5 +221,13 @@ describe('cachedRows', () => {
     expect(out.b).toEqual({ titles: [t(2)], page: 1, done: true });
     // A failed row loads again; the device still has its first page.
     expect(out.d).toEqual({ titles: [t(4)], page: 1, done: false });
+  });
+
+  it('keeps only the rows Home still shows', () => {
+    const a = { titles: [t(1)], page: 1, done: false };
+    const rows = { a, gone: { titles: [t(2)], page: 3, done: true } };
+    expect(onlyRows(rows, new Set(['a', 'b']))).toEqual({ a });
+    const kept = { a };
+    expect(onlyRows(kept, new Set(['a']))).toBe(kept);
   });
 });

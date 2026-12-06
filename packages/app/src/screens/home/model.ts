@@ -58,6 +58,18 @@ export interface RowData {
 
 export const loadedRows = new WeakMap<Catalog, Readonly<Record<string, RowData>>>();
 
+/** The loaded rows Home still shows (`ids`): a list removed, an add-on gone or a row hidden leaves memory. */
+export function onlyRows(
+  rows: Readonly<Record<string, RowData>>,
+  ids: ReadonlySet<string>,
+): Readonly<Record<string, RowData>> {
+  const keys = Object.keys(rows);
+  if (keys.every((k) => ids.has(k))) return rows;
+  const out: Record<string, RowData> = {};
+  for (const k of keys) if (ids.has(k)) out[k] = rows[k]!;
+  return out;
+}
+
 /** Loaded rows without the failed ones (those load again), plus the first pages the catalog has on this device, of its
  *  rows and of `extra` (the user's own rows). */
 export function cachedRows(catalog: Catalog, extra: readonly Row[] = []): Readonly<Record<string, RowData>> {

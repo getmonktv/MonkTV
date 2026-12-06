@@ -10,6 +10,7 @@
 // its only test. Any answer without a stream is about that client (an app version YouTube retired, a bot check, a
 // video restricted on that app), not a verdict on the video: the next client is asked, and when none has a stream
 // YouTube's own player decides (trailer.ts).
+import { lru } from '@monktv/platform';
 
 export type Answer = { url: string; hls: boolean } | { error: typeof OTHER };
 
@@ -109,7 +110,8 @@ export function visitor(text: string): string | undefined {
   }
 }
 
-const kept = new Map<string, { answer: Answer; at: number }>();
+/** The last videos resolved: Back to a title or the next preview of it. */
+const kept = lru<string, { answer: Answer; at: number }>(20);
 let session: { id: string | undefined; at: number } | undefined;
 let pausedUntil = 0;
 let pause = 0;
@@ -207,7 +209,13 @@ async function ask(
         contentCheckOk: true,
         racyCheckOk: true,
         context: {
-          client: { ...c.client, hl: 'en', gl: 'US', userAgent: c.ua, ...(visitorId ? { visitorData: visitorId } : {}) },
+          client: {
+            ...c.client,
+            hl: 'en',
+            gl: 'US',
+            userAgent: c.ua,
+            ...(visitorId ? { visitorData: visitorId } : {}),
+          },
         },
       }),
     },

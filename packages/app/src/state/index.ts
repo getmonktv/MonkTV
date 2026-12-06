@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
+import { lru } from '../platform';
 import { getAccounts, getCatalog, lists, openGroups, profiles, settings, sources, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
 import type { OpenGroups, Settings } from './settings';
@@ -113,8 +114,8 @@ export function useAccounts<T>(selector: (s: AccountsState) => T): T {
   return useStore(getAccounts(), selector);
 }
 
-/** IMDb scores already asked for this session, by title id (null: IMDb has none). */
-const imdbScores = new Map<string, number | null>();
+/** IMDb scores of the last titles asked for, by title id (null: IMDb has none). */
+const imdbScores = lru<string, number | null>(300);
 /** The title's IMDb score (as ARVIO's badge), asked once the title has stayed `wait` ms (never during a held key).
  *  Undefined until known, null when IMDb has none or the request failed. Asked once per title (a detail that comes
  *  later does not ask again), so a score never goes away and comes back. */
