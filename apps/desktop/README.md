@@ -1,0 +1,24 @@
+# MonkTV desktop
+
+The desktop app for macOS, Windows and Linux: the web app's `desktop` build ([apps/web](../web/README.md)) in a
+see-through Qt WebEngine view over libmpv, which draws the video under the page. The page reaches the one player over
+Qt WebChannel ([src/Player.h](src/Player.h)); progressive files go through FFmpeg's libavformat
+([src/HttpSource.cpp](src/HttpSource.cpp)). One instance at a time; a minimized window closes the stream. It is not a
+pnpm package: [CMakeLists.txt](CMakeLists.txt) builds it.
+
+## Build
+
+```sh
+apps/desktop/scripts/app.sh <out dir>       # macOS: <out dir>/MonkTV.app for this Mac, ad-hoc signed
+```
+
+[scripts/app.sh](scripts/app.sh) needs Homebrew's `cmake ninja pkgconf mpv qtbase qtdeclarative qtwebengine
+qtwebchannel`; it builds the web app, checks it, then the shell, and copies Qt and mpv into the bundle. Windows (x64 zip)
+and Linux (AppImage): the manual workflow [desktop.yml](../../.github/workflows/desktop.yml). The TMDB key and the
+other keys come from the repo-root `.env.local` through the web build (never committed, never printed).
+
+## Docs
+
+Why Qt and how the page meets mpv: [docs/architecture.md](../../docs/architecture.md#devices). macOS and Windows
+conventions: [docs/platforms.md](../../docs/platforms.md). What was verified, signing and licences:
+[docs/handoff.md](../../docs/handoff.md).

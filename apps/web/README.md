@@ -1,0 +1,59 @@
+# @monktv/web
+
+The Vite shell: mounts [@monktv/app](../../packages/app/README.md) into a page ([src/main.tsx](src/main.tsx)) and builds
+it once per target, each with only its own code (`vite build --mode <target>` picks the packages' export condition):
+
+| Mode      | Output         | Runs on                                                                                 |
+| --------- | -------------- | --------------------------------------------------------------------------------------- |
+| `web`     | `dist/web`     | Current browsers (ES modules); over `http://` for IPTV (https pages block http streams) |
+| `tizen`   | `dist/tizen`   | Samsung TVs, from `file://` (classic scripts for Chromium 68, ES2017)                   |
+| `webos`   | `dist/webos`   | LG TVs, from `file://` (the same, down to Chromium 38)                                  |
+| `vidaa`   | `dist/vidaa`   | Hisense TVs: served over `http://` on the user's network, never by us                   |
+| `desktop` | `dist/desktop` | The page inside the [desktop app](../desktop/README.md)                                 |
+
+Each target's manifest and icons are in [targets/](targets). TVs load Onest's static weights, the others its variable
+font (`#font` in [package.json](package.json)).
+
+## Develop
+
+```sh
+pnpm dev                                  # the web build on the Vite dev server
+pnpm --filter @monktv/web serve:vidaa     # the built VIDAA files on the network (after build:vidaa)
+```
+
+Under the dev server only: `?look=apple|apple-glass|material` draws a phone's chrome, `?phone=1` stands in for Android
+TV's "Type on your phone".
+
+## Build and package
+
+```sh
+pnpm build                                          # every mode (also part of pnpm check)
+pnpm --filter @monktv/web build:tizen               # one mode
+pnpm --filter @monktv/web package:tizen <out.wgt>   # signed Tizen package: scripts/wgt.sh
+pnpm --filter @monktv/web package:webos <out.ipk>   # webOS package: scripts/ipk.sh
+```
+
+[scripts/wgt.sh](scripts/wgt.sh) needs the Tizen CLI and a Samsung certificate profile; [scripts/ipk.sh](scripts/ipk.sh)
+the webOS CLI (`ares-package`). Both check the build's contents and syntax first.
+
+## Environment
+
+The repo-root `.env.local` (never committed, never printed): `MONKTV_TMDB_KEY` (without it: Cinemeta),
+`MONKTV_TRAKT_CLIENT_ID` / `_SECRET` and `MONKTV_SIMKL_CLIENT_ID` (without them: no Accounts), and for the web build
+`MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID` (the "Use the MonkTV app" link). [vite.config.ts](vite.config.ts)
+inlines them.
+
+## Tests
+
+```sh
+pnpm e2e           # the app like a user (Chromium, keys and taps) against the mocks
+pnpm e2e:iphone    # @phone tests in WebKit
+pnpm e2e:vidaa     # VIDAA's user agent and key codes
+pnpm perf          # the webOS build at CPU throttle (takes minutes)
+node scripts/old-engines.mjs 38   # the webOS build in Chromium 38, 53 or 68 (Docker)
+```
+
+Run `pnpm fixtures` once first; in a worktree outside the main checkout set
+`MONKTV_TEST_STREAMS=<main checkout>/test-streams`, and move the ports when another run is going (`MONKTV_E2E_PORT`).
+More in [docs/architecture.md](../../docs/architecture.md#tooling-and-tests); per-TV conventions in
+[docs/platforms.md](../../docs/platforms.md); what was verified where in [docs/handoff.md](../../docs/handoff.md).

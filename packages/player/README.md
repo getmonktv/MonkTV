@@ -1,0 +1,79 @@
+# @monktv/player
+
+The only way to play. One `playback` per app owns the one-connection rule: before a stream opens, the one before is
+closed and its close confirmed; the newest open wins; nothing is retried, probed or preloaded; a hidden app holds no
+stream; other tabs and windows share one slot. Engines (hls.js and mpegts.js on the web and TVs, mpv on iOS, Apple TV
+and desktop, Media3 on Android, W3C media on Vega) sit behind one API. It never transcodes or remuxes on a server, and
+a stream it cannot play fails as `'unsupported'` with the reason.
+
+The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and traps (redirects, live pause, trailers):
+[docs/architecture.md](../../docs/architecture.md#one-connection).
+
+## API
+
+From `@monktv/player` (each build's entry):
+
+- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `state`, `subscribe`, `lend`
+- `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
+- `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
+- `controls`: what this engine can change while a stream plays (speed, delays, subtitle look)
+- `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
+- `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
+  (desktop)
+
+From `@monktv/player/types` (no engine code; what `@monktv/sources` and the app's logic import): `Stream`, `Format`,
+`Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`, `Preferences`, `Adjustments`,
+`SubtitleStyle`, `Controls`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`, `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`,
+`DEFAULT_SUBTITLE_STYLE`.
+
+## Usage
+
+Open a stream, follow it, close it:
+
+```ts
+// Open a stream. The player closes the one before and waits for its close, then calls `resolve`: build the URL there.
+export async function watch(): Promise<void> {
+  if (support('hls') === 'no') return; // static: no request
+  const result = await playback.open(async (signal) => {
+    const res = await platform.fetch('https://example.com/api/link', { signal }); // e.g. a one-time link
+    if (res.status === 404) throw new StreamError('not-found', 'Gone from the server.', 404);
+    return { url: (await res.json()).url, format: 'hls', live: true };
+  });
+  if (result.ok) return; // the first media answer matched the format
+  if ('superseded' in result) return; // a newer open or a close won
+  console.log(result.failure.reason, result.failure.detail, browser ? result.failure.browser : undefined);
+}
+
+// Follow its state; change what the engine can change while it plays.
+export function follow(): () => void {
+  const off = playback.subscribe((s: PlaybackState) => console.log(s.status, s.position, s.audio.length));
+  playback.setPreferences({ audio: ['it', 'en'], text: 'off' });
+  if (controls.speed) playback.adjust({ speed: 1.5 });
+  return off;
+}
+
+// Close it: resolves once the engine confirmed the close (the server may still count it a few seconds).
+export const stop = (): Promise<void> => playback.close();
+```
+
+With its imports: [examples/usage.ts](examples/usage.ts). A source's stream comes from `Source.stream()` inside
+`resolve`: see [@monktv/sources](../sources/README.md#usage).
+
+## Platforms
+
+Picked by export conditions in [package.json](package.json): `tizen` and `webos` → `src/web/index.ts` (no trailers),
+`web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
+WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
+modules in [native/](native)), `default` → `src/node.ts` (Node: every open fails as `'unsupported'`). All share
+`src/gate.ts`, which keeps the rules.
+
+## Tests
+
+```sh
+pnpm vitest run packages/player      # the gate's rules, engines' seams, subtitles, trailers (Node)
+pnpm e2e:player                      # one stream in real Chromium and WebKit, against the IPTV mock
+```
+
+`e2e:player` streams the test media: run `pnpm fixtures` once; in a worktree outside the main checkout set
+`MONKTV_TEST_STREAMS=<main checkout>/test-streams`. Native engines are tested only on devices and simulators
+([docs/handoff.md](../../docs/handoff.md)).

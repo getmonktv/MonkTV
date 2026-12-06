@@ -14,6 +14,7 @@ export default defineConfig({
       'packages/*/src/**/*.test.{ts,tsx}',
       'fixtures/iptv/test/**/*.test.ts',
       'tests/iptv-mock/test/**/*.test.ts',
+      'tests/*.test.ts',
     ],
     environment: 'node',
   },

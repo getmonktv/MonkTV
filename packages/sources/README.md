@@ -1,0 +1,124 @@
+# @monktv/sources
+
+The user's sources behind one `Source` interface: Xtream panels, M3U playlists, Stalker portals, Jellyfin servers and
+Stremio add-ons. It recognizes what the user typed, keeps the credentials in the device's secrets, syncs lists and the
+guide into storage, finds films and episodes, reads channels and the guide page by page, and builds a stream when
+asked. It never opens a stream to probe, sync, find or check a source: `stream()` and `inUse()` run only inside
+`playback.open`'s `resolve` ([@monktv/player](../player/README.md)). The app never branches on a source's kind and never
+sees a credential; nothing here logs a link or a password.
+
+The contract is [src/types.ts](src/types.ts). Mechanisms (sync, paged channels, the Play walk, memory):
+[docs/architecture.md](../../docs/architecture.md#data-and-flows).
+
+## API
+
+From `@monktv/sources`:
+
+- `addSource(input, signal, replaceId?)`: detects and probes the link (API or playlist endpoints only) and saves
+  it: `{ entry }`, or `{ needs }` for what the user must still type
+- `openSource(entry)`: the `Source` of a saved entry (loads its kind's code lazily)
+- `removeSource(id)`: stops its sync, wipes its secrets and stored data
+- `offersOf(entry)`: what it gives (video, channels, subtitles, rows…), with no request
+- `findAll(sources, query, signal, onResult)`: searches every source in parallel; `onResult` once per source (8 s, then
+  `'unreachable'`)
+- `onChannelsChanged(fn)`: told when a sync replaced a source's channel pages
+- `builtinAddons()`: the add-ons every device has (OpenSubtitles v3)
+- `channelLabel(channel)`: a channel's name with the provider's prefix apart (`{ name, tag }`), for display
+- `foldText(text)`: text as search compares it (no case, accents or punctuation)
+- `listOf(channels)`: a `ChannelList` held in memory (tests)
+- `SourceError`: thrown with a `reason`: `auth`, `expired`, `unreachable`, `not-a-source`, `blocked-here`, `app-only`,
+  `not-ready`
+
+A `Source` has `entry`, `find`, `stream` and, by kind, `sync`, `channels`, `guide`, `has`, `lookup`, `inUse`,
+`subtitles`, `catalogs`, `account`, the guide's link and shift, `update` and `configure`: an absent method means the
+kind has no such thing. Types: `SourceEntry`, `SourceInput`, `Added`, `Offers`, `TitleQuery`, `Candidate`, `Channel`,
+`ChannelList`, `Guide`, `Programme`, `GuideStatus`, `SyncProgress`, `InUse`, `Account`, `FindResult`.
+
+## Usage
+
+Add a source, then sync it:
+
+```ts
+// Add a source from what the user typed. Probes API or playlist endpoints only: never a stream.
+export async function add(signal: AbortSignal): Promise<SourceEntry | undefined> {
+  const added = await addSource({ url: 'http://example.com:8080', user: 'user', pass: 'pass' }, signal);
+  if ('needs' in added) return undefined; // ask the user for added.needs ('user', 'pass', 'mac', 'playlist'), add again
+  return added.entry; // the app keeps the entries, in the user's order; the package keeps the rest
+}
+
+// Download its lists and guide. Call it only while nothing plays.
+export async function sync(entry: SourceEntry, signal: AbortSignal): Promise<Source> {
+  const source = await openSource(entry);
+  await source.sync?.(signal, (p) =>
+    console.log(p.list, p.saving ? 'storing' : 'downloading', Math.round(p.ratio * 100)),
+  );
+  return source;
+}
+```
+
+Find a film, then play a candidate with one connection:
+
+```ts
+// Find a film in every source at once: one answer per source, in any order.
+export async function find(sources: Source[], signal: AbortSignal): Promise<Map<Source, Candidate[]>> {
+  const found = new Map<Source, Candidate[]>();
+  await findAll(sources, { type: 'movie', tmdb: 603, titles: ['The Matrix'], year: 1999 }, signal, (source, r) => {
+    if ('candidates' in r) found.set(source, r.candidates);
+    else console.log(source.entry.name, r.error.reason); // 'not-ready', 'unreachable', 'auth'…
+  });
+  return found;
+}
+
+// Play a candidate: the stream is built inside `resolve`, after the player closed the previous one.
+export async function play(source: Source, candidate: Candidate): Promise<void> {
+  const result = await playback.open(async (signal) => {
+    const use = await source.inUse?.(signal);
+    if (use && use.active >= use.max) throw new StreamError('refused', 'The account is in use elsewhere.');
+    return source.stream(candidate.key, signal);
+  });
+  if (!result.ok && 'failure' in result) console.log(result.failure.reason);
+}
+```
+
+Channels and the guide, read from storage a page at a time:
+
+```ts
+// Read channels page by page: the list keeps its header in memory and a few pages of channels.
+export async function firstChannels(source: Source, signal: AbortSignal): Promise<Channel[]> {
+  const list = await source.channels?.(signal);
+  if (!list) return []; // no list stored yet: sync first
+  const out: Channel[] = [];
+  for (let pos = 0; pos < Math.min(list.count, 50); pos++) {
+    const channel = list.peek(pos) ?? (await list.read(pos));
+    if (channel) out.push(channel);
+  }
+  return out;
+}
+
+// What is on now: the guide reads a channel's programmes from storage first.
+export async function onNow(source: Source, channel: Channel, signal: AbortSignal): Promise<string | undefined> {
+  const guide = await source.guide?.(signal);
+  if (!guide) return undefined;
+  await guide.load([channel.id]);
+  return guide.nowNext(channel.id, Date.now() / 1000)?.[0]?.title;
+}
+```
+
+All of them, with their imports: [examples/usage.ts](examples/usage.ts).
+
+## Platforms
+
+One entry for every build. What differs by device (storage, secrets, `fetch`, browser rules) comes from
+[@monktv/platform](../platform/README.md); a kind a device cannot reach fails with `SourceError('app-only')` or
+`'blocked-here'` (Stalker needs headers a browser cannot send).
+
+## Tests
+
+```sh
+pnpm vitest run packages/sources
+pnpm --filter @monktv/sources typecheck
+```
+
+Silent, offline, against `tests/iptv-mock`, `tests/stremio-mock` and `tests/jellyfin-mock`. Some tests stream the test
+media: run `pnpm fixtures` once; in a worktree outside the main checkout set
+`MONKTV_TEST_STREAMS=<main checkout>/test-streams`.
