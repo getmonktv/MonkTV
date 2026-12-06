@@ -345,6 +345,13 @@ Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured
 enforces import boundaries (`packages/app` imports only package roots and `/types`; `catalog` never imports `sources`)
 and no flex `gap` (Chromium 68, `scripts/oxlint-monktv.ts`). es-check gates the TV builds' syntax.
 
+TypeScript only, configs and scripts included. Node runs `.ts` itself (type stripping: erasable syntax only, imports
+name the `.ts` file); the root `tsconfig.json` typechecks what Node runs or loads as a tool's config (scripts,
+`fixtures/iptv`, the Expo, Metro, React Native and Babel configs of `apps/native` and `apps/vega`, which are ESM:
+`"type": "module"`). Expo evaluates `app.config.ts` as CommonJS through its own transform: no `import.meta` there.
+`scripts/ts-only.ts` (first in `pnpm check`) fails on any `.js`/`.mjs`/`.cjs`/`.jsx` outside its allowlist; the only
+file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles only `index.js`).
+
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
   and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), about 48 tests on 4
   workers, each with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed: screenshots are

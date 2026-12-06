@@ -33,6 +33,7 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 
 - Fix the cause in the right layer, even if everything above it must change. No temporary patches.
 - Keep it simple: fewer files, less code, popular maintained libraries.
+- TypeScript only: no .js/.mjs/.cjs files; configs and scripts too; lean on inferred types.
 - Before big decisions, check how ARVIO, Stremio, Nuvio, TiviMate, Jellyfin and Swiftfin do it. Measure tools before
   choosing them: they must work for every build.
 - Test like a user, with touch or a remote, and **look at the screenshots**. Passing tests do not prove that video is visible.
