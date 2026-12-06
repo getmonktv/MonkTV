@@ -134,6 +134,16 @@ export function formatRuntime(minutes: number): string {
   return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
 
+/** A position: "1:02:03" or "2:03". */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60),
+    r = s % 60;
+  const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+}
+
 /** "S1 E2": an episode's code, the same in every language. */
 export function episodeCode(season: number, episode: number): string {
   return `S${season} E${episode}`;

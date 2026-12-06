@@ -92,16 +92,6 @@ export function createSeeker(d: SeekerDeps): Seeker {
   };
 }
 
-/** "1:02:03" or "2:03". */
-export function clock(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600),
-    m = Math.floor((s % 3600) / 60),
-    r = s % 60;
-  const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
-  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
-}
-
 // ── Paused ──
 
 /** When a file at `position` of `duration` seconds ends if played on from `nowMs`, in epoch ms; undefined without a

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { clock } from '../../i18n';
 import {
   AUDIO_DELAY,
   REST_MS,
@@ -8,7 +9,6 @@ import {
   TEXT_DELAY,
   actionsFor,
   canStep,
-  clock,
   createCountdown,
   createSeeker,
   delayText,

@@ -17,7 +17,7 @@ import { useStore } from 'zustand';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
 import type { Adjustments, Fit, PlaybackState, SubtitleStyle, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
-import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
+import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import { controls, playback, usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
 import { videoBox } from '../../shell/video';
@@ -69,7 +69,6 @@ import {
   TEXT_DELAY,
   UP_NEXT_S,
   canStep,
-  clock,
   createCountdown,
   delayText,
   endsAt,

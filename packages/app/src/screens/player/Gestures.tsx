@@ -10,11 +10,10 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { platform } from '../../platform';
 import { playback, usePlayback } from '../../play';
-import { useStrings } from '../../i18n';
+import { clock, useStrings } from '../../i18n';
 import { shellStrings } from '../../shell/strings';
 import { useHint } from '../../state';
 import { Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
-import { clock } from './model';
 import type { PlayerStrings } from './strings';
 
 const SEEK_S = 10;
