@@ -522,7 +522,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const sagaItems = useMemo(
     (): CardItem[] =>
       (sagaTitles ?? []).map((x) =>
-        x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name },
+        x.poster ? { id: x.id, title: x.name, of: x, image: x.poster } : { id: x.id, title: x.name, of: x },
       ),
     [sagaTitles],
   );
@@ -544,7 +544,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const similar = useMemo(
     (): CardItem[] =>
       (detail?.similar ?? []).map((x) =>
-        x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name },
+        x.poster ? { id: x.id, title: x.name, of: x, image: x.poster } : { id: x.id, title: x.name, of: x },
       ),
     [detail],
   );

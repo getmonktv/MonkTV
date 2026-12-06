@@ -125,7 +125,7 @@ interface Block {
 
 const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): CardItem[] =>
   titles.map((x) => {
-    const c: CardItem = { id: x.id, title: x.name };
+    const c: CardItem = { id: x.id, title: x.name, of: x };
     if (x.poster) c.image = x.poster;
     if (watched.has(x.id)) c.watched = true;
     return c;
@@ -139,7 +139,7 @@ const resultCards = (
   kinds: { movie: string; show: string },
 ): CardItem[] =>
   titles.map((x) => {
-    const c: CardItem = { id: x.id, title: x.name };
+    const c: CardItem = { id: x.id, title: x.name, of: x };
     const art = x.backdrop ?? x.poster;
     if (art) c.image = art;
     const kind = x.type === 'series' ? kinds.show : kinds.movie;
@@ -165,7 +165,15 @@ const PosterCell = memo(function PosterCell({
   gap: number;
 }): ReactElement {
   return (
-    <Poster name={title.name} image={title.poster} width={width} height={height} focused={focused} watched={watched}>
+    <Poster
+      name={title.name}
+      image={title.poster}
+      width={width}
+      height={height}
+      focused={focused}
+      watched={watched}
+      of={title}
+    >
       <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1} style={{ marginTop: gap }}>
         {title.name}
       </Text>

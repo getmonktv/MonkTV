@@ -327,6 +327,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         width={posters.cell}
         height={posterH}
         watched={item.type === 'movie' && !!entries[item.id]?.watched}
+        of={item}
       />
     ),
     [posters.cell, posterH, entries],

@@ -112,6 +112,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   generation; kept in memory until a sync replaces the list) and read only the pages holding the rows they need.
   `has` answers from that index alone (no page, no request): whether the list holds the title's TMDB id or one of its
   names; undefined while nothing is stored. Kinds that could tell only over the network (add-ons, Jellyfin) have none.
+- **Card notes** (`ui/Poster.tsx` `TitleNote`): a release still to come is the catalog's day (`Title.released`, from
+  the list answers: TMDB's release or first air date, Cinemeta's `released`) after the device's (`upcomingDate`).
+  "No source" comes from `state/available.ts`: the enabled sources that may give the type, each `Source.has`, only
+  once the keys rest and only for mounted cards; unknown (no note) when one has no `has` (an add-on, Jellyfin: never a
+  request per card), with no source, or before a first sync. Answers are forgotten when the sources, a sync or the
+  adult setting change.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
@@ -215,9 +221,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   answers: 30 raw ones per provider (list pages, searches; 30 min); TMDB details and seasons are kept only mapped, once
   for every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas.
   Sources keep the answers of their last 10 titles each (`memoRecent`): an add-on's streams and subtitles, a panel's
-  or portal's episodes of a series. Also the last 10 people, 300 IMDb scores and 20 trailer streams; Home keeps the
-  rows it shows (3 pages each). A sync holds one downloaded list at a time (Data and flows, Sources). Live keeps each
-  source's channel header and guide index (typed arrays: no object per channel) with their few pages.
+  or portal's episodes of a series. Cards keep the last 300 "has a source" answers. Also the last 10 people, 300 IMDb
+  scores and 20 trailer streams; Home keeps the rows it shows (3 pages each). A sync holds one downloaded list at a time
+  (Data and flows, Sources). Live keeps each source's channel header and guide index (typed arrays: no object per
+  channel) with their few pages.
 
 ## App
 

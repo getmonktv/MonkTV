@@ -117,7 +117,13 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
     const out: Record<string, CardItem[]> = {};
     for (const r of ROWS) {
       const d = data[r.key];
-      if (d) out[r.key] = d.titles.map((x) => ({ id: x.id, title: x.name, ...(x.poster ? { image: x.poster } : {}) }));
+      if (d)
+        out[r.key] = d.titles.map((x) => ({
+          id: x.id,
+          title: x.name,
+          of: x,
+          ...(x.poster ? { image: x.poster } : {}),
+        }));
     }
     return out;
   }, [data]);

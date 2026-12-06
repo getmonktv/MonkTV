@@ -308,6 +308,31 @@ test('S8. before its first sync a panel is never "not found": the title page say
   expect((await stats()).streamOpens).toBe(0);
 });
 
+test('S16. cards say a release still to come and, once a panel has its lists, a title none of the sources has; no stream', async ({
+  page,
+}) => {
+  await openApp(page);
+  await resetStats();
+  await page.getByTestId('menu-movies').click();
+  // Page 1 of a mock list: the titles in no library are every 4th; the second of them comes out next year.
+  const card = (pos: number) => page.getByTestId(`card-browse-trending-${pos}`);
+  await expect(card(7).getByTestId('upcoming')).toHaveText(`15 Mar ${new Date().getUTCFullYear() + 1}`);
+  // No source yet: nothing is said of what sources have.
+  await expect(card(3)).toBeVisible();
+  await expect(page.getByTestId('no-source')).toHaveCount(0);
+  await addSource(page, panelLink());
+  await waitSynced(page);
+  await page.getByTestId('menu-movies').click();
+  await expect(card(3).getByTestId('no-source')).toHaveText('No source');
+  await expect(card(0)).toBeVisible();
+  await expect(card(0).getByTestId('no-source')).toHaveCount(0);
+  // The date says more than "No source".
+  await expect(card(7).getByTestId('upcoming')).toBeVisible();
+  await expect(card(7).getByTestId('no-source')).toHaveCount(0);
+  await shot(page, 'S16-movies-notes');
+  expect((await stats()).streamOpens).toBe(0);
+});
+
 /** Three add-ons by their links: two that give video (Play order), one with subtitles only (Extras). */
 async function threeAddons(page: Page): Promise<void> {
   await addSource(page, `${stremio()}/simple/manifest.json`);

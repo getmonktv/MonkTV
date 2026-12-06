@@ -47,7 +47,7 @@ function cards(list: readonly Credit[], director: string): CardItem[] {
   return list.map((c) => {
     const sub = [c.year ? String(c.year) : '', c.director ? director : c.role || ''].filter(Boolean).join(' · ');
     const image = c.backdrop ?? c.poster;
-    return { id: c.id, title: c.name, ...(image ? { image } : {}), ...(sub ? { sub } : {}) };
+    return { id: c.id, title: c.name, of: c, ...(image ? { image } : {}), ...(sub ? { sub } : {}) };
   });
 }
 

@@ -123,6 +123,29 @@ export function formatShortDate(iso: string | number, lang: Lang): string {
   return dateParts(d, lang, 'sd', { day: 'numeric', month: 'short', year: 'numeric' }, ['day', 'month', 'year']);
 }
 
+/** The device's calendar day now, 'YYYY-MM-DD'. */
+export function today(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** A release still to come, as a card says it (ARVIO's card date): "12 mar", or "12 mar 2027" in another year than
+ *  this one. The date is a calendar day ('YYYY-MM-DD', a time after it ignored), never moved by the time zone, and
+ *  compared with the device's day. Undefined from that day on, or without a date. */
+export function upcomingDate(released: string | undefined, lang: Lang, now: Date = new Date()): string | undefined {
+  const m = released ? /^(\d{4})-(\d{2})-(\d{2})/.exec(released) : null;
+  if (!m || m[0] <= today(now)) return undefined;
+  const y = Number(m[1]);
+  // The day itself, written in UTC: neither the device's zone nor a formatter made in another one moves it.
+  const d = new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[3]), 12));
+  return y === now.getFullYear()
+    ? dateParts(d, lang, 'cd', { day: 'numeric', month: 'short', timeZone: 'UTC' }, ['day', 'month'])
+    : dateParts(d, lang, 'cy', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }, [
+        'day',
+        'month',
+        'year',
+      ]);
+}
+
 /** A day: 'short' "mer 2 dic" / "Wed 2 Dec"; 'long' "mercoledì 2 dicembre" / "Wednesday 2 December". */
 export function formatDay(epochSeconds: number, lang: Lang, size: 'long' | 'short' = 'long'): string {
   return dateParts(new Date(epochSeconds * 1000), lang, `w${size}`, { weekday: size, day: 'numeric', month: size }, [

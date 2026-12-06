@@ -8,7 +8,7 @@
 // while a key is held, since it waits for the rest.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { cardArt } from '@monktv/catalog';
+import { cardArt, type Title } from '@monktv/catalog';
 import { Trailer } from '@monktv/player';
 import { useLang } from '../i18n';
 import { Gradient } from '../platform';
@@ -17,7 +17,7 @@ import { Img } from './Image';
 import { atRest } from './keyRest';
 import { Logo } from './Logo';
 import { MotionView, useFrom, useLift } from './motion';
-import { Watched } from './Poster';
+import { TitleNote, Watched } from './Poster';
 import { Progress } from './Progress';
 import { Pressable, Ring, SINKS, usePress } from './press';
 import { OnMedia, color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
@@ -53,6 +53,8 @@ export interface CardItem {
   about?: string;
   /** Watched (a film the user saw): a tick on the art. */
   watched?: boolean;
+  /** The catalog title it shows: its note on the art (a release to come, no source has it; TitleNote). */
+  of?: Title;
 }
 
 const styles = themed((u) => {
@@ -250,6 +252,7 @@ export const Card = memo(function Card({
         />
       ) : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
+      {item.of && !open ? <TitleNote of={item.of} u={u} width={size.width} watched={item.watched} /> : null}
       {item.watched && !open ? <Watched u={u} /> : null}
       {item.progress ? (
         <View style={st.track}>

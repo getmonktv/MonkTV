@@ -315,7 +315,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const mineItems = useMemo(
     () =>
       mine.map((x): CardItem => {
-        const item: CardItem = { id: x.id, title: x.name };
+        const item: CardItem = { id: x.id, title: x.name, of: x };
         if (watchedSet.has(x.id)) item.watched = true;
         if (x.poster) item.image = x.poster;
         if (large && x.backdrop) item.backdrop = x.backdrop;
@@ -379,14 +379,14 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         if (!items) {
           items = d.titles.map((x): CardItem => {
             if (large) {
-              const item: CardItem = { id: x.id, title: x.name };
+              const item: CardItem = { id: x.id, title: x.name, of: x };
               if (x.poster) item.image = x.poster;
               if (x.backdrop) item.backdrop = x.backdrop;
               if (watchedSet.has(x.id)) item.watched = true;
               return item;
             }
             const image = shape === 'wide' ? (x.backdrop ?? x.poster) : x.poster;
-            const item: CardItem = { id: x.id, title: x.name };
+            const item: CardItem = { id: x.id, title: x.name, of: x };
             if (watchedSet.has(x.id)) item.watched = true;
             if (image) item.image = image;
             if (shape === 'wide' && x.genres?.[0]) item.sub = genreName(x.genres[0], lang);

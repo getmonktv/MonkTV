@@ -1,19 +1,26 @@
 // A poster as a grid shows it: 2:3 art on stone with the name as a fallback, an optional rank, no shadow, radius 6, the
 // ring and a slight lift when focused. The grid cell around it is the focusable; this only shows. `children` go under
 // the art (captions).
-import { memo, type ReactElement, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useStore } from 'zustand';
+import type { Title } from '@monktv/catalog';
+import { upcomingDate, useLang, useStrings } from '../i18n';
+import { askHas, availability, knownHas } from '../state/available';
 import { Icon } from './Icon';
+import { atRest } from './keyRest';
 import { Img } from './Image';
 import { MotionView, useLift } from './motion';
 import { Ring } from './press';
 import { OnMedia, color, scrim, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
+/** The watched tick's size and its inset from the art's edges. */
+const tickOf = (u: Ui): { s: number; pad: number } => ({ s: u.stacked ? 20 : u.px(36), pad: u.stacked ? 6 : u.px(12) });
+
 /** A watched title's mark, as ARVIO's: a small accent tick at the art's bottom right. Inside the art's box. */
 export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
-  const s = u.stacked ? 20 : u.px(36);
-  const pad = u.stacked ? 6 : u.px(12);
+  const { s, pad } = tickOf(u);
   return (
     <View
       style={{
@@ -35,6 +42,85 @@ export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
   );
 });
 
+const noteStrings = {
+  en: { none: 'No source', noneSaid: 'None of your sources has it', out: 'Out {date}' },
+  it: { none: 'Nessuna fonte', noneSaid: 'Nessuna delle tue fonti ce l’ha', out: 'Esce il {date}' },
+};
+
+/** Whether none of the user's sources has the title (state/available). Asked once the keys rest, while mounted; a
+ *  known answer shows at once. Only "none" re-renders the note. */
+function useNone(t: Title | undefined): boolean {
+  const gen = useStore(availability, (s) => s.gen);
+  const [none, setNone] = useState(() => !!t && knownHas(t) === false);
+  useEffect(() => {
+    if (!t) return setNone(false);
+    const known = knownHas(t);
+    if (known !== null) return setNone(known === false);
+    let live = true;
+    const off = atRest(() => {
+      void askHas(t).then((a) => {
+        if (live) setNone(a === false);
+      });
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [t, gen]);
+  return none;
+}
+
+/** What a title's card says at the bottom left of its art: the date of a release still to come ("12 mar", as ARVIO's
+ *  card date), else "No source" when none of the user's sources has it. Nothing otherwise. Inside the art's box; it
+ *  leaves room for the watched tick. */
+export const TitleNote = memo(function TitleNote({
+  of,
+  u,
+  width,
+  watched,
+}: {
+  of: Title;
+  u: Ui;
+  width: number;
+  watched?: boolean;
+}): ReactElement | null {
+  const t = useStrings(noteStrings);
+  const date = upcomingDate(of.released, useLang());
+  const none = useNone(date ? undefined : of);
+  const label = date ?? (none ? t.none : undefined);
+  if (!label) return null;
+  const { s, pad } = tickOf(u);
+  const tick = watched ? s + pad : 0;
+  return (
+    <OnMedia.Provider value={true}>
+      <View
+        style={{
+          position: 'absolute',
+          left: pad,
+          bottom: pad,
+          maxWidth: width - pad * 2 - tick,
+          height: u.chip,
+          paddingHorizontal: pad * 0.7,
+          borderRadius: u.radius.pill,
+          backgroundColor: scrim(0.85),
+          justifyContent: 'center',
+        }}
+        accessibilityLabel={date ? t.out.replace('{date}', date) : t.noneSaid}
+        testID={date ? 'upcoming' : 'no-source'}
+      >
+        {/* A phone's 108 pt poster: the small size, so "Nessuna fonte" fits; a TV's: the caption, read from the sofa. */}
+        <Text
+          variant={u.stacked ? 'label' : 'caption'}
+          numberOfLines={1}
+          style={{ lineHeight: u.chip, textTransform: 'none', letterSpacing: 0 }}
+        >
+          {label}
+        </Text>
+      </View>
+    </OnMedia.Provider>
+  );
+});
+
 /** A title's poster: what a grid of titles prefetches (PosterGrid's `imageOf`). */
 export const posterOf = (t: { poster?: string }): string | undefined => t.poster;
 
@@ -48,6 +134,8 @@ export interface PosterProps {
   rank?: number;
   /** Watched: a tick on the art. */
   watched?: boolean;
+  /** The title it shows: its note (TitleNote). */
+  of?: Title;
   children?: ReactNode;
 }
 
@@ -59,6 +147,7 @@ export const Poster = memo(function Poster({
   focused,
   rank,
   watched,
+  of,
   children,
 }: PosterProps): ReactElement {
   const u = useUi();
@@ -109,6 +198,7 @@ export const Poster = memo(function Poster({
               </View>
             </OnMedia.Provider>
           ) : null}
+          {of ? <TitleNote of={of} u={u} width={width} watched={watched} /> : null}
           {watched ? <Watched u={u} /> : null}
         </View>
         <Ring u={u} radius={u.radius.poster} on={focused} />

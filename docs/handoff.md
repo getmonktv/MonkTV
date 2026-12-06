@@ -27,7 +27,8 @@ picker (expo-image-picker and expo-image-manipulator on iPhone, Android and Andr
 the avatars' WebP on Vega (Amazon does not list its Image's formats), the film redirect reuse in
 `HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read
 page by page from storage (measured only in Chromium, up to the mock's 300k channels; never on a TV's IndexedDB, the
-native SQLite store or Vega's AsyncStorage).
+native SQLite store or Vega's AsyncStorage), and the cards' release dates and "No source" (seen only in Chromium, phone
+and TV sizes; Hermes' and Vega's `Intl` short months never checked).
 
 **Open gaps**: iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS

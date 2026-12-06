@@ -158,6 +158,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         image={item.poster}
         rank={ranked ? pos + 1 : 0}
         watched={watched.has(item.id)}
+        of={item}
         focused={focused}
         width={cell}
         height={posterH}

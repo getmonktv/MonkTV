@@ -82,7 +82,7 @@ function cards(titles: readonly Title[]): readonly CardItem[] {
   let out = cardsOf.get(titles);
   if (!out) {
     out = titles.map((x): CardItem => {
-      const item: CardItem = { id: x.id, title: x.name };
+      const item: CardItem = { id: x.id, title: x.name, of: x };
       if (x.poster) item.image = x.poster;
       // What an opened TV poster shows.
       if (platform.isTV) {

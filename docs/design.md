@@ -14,6 +14,9 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   each keeps this calm look. Light mode uses the accent's darker shade.
 - **One accent** (the user's choice) for the primary action, selection, progress and focus. Everything else is the
   family's greys.
+- **Card notes.** A title's card says one thing at the bottom left of its art, in a small dark pill: the date of a
+  release still to come ("12 mar", with the year when it is not this one; ARVIO's card date), else "No source" when
+  none of the user's sources has it. Nothing on Continue watching or channels, nothing while a TV poster is open.
 - **Type.** Big bold titles, small muted labels, spaced small capitals for section labels. One line of help at most.
 - **Tokens only** (`ui/theme.ts`): no colour, radius or spacing written in a screen.
 
