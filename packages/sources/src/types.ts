@@ -232,6 +232,10 @@ export interface Source {
    *  and by the query's names. True may be another title of the same name; false is sure. Undefined while no list is
    *  stored. Never a request, never a stream: kinds that could tell only over the network leave it out (unknown). */
   has?(query: TitleQuery): Promise<boolean | undefined>;
+  /** The same for kinds that must ask their server (an add-on's list of streams, a server's items): metadata only, never
+   *  a stream, so only for the one title the user rests on. A series is asked as its first episode where that is all
+   *  the server answers for (an add-on): none there is undefined. Kinds with `has` leave it out. */
+  lookup?(query: TitleQuery, signal: AbortSignal): Promise<boolean | undefined>;
   /**
    * Builds the stream for a candidate key or a channel id, now. Call it only inside the `resolve` given to
    * `playback.open`, so the previous stream is already closed (Stalker creates its single-use link here). Asks nothing

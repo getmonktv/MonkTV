@@ -118,6 +118,16 @@ describe('a saved add-on', () => {
     expect(ep[0]!.key).toMatch(/^series\/tt0944947:1:2\//);
   });
 
+  it('says whether it has a title by its list of streams (a series by its first episode), never by a stream', async () => {
+    expect(await src.lookup!(film, signal())).toBe(true);
+    expect(await src.lookup!({ type: 'series', imdb: 'tt0944947', titles: ['x'] }, signal())).toBe(true);
+    const empty = await openSource(await add({ url: m.manifest('empty') }));
+    expect(await empty.lookup!(film, signal())).toBe(false);
+    // No stream for the first episode says nothing of the others.
+    expect(await empty.lookup!({ type: 'series', imdb: 'tt0944947', titles: ['x'] }, signal())).toBeUndefined();
+    expect(src.has).toBeUndefined();
+  });
+
   it('stream() asks the add-on again for a fresh link of the same release', async () => {
     const [c] = await src.find(film, signal());
     expect(m.count('simple')).toBe(0);

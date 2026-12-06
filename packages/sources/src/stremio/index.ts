@@ -298,6 +298,12 @@ export function open(entry: SourceEntry): Source {
     return parseStreams(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 }), `${type}/${vid}`);
   }
 
+  async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
+    const vid = videoId(q, await saved());
+    if (!vid) return [];
+    return (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
+  }
+
   return {
     entry,
     async adult() {
@@ -319,10 +325,11 @@ export function open(entry: SourceEntry): Source {
       // Stremio's convention: the configure page sits next to the manifest (its query kept).
       return s.setup || s.configurable ? at(s.url, 'configure') : undefined;
     },
-    async find(q: TitleQuery, signal) {
-      const vid = videoId(q, await saved());
-      if (!vid) return [];
-      return (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
+    find,
+    async lookup(q: TitleQuery, signal) {
+      // Streams are asked per episode: the first one stands for the series, and none there says nothing.
+      if ((await find(q.type === 'series' ? { ...q, season: 1, episode: 1 } : q, signal)).length) return true;
+      return q.type === 'movie' ? false : undefined;
     },
     async subtitles(q: TitleQuery, signal: AbortSignal) {
       const s = await saved();

@@ -111,7 +111,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   while it writes the list and stores it as `<list>Index`, rebuilt from the pages only when missing or of another
   generation; kept in memory until a sync replaces the list) and read only the pages holding the rows they need.
   `has` answers from that index alone (no page, no request): whether the list holds the title's TMDB id or one of its
-  names; undefined while nothing is stored. Kinds that could tell only over the network (add-ons, Jellyfin) have none.
+  names; undefined while nothing is stored. Kinds that can tell only over the network have `lookup` instead: an
+  add-on's list of streams (a series by its first episode), Jellyfin's items; one request, metadata only.
 - **Card notes** (`ui/Poster.tsx` `TitleNote`): a release still to come is the catalog's day (`Title.released`, from
   the list answers: TMDB's release or first air date, Cinemeta's `released`) after the device's (`upcomingDate`).
   "No source" comes from `state/available.ts`: the enabled sources that may give the type, each `Source.has`, only

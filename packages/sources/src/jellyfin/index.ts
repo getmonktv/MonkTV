@@ -207,6 +207,13 @@ export function open(entry: SourceEntry): Source {
       }
       return out;
     },
+    /** The server's films or series of those names (items, never a stream). */
+    async lookup(q, signal) {
+      return (await search(q, signal)).some((o) => {
+        const r = rule(q, o);
+        return !!r && (q.type === 'series' || playable(o));
+      });
+    },
     /** One API call (the item, not a stream) for its first media source and that source's subtitle files. */
     async stream(key, signal, catchup) {
       const m = /^([A-Za-z0-9-]{1,64})\.(hls|ts|mp4|mkv|other)$/.exec(key);

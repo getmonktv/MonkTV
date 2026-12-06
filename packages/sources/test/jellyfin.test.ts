@@ -79,6 +79,17 @@ describe('a signed-in server', () => {
     expect(await src.find({ type: 'movie', titles: ['Mock Film 13'], year: 1990 }, signal())).toEqual([]);
   });
 
+  it('says whether it has a film or a series from its items, never a stream', async () => {
+    expect(await src.lookup!({ type: 'movie', tmdb: 100012, titles: ['Some Other Title'], year: 1962 }, signal())).toBe(
+      true,
+    );
+    expect(await src.lookup!({ type: 'movie', titles: ['Mock Film 13'], year: 1990 }, signal())).toBe(false);
+    expect(await src.lookup!({ type: 'series', tmdb: 5003, titles: ['Mock Series 3'], year: 2003 }, signal())).toBe(
+      true,
+    );
+    expect(await src.lookup!({ type: 'series', titles: ['No Such Series'], year: 2003 }, signal())).toBe(false);
+  });
+
   it('leaves out disc folders and virtual items', async () => {
     expect(await src.find({ type: 'movie', tmdb: 100007, titles: ['Mock Film 7'], year: 1957 }, signal())).toEqual([]);
     expect(await src.find({ type: 'movie', tmdb: 100011, titles: ['Mock Film 11'], year: 1961 }, signal())).toEqual([]);
