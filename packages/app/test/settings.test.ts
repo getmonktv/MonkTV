@@ -113,6 +113,10 @@ describe('settings', () => {
 describe('sources store', () => {
   const idle: PlaybackState = {
     status: 'idle',
+    behind: 0,
+    back: 0,
+    ahead: 0,
+    full: false,
     position: 0,
     duration: 0,
     live: false,

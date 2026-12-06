@@ -115,7 +115,21 @@ export interface PlaybackState {
   failure?: PlayFailure;
   /** This stream's adjustments (`adjust`): every open starts from NO_ADJUSTMENTS. */
   adjustments: Adjustments;
+  /** Live only (0 otherwise): seconds behind the live edge, from the wall clock against the picture's clock since the
+   *  stream played: time paused, stalled or gone back. 0 again once it caught up. */
+  behind: number;
+  /** Live only: seconds the open stream can go back (`back`) and forward (`ahead`) from where it plays without a new
+   *  request: what the engine holds (mpegts.js's buffer) or its playlist's window (HLS). 0 where it cannot. */
+  back: number;
+  ahead: number;
+  /** Live only, while paused: the engine's buffer is full (LIVE_BUFFER_S ahead), so it stopped reading. The server holds
+   *  the rest, or drops the paused stream (then it ends as 'network' when it plays on). */
+  full: boolean;
 }
+
+/** What an engine keeps ahead of a live stream's picture at most (web engines; mpv keeps 48 MiB, Media3 its default). Past
+ *  it the stream is read no further until it plays on: the one connection stays open, nothing more is held. */
+export const LIVE_BUFFER_S = 30;
 
 /** Per stream, set by the user while it plays; never kept for the next open. */
 export interface Adjustments {
@@ -199,7 +213,8 @@ export interface Playback {
   close(): Promise<void>;
   pause(): void;
   resume(): void;
-  /** Absolute position in seconds. */
+  /** Absolute position in seconds. A live stream seeks only inside what it holds (`back` and `ahead` of where it plays):
+   *  never a new request; elsewhere nothing happens. */
   seek(seconds: number): void;
   /** The video's own volume, 0–1 (not the system's), kept across opens. Does nothing where `volumeControl` is false. */
   setVolume(volume: number): void;

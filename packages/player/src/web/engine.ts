@@ -4,13 +4,14 @@ import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, httpError, notMedia } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
-import { StreamError, SUBTITLE_RGB } from '../types';
+import { LIVE_BUFFER_S, StreamError, SUBTITLE_RGB } from '../types';
 import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
 
 type Emit = (e: EngineEvent) => void;
 interface Running {
   stop(): void;
   seek(t: number): void;
+  pause?(): void;
   audio(id: string): void;
   text(id: string | null): void;
 }
@@ -81,6 +82,11 @@ const policy = (ttfb: number, total: number): LoadPolicy => ({
     errorRetry: NO_RETRY,
   } as LoaderConfig,
 });
+/** A live stream's buffers: LIVE_BUFFER_S ahead of the picture (so a paused one stops loading there), as much behind
+ *  it. Going further back reads the playlist's window again, one segment at a time. */
+const HLS_LIVE = { maxBufferLength: LIVE_BUFFER_S, maxMaxBufferLength: LIVE_BUFFER_S, backBufferLength: LIVE_BUFFER_S };
+/** mpegts.js keeps up to this much behind the picture of a live stream (its default is 3 min): the room to go back. */
+const TS_BACK_S = 60;
 const HLS_CONFIG = {
   testBandwidth: false,
   appendErrorMaxRetry: 0,
@@ -148,7 +154,24 @@ interface MpegtsPlayer {
 }
 const NOT_MEDIA = 'not-media:';
 
-function abortingLoader(lib: MpegtsLib, format: Format) {
+/** The end of the buffered range the picture is in, or the picture's time. */
+function bufferedEnd(v: HTMLVideoElement): number {
+  const b = v.buffered,
+    t = v.currentTime;
+  for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.5 && t <= b.end(i) + 0.5) return b.end(i);
+  return t;
+}
+
+/** mpegts.js's own copy of its config, which its live sync reads at every timeupdate (1.8.2: MSEPlayer's engine on the
+ *  main thread). Undefined if an update moved it; a unit test fails then. */
+export function liveConfig(p: object): { liveSync: boolean } | undefined {
+  const cfg = (p as { _player_engine?: { _config?: { liveSync?: unknown } } })._player_engine?._config;
+  return cfg && typeof cfg.liveSync === 'boolean' ? (cfg as { liveSync: boolean }) : undefined;
+}
+
+/** `hold`: undefined to read on, or a promise to wait for first (the buffer ahead is full: the socket's own flow
+ *  control then keeps the server waiting on the one connection, and memory stays bounded). */
+function abortingLoader(lib: MpegtsLib, format: Format, hold: () => Promise<void> | undefined) {
   const S = lib.LoaderStatus,
     E = lib.LoaderErrors;
   return class AbortingLoader extends lib.BaseLoader {
@@ -188,6 +211,12 @@ function abortingLoader(lib: MpegtsLib, format: Format) {
           let received = 0,
             checked = false;
           for (;;) {
+            const wait = checked ? hold() : undefined;
+            if (wait) await wait;
+            if (ac.signal.aborted) {
+              reader.cancel().catch(() => undefined);
+              return;
+            }
             const r = await reader.read();
             if (ac.signal.aborted) {
               reader.cancel().catch(() => undefined);
@@ -478,6 +507,22 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       });
 
       const state = (patch: Extract<EngineEvent, { type: 'state' }>['patch']) => emit({ type: 'state', patch });
+      // Live: what can be reached without a new request (the playlist's window, or what mpegts.js holds), and whether a
+      // paused stream filled its buffer. Sent when it changes by half a second or more.
+      let range: () => { back: number; ahead: number } = () => ({ back: 0, ahead: 0 });
+      let told = { back: 0, ahead: 0, full: false };
+      const report = () => {
+        if (!stream.live || done) return;
+        const r = range();
+        const back = Math.max(0, Math.floor(r.back * 2) / 2),
+          ahead = Math.max(0, Math.floor(r.ahead * 2) / 2);
+        const full = v.paused && bufferedEnd(v) - v.currentTime >= LIVE_BUFFER_S - 1;
+        if (Math.abs(back - told.back) < 0.5 && Math.abs(ahead - told.ahead) < 0.5 && full === told.full) return;
+        told = { back, ahead, full };
+        state(told);
+      };
+      on(v, 'progress', report);
+      on(v, 'pause', report);
       on(v, 'loadedmetadata', () => {
         if (loaded || done) return;
         loaded = true;
@@ -493,6 +538,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       on(v, 'timeupdate', () => {
         state({ position: v.currentTime });
         timer.apply();
+        report();
       });
       on(v, 'durationchange', () =>
         state({ duration: stream.live || lib === 'mpegts' || !isFinite(v.duration) ? 0 : v.duration }),
@@ -505,7 +551,24 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
 
       if (lib === 'hls') {
         const Hls = mod as typeof HlsType;
-        const hls = new Hls({ ...HLS_CONFIG, errorController: strictErrors(Hls), startPosition: stream.startAt ?? -1 });
+        const hls = new Hls({
+          ...HLS_CONFIG,
+          ...(stream.live ? HLS_LIVE : {}),
+          errorController: strictErrors(Hls),
+          startPosition: stream.startAt ?? -1,
+        });
+        // The playlist's window, a target duration short of its first segment (it may leave the playlist meanwhile).
+        range = () => {
+          const d = hls.latestLevelDetails;
+          if (!d || !d.live) return { back: 0, ahead: 0 };
+          const t = v.currentTime;
+          return {
+            back: t - (d.fragmentStart + d.levelTargetDuration),
+            ahead: (hls.liveSyncPosition ?? d.edge) - t,
+          };
+        };
+        hls.on(Hls.Events.LEVEL_UPDATED, report);
+        hls.on(Hls.Events.BUFFER_APPENDED, report);
         teardown = () => {
           hls.destroy();
         };
@@ -560,6 +623,23 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         ts.LoggingControl.applyConfig({ enableAll: false });
         // isLive for every TS (live and catch-up): one request, no range or seek requests, no lazy-load reconnects. So a
         // TS file has no length and cannot seek (the gate sends no seek without a duration).
+        // Reads no further than LIVE_BUFFER_S ahead of the picture: held until it plays on or moves (a paused live
+        // stream keeps its one connection, waiting, and its memory bounded).
+        let wake: (() => void) | undefined;
+        const kick = () => {
+          const w = wake;
+          wake = undefined;
+          w?.();
+        };
+        const hold = (): Promise<void> | undefined =>
+          done || bufferedEnd(v) - v.currentTime < LIVE_BUFFER_S
+            ? undefined
+            : new Promise<void>((r) => {
+                wake = r;
+                report();
+              });
+        for (const ev of ['timeupdate', 'seeking', 'play']) on(v, ev, kick);
+        offs.push(kick); // a stop wakes it, so the loader sees its abort
         const p = ts.createPlayer(
           { type: 'mpegts', isLive: true, url: stream.url },
           {
@@ -567,9 +647,27 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
             lazyLoad: false,
             enableStashBuffer: !stream.live,
             liveSync: stream.live,
-            customLoader: abortingLoader(ts, stream.format),
+            autoCleanupMaxBackwardDuration: TS_BACK_S,
+            autoCleanupMinBackwardDuration: TS_BACK_S / 2,
+            customLoader: abortingLoader(ts, stream.format, hold),
           },
         );
+        // What it holds around the picture: the buffered range the picture is in, a little short of each end.
+        range = () => {
+          const b = v.buffered,
+            t = v.currentTime;
+          for (let i = 0; i < b.length; i++)
+            if (t >= b.start(i) - 0.5 && t <= b.end(i) + 0.5)
+              return { back: t - b.start(i) - 0.5, ahead: b.end(i) - t - 1 };
+          return { back: 0, ahead: 0 };
+        };
+        // mpegts.js plays faster until it reaches the end of what it holds (liveSync). Once the user paused or went back,
+        // the stream plays on from there at its own speed; a seek to the end of the buffer catches up again.
+        const chase = (on: boolean) => {
+          const cfg = liveConfig(p);
+          if (cfg && stream.live) cfg.liveSync = on;
+          if (!on) v.playbackRate = 1;
+        };
         teardown = () => {
           p.unload();
           p.detachMediaElement();
@@ -583,7 +681,15 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         const tracks = () => state({ text: side.list, textId: side.current });
         cur = {
           stop,
-          seek: () => emit({ type: 'seeked' }),
+          // Only inside what it holds (the gate checks `back` and `ahead`): never a request (mpegts.js would reopen).
+          seek: (t) => {
+            const r = range();
+            if (!stream.live || t < v.currentTime - r.back - 0.5 || t > v.currentTime + r.ahead + 0.5)
+              return emit({ type: 'seeked' });
+            chase(t >= bufferedEnd(v) - 2);
+            v.currentTime = t;
+          },
+          pause: () => chase(false),
           audio: () => undefined,
           text: (id) => {
             side.select(id);
@@ -635,6 +741,13 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
           on(vt.audioTracks, 'change', tracks);
         }
         on(v.textTracks, 'addtrack', tracks);
+        // A live HLS stream in the browser's own player (Safari): its seekable window.
+        range = () => {
+          const sk = v.seekable;
+          return sk.length
+            ? { back: v.currentTime - sk.start(0), ahead: sk.end(sk.length - 1) - v.currentTime }
+            : { back: 0, ahead: 0 };
+        };
         cur = {
           stop,
           seek: (t) => {
@@ -675,7 +788,10 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       return Promise.resolve(true);
     },
     seek: (t) => cur?.seek(t),
-    pause: () => video?.pause(),
+    pause: () => {
+      cur?.pause?.();
+      video?.pause();
+    },
     resume: () => {
       if (video) play(video, () => undefined);
     },

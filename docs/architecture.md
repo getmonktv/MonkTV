@@ -50,6 +50,12 @@ offline → online change, a live stream buffering for 20 s ends as 'network'. `
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
+- **Pausing live** keeps the one connection: the engine stops reading once it holds `LIVE_BUFFER_S` (30 s) ahead (web:
+  hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, Media3 its
+  default, never reported), and plays on from there. `behind` is the wall clock against the picture's since the first
+  picture. A live seek goes only inside what the stream holds (`back`/`ahead`: hls.js's playlist window, mpegts.js's
+  buffer, 60 s back; native engines 0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
+  the user pauses or goes back, through its private config (`liveConfig`, a unit test checks the seam).
 
 **Trailers** come from the catalog as YouTube ids. On the title page (as ARVIO) the Trailer action plays one full screen
 with sound over the page, and Back closes it with the focus still on Trailer; with Settings › Trailers on, a muted

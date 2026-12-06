@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPlayback, type Engine, type EngineEvent, notMedia } from '../src/gate';
+import { behindLive, createPlayback, type Engine, type EngineEvent, notMedia } from '../src/gate';
 import { type Channel, createSlot, fallbackHolder, type Holder, idbHolder } from '../src/web/slot';
 import {
   type Adjustments,
@@ -818,6 +818,62 @@ describe('a stalled stream', () => {
     expect(t.pb.state().status).toBe('buffering');
     await vi.advanceTimersByTimeAsync(5_000);
     expect(t.pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'network' } });
+  });
+});
+
+describe('live: behind the edge, pause and seeks inside what it holds', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const setup = async () => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    const pb = createPlayback(eng, fakePlatform());
+    expect(await pb.open(resolveTo(live))).toEqual({ ok: true });
+    eng.emit({ type: 'state', patch: { status: 'playing', position: 100 } });
+    return { eng, pb };
+  };
+
+  it('behindLive: the wall clock against the picture, 0 and a new anchor once caught up', () => {
+    const a = { wall: 0, position: 10 };
+    expect(behindLive(a, 5000, 15)).toEqual({ behind: 0, anchor: { wall: 5000, position: 15 } });
+    expect(behindLive(a, 30_000, 20).behind).toBe(20);
+    expect(behindLive(a, 30_000, 20).anchor).toBe(a);
+    expect(behindLive(a, 30_000, 45)).toEqual({ behind: 0, anchor: { wall: 30_000, position: 45 } });
+  });
+
+  it('paused: behind grows each second with no event; playing on keeps it; a jump forward catches up', async () => {
+    const { eng, pb } = await setup();
+    await vi.advanceTimersByTimeAsync(5000);
+    eng.emit({ type: 'state', patch: { position: 105 } });
+    expect(pb.state().behind).toBe(0);
+    eng.emit({ type: 'state', patch: { status: 'paused' } });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(pb.state().behind).toBe(30);
+    eng.emit({ type: 'state', patch: { status: 'playing' } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    eng.emit({ type: 'state', patch: { position: 115 } });
+    expect(pb.state().behind).toBe(30); // plays on from where it stopped
+    eng.emit({ type: 'state', patch: { position: 150 } });
+    expect(pb.state().behind).toBe(0);
+    await pb.close();
+    expect(pb.state().behind).toBe(0);
+  });
+
+  it('a seek only inside back and ahead, clamped there; nothing when the stream holds nothing', async () => {
+    const { eng, pb } = await setup();
+    pb.seek(90);
+    expect(eng.seeks).toEqual([]);
+    eng.emit({ type: 'state', patch: { back: 20, ahead: 4 } });
+    pb.seek(50);
+    expect(eng.seeks).toEqual([80]);
+    expect(pb.state()).toMatchObject({ position: 80, back: 0, ahead: 24, behind: 20 });
+    eng.emit({ type: 'state', patch: { position: 100, back: 20, ahead: 4 } }); // the old position until it lands
+    expect(pb.state().position).toBe(80);
+    eng.emit({ type: 'seeked' });
+    pb.seek(1000);
+    expect(eng.seeks).toEqual([80, 104]);
   });
 });
 

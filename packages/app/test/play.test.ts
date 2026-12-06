@@ -57,6 +57,10 @@ function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}, o
   const subs = new Set<(s: PlaybackState) => void>();
   let state: PlaybackState = {
     status: 'idle',
+    behind: 0,
+    back: 0,
+    ahead: 0,
+    full: false,
     position: 0,
     duration: 0,
     live: false,

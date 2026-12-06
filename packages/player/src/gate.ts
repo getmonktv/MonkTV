@@ -19,7 +19,12 @@ import type {
 export type EngineEvent =
   | {
       type: 'state';
-      patch: Partial<Pick<PlaybackState, 'status' | 'position' | 'duration' | 'audio' | 'text' | 'audioId' | 'textId'>>;
+      patch: Partial<
+        Pick<
+          PlaybackState,
+          'status' | 'position' | 'duration' | 'audio' | 'text' | 'audioId' | 'textId' | 'back' | 'ahead' | 'full'
+        >
+      >;
     }
   | { type: 'seeked' }
   /** Only after open() resolved: a drop, a decode error. */
@@ -31,6 +36,7 @@ export interface Engine {
   open(stream: Stream, signal: AbortSignal, emit: (e: EngineEvent) => void): Promise<void>;
   /** Closes whatever is open or opening. Resolves true once the engine confirmed it, false if it could not. */
   close(): Promise<boolean>;
+  /** Live streams too, only inside the `back` and `ahead` it reported: answered with 'seeked' like any seek. */
   seek(seconds: number): void;
   pause(): void;
   resume(): void;
@@ -137,6 +143,10 @@ const blank = (): PlaybackState => ({
   audio: [],
   text: [],
   adjustments: NO_ADJUSTMENTS,
+  behind: 0,
+  back: 0,
+  ahead: 0,
+  full: false,
 });
 
 const clamp = (v: number | undefined, min: number, max: number, was: number): number =>
@@ -163,13 +173,44 @@ const sameStyle = (a: SubtitleStyle, b: SubtitleStyle) =>
  *  data that arrives without playing, or a server that keeps the socket open and sends nothing. */
 const STALL_MS = 20_000;
 
+/** How far behind live a live stream plays: the wall time since `anchor` less the picture's time since then. Below 0
+ *  it caught up (an engine chasing the edge, a jump forward): the anchor moves to now. */
+export function behindLive(
+  anchor: { wall: number; position: number },
+  wall: number,
+  position: number,
+): { behind: number; anchor: { wall: number; position: number } } {
+  const b = (wall - anchor.wall) / 1000 - (position - anchor.position);
+  return b > 0 ? { behind: Math.round(b * 10) / 10, anchor } : { behind: 0, anchor: { wall, position } };
+}
+
 export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
   let state = blank();
   const listeners = new Set<(s: PlaybackState) => void>();
+  /** Live: where the wall clock and the picture's clock were together. */
+  let anchor: { wall: number; position: number } | undefined;
   const set = (patch: Partial<PlaybackState>, replace = false) => {
     state = replace ? { ...blank(), ...patch } : { ...state, ...patch };
+    // From the first picture: what came before it (opening, the first buffering) is the stream's own delay.
+    if (!anchor && active && state.live && state.status === 'playing')
+      anchor = { wall: Date.now(), position: state.position };
+    if (anchor && state.live) {
+      const b = behindLive(anchor, Date.now(), state.position);
+      anchor = b.anchor;
+      state.behind = b.behind;
+    }
     watch();
     listeners.forEach((l) => l(state));
+  };
+  /** Live, paused or waiting: `behind` grows with no event from the engine, so it is read again each second. */
+  let clock: ReturnType<typeof setInterval> | undefined;
+  const ticking = () => {
+    const on = active && state.live && (state.status === 'paused' || state.status === 'buffering');
+    if (on && clock === undefined) clock = setInterval(() => set({}), 1000);
+    else if (!on && clock !== undefined) {
+      clearInterval(clock);
+      clock = undefined;
+    }
   };
 
   let gen = 0; // the newest call wins
@@ -184,6 +225,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   };
   /** Armed while an open live stream buffers, disarmed by anything else. */
   const watch = () => {
+    ticking();
     if (!(active && state.live && state.status === 'buffering')) return unstall();
     if (stall !== undefined) return;
     const my = gen;
@@ -242,6 +284,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     pending?.abort();
     pending = undefined;
     active = false;
+    anchor = undefined;
     unstall();
     early = undefined;
     seeking = false;
@@ -287,6 +330,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     if (e.type === 'failed') {
       if (!active) return early?.(e.failure);
       active = false;
+      anchor = undefined;
       void closeEngine();
       const offline = !platform.online;
       reopen = offline && state.live;
@@ -299,7 +343,12 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       engineStatus = patch.status;
       if (!active) delete patch.status; // 'opening' until open() resolves
     }
-    if (seeking || seekTo !== undefined) delete patch.position; // engines report the old position until a seek lands
+    if (seeking || seekTo !== undefined) {
+      // Engines report the old position (and what they hold around it) until a seek lands.
+      delete patch.position;
+      delete patch.back;
+      delete patch.ahead;
+    }
     set(patch);
     if (patch.audio || patch.text) applyPreferences();
   };
@@ -439,11 +488,22 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       if (active) engine.resume();
     },
     seek(seconds) {
-      // Live or of unknown length: nothing to seek, and an engine would never confirm it.
-      if (!active || state.live || !(state.duration > 0) || !(seconds >= 0)) return;
-      const t = Math.min(seconds, state.duration);
+      if (!active || !(seconds >= 0)) return;
+      let t: number;
+      if (state.live) {
+        // Only inside what the open stream holds: a seek past it would be a new request.
+        if (!(state.back > 0 || state.ahead > 0)) return;
+        t = Math.min(state.position + state.ahead, Math.max(state.position - state.back, seconds));
+        const moved = t - state.position;
+        if (Math.abs(moved) < 0.5) return;
+        set({ position: t, back: state.back + moved, ahead: state.ahead - moved });
+      } else {
+        // Of unknown length: nothing to seek, and an engine would never confirm it.
+        if (!(state.duration > 0)) return;
+        t = Math.min(seconds, state.duration);
+        set({ position: t });
+      }
       seekTo = t;
-      set({ position: t });
       if (!seeking) runSeek();
     },
     setVolume: (v) => engine.setVolume(Math.min(1, Math.max(0, v))),
