@@ -2,7 +2,8 @@
 // keys, so every name written is recorded in `src:<id>:keys` (`#<name>` a secret, `*<name>` a paged list) and
 // removeSource can wipe them all. Also the in-memory state shared by every Source object of the same id (caches, the
 // running sync).
-import { platform } from '@monktv/platform';
+import { lru, platform } from '@monktv/platform';
+import type { Lru } from '@monktv/platform/types';
 import { unblock } from './http';
 import { abortError, pacer } from './util';
 
@@ -20,6 +21,8 @@ export interface State {
   /** Aborts the running sync. */
   stop?: AbortController;
   cache: Map<string, Promise<unknown>>;
+  /** The keys memoRecent keeps, the oldest forgotten. */
+  recent?: Lru<string, true>;
 }
 const states = new Map<string, State>();
 /** Removed ids: a find or a stream still running must not write them back. */
@@ -243,6 +246,17 @@ export function memo<T>(id: string, key: string, load: () => Promise<T>): Promis
     p.then(undefined, () => c.delete(key));
   }
   return p;
+}
+
+/** Titles whose answers a source keeps (a series' episodes, an add-on's streams and subtitles): Back to a title or
+ *  the player's list shows them at once. */
+const RECENT = 10;
+
+/** `memo` of a title's answer: past RECENT titles of the source, the oldest one's is forgotten. */
+export function memoRecent<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
+  const s = state(id);
+  (s.recent || (s.recent = lru(RECENT, { drop: (k) => forget(id, k) }))).set(key, true);
+  return memo(id, key, load);
 }
 
 /** Drops one cached value (only while it is still `only`, when given), or all of a source. */

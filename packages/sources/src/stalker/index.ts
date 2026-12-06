@@ -11,7 +11,7 @@ import { listSource, rowByKey, titleFields } from '../core/library';
 import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { kvGet, kvSet, memo, secretGet, secretSet, state } from '../core/store';
+import { kvGet, kvSet, memo, memoRecent, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
 import { isAbort, pacer, raceAbort } from '../core/util';
@@ -628,7 +628,7 @@ export function open(entry: SourceEntry): Source {
 
   /** Seasons and episodes of a show, named `S1E2`. Episodes keep their command when the portal gives it with the list. */
   function episodes(key: string, signal: AbortSignal): Promise<EpisodeRow[]> {
-    return memo(id, `si:${key}`, async () => {
+    return memoRecent(id, `si:${key}`, async () => {
       const cached = await kvGet<{ at: number; eps: EpisodeRow[] }>(id, `si:${key}`);
       if (cached && Date.now() - cached.at < SERIES_CACHE_MS) return cached.eps;
       const l = await login();

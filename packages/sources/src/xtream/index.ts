@@ -8,7 +8,7 @@ import { listSource, titleFields } from '../core/library';
 import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { forget, kvGet, kvSet, memo, secretGet, secretSet } from '../core/store';
+import { forget, kvGet, kvSet, memo, memoRecent, secretGet, secretSet } from '../core/store';
 import { brand, parseUrl } from '../core/url';
 import { isAbort, serverClock, timeshiftStart } from '../core/util';
 import type { ServerClock } from '../core/util';
@@ -270,7 +270,7 @@ export function open(entry: SourceEntry): Source {
 
   function episodes(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]> {
     const sid = row.key.slice(2);
-    return memo(id, `si:${sid}`, async () => {
+    return memoRecent(id, `si:${sid}`, async () => {
       const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[] }>(id, `si:${sid}`);
       if (cached && cached.stamp === row.stamp && (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS))
         return cached.eps;

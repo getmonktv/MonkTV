@@ -182,8 +182,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   grid on screen or under the title page); an older list's first page comes back from the catalog's store. Catalog
   answers: 30 raw ones per provider (list pages, searches; 30 min); TMDB details and seasons are kept only mapped, once
   for every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas.
-  Stremio add-ons: the streams and subtitles of their last 10 titles each. Also the last 10 people, 300 IMDb scores and
-  20 trailer streams; Home keeps the rows it shows (3 pages each).
+  Sources keep the answers of their last 10 titles each (`memoRecent`): an add-on's streams and subtitles, a panel's
+  or portal's episodes of a series. Also the last 10 people, 300 IMDb scores and 20 trailer streams; Home keeps the
+  rows it shows (3 pages each). A sync holds one downloaded list at a time (Data and flows, Sources).
 
 ## App
 

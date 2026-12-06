@@ -5,28 +5,15 @@
 // them, the user can switch them off but not remove them. The manifest URL can hold the user's keys: it lives in the secret store,
 // requests use no cache and no Referer, and keys are built from the stream's name, never from its URL. Answers are kept
 // for the last RECENT titles per add-on; stream() asks again, because links can carry tokens that expire.
-import { lru } from '@monktv/platform';
-import type { Lru } from '@monktv/platform/types';
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { forget, memo, secretGet, secretSet } from '../core/store';
+import { forget, memo, memoRecent, secretGet, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
 import { SourceError } from '../types';
 import type { AddonCatalog, Candidate, CatalogItem, Offers, Source, SourceEntry, TitleQuery } from '../types';
-
-/** Titles whose streams or subtitles an add-on keeps answered: Back to a title or the player's list shows them at once. */
-const RECENT = 10;
-const recent = new Map<string, Lru<string, true>>();
-/** `memo` of a title's answer, the add-on's oldest one forgotten past RECENT. */
-function memoRecent<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
-  let r = recent.get(id);
-  if (!r) recent.set(id, (r = lru(RECENT, { drop: (k) => forget(id, k) })));
-  r.set(key, true);
-  return memo(id, key, load);
-}
 
 /** Where a resource is answered: its types, and the id prefixes it knows. */
 interface Res {
