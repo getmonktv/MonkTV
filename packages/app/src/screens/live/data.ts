@@ -156,6 +156,8 @@ export function favouriteKeys(): string[] {
 /** The category chosen last in TV (this session), also by a category found in Search. */
 export const liveChoice = createStore<{ railId?: string }>(() => ({}));
 
+const NO_SOURCES: readonly SourceLive[] = [];
+
 /** The sources' channel lists, one array (without guides) as long as they are the same: a guide that arrives changes
  *  `LiveData.sources` but rebuilds no row and no rail. */
 function useChannelLists(list: readonly SourceLive[]): readonly SourceLive[] {
@@ -191,8 +193,8 @@ export interface LiveModel {
 
 /** The rows and the rail as the user arranged them (adult content, hidden, locked and ordered groups), and the entry
  *  shown. `withShut`: the rail lists the locked groups still shut (TV, where the profile's PIN opens them; never on a
- *  kids profile, which cannot). */
-export function useLive(savedRail?: string, withShut = false): LiveModel {
+ *  kids profile, which cannot). `active` false: no rows and no rail yet (Search until a query needs live results). */
+export function useLive(savedRail?: string, withShut = false, active = true): LiveModel {
   const t = useStrings(strings);
   const data = useLiveData();
   const showAdult = useAdultShown();
@@ -202,7 +204,7 @@ export function useLive(savedRail?: string, withShut = false): LiveModel {
   const entries = useUser((s) => s.entries);
   const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
   const recent = useKeys(useMemo(() => recentKeys(entries), [entries]));
-  const lists = useChannelLists(data.sources);
+  const lists = useChannelLists(active ? data.sources : NO_SOURCES);
   const all = useMemo(() => allRows(lists, showAdult, groups, open), [lists, showAdult, groups, open]);
   const shut = withShut && !kids;
   const rail = useMemo(

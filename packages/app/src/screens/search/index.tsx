@@ -270,7 +270,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   useEffect(() => {
     if (query && !none) startLive();
   }, [query, none]);
-  const live = useLive();
+  // Rows and rail only from the first query on: an empty Search shows no channel.
+  const asked = useRef(false);
+  if (query && !none) asked.current = true;
+  const live = useLive(undefined, false, asked.current);
   const liveNow = useRef(live);
   liveNow.current = live;
   const [progs, setProgs] = useState<{ q: string; outcome: Outcome<Programmes> } | undefined>(undefined);
