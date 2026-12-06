@@ -1,6 +1,7 @@
 // iPhone's tab bar on iOS 26.1+ (tabs.ios.tsx loads it only there): react-native-screens' Tabs, a UITabBarController
 // in Liquid Glass. The bar minimizes while the content scrolls down; a tab marked `search` is the system's search tab
-// (UISearchTab), apart at the bar's end (on iOS 27 as the prominent tab: the library warns about that key earlier). Every
+// (UISearchTab with the system's search item), apart at the bar's end on iOS 26 (on iOS 27 a search tab detaches only
+// with a native header search bar, which the app has not: it is the prominent tab instead). Every
 // background is clear, so the one VideoSurface under the app shows through (Live, the Guide, the player). Each tab gets
 // its own safe area: its bottom includes the bar, so content ends above it and scrolls under it. Opened tabs stay
 // mounted inside a hidden Activity (no effects: no focus, key or video box), so each keeps its pages and only the shown
@@ -62,10 +63,12 @@ export default function SystemTabs(p: TabsProps): ReactNode {
           tabBarItemAccessibilityLabel={t.label}
           specialEffects={EFFECTS}
           ios={{
-            icon: { type: 'sfSymbol', name: t.symbol },
+            // The search tab: the system's magnifier item (UISearchTab), detached at the bar's end.
+            ...(t.search
+              ? { systemItem: 'search' as const, role: 'search' as const }
+              : { icon: { type: 'sfSymbol' as const, name: t.symbol } }),
             // The app keeps clear of the bars itself (React Native's 'never'); UIKit's 'automatic' would add them twice.
             overrideScrollViewContentInsetAdjustmentBehavior: false,
-            ...(t.search ? { role: 'search' as const } : {}),
           }}
         >
           {opened.has(t.id) ? (

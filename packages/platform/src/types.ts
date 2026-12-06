@@ -238,6 +238,20 @@ export interface DragX {
   readonly scrollEnabled: boolean | undefined;
 }
 
+/** A page pulled down from its top (a phone's way to Search, `Platform.usePullDown`), with the device's own overscroll:
+ *  iOS's rubber band (its distance read from the scroll offset), Android's stretch (which reports no distance: a pull
+ *  that began at the top, went down and was held `PULL_MS` counts), a browser's touches. */
+export interface PullDownOptions {
+  /** False: nothing pulls (a page pushed over a section's root, a wide screen). */
+  enabled: boolean;
+  /** The page's own scroll handler: the pull wraps it. */
+  onScroll?(e: { nativeEvent: { contentOffset: { y: number } } }): void;
+  /** The pull went past the threshold (true) or back under it (false), the finger still down. Not on Android. */
+  onArm?(armed: boolean): void;
+  /** Let go past the threshold. */
+  onPull(): void;
+}
+
 /** A row dragged up and down to a new place in a short list (`Platform.useDragY`). */
 export interface DragYOptions {
   /** The finger may drag now: always on a row's grip, on a row only after a long press lifted it. */
@@ -483,6 +497,9 @@ export interface Platform {
   readonly useDragX?: (o: DragXOptions) => DragX;
   /** Touch builds: a hook giving a row dragged to a new place (reordering). Undefined where useGestures is. Static. */
   readonly useDragY?: (o: DragYOptions) => DragY;
+  /** Touch builds: a hook giving the handlers that turn a page pulled down from its top into `onPull`; spread on the page's
+   *  vertical scroll view in place of its onScroll. Undefined where useGestures is. Static. */
+  readonly usePullDown?: (o: PullDownOptions) => object;
   /** Phones and tablets (native): the system's haptics (iOS's feedback generators, Android's view feedback), off where
    *  the user turned them off in the system. Undefined on the DOM and in TV builds. */
   readonly haptic?: (kind: Haptic) => void;

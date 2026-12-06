@@ -1,7 +1,7 @@
 // iPhone on iOS 26.1+: the system's own tab bar (system-tabs.tsx), evaluated on its first render only, so its native
 // module is looked up only where it is drawn. A compact bar shows five items (the rest go under a system "More" tab):
-// the app gives it its five sections and opens Search from Home. Earlier iOS draws the app's own bar (the dock: the
-// same five tabs and the search circle). iPad keeps the app's rail (its wide layout); Apple TV draws no tab bar.
+// the app gives it its four sections and Search, the system's search tab. Earlier iOS draws the app's own bar (the dock:
+// the same four tabs and the search circle). iPad keeps the app's rail (its wide layout); Apple TV draws no tab bar.
 import { createElement, lazy, Suspense } from 'react';
 import { Platform as RN } from 'react-native';
 import { SelectedTab } from '../common';

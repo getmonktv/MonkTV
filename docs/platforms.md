@@ -58,6 +58,9 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 - **Controls.** Switches only inside list rows. Segmented controls have at most about five segments on iPhone. (…/toggles, …/segmented-controls)
 - **Lists.** A swipe on a row shows its actions; a long press shows more. (…/lists-and-tables)
 - **Search.** Recent searches before typing, suggestions while typing. (…/searching)
+- **Pull down to search.** iOS's own pattern (Mail, Notes, Settings: a pull at the top reveals search). The rubber
+  band is the system's; the threshold gets a selection haptic, as UIRefreshControl ticks. React Native reports the
+  rubber band as a negative `contentOffset.y` while dragging (`scrollViewDidScroll`).
 
 **Sizes, text and motion**
 - **Touch targets.** 44×44 pt, never below 28. (…/accessibility)
@@ -166,6 +169,10 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   [predictive back](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)
 - **Edge-to-edge.** Draw behind the system bars and pad with the insets. Android 15 enforces it at target SDK 35. [edge-to-edge](https://developer.android.com/develop/ui/views/layout/edge-to-edge)
 - **Touch.** Targets are at least 48×48 dp ([large controls](https://developer.android.com/guide/topics/ui/accessibility/apps#large-controls)), and every pressable thing gets a bounded ripple (`android_ripple`).
+- **Overscroll.** Android 12+ stretches the content at an edge (EdgeEffect); no haptic. React Native's ScrollView
+  reports no offset while it stretches, and it takes the touch from React at its slop (`onInterceptTouchEvent` →
+  touch cancel): only the first moves, `onScrollBeginDrag` / `onScrollEndDrag` reach JavaScript. Material's own pull
+  gesture is swipe-to-refresh (SwipeRefreshLayout, RN's `RefreshControl`): a spinner, so not used for search.
 - **Haptics.** `View.performHapticFeedback(HapticFeedbackConstants.X)`: it needs no permission and follows the user's setting. [haptic feedback](https://developer.android.com/develop/ui/views/haptics/haptic-feedback)
   - `LONG_PRESS` on a long press.
   - `CONFIRM` / `REJECT` for a result.

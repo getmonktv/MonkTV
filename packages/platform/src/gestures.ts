@@ -1,10 +1,10 @@
 // Touch gestures (phones, tablets, touch browsers): the player's taps, double taps, held finger, vertical slides and
-// sideways drags (scrubbing) on one view, a sideways drag over a vertical list (the Guide's time) and a row dragged to a
-// new place. Only touch builds
+// sideways drags (scrubbing) on one view, a sideways drag over a vertical list (the Guide's time), a row dragged to a
+// new place and a page pulled down from its top. Only touch builds
 // import this file: Tizen, webOS and native TV builds carry none of it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform as RN } from 'react-native';
-import type { DragX, DragXOptions, DragY, DragYOptions, GestureOptions } from './types';
+import type { DragX, DragXOptions, DragY, DragYOptions, GestureOptions, PullDownOptions } from './types';
 
 /** A second tap within this many ms is a double tap; a single tap waits as long. */
 export const DOUBLE_TAP_MS = 300;
@@ -221,4 +221,111 @@ export function useDragY(o: DragYOptions): DragY {
     return () => doc.removeEventListener('touchmove', stop);
   }, []);
   return { handlers, gripStyle: RN.OS === 'web' ? { touchAction: 'none', cursor: 'grab' } : undefined };
+}
+
+/** How far past the top a page is pulled before letting go opens what the pull opens (iOS, the DOM). */
+export const PULL = 72;
+/** Android: a pull held this long (its stretch reports no distance). */
+export const PULL_MS = 250;
+
+type ScrollEvent = { nativeEvent: { contentOffset: { y: number } } };
+type TouchEvent = {
+  nativeEvent: {
+    pageY?: number;
+    touches?: ArrayLike<{ pageY: number }>;
+    changedTouches?: ArrayLike<{ pageY: number }>;
+  };
+};
+/** The finger's y: React Native's events carry it, the DOM's in their touches. */
+const fingerY = (e: TouchEvent): number | undefined => {
+  const n = e.nativeEvent;
+  return typeof n.pageY === 'number' ? n.pageY : (n.touches?.[0]?.pageY ?? n.changedTouches?.[0]?.pageY);
+};
+
+/** Hook: a page's vertical scroll view pulled down from its top. iOS: the rubber band's offset passes −PULL (`onArm`,
+ *  where the app plays its haptic) and the finger lets go there. Android: the scroll view takes the touch from React
+ *  at its slop and its stretch moves nothing, so a drag counts that started at the top, went down (the moves React saw
+ *  before), ended at the top and lasted PULL_MS. The DOM: the touches, PULL below where they started at the top. */
+export function usePullDown(o: PullDownOptions): object {
+  const latest = useRef(o);
+  latest.current = o;
+  return useMemo(() => {
+    let y = 0;
+    let dragging = false;
+    let armed = false;
+    // Where a touch that began at the top started (undefined: it did not, or it went up), when, and that it went down.
+    let y0: number | undefined;
+    let t0 = 0;
+    let down = false;
+    const arm = (on: boolean): void => {
+      if (on === armed) return;
+      armed = on;
+      latest.current.onArm?.(on);
+    };
+    const pull = (): void => {
+      arm(false);
+      if (latest.current.enabled) latest.current.onPull();
+    };
+    const onScroll = (e: ScrollEvent): void => {
+      y = e.nativeEvent.contentOffset.y;
+      if (RN.OS === 'ios' && dragging) arm(latest.current.enabled && y <= -PULL);
+      latest.current.onScroll?.(e);
+    };
+    if (RN.OS === 'ios')
+      return {
+        onScroll,
+        onScrollBeginDrag: () => {
+          dragging = true;
+        },
+        onScrollEndDrag: (e: ScrollEvent) => {
+          dragging = false;
+          if (e.nativeEvent.contentOffset.y <= -PULL) pull();
+          else arm(false);
+        },
+      };
+    const start = (e: TouchEvent): void => {
+      const f = fingerY(e);
+      y0 = latest.current.enabled && y <= 0 && f !== undefined ? f : undefined;
+      t0 = Date.now();
+      down = false;
+    };
+    const move = (e: TouchEvent): void => {
+      const f = fingerY(e);
+      if (y0 === undefined || f === undefined) return;
+      const d = f - y0;
+      if (d < -2) {
+        y0 = undefined;
+        arm(false);
+        return;
+      }
+      if (d > 2) down = true;
+      if (RN.OS === 'web') arm(d >= PULL);
+    };
+    if (RN.OS === 'android')
+      return {
+        onScroll,
+        onTouchStart: start,
+        onTouchMove: move,
+        onScrollEndDrag: (e: ScrollEvent) => {
+          const at = e.nativeEvent.contentOffset.y;
+          if (y0 !== undefined && down && at <= 0 && Date.now() - t0 >= PULL_MS) pull();
+          y0 = undefined;
+        },
+      };
+    return {
+      onScroll,
+      onTouchStart: start,
+      onTouchMove: move,
+      onTouchEnd: () => {
+        const go = armed;
+        y0 = undefined;
+        if (go) pull();
+        else arm(false);
+      },
+      onTouchCancel: () => {
+        y0 = undefined;
+        arm(false);
+      },
+    };
+  }, []);
 }
