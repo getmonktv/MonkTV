@@ -141,7 +141,7 @@ const back = (page: Page): Promise<void> =>
     }
   });
 /** The rail, top to bottom. */
-const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'settings'];
+const SECTIONS = ['search', 'home', 'movies', 'series', 'library', 'tv', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);
@@ -219,16 +219,16 @@ async function typeSearch(page: Page, text: string, live = false): Promise<{ pai
     await settle(page, 150);
   }
   const last = await page.evaluate(() => window.__live.keys[window.__live.keys.length - 1]!);
-  // Painted: the guide answered (lines, or its section left out), not "Searching the guide…", after the debounce. In
+  // Painted: the guide answered (cards, or its row left out), not its loading row, after the debounce. In
   // TV: a programme found, or "nothing matches".
   const painted = await page.waitForFunction(
     ([since, inLive]) =>
       performance.now() - since > 350 &&
       (inLive
         ? !!document.querySelector('[data-testid^="live-hit-"], [data-testid="live-no-match"]')
-        : !document.querySelector('[data-testid="search-onnow"]')?.textContent?.includes('Searching') &&
+        : !document.querySelector('[data-testid="skeleton-row-search-now"]') &&
           !!document.querySelector(
-            '[data-testid="search-now-0"], [data-testid="search-later-0"], [data-testid="search-channels"], [data-testid="search-note"]',
+            '[data-testid="card-search-row-now-0"], [data-testid="card-search-row-later-0"], [data-testid="card-search-row-ch-0"], [data-testid="search-note"]',
           ))
         ? performance.now()
         : 0,
