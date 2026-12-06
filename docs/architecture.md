@@ -83,7 +83,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   hears at most 4 times a second the list at work, downloading or storing, items found (channels, films, series,
   playlist entries, programmes) or rows stored of their total, bytes received and a share of the whole that never goes
   back. Each kind gives its stages with a weight (`ListKind.plan`); inside a stage the share moves only by what is known
-  (rows of their total, bytes of a trusted length, categories or guide links done). Content-Length counts the bytes
+  (rows of their total, bytes of a trusted length, categories or guide links done; with no length, items of what the
+  last sync found, `syncCounts`, at most 95 %). Content-Length counts the bytes
   sent: it is trusted only when the answer shows no Content-Encoding (a browser hides that header cross-origin, so
   there only for a gzip file, seen by its first bytes), and dropped once more bytes arrive.
 - **Live without the lists in memory** (as ARVIO's channel store past 10,000 channels): beside a source's channel pages

@@ -72,6 +72,20 @@ describe('Meter', () => {
     expect(seen.pop()!.ratio).toBe(0.9);
   });
 
+  it('moves a download without a length by what the last sync found, never to its end', () => {
+    m.guess({ live: 1000 });
+    m.stage('live', false);
+    m.count(500);
+    later(REPORT_MS);
+    expect(seen.pop()!.ratio).toBe(0.3);
+    m.count(5000);
+    later(REPORT_MS);
+    expect(seen.pop()!.ratio).toBe(0.48);
+    // This sync's counts, for the next one.
+    m.stage('live', true);
+    expect(m.counts).toEqual({ live: 5000 });
+  });
+
   it('reports at most every 250 ms, with the latest numbers', () => {
     m.stage('live', false);
     expect(seen).toHaveLength(1);

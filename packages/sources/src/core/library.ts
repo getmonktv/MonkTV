@@ -16,7 +16,7 @@ import type {
 } from '../types';
 import { HeadBuilder, openList, saveHead } from './channels';
 import { Meter } from './progress';
-import type { Stage } from './progress';
+import type { Counts, Stage } from './progress';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
 import {
@@ -124,6 +124,9 @@ export function onChannelsChanged(fn: (sourceId: string) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+
+/** What each download of the last sync found (core/progress Counts). */
+const COUNTS = 'syncCounts';
 
 /** The guide is stored as a list: its head, then the programmes of each XMLTV channel (xmltv/guide guideRows). Their
  *  descriptions are the list `guideText`, one TextPage per stored page. */
@@ -390,6 +393,8 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     signal = controller.signal;
     const run = (async () => {
       let chans: GuideChannels | undefined;
+      // What the last sync found moves a download that says no length.
+      meter.guess(await kvGet<Counts>(id, COUNTS));
       // What memory holds of the old lists goes before the new ones download, not after.
       for (const k of ['live', 'moviesIndex', 'seriesIndex', 'guideObject']) forget(id, k);
       const tick = pacer(signal);
@@ -455,6 +460,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         }
       }
       meter.end();
+      await kvSet(id, COUNTS, meter.counts).catch(() => undefined);
     })();
     run.then(undefined, () => meter.stop());
     st.sync = run;

@@ -7,6 +7,12 @@ export const REPORT_MS = 250;
 /** A stage of a sync: a list downloading (`saving` false) or being stored, and its share of the whole (any unit). */
 export type Stage = readonly [list: SyncList, saving: boolean, weight: number];
 
+/** Items each download found, kept from one sync to the next: a download that says no length moves by them. */
+export type Counts = Partial<Record<SyncList, number>>;
+
+/** The most a share from the last sync's count gives a download: it may hold more this time. */
+const GUESS_MAX = 0.95;
+
 export class Meter {
   private at = -1;
   private before = 0;
@@ -15,6 +21,9 @@ export class Meter {
   private parts: [number, number] = [0, 1];
   private last = -Infinity;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** What each download of this sync found (see Counts). */
+  readonly counts: Counts = {};
+  private last_: Counts = {};
 
   constructor(
     private plan: readonly Stage[],
@@ -24,9 +33,15 @@ export class Meter {
     this.sum = plan.reduce((n, s) => n + s[2], 0) || 1;
   }
 
+  /** What each download of the last sync found. */
+  guess(counts: Counts | undefined): void {
+    this.last_ = counts ?? {};
+  }
+
   /** A new stage. One the plan has not (a fallback download) only changes what is shown: its share stays the stage
    *  at hand's. */
   stage(list: SyncList, saving: boolean): void {
+    this.done();
     const i = this.plan.findIndex((s) => s[0] === list && s[1] === saving);
     if (i > this.at) {
       this.at = i;
@@ -63,6 +78,7 @@ export class Meter {
 
   /** The sync is over: 100 %, said at once, nothing after. */
   end(): void {
+    this.done();
     clearTimeout(this.timer);
     this.timer = undefined;
     this.p.ratio = 1;
@@ -77,10 +93,17 @@ export class Meter {
     this.emit = () => undefined;
   }
 
+  /** A download is over: what it found is kept for the next sync. */
+  private done(): void {
+    if (!this.p.saving && this.p.count) this.counts[this.p.list] = this.p.count;
+  }
+
   /** How far the stage at hand is, 0–1, from what is known: rows stored of their total, bytes of a trusted length,
-   *  items of their total; else only its parts. */
+   *  items of their total; else items of what the last sync found (at most GUESS_MAX), else only its parts. */
   private inStage(): number {
     const p = this.p;
+    const guess = this.last_[p.list];
+    if (!p.saving && !p.size && !p.total && guess) return Math.min(GUESS_MAX, p.count / guess);
     const within = p.saving
       ? p.total
         ? p.count / p.total
