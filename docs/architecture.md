@@ -331,3 +331,6 @@ and no flex `gap` (Chromium 68). es-check gates the TV builds' syntax.
   `MONKTV_E2E_THEME=<family>[-light][-oled]` runs a spec in a theme. Helpers seed a set-up profile with hints seen.
 - `pnpm e2e:player` (one-stream tests of the web engines), `pnpm e2e:vidaa`, `pnpm perf` (webOS build at CPU throttle
   1×/6×/20×: key → frame budgets, sync longest task, cold and warm start). Not part of `pnpm check`.
+- `node scripts/old-engines.mjs <38|53|68>`: the webOS build in those Chromium snapshots (Docker, linux/amd64, Xvfb),
+  offline on the mock, driven by the remote's keys and the pointer over the DevTools protocol; it prints where the focus
+  is (`OFF SCREEN` when outside the window) and saves a screenshot per key to look at.
