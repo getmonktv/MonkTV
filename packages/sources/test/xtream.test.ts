@@ -118,6 +118,21 @@ describe('a synced panel', () => {
     expect(await src.find({ type: 'movie', titles: ['No Such Film Anywhere'], year: 1990 }, signal())).toEqual([]);
   });
 
+  it('says whether it has a film or a series from the stored index alone', async () => {
+    const cat = m.fixture().catalog;
+    let j = 0;
+    while (!(Number(cat.vodRow!(j, 0).tmdb) > 0)) j++;
+    const film = cat.vodRow!(j, 0);
+    const asked = m.stats().requests.length;
+    // By TMDB id whatever the name (a catalog in another language), by name without one.
+    expect(await src.has!({ type: 'movie', tmdb: Number(film.tmdb), titles: ['Altro titolo'] })).toBe(true);
+    expect(await src.has!({ type: 'movie', titles: [String(film.title)] })).toBe(true);
+    expect(await src.has!({ type: 'movie', tmdb: 999999999, titles: ['No Such Film Anywhere'] })).toBe(false);
+    expect(await src.has!({ type: 'series', titles: [String(cat.seriesName!(0).title)] })).toBe(true);
+    expect(await src.has!({ type: 'series', titles: ['No Such Show Anywhere'] })).toBe(false);
+    expect(m.stats().requests.length).toBe(asked);
+  });
+
   it('finds an episode, reading get_series_info once per series', async () => {
     const cat = m.fixture().catalog;
     let s = 0;

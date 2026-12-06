@@ -228,6 +228,10 @@ export interface Source {
   /** Candidates for a movie or an episode, best first. Opens no stream. Throws SourceError 'not-ready' at once while a
    *  source that keeps lists has none stored yet. */
   find(query: TitleQuery, signal: AbortSignal): Promise<Candidate[]>;
+  /** Whether it holds the film or series (no episode), from what is stored on the device: its lists' index by TMDB id
+   *  and by the query's names. True may be another title of the same name; false is sure. Undefined while no list is
+   *  stored. Never a request, never a stream: kinds that could tell only over the network leave it out (unknown). */
+  has?(query: TitleQuery): Promise<boolean | undefined>;
   /**
    * Builds the stream for a candidate key or a channel id, now. Call it only inside the `resolve` given to
    * `playback.open`, so the previous stream is already closed (Stalker creates its single-use link here). Asks nothing

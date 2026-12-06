@@ -110,6 +110,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   list in memory: `find` and `stream` use an index of row places by TMDB id, title and key (8 bytes a row; the sync builds it
   while it writes the list and stores it as `<list>Index`, rebuilt from the pages only when missing or of another
   generation; kept in memory until a sync replaces the list) and read only the pages holding the rows they need.
+  `has` answers from that index alone (no page, no request): whether the list holds the title's TMDB id or one of its
+  names; undefined while nothing is stored. Kinds that could tell only over the network (add-ons, Jellyfin) have none.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use

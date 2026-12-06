@@ -175,10 +175,10 @@ class Lookup {
     l.v = v;
     return l;
   }
-  get(n: number): number[] {
+  /** The first value at or after `n`'s. */
+  private first(n: number): number {
     const v = this.v,
-      from = n * 2 ** 21,
-      out: number[] = [];
+      from = n * 2 ** 21;
     let lo = 0,
       hi = v.length;
     while (lo < hi) {
@@ -186,7 +186,18 @@ class Lookup {
       if (v[mid]! < from) lo = mid + 1;
       else hi = mid;
     }
-    for (let i = lo; i < v.length && v[i]! < from + 2 ** 21; i++) out.push(v[i]! - from);
+    return lo;
+  }
+  /** Whether a row has `n`. */
+  has(n: number): boolean {
+    const i = this.first(n);
+    return i < this.v.length && this.v[i]! < (n + 1) * 2 ** 21;
+  }
+  get(n: number): number[] {
+    const v = this.v,
+      to = (n + 1) * 2 ** 21,
+      out: number[] = [];
+    for (let i = this.first(n); i < v.length && v[i]! < to; i++) out.push(v[i]! - n * 2 ** 21);
     return out;
   }
 }
@@ -382,6 +393,17 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     return out;
   }
 
+  /** The index alone, no page: find()'s rows all have the query's TMDB id or one of its names (matchRule), so none
+   *  in the index means none matches. */
+  async function has(q: TitleQuery): Promise<boolean | undefined> {
+    const ix = await vodIndex(id, q.type === 'movie' ? 'movies' : 'series');
+    if (!ix) return undefined;
+    const w = wanted(q);
+    if (w.tmdb && ix.tmdb.has(w.tmdb)) return true;
+    for (const t of w.titles) if (ix.titles.has(hash(t))) return true;
+    return false;
+  }
+
   async function sync(signal: AbortSignal, progress?: (p: SyncProgress) => void): Promise<void> {
     const st = state(id);
     if (st.sync) return raceAbort(st.sync, signal);
@@ -481,6 +503,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
   const source: Source = {
     entry,
     find,
+    has,
     stream: (key, signal, catchup) => kind.stream(key, signal, catchup),
     channels: (signal) => ready(() => loadLive(id), signal),
     guide: (signal) =>

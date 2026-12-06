@@ -181,11 +181,14 @@ describe('a first sync', () => {
     m.reset();
     expect(await notReady(src.find(q, signal()))).toBe('not-ready');
     expect(await notReady(src.find(ep, signal()))).toBe('not-ready');
+    // Nothing stored: it cannot say whether it has a title (never "no").
+    expect(await src.has!(q)).toBeUndefined();
     expect(m.stats().requests).toEqual([]);
     const sync = src.sync!(signal());
     expect(await notReady(src.find(q, signal()))).toBe('not-ready');
     await sync;
     expect(await src.find(q, signal())).toMatchObject([{ key: 'm:1000001.mp4', sure: true, format: 'mp4' }]);
+    expect(await src.has!(q)).toBe(true);
   });
 });
 
