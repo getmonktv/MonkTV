@@ -1,7 +1,7 @@
 // The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): the
 // system's tab bar shows it as it was left, the app's menus start it again. Search is set apart: it searches
 // everything, while Movies, Series and TV search their own content. Phones leave Settings to Home's gear (as ARVIO
-// leaves it behind the avatar), so their bar holds Home, Movies, Series, Library and TV, then Search. The iPhone's
+// leaves it behind the avatar), so their bar holds Home, Movies, Series, TV and Library, then Search. The iPhone's
 // system bar holds five items, so there Search is a round button on Home, next to the gear (`openSearch`).
 import { nav, stackKey, type NavEntry, type Params, type ScreenId } from '../nav';
 import { platform } from '../platform';
@@ -27,8 +27,8 @@ export const SECTIONS: readonly Section[] = [
   { id: 'home', icon: 'home', symbol: 'house.fill', screen: 'home' },
   { id: 'movies', icon: 'movies', symbol: 'film.fill', screen: 'browse', params: { type: 'movie' } },
   { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' } },
-  { id: 'library', icon: 'bookmark', symbol: 'bookmark.fill', screen: 'library' },
   { id: 'tv', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'tv' },
+  { id: 'library', icon: 'bookmark', symbol: 'bookmark.fill', screen: 'library' },
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 

@@ -141,7 +141,7 @@ const back = (page: Page): Promise<void> =>
     }
   });
 /** The rail, top to bottom. */
-const SECTIONS = ['search', 'home', 'movies', 'series', 'library', 'tv', 'settings'];
+const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'library', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);

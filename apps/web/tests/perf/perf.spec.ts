@@ -211,7 +211,7 @@ async function step(page: Page, key: string, ms = 10_000): Promise<boolean> {
 }
 
 /** The rail, top to bottom (the Cards layout's bar, left to right). */
-const SECTIONS = ['search', 'home', 'movies', 'series', 'library', 'tv', 'settings'];
+const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'library', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);

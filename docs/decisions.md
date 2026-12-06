@@ -15,6 +15,8 @@ applies it, so both owners and their agents share it.
 - **The Library's lists are the user's own**, kept on the device: Watchlist, Favourites and the lists the user makes,
   only to keep titles in order. They never appear on Home; Home's rows live in Settings, a separate thing (Dec 2026).
 - **ARVIO is the reference** for UX (CLAUDE.md); better is welcome, extras that stray from it are not.
+- **Menu order**: Search, Home, Movies, Series, TV, Library, Settings. TV sits with the other things to watch, before
+  the Library (ARVIO, which has no Movies and Series sections, puts it after its Library) (Dec 2026).
 
 ## Later (not now: the app comes first)
 

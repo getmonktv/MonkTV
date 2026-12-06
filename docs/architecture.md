@@ -211,7 +211,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   below is kept in `<Activity mode="hidden">`. Routes declare `video: 'full' | 'box'`; one VideoSurface fills the screen
   or the box a route names (`useVideoBox`).
 - **Sections** (`shell/sections.ts`): one stack each. Phones: Settings is a gear on Home (`Chrome.gear`,
-  `openSettings`), so their bar holds Home, Movies, Series, Library, TV and Search. An iPhone's system bar (a compact
+  `openSettings`), so their bar holds Home, Movies, Series, TV, Library and Search. An iPhone's system bar (a compact
   UITabBarController shows five items) holds the five sections; Search is a round button beside Home's gear, pushed
   in the section shown (`openSearch`, `searchPushed`). iPhone: the system tab bar (react-native-screens `Tabs.Host`) keeps each stack. Elsewhere the app
   draws its menu: M3 bar (Android), dock (web), rail or the Cards layout's top bar (wide screens, TVs).

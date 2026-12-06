@@ -476,7 +476,7 @@ export async function backToMenu(page: Page): Promise<void> {
 }
 
 /** The rail, top to bottom: Search (everything) apart at the top, Settings at the bottom. */
-export const SECTIONS = ['search', 'home', 'movies', 'series', 'library', 'tv', 'settings'] as const;
+export const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'library', 'settings'] as const;
 
 /** From the menu, moves to `id` with Up/Down and opens it with OK. */
 export async function openSection(page: Page, id: (typeof SECTIONS)[number]): Promise<void> {
