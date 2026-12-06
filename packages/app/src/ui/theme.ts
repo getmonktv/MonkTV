@@ -461,7 +461,7 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     wide: stacked ? { width: 220, height: 124 } : { width: px(400), height: px(225) },
     rank: stacked ? 44 : px(96),
     gap: stacked ? 10 : px(20),
-    billboard: stacked ? 0 : px(600),
+    billboard: stacked ? 0 : px(520),
   };
 }
 

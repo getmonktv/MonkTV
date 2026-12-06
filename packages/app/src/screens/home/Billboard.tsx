@@ -50,7 +50,7 @@ export interface BillboardProps {
 }
 
 /** The phone billboard's height. */
-const phoneHeight = (u: Ui): number => Math.round(Math.min(u.width * 1.3, u.height * 0.68));
+const phoneHeight = (u: Ui): number => Math.round(Math.min(u.width * 1.05, u.height * 0.5));
 
 /** Text that fades in whenever the hero changes (keyed by the title). */
 function Fade({ children }: { children: ReactNode }): ReactElement {
