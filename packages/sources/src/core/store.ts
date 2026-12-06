@@ -59,7 +59,7 @@ export async function kvSet(id: string, name: string, value: unknown): Promise<v
 /** Weight of a stored page: about 1000 rows of a list (a row weighs 1 by default, so a page never holds more). Every kv value is one JSON text,
  *  made and read in one task: a list of hundreds of thousands of rows was one task of over a second at 6x CPU
  *  throttle (seconds on an old TV); a page takes a few milliseconds. */
-const PAGE = 1000;
+export const PAGE = 1000;
 /** Where a list is (under `<name>#`): generation `g` keeps its `n` pages in slot g % 2 (`<name>#<slot>.<i>`); `n` is
  *  absent before the first complete write. The other slot may still hold `o` pages of a write that did not finish. */
 interface Pages {
@@ -150,6 +150,19 @@ export async function kvGetPage<T>(id: string, name: string, g: number, i: numbe
   return page && now && now.g === g ? page : undefined;
 }
 
+/** Where each page of `rows` ends (kvSetRows' cut): a page closes once its rows weigh PAGE. */
+export function pageEnds<T>(rows: readonly T[], weight: (row: T) => number = () => 1): number[] {
+  const ends: number[] = [];
+  for (let i = 0, w = 0; i < rows.length; i++) {
+    w += weight(rows[i]!);
+    if (w >= PAGE || i === rows.length - 1) {
+      ends.push(i + 1);
+      w = 0;
+    }
+  }
+  return ends;
+}
+
 /** Stores a list page by page with yields between; `weight` sizes a row that is bigger than most (one with many
  *  programmes or episodes). The new pages go to the slot not in use and the list switches to them only once all are
  *  written, so a write that is aborted or fails keeps the previous list whole; the list is stored twice until then.
@@ -165,14 +178,7 @@ export async function kvSetRows<T>(
 ): Promise<number> {
   await record(id, `*${name}`);
   const tick = pacer(signal);
-  const ends: number[] = [];
-  for (let i = 0, w = 0; i < rows.length; i++) {
-    w += weight(rows[i]!);
-    if (w >= PAGE || i === rows.length - 1) {
-      ends.push(i + 1);
-      w = 0;
-    }
-  }
+  const ends = pageEnds(rows, weight);
   const key = pagesKey(id, name);
   const p = (await platform.kv.get<Pages>(key)) ?? { g: 0, o: 0 };
   const g = p.g + 1,
@@ -194,10 +200,12 @@ export async function kvSetRows<T>(
   return g;
 }
 
-/** The generation of a list stored by kvSetRows, undefined before its first complete write. */
+/** The generation of a list stored by kvSetRows (WHOLE for one stored whole before lists were paged: kvGetPage reads
+ *  it in pages), undefined when none is stored. */
 export async function kvRowsGen(id: string, name: string): Promise<number | undefined> {
   const p = await platform.kv.get<Pages>(pagesKey(id, name));
-  return p && p.n !== undefined ? p.g : undefined;
+  if (p && p.n !== undefined) return p.g;
+  return Array.isArray(await kvGet<unknown>(id, name)) ? WHOLE : undefined;
 }
 
 async function delRows(id: string, name: string): Promise<void> {
