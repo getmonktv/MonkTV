@@ -3,6 +3,7 @@ import { platform } from '@monktv/platform';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { addSource } from '../src/index';
+import { spacing } from '../src/core/http';
 import type { SourceEntry, SourceInput } from '../src/index';
 
 export const U = 'u1',
@@ -27,6 +28,9 @@ export interface Mock {
     };
   };
 }
+
+// Hosts are spaced 200 ms apart in the app; a sync of many requests would wait seconds here (core.test.ts checks it).
+spacing.ms = 5;
 
 export const startIptvMock = (): Promise<Mock> => startMock({ port: 0, port2: 0, httpsPort: false });
 

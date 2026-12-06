@@ -9,7 +9,8 @@ import { byteMeter } from './progress';
 import { parseUrl } from './url';
 import { abortError, pacer, raceAbort } from './util';
 
-const SPACING_MS = 200;
+/** Spacing between request starts on one host, ms (tests shorten it: test/helpers.ts). */
+export const spacing = { ms: 200 };
 const HEAD_TIMEOUT_MS = 20_000;
 const BODY_IDLE_MS = 30_000;
 const CHUNK_MAX = 16 * 1024;
@@ -148,8 +149,8 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     await raceAbort(prev, o.signal);
     // Capped: a device clock set back must not stall the host. A request the user is waiting for (Play, adding a
     // source) is not spaced: it runs between a closed stream and the next one.
-    if (!o.force) await wait(Math.min(SPACING_MS, lane.nextAt - Date.now()), o.signal);
-    lane.nextAt = Date.now() + SPACING_MS;
+    if (!o.force) await wait(Math.min(spacing.ms, lane.nextAt - Date.now()), o.signal);
+    lane.nextAt = Date.now() + spacing.ms;
     o.signal.addEventListener('abort', onAbort);
     timer = setTimeout(() => {
       timedOut = true;

@@ -88,6 +88,8 @@ export interface AccountsDeps {
   nextOf(titleId: string, ep: { season: number; episode: number }): Promise<NextRef | undefined>;
   /** True while a title plays: syncs wait for the end (its scrobble marks it watched there first). */
   playing(): boolean;
+  /** One second of the service's poll interval, ms (tests shorten it). */
+  secondMs?: number;
 }
 
 const KV = 'app:accounts';
@@ -662,7 +664,8 @@ export function createAccounts(d: AccountsDeps): Accounts {
       return;
     }
     set({ code });
-    let wait = code.interval * 1000;
+    const second = d.secondMs ?? 1000;
+    let wait = code.interval * second;
     while (!ctl.signal.aborted) {
       await new Promise<void>((done) => {
         const t = setTimeout(done, wait);
@@ -690,7 +693,7 @@ export function createAccounts(d: AccountsDeps): Accounts {
       }
       if (r === 'pending') continue;
       if (r === 'slow') {
-        wait += 1000;
+        wait += second;
         continue;
       }
       const token = r;

@@ -74,6 +74,7 @@ function setup(
     catalog: () => catalog,
     nextOf: async (_id, ep) => ({ season: ep.season, episode: ep.episode + 1, airDate: '2020-01-01' }),
     playing: o.playing ?? (() => false),
+    secondMs: 20,
   });
   return { accounts, user, sec };
 }

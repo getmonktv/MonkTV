@@ -31,7 +31,7 @@ import { forget, kvGetRows, kvSet, kvSetRows, memoRecent, state } from '../src/c
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Progs } from '../src/xmltv/index';
-import { bounded, get, getJsonItems, jsonItems } from '../src/core/http';
+import { bounded, get, getJsonItems, jsonItems, spacing } from '../src/core/http';
 import type { Body } from '../src/core/http';
 import { PE, U, P, kvWrites, startIptvMock, type Mock } from './helpers';
 
@@ -1011,6 +1011,22 @@ describe('http', () => {
     expect(out).toEqual([...big, 1, 2, 3]);
     b.cancel();
     expect(cancelled).toBe(true);
+  });
+  it('spaces the starts on one host, except a request the user waits for', async () => {
+    const orig = platform.fetch;
+    const at: number[] = [];
+    (platform as { fetch: typeof fetch }).fetch = async () => (at.push(Date.now()), new Response('ok'));
+    const was = spacing.ms;
+    spacing.ms = 80;
+    try {
+      for (const force of [false, false, true])
+        (await get('http://spaced.test/', { signal: never, force })).body.cancel();
+      expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(75);
+      expect(at[2]! - at[1]!).toBeLessThan(75);
+    } finally {
+      spacing.ms = was;
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
   });
   it('an abort after the head frees the host for the next request, even when nobody reads the body', async () => {
     const orig = platform.fetch;

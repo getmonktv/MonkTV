@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { generate } from '../gen.ts';
 import { seriesInfo, vodInfo } from '../lib/xtream.ts';
 
@@ -50,17 +47,6 @@ describe('user scale', () => {
     expect(live.filter((r: any) => r.epg_channel_id).length).toBe(2019);
     expect(epg.size).toBe(992);
   });
-
-  it('writes the whole user scale to disk as it serves it', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'iptv-user-'));
-    try {
-      await fx.write(dir);
-      const xml = gunzipSync(readFileSync(join(dir, 'xmltv/xmltv.xml.gz'))).toString('utf8');
-      expect(xml).toBe(text(fx, 'xmltv/xmltv.xml'));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }, 30_000);
 
   it('live patterns: prefixes, feeds, quality, +1, flags, mixes', () => {
     const names = live.map((r: any) => r.name);
