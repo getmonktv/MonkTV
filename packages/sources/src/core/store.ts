@@ -20,6 +20,8 @@ export interface State {
   /** Aborts the running sync. */
   stop?: AbortController;
   cache: Map<string, Promise<unknown>>;
+  /** Timers that drop an idle cache entry (memo's `idle`). */
+  idle: Map<string, ReturnType<typeof setTimeout>>;
 }
 const states = new Map<string, State>();
 /** Removed ids: a find or a stream still running must not write them back. */
@@ -27,7 +29,7 @@ const removed = new Set<string>();
 
 export function state(id: string): State {
   let s = states.get(id);
-  if (!s) states.set(id, (s = { gone: removed.has(id), cache: new Map() }));
+  if (!s) states.set(id, (s = { gone: removed.has(id), cache: new Map(), idle: new Map() }));
   return s;
 }
 
@@ -53,7 +55,7 @@ export async function kvSet(id: string, name: string, value: unknown): Promise<v
   await platform.kv.set(kvKey(id, name), value);
 }
 
-/** Weight of a stored page: about 1000 rows of a list (a row weighs 1 by default). Every kv value is one JSON text,
+/** Weight of a stored page: about 1000 rows of a list (a row weighs 1 by default, so a page never holds more). Every kv value is one JSON text,
  *  made and read in one task: a list of hundreds of thousands of rows was one task of over a second at 6x CPU
  *  throttle (seconds on an old TV); a page takes a few milliseconds. */
 const PAGE = 1000;
@@ -95,10 +97,56 @@ export async function kvGetRows<T>(id: string, name: string): Promise<T[] | unde
 
 /** The rows of page `i` alone of a list stored by kvSetRows (a weight of Infinity stores each row as its own page);
  *  undefined when there is none. */
-export async function kvGetPage<T>(id: string, name: string, i: number): Promise<T[] | undefined> {
+export async function kvCurrentPage<T>(id: string, name: string, i: number): Promise<T[] | undefined> {
   const p = await platform.kv.get<Pages>(pagesKey(id, name));
   if (!p || p.n === undefined || i >= p.n) return undefined;
   return platform.kv.get<T[]>(pageKey(id, name, p.g, i));
+}
+
+/** Generation of a list stored whole before lists were paged: read in pages of PAGE rows. */
+const WHOLE = -1;
+
+/** Reads a stored list page by page with yields between, keeping none: `each` gets every page (at most PAGE rows)
+ *  and its number; a sync that ends meanwhile starts it over at page 0 with the new list. Gives the list's generation
+ *  for kvGetPage, undefined when none was stored completely. */
+export async function kvEachPage<T>(
+  id: string,
+  name: string,
+  each: (rows: T[], page: number) => void,
+): Promise<number | undefined> {
+  const tick = pacer(new AbortController().signal);
+  for (;;) {
+    const p = await platform.kv.get<Pages>(pagesKey(id, name));
+    if (!p || p.n === undefined) {
+      const whole = await kvGet<T[]>(id, name);
+      const now = await platform.kv.get<Pages>(pagesKey(id, name));
+      if (now && now.n !== undefined) continue;
+      if (!Array.isArray(whole)) return undefined;
+      for (let i = 0; i * PAGE < whole.length; i++) each(whole.slice(i * PAGE, (i + 1) * PAGE), i);
+      return WHOLE;
+    }
+    let ok = true;
+    for (let i = 0; ok && i < p.n; i++) {
+      await tick();
+      const page = await platform.kv.get<T[]>(pageKey(id, name, p.g, i));
+      if (page) each(page, i);
+      else ok = false;
+    }
+    const now = await platform.kv.get<Pages>(pagesKey(id, name));
+    if (!now) return undefined;
+    if (now.g === p.g) return ok ? p.g : undefined;
+  }
+}
+
+/** Page `i` of generation `g` (see kvEachPage); undefined once a sync has replaced the list. */
+export async function kvGetPage<T>(id: string, name: string, g: number, i: number): Promise<T[] | undefined> {
+  if (g === WHOLE) {
+    const whole = await kvGet<T[]>(id, name);
+    return Array.isArray(whole) ? whole.slice(i * PAGE, (i + 1) * PAGE) : undefined;
+  }
+  const page = await platform.kv.get<T[]>(pageKey(id, name, g, i));
+  const now = await platform.kv.get<Pages>(pagesKey(id, name));
+  return page && now && now.g === g ? page : undefined;
 }
 
 /** Stores a list page by page with yields between; `weight` sizes a row that is bigger than most (one with many
@@ -182,23 +230,45 @@ export async function wipe(id: string, reuse = false): Promise<void> {
   await platform.secrets.del(secretKey(id, ''));
   await platform.kv.del(kvKey(id, MANIFEST));
   unblock(id);
+  forget(id);
   states.delete(id);
   if (reuse) removed.delete(id);
 }
 
-/** Loads once per source and key; `forget` drops it after a sync wrote new data. */
-export function memo<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
-  const c = state(id).cache;
+/** Loads once per source and key; `forget` drops it after a sync wrote new data. With `idle` (ms) it is also dropped
+ *  once no call has asked for it for that long, for what is needed only now and then. A caller still using what it got
+ *  keeps it; the next call loads again. */
+export function memo<T>(id: string, key: string, load: () => Promise<T>, idle?: number): Promise<T> {
+  const s = state(id),
+    c = s.cache;
   let p = c.get(key) as Promise<T> | undefined;
   if (!p) {
     c.set(key, (p = load()));
     p.then(undefined, () => c.delete(key));
   }
+  if (idle) {
+    clearTimeout(s.idle.get(key));
+    const loaded = p;
+    s.idle.set(
+      key,
+      setTimeout(() => {
+        s.idle.delete(key);
+        if (c.get(key) === loaded) c.delete(key);
+      }, idle),
+    );
+  }
   return p;
 }
 
-export function forget(id: string, key?: string): void {
-  const c = state(id).cache;
-  if (key === undefined) c.clear();
-  else c.delete(key);
+/** Drops one cached value (only while it is still `only`, when given), or all of a source. */
+export function forget(id: string, key?: string, only?: Promise<unknown>): void {
+  const s = state(id);
+  if (key !== undefined && only && s.cache.get(key) !== only) return;
+  const keys = key === undefined ? Array.from(s.idle.keys()) : [key];
+  for (const k of keys) {
+    clearTimeout(s.idle.get(k));
+    s.idle.delete(k);
+  }
+  if (key === undefined) s.cache.clear();
+  else s.cache.delete(key);
 }

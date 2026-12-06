@@ -5,8 +5,20 @@ import { SourceError } from '../types';
 import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
-import { forget, GUIDE_SHIFT, kvGet, kvGetPage, kvGetRows, kvSet, kvSetRows, memo, state } from './store';
-import { abortError, childController, isAbort, pacer, raceAbort } from './util';
+import {
+  forget,
+  GUIDE_SHIFT,
+  kvCurrentPage,
+  kvEachPage,
+  kvGet,
+  kvGetPage,
+  kvGetRows,
+  kvSet,
+  kvSetRows,
+  memo,
+  state,
+} from './store';
+import { abortError, childController, isAbort, raceAbort } from './util';
 import { CompactGuide } from '../xmltv/guide';
 import type { GuideData, TextPage } from '../xmltv/guide';
 
@@ -77,10 +89,6 @@ export interface ListKind {
 
 export const loadLive = (id: string): Promise<LiveRow[] | undefined> =>
   memo(id, 'live', () => kvGetRows<LiveRow>(id, 'live'));
-export const loadMovies = (id: string): Promise<MovieRow[] | undefined> =>
-  memo(id, 'movies', () => kvGetRows<MovieRow>(id, 'movies'));
-export const loadSeries = (id: string): Promise<SeriesRow[] | undefined> =>
-  memo(id, 'series', () => kvGetRows<SeriesRow>(id, 'series'));
 
 /** The guide is stored as a list: its head, then the programmes of each XMLTV channel. Their descriptions are the list
  *  `guideText`, one TextPage per stored page. */
@@ -97,63 +105,143 @@ async function loadGuide(id: string): Promise<GuideData | undefined> {
   return { ...head, b: rows.slice(1) as GuideData['b'] };
 }
 
-/** Rows by key (episodes included), built once per sync. */
-export function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
-  return memo(id, 'keys', async () => {
-    const map = new Map<string, LiveRow | VodRow>();
-    for (const r of (await loadLive(id)) ?? []) map.set(r.id, r);
-    for (const r of (await loadMovies(id)) ?? []) map.set(r.key, r);
-    for (const s of (await loadSeries(id)) ?? []) for (const e of s.episodes ?? []) map.set(e.key, e);
-    return map;
-  }).then((m) => m.get(key));
+/** How long the index of a source's films or series stays in memory after Play or a stream last asked for it. */
+export const VOD_IDLE = 3 * 60_000;
+
+/** A string's 32-bit FNV-1a over UTF-16 units: memory only, never stored. */
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
 }
 
-interface TitleIndex<R> {
-  rows: R[];
-  byTmdb: Map<number, number[]>;
-  byTitle: Map<string, number[]>;
-}
-
-async function indexOf<R extends { title: string; tmdb?: number }>(
-  rows: R[],
-  signal: AbortSignal,
-): Promise<TitleIndex<R>> {
-  const byTmdb = new Map<number, number[]>(),
-    byTitle = new Map<string, number[]>();
-  const add = <K>(m: Map<K, number[]>, k: K, i: number): void => {
-    const l = m.get(k);
-    if (l) l.push(i);
-    else m.set(k, [i]);
-  };
-  const tick = pacer(signal);
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i]!;
-    if (r.tmdb) add(byTmdb, r.tmdb, i);
-    if (r.title) add(byTitle, r.title, i);
-    if (!(i & 1023)) await tick();
+/** A row's place: page * 1024 + its index in the page (a page holds at most 1000 rows). */
+const SLOT = 1024;
+/** Row places by a 32-bit number (a hash or a TMDB id), sorted as `number * 2^21 + place`: 8 bytes a row. 2048 pages,
+ *  2 million rows, at most. */
+class Lookup {
+  private add_: number[] = [];
+  private v = new Float64Array(0);
+  add(n: number, place: number): void {
+    if (place < 2 ** 21) this.add_.push(n * 2 ** 21 + place);
   }
-  return { rows, byTmdb, byTitle };
+  seal(): this {
+    this.v = Float64Array.from(this.add_).sort();
+    this.add_ = [];
+    return this;
+  }
+  get(n: number): number[] {
+    const v = this.v,
+      from = n * 2 ** 21,
+      out: number[] = [];
+    let lo = 0,
+      hi = v.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (v[mid]! < from) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < v.length && v[i]! < from + 2 ** 21; i++) out.push(v[i]! - from);
+    return out;
+  }
+}
+
+/** What Play needs to find a film or a series without keeping the list: row places by TMDB id, by title and by key
+ *  (a series row by its episodes' keys). The rows stay in storage. */
+interface VodIndex {
+  g: number;
+  tmdb: Lookup;
+  titles: Lookup;
+  keys: Lookup;
+}
+type VodList = 'movies' | 'series';
+
+function vodIndex(id: string, name: VodList): Promise<VodIndex | undefined> {
+  return memo(
+    id,
+    `${name}Index`,
+    async () => {
+      let ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
+      const g = await kvEachPage<MovieRow | SeriesRow>(id, name, (rows, page) => {
+        // Page 0 again: a sync replaced the list meanwhile.
+        if (!page) ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i]!,
+            place = page * SLOT + i;
+          if (r.tmdb) ix.tmdb.add(r.tmdb, place);
+          if (r.title) ix.titles.add(hash(r.title), place);
+          const eps = (r as SeriesRow).episodes;
+          if (name === 'movies') ix.keys.add(hash(r.key), place);
+          else if (eps) for (const e of eps) ix.keys.add(hash(e.key), place);
+        }
+      });
+      if (g === undefined) return undefined;
+      return { g, tmdb: ix.tmdb.seal(), titles: ix.titles.seal(), keys: ix.keys.seal() };
+    },
+    VOD_IDLE,
+  );
+}
+
+/** The rows at the places `pick` gives, in provider order, read page by page from storage; undefined when no list is
+ *  stored. A sync that replaces the list meanwhile makes it look again in the new one. */
+async function rowsAt<R>(
+  id: string,
+  name: VodList,
+  pick: (ix: VodIndex) => number[],
+): Promise<Array<{ row: R; place: number }> | undefined> {
+  for (;;) {
+    const p = vodIndex(id, name);
+    const ix = await p;
+    if (!ix) return undefined;
+    const places = Array.from(new Set(pick(ix))).sort((a, b) => a - b);
+    const out: Array<{ row: R; place: number }> = [];
+    let n = -1,
+      page: R[] | undefined = [];
+    for (const place of places) {
+      if (Math.floor(place / SLOT) !== n) {
+        n = Math.floor(place / SLOT);
+        page = await kvGetPage<R>(id, name, ix.g, n);
+        if (!page) break;
+      }
+      const row = page[place % SLOT];
+      if (row) out.push({ row, place });
+    }
+    if (page) return out;
+    forget(id, `${name}Index`, p);
+  }
+}
+
+/** A channel, a film or an episode by its key (Candidate key or channel id). */
+export async function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
+  for (const r of (await loadLive(id)) ?? []) if (r.id === key) return r;
+  const h = hash(key);
+  for (const m of (await rowsAt<MovieRow>(id, 'movies', (ix) => ix.keys.get(h))) ?? [])
+    if (m.row.key === key) return m.row;
+  for (const s of (await rowsAt<SeriesRow>(id, 'series', (ix) => ix.keys.get(h))) ?? [])
+    for (const e of s.row.episodes ?? []) if (e.key === key) return e;
+  return undefined;
 }
 
 /** Rows that match the query, sure ones first, provider order kept. */
-function matches<R extends { title: string; tmdb?: number; year?: number }>(
-  idx: TitleIndex<R>,
+async function matches<R extends { title: string; tmdb?: number; year?: number }>(
+  id: string,
+  name: VodList,
   w: Wanted,
-): Array<{ row: R; sure: boolean }> {
-  const seen = new Set<number>();
-  const out: Array<{ row: R; sure: boolean; i: number }> = [];
-  const check = (i: number): void => {
-    if (seen.has(i)) return;
-    seen.add(i);
-    const row = idx.rows[i]!;
-    const r = matchRule(w, { tmdb: row.tmdb || 0, title: row.title, year: row.year || 0 });
-    if (r) out.push({ row, sure: r === 'sure', i });
-  };
-  for (const i of idx.byTmdb.get(w.tmdb) ?? []) check(i);
-  w.titles.forEach((t) => {
-    for (const i of idx.byTitle.get(t) ?? []) check(i);
+): Promise<Array<{ row: R; sure: boolean }>> {
+  const found = await rowsAt<R>(id, name, (ix) => {
+    const places = ix.tmdb.get(w.tmdb);
+    w.titles.forEach((t) => {
+      for (const p of ix.titles.get(hash(t))) places.push(p);
+    });
+    return places;
   });
-  out.sort((a, b) => Number(b.sure) - Number(a.sure) || a.i - b.i);
+  if (!found) throw new SourceError('not-ready', 'The lists of this source are not downloaded yet.');
+  const out: Array<{ row: R; sure: boolean; place: number }> = [];
+  for (const { row, place } of found) {
+    const r = matchRule(w, { tmdb: row.tmdb || 0, title: row.title, year: row.year || 0 });
+    if (r) out.push({ row, sure: r === 'sure', place });
+  }
+  out.sort((a, b) => Number(b.sure) - Number(a.sure) || a.place - b.place);
   return out;
 }
 
@@ -183,26 +271,12 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     return load();
   }
 
-  /** The stored lists, or 'not-ready' at once: waiting for a first sync would end as a timeout, an empty answer as
-   *  "not found". */
-  async function stored<T>(load: () => Promise<T | undefined>): Promise<T> {
-    const v = await load();
-    if (v === undefined) throw new SourceError('not-ready', 'The lists of this source are not downloaded yet.');
-    return v;
-  }
-
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
     const w = wanted(q);
-    if (q.type === 'movie') {
-      const rows = await stored(() => loadMovies(id));
-      const idx = await memo(id, 'movieIndex', () => indexOf(rows, new AbortController().signal));
-      return matches(idx, w).map((m) => candidate(m.row, m.sure));
-    }
+    if (q.type === 'movie') return (await matches<MovieRow>(id, 'movies', w)).map((m) => candidate(m.row, m.sure));
     if (!q.season || !q.episode) return [];
-    const rows = await stored(() => loadSeries(id));
-    const idx = await memo(id, 'seriesIndex', () => indexOf(rows, new AbortController().signal));
     const out: Candidate[] = [];
-    for (const m of matches(idx, w).slice(0, MAX_SERIES)) {
+    for (const m of (await matches<SeriesRow>(id, 'series', w)).slice(0, MAX_SERIES)) {
       const eps = m.row.episodes ?? (kind.episodes ? await kind.episodes(m.row, signal) : []);
       for (const e of eps)
         if (e.season === q.season && e.episode === q.episode) out.push(candidate(e, m.sure, m.row.key));
@@ -285,7 +359,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
       const data = await ready(() => memo(id, 'guide', () => loadGuide(id)), signal);
       if (!data) return undefined;
       const text = (i: number): Promise<TextPage | undefined> =>
-        kvGetPage<TextPage>(id, TEXT, i).then((rows) => (rows ? rows[0] : undefined));
+        kvCurrentPage<TextPage>(id, TEXT, i).then((rows) => (rows ? rows[0] : undefined));
       return memo(id, 'guideObject', async () => new CompactGuide(data, (await guideShift()) * 60, text));
     },
     guideShift,

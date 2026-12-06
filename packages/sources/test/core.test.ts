@@ -1,11 +1,11 @@
 // Pure parts: URL credentials, ids, title matching, M3U and XMLTV parsing, the stored guide.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
-import { loadMovies, titleFields } from '../src/core/library';
-import type { Lists, MovieRow } from '../src/core/library';
+import { loadLive, rowByKey, titleFields, VOD_IDLE } from '../src/core/library';
+import type { Lists, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
   brand,
@@ -26,7 +26,7 @@ import { detectXtream } from '../src/xtream/detect';
 import { CompactGuide, TextPages } from '../src/xmltv/guide';
 import type { GuideData, TextPage } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
-import { kvGetRows, kvSet, kvSetRows } from '../src/core/store';
+import { forget, kvGetRows, kvSet, kvSetRows, memo, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
@@ -731,7 +731,7 @@ describe('stored lists', () => {
       { lists: async () => next, stream: () => Promise.reject(new Error('no stream here')) },
     );
     await src.sync!(signal());
-    expect(await loadMovies(id)).toEqual(next.movies);
+    expect(await kvGetRows(id, 'movies')).toEqual(next.movies);
 
     next = { live: [], movies: movies(3500, 'new'), series: [], epg: [] };
     const ctl = new AbortController();
@@ -750,10 +750,100 @@ describe('stored lists', () => {
 
     next = { live: [], movies: movies(10, 'last'), series: [], epg: [] };
     await src.sync!(signal());
-    expect(await loadMovies(id)).toEqual(next.movies);
+    expect(await kvGetRows(id, 'movies')).toEqual(next.movies);
     for (const k of [`src:${id}:movies#0.1`, `src:${id}:movies#1.0`, `src:${id}:movies#1.1`])
       expect(await platform.kv.get(k)).toBeUndefined();
     await removeSource(id);
+  });
+
+  it('an idle cache entry is dropped; a caller holding it keeps it, the next call loads again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const id = 'src_memo_idle';
+      let loads = 0;
+      const load = async (): Promise<number[]> => [++loads];
+      const first = await memo(id, 'k', load, 1000);
+      vi.advanceTimersByTime(900);
+      // Asked again before the end: the wait starts over.
+      expect(await memo(id, 'k', load, 1000)).toBe(first);
+      vi.advanceTimersByTime(900);
+      expect(await memo(id, 'k', load, 1000)).toBe(first);
+      vi.advanceTimersByTime(1000);
+      const second = await memo(id, 'k', load, 1000);
+      expect(second).not.toBe(first);
+      expect(first).toEqual([1]);
+      expect(loads).toBe(2);
+      // A sync's forget clears the timer: a reload after it is not dropped by the old one.
+      forget(id);
+      const third = await memo(id, 'k', load, 1000);
+      vi.advanceTimersByTime(999);
+      expect(await memo(id, 'k', load, 1000)).toBe(third);
+      expect(vi.getTimerCount()).toBe(1);
+      forget(id);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Play keeps only an index of films and series, reads their rows from storage and drops it when idle', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const id = 'src_vod_index';
+    try {
+      const film = (i: number, name: string, tmdb?: number): MovieRow => ({
+        key: `m${i}`,
+        name,
+        format: 'mp4',
+        ...titleFields(name, undefined, tmdb),
+      });
+      // 2500 films over three pages; the one looked for is on the third.
+      const movies = Array.from({ length: 2500 }, (_, i) => film(i, `Film ${i} (2001)`));
+      movies[2100] = film(2100, 'Heat (1995)', 949);
+      const series: SeriesRow[] = [
+        {
+          key: 's1',
+          name: 'Dark',
+          ...titleFields('Dark (2017)'),
+          episodes: [{ key: 'e1', name: 'Dark S01E02', format: 'mp4', season: 1, episode: 2 }],
+        },
+      ];
+      const lists: Lists = { live: [{ id: 'c1', name: 'One', url: 'u' }], movies, series, epg: [] };
+      const src = listSource(
+        { id, kind: 'm3u', name: 'x', enabled: true },
+        { lists: async () => lists, stream: () => Promise.reject(new Error('no stream here')) },
+      );
+      const heat = { type: 'movie' as const, tmdb: 949, titles: ['Heat'], year: 1995 };
+      await expect(src.find(heat, signal())).rejects.toMatchObject({ reason: 'not-ready' });
+      await src.sync!(signal());
+      expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m2100']);
+      const dark = { type: 'series' as const, titles: ['Dark'], year: 2017, season: 1, episode: 2 };
+      expect((await src.find(dark, signal())).map((c) => c.key)).toEqual(['e1']);
+      expect((await rowByKey(id, 'm2100'))?.name).toBe('Heat (1995)');
+      expect((await rowByKey(id, 'e1'))?.name).toBe('Dark S01E02');
+      expect(await rowByKey(id, 'nothing')).toBeUndefined();
+      // Only the indexes are kept, never the rows.
+      const cache = state(id).cache;
+      expect(Array.from(cache.keys()).sort()).toEqual(['live', 'moviesIndex', 'seriesIndex']);
+
+      // A list replaced after the index was built: the find reads the new one.
+      movies[2100] = film(2100, 'Old film (1960)');
+      movies[7] = film(7, 'Heat (1995)', 949);
+      await kvSetRows(id, 'movies', movies, signal());
+      expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m7']);
+
+      // Zapping asks for channels only: the index still goes once Play has not asked for a while.
+      vi.advanceTimersByTime(VOD_IDLE - 1);
+      expect((await rowByKey(id, 'c1'))?.name).toBe('One');
+      expect(cache.has('moviesIndex')).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(Array.from(cache.keys())).toEqual(['live']);
+      expect(vi.getTimerCount()).toBe(0);
+      expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m7']);
+      expect(await loadLive(id)).toBe(await loadLive(id));
+    } finally {
+      await removeSource(id);
+      vi.useRealTimers();
+    }
   });
 
   it('removing a source wipes every page, those of an unfinished write included', async () => {
