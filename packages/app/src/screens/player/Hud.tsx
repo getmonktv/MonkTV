@@ -1058,7 +1058,7 @@ interface UpNextProps {
   art: string | undefined;
   /** The show's name. */
   show: string;
-  /** Count down from UP_NEXT_S and play at 0 (Settings › Play the next episode). */
+  /** Count down from UP_NEXT_S and play at 0 (Settings › Playback › Next episode). */
   countdown: boolean;
   onPlay(): void;
   onCancel(): void;

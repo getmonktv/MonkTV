@@ -68,9 +68,6 @@ export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
               onPress={() => setAdding(true)}
             />
           ) : null}
-          <Text variant="caption" tone="ash" style={{ marginTop: st.gap }}>
-            {p.note}
-          </Text>
         </>
       )}
       {adding ? <ProfileMaker onClose={() => setAdding(false)} onMade={() => setAdding(false)} /> : null}
@@ -130,7 +127,6 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
       />
       <Line
         label={profile.pin ? t.pinChange : t.pinSet}
-        note={profile.pin ? undefined : p.pinNote}
         focusKey="settings-profile-pin"
         testID="settings-profile-pin"
         onPress={() => setAsk('pin')}

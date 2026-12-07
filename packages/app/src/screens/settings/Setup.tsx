@@ -146,7 +146,7 @@ export function SetupPage({
                   <Line
                     key={e.id}
                     label={e.name}
-                    note={e.owner ? t.scopePersonal.replace('{name}', profileName(me, main)) : t.scopeGlobal}
+                    value={e.owner ? t.scopePersonal.replace('{name}', profileName(me, main)) : t.scopeGlobal}
                     focusKey={`setup-source-${e.id}`}
                     testID={`setup-source-${e.id}`}
                     onPress={() => undefined}

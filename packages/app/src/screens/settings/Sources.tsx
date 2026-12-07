@@ -251,11 +251,6 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
       <Section label={t.playOrder} testID="src-play" />
       {plays.length ? (
         <>
-          {plays.length > 1 ? (
-            <Text variant="caption" tone="ash" style={note}>
-              {t.playOrderNote}
-            </Text>
-          ) : null}
           <ReorderList
             items={plays}
             prefix="src"
@@ -275,9 +270,6 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
         </Text>
       )}
       <Section label={t.extras} testID="src-extras" />
-      <Text variant="caption" tone="ash" style={note}>
-        {t.extrasNote}
-      </Text>
       {extras.map((e, i) => (
         <ExtraRow
           key={i}
@@ -576,7 +568,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           <Line
             label={t.scopeLabel}
             value={entry.owner ? t.scopeMe : t.scopeAll}
-            note={entry.owner ? t.scopeMeNote : t.scopeAllNote}
             focusKey="src-scope"
             testID="src-scope"
             onPress={() => sources.setOwner(id, entry.owner ? undefined : profiles.now().id)}
@@ -604,14 +595,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             />
           ) : null}
           {source?.update ? (
-            <Line
-              label={t.update}
-              note={t.updateNote}
-              dim={updating}
-              focusKey="src-update"
-              testID="src-update"
-              onPress={update}
-            />
+            <Line label={t.update} dim={updating} focusKey="src-update" testID="src-update" onPress={update} />
           ) : null}
           <Line
             label={t.name}
@@ -651,9 +635,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
                   {said.text}
                 </Text>
               ) : null}
-              <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
-                {t.guideAbout}
-              </Text>
               <Line
                 label={t.guideLink}
                 value={guideStatus && t.guideLinkValue[guideLink(guideStatus)!]}
@@ -667,7 +648,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           {source?.setGuideShift ? (
             <Line
               label={t.shift}
-              note={t.shiftNote}
               value={shiftLabel(shift, t.shiftNone)}
               chevron
               focusKey="src-shift"

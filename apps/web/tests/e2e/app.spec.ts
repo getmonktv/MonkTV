@@ -163,7 +163,7 @@ test('3. Settings: the panel link as an M3U playlist, the source is added and sy
   await openApp(page);
   await resetStats();
   await openSettings(page);
-  await expect(page.getByTestId('settings-sources')).toContainText('Nothing to play from yet');
+  await expect(page.getByTestId('settings-sources')).toContainText('No sources yet');
   await page.getByTestId('settings-add').click();
   await expect(page.getByTestId('settings-chooser')).toBeVisible();
   await addPanel(page, 'keys');

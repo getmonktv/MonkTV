@@ -38,10 +38,9 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
       value: size,
     },
   };
-  const line = (name: Limit, note: string, shown: string): ReactElement => (
+  const line = (name: Limit, shown: string): ReactElement => (
     <Line
       label={choices[name].title}
-      note={note}
       value={shown}
       chevron
       focusKey={`settings-${name}`}
@@ -53,9 +52,9 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <>
       <Section label={t.autoPick} />
-      {line('autoMinQuality', t.minQualityNote, qualityName(min, t.anyQuality))}
-      {line('autoMaxQuality', t.maxQualityNote, qualityName(max, t.noLimit))}
-      {line('autoMaxSizeGb', t.maxSizeNote, sizeName(size, t.noLimit))}
+      {line('autoMinQuality', qualityName(min, t.anyQuality))}
+      {line('autoMaxQuality', qualityName(max, t.noLimit))}
+      {line('autoMaxSizeGb', sizeName(size, t.noLimit))}
       {open && c ? (
         <ChoiceSheet
           title={c.title}

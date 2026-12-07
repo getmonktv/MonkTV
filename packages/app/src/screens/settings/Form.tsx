@@ -90,9 +90,6 @@ export function KindPage({
   useInitialFocus(focus ?? 'add-kind-link');
   return (
     <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
-      <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
-        {t.chooseKind}
-      </Text>
       {ADD_KINDS.map((k, i) => {
         const group = ADD_GROUP[k];
         const off = k === 'stalker' && !PORTALS;
@@ -283,9 +280,6 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
   const guideAdd =
     guides || !spec.guide || ask ? null : (
       <View testID="add-guide-extra" style={{ marginTop: gap * 2, alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
-        <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 8 : u.px(12) }}>
-          {t.guideAuto}
-        </Text>
         <Button
           label={t.guideAdd}
           focusKey="add-guide"
@@ -334,9 +328,6 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
               { id: 'me', label: t.scopeMe, testID: 'add-scope-me' },
             ]}
           />
-          <Text variant="caption" tone="ash" style={{ marginTop: 8 }}>
-            {scope === 'all' ? t.scopeAllNote : t.scopeMeNote}
-          </Text>
         </View>
       )}
       <TextField
@@ -351,7 +342,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         then={main}
         focusKey="add-url"
         testID="add-url"
-        note={entry ? t.editNote : link ? t.linkNote : undefined}
+        note={entry ? t.editNote : undefined}
         error={error === 'empty' ? t.errors.empty : undefined}
       />
       {message ? (
@@ -396,7 +387,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
           then={main}
           focusKey="add-epg"
           testID="add-epg"
-          note={entry ? t.guideEditNote : t.guideNote}
+          note={entry ? t.guideEditNote : undefined}
         />
       ) : null}
       {ask ? (

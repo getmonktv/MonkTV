@@ -255,7 +255,7 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   await page.getByTestId('settings-pin').click();
   await page.getByTestId('pin-input').fill('2468');
   await page.getByTestId('pin-ok').click();
-  await expect(page.getByTestId('settings-pin')).toContainText('Change the PIN');
+  await expect(page.getByTestId('settings-pin')).toContainText('Change PIN');
   await page.getByTestId('settings-adult').click();
   await expect(page.getByTestId('pin-dialog')).toBeVisible();
   await page.getByTestId('pin-input').fill('1111');
@@ -369,12 +369,10 @@ async function threeAddons(page: Page): Promise<void> {
 const names = async (page: Page): Promise<string[]> =>
   page.locator('[data-testid="src-list"] [data-testid^="src-"][role="button"]').allInnerTexts();
 
-test('S12. Sources & add-ons: no sources, Extras still shown; only extras on, Play says to add a source', async ({
-  page,
-}) => {
+test('S12. Sources: no sources, Extras still shown; only extras on, Play says to add a source', async ({ page }) => {
   await openApp(page);
   await openSources(page);
-  await expect(page.getByTestId('src-play-empty')).toContainText('Nothing to play from yet');
+  await expect(page.getByTestId('src-play-empty')).toContainText('No sources yet');
   await expect(page.getByTestId('ext-0-status')).toContainText('Built-in · Subtitles');
   await shot(page, 'S12-empty-tv');
   // A subtitles-only add-on joins Extras: Play still has nothing to play from.
@@ -503,7 +501,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await openSources(page);
   await page.getByTestId('settings-add').click();
   await page.getByTestId('add-kind-link').click();
-  await expect(page.getByTestId('add-guide-extra')).toContainText('The TV guide comes from the source by itself.');
+  await expect(page.getByTestId('add-guide-extra')).toContainText('Add guide link');
   await expect(page.getByTestId('add-epg')).toHaveCount(0);
   await shot(page, 'S17-add-form');
   await page.getByTestId('add-url').fill(panelLink());
@@ -512,7 +510,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await waitSynced(page, 0);
   await openSourcePage(page, 0);
   await expect(status).toHaveText(/^From the provider · [\d,]+ of [\d,]+ channels · until \w{3} \d+ \w{3}$/);
-  await expect(page.getByTestId('src-guide')).toContainText('The source’s');
+  await expect(page.getByTestId('src-guide')).toContainText('Source’s');
   await shot(page, 'S17-guide-panel');
   // A playlist with url-tvg in its header.
   await addSource(page, `${mock()}/lists/bom-crlf.m3u`);
@@ -525,7 +523,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await expect(page.getByTestId('src-2-status')).toContainText('No guide');
   await shot(page, 'S17-rows');
   await openSourcePage(page, 2);
-  await expect(status).toHaveText('This playlist has no guide: add a link if you want to see what is on.');
+  await expect(status).toHaveText('This playlist has no guide');
   await expect(page.getByTestId('src-guide')).toContainText('None');
   await shot(page, 'S17-guide-none');
   // A link of the user's that is not there: why, and the link row says it is the user's.

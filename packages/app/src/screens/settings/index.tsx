@@ -467,7 +467,7 @@ function Toggle({
 }: {
   name: 'autoplayNext' | 'autoSkip' | 'checkInUse' | 'trailers' | 'motion';
   label: string;
-  note: string;
+  note?: string;
   id: string;
 }): ReactElement {
   const on = useSettings((s) => s[name]);
@@ -487,9 +487,9 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <View testID="settings-playback">
       <Toggle name="autoplayNext" label={t.autoplay} note={t.autoplayNote} id="settings-autoplay" />
-      <Toggle name="autoSkip" label={t.autoSkip} note={t.autoSkipNote} id="settings-auto-skip" />
+      <Toggle name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
       <Toggle name="checkInUse" label={t.checkInUse} note={t.checkInUseNote} id="settings-check-in-use" />
-      {trailers ? <Toggle name="trailers" label={t.trailers} note={t.trailersNote} id="settings-trailers" /> : null}
+      {trailers ? <Toggle name="trailers" label={t.trailers} id="settings-trailers" /> : null}
       <AutoPick t={t} />
       <QualityFilters t={t} />
     </View>
@@ -513,7 +513,7 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
-          <Toggle name="motion" label={t.animations} note={t.animationsNote} id="settings-motion" />
+          <Toggle name="motion" label={t.animations} id="settings-motion" />
         </>
       )}
     </View>
@@ -529,8 +529,8 @@ const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.
 
 type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
 
-/** Three sections, one choice each, in the order they matter: the app's own language, then the audio track and the
- *  subtitles a video starts with. Each opens the same choice sheet. */
+/** Three lines, as ARVIO's Languages: the app's own language, then the audio track and the subtitles a video starts
+ *  with, each with its value; each opens the same choice sheet. */
 function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
   const language = useSettings((s) => s.language);
   const audio = useSettings(audioChoice);
@@ -540,10 +540,8 @@ function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
   const textName = (v: string): string => (v === 'off' ? t.subtitlesOff : name(v));
   return (
     <View testID="settings-languages">
-      <Section label={t.appSection} />
       <Line
-        label={t.languageLine}
-        note={t.appLanguageNote}
+        label={t.appLanguage}
         value={endonym(language) ?? t.deviceLanguage}
         chevron
         focusKey="settings-lang"
@@ -557,34 +555,30 @@ function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
           })
         }
       />
-      <Section label={t.audio} />
       <Line
-        label={t.preferredLanguage}
-        note={t.audioNote}
+        label={t.audioLanguage}
         value={name(audio)}
         chevron
         focusKey="settings-audio"
         testID="settings-audio"
         onPress={() =>
           setChoice({
-            title: t.audio,
+            title: t.audioLanguage,
             options: withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) })),
             value: audio,
             onPick: (v) => settings.update(audioPatch(v)),
           })
         }
       />
-      <Section label={t.subtitles} />
       <Line
-        label={t.preferredLanguage}
-        note={t.subtitlesNote}
+        label={t.subtitleLanguage}
         value={textName(text)}
         chevron
         focusKey="settings-subtitles"
         testID="settings-subtitles"
         onPress={() =>
           setChoice({
-            title: t.subtitles,
+            title: t.subtitleLanguage,
             options: withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) })),
             value: text,
             onPick: (v) => settings.update(textPatch(v)),
@@ -640,7 +634,7 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
     <View testID="settings-adult-page">
       <Line
         label={t.showAdult}
-        note={pin ? t.showAdultNotePin : t.showAdultNote}
+        note={pin ? t.showAdultNote : undefined}
         checked={adult}
         focusKey="settings-adult"
         testID="settings-adult"
@@ -648,7 +642,6 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
       />
       <Line
         label={pin ? t.pinChange : t.pinSet}
-        note={pin ? undefined : t.pinNote}
         focusKey="settings-pin"
         testID="settings-pin"
         onPress={pin ? change : setPin}
@@ -764,7 +757,7 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
         focusKey="tmdb-input"
         testID="tmdb-input"
         then="tmdb-save"
-        note={config.tmdbKey ? t.tmdbNote : t.tmdbNoteNoBundled}
+        note={config.tmdbKey ? undefined : t.tmdbNoteNoBundled}
         error={error}
       />
       <Actions>

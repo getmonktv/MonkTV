@@ -47,7 +47,7 @@ controller's own open, with the account check: the provider may still count the 
 reopens only after a real offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the
 app is its only caller.
 
-- Xtream's `inUse()` runs inside `resolve`, after the close. With _Check the account first_ on (default) a full
+- Xtream's `inUse()` runs inside `resolve`, after the close. With _Full account warning_ on (default) a full
   account asks: Retry, Open anyway or Cancel.
 - A film sends only its first request to its URL; later ones (index, seeks, resume) go to where it redirected, because
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live

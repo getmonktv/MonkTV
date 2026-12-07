@@ -117,7 +117,7 @@ const saveHome = (patch: Partial<HomePrefs>): void => {
   settings.update({ home });
 };
 
-/** The Home category: what rows can do, "Add a row", then every row (one of the user's own says so); a row opens its
+/** The Home category: what rows can do, "Add row", then every row (one of the user's own says so); a row opens its
  *  sheet. */
 export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactElement {
   const u = useUi();
@@ -154,9 +154,6 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
   };
   return (
     <View testID="settings-home">
-      <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
-        {t.rowsNote}
-      </Text>
       <Line
         icon="plus"
         label={t.addRow}
