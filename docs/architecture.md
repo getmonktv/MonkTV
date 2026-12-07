@@ -109,13 +109,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   the sync stores a header built from the pages as they are written (`core/channels.ts`: category names, per category
   and adult flag the count, catch-up count, first position and common provider tag; runs of positions by category; runs
   of numbers; an index of ids, 12 bytes a channel, read when Favourites, Recent or a search need it and dropped after 3
-  min unused). `Source.channels` gives a `ChannelList`: the header in memory, the channels read a page at a time (8
-  pages kept). Live builds its rail, counts, hidden, locked and adult rules from the header, and a list of rows (`Rows`
+  min unused). `Source.channels` gives a `ChannelList`: the header in memory, the channels read a page at a time (2
+  pages of 1000 kept, and the last 256 channels read one by one, as ARVIO's 240 of a big list and 256 favourites:
+  Favourites and Recent stay readable without their pages). Live builds its rail, counts, hidden, locked and adult rules from the header, and a list of rows (`Rows`
   in `live/model.ts`: runs of positions, or the positions of Favourites and Recent found by id) reads the rows it shows;
   virtual lists get positions and each cell reads its row (blank until read). Number entry and CH± use the same runs.
   Channel search scans folded names kept until a minute after the last search. A list stored before headers gets one
-  built from its pages once. The guide is read the same way (`PagedGuide`: its channels' index in memory, 32 pages of
-  programmes kept, `Guide.load` reads a channel's page; `nowNext`/`window` answer undefined until then); its search
+  built from its pages once. The guide is read the same way (`PagedGuide`: its channels' index in memory, 2 pages of
+  programmes kept and the schedules of the last 128 channels read (twice the rows a list draws; ARVIO keeps 512
+  now-and-next entries), kept apart from their pages; `Guide.load` reads a channel's page; `nowNext`/`window` answer undefined until then); its search
   reads every page once and keeps the window's programmes with folded titles a minute after the last search.
   Descriptions are text pages apart (`guideText`, ~32k characters each, a text once per page), and `Guide.description`
   reads the one page a programme needs (4 kept), once the keys rest. A guide stored before them keeps its descriptions
@@ -123,8 +125,11 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Live lists** (`ui/RowList.tsx`, `ui/rowWindow.ts`): the guide grid, the phone list and the player's channel list
   are our own virtual list of rows of one height, not LegendList. Row i sits at i × height in a content as tall as
   every row; only the rows in view are drawn, with 2 rows of margin, by blocks of 8 (one render per block scrolled),
-  the focused row's neighbours, and up to a viewport more on the side a fling is heading (its speed × 150 ms). Nothing
-  is kept per row, so the list's memory is the same at row 0, after 20,000 rows or after a jump to 99,999, and a jump
+  the focused row's neighbours, and up to a viewport more on the side a fling is heading (its speed × 150 ms), drawn
+  in idle time: a scroll frame draws only rows in view not drawn yet. Cells are recycled, as ARVIO's LazyColumn (one
+  contentType) and RecyclerView: a fixed pool keyed by position % pool, so a scroll gives cells other positions instead
+  of mounting rows; a recycled cell's focus key follows its position (`useRowFocusable`: norigin's hook registers a
+  component once, under its first key). Nothing is kept per row, so the list's memory is the same at row 0, after 20,000 rows or after a jump to 99,999, and a jump
   is one scroll. A reveal glides 3 rows or fewer, else jumps. Trap: LegendList keeps a key, a position and sizes for
   every item it was ever given (300k channels held ~45 MB; ARVIO's growing prefix and a trimmed window still grow,
   since its size caches keep every key). The content is count × height tall (as LegendList's was): Chromium caps an

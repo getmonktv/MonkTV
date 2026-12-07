@@ -200,8 +200,11 @@ const toChannel = (r: Row, pos: number): Channel => {
   return c;
 };
 
-/** Pages of channels kept by a list. */
-const KEEP = 8;
+/** Pages of channels kept by a list (1000 each): the one in view and the one beside it. */
+const KEEP = 2;
+/** Channels read one by one that a list keeps beyond its pages (ARVIO keeps 240 of a big list and 256 favourites):
+ *  Favourites, Recent and results spread over many pages stay readable without their pages. */
+const KEEP_READ = 256;
 /** How long the ids index (read again from storage) and the folded names stay after their last use. */
 const IDS_IDLE = 3 * 60_000;
 const TEXT_IDLE = 60_000;
@@ -253,6 +256,7 @@ class PagedList implements ChannelList {
   private readonly starts: Int32Array;
   private readonly nums: Int32Array;
   private readonly pages = lru<number, Channel[]>(KEEP);
+  private readonly kept = lru<number, Channel>(KEEP_READ);
   private readonly reading = new Map<number, Promise<Channel[] | undefined>>();
 
   constructor(
@@ -307,7 +311,7 @@ class PagedList implements ChannelList {
 
   peek(pos: number): Channel | undefined {
     const page = this.pages.get(Math.floor(pos / PAGE));
-    return page ? page[pos % PAGE] : undefined;
+    return page ? page[pos % PAGE] : this.kept.get(pos);
   }
 
   /** Holds a page read elsewhere. */
@@ -342,7 +346,9 @@ class PagedList implements ChannelList {
 
   async read(pos: number): Promise<Channel | undefined> {
     if (pos < 0 || pos >= this.count) return undefined;
-    return (await this.page(Math.floor(pos / PAGE)))?.[pos % PAGE];
+    const c = (await this.page(Math.floor(pos / PAGE)))?.[pos % PAGE];
+    if (c) this.kept.set(pos, c);
+    return c;
   }
 
   async find(ids: readonly string[]): Promise<number[]> {

@@ -220,7 +220,7 @@ describe('paged guide', () => {
     return { pages, reads, read: async (i: number) => (reads.push(i), pages[i]) };
   };
 
-  it('reads only the pages of the channels asked for, and keeps 32', async () => {
+  it('reads only the pages of the channels asked for, and keeps 2 and the channels asked', async () => {
     const s = stored();
     expect(s.pages.length).toBeGreaterThan(33);
     const g = (await PagedGuide.open(s.read))!;
@@ -234,11 +234,12 @@ describe('paged guide', () => {
     expect(s.reads).toHaveLength(1);
     expect(g.nowNext('ch30', 90)![0]).toEqual({ start: 60, end: 120, title: 'K30 P1' });
     expect(g.window('ch30', 0, 120)!.map((p) => p.title)).toEqual(['K30 P0', 'K30 P1']);
-    // A page holds two channels: reading every page leaves the last 32 in memory.
+    // A page holds two channels: reading every page leaves the last 2 pages, and every channel asked.
     for (let k = 0; k < 100; k += 2) await g.load([`ch${k}`]);
     expect(g.nowNext('ch98', 90)).toBeDefined();
-    expect(g.nowNext('ch36', 90)).toBeDefined();
-    expect(g.nowNext('ch34', 90)).toBeUndefined();
+    expect(g.nowNext('ch99', 90)).toBeDefined();
+    expect(g.nowNext('ch34', 90)).toBeDefined();
+    expect(g.nowNext('ch35', 90)).toBeUndefined();
     expect((await g.search('k0 p1', 0, 1e9, 1, signal()))[0]?.programme.title).toBe('K0 P1');
   });
 

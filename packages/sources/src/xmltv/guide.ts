@@ -104,8 +104,11 @@ export function guideRows(data: GuideData): { rows: GuideRow[]; weight: (r: Guid
 
 /** Text pages kept by one guide. */
 const KEEP = 4;
-/** Pages of programmes kept by one guide (about 1000 programmes each): the rows on screen and those near. */
-const KEEP_PAGES = 32;
+/** Pages of programmes kept by one guide (about 1000 programmes each): the one just read and the one before. */
+const KEEP_PAGES = 2;
+/** Channels whose programmes a guide keeps once read, apart from their pages: twice the rows a list draws (ARVIO keeps
+ *  512 now-and-next entries; a block here is a channel's whole schedule, days of programmes). */
+const KEEP_CHANNELS = 128;
 /** How long a search keeps its programmes after the last one. */
 const SEARCH_IDLE = 60_000;
 /** What a search keeps beyond its window, so the next queries (later by the time typed) reuse it. */
@@ -148,7 +151,9 @@ export class PagedGuide implements Guide {
   private readonly s?: number;
   private readonly tp?: number[];
   private readonly loaded = lru<number, GuideRow[]>(KEEP_PAGES);
-  private readonly reading = new Map<number, Promise<void>>();
+  /** Channels' blocks by block index, kept apart from their pages. */
+  private readonly kept = lru<number, GuideRow>(KEEP_CHANNELS);
+  private readonly reading = new Map<number, Promise<GuideRow[] | undefined>>();
   private readonly texts = new Map<number, Promise<TextPage | undefined>>();
   private found?: Promise<Found>;
   private idle?: ReturnType<typeof setTimeout>;
@@ -235,15 +240,20 @@ export class PagedGuide implements Guide {
     const i = this.ix.get(channelId);
     if (i < 0) return null;
     const k = this.blocks[i]!;
-    const p = this.pageOf(k + 1);
-    const rows = this.loaded.get(p);
-    if (!rows) return undefined;
-    const b = rows[k + 1 - this.pr[p]!];
+    let b = this.kept.get(k);
+    if (!b) {
+      const p = this.pageOf(k + 1);
+      const rows = this.loaded.get(p);
+      if (!rows) return undefined;
+      b = rows[k + 1 - this.pr[p]!]!;
+      this.kept.set(k, b);
+    }
     return Array.isArray(b) ? { b, k, shift: (this.shifts[i] || 0) + this.extra } : null;
   }
 
-  private page(p: number): Promise<void> {
-    if (this.loaded.get(p)) return Promise.resolve();
+  private page(p: number): Promise<GuideRow[] | undefined> {
+    const got = this.loaded.get(p);
+    if (got) return Promise.resolve(got);
     let r = this.reading.get(p);
     if (!r) {
       r = this.read(p).then(
@@ -251,9 +261,11 @@ export class PagedGuide implements Guide {
           this.reading.delete(p);
           // A page gone (a sync replaced the guide) stays unread: its programmes show as loading until the new guide.
           if (rows) this.loaded.set(p, rows);
+          return rows;
         },
         () => {
           this.reading.delete(p);
+          return undefined;
         },
       );
       this.reading.set(p, r);
@@ -262,12 +274,23 @@ export class PagedGuide implements Guide {
   }
 
   async load(channelIds: readonly string[]): Promise<void> {
-    const want = new Set<number>();
+    // Per page, the blocks asked: kept as their page arrives (the page itself may leave before the others come).
+    const want = new Map<number, number[]>();
     for (const id of channelIds) {
       const i = this.ix.get(id);
-      if (i >= 0) want.add(this.pageOf(this.blocks[i]! + 1));
+      if (i < 0) continue;
+      const k = this.blocks[i]!;
+      const p = this.pageOf(k + 1);
+      const l = want.get(p);
+      if (l) l.push(k);
+      else want.set(p, [k]);
     }
-    await Promise.all(Array.from(want, (p) => this.page(p)));
+    await Promise.all(
+      Array.from(want, async ([p, ks]) => {
+        const rows = await this.page(p);
+        if (rows) for (const k of ks) this.kept.set(k, rows[k + 1 - this.pr[p]!]!);
+      }),
+    );
   }
 
   private programme(b: GuideBlock, i: number, shift: number): Programme {

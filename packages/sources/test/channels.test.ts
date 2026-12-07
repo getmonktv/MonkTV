@@ -42,7 +42,7 @@ async function synced(id: string, live: LiveRow[]): Promise<ChannelList> {
 }
 
 describe('channel list', () => {
-  it('keeps counts, runs and numbers in memory and reads channels a page at a time, 8 pages kept', async () => {
+  it('keeps counts, runs and numbers in memory and reads channels a page at a time, 2 pages and 256 channels read kept', async () => {
     const id = 'src_ch_head';
     try {
       const l = await synced(id, rows());
@@ -69,7 +69,7 @@ describe('channel list', () => {
       expect(l.peek(1999)?.id).toBe('c1999');
       expect(await l.read(2500)).toBeUndefined();
 
-      // A longer list: the first page leaves once 8 others were read. Its sync says when it is stored.
+      // A longer list: two pages stay, and the channels read one by one. Its sync says when it is stored.
       const told: string[] = [];
       const off = onChannelsChanged((sid) => told.push(sid));
       const big = await synced(
@@ -79,15 +79,17 @@ describe('channel list', () => {
       off();
       expect(told).toEqual([id]);
       await big.read(0);
-      for (let p = 1; p <= 7; p++) await big.read(p * 1000);
+      await big.read(1000);
       expect(big.peek(5)?.id).toBe('b5');
-      await big.read(8000);
-      // Page 0 was the most recent use (the peek): page 1 leaves.
+      await big.read(2000);
+      // Page 0 was the most recent use (the peek): page 1 leaves, but the channel read stays.
       expect(big.peek(1005)).toBeUndefined();
+      expect(big.peek(1000)?.id).toBe('b1000');
       await big.read(9000);
-      expect(big.peek(5)?.id).toBe('b5');
-      expect(big.peek(2005)).toBeUndefined();
-      expect(big.peek(8001)?.id).toBe('b8001');
+      expect(big.peek(5)).toBeUndefined();
+      expect(big.peek(0)?.id).toBe('b0');
+      expect(big.peek(2001)?.id).toBe('b2001');
+      expect(big.peek(9001)?.id).toBe('b9001');
       // The old list's object finds no page of the new one.
       expect(await l.read(0)).toBeUndefined();
     } finally {
