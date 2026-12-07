@@ -1,6 +1,6 @@
 // Cinemeta: Stremio's public catalog. No key, English only. Titles keep their IMDb id; moviedb_id fills `tmdb`.
 import { platform } from '@monktv/platform';
-import { createGet, fail, interleave, notKept, type Provider } from './http';
+import { createGet, fail, interleave, isTitle, rowOf, top10, trailerIds, type Provider } from './http';
 import type { Episode, MediaType, Person, Row, Season, Title, TitleDetail } from './types';
 
 /** The credit for Stremio's service: in Italian for Italian, else in English. */
@@ -49,9 +49,6 @@ interface Manifest {
   catalogs?: { type?: string; id?: string; genres?: string[]; extra?: { name?: string; options?: string[] }[] }[];
 }
 
-const isTitle = (t: Title | undefined): t is Title => !!t;
-const YT_ID = /^[A-Za-z0-9_-]{11}$/;
-const TRAILERS_MAX = 3;
 const imdbOf = (id: string): string | undefined => (/^imdb:(tt\d+)$/.exec(id) || [])[1];
 const episodeOf = (v: Video): number | undefined => (typeof v.episode === 'number' ? v.episode : v.number);
 
@@ -100,24 +97,13 @@ export function createCinemeta(language: string): Provider {
     const parts = page > 1 ? extra.concat(`skip=${(page - 1) * PAGE}`) : extra;
     return `catalog/${type}/${id}${parts.length ? `/${parts.join('&')}` : ''}.json`;
   };
-  const row = (id: string, title: string, type: MediaType, cat: string, extra: string[] = []): Row => ({
-    id,
-    title,
-    load: (p, s) => list(catalog(type, cat, extra, p), type, s),
-    cached: notKept,
-  });
-  const top10 = (id: string, title: string, type: MediaType): Row => ({
-    id,
-    title,
-    style: 'top10',
-    load: async (p, s) => (p > 1 ? [] : (await list(catalog(type, 'top', [], 1), type, s)).slice(0, 10)),
-    cached: notKept,
-  });
+  const row = (id: string, title: string, type: MediaType, cat: string, extra: string[] = []): Row =>
+    rowOf(id, title, (p, s) => list(catalog(type, cat, extra, p), type, s));
   const screen = (type: MediaType, name: string): Row[] => {
     const year = [`genre=${new Date().getFullYear()}`];
     return [
       row(`popular-${type}`, `Popular ${name}`, type, 'top'),
-      top10(`top10-${type}`, `Top 10 ${name}`, type),
+      top10(`top10-${type}`, `Top 10 ${name}`, (s) => list(catalog(type, 'top', [], 1), type, s)),
       row(`featured-${type}`, `Featured ${name}`, type, 'imdbRating'),
       row(`new-${type}`, `New ${name}`, type, 'year', year),
     ];
@@ -149,10 +135,7 @@ export function createCinemeta(language: string): Provider {
         .sort((a, b) => a - b);
       const numbered = all.filter((n) => n > 0);
       // English YouTube trailers, as Cinemeta lists them.
-      const trailers = (m.trailerStreams || [])
-        .map((x) => x.ytId || '')
-        .filter((k, i, a) => YT_ID.test(k) && a.indexOf(k) === i)
-        .slice(0, TRAILERS_MAX);
+      const trailers = trailerIds((m.trailerStreams || []).map((x) => x.ytId || ''));
       const seasons = (numbered.length ? numbered : all).map((n): Season => ({
         number: n,
         name: '',

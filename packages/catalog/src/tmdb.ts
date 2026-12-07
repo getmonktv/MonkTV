@@ -1,7 +1,7 @@
 // TMDB v3. The key travels as the api_key query parameter, never a header, so web and TV requests stay simple
 // (no CORS preflight).
 import { platform } from '@monktv/platform';
-import { createGet, fail, interleave, notKept, type Provider } from './http';
+import { createGet, fail, interleave, isTitle, rowOf, top10, trailerIds, type Provider } from './http';
 import type {
   Credit,
   Episode,
@@ -28,7 +28,6 @@ const MDBLIST = 'https://mdblist.com/';
 const IMG = 'https://image.tmdb.org/t/p/';
 const MDB_PAGE = 20; // refs per MDBList page (its undocumented limit/offset)
 const PROVIDERS_MAX = 30;
-const TRAILERS_MAX = 3;
 const MAX_PAGE = 500; // TMDB answers 400 above it
 const CAST_MAX = 20;
 const SLICE = 20; // titles per page of a TMDB page that comes in one answer (a collection, a person)
@@ -198,7 +197,6 @@ interface MdbRef {
   mediatype?: string;
 }
 
-const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const cmp = (a: number[], b: number[]): number => {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return (a[i] as number) - (b[i] as number);
   return 0;
@@ -210,14 +208,12 @@ export function pickTrailers(videos: readonly Video[], lang: string): string[] {
     v.type === 'Trailer' ? 0 : 1,
     v.official ? 0 : 1,
   ];
-  return videos
-    .filter(
-      (v) => v.site === 'YouTube' && !!v.key && YT_ID.test(v.key) && (v.type === 'Trailer' || v.type === 'Teaser'),
-    )
-    .sort((a, b) => cmp(rank(a), rank(b)) || (b.published_at || '').localeCompare(a.published_at || ''))
-    .map((v) => v.key as string)
-    .filter((k, i, a) => a.indexOf(k) === i)
-    .slice(0, TRAILERS_MAX);
+  return trailerIds(
+    videos
+      .filter((v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'))
+      .sort((a, b) => cmp(rank(a), rank(b)) || (b.published_at || '').localeCompare(a.published_at || ''))
+      .map((v) => v.key || ''),
+  );
 }
 
 /** TMDB's animation genre and its "anime" keyword: what tells anime from western animation (as ARVIO). */
@@ -269,7 +265,6 @@ const placeholder = (name: string, n: number): boolean => !name || new RegExp(`^
 
 const typeOf = (k: Kind): MediaType => (k === 'movie' ? 'movie' : 'series');
 const kindOf = (t: MediaType): Kind => (t === 'movie' ? 'movie' : 'tv');
-const isTitle = (t: Title | undefined): t is Title => !!t;
 
 export function createTmdb(key: string, language: string): Provider {
   const get = createGet('TMDB', API, `api_key=${encodeURIComponent(key)}`);
@@ -277,10 +272,8 @@ export function createTmdb(key: string, language: string): Provider {
   // IMDb scores, as ARVIO: Cinemeta's meta by IMDb id (no key).
   const cine = createGet('Cinemeta', 'https://v3-cinemeta.strem.io/');
   // BCP 47 may carry a script or a numeric region ('zh-Hant-TW', 'es-419'); TMDB takes only ISO 639-1 + ISO 3166-1.
-  const parts = language.split(/[-_]/);
-  const lang = (parts[0] || 'en').toLowerCase();
-  const cc = parts.slice(1).filter((x) => /^[A-Za-z]{2}$/.test(x))[0];
-  const country = cc ? cc.toUpperCase() : lang === 'zh' && /-hant/i.test(language) ? 'TW' : '';
+  const lang = (language.split(/[-_]/)[0] || 'en').toLowerCase();
+  const country = regionOf(language) || (lang === 'zh' && /-hant/i.test(language) ? 'TW' : '');
   const lp = `language=${country ? `${lang}-${country}` : lang}`;
   const region = country ? `&region=${country}` : '';
   // Where streaming services are looked up: the language's country, else the device's, else the US (TMDB needs one).
@@ -329,6 +322,10 @@ export function createTmdb(key: string, language: string): Provider {
     };
   }
 
+  /** The titles among `items` (people and adult titles left out), mapped with the genre names known so far. */
+  const titlesOf = (items: Item[] | undefined, type?: MediaType, names = genres || {}): Title[] =>
+    (items || []).map((x) => toTitle(x, type, names)).filter(isTitle);
+
   /** Movie and TV genre names by id (TMDB shares the ids), once known. A page asks for both lists beside its own
    *  request, once, in the background: a page never waits for them, and titles mapped before they arrive have no genre
    *  names (the title page's detail has its own). A failed list is asked again by the next page. */
@@ -365,23 +362,13 @@ export function createTmdb(key: string, language: string): Provider {
     askGenres();
     const r = await get<Page>(`${path}?${lp}&page=${p}${params}`, signal);
     if (r.total_pages !== undefined && p > r.total_pages) return [];
-    return (r.results || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
+    return titlesOf(r.results, type);
   }
 
-  const row = (id: string, title: string, path: string, type?: MediaType, params = '', style?: Row['style']): Row => ({
-    id,
-    title,
-    ...(style ? { style } : {}),
-    load: (p, s) => page(path, params, p, s, type),
-    cached: notKept,
-  });
-  const top10 = (id: string, title: string, type: MediaType): Row => ({
-    id,
-    title,
-    style: 'top10',
-    load: async (p, s) => (p > 1 ? [] : (await page(`trending/${kindOf(type)}/day`, '', 1, s, type)).slice(0, 10)),
-    cached: notKept,
-  });
+  const row = (id: string, title: string, path: string, type?: MediaType, params = '', style?: Row['style']): Row =>
+    rowOf(id, title, (p, s) => page(path, params, p, s, type), style);
+  const top = (id: string, title: string, type: MediaType): Row =>
+    top10(id, title, (s) => page(`trending/${kindOf(type)}/day`, '', 1, s, type));
 
   async function resolve(id: string, signal: AbortSignal): Promise<[Kind, number]> {
     const t = /^tmdb:(movie|tv):(\d+)$/.exec(id);
@@ -464,9 +451,7 @@ export function createTmdb(key: string, language: string): Provider {
         : {}),
       cast: castOf(d),
       ...streamsOf(d),
-      similar: (recommended.length ? recommended : (d.similar && d.similar.results) || [])
-        .map((x) => toTitle(x, type, {}))
-        .filter(isTitle),
+      similar: titlesOf(recommended.length ? recommended : d.similar && d.similar.results, type, {}),
       ...(trailers.length ? { trailers } : {}),
     };
   }
@@ -588,18 +573,16 @@ export function createTmdb(key: string, language: string): Provider {
    *  collection, a person). */
   async function tmdbPage(def: TmdbDef, p: number, signal: AbortSignal): Promise<{ name?: string; titles: Title[] }> {
     askGenres();
-    const map = (items: Item[] | undefined, type?: MediaType): Title[] =>
-      (items || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
     const slice = (all: Title[]): Title[] => all.slice((p - 1) * SLICE, p * SLICE);
     if (def.of === 'list') {
       const r = await get<List>(`list/${def.id}?${lp}&page=${p}`, signal);
-      return { name: r.name, titles: r.total_pages !== undefined && p > r.total_pages ? [] : map(r.items) };
+      return { name: r.name, titles: r.total_pages !== undefined && p > r.total_pages ? [] : titlesOf(r.items) };
     }
     if (def.of === 'collection') {
       const r = await get<Collection>(`collection/${def.id}?${lp}`, signal);
       const date = (x: Item): string => x.release_date || '9999';
       const parts = (r.parts || []).slice().sort((a, b) => date(a).localeCompare(date(b)));
-      return { name: r.name, titles: slice(map(parts, 'movie')) };
+      return { name: r.name, titles: slice(titlesOf(parts, 'movie')) };
     }
     if (def.of === 'person') {
       const r = await get<TmdbPerson>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal);
@@ -607,7 +590,7 @@ export function createTmdb(key: string, language: string): Provider {
       const works = c.cast.concat(c.crew).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
       // Someone who wrote and directed a film is credited twice.
       const seen = new Set<string>();
-      const titles = map(works).filter(
+      const titles = titlesOf(works).filter(
         (t) => (!def.type || t.type === def.type) && !seen.has(t.id) && !!seen.add(t.id),
       );
       return { name: r.name, titles: slice(titles) };
@@ -657,22 +640,16 @@ export function createTmdb(key: string, language: string): Provider {
         def.type,
         `&include_adult=false&${discoverQuery(def, today())}`,
       );
-    if (def.kind === 'tmdb')
-      return { id, title: '', load: async (p, s) => (await tmdbPage(def, p, s)).titles, cached: notKept };
+    if (def.kind === 'tmdb') return rowOf(id, '', async (p, s) => (await tmdbPage(def, p, s)).titles);
     if (!supports('mdblist')) return undefined;
     // A short page is the last: the pages after it are empty without a request.
     let last = Infinity;
-    return {
-      id,
-      title: '',
-      async load(p, s) {
-        if (p > last) return [];
-        const r = await mdbPage(def.path, p, s);
-        if (!r.full) last = Math.min(last, p);
-        return r.titles;
-      },
-      cached: notKept,
-    };
+    return rowOf(id, '', async (p, s) => {
+      if (p > last) return [];
+      const r = await mdbPage(def.path, p, s);
+      if (!r.full) last = Math.min(last, p);
+      return r.titles;
+    });
   }
 
   function supports(kind: RowDef['kind']): boolean {
@@ -686,7 +663,7 @@ export function createTmdb(key: string, language: string): Provider {
       if (type === 'movie')
         return [
           row('trending-movie', 'Trending movies', 'trending/movie/week', 'movie'),
-          top10('top10-movie', 'Top 10 movies today', 'movie'),
+          top('top10-movie', 'Top 10 movies today', 'movie'),
           row('popular-movie', 'Popular movies', 'movie/popular', 'movie', region),
           row('top-rated-movie', 'Top rated movies', 'movie/top_rated', 'movie', region),
           row('now-playing', 'Now playing', 'movie/now_playing', 'movie', region),
@@ -695,7 +672,7 @@ export function createTmdb(key: string, language: string): Provider {
       if (type === 'series')
         return [
           row('trending-series', 'Trending series', 'trending/tv/week', 'series'),
-          top10('top10-series', 'Top 10 series today', 'series'),
+          top('top10-series', 'Top 10 series today', 'series'),
           row('popular-series', 'Popular series', 'tv/popular', 'series'),
           row('top-rated-series', 'Top rated series', 'tv/top_rated', 'series'),
           row('on-the-air', 'On the air', 'tv/on_the_air', 'series'),
@@ -703,22 +680,17 @@ export function createTmdb(key: string, language: string): Provider {
         ];
       return [
         row('trending', 'Trending today', 'trending/all/day'),
-        top10('top10-movie', 'Top 10 movies today', 'movie'),
-        top10('top10-series', 'Top 10 series today', 'series'),
+        top('top10-movie', 'Top 10 movies today', 'movie'),
+        top('top10-series', 'Top 10 series today', 'series'),
         row('popular-movie', 'Popular movies', 'movie/popular', 'movie', region),
         row('popular-series', 'Popular series', 'tv/popular', 'series'),
-        {
-          id: 'top-rated',
-          title: 'Top rated',
-          load: async (p, s) => {
-            const [m, tv] = await Promise.all([
-              page('movie/top_rated', region, p, s, 'movie'),
-              page('tv/top_rated', '', p, s, 'series'),
-            ]);
-            return interleave(m, tv);
-          },
-          cached: notKept,
-        },
+        rowOf('top-rated', 'Top rated', async (p, s) => {
+          const [m, tv] = await Promise.all([
+            page('movie/top_rated', region, p, s, 'movie'),
+            page('tv/top_rated', '', p, s, 'series'),
+          ]);
+          return interleave(m, tv);
+        }),
         row('now-playing', 'Now playing', 'movie/now_playing', 'movie', region),
         row('on-the-air', 'On the air', 'tv/on_the_air', 'series'),
         row('upcoming', 'Upcoming', 'movie/upcoming', 'movie', region, 'wide'),
@@ -789,7 +761,7 @@ export function createTmdb(key: string, language: string): Provider {
       const q = query.trim();
       if (!q) return [];
       const r = await searchPage(q, signal, type);
-      return (r.results || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
+      return titlesOf(r.results, type);
     },
     async searchPeople(query, signal) {
       const q = query.trim();
@@ -803,11 +775,11 @@ export function createTmdb(key: string, language: string): Provider {
         .map((x) => ({
           id: x.id,
           name: x.name as string,
-          knownFor: (x.known_for || [])
-            .filter((k) => k.poster_path)
-            .sort((a, b) => score(b) - score(a) || (b.popularity || 0) - (a.popularity || 0))
-            .map((k) => toTitle(k, undefined, genres || {}))
-            .filter(isTitle),
+          knownFor: titlesOf(
+            (x.known_for || [])
+              .filter((k) => k.poster_path)
+              .sort((a, b) => score(b) - score(a) || (b.popularity || 0) - (a.popularity || 0)),
+          ),
         }));
     },
     customRow,
@@ -867,9 +839,9 @@ export function createTmdb(key: string, language: string): Provider {
 /** The rating for the UI country, else the US one. */
 function certification(d: Detail, country: string): string | undefined {
   for (const c of country && country !== 'US' ? [country, 'US'] : ['US']) {
-    const rd = ((d.release_dates && d.release_dates.results) || []).filter((x) => x.iso_3166_1 === c)[0];
-    const fromMovie = rd && (rd.release_dates || []).map((x) => x.certification).filter((x) => !!x)[0];
-    const cr = ((d.content_ratings && d.content_ratings.results) || []).filter((x) => x.iso_3166_1 === c)[0];
+    const rd = ((d.release_dates && d.release_dates.results) || []).find((x) => x.iso_3166_1 === c);
+    const fromMovie = rd && (rd.release_dates || []).map((x) => x.certification).find((x) => !!x);
+    const cr = ((d.content_ratings && d.content_ratings.results) || []).find((x) => x.iso_3166_1 === c);
     const found = fromMovie || (cr && cr.rating);
     if (found) return found;
   }

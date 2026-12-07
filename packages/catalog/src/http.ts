@@ -1,7 +1,8 @@
-// Every catalog request: a GET through platform.fetch, cached in memory, shared while in flight, a few at a time.
+// Every catalog request: a GET through platform.fetch, cached in memory, shared while in flight, a few at a time. Also
+// what both providers build their answers with.
 import { lru, platform } from '@monktv/platform';
 import { CatalogError } from './types';
-import type { Catalog } from './types';
+import type { Catalog, Row, Title } from './types';
 
 /** `keep` false: the answer is not cached raw (a big one whose mapped value the catalog keeps instead). */
 export type Get = <T>(path: string, signal: AbortSignal, keep?: boolean) => Promise<T>;
@@ -23,8 +24,24 @@ function abortError(): Error {
   return e;
 }
 
-/** `Row.cached` of a provider's row: only the store wrapper (index.ts) keeps pages. */
-export const notKept = (): undefined => undefined;
+/** A provider's row. It keeps no page (`cached`): only the store wrapper (index.ts) does. */
+export const rowOf = (id: string, title: string, load: Row['load'], style?: Row['style']): Row => ({
+  id,
+  title,
+  ...(style ? { style } : {}),
+  load,
+  cached: () => undefined,
+});
+
+/** The first 10 titles of a list, with rank numbers. */
+export const top10 = (id: string, title: string, first: (signal: AbortSignal) => Promise<Title[]>): Row =>
+  rowOf(id, title, async (p, s) => (p > 1 ? [] : (await first(s)).slice(0, 10)), 'top10');
+
+export const isTitle = (t: Title | undefined): t is Title => !!t;
+
+/** YouTube video ids, each once, at most 3 (the trailers a title shows). */
+export const trailerIds = (keys: string[]): string[] =>
+  keys.filter((k, i, a) => /^[A-Za-z0-9_-]{11}$/.test(k) && a.indexOf(k) === i).slice(0, 3);
 
 /** [a1, b1, a2, b2, …] */
 export function interleave<T>(a: T[], b: T[]): T[] {
