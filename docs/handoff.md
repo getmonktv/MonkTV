@@ -71,7 +71,10 @@ after it was deleted and this one installed (no record names them, so the start-
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.
 - **Google TV Watch Next** shows an app's programs only once Google certifies it.
 - **VIDAA install**: its store takes only partners' hosted HTTPS apps. Without Hisense: serve `dist/vidaa` over http://
-  on the home network and open it in the TV's browser or with a community installer. Needs a VIDAA TV to test.
+  on the home network and open it in the TV's browser or with a community installer. Tried on a U06.12 TV (Dec 2026):
+  the VIDAA DevKit (store search 27753790) installs but needs a `securecode.key` from Hisense (partners only); Sidee
+  (the TV's MQTT control channel) pairs, but the TV ignores its app install, lists apps by placeholder (`url65`) and
+  its launch opens Vewd's about page, not the URL. Left: the DNS installer of stremio-vidaa-tv (tested on U06.29).
 
 ## Traps
 

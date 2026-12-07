@@ -352,7 +352,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 No official documentation could be read; the store takes only partners' hosted HTTPS apps. The notes below come from community ports and are unverified ([stremio-vidaa-tv](https://github.com/NoobyGains/stremio-vidaa-tv), [vidaa-edge](https://github.com/weinzii/vidaa-edge)).
 
 - **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
-- **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96.
+- **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96. Seen on a 55A56FEVS (U06.12, `V0000.06.12K.N1213`, Dec 2026): Vewd Core 4.21, `Chrome/84.0.4147.140 … OPR/46 OMI/4.21.2.50 … VIDAA/6.0(Hisense;SmartTV;55A56FEVS;…)`, Devtools disabled.
 - **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
 - **Input modes.** The built-in browser shows a mouse cursor; a home-screen tile gets D-pad focus. Support both.
 - **On-screen keyboard.** It drops input on some firmware: search after a pause or on OK. Long links go through "Type on your phone" (the computer serving the app relays the page).
