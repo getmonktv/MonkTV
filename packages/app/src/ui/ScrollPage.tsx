@@ -129,15 +129,12 @@ export function ScrollPage({
       ref={scroll}
       style={[fit ? { flexGrow: 0, flexShrink: 1, margin: -pad } : { flex: 1 }, style]}
       testID={testID}
-      {...(note
-        ? {
-            onScroll: note,
-            onScrollEndDrag: note,
-            onMomentumScrollEnd: note,
-            scrollEventThrottle: 100,
-            ...(start ? { contentOffset: { x: 0, y: start } } : {}),
-          }
-        : {})}
+      onScroll={note}
+      onScrollEndDrag={note}
+      onMomentumScrollEnd={note}
+      scrollEventThrottle={note ? 100 : undefined}
+      // Only a kept page starts below its top.
+      contentOffset={start ? { x: 0, y: start } : undefined}
       // A tap on a button while the keyboard is open presses it, instead of only closing the keyboard.
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={(_w, h) => {
