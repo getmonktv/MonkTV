@@ -56,10 +56,18 @@ export interface ContinueEntry extends UserEntry {
   upNext?: true;
 }
 
+/** What an entry is about: the title (the series for an episode), the episode or the channel. */
+export interface About {
+  title?: Title;
+  season?: number;
+  episode?: number;
+  channel?: ChannelSnap;
+}
+
 export interface AccountChange {
   key: string;
   patch: { watched?: boolean; position?: number; duration?: number; fav?: boolean; next?: NextRef };
-  about: { title?: Title; season?: number; episode?: number };
+  about: About;
   at?: number;
 }
 
@@ -126,19 +134,10 @@ export interface UserStore extends StoreApi<UserState> {
   get(key: string): UserEntry | undefined;
   /** Where to start: seconds, or undefined from the start. */
   resumeAt(key: string): number | undefined;
-  setProgress(
-    key: string,
-    position: number,
-    duration: number,
-    about: { title?: Title; season?: number; episode?: number },
-  ): void;
-  setWatched(key: string, watched: boolean, about?: { title?: Title; season?: number; episode?: number }): void;
-  toggleFavourite(key: string, about: { title?: Title; channel?: ChannelSnap }): boolean;
-  setLastUsed(
-    key: string,
-    last: LastUsed,
-    about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
-  ): void;
+  setProgress(key: string, position: number, duration: number, about: About): void;
+  setWatched(key: string, watched: boolean, about?: About): void;
+  toggleFavourite(key: string, about: About): boolean;
+  setLastUsed(key: string, last: LastUsed, about?: About): void;
   /** A watched episode's next one (`UserEntry.next`). Its time does not change; the title comes back on Continue
    *  watching if the user took it off. Nothing when the episode is no longer watched. */
   setNext(key: string, next: NextRef): void;
@@ -207,11 +206,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     for (const k of drop) delete out[k];
     return out;
   };
-  const change = (
-    key: string,
-    f: (e: UserEntry) => UserEntry | undefined,
-    about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
-  ): void => {
+  const change = (key: string, f: (e: UserEntry) => UserEntry | undefined, about?: About): void => {
     const entries = store.getState().entries;
     const base: UserEntry = entries[key] ? { ...entries[key]!, at: Date.now() } : { key, at: Date.now() };
     if (about?.title) base.title = snap(about.title);
@@ -241,6 +236,14 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     later();
   };
 
+  const favouriteChannels = (): UserEntry[] => {
+    const entries = store.getState().entries;
+    return Object.keys(entries)
+      .map((k) => entries[k]!)
+      .filter((e) => e.fav && e.channel)
+      .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
+  };
+
   /** Each open's number: a read that a later open overtook is dropped. */
   let gen = 0;
   /** The open in progress. */
@@ -256,7 +259,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
 
   return Object.assign(store, {
     load: () => read(gen),
-    open(key: string): Promise<void> {
+    open(key) {
       if (key === KEY && (opening || store.getState().loaded)) return opening ?? Promise.resolve();
       // The pending write goes to the profile it belongs to (write reads the key and the entries at once). While that
       // profile was still being read its data is not in the store: writing would replace it, so the change is dropped.
@@ -283,19 +286,14 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       opening = run;
       return run;
     },
-    get: (key: string) => store.getState().entries[key],
-    resumeAt(key: string) {
+    get: (key) => store.getState().entries[key],
+    resumeAt(key) {
       const e = store.getState().entries[key];
       if (!e || e.watched || !e.position || e.position < MIN_RESUME_S) return undefined;
       if (e.duration && e.position / e.duration >= DONE) return undefined;
       return e.position;
     },
-    setProgress(
-      key: string,
-      position: number,
-      duration: number,
-      about: { title?: Title; season?: number; episode?: number },
-    ) {
+    setProgress(key, position, duration, about) {
       change(
         key,
         (e) => {
@@ -308,7 +306,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         about,
       );
     },
-    setWatched(key: string, watched: boolean, about?: { title?: Title; season?: number; episode?: number }) {
+    setWatched(key, watched, about) {
       change(
         key,
         (e) => {
@@ -320,19 +318,15 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         about,
       );
     },
-    toggleFavourite(key: string, about: { title?: Title; channel?: ChannelSnap }) {
+    toggleFavourite(key, about) {
       const on = !store.getState().entries[key]?.fav;
       change(key, (e) => ({ ...e, fav: on, favAt: on ? Date.now() : undefined }) as UserEntry, about);
       return on;
     },
-    setLastUsed(
-      key: string,
-      last: LastUsed,
-      about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
-    ) {
+    setLastUsed(key, last, about) {
       change(key, (e) => ({ ...e, last }), about);
     },
-    setNext(key: string, next: NextRef) {
+    setNext(key, next) {
       const entries = store.getState().entries;
       const e = entries[key];
       if (!e || !e.watched) return;
@@ -395,20 +389,12 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       };
       return out.sort((x, y) => at(y) - at(x)).slice(0, limit);
     },
-    dismiss(titleId: string) {
+    dismiss(titleId) {
       eachOf(titleId, (e) => ((!e.position && !e.next) || e.dismissed ? undefined : { ...e, dismissed: true }));
     },
-    favouriteChannels() {
-      const entries = store.getState().entries;
-      return Object.keys(entries)
-        .map((k) => entries[k]!)
-        .filter((e) => e.fav && e.channel)
-        .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
-    },
-    moveFavouriteChannel(key: string, to: 'top' | 1 | -1) {
-      const favs = Object.values(store.getState().entries)
-        .filter((e) => e.fav && e.channel)
-        .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
+    favouriteChannels,
+    moveFavouriteChannel(key, to) {
+      const favs = favouriteChannels();
       const i = favs.findIndex((e) => e.key === key);
       if (i < 0) return;
       const j = to === 'top' ? 0 : Math.max(0, Math.min(favs.length - 1, i + to));
@@ -430,13 +416,13 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         .filter((e) => e.fav && e.title && !e.channel)
         .sort((a, b) => (b.favAt ?? b.at) - (a.favAt ?? a.at));
     },
-    refreshTitle(t: Title) {
+    refreshTitle(t) {
       eachOf(t.id, (e) => {
         const title = refreshed(e.title!, t);
         return title && { ...e, title };
       });
     },
-    mergeAll(changes: AccountChange[]) {
+    mergeAll(changes) {
       if (!changes.length) return;
       const entries = { ...store.getState().entries };
       for (const { key, patch, about, at } of changes) {
@@ -466,5 +452,5 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       later();
     },
     flush: write,
-  });
+  } satisfies Omit<UserStore, keyof StoreApi<UserState>>);
 }
