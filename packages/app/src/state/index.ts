@@ -34,10 +34,9 @@ export {
   getAccounts,
   setPlaying,
 } from './app';
-export { scrobbler, type Account, type Accounts, type AccountsState, type Login, type TrackerId } from './accounts';
+export { scrobbler, type Account, type Accounts, type TrackerId } from './accounts';
 export type { DeviceCode } from './trackers';
 export {
-  DEFAULT_SETTINGS,
   MAX_CUSTOM,
   groupHidden,
   groupShut,
@@ -49,29 +48,12 @@ export {
   type OpenGroups,
   type Settings,
 } from './settings';
-export {
-  channelKey,
-  minutesLeft,
-  titleKey,
-  type ChannelSnap,
-  type ContinueEntry,
-  type LastUsed,
-  type NextRef,
-  type UserEntry,
-} from './user';
-export { FAVOURITES, MAX_NAME, WATCHLIST, type ListInfo } from './lists';
+export { channelKey, minutesLeft, titleKey, type ContinueEntry, type LastUsed, type UserEntry } from './user';
+export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { playable } from './sources';
 export { lookupHas } from './available';
-export type { Entry as SourceItem, SourcesState } from './sources';
-export {
-  AVATAR_COLORS,
-  MAX_PROFILES,
-  isDraft,
-  photoKey,
-  recentKey,
-  type Profile,
-  type ProfilesState,
-} from './profiles';
+export type { Entry as SourceItem } from './sources';
+export { AVATAR_COLORS, MAX_PROFILES, isDraft, photoKey, recentKey, type Profile } from './profiles';
 
 export function useSettings<T>(selector: (s: Settings) => T): T {
   return useStore(settings, selector);

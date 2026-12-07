@@ -12,14 +12,14 @@ export const FAVOURITES = 'favourites';
 /** A list's name, at most. */
 export const MAX_NAME = 40;
 
-export interface ListItem {
+interface ListItem {
   title: Title;
   /** When it was added, epoch ms. */
   at: number;
 }
 
 /** Favourites and the user's lists (the Watchlist lives in the user data). Favourites has no name of its own. */
-export interface StoredList {
+interface StoredList {
   id: string;
   name: string;
   items: readonly ListItem[];

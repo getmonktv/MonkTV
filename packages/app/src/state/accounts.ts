@@ -52,7 +52,7 @@ export interface AccountsState {
 }
 
 /** What a playback says to the accounts. */
-export interface Watching {
+interface Watching {
   title: Title;
   season?: number;
   episode?: number;
@@ -78,7 +78,7 @@ export interface Accounts extends StoreApi<AccountsState> {
   scrobble(action: ScrobbleAction, w: Watching, progress: number): void;
 }
 
-export interface AccountsDeps {
+interface AccountsDeps {
   trackers: Tracker[];
   kv: Kv;
   secrets: SecretStore;

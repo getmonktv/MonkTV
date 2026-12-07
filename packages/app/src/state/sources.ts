@@ -11,7 +11,7 @@ import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
 import type { Added, Offers, Source, SourceEntry, SourceErrorReason, SourceInput, SyncProgress } from '@monktv/sources';
 
-export interface SourcesApi {
+interface SourcesApi {
   addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
   removeSource(id: string): Promise<void>;
   openSource(entry: SourceEntry): Promise<Source>;
@@ -90,7 +90,7 @@ const RETRY_MS = 3600 * 1000;
 /** After start, the automatic sync of a source that has synced before waits this long (ARVIO: 6 min). */
 const STARTUP_MS = 6 * 60 * 1000;
 
-export interface SyncEnv {
+interface SyncEnv {
   playback: Pick<Playback, 'state' | 'subscribe'>;
   visible(): boolean;
   onVisibility(h: (v: boolean) => void): () => void;

@@ -15,7 +15,7 @@ import { queryOf } from '../play/controller';
 import { getCatalog, settings, sources } from './app';
 
 /** True: a source has it; false: none of them has it; undefined: not known. */
-export type Has = boolean | undefined;
+type Has = boolean | undefined;
 
 /** The sources' answers as one: true when one has it, false when every one said no, else undefined (one cannot tell,
  *  or there is no source at all). */

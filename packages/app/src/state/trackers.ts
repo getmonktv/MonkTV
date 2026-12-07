@@ -61,9 +61,9 @@ export interface Token {
   expiresAt?: number;
 }
 /** `pending`: not yet; `slow`: poll less often. Throws TrackerError 410 (expired) or 418 (denied). */
-export type Poll = Token | 'pending' | 'slow';
+type Poll = Token | 'pending' | 'slow';
 export type ScrobbleAction = 'start' | 'pause' | 'stop';
-export type Write = 'watchlist' | 'unwatchlist' | 'history' | 'unhistory';
+type Write = 'watchlist' | 'unwatchlist' | 'history' | 'unhistory';
 
 export interface Tracker {
   readonly id: TrackerId;
@@ -310,7 +310,7 @@ function fromRemote(r: Remote): Library {
   return titles;
 }
 
-export interface TrackerOptions {
+interface TrackerOptions {
   fetch: Fetch;
   /** Overrides the API's origin (tests). */
   base?: string;

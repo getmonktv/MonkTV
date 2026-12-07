@@ -34,7 +34,7 @@ export interface ProfilesState {
 }
 
 /** How many avatars there are (ids 1 to this). */
-export const AVATAR_COUNT = 84;
+const AVATAR_COUNT = 84;
 
 /** The emoji avatars profiles had before ARVIO's images, to the nearest of them. */
 const FROM_EMOJI: Readonly<Record<string, number>> = {
@@ -120,7 +120,7 @@ export const listsKey = (id: string): string => (id === MAIN ? 'app:lists' : `ap
 export const recentKey = (id: string): string => (id === MAIN ? 'app:search:recent' : `app:search:recent:${id}`);
 /** Search's scopes other than everything keep their recent searches under `recentKey` + `:<scope>`
  *  (shell/scope.ts `recentSuffix`). */
-export const RECENT_SCOPES = ['movie', 'series', 'channels', 'library'] as const;
+const RECENT_SCOPES = ['movie', 'series', 'channels', 'library'] as const;
 
 const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
 

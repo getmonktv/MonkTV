@@ -10,7 +10,7 @@ const minute = (ms: number): number => Math.floor(ms / 60000) * 60000;
 
 /** Home's Continue watching row as launcher cards. Positions and times are in whole minutes: a playing title changes
  *  its card once a minute, not at every progress tick. */
-export function launcherItems(cont: readonly ContinueEntry[]): LauncherItem[] {
+function launcherItems(cont: readonly ContinueEntry[]): LauncherItem[] {
   const out: LauncherItem[] = [];
   for (const e of cont) {
     const t = e.title;
