@@ -46,7 +46,7 @@ test.describe('guided setup', () => {
     await expect(page.getByTestId('setup-done')).toBeVisible();
     await expect(page.getByTestId('setup-look')).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toBe('setup-next');
-    await expect(page.getByTestId('mark-awake')).toBeVisible();
+    await expect(page.getByTestId('setup-done').getByTestId('mark-awake')).toBeVisible();
     await shot(page, 'G1-tv-done');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('screen-home')).toBeVisible();
