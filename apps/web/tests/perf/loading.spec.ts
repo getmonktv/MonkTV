@@ -195,7 +195,8 @@ const soft = (value: number, budget: number, what: string): void => {
 };
 
 test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  // By night: by day a title shows its name, never its logo (ui/Logo.tsx), and the 404 step needs a logo.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' });
 
   test('loading on a phone', async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
@@ -377,6 +378,19 @@ test.describe('TV', () => {
       const keys = (await load(page)).keys;
       const early = await imagesIn(page, keys[0]!, keys[keys.length - 1]! + 120);
       results.tvHeldImagesBeforeRest = early;
+      // Which, and how long after the key before each (a cause to look for when there are some).
+      results.tvHeldEarly = await page.evaluate(
+        ([a, b, ks]) =>
+          performance
+            .getEntriesByType('resource')
+            .filter((e) => /^https:\/\/(image\.tmdb\.org|images\.metahub\.space)\//.test(e.name))
+            .filter((e) => e.startTime >= a! && e.startTime <= b!)
+            .map(
+              (e) =>
+                `${Math.round(e.startTime - Math.max(...ks.filter((k) => k <= e.startTime)))} ms ${e.name.slice(-30)}`,
+            ),
+        [keys[0]!, keys[keys.length - 1]! + 120, keys] as const,
+      );
       expect(early, 'image requests while the key is held').toBe(0);
       await shot(page, 'tv-held');
     });

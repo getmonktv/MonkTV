@@ -9,9 +9,9 @@
 //   the guide's title index (bench.mjs on a desktop: 27 ms to build, 2.5 ms a query);
 // - liveSearch: the same two words in Search opened from TV (the rail's Search: scoped to Channels, the category open
 //   first; every channel and the guide), with the same budgets;
-// - overlay: full screen on the band's channel, Left opens the channel list over the picture (9k channels in All
-//   channels): how long until its focus shows, then key → second frame over 60 Down/Up presses (the guide column
-//   follows at rest) with the key budget, the longest task, and no stream opened by browsing.
+// - overlay: full screen on the band's channel, Back hides the HUD, Left opens the channel list over the picture (9k
+//   channels in All channels): how long until its focus shows, then key → second frame over 60 Down/Up presses (the
+//   guide column follows at rest) with the key budget, the longest task, and no stream opened by browsing.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -322,6 +322,20 @@ async function measure(page: Page, rate: number): Promise<Result> {
     polling: 200,
   });
   await settle(page, 1000);
+  // The HUD shows on entering, its play/pause focused, where Left moves to −10 s (ARVIO's full-screen HUD): Back hides
+  // it first, as a user does, and Left from the bare picture opens the list.
+  if (await page.$('[data-testid="player-hud"]')) {
+    await back(page);
+    await page.waitForFunction(
+      () => {
+        const h = document.querySelector('[data-testid="player-hud"]');
+        return !h || getComputedStyle(h).opacity === '0';
+      },
+      undefined,
+      { timeout: 10_000, polling: 50 },
+    );
+    await settle(page, 300);
+  }
   const opens = (await stats()).streamOpens;
   await page.keyboard.press('ArrowLeft');
   await waitOwner(page, /^live-row-/);
