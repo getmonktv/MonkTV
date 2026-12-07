@@ -1,6 +1,7 @@
 // The app as a user meets it: a title without sources, adding a panel, playing a film, every section by
 // remote keys (1920×1080) and by clicks on a phone (390×844), and an account whose streams are all in use. Live, the
 // Guide and Search have their own file (live.spec.ts).
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   addPanel,
@@ -8,6 +9,7 @@ import {
   expectVideoPlays,
   focusedTestId,
   holdStream,
+  offline,
   openApp,
   openSection,
   openSettings,
@@ -18,10 +20,91 @@ import {
   settle,
   shot,
   stats,
+  putKv,
+  SEEN_HINTS,
+  SET_UP,
   waitSynced,
 } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
+
+/** Opens the app with its script held until `release()`: the launch screen as the first frame shows it. */
+async function launchHeld(page: Page): Promise<() => void> {
+  await offline(page);
+  await page.goto('/icon.png');
+  await putKv(page, 'app:profiles', SET_UP);
+  await putKv(page, 'app:settings', SEEN_HINTS);
+  let release = (): void => undefined;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (r) => {
+    await gate;
+    await r.fallback();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('#splash .mark')).toBeVisible();
+  return release;
+}
+const opacity = (page: Page, sel: string): Promise<number> =>
+  page.locator(`#splash ${sel}`).evaluate((e) => Number(getComputedStyle(e).opacity));
+
+test('1. launch: the icon’s drawing off, eyes closed; ready, he lights up, the Play is stamped, he wakes, the splash fades', async ({
+  page,
+}) => {
+  const release = await launchHeld(page);
+  // Off: the ink at .4, the Play Stone, the lids closed.
+  expect(await opacity(page, '.lit')).toBeCloseTo(0.4);
+  expect(await opacity(page, '.stone')).toBe(1);
+  expect(await opacity(page, '.seal')).toBe(0);
+  expect(await opacity(page, '.lids')).toBe(1);
+  expect(await opacity(page, '.eyes')).toBe(0);
+  await shot(page, 'launch-0-off', false);
+  // Each frame of the sequence: its animations held at that time (the splash kept until they are let go).
+  await page.evaluate(() => {
+    const s = document.getElementById('splash')!;
+    const w = window as unknown as { __remove: () => void; __gone: boolean };
+    w.__remove = s.remove.bind(s);
+    s.remove = () => void (w.__gone = true);
+    // getAnimations() brings the style up to date first: the sequence's animations exist, held at 0.
+    new MutationObserver(() => {
+      for (const a of document.getAnimations())
+        if ((a.effect as KeyframeEffect | null)?.target?.closest('#splash')) a.pause();
+    }).observe(s, { attributes: true });
+  });
+  release();
+  await expect(page.locator('#splash.awake')).toBeAttached();
+  const held = (t: number): Promise<void> =>
+    page.evaluate((t) => {
+      for (const a of document.getAnimations())
+        if ((a.effect as KeyframeEffect | null)?.target?.closest('#splash')) a.currentTime = t;
+    }, t);
+  for (const t of [100, 200, 300, 420, 520]) {
+    await held(t);
+    await shot(page, `launch-${t}`, false);
+  }
+  await held(200);
+  expect(await opacity(page, '.lit')).toBe(1);
+  await held(420);
+  expect(await opacity(page, '.seal')).toBe(1);
+  expect(await opacity(page, '.eyes')).toBe(1);
+  expect(await opacity(page, '.lids')).toBe(0);
+  expect(await opacity(page, '')).toBe(1);
+  await held(620);
+  expect(await opacity(page, '')).toBe(0);
+  await page.evaluate(() => (window as unknown as { __remove: () => void }).__remove());
+  await expect(page.getByTestId('home-play')).toBeVisible();
+});
+
+test('1b. launch under reduced motion: a cut from off to Awake, then the fade into Home', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const release = await launchHeld(page);
+  expect(await opacity(page, '.lit')).toBeCloseTo(0.4);
+  release();
+  await expect(page.locator('#splash.awake')).toBeAttached();
+  expect(await opacity(page, '.eyes')).toBe(1);
+  expect(await opacity(page, '.lit')).toBe(1);
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 1000 });
+  await expect(page.getByTestId('home-play')).toBeVisible();
+});
 
 test('2. a title without sources asks to add one', async ({ page }) => {
   await openApp(page);

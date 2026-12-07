@@ -28,6 +28,9 @@ export interface MarkProps {
   wipe?: boolean;
   /** Changes each time a source is tried: One eye open re-opens its eye. */
   blink?: number;
+  /** Off (the launch's first frame, as the OS splash draws it): the ink at .4 and the Play Stone. Turning false lights
+   *  him up (200 ms) and stamps the Seal Play over the Stone one (docs/motion.md › Launch). */
+  off?: boolean;
   testID?: string;
 }
 
@@ -48,13 +51,37 @@ const Shape = memo(function Shape({ d, fill, size }: { d: readonly string[]; fil
   );
 });
 
-export const Mark = memo(function Mark({ mood, size, bare, ink, wipe, blink = 0, testID }: MarkProps): ReactElement {
+export const Mark = memo(function Mark({
+  mood,
+  size,
+  bare,
+  ink,
+  wipe,
+  blink = 0,
+  off,
+  testID,
+}: MarkProps): ReactElement {
   const p = usePalette();
   const fill = ink ?? p.bone;
   const working = mood === 'drawing' || mood === 'trying-next';
   // One loop for every ring turning: undefined when motion is off, reduced or the app hidden (the pose shows).
   const spin = useSpin(working);
   const centre = at(100, 100);
+  // Off → on: he lights up and the Play is stamped (each time `off` turns false).
+  const light = useTo({ opacity: off ? 0.4 : 1 }, animation.reduced ? 0 : 200, 'linear');
+  const lit = useRef(0);
+  const wasOff = useRef(off);
+  if (wasOff.current && !off) lit.current += 1;
+  wasOff.current = off;
+  const one = mood === 'one-eye-open' || mood === 'trying-next';
+  // The Play: Seal when you can watch, Stone with one eye open or off, absent while the ring turns.
+  const play: 'seal' | 'stone' | 'none' = bare
+    ? 'none'
+    : mood === 'drawing' || mood === 'trying-next'
+      ? 'none'
+      : one || off
+        ? 'stone'
+        : 'seal';
   const body = working ? (
     spin ? (
       <>
@@ -81,18 +108,18 @@ export const Mark = memo(function Mark({ mood, size, bare, ink, wipe, blink = 0,
       aria-hidden
       importantForAccessibility="no-hide-descendants"
     >
-      {body}
-      {bare ? null : <Face mood={mood} fill={fill} size={size} blink={blink} />}
+      <MotionView style={[FILL, light as ViewStyle]}>
+        {body}
+        {bare ? null : <Face mood={mood} fill={fill} size={size} blink={blink} />}
+      </MotionView>
+      <Play play={play} d={paths.seal} size={size} origin={at(110, 79)} lit={lit.current} />
     </View>
   );
 });
 
-/** The eyes and the Play of a mood. */
+/** The eyes of a mood. */
 function Face({ mood, fill, size, blink }: { mood: Mood; fill: string; size: number; blink: number }): ReactElement {
   const one = mood === 'one-eye-open' || mood === 'trying-next';
-  // The Play: Seal when you can watch, Stone with one eye open, absent while the ring turns.
-  const play: 'seal' | 'stone' | 'none' =
-    mood === 'drawing' || mood === 'trying-next' ? 'none' : one ? 'stone' : 'seal';
   return (
     <>
       <Lid show={mood === 'still' || mood === 'drawing'}>
@@ -107,7 +134,6 @@ function Face({ mood, fill, size, blink }: { mood: Mood; fill: string; size: num
       <Eye show={one} origin={at(120.5, 119)} blink={blink}>
         <Shape d={paths.eyeRight} fill={fill} size={size} />
       </Eye>
-      <Play play={play} d={paths.seal} size={size} origin={at(110, 79)} />
     </>
   );
 }
@@ -151,19 +177,23 @@ function Grow({ origin, grow, children }: { origin: string; grow: boolean; child
 }
 
 /** The Play: a Stone view under a Seal one, of the same triangle; only the Seal view's opacity changes. It hides at once
- *  for One eye open and fades back in 160 ms; coming back from absent (Drawing) it is stamped (1.7 → 1, 320 ms). */
+ *  for One eye open and fades back in 160 ms; coming back from absent (Drawing) it is stamped (1.7 → 1, 320 ms). Lit
+ *  (`lit` changed: off → on at launch), the Seal view alone is stamped over the Stone one, 100 ms after the light. */
 function Play({
   play,
   d,
   size,
   origin,
+  lit,
 }: {
   play: 'seal' | 'stone' | 'none';
   d: readonly string[];
   size: number;
   origin: string;
+  lit: number;
 }): ReactElement | null {
-  const seal = useTo({ opacity: play === 'seal' ? 1 : 0 }, play === 'seal' ? motion.eyesMs : 0, 'linear');
+  const stamped = lit > 0 && play === 'seal';
+  const seal = useTo({ opacity: play === 'seal' ? 1 : 0 }, play === 'seal' && !stamped ? motion.eyesMs : 0, 'linear');
   const stamps = useRef(0);
   const last = useRef(play);
   if (play !== 'none' && last.current === 'none') stamps.current += 1;
@@ -172,14 +202,26 @@ function Play({
   return (
     <Stamp key={stamps.current} on={stamps.current > 0} origin={origin}>
       <Shape d={d} fill={BRAND.stone} size={size} />
-      <MotionView style={[FILL, seal as ViewStyle]}>
-        <Shape d={d} fill={BRAND.seal} size={size} />
-      </MotionView>
+      <Stamp key={`lit${lit}`} on={stamped && !animation.reduced} origin={origin} delay={100}>
+        <MotionView style={[FILL, seal as ViewStyle]}>
+          <Shape d={d} fill={BRAND.seal} size={size} />
+        </MotionView>
+      </Stamp>
     </Stamp>
   );
 }
-function Stamp({ on, origin, children }: { on: boolean; origin: string; children: ReactNode }): ReactElement {
-  const from = useFrom(on ? { opacity: 0, scale: 1.7 } : undefined, motion.stampMs, 0, 'stamp');
+function Stamp({
+  on,
+  origin,
+  delay = 0,
+  children,
+}: {
+  on: boolean;
+  origin: string;
+  delay?: number;
+  children: ReactNode;
+}): ReactElement {
+  const from = useFrom(on ? { opacity: 0, scale: 1.7 } : undefined, motion.stampMs, delay, 'stamp');
   return <MotionView style={[FILL, { transformOrigin: origin }, from as ViewStyle]}>{children}</MotionView>;
 }
 

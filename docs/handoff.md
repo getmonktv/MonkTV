@@ -56,7 +56,7 @@ variants never prebuilt or seen on a device; the web manifest never installed; t
 and on native `Image` with `resizeMode="repeat"`; tvOS's shadow under a focused card (`CardFocus`). To check on
 devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the trying-next pose (the one drawing, only scaled); the
 wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 % decides
-`animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load inside
+`animation.clips`) and an Android TV (clipping of rotated children); the launch's off frame and cut to Awake on webOS 3 and its font load inside
 `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3 set and
 the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test and grain on a low-end Android; the
 TV guide with 22/20 px text in its 64 px rows on a 720p webOS panel; surface, raised and the line edge told apart

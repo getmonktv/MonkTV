@@ -40,8 +40,7 @@ applies it, so both owners and their agents share it.
   changeable in Settings › Appearance on every device (Dec 2026). Later, not now: the vermilion tile with the monk
   carved in it as a supporters' alternate icon (Dec 2026). The
   board's stamp too (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and
-  the Night lockup; Play buttons carry the plain triangle, never a square. The launch keeps its 570 ms wipe instead of
-  the board's 1.5 s masked draw, so no mask runs and the splash is Still in about a second (Dec 2026). All app text in
+  the Night lockup; Play buttons carry the plain triangle, never a square. All app text in
   Allo (Dec 2026). Eyes and Play: eyes closed when the app is calm or working and asks nothing, closed with the ring
   turning while it works, one eye open when something did not go right, both open when ready, starting or done; the
   Play is vermilion when you can watch and Stone whenever one eye is open (chosen over an always-red Play and over a
@@ -50,7 +49,9 @@ applies it, so both owners and their agents share it.
   tail, never the board's simplified symbol; the logo files are kept
   reusable in `docs/design/brand/` (Dec 2026). One drawing of the monk everywhere, only scaled: the hero brush at every
   size, in every icon, favicon and splash; no size-tuned cuts, heavier outlines, larger Play, other eyes or bare ring
-  in place of his face (owners, Dec 2026). Every piece
+  in place of his face (owners, Dec 2026). The launch: he is off with his eyes closed (the app icon's drawing, ink at
+  .4, the Play Stone), then wakes up when the app is ready: he lights up, the Play is stamped vermilion, his eyes open,
+  the splash fades (620 ms; a cut where motion is off); it replaces the launch wipe (owners, Dec 2026). Every piece
   of UI is a deterministic component of the design system (props, tokens and platform only; one per pattern) and
   screens only compose them; iOS and iPadOS 26+ keep the system's Liquid Glass (tab bar and search tab, navigation
   bars, system sheets, menus and alerts, controls over video), tinted by Ink, with the flat Ink surfaces elsewhere

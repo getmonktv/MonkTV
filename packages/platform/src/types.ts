@@ -548,7 +548,8 @@ export interface Platform {
   /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
   readonly brightness?: Brightness;
   /** The first screen is ready: the launch screen goes (native: at once, under the app's copy of it, `splashCopy`; DOM:
-   *  #splash's mark wakes while it fades 200 ms when animations are on, else it is removed). Idempotent. */
+   *  #splash's mark lights up, is stamped and wakes, then it fades; animations off, a cut to Awake, then the fade).
+   *  Idempotent. */
   ready(): void;
   /** The system's launch screen cannot animate (native): the app draws a copy of it (the Still lockup on Night) over
    *  the first screen, calls `ready()` under it, then the copy wakes and fades. */

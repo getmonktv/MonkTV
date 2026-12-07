@@ -56,7 +56,7 @@ describe('look', () => {
 });
 
 describe('appearance and the launch screen', () => {
-  it('sets the theme colour and the page, and removes #splash once', async () => {
+  it('sets the theme colour and the page; #splash wakes, fades and goes, once', async () => {
     document.head.innerHTML = '<meta name="theme-color" content="#0A1326">';
     document.body.innerHTML = '<div id="splash"></div>';
     const { platform } = await import('../src/tizen'); // no matchMedia: Chromium 68 is lowEnd anyway
@@ -65,6 +65,9 @@ describe('appearance and the launch screen', () => {
     expect(document.documentElement.style.background).toBe('rgb(255, 255, 255)');
     expect(document.documentElement.style.colorScheme).toBe('light');
     platform.ready();
+    // An old TV: a cut to Awake, then the 200 ms fade (no animation runs here: its timer removes it).
+    expect(document.getElementById('splash')!.className).toBe('awake');
+    await new Promise((r) => setTimeout(r, 350));
     expect(document.getElementById('splash')).toBeNull();
     expect(document.body.children.length).toBe(0);
     platform.ready();

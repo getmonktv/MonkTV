@@ -160,14 +160,14 @@ export default (): AppConfig => ({
           ],
         ] satisfies AppConfig['plugins'])
       : []),
-    // The Still lockup on Night until the first screen is ready (platform.ready()): iOS the Paper lockup, 260 pt wide;
-    // Android 12+ shows only the 192 dp circle of a 288 dp icon area: the mark alone inside it.
+    // The app icon's drawing off (ink at .4, Stone Play) on Night until the first screen is ready (platform.ready()),
+    // 118 pt; Android 12+ shows only the 192 dp circle of a 288 dp icon area: the mark inside it at 118 dp.
     [
       'expo-splash-screen',
       {
         backgroundColor: NIGHT,
         image: './assets/splash.png',
-        imageWidth: 260,
+        imageWidth: 118,
         android: { image: './assets/splash-android.png', imageWidth: 196 },
       },
     ],

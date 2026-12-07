@@ -83,30 +83,24 @@ const fontLicence = (): Plugin => ({
   },
 });
 
-/** The launch screen (docs/motion.md › Launch): the Still lockup drawn from the mark's masters into `#splash`, and an
- *  inline script that adds `go` to <html> above this build's lowEnd cut (the cuts of platform/src/{webos,tizen,vidaa}.ts),
- *  under which index.html's CSS wipes the ensō, fades the lids in and stamps the Play. */
+/** The launch screen (docs/motion.md › Launch): the app icon's drawing, off (the ink at .4, the Play Stone), drawn from
+ *  the mark's masters into `#splash`, and an inline script that adds `go` to <html> above this build's lowEnd cut (the
+ *  cuts of platform/src/{webos,tizen,vidaa}.ts), under which index.html's CSS lights him up, stamps the Play and wakes
+ *  him when the app is ready (platform.ready()). */
 const splash = (target: string): Plugin => {
   const read = (f: string): string =>
     readFileSync(new URL(`../../docs/design/mark/${f}.svg`, import.meta.url), 'utf8')
       .split('#1B1713')
       .join('#F2EBDD');
-  const layer = (f: string, id: string): string => {
+  const layer = (f: string, id: string, fill?: string): string => {
     const g = new RegExp(`<g id="${id}"[^>]*>[\\s\\S]*?</g>`).exec(read(f));
     if (!g) throw new Error(`${f}.svg has no #${id}`);
-    return `<svg viewBox="0 0 200 200">${g[0]}</svg>`;
+    return `<svg viewBox="0 0 200 200">${fill ? g[0].replace(/fill="[^"]+"/, `fill="${fill}"`) : g[0]}</svg>`;
   };
-  const word = read('wordmark-night')
-    .replace(/<title>[\s\S]*?<\/title>/, '')
-    .replace(/ width="\d+" height="\d+"/, '');
-  const enso = layer('still', 'enso');
-  // Each half: a clip holding a rotor that turns 180°, holding the ensō turned back (docs/motion.md › Wipe).
-  const half = (n: number): string =>
-    `<div class="h h${n}"><div class="r"><div class="c"><div class="i"><div class="b">${enso}</div></div></div></div></div>`;
   const mark =
-    `<div class="mark"><div class="enso">${half(1)}${half(2)}</div>` +
-    `<div class="lids">${layer('still', 'lids')}</div><div class="eyes">${layer('awake', 'eyes')}</div>` +
-    `<div class="seal">${layer('still', 'seal')}</div></div>`;
+    `<div class="mark"><div class="lit">${layer('still', 'enso')}` +
+    `<div class="lids">${layer('still', 'lids')}</div><div class="eyes">${layer('awake', 'eyes')}</div></div>` +
+    `<div class="stone">${layer('still', 'seal', '#7A7166')}</div><div class="seal">${layer('still', 'seal')}</div></div>`;
   const chrome = (n: number): string => `var m=/Chrome\\/(\\d+)/.exec(navigator.userAgent);go=!!m&&+m[1]>${n};`;
   const cut =
     target === 'webos'
@@ -120,7 +114,7 @@ const splash = (target: string): Plugin => {
     name: 'monktv-splash',
     transformIndexHtml: (html) =>
       html
-        .replace('<div id="splash"></div>', `<div id="splash"><div class="lock">${mark}${word}</div></div>`)
+        .replace('<div id="splash"></div>', `<div id="splash">${mark}</div>`)
         .replace(
           '<!-- splash: go -->',
           `<script>(function(){var go=false;${cut}if(go)document.documentElement.className+=' go'})()</script>`,

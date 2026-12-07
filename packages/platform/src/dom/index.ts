@@ -121,30 +121,32 @@ function systemScheme(): SystemScheme | undefined {
   };
 }
 
-const SPLASH_FADE_MS = 200;
+/** The launch screen's sequence and fade (apps/web/index.html, docs/motion.md › Launch), and the fade alone (a cut). */
+const SPLASH_MS = 620;
+const SPLASH_CUT_MS = 200;
 
 export function domPlatform(t: DomTarget) {
   let backLeaves = false;
   const animation = createAnimation(t.lowEnd);
-  /** The launch screen (#splash in index.html) goes: the mark wakes (its `awake` class) while the screen fades over the
-   *  first one, at the same time, when animations are on; else at once. It keeps its id (its styles) while it fades. */
+  /** The launch screen (#splash in index.html) goes: `awake` lights him up, stamps the Play and wakes him, then it
+   *  fades over the first screen (its CSS); motion off, a cut to Awake, then the fade. It keeps its id (its styles)
+   *  while it fades. */
   let splashGone = false;
   const ready = (): void => {
     const s = hasDom && !splashGone ? document.getElementById('splash') : null;
     if (!s) return;
     splashGone = true;
-    if (!animation.on) {
-      s.remove();
-      return;
-    }
+    const html = document.documentElement;
+    if (!animation.on) html.className = html.className.replace(/(^|\s)go(?=\s|$)/g, '');
     const done = (): void => s.remove();
+    const end = (e: Event): void => {
+      if (e.target === s) done();
+    };
+    s.addEventListener('animationend', end);
+    s.addEventListener('webkitAnimationEnd', end);
     s.className = 'awake';
-    s.style.pointerEvents = 'none'; // the first screen takes touches and clicks while it fades
-    s.style.transition = `opacity ${SPLASH_FADE_MS}ms ease-out`;
-    s.style.opacity = '0';
-    s.addEventListener('transitionend', done);
-    // A hidden tab runs no transition: the splash still goes.
-    setTimeout(done, SPLASH_FADE_MS + 100);
+    // A hidden tab runs no animation: the splash still goes.
+    setTimeout(done, (/(^|\s)go(\s|$)/.test(html.className) ? SPLASH_MS : SPLASH_CUT_MS) + 100);
   };
   const keys = keyHub((e) => {
     if (e.key === 'back' && e.type === 'down' && !e.repeat && backLeaves && t.exit) t.exit();

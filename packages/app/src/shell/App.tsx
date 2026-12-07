@@ -30,10 +30,10 @@ import { Grain } from '../ui/Image';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
-import { Lockup, Mark } from '../ui/Mark';
+import { Mark } from '../ui/Mark';
 import { MotionView, useTo } from '../ui/motion';
 import { Dialog } from '../ui/Sheet';
-import { BRAND, color, media, motion, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
+import { BRAND, color, media, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
@@ -344,26 +344,35 @@ function Shell(): ReactElement {
   );
 }
 
-/** The native launch screen's copy (docs/motion.md › Launch, native): the Still lockup on Night where the system drew
- *  it (iOS: 260 pt wide; Android 12+: the mark alone in its circle), over the first screen. On its first frame (the
- *  system's screen hidden under it) he wakes and the copy fades; motion off, a cut. It never takes a touch. */
+/** The native launch screen's copy (docs/motion.md › Launch): the app icon's drawing, off (the ink at .4, the Play
+ *  Stone), 118 pt on Night where the system drew it, over the first screen. From its first frame (the system's screen
+ *  hidden under it): he lights up and the Play is stamped, he wakes at 260 ms and the copy fades at 420 ms. Motion off
+ *  or reduced: a cut to Awake, then the fade. It never takes a touch. */
 function LaunchCopy({ done }: { done(): void }): ReactElement {
-  const [awake, setAwake] = useState(false);
+  // 0 off, 1 lit, 2 awake, 3 fading.
+  const [step, setStep] = useState(0);
   useEffect(() => {
-    const r = requestAnimationFrame(() => setAwake(true));
-    return () => cancelAnimationFrame(r);
+    const cut = !animation.on || animation.reduced;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const r = requestAnimationFrame(() => {
+      setStep(cut ? 3 : 1);
+      if (!cut)
+        timers.push(
+          setTimeout(() => setStep(2), 260),
+          setTimeout(() => setStep(3), 420),
+        );
+    });
+    return () => {
+      cancelAnimationFrame(r);
+      timers.forEach(clearTimeout);
+    };
   }, []);
   useEffect(() => {
-    if (!awake) return undefined;
-    if (!animation.on) {
-      done();
-      return undefined;
-    }
-    const t = setTimeout(done, motion.fadeMs + 20);
+    if (step < 3) return undefined;
+    const t = setTimeout(done, animation.on ? 220 : 0);
     return () => clearTimeout(t);
-  }, [awake]);
-  const fade = useTo({ opacity: awake ? 0 : 1 }, 200);
-  const mood = awake ? 'awake' : 'still';
+  }, [step]);
+  const fade = useTo({ opacity: step === 3 ? 0 : 1 }, 200);
   return (
     <MotionView
       style={[
@@ -373,11 +382,7 @@ function LaunchCopy({ done }: { done(): void }): ReactElement {
       ]}
       testID="launch"
     >
-      {platform.look.idiom === 'material' ? (
-        <Mark mood={mood} size={118} ink={BRAND.paper} />
-      ) : (
-        <Lockup mood={mood} height={81} ink={BRAND.paper} />
-      )}
+      <Mark mood={step >= 2 ? 'awake' : 'still'} off={step === 0} size={118} ink={BRAND.paper} />
     </MotionView>
   );
 }

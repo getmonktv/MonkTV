@@ -33,10 +33,11 @@
       [tabindex]:focus {
         outline: none;
       }
-      /* The launch screen (docs/motion.md › Launch): the Still lockup on Night, drawn by vite.config.ts from the mark's
-       masters, until the first screen is ready (platform.ready() wakes the mark and fades it). Sizes in em: the mark
-       1.83 em, 0.3 em before the word. No CSS min() or variables: Chromium 38 and 68 lack them. Without `go` (old TVs,
-       reduced motion) it is the still lockup. */
+      /* The launch screen (docs/motion.md › Launch): the app icon's drawing on Night, off (the ink at .4, the Play
+       Stone), drawn by vite.config.ts from the mark's masters, until the first screen is ready. platform.ready() adds
+       `awake`: he lights up (0-200), the Play is stamped (100-420), he wakes (260-420) and the screen fades (420-620).
+       Without `go` (old TVs, Animations off) or under reduced motion: a cut to Awake, then the fade. No CSS min() or
+       variables: Chromium 38 and 68 lack them. */
       #splash {
         position: fixed;
         left: 0;
@@ -51,46 +52,23 @@
         align-items: center;
         -webkit-box-pack: center;
         justify-content: center;
-        font-size: 10vw;
-      }
-      @media (min-aspect-ratio: 1/1) {
-        #splash {
-          font-size: 14vh;
-        }
-      }
-      #splash .lock {
-        display: -webkit-box;
-        display: flex;
-        -webkit-box-align: center;
-        align-items: center;
-      }
-      #splash .lock > svg {
-        width: 3.72em;
-        height: 0.94em;
-        margin-left: 0.3em;
-      }
-      #splash .mark,
-      #splash .enso,
-      #splash .h,
-      #splash .r,
-      #splash .c,
-      #splash .i,
-      #splash .b,
-      #splash .mark svg {
-        position: absolute;
-        top: 0;
-        height: 100%;
       }
       #splash .mark {
         position: relative;
-        width: 1.83em;
-        height: 1.83em;
+        width: 30vw;
+        height: 30vw;
       }
-      #splash .enso,
-      #splash .b,
+      @media (min-aspect-ratio: 1/1) {
+        #splash .mark {
+          width: 26vh;
+          height: 26vh;
+        }
+      }
+      #splash .lit,
       #splash .mark svg,
       #splash .lids,
       #splash .eyes,
+      #splash .stone,
       #splash .seal {
         position: absolute;
         left: 0;
@@ -98,58 +76,14 @@
         width: 100%;
         height: 100%;
       }
-      /* The wipe starts at the brush's first touch, 293° clockwise from 12 o'clock: each half a clip with a rotor turned
-       180° (the ensō whole) that holds the drawing turned back. */
-      #splash .enso {
-        -webkit-transform: rotate(293deg);
-        transform: rotate(293deg);
+      #splash .lit {
+        opacity: 0.4;
       }
-      #splash .b {
-        -webkit-transform: rotate(-293deg);
-        transform: rotate(-293deg);
-      }
-      #splash .h {
-        width: 50%;
-        overflow: hidden;
-      }
-      #splash .h1 {
-        left: 50%;
-      }
-      #splash .h2 {
-        left: 0;
-      }
-      #splash .r,
-      #splash .i {
-        width: 200%;
-      }
-      #splash .h1 .r,
-      #splash .h2 .i {
-        left: -100%;
-      }
-      #splash .h2 .r,
-      #splash .h1 .i {
-        left: 0;
-      }
-      #splash .c {
-        width: 50%;
-        overflow: hidden;
-      }
-      #splash .h1 .c {
-        left: 0;
-      }
-      #splash .h2 .c {
-        left: 50%;
-      }
-      #splash .r {
-        -webkit-transform: rotate(180deg);
-        transform: rotate(180deg);
-      }
-      #splash .i {
-        -webkit-transform: rotate(-180deg);
-        transform: rotate(-180deg);
+      #splash .eyes,
+      #splash .seal {
+        opacity: 0;
       }
       #splash .eyes {
-        opacity: 0;
         -webkit-transform-origin: 49.75% 59.5%;
         transform-origin: 49.75% 59.5%;
       }
@@ -157,52 +91,27 @@
         -webkit-transform-origin: 55% 39.5%;
         transform-origin: 55% 39.5%;
       }
-      /* Ready: he wakes (platform.ready()). */
+      /* Ready (platform.ready()): Awake, lit, the Play Seal; then the screen fades over the first one. */
+      #splash.awake {
+        pointer-events: none;
+        -webkit-animation: out 200ms linear forwards;
+        animation: out 200ms linear forwards;
+      }
+      #splash.awake .lit,
+      #splash.awake .eyes,
+      #splash.awake .seal {
+        opacity: 1;
+      }
       #splash.awake .lids {
         opacity: 0;
       }
-      #splash.awake .eyes {
-        opacity: 1;
-      }
-      @-webkit-keyframes turn {
-        from {
-          -webkit-transform: rotate(0deg);
-        }
+      @-webkit-keyframes out {
         to {
-          -webkit-transform: rotate(180deg);
-        }
-      }
-      @keyframes turn {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(180deg);
-        }
-      }
-      @-webkit-keyframes back {
-        from {
-          -webkit-transform: rotate(0deg);
-        }
-        to {
-          -webkit-transform: rotate(-180deg);
-        }
-      }
-      @keyframes back {
-        from {
-          transform: rotate(0deg);
-        }
-        to {
-          transform: rotate(-180deg);
-        }
-      }
-      @-webkit-keyframes ink {
-        from {
           opacity: 0;
         }
       }
-      @keyframes ink {
-        from {
+      @keyframes out {
+        to {
           opacity: 0;
         }
       }
@@ -218,59 +127,44 @@
           transform: scale(1.7);
         }
       }
-      /* 0–270 the wipe's first half, 270–570 its second, the lids 570–730, the Play stamped at 730: Still at 1050. */
       @media (prefers-reduced-motion: no-preference) {
-        .go #splash .h1 .r {
-          -webkit-animation: turn 270ms cubic-bezier(0.4, 0, 1, 1) backwards;
-          animation: turn 270ms cubic-bezier(0.4, 0, 1, 1) backwards;
+        .go #splash.awake {
+          -webkit-animation-delay: 420ms;
+          animation-delay: 420ms;
         }
-        .go #splash .h1 .i {
-          -webkit-animation: back 270ms cubic-bezier(0.4, 0, 1, 1) backwards;
-          animation: back 270ms cubic-bezier(0.4, 0, 1, 1) backwards;
+        .go #splash.awake .lit {
+          -webkit-transition: opacity 200ms linear;
+          transition: opacity 200ms linear;
         }
-        .go #splash .h2 .r {
-          -webkit-animation: turn 300ms cubic-bezier(0.25, 0.5, 0.25, 1) 270ms backwards;
-          animation: turn 300ms cubic-bezier(0.25, 0.5, 0.25, 1) 270ms backwards;
+        .go #splash.awake .seal {
+          -webkit-animation: stamp 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 100ms backwards;
+          animation: stamp 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 100ms backwards;
         }
-        .go #splash .h2 .i {
-          -webkit-animation: back 300ms cubic-bezier(0.25, 0.5, 0.25, 1) 270ms backwards;
-          animation: back 300ms cubic-bezier(0.25, 0.5, 0.25, 1) 270ms backwards;
-        }
-        .go #splash .lids {
-          -webkit-animation: ink 160ms linear 570ms backwards;
-          animation: ink 160ms linear 570ms backwards;
-        }
-        .go #splash .seal {
-          -webkit-animation: stamp 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 730ms backwards;
-          animation: stamp 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 730ms backwards;
-        }
-        /* Wake: the lids fade in 80 ms while the eyes grow from 0.2 of their height in 160 ms. */
+        /* Wake: the lids fade out in 80 ms while the eyes grow from 0.2 of their height in 160 ms. */
         .go #splash .eyes {
           -webkit-transform: scaleY(0.2);
           transform: scaleY(0.2);
         }
         .go #splash.awake .lids {
-          -webkit-animation: none;
-          animation: none;
-          -webkit-transition: opacity 80ms linear;
-          transition: opacity 80ms linear;
+          -webkit-transition: opacity 80ms linear 260ms;
+          transition: opacity 80ms linear 260ms;
         }
         .go #splash.awake .eyes {
           -webkit-transform: scaleY(1);
           transform: scaleY(1);
           -webkit-transition:
-            opacity 160ms cubic-bezier(0.05, 0.7, 0.1, 1),
-            -webkit-transform 160ms cubic-bezier(0.05, 0.7, 0.1, 1);
+            opacity 160ms cubic-bezier(0.05, 0.7, 0.1, 1) 260ms,
+            -webkit-transform 160ms cubic-bezier(0.05, 0.7, 0.1, 1) 260ms;
           transition:
-            opacity 160ms cubic-bezier(0.05, 0.7, 0.1, 1),
-            transform 160ms cubic-bezier(0.05, 0.7, 0.1, 1);
+            opacity 160ms cubic-bezier(0.05, 0.7, 0.1, 1) 260ms,
+            transform 160ms cubic-bezier(0.05, 0.7, 0.1, 1) 260ms;
         }
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
-    <!-- After #root, so React never replaces it. vite.config.ts draws the lockup into it. -->
+    <!-- After #root, so React never replaces it. vite.config.ts draws the mark into it. -->
     <div id="splash"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

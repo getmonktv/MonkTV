@@ -191,7 +191,9 @@ p.idea b{color:var(--ink);font-weight:600}
 }
 /* ---------- 00 live mark ---------- */
 .lm{position:relative;width:220px;height:220px;flex:none}
-.lm>svg,.lm>.xrw{position:absolute;inset:0;width:100%;height:100%}
+.lm>svg,.lm>.xlitw,.lm .xlitw>svg,.lm .xlitw>.xrw{position:absolute;inset:0;width:100%;height:100%}
+.lm>.xlitw{transition:opacity 200ms linear}.lm.xoff>.xlitw{opacity:.4}
+.lm .xs.xst2{animation:stamp 320ms cubic-bezier(.3,1.6,.5,1) 100ms both}
 /* the wipe as it ships: the whole reveal turned to the brush start (293 deg, the board's first touch of ink); two half clips, each holding a rotor
    that turns 0 -> 180 deg with a half window, the ensō counter-rotated inside so it stays put. No mask. */
 .lm .xrw{transform:rotate(293deg)}
@@ -458,7 +460,7 @@ p.idea b{color:var(--ink);font-weight:600}
 <section class="sec" id="live">
   <div class="sh"><span class="n">00</span><h2>The mark, live · his moods are the app's states</h2></div>
   <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
-  <p class="lede">The same drawing on both grounds, running the real timings of <code>docs/motion.md</code>: the launch draw (wipe 570 ms, lids 160, stamp 320, wake 160), the Drawing arc (1400 ms a lap), the 160 ms wake, the stamp, and from One eye open to Awake the Play's 160 ms crossfade from Stone back to Seal. It cycles on its own; pick a mood to hold it. <b>Animations off</b> shows what slow TVs, reduced motion and the switch in Settings show: the same moods as still frames.</p>
+  <p class="lede">The same drawing on both grounds, running the real timings of <code>docs/motion.md</code>: the launch (off, then lit 200 ms, stamp 320, wake 160), the Drawing arc (1400 ms a lap), the 160 ms wake, the stamp, and from One eye open to Awake the Play's 160 ms crossfade from Stone back to Seal. It cycles on its own; pick a mood to hold it. <b>Animations off</b> shows what slow TVs, reduced motion and the switch in Settings show: the same moods as still frames.</p>
   <div class="cols" style="gap:16px;align-items:stretch">
     <div class="night stage" style="flex:1;border-radius:14px;padding:26px 28px;display:flex;gap:26px;align-items:center">
       <div class="lm" style="color:var(--paper)"></div>
@@ -1094,10 +1096,13 @@ p.idea b{color:var(--ink);font-weight:600}
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
     <!-- splash -->
     <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative">
-      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Splash · Still → Awake</span>
-      <svg class="mk" viewBox="0 0 200 200" width="120" height="120" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg>
-      <span class="wm" style="font-size:34px;color:var(--paper)">Monk<b>TV</b></span>
-      <span class="ab note" style="bottom:14px;left:16px;right:16px;color:var(--ash);font-size:11.5px;text-align:center">OS splash is the Still lockup. He wakes (160 ms) as the first screen fades in, with no wait. Off: a plain cut.</span>
+      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Splash · off → Awake</span>
+      <div style="display:flex;gap:18px;align-items:center">
+        <svg class="mk" viewBox="0 0 200 200" width="96" height="96" style="color:var(--paper)"><g opacity=".4"><use href="#m-enso"/><use href="#m-lids"/></g><use href="#m-seal" class="sst"/></svg>
+        <span style="color:var(--ash);font-size:20px">→</span>
+        <svg class="mk" viewBox="0 0 200 200" width="96" height="96" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg>
+      </div>
+      <span class="ab note" style="bottom:14px;left:16px;right:16px;color:var(--ash);font-size:11.5px;text-align:center">The first frame is the app icon's drawing, off: ink at .4, the Play Stone, eyes closed. Ready: he lights up, the Play is stamped, he wakes, the splash fades (620 ms). Off: a cut to Awake, then the fade.</span>
     </div>
     <!-- loading -->
     <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;position:relative;overflow:hidden">
@@ -1418,27 +1423,15 @@ p.idea b{color:var(--ink);font-weight:600}
     </div>
     <svg viewBox="0 0 420 12" preserveAspectRatio="none" style="width:100%;height:8px;fill:var(--ink);opacity:.25;margin:20px 0 16px"><use href="#brush"/></svg>
     <!-- splash storyboard -->
-    <div style="display:grid;grid-template-columns:170px repeat(5,1fr);gap:14px;align-items:center">
-      <div><div class="p-heading" style="font-size:16px">Launch, web and TVs</div><div class="note" style="font-size:11.5px">only while the app is still loading; native splashes are the static Still lockup</div></div>
-      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso" mask="url(#w2)"/></svg><div class="note" style="font-size:11px">0–270 ms<br>wipe, first half</div></div>
-      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/></svg><div class="note" style="font-size:11px">270–570 ms<br>second half, brush lifts</div></div>
-      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/></svg><div class="note" style="font-size:11px">+160 ms<br>lids fade in</div></div>
-      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/><g transform="translate(110 79) scale(1.7) translate(-110 -79)" opacity=".75"><use href="#m-seal" class="sc"/></g></svg><div class="note" style="font-size:11px">+320 ms the Play stamps<br>1.7→1</div></div>
-      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg><div class="note" style="font-size:11px">first screen ready<br>wake 160 ms + fade 200</div></div>
+    <div class="night" style="border-radius:12px;padding:16px;display:grid;grid-template-columns:170px repeat(5,1fr);gap:14px;align-items:center">
+      <div><div class="p-heading" style="font-size:16px;color:var(--paper)">Launch, every build</div><div class="note" style="font-size:11.5px;color:var(--ash)">the OS splash and <code>#splash</code> are the first frame; the sequence starts when the app is ready</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--paper)"><g opacity=".4"><use href="#m-enso"/><use href="#m-lids"/></g><use href="#m-seal" class="sst"/></svg><div class="note" style="font-size:11px;color:var(--ash)">first frame<br>off: ink .4, Stone Play</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--paper)"><g opacity=".7"><use href="#m-enso"/><use href="#m-lids"/></g><use href="#m-seal" class="sst"/></svg><div class="note" style="font-size:11px;color:var(--ash)">ready, 0–200 ms<br>he lights up</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--paper)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sst"/><g transform="translate(110 79) scale(1.4) translate(-110 -79)" opacity=".75"><use href="#m-seal" class="sc"/></g></svg><div class="note" style="font-size:11px;color:var(--ash)">100–420 ms<br>the Play is stamped</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--paper)"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg><div class="note" style="font-size:11px;color:var(--ash)">260–420 ms<br>wake (lids 80, eyes 160)</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--paper)"><g opacity=".45"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></g></svg><div class="note" style="font-size:11px;color:var(--ash)">420–620 ms<br>the splash fades</div></div>
     </div>
-    <div style="display:grid;grid-template-columns:170px 1fr;gap:14px;margin-top:12px;align-items:center">
-      <span class="note" style="font-size:11px;color:var(--stoned)">timeline (ms)</span>
-      <div style="position:relative;height:30px">
-        <div style="position:absolute;left:0;right:0;top:9px;height:2px;background:var(--line2)"></div>
-        <div style="position:absolute;left:0;width:21.6%;top:6px;height:8px;border-radius:2px;background:var(--ink);opacity:.55"></div>
-        <div style="position:absolute;left:21.6%;width:24%;top:6px;height:8px;border-radius:2px;background:var(--ink)"></div>
-        <div style="position:absolute;left:45.6%;width:12.8%;top:6px;height:8px;border-radius:2px;background:var(--stone)"></div>
-        <div style="position:absolute;left:58.4%;width:25.6%;top:6px;height:8px;border-radius:2px;background:var(--seal)"></div>
-        <div style="position:absolute;left:84%;width:14%;top:6px;height:8px;border-radius:2px;background:var(--ink);opacity:.8"></div>
-        <span class="note" style="position:absolute;left:0;top:16px;font-size:10.5px">0</span><span class="note" style="position:absolute;left:21.6%;top:16px;font-size:10.5px">270</span><span class="note" style="position:absolute;left:45.6%;top:16px;font-size:10.5px">570</span><span class="note" style="position:absolute;left:58.4%;top:16px;font-size:10.5px">730</span><span class="note" style="position:absolute;left:84%;top:16px;font-size:10.5px">1050 · ready → wake</span>
-      </div>
-    </div>
-    <p class="note" style="font-size:11.5px;margin-top:10px">If the app is ready earlier, the sequence jumps to Awake and the first screen shows: no fixed wait. Other durations, unchanged from the kit: press 100 · fade 180 · dialog panel y 12→0 + fade 220 (backdrop 180) · toast 200 · page fades and pushes as today · skeleton wash 1→.6→1 over 1400 ms, one per group. Close is always instant.</p>
+    <p class="note" style="font-size:11.5px;margin-top:10px">If the app is ready later, he stays off until then; never a fixed wait. Reduced motion, Animations off and old TVs (webOS 3–6): a cut from off to Awake, then the fade. The app icon keeps his eyes closed (Still), so the icon flows into the first frame.</p>
   </div>
 
 </section>
@@ -1509,7 +1502,7 @@ p.idea b{color:var(--ink);font-weight:600}
         <tr><td><b>Mount and grain</b></td><td>A fling of 4 Home rows and the Movies grid on a ≤ 2 GB Android phone, mount on and off, before they ship.</td></tr>
         <tr><td><b>TV type</b></td><td>The guide's 20 / 18 px cells in their 64 px rows and 22–24 px TV text, at 1080p and on a 720p webOS panel.</td></tr>
         <tr><td><b>Fonts</b></td><td>Allo's WOFF2 on a webOS 3 set (it draws in the Chromium 38, 53 and 68 snapshots), its OTFs on Vega, and the four faces on an Android 9 or Fire OS 7 device.</td></tr>
-        <tr><td><b>Splash on webOS 3</b></td><td>The still lockup and Allo's load inside <code>fontsReady</code>'s second.</td></tr>
+        <tr><td><b>Splash on webOS 3</b></td><td>The off frame, the cut to Awake and Allo's load inside <code>fontsReady</code>'s second.</td></tr>
       </table>
       <p class="note" style="margin-top:12px;font-size:12px">Nothing on this page has run on a device: it is drawn in a browser.</p>
     </div>
@@ -1523,44 +1516,32 @@ p.idea b{color:var(--ink);font-weight:600}
   var MOODS = {
     still: ['Still', 'Eyes closed: calm or working, nothing asked of you. Launch while loading, no sources yet and nothing found (not errors: the Play stays red), the exit dialog, About, the app icon.'],
     drawing: ['Drawing', 'The app is working: opening, syncing, searching. The ensō\u2019s first third turns after 400 ms; no Play yet, so the loader is never the logo.'],
-    trying: ['One eye open · ring turning', 'A source did not play: "{source} didn’t play this. Trying {next}…" Each new source re-opens the eye. The Play is Stone from 49 px, gone below.'],
+    trying: ['One eye open · ring turning', 'A source did not play: "{source} didn’t play this. Trying {next}…" Each new source re-opens the eye. No Play while the ring turns.'],
     one: ['One eye open · Stone Play', 'Something did not go right: refused, busy, offline, catalogue failed, account in use, error toast, crash. The Play is Stone, never red; going to Awake or Still it fades back to Seal (160 ms).'],
     awake: ['Awake', 'Ready, starting, done: a video\u2019s first frame, every success, the end of launch. The eyes open in 160 ms, the Play stamps in 320.'],
-    launch: ['Launch', 'Web and TV splash: wipe 570 ms (two half-disc rotors), lids 160, the Play stamps 320, Still at 1050 ms; when the app is ready he wakes as the splash fades.']
+    launch: ['Launch', 'The first frame is the app icon\u2019s drawing, off (ink at .4, the Play Stone). When the app is ready he lights up (200 ms), the Play is stamped (320), he wakes (160) and the splash fades: 620 ms.']
   };
   var off = false;
   function still() { return off || matchMedia('(prefers-reduced-motion: reduce)').matches; }
   function face() {
     var half = function (n) { return '<div class="xh' + n + '"><div class="xro"><div class="xwin"><div class="xc"><svg class="mk" viewBox="0 0 200 200"><use href="#m-enso"/></svg></div></div></div></div>'; };
-    return '<div class="xrw xk xr"><svg class="mk xfull" viewBox="0 0 200 200"><use href="#m-enso"/></svg>' + half(1) + half(2) + '</div>' +
+    return '<div class="xlitw"><div class="xrw xk xr"><svg class="mk xfull" viewBox="0 0 200 200"><use href="#m-enso"/></svg>' + half(1) + half(2) + '</div>' +
       '<svg class="mk" viewBox="0 0 200 200">' +
       '<g class="xp"><use href="#m-pose"/></g>' +
       '<g class="xa xh"><use href="#m-arc"/></g>' +
       '<g class="xl xL"><use href="#m-lidL"/></g><g class="xl xR"><use href="#m-lidR"/></g>' +
-      '<g class="xe xL xh"><use href="#m-eyeL"/></g><g class="xe xR xh"><use href="#m-eyeR"/></g>' +
-      '<g class="xs xg xh"><use href="#m-seal" class="sst"/></g>' +
+      '<g class="xe xL xh"><use href="#m-eyeL"/></g><g class="xe xR xh"><use href="#m-eyeR"/></g></svg></div>' +
+      '<svg class="mk" viewBox="0 0 200 200"><g class="xs xg xh"><use href="#m-seal" class="sst"/></g>' +
       '<g class="xs xi"><use href="#m-seal" class="sc"/></g></svg>';
   }
   function small(m, size) {
     var u = function (h, x) { return '<use href="#' + h + '"' + (x || '') + '/>'; };
-    var b = '';
-    if (size === 64) {
-      if (m === 'drawing' && still()) b = u('m-pose');
-      else if (m === 'drawing' || m === 'trying') b = u('m-enso', ' opacity=".2"') + u('m-arc');
-      else b = u('m-enso');
-      b += (m === 'awake' || m === 'launch') ? u('m-eyeL') + u('m-eyeR') : (m === 'trying' || m === 'one') ? u('m-lidL') + u('m-eyeR') : u('m-lidL') + u('m-lidR');
-      if (m === 'trying' || m === 'one') b += u('m-seal', ' class="sst"'); else if (m !== 'drawing') b += u('m-seal', ' class="sc"');
-    } else if (size === 36) {
-      if (m === 'drawing') b = u('m-enso-s', ' opacity=".2"') + u('m-arc-s') + u('m-lids-s');
-      else {
-        b = m === 'trying' ? u('m-enso-s', ' opacity=".2"') + u('m-arc-s') : u('m-enso-s');
-        b += (m === 'awake' || m === 'launch') ? u('m-eyes-s') : (m === 'trying' || m === 'one') ? u('m-eye1-s') : u('m-lids-s');
-        if (m !== 'trying') b += m === 'one' ? u('m-seal-s', ' class="sst"') : u('m-seal-s', ' class="sc"');
-      }
-    } else {
-      if (m === 'drawing' || m === 'trying') b = u('m-enso-s', ' opacity=".2"') + u('m-arc-s');
-      else return '<svg viewBox="0 0 200 200" width="22" height="22"><rect width="200" height="200" rx="44.74" fill="#E0432A"/><g transform="translate(100 100) scale(.92) translate(-100 -100)" fill="#F2EBDD"><use href="#m-enso"/><use href="#m-lids"/></g></svg>';
-    }
+    var b;
+    if (m === 'drawing' && still()) b = u('m-pose');
+    else if (m === 'drawing' || m === 'trying') b = u('m-enso', ' opacity=".2"') + u('m-arc');
+    else b = u('m-enso');
+    b += (m === 'awake' || m === 'launch') ? u('m-eyeL') + u('m-eyeR') : (m === 'trying' || m === 'one') ? u('m-lidL') + u('m-eyeR') : u('m-lidL') + u('m-lidR');
+    if (m === 'one') b += u('m-seal', ' class="sst"'); else if (m !== 'drawing' && m !== 'trying') b += u('m-seal', ' class="sc"');
     return '<svg class="mk" viewBox="0 0 200 200" width="' + size + '" height="' + size + '">' + b + '</svg>';
   }
   function sizes(m) { return [64, 36, 22].map(function (z) { return '<div style="text-align:center">' + small(m, z) + '<div style="font:500 10px var(--font);opacity:.6;margin-top:3px">' + z + '</div></div>'; }).join(''); }
@@ -1572,6 +1553,7 @@ p.idea b{color:var(--ink);font-weight:600}
   function draw(m, stamp) {
     stages.forEach(function (s) {
       var L = s.querySelector('.lm');
+      L.classList.remove('xoff');
       var spin = m === 'drawing' || m === 'trying';
       L.querySelector('.xrw').classList.remove('xwipe');
       vis(L.querySelector('.xr'), true);
@@ -1586,8 +1568,9 @@ p.idea b{color:var(--ink);font-weight:600}
       var ink = L.querySelector('.xs.xi'), stone = L.querySelector('.xs.xg'), wasInk = !ink.classList.contains('xh'), wasStone = !stone.classList.contains('xh');
       var showInk = m === 'still' || m === 'awake', fade = showInk && wasStone && !wasInk;
       ink.classList.remove('xst', 'xfade');
+      if (m !== 'awake') ink.classList.remove('xst2');
       if (fade) { void ink.getBoundingClientRect(); ink.classList.add('xfade'); vis(ink, true); timers.push(setTimeout(function () { vis(stone, false); }, 170)); }
-      else { vis(ink, showInk); vis(stone, one); }
+      else { vis(ink, showInk); vis(stone, m === 'one'); }
       if (showInk && !fade && (stamp || !wasInk)) { void ink.getBoundingClientRect(); ink.classList.add('xst'); }
       s.querySelector('.lm-name').textContent = MOODS[m][0];
       s.querySelector('.lm-means').textContent = MOODS[m][1];
@@ -1598,20 +1581,28 @@ p.idea b{color:var(--ink);font-weight:600}
   function clear() { timers.forEach(clearTimeout); timers = []; }
   function at(ms, f) { timers.push(setTimeout(f, ms)); }
   function launch(then) {
-    if (still()) { draw('still'); at(1400, function () { draw('awake'); }); if (then) at(2600, then); return; }
+    // The first frame: off (ink .4, the Play Stone, eyes closed), held 1.2 s here as if the app were still loading.
+    draw('still');
     stages.forEach(function (s) {
       var L = s.querySelector('.lm');
-      q(L, '.xl,.xe,.xs,.xa').forEach(function (e) { vis(e, false); e.classList.remove('xv', 'xgo', 'xst'); });
-      L.querySelector('.xr').style.opacity = 1; L.querySelector('.xp').classList.remove('xw');
-      var rw = L.querySelector('.xrw'); rw.classList.remove('xwipe'); void rw.getBoundingClientRect(); rw.classList.add('xwipe');
-      s.querySelector('.lm-name').textContent = MOODS.launch[0]; s.querySelector('.lm-means').textContent = MOODS.launch[1];
-      s.querySelector('.lm-sizes').innerHTML = sizes('still');
+      L.classList.add('xoff');
+      var k = L.querySelector('.xs.xi'); k.classList.remove('xst', 'xst2', 'xfade'); vis(k, false); vis(L.querySelector('.xs.xg'), true);
+      s.querySelector('.lm-name').textContent = 'Launch · off';
+      s.querySelector('.lm-means').textContent = MOODS.launch[1];
     });
-    at(570, function () { stages.forEach(function (s) { s.querySelector('.lm .xrw').classList.remove('xwipe'); }); });
-    at(570, function () { stages.forEach(function (s) { q(s, '.lm .xl').forEach(function (e) { vis(e, true); }); }); });
-    at(730, function () { stages.forEach(function (s) { var k = s.querySelector('.lm .xs.xi'); vis(k, true); k.classList.add('xst'); }); });
-    at(1050, function () { draw('still'); stages.forEach(function (s) { s.querySelector('.lm-name').textContent = 'Launch · Still'; }); });
-    at(1700, function () { draw('awake'); stages.forEach(function (s) { s.querySelector('.lm-name').textContent = 'Launch · ready, Awake'; }); });
+    if (still()) { at(1200, function () { draw('awake'); }); if (then) at(2600, then); return; }
+    at(1200, function () {
+      stages.forEach(function (s) {
+        var L = s.querySelector('.lm'), k = L.querySelector('.xs.xi');
+        L.classList.remove('xoff');
+        k.classList.remove('xst', 'xst2'); void k.getBoundingClientRect(); vis(k, true); k.classList.add('xst2');
+        s.querySelector('.lm-name').textContent = 'Launch · ready, lit';
+      });
+    });
+    at(1460, function () {
+      draw('awake');
+      stages.forEach(function (s) { s.querySelector('.lm .xs.xg').classList.add('xh'); s.querySelector('.lm-name').textContent = 'Launch · Awake, the splash fades'; });
+    });
     if (then) at(3000, then);
   }
   var CYCLE = [['drawing', 3000], ['trying', 3200], ['awake', 2200], ['still', 2000], ['one', 2400], ['awake', 2200]];

@@ -23,6 +23,11 @@ function inner(f: string): { body: string; box: string } {
 }
 /** A master in Paper ink (the Night version): Ink fills become Paper; the Play stays Seal. */
 const paper = (svg: string): string => svg.replaceAll(INK, PAPER);
+/** The launch's first frame (docs/motion.md › Launch): the Still mark off, its Paper ink at .4 and its Play Stone. */
+const off = (svg: string): string =>
+  paper(svg)
+    .replace(/<g id="(enso|lids)" fill="#F2EBDD"/g, '<g id="$1" fill="#F2EBDD" opacity=".4"')
+    .replace(/(<g id="seal" fill=")#E0432A"/, '$1#7A7166"');
 /** A tile master with square corners: stores and launchers apply their own mask. */
 const square = (svg: string): string => svg.replace(/(<rect id="tile"[^>]*?) rx="[^"]+"/, '$1');
 /** A master drawn into a box of `w` × `h` px. */
@@ -89,16 +94,16 @@ jobs.push([
   square1024('icon', (s) => square(s).replace(/<g transform[\s\S]*<\/g>\s*(?=<\/svg>)/, '')),
 ]);
 jobs.push(['apps/native/assets/adaptive-monochrome.png', 1024, 1024, scaled('mono-white', 1024, 0.74 * 0.66), true]);
-// Splash: iOS the Paper lockup (on Night, drawn by the splash screen); Android 12+ the mark alone inside its circle.
-const splash = lockup(300);
+// Splash: the app icon's drawing off, on Night (drawn by the splash screen): iOS 118 pt wide (at 3x), Android 12+
+// inside its circle (118 of its 196 dp).
 jobs.push([
   'apps/native/assets/splash.png',
-  splash.width,
-  300,
-  page(splash.width, 300, 'transparent', splash.svg),
+  354,
+  354,
+  page(354, 354, 'transparent', svgOf('still', 354, 354, off)),
   true,
 ]);
-jobs.push(['apps/native/assets/splash-android.png', 1024, 1024, scaled('still', 1024, 0.6, paper), true]);
+jobs.push(['apps/native/assets/splash-android.png', 1024, 1024, scaled('still', 1024, 0.6, off), true]);
 // Android TV banner: the brush lockup centred on Night with its soft light.
 const banner = lockup(96);
 jobs.push(['apps/native/assets/tv_banner.png', 320, 180, page(320, 180, LIGHT, banner.svg)]);
@@ -126,7 +131,7 @@ for (const [name, w, h] of [
   const l = lockup(Math.round(h * 0.4));
   jobs.push([`apps/native/assets/tvos/${name}.png`, w, h, page(w, h, LIGHT, l.svg)]);
 }
-// The web builds: the square icon at each manifest's size; webOS's splash the lockup on Night.
+// The web builds: the square icon at each manifest's size; webOS's splash the mark off on Night, as #splash draws it.
 for (const [t, size] of [
   ['web', 180],
   ['desktop', 180],
@@ -166,8 +171,7 @@ jobs.push([
     `<div style="position:relative;width:512px;height:512px"><div style="position:absolute;inset:0">${tile}</div><div style="position:absolute;inset:0">${svgOf('adaptive', 512, 512)}</div></div>`,
   ),
 ]);
-const tvSplash = lockup(240);
-jobs.push(['apps/web/targets/webos/splash.png', 1920, 1080, page(1920, 1080, NIGHT, tvSplash.svg)]);
+jobs.push(['apps/web/targets/webos/splash.png', 1920, 1080, page(1920, 1080, NIGHT, svgOf('still', 281, 281, off))]);
 
 // The favicons (web and desktop): the carved tile (the mark only scaled, on Seal) as it is.
 for (const t of ['web', 'desktop']) writeFileSync(new URL(`apps/web/targets/${t}/favicon.svg`, root), mark('carved'));

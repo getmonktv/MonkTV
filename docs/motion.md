@@ -84,7 +84,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 
 ## The verbs
 
-- **Wipe**: the web and TV launch splash; the guided setup's Done; an empty state the first time it mounts in a session.
+- **Wipe**: the guided setup's Done; an empty state the first time it mounts in a session.
   The ensō is revealed clockwise from its brush start, 293° clockwise from 12 o'clock (where the first board's ink first
   touches, (38.4, 73.3)): two half-disc clips, each a rotor turning 0 → 180° with the ensō counter-rotated inside it.
   Half 1 270 WIPE_IN, half 2 300 WIPE_OUT after it. Nested `overflow: hidden` views + rotate (native: one value, two
@@ -92,7 +92,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - **Draw**: Drawing, work running for more than 400 ms (opening, sync, search, buffering, the profile switch). The
   arc (the ensō's own first third, as the board's draw left it at 34 %) turns 0 → 360° about (100, 100), over the static ensō at 20 % (over video too, on its scrim disc), 1400 per lap, LAP, infinite; hidden at once when the work ends, never finishing its lap. `useSpin`: one rotating view. Off: the
   pose (`drawing-pose.svg`: the ensō ⅞ drawn from the brush start, lids, no Play).
-- **Stamp**: the Play is inked at the end of the launch draw and on the first frame after Opening, as the first board
+- **Stamp**: the Play is inked when he lights up at launch (over the Stone one) and on the first frame after Opening, as the first board
   stamps it: opacity 0 → 1 and scale 1.7 → 1 together, 320 STAMP (opacity clamps at 1 through the overshoot), no turn.
   Origin the board's (110, 79), right of the Play's centroid.
   Off: the Play shown.
@@ -112,20 +112,23 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 
 ## Sequences
 
-- **Launch, web and TVs** (`#splash` in `apps/web/index.html`, plain CSS with `-webkit-` keyframes, outside React):
-  0–270 wipe half 1, 270–570 half 2, lids fade in 570–730, at 730 the Play stamps (320), Still at 1050. The lockup then
-  holds Still. The first board drew the ensō with a 1.5 s stroke mask, faded the lids in over 0.5 s and stamped at
-  2.05 s; the app keeps its stamp and its brush start but draws with the 570 ms wipe, so no mask runs and the splash is
-  Still in about a second (`docs/decisions.md`). When the app is ready (at any moment) the mark wakes (160) while the splash
-  fades over the first screen (200), at the same time, with no wait. The animation rules sit under `.go #splash …`
-  inside `@media (prefers-reduced-motion: no-preference)`; a 6-line ES5 inline script in `<head>`, before the splash,
-  adds `go` to `<html>` only above the `lowEnd` cut: `/Chrome\/(\d+)/` > 79 on webOS and > 88 on VIDAA;
-  `tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')` (synchronous) ≥ 6.5 on Tizen; always on
-  web and desktop. The same cuts as `platform/src/{webos,tizen,vidaa}.ts`, which stay the source; check the Tizen
-  `config.xml` CSP (it may need `'unsafe-inline'` or the script's hash). Old TVs and reduced motion: the static Still
-  lockup, then a cut.
-- **Launch, native**: the OS splash is the static Still lockup on Night (it cannot animate). The first screen mounts an
-  in-app copy of it, hides the OS splash, then the copy wakes (160) and fades (200). Motion off: a cut.
+- **Launch** (owners, Dec 2026): he is off with his eyes closed, then wakes up. First frame (the OS splash on iOS,
+  Android and tvOS; `#splash` on web and TVs): the app icon's drawing on Night, off (ensō and lids at .4, the Play
+  Stone). He stays off until the app is ready (`platform.ready()`, no fixed wait), then: 0–200 he lights up (.4 → 1,
+  linear); 100–420 the Seal Play is stamped over the Stone one (1.7 → 1, STAMP); 260–420 he wakes (lids 80, eyes 160
+  ENTER); 420–620 the splash fades over the first screen. Reduced motion, Animations off and `lowEnd` TVs: a cut from
+  off to Awake, then the 200 ms fade.
+  - **Web and TVs** (`#splash` in `apps/web/index.html`, drawn by `apps/web/vite.config.ts`, plain CSS with `-webkit-`
+    keyframes, outside React): the off frame is static CSS; `ready()` adds `awake` and removes the splash on its
+    `out` animation's end (or 100 ms after, a hidden tab runs none). The sequence's rules sit under `.go #splash …`
+    inside `@media (prefers-reduced-motion: no-preference)`; a 6-line ES5 inline script in `<head>`, before the splash,
+    adds `go` to `<html>` only above the `lowEnd` cut: `/Chrome\/(\d+)/` > 79 on webOS and > 88 on VIDAA;
+    `tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')` (synchronous) ≥ 6.5 on Tizen; always
+    on web and desktop. The same cuts as `platform/src/{webos,tizen,vidaa}.ts`, which stay the source; `ready()` drops
+    `go` when Animations are off. Check the Tizen `config.xml` CSP (it may need `'unsafe-inline'` or the script's hash).
+  - **Native**: the OS splash is the static off frame (`splash.png`, `splash-android.png`, 118 pt). The first screen
+    mounts an in-app copy of it (`LaunchCopy`, `<Mark off />`), hides the OS splash, then the copy runs the sequence
+    (lit at once, Awake at 260, the fade at 420).
 - **Opening a title**: 0–400 ms only the backdrop and scrim; then Draw while `working` (only when no title logo shows;
   the logo keeps its pulse); a source that did not play: One eye open while the arc keeps turning, its eye re-opening
   per source; first frame: the Play stamps, he wakes and the opening card fades into the picture (fade 180). Refused,

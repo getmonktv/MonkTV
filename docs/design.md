@@ -269,8 +269,8 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
     drawing at .92 in Paper on a Seal tile, its Play in Ink (as `mono-seal.svg`)
   - **Monochrome**: `mono.svg` (black), `mono-white.svg`, `mono-seal.svg` (Paper ink, Ink Play, on Seal): the mark in
     one colour with its Play solid in that colour
-  - **Splash**: iOS and the HTML `#splash`: the Paper lockup on Night, today's sizes. Android 12+: the mark alone
-    inside the 192 dp circle (no wordmark)
+  - **Splash**: the app icon's drawing, off (Paper ink at .4, the Play Stone, eyes closed) on Night, no wordmark:
+    118 pt on iOS and Android 12+ (inside its 192 dp circle), 30 vw / 26 vh in the HTML `#splash`
   - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play), one image per layer
     at each size (`@react-native-tvos/config-tv`'s `iconLayers`), so the focused icon moves in parallax; Top Shelf:
     the lockup centred on the TV tile's ground
@@ -278,7 +278,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
     light (radial `#221D18` → `#0F0D0B`, 120 % × 90 % at 30 % / 20 %), the same light as the board's Night lockup card
     in store art
   - **webOS, Tizen, VIDAA, Vega**: `icon.svg` at each manifest's sizes; webOS `largeIcon` the same, `splash.png` the
-    lockup on Night, `splashBackground` `#0F0D0B`
+    mark off on Night, as `#splash` draws it, `splashBackground` `#0F0D0B`
   - **Web**: favicon `carved.svg`; the web target's `manifest.webmanifest` (installable): `icon.svg` at 512, maskable
     `adaptive.svg` on `icon.svg`'s tile at 512, Night background and theme colour
 
@@ -321,11 +321,13 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quoted are unchanged.
 
-- **Launch** (OS splash (native), `#splash` (web, desktop, TVs)): Still lockup on Night, no words. Web and new TVs
-  draw it (`docs/motion.md`); old TVs show it still
-- **Boot hand-off** (`platform.ready()`): Awake as the splash fades over the first screen, no wait. Native: the first
-  screen mounts an in-app copy of the OS splash, hides the OS splash, then wakes and fades (same timings). Motion off:
-  a cut
+- **Launch** (OS splash (native), `#splash` (web, desktop, TVs); owners, Dec 2026): he is off with his eyes closed,
+  then wakes up. The first frame is the app icon's drawing (Still, as the icon) on Night, off: the ink at .4, the Play
+  Stone, no words, so tapping the icon flows straight into it. He stays off until the app is ready, however long
+- **Boot hand-off** (`platform.ready()`, no fixed wait): he lights up (200 ms), the Play turns vermilion with the
+  stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
+  screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced
+  motion, Animations off and old TVs: a cut from off to Awake, then the fade
 - **Guided setup** (`Setup.tsx`): Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
   draw, today's words
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
