@@ -351,6 +351,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 
 No official documentation could be read; the store takes only partners' hosted HTTPS apps. The notes below come from community ports and are unverified ([stremio-vidaa-tv](https://github.com/NoobyGains/stremio-vidaa-tv), [vidaa-edge](https://github.com/weinzii/vidaa-edge)).
 
+- **Store.** No public developer portal: the developer account and portal are for partners only. Publishing means asking VIDAA through its contact page, filling in a partner form, signing a contract with fees, and working with a partner manager. The app is a web app hosted over HTTPS by the partner, and VIDAA submits it. Agencies (Muvi, Enveu) do it for a fee. Sources: [Muvi](https://help.muvi.com/help/how-to-create-and-publish-your-vidaa-app), [Nuvio #790](https://github.com/NuvioMedia/NuvioTVSmart/issues/790).
 - **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
 - **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96. Seen on a 55A56FEVS (U06.12, `V0000.06.12K.N1213`, Dec 2026): Vewd Core 4.21, `Chrome/84.0.4147.140 … OPR/46 OMI/4.21.2.50 … VIDAA/6.0(Hisense;SmartTV;55A56FEVS;…)`, Devtools disabled.
 - **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
