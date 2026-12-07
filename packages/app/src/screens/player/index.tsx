@@ -1,33 +1,20 @@
-// The player: a HUD over the one VideoSurface (the shell mounts it; this screen is transparent). Titles show their
-// position and seek with Left/Right (presses add up and go out as one seek once the keys rest; a held key takes bigger
-// steps); channels show their programme and zap with Up/Down and CH± (on phones ⌃ ⌄, and ↺ for the previous channel); digits pick a channel by number and '0' alone the previous one. The HUD hides after 4 s without a key,
-// except while paused, opening, waiting for the stream, failed or with the sheet open. A paused film or episode also
-// shows its synopsis (the episode's, else the title's) and the clock time it ends if played on.
-// Keys come here before norigin: the hidden HUD takes every key (the first one shows it), the bar keeps Left/Right for
-// seeking, and the buttons move with norigin. A title's HUD also opens the Episodes panel (another episode or season)
-// and the Sources panel (what the search found for what plays); browsing them opens nothing, a pick goes through the
-// normal play path (the stream that plays is closed before the next one opens). The sheets are modal (CH± goes through
-// the tracks sheet over a channel). Back:
-// typed digits, then the HUD, then the screen: the stream stops, unless a channel goes back to a screen that shows video
-// (Live and the Guide keep it in their preview).
-// Touch builds: the picture takes gestures (Gestures.tsx), and a lock button in the header hides the HUD and leaves only
-// the tap, which shows "Tap to unlock" (as does Back) for a few seconds.
-// Over a live channel, Left (or Guide, or the Channels button) opens the channel list and the guide (Channels.tsx):
-// browsing there opens nothing; OK or a tap on a channel plays it through playChannel.
-// A live channel's controls follow ARVIO's: Restart (the programme on air from its start, through catch-up; without it
-// the channel opens again), the previous channel, back 10 s, play/pause (the remote's first focus), forward 10 s, the
-// next channel, Back to live; phones keep play/pause and the 10 s in the middle. Pause keeps the one connection, the
-// 10 s stay inside what the stream holds, and Back to live seeks there when it holds the edge, else opens the channel
-// again (model.ts liveButtons, toLive). The remote's Play/Pause, Rewind and Fast-forward keys do the same, also with
-// the HUD hidden. A past programme of a channel pauses too and has Back to live.
-// An episode that ends with a next one shows the Up Next card in place of the HUD (`offerNext`, model.ts): Play now, a
-// 10 s countdown or OK plays it through playNext (the normal path: the old stream closes before the next opens); Back
-// or Cancel leaves for the title page. Credits (skip segments) open the same card before the end.
-// Skip segments (intro, recap, credits; `findSegments`, by catalog ids only): a Skip button at the bottom right while
-// one plays. With the HUD hidden it holds the focus for 15 s at most: OK skips, Back hides it, every other key does what
-// it does without it (the first one shows the HUD, whose usual control takes the focus); with the HUD it is the last
-// of its buttons. Credits with a next episode open Up Next instead. Settings › Skip intros and recaps skips those alone,
-// once each per playback.
+// The player: a HUD over the one VideoSurface (the shell mounts it; this screen is transparent). It hides after a few
+// seconds without a key or a touch, except while paused, opening, waiting, failed or with a panel open.
+// - Titles: Left/Right seek (presses add up into one seek once the keys rest; a held key takes bigger steps). Paused, a
+//   film or episode shows its synopsis and when it would end. Episodes and Sources panels: browsing opens nothing, a
+//   pick goes through the normal play path (the old stream closes before the next opens).
+// - Channels: Up/Down and CH± zap, digits pick by number ('0' alone: the previous channel), Left or Guide opens the
+//   channel list and guide (Channels.tsx). Controls as ARVIO's (model.ts liveButtons, toLive): Restart (the programme
+//   on air through catch-up, else the channel again), previous channel, ±10 s inside what the stream holds, play/pause
+//   (the remote's first focus; pausing keeps the one connection), next channel, Back to live. The remote's media keys
+//   do the same with the HUD hidden.
+// - Up Next (`offerNext`): an episode with a next one ends, or reaches its credits, on a card: Play now, a 10 s
+//   countdown or OK plays it through playNext; Back or Cancel leaves for the title page.
+// - Skip segments (`findSegments`, by catalog ids only): a Skip button while one plays, alone (holding OK and Back) for
+//   15 s at most with the HUD hidden. Settings › Skip intros and recaps skips those once each per playback.
+// - Touch builds: gestures on the picture (Gestures.tsx), and a lock that leaves only "Tap to unlock".
+// Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
+// goes back to a screen that shows video (Live and the Guide keep it in their preview).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import type { BrowserLimit } from '@monktv/player/types';
@@ -151,6 +138,29 @@ function focusSoon(key: string): void {
   tick();
 }
 
+/** A flag that stays on `ms` after the last `flash()`; `end()` turns it off now. */
+function useFlash(ms: number): [boolean, () => void, () => void] {
+  const [on, setOn] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const end = useCallback(() => {
+    clearTimeout(timer.current);
+    setOn(false);
+  }, []);
+  const flash = useCallback(() => {
+    setOn(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(end, ms);
+  }, [ms, end]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [on, flash, end];
+}
+
+/** The screen under the player's, if any. */
+function below(): ReturnType<typeof shownStack>[number] | undefined {
+  const stack = shownStack(nav.getState());
+  return stack[stack.length - 2];
+}
+
 /** Epoch seconds, updated each minute (the clock and the programme on air). */
 function useMinute(): number {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -194,12 +204,12 @@ function useProgramme(p: Playing | undefined, now: number): { now?: Programme; n
       if (guide) await guide.load([channel.channel.id]);
       if (ctl.signal.aborted) return;
       const [a, b] = (guide ? guide.nowNext(channel.channel.id, Math.floor(Date.now() / 1000)) : undefined) ?? [];
-      setOut({ id, ...(a ? { now: a } : {}), ...(b ? { next: b } : {}) });
+      setOut({ id, now: a, next: b });
     });
     return () => ctl.abort();
   }, [id, stale]);
   if (!out || out.id !== id) return { known: false };
-  return { ...(out.now ? { now: out.now } : {}), ...(out.next ? { next: out.next } : {}), known: true };
+  return { now: out.now, next: out.next, known: true };
 }
 
 const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
@@ -245,7 +255,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const failure: { message: string; browser?: BrowserLimit } | undefined =
     playFailure ??
     (!working && playing && dropped
-      ? { message: player.message(dropped.reason), ...(dropped.browser ? { browser: dropped.browser } : {}) }
+      ? { message: player.message(dropped.reason), browser: dropped.browser }
       : undefined);
   const hasTracks = useHasTracks();
   const isTitle = shown?.kind === 'title';
@@ -266,7 +276,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // The live keys a remote could not guess, said once: the first live channel full screen on a TV.
   useHintToast('live-keys', t.liveKeysHint, u.tv && live && status === 'playing');
   const previous = usePlay((s) => s.previous);
-  const asked0 = usePlay((s) => s.asked);
+  const asked = usePlay((s) => s.asked);
   // Number entry needs the channels.
   useEffect(() => {
     if (live) startLive();
@@ -295,7 +305,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       .then(
         (eps) => {
           const e = eps.find((x) => x.episode === episode);
-          if (alive && e) setEpInfo({ key, name: e.name, ...(e.overview ? { overview: e.overview } : {}) });
+          if (alive && e) setEpInfo({ key, name: e.name, overview: e.overview });
         },
         () => undefined,
       );
@@ -305,7 +315,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     };
   }, [userKey]);
   // The title's logo (catalog details, metadata only) for the HUD and the opening screen.
-  const titleId = shown && shown.kind === 'title' ? shown.title.id : asked0?.title.id;
+  const titleId = shown && shown.kind === 'title' ? shown.title.id : asked?.title.id;
   const [logo, setLogo] = useState<{ id: string; uri: string } | undefined>();
   useEffect(() => {
     if (!titleId) return undefined;
@@ -383,22 +393,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const isLocked = locked && !failure && !card;
   const lockedNow = useRef(isLocked);
   lockedNow.current = isLocked;
-  const [unlockShown, setUnlockShown] = useState(false);
-  const unlockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flashUnlock = useCallback(() => {
-    setUnlockShown(true);
-    if (unlockTimer.current !== undefined) clearTimeout(unlockTimer.current);
-    unlockTimer.current = setTimeout(() => {
-      unlockTimer.current = undefined;
-      setUnlockShown(false);
-    }, UNLOCK_MS);
-  }, []);
-  useEffect(
-    () => () => {
-      if (unlockTimer.current !== undefined) clearTimeout(unlockTimer.current);
-    },
-    [],
-  );
+  const [unlockShown, flashUnlock, hideUnlock] = useFlash(UNLOCK_MS);
 
   // ── HUD ──
   const [hud, setHud] = useState(true);
@@ -448,7 +443,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                   : PLAYBACK;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
-  /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
+  /** Shows the HUD a while more; `focus`: also puts the remote on its usual control when it was hidden. */
   const show = useCallback(
     (focus = true) => {
       setHud((was) => {
@@ -495,22 +490,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     [seeker],
   );
   // The bar alone: keys that seek while the HUD is hidden show only the bar, for STRIP_MS after the last one.
-  const [strip, setStrip] = useState(false);
-  const stripTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flashStrip = useCallback(() => {
-    setStrip(true);
-    if (stripTimer.current !== undefined) clearTimeout(stripTimer.current);
-    stripTimer.current = setTimeout(() => {
-      stripTimer.current = undefined;
-      setStrip(false);
-    }, STRIP_MS);
-  }, []);
-  const endStrip = useCallback(() => {
-    if (stripTimer.current !== undefined) clearTimeout(stripTimer.current);
-    stripTimer.current = undefined;
-    setStrip(false);
-  }, []);
-  useEffect(() => () => endStrip(), [endStrip]);
+  const [strip, flashStrip, endStrip] = useFlash(STRIP_MS);
   const togglePause = useCallback(() => {
     const s = playback.state().status;
     if (s === 'paused') playback.resume();
@@ -551,15 +531,14 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Leaving ──
   const leave = useCallback(() => {
     seeker.cancel();
-    const stack = shownStack(nav.getState());
-    const below = stack[stack.length - 2];
+    const under = below();
     const p = player.getState().playing;
     const err = player.getState().failure;
     // A channel goes on playing in the preview of a screen with video (Live, the Guide); everything else stops.
-    const keep = !!below && !!routes[below.screen].video && !!p && p.kind === 'channel' && !p.catchup && !err;
+    const keep = !!under && !!routes[under.screen].video && !!p && p.kind === 'channel' && !p.catchup && !err;
     player.clearFailure();
     if (!keep) void player.stop();
-    if (stack.length > 1) nav.back();
+    if (under) nav.back();
     else nav.reset('home');
   }, [seeker]);
 
@@ -573,9 +552,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     seeker.cancel();
     player.clearFailure();
     void player.stop();
-    const stack = shownStack(nav.getState());
-    const below = stack[stack.length - 2];
-    if (below && below.screen === 'title' && below.params.id === p.title.id) nav.back();
+    const under = below();
+    if (under && under.screen === 'title' && under.params.id === p.title.id) nav.back();
     else nav.replace('title', { id: p.title.id });
   }, [leave, seeker]);
 
@@ -655,11 +633,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Error actions ──
   // The title asked for (also when nothing was found), else what played, else the title page below.
   const failedTitle = playFailure?.request?.title ?? (shown?.kind === 'title' ? shown.title : undefined);
-  const titleBelow = (() => {
-    const stack = shownStack(nav.getState());
-    const below = stack[stack.length - 2];
-    return below && below.screen === 'title' && typeof below.params.id === 'string' ? below.params.id : undefined;
-  })();
+  const under = below();
+  const titleBelow =
+    under && under.screen === 'title' && typeof under.params.id === 'string' ? under.params.id : undefined;
   const otherId = failedTitle?.id ?? titleBelow;
   const actions: FailAction[] = failure
     ? actionsFor(failure.message, {
@@ -701,10 +677,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     player.clearFailure();
     void player.stop();
     // The title page opens its sources panel at once (for this episode): restore state in its nav entry.
-    const stack = shownStack(nav.getState());
-    const below = stack[stack.length - 2];
-    if (titleBelow === otherId && below) {
-      nav.save(below.key, { ...(below.state as object | undefined), sources: ep });
+    const under = below();
+    if (titleBelow === otherId && under) {
+      nav.save(under.key, { ...(under.state as object | undefined), sources: ep });
       nav.back();
     } else {
       nav.replace('title', { id: otherId });
@@ -736,7 +711,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Panels: another episode, another source (the normal play path; nothing opens while browsing) ──
   // They show what is asked for: while another episode opens, that one (its search is the one under way), not the
   // episode that played.
-  const asked = asked0;
   const panelFor = isTitle ? (asked ?? (shown?.kind === 'title' ? shown : undefined)) : undefined;
   const targetEp =
     panelFor && panelFor.season !== undefined && panelFor.episode !== undefined
@@ -1004,14 +978,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Phone and desktop: a tap on the picture shows or hides the HUD ──
   // The tap that shows the HUD only shows it: its controls take touches a moment later (else the same tap would land on
   // the play/pause button that has just appeared under the finger).
-  const [touchable, setTouchable] = useState(true);
-  const guard = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (guard.current !== undefined) clearTimeout(guard.current);
-    },
-    [],
-  );
+  const [guarded, guard] = useFlash(REVEAL_TAP_MS);
   const tap = useCallback(() => {
     if (card) return;
     if (lockedNow.current) {
@@ -1022,16 +989,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       setHud(false);
       return;
     }
-    if (!hud) {
-      setTouchable(false);
-      if (guard.current !== undefined) clearTimeout(guard.current);
-      guard.current = setTimeout(() => {
-        guard.current = undefined;
-        setTouchable(true);
-      }, REVEAL_TAP_MS);
-    }
+    if (!hud) guard();
     show(false);
-  }, [card, hud, show, flashUnlock]);
+  }, [card, hud, show, flashUnlock, guard]);
   const lock = useCallback(() => {
     setLocked(true);
     setHud(false);
@@ -1039,9 +999,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [flashUnlock]);
   const unlock = useCallback(() => {
     setLocked(false);
-    setUnlockShown(false);
+    hideUnlock();
     show(false);
-  }, [show]);
+  }, [show, hideUnlock]);
 
   // ── Device: awake while something plays, full screen while here ──
   const awake = working || status === 'playing' || status === 'buffering' || status === 'opening';
@@ -1106,7 +1066,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     pausedInfo && shown && shown.kind === 'title' ? (ep?.overview || shown.title.overview || '').trim() : '';
   // Every box-none layer of the HUD follows this: react-native-web's box-none gives its children pointer events again, so
   // a hidden HUD must say none at each layer, or its invisible buttons take the taps.
-  const through = visible && (touchable || !!failure) ? pe.boxNone : pe.none;
+  const through = visible && (!guarded || !!failure) ? pe.boxNone : pe.none;
   const sp = (n: number, phone: number): number => (u.stacked ? phone : u.px(n));
 
   const nameLine =
@@ -1303,7 +1263,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const skipButton = seg ? (
     <SkipPill seg={seg} label={t.skip[seg.kind]} focusKey={SKIP} onPress={() => skip(seg)} />
   ) : null;
-  const playPauseLabel = paused ? t.play : t.pause;
   const gapX = sp(18, 14);
   const icon = (key: string, name: IconName, label: string, onPress: () => void, off?: boolean): ReactElement => (
     <View key={key} style={{ marginRight: gapX }}>
@@ -1331,6 +1290,30 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     player.zap(dir);
     show(false);
   };
+  const scrub = (s: number | undefined): void => {
+    setScrubTo(s);
+    show(false);
+  };
+  const bar = seekable ? (
+    <Position
+      focusKey={BAR}
+      target={target}
+      onPress={togglePause}
+      onScrub={scrub}
+      onSeek={(s) => {
+        seekTo(s);
+        show(false);
+      }}
+    />
+  ) : null;
+  /** A phone's ±10 s: the title's seek, or inside what a channel's stream holds. */
+  const step = (dir: 1 | -1): void => {
+    if (!seekable) return liveSeek(dir);
+    seekBy(dir, false);
+    show(false);
+  };
+  const stepBack = (seekable && !gestures) || canBack;
+  const stepForward = (seekable && !gestures) || canForward;
   const playPauseIcon = (): ReactElement =>
     icon(PLAYPAUSE, paused ? 'play' : 'pause', paused ? t.play : t.pause, togglePause);
   const toLiveButton = canToLive ? (
@@ -1372,9 +1355,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         minHeight: u.px(68),
       }}
     >
-      {seekable && !u.tv && !channelItem
-        ? icon(PLAYPAUSE, paused ? 'play' : 'pause', playPauseLabel, togglePause)
-        : null}
+      {seekable && !u.tv && !channelItem ? playPauseIcon() : null}
       {liveTransport}
       {panelIcons}
       {hasTracks ? icon(TRACKS, 'tracks', t.tracks, () => setSheet('tracks')) : null}
@@ -1393,44 +1374,38 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     u.stacked && pausable && !failure && !working && scrubTo === undefined ? (
       <View style={[fill, through, { alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
         {/* A channel's 10 s go inside what its stream holds; no gesture does them. */}
-        {(seekable && !gestures) || canBack ? (
-          <IconButton
-            overVideo
-            icon="rewind"
-            label={t.rewind}
-            focusKey="player-rewind"
-            onPress={() => {
-              if (seekable) {
-                seekBy(-1, false);
-                show(false);
-              } else liveSeek(-1);
-            }}
-            size={48}
-          />
+        {stepBack ? (
+          <>
+            <IconButton
+              overVideo
+              icon="rewind"
+              label={t.rewind}
+              focusKey="player-rewind"
+              onPress={() => step(-1)}
+              size={48}
+            />
+            <View style={{ width: 40 }} />
+          </>
         ) : null}
-        {(seekable && !gestures) || canBack ? <View style={{ width: 40 }} /> : null}
         <HudIcon
           big
           icon={paused ? 'play' : 'pause'}
-          label={playPauseLabel}
+          label={paused ? t.play : t.pause}
           focusKey={PLAYPAUSE}
           onPress={togglePause}
         />
-        {(seekable && !gestures) || canForward ? <View style={{ width: 40 }} /> : null}
-        {(seekable && !gestures) || canForward ? (
-          <IconButton
-            overVideo
-            icon="forward"
-            label={t.forward}
-            focusKey="player-forward"
-            onPress={() => {
-              if (seekable) {
-                seekBy(1, false);
-                show(false);
-              } else liveSeek(1);
-            }}
-            size={48}
-          />
+        {stepForward ? (
+          <>
+            <View style={{ width: 40 }} />
+            <IconButton
+              overVideo
+              icon="forward"
+              label={t.forward}
+              focusKey="player-forward"
+              onPress={() => step(1)}
+              size={48}
+            />
+          </>
         ) : null}
       </View>
     ) : null;
@@ -1461,21 +1436,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {panelIcons}
         </FocusGroup>
       </View>
-      {seekable ? (
-        <Position
-          focusKey={BAR}
-          target={target}
-          onPress={togglePause}
-          onScrub={(s) => {
-            setScrubTo(s);
-            show(false);
-          }}
-          onSeek={(s) => {
-            seekTo(s);
-            show(false);
-          }}
-        />
-      ) : null}
+      {bar}
       <TrackChips onTracks={() => setSheet('tracks')} onPlayback={() => setSheet('playback')} />
       {skipInRow ? <View style={{ alignItems: 'flex-end', marginTop: 10 }}>{skipButton}</View> : null}
     </>
@@ -1495,10 +1456,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               icon="chevron-up"
               label={t.chUp}
               size={52}
-              onPress={() => {
-                player.zap(1);
-                show(false);
-              }}
+              onPress={() => zapBy(1)}
               testID="player-ch-up"
             />
           </View>
@@ -1524,10 +1482,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             icon="chevron-down"
             label={t.chDown}
             size={52}
-            onPress={() => {
-              player.zap(-1);
-              show(false);
-            }}
+            onPress={() => zapBy(-1)}
             testID="player-ch-down"
           />
         ) : null}
@@ -1559,15 +1514,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             seekable={seekable}
             live={live}
             onSeek={seekTo}
-            onScrub={(s) => {
-              setScrubTo(s);
-              show(false);
-            }}
+            onScrub={scrub}
             onPlayPause={togglePause}
-            onZap={(dir) => {
-              player.zap(dir);
-              show(false);
-            }}
+            onZap={zapBy}
           />
         ) : (
           <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
@@ -1706,21 +1655,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                   <>
                     {programme}
                     {buttons}
-                    {seekable ? (
-                      <Position
-                        focusKey={BAR}
-                        target={target}
-                        onPress={togglePause}
-                        onScrub={(s) => {
-                          setScrubTo(s);
-                          show(false);
-                        }}
-                        onSeek={(s) => {
-                          seekTo(s);
-                          show(false);
-                        }}
-                      />
-                    ) : null}
+                    {bar}
                   </>
                 )}
               </View>
@@ -1778,13 +1713,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <SourcesSheet
             key={targetKey}
             title={panelFor.title}
-            {...(targetEp ? { ep: targetEp } : {})}
-            {...(targetEp
-              ? {
-                  subtitle: targetKey === shown?.userKey && sub ? sub : episodeCode(targetEp.season, targetEp.episode),
-                }
-              : {})}
-            {...(pinned ? { playing: pinned } : {})}
+            ep={targetEp}
+            subtitle={
+              targetEp && (targetKey === shown?.userKey && sub ? sub : episodeCode(targetEp.season, targetEp.episode))
+            }
+            playing={pinned}
             onClose={closePanel}
             onPick={pickSource}
             onAddSource={addSource}
@@ -1813,21 +1746,11 @@ function ActionButton({
   primary: boolean;
   onPress(): void;
 }): ReactElement {
-  const label =
-    action === 'app'
-      ? t.useApp
-      : action === 'retry'
-        ? t.retry
-        : action === 'other'
-          ? t.other
-          : action === 'settings'
-            ? t.settings
-            : t.back;
-  const icon = action === 'retry' ? 'play' : action === 'back' ? 'back' : undefined;
+  const label = { app: t.useApp, retry: t.retry, other: t.other, settings: t.settings, back: t.back }[action];
   return (
     <Button
       primary={primary}
-      {...(icon ? { icon } : {})}
+      icon={action === 'retry' ? 'play' : action === 'back' ? 'back' : undefined}
       label={label}
       focusKey={`player-${action}`}
       testID={`player-${action}`}
