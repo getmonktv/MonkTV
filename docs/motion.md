@@ -28,32 +28,32 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
 
 Durations (ms):
 
-| Name | ms |
-|---|---|
-| lids (the lids' fade) | 80 |
-| press | 100 |
-| fast (focus lift, bleed) | 140 |
-| eyes | 160 |
-| fade | 180 |
-| enter (dialogs, sheets, rows) | 220 |
-| open (TV card opening) | 280 |
-| hero (billboard crossfade) | 300 |
-| stamp (the first board's) | 320 |
-| wipe | 570 (270 + 300) |
-| lap | 1400 |
-| wash (skeleton pulse) | 1400 |
+| Name                          | ms              |
+| ----------------------------- | --------------- |
+| lids (the lids' fade)         | 80              |
+| press                         | 100             |
+| fast (focus lift, bleed)      | 140             |
+| eyes                          | 160             |
+| fade                          | 180             |
+| enter (dialogs, sheets, rows) | 220             |
+| open (TV card opening)        | 280             |
+| hero (billboard crossfade)    | 300             |
+| stamp (the first board's)     | 320             |
+| wipe                          | 570 (270 + 300) |
+| lap                           | 1400            |
+| wash (skeleton pulse)         | 1400            |
 
 Curves:
 
-| Name | Curve | For |
-|---|---|---|
-| linear | `linear` | the lids' fade |
-| MOVE | `cubic-bezier(0.2, 0, 0, 1)` | state changes (focus, press, bleed) |
-| ENTER | `cubic-bezier(0.05, 0.7, 0.1, 1)` | what arrives (eyes, dialogs, toasts) |
-| WIPE_IN | `cubic-bezier(0.4, 0, 1, 1)` | the wipe's first half |
-| WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)` | the wipe's second half, the brush lifting |
-| STAMP | `cubic-bezier(0.3, 1.6, 0.5, 1)` | the stamp, the first board's: lands with an overshoot |
-| LAP | `cubic-bezier(0.45, 0.05, 0.35, 1)` | each lap of the Drawing arc |
+| Name     | Curve                               | For                                                   |
+| -------- | ----------------------------------- | ----------------------------------------------------- |
+| linear   | `linear`                            | the lids' fade                                        |
+| MOVE     | `cubic-bezier(0.2, 0, 0, 1)`        | state changes (focus, press, bleed)                   |
+| ENTER    | `cubic-bezier(0.05, 0.7, 0.1, 1)`   | what arrives (eyes, dialogs, toasts)                  |
+| WIPE_IN  | `cubic-bezier(0.4, 0, 1, 1)`        | the wipe's first half                                 |
+| WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)`  | the wipe's second half, the brush lifting             |
+| STAMP    | `cubic-bezier(0.3, 1.6, 0.5, 1)`    | the stamp, the first board's: lands with an overshoot |
+| LAP      | `cubic-bezier(0.45, 0.05, 0.35, 1)` | each lap of the Drawing arc                           |
 
 `pressDelay` 80, `longPress` 500 and the key-rest timings stay as today.
 
@@ -96,8 +96,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   Off: the Play shown.
 - **Wake**: to Awake or One eye open (the first frame, the end of launch, the boot hand-off, each new source tried).
   The first board's lids give way to their domed eyes. Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1,
-  scaleY 0.2 → 1, 160 ENTER, from each eye's centre: (78.5, 119) / (120.5, 119) on the mid and brush masters, (75,
-  124) / (123, 124) on the small one. Back to Still
+  scaleY 0.2 → 1, 160 ENTER, from each eye's centre: (78.5, 119) / (120.5, 119) on the mid and brush masters, (75, 124) / (123, 124) on the small one. Back to Still
   (the exit dialog): a 120 ms crossfade, no scale. One eye open re-opens its eye from 0.2 for each source tried. Off:
   an instant swap.
 - **Bleed**: focus on a TV control or a keyboard-focused button (never a touch press). The new fill appears at once at
@@ -169,13 +168,13 @@ unprefixed properties, behind `.go`.
 
 ## Reduced motion and Animations off
 
-| | Reduced motion (iOS, tvOS, Android's Remove animations, the browser's media query) | Animations off, old TVs |
-|---|---|---|
-| Wipe | none: the ensō shown | none |
-| Draw | the pose | the pose |
-| Stamp, wake, bleed | crossfades ≤ 200 ms | instant |
-| Scale (press, focus lift, stamp, held sink) | none: the end state at once | none |
-| Skeleton wash | none | none |
-| Pages, dialogs | fades | instant |
+|                                             | Reduced motion (iOS, tvOS, Android's Remove animations, the browser's media query) | Animations off, old TVs |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------- |
+| Wipe                                        | none: the ensō shown                                                               | none                    |
+| Draw                                        | the pose                                                                           | the pose                |
+| Stamp, wake, bleed                          | crossfades ≤ 200 ms                                                                | instant                 |
+| Scale (press, focus lift, stamp, held sink) | none: the end state at once                                                        | none                    |
+| Skeleton wash                               | none                                                                               | none                    |
+| Pages, dialogs                              | fades                                                                              | instant                 |
 
 Old TV engines do not know the reduced-motion query (Chromium < 74): there the Animations switch is the only control.

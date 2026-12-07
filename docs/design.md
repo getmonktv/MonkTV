@@ -36,44 +36,44 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
 
 Brand colours:
 
-| Name | Hex | Role |
-|---|---|---|
-| Night | `#0F0D0B` | Night page; the player's ground in every theme; text on Seal |
-| Ink | `#1B1713` | text and the mark on Paper; Night's surfaces |
-| Raised | `#2A241F` | Night's raised fill: TV controls at rest, disabled, fields, skeletons |
-| Stone | `#7A7166` | glyphs at rest, hairline art, text of 24 px and up only |
-| Ash | `#A39A8E` | secondary text on Night |
-| Stone-deep | `#6B6359` | secondary text on Paper |
-| Paper | `#F2EBDD` | Paper page; text, the mark and the focus ring on Night |
-| Sheet | `#FAF6EE` | Paper's surfaces |
-| Well | `#E8E0D0` | Paper's raised fill: TV controls at rest, disabled, fields, skeletons |
-| Seal | `#E0432A` | the accent: Play, live, focus on what plays, the mark's Play and the wordmark's TV box |
-| Seal-deep | `#B5321B` | pressed fills |
+| Name       | Hex       | Role                                                                                   |
+| ---------- | --------- | -------------------------------------------------------------------------------------- |
+| Night      | `#0F0D0B` | Night page; the player's ground in every theme; text on Seal                           |
+| Ink        | `#1B1713` | text and the mark on Paper; Night's surfaces                                           |
+| Raised     | `#2A241F` | Night's raised fill: TV controls at rest, disabled, fields, skeletons                  |
+| Stone      | `#7A7166` | glyphs at rest, hairline art, text of 24 px and up only                                |
+| Ash        | `#A39A8E` | secondary text on Night                                                                |
+| Stone-deep | `#6B6359` | secondary text on Paper                                                                |
+| Paper      | `#F2EBDD` | Paper page; text, the mark and the focus ring on Night                                 |
+| Sheet      | `#FAF6EE` | Paper's surfaces                                                                       |
+| Well       | `#E8E0D0` | Paper's raised fill: TV controls at rest, disabled, fields, skeletons                  |
+| Seal       | `#E0432A` | the accent: Play, live, focus on what plays, the mark's Play and the wordmark's TV box |
+| Seal-deep  | `#B5321B` | pressed fills                                                                          |
 
 Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 
-| Role | Night | Paper | Used for |
-|---|---|---|---|
-| page (`ink`) | Night | Paper | page background |
-| surface (`stone`) | Ink | Sheet | sheets, dialogs, toasts, the dock, Lines, the TV drawer |
-| raised (`card`) | Raised | Well | TV controls at rest, disabled fills, text fields, chips at rest on TV, skeletons |
-| text (`bone`) | Paper | Ink | all text, icons in buttons |
-| text2 (`ash`) | Ash | Stone-deep | secondary text, never inside a wash or washHi fill |
-| glyph (new) | Stone | Stone | icons at rest only (the rail) |
-| solid / onSolid (new) | Paper / Night | Ink / Paper | Play at rest on touch, focus fills on TV, inverted rows |
-| accentOnSolid (new) | Seal-deep | Seal | red marks on a solid fill (playing bars on an inverted row): 5.15 / 4.25 |
-| ring (new) | Paper | Ink | focus rings |
-| line (`hairline`) | Paper 12 % | Ink 14 % | hairlines, card and sheet edges |
-| line2 (new) | Paper 24 % | Ink 26 % | secondary button and quality chip edges; every progress, sync and seek track |
-| wash (new) | Paper 6 % | Ink 4.5 % | mouse hover, secondary button fill (touch), past guide cells |
-| washHi (`cardFocus`) | Paper 12 % | Ink 9 % | selected chip or segment, the on-air guide cell, ripples, buffered on media |
-| numeral (new) | text 50 % | text 50 % | Top 10 numerals at rest (large text: 4.67 / 3.26) |
-| scrim (new) | Night 80 % | Night 80 % | HUD lines, discs over video (icon buttons, buffering), the title note pill, skip and gesture pills |
-| accent (`accent`) | Seal | Seal | see "One red" |
-| pressed (`accentHi`) | Seal-deep | Seal-deep | every pressed fill |
-| onAccent (`onAccent`) | Night | Night | labels on Seal |
-| onPressed (new) | Paper | Paper | labels and glyphs on a pressed (Seal-deep) fill: 5.15 |
-| cover (`dimK`) | Night 72 % | Ink 38 % | behind dialogs and sheets |
+| Role                  | Night         | Paper       | Used for                                                                                           |
+| --------------------- | ------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| page (`ink`)          | Night         | Paper       | page background                                                                                    |
+| surface (`stone`)     | Ink           | Sheet       | sheets, dialogs, toasts, the dock, Lines, the TV drawer                                            |
+| raised (`card`)       | Raised        | Well        | TV controls at rest, disabled fills, text fields, chips at rest on TV, skeletons                   |
+| text (`bone`)         | Paper         | Ink         | all text, icons in buttons                                                                         |
+| text2 (`ash`)         | Ash           | Stone-deep  | secondary text, never inside a wash or washHi fill                                                 |
+| glyph (new)           | Stone         | Stone       | icons at rest only (the rail)                                                                      |
+| solid / onSolid (new) | Paper / Night | Ink / Paper | Play at rest on touch, focus fills on TV, inverted rows                                            |
+| accentOnSolid (new)   | Seal-deep     | Seal        | red marks on a solid fill (playing bars on an inverted row): 5.15 / 4.25                           |
+| ring (new)            | Paper         | Ink         | focus rings                                                                                        |
+| line (`hairline`)     | Paper 12 %    | Ink 14 %    | hairlines, card and sheet edges                                                                    |
+| line2 (new)           | Paper 24 %    | Ink 26 %    | secondary button and quality chip edges; every progress, sync and seek track                       |
+| wash (new)            | Paper 6 %     | Ink 4.5 %   | mouse hover, secondary button fill (touch), past guide cells                                       |
+| washHi (`cardFocus`)  | Paper 12 %    | Ink 9 %     | selected chip or segment, the on-air guide cell, ripples, buffered on media                        |
+| numeral (new)         | text 50 %     | text 50 %   | Top 10 numerals at rest (large text: 4.67 / 3.26)                                                  |
+| scrim (new)           | Night 80 %    | Night 80 %  | HUD lines, discs over video (icon buttons, buffering), the title note pill, skip and gesture pills |
+| accent (`accent`)     | Seal          | Seal        | see "One red"                                                                                      |
+| pressed (`accentHi`)  | Seal-deep     | Seal-deep   | every pressed fill                                                                                 |
+| onAccent (`onAccent`) | Night         | Night       | labels on Seal                                                                                     |
+| onPressed (new)       | Paper         | Paper       | labels and glyphs on a pressed (Seal-deep) fill: 5.15                                              |
+| cover (`dimK`)        | Night 72 %    | Ink 38 %    | behind dialogs and sheets                                                                          |
 
 - **The player** (`media`) is always Night: Paper text on the scrim, letterbox Night. Buffered on the seek bar is
   Paper 35 % (fill against it 3.59).
@@ -110,23 +110,22 @@ except icons and labels of 19 px bold and up.
 
 ### Type
 
-| Variant | TV px (1080p) | Phone pt | Allo weight | Line height TV / phone | Tracking | Notes |
-|---|---|---|---|---|---|---|
-| display | 64 | 30 | 700 Bold | 1.1 / 1.12 | −1.5 % | billboard and title page names |
-| title | 40 | 22 | 600 SemiBold | 1.15 / 1.2 | −1 % | page and dialog titles |
-| heading | 30 | 17 | 600 SemiBold | 1.25 / 1.3 | 0 | row and section headings |
-| button | 24 | 15 | 600 SemiBold | 1.2 / 1.2 | 0 | `Button` and `ActionButton` labels, sentence case |
-| body | 24 | 15 | 400 Regular | 1.45 | 0 | |
-| caption | 22 | 13 | 500 Medium | 1.35 | 0 | facts, guide cells, notes |
-| label | 20 | 11 | 600 SemiBold | 1.3 | 2 % / 12 % | TV: sentence case. Phone: capitals |
+| Variant | TV px (1080p) | Phone pt | Allo weight  | Line height TV / phone | Tracking   | Notes                                             |
+| ------- | ------------- | -------- | ------------ | ---------------------- | ---------- | ------------------------------------------------- |
+| display | 64            | 30       | 700 Bold     | 1.1 / 1.12             | −1.5 %     | billboard and title page names                    |
+| title   | 40            | 22       | 600 SemiBold | 1.15 / 1.2             | −1 %       | page and dialog titles                            |
+| heading | 30            | 17       | 600 SemiBold | 1.25 / 1.3             | 0          | row and section headings                          |
+| button  | 24            | 15       | 600 SemiBold | 1.2 / 1.2              | 0          | `Button` and `ActionButton` labels, sentence case |
+| body    | 24            | 15       | 400 Regular  | 1.45                   | 0          |                                                   |
+| caption | 22            | 13       | 500 Medium   | 1.35                   | 0          | facts, guide cells, notes                         |
+| label   | 20            | 11       | 600 SemiBold | 1.3                    | 2 % / 12 % | TV: sentence case. Phone: capitals                |
 
 - **Allo for all text** (Josh Puckett, built on Inter, OFL-1.1), upright, in four weights: 400, 500, 600, 700. Size
   makes the hierarchy and weight only backs it: display is the one Bold, so a billboard name holds over art; title,
   heading, button and label share SemiBold, which reads from 3 m without shouting; body stays Regular, as Allo's tall
   x-height (0.55 em) needs no extra weight at 15 pt or 24 px; caption is Medium, a step heavier than body because it
   is smaller and in text2, so its strokes survive dark grounds and TV sharpening. No Light or Thin (hairlines shimmer
-  on TV panels and over the grain); 800 and 900 are not shipped: Top 10 numerals, number entry and the IMDb badge use
-  700. The wordmark alone is not Allo (Shippori Mincho as outlines, Mark).
+  on TV panels and over the grain); 800 and 900 are not shipped: Top 10 numerals, number entry and the IMDb badge use 700. The wordmark alone is not Allo (Shippori Mincho as outlines, Mark).
 - **TV text never goes under 20 px**, except the guide's programme cells, which keep title 20/26 and time 18/22 in
   their 64 px row, and its archive badge at 18 px. **tvOS**: no text under 23 pt (label and caption 23, body 26), as
   `docs/platforms.md` asks. Wide screens other than TVs use the TV scale scaled to the viewport: `WIDE` in
@@ -143,7 +142,7 @@ except icons and labels of 19 px bold and up.
   font (`"Allo", sans-serif` on the web; the system's own fallback on native).
 - **Nothing leaves the table**: focus and selection change fill and colour, never weight, so a focused name never
   reflows; the attention value's 600 (Colours) is the one exception. Catalog text (titles, names, synopses) sets
-  `fontVariant: ['no-common-ligatures']`, or Allo draws a typed ` -> `, `<-` or `=>` as an arrow.
+  `fontVariant: ['no-common-ligatures']`, or Allo draws a typed `->`, `<-` or `=>` as an arrow.
 - **Files**: the static fonts of the Allo 1.2.4 release (`Allo-1.2.4.zip` on github.com/joshpuckett/allo, the
   four upright weights, unchanged), once in `packages/app/fonts/` with its `OFL.txt`. The npm package `allo-font`
   holds only the variable font and the obliques, so it is not used. `docs/design/fonts/allo/` is a copy for
@@ -225,12 +224,12 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
 - **Masters by laid-out size** (pt / dp on native, CSS px after `u.px` on wide screens and TVs; never device pixels).
   `ui/Mark.tsx` picks the master from the laid-out size after scaling:
 
-  | Size | Master | Files |
-  |---|---|---|
-  | ≥ 120 | brush: the board's hero, dry brush and rough edges | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-empty`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
-  | 49–119 | mid: the board's mark with smooth edges | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `refused`, `awake`, `empty` |
-  | 29–48 | small: the board's heavier 29 px ring, heavier lids and eyes, a larger Play | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake` |
-  | ≤ 28 | no face | `ring.svg` (Drawing) or `carved.svg` (icons) |
+  | Size   | Master                                                                      | Files                                                                                                                                                   |
+  | ------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | ≥ 120  | brush: the board's hero, dry brush and rough edges                          | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-empty`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
+  | 49–119 | mid: the board's mark with smooth edges                                     | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `refused`, `awake`, `empty`                                                          |
+  | 29–48  | small: the board's heavier 29 px ring, heavier lids and eyes, a larger Play | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake`                                                                |
+  | ≤ 28   | no face                                                                     | `ring.svg` (Drawing) or `carved.svg` (icons)                                                                                                            |
 
 - **Play states**: inked (Seal); **uninked** (`empty`: only its outline, 3.4 units, in the ink colour) when there is
   nothing to play yet; **Stone** (`refused`) when nothing can play; **absent** while Drawing, so the loader is never
@@ -272,18 +271,19 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
 
   These three are the identity's only gradients (Principles); screens and splashes stay flat. The vermilion carved
   tile is a candidate alternate icon.
+
 - **Never**: recolour, glow, shadow or outline the mark; rotate it; put the Play in a square, circle or border; draw
   its texture with a live filter; show eyes at 28 or less; put a Play on the Drawing mood; put the monk on content or
   over a playing picture; more than one monk per screen.
 
 ### Moods and states
 
-| Mood | Drawing | Means |
-|---|---|---|
-| **Still** | lids closed, the Play inked | nothing is asked of you: idle, empty, the app icon |
-| **Drawing** | the ensō at 20 % under its own first third, turning; lids closed, no Play | the app is working: opening, syncing, searching |
-| **One eye open** | left lid, right eye open, Play | something went wrong. With the ring turning: trying the next one. Static: your turn |
-| **Awake** | both eyes open (domed drops of ink), Play | ready, playing, done |
+| Mood             | Drawing                                                                   | Means                                                                               |
+| ---------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Still**        | lids closed, the Play inked                                               | nothing is asked of you: idle, empty, the app icon                                  |
+| **Drawing**      | the ensō at 20 % under its own first third, turning; lids closed, no Play | the app is working: opening, syncing, searching                                     |
+| **One eye open** | left lid, right eye open, Play                                            | something went wrong. With the ring turning: trying the next one. Static: your turn |
+| **Awake**        | both eyes open (domed drops of ink), Play                                 | ready, playing, done                                                                |
 
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quoted are unchanged.
