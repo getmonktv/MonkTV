@@ -215,6 +215,34 @@ async function backHome(page: Page): Promise<void> {
 // The databases are answered by mockSegments (the 20 s episodes: an intro at 2–14 s, credits at 16–20 s).
 const SEGMENTS = { intro: [2, 14] as [number, number], credits: [16, 20] as [number, number] };
 
+test("the browser's own controls (its picture-in-picture window, media keys): 10 s steps over a title, and the next episode", async ({
+  page,
+}) => {
+  // What the page gives the browser's media controls, by action.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __media: Record<string, (() => void) | null> };
+    w.__media = {};
+    const ms = navigator.mediaSession;
+    const set = ms.setActionHandler.bind(ms);
+    ms.setActionHandler = (a, h) => {
+      w.__media[a] = h as (() => void) | null;
+      set(a, h);
+    };
+  });
+  const has = (a: string) =>
+    page.evaluate((x) => !!(window as unknown as { __media: Record<string, unknown> }).__media[x], a);
+  await openApp(page);
+  await addPanel(page);
+  await playFirstEpisode(page);
+  await expect.poll(() => has('nexttrack')).toBe(true);
+  expect(await has('seekforward')).toBe(true);
+  expect(await has('pause')).toBe(true);
+  await page.evaluate(() => (window as unknown as { __media: Record<string, () => void> }).__media.nexttrack!());
+  await expectEpisode(page, 'S1 E2');
+  // The mock's first series has two episodes: the last one has no next.
+  await expect.poll(() => has('nexttrack')).toBe(false);
+});
+
 test('Settings › Skip intros and recaps: the intro goes by with no press', async ({ page }) => {
   test.setTimeout(120_000);
   await openApp(page);

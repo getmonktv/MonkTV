@@ -749,6 +749,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     const p = player.getState().playing;
     if (p && p.kind === 'title' && p.episode !== undefined) void player.playNext();
   }, []);
+  // The system's own "next" (a browser's picture-in-picture window, media keys): the next episode while there is one.
+  useEffect(() => {
+    playback.setNext(nextEp && !card ? playNextNow : undefined);
+    return () => playback.setNext(undefined);
+  }, [nextEp, card, playNextNow]);
   /** The episode before this one in its season (the Previous key). */
   const playPrevious = useCallback(() => {
     const a = player.getState().asked;
@@ -1558,6 +1563,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                 ...(canForward ? { forward: () => liveSeek(1) } : {}),
               })}
           {...(pausable ? { togglePause } : {})}
+          {...(nextEp && !card ? { next: playNextNow } : {})}
+          {...(seekable ? { seek: seekTo, ...(target === undefined ? {} : { target }) } : {})}
           expand={() => void playback.pip(false)}
           stop={() => quit(true)}
         />

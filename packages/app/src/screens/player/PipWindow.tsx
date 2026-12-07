@@ -1,11 +1,12 @@
 // The desktop's picture in picture: the app's window turned small and above every other app (player `pip`: a
 // PipWindow). Only the picture, and while the pointer is over it a few controls (as ARVIO's picture-in-picture window):
-// 10 s back, play/pause, 10 s forward, back to the full window and stop. A press on the picture moves the window, the
-// bottom-right corner sizes it.
+// 10 s back, play/pause, 10 s forward, the next episode, a title's bar (as the full window's), back to the full window
+// and stop. A press on the picture moves the window, the bottom-right corner sizes it.
 import { useState, type ReactElement } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { PipWindow as Frame } from '@monktv/player/types';
 import { IconButton, Text, media, scrim } from '../../ui';
+import { Position } from './Hud';
 import type { PlayerStrings } from './strings';
 
 export interface PipWindowProps {
@@ -19,6 +20,11 @@ export interface PipWindowProps {
   back?(): void;
   forward?(): void;
   togglePause?(): void;
+  /** The next episode, while there is one. */
+  next?(): void;
+  /** A title: its bar seeks there; `target` is where a seek is going. */
+  seek?(seconds: number): void;
+  target?: number;
   expand(): void;
   stop(): void;
 }
@@ -27,7 +33,9 @@ const fill = StyleSheet.absoluteFill;
 
 export function PipWindow(p: PipWindowProps): ReactElement {
   const [over, setOver] = useState(false);
-  const shown = over || p.paused || !!p.failure;
+  /** Where the mouse holds the bar. */
+  const [drag, setDrag] = useState<number | undefined>(undefined);
+  const shown = over || p.paused || !!p.failure || drag !== undefined;
   return (
     // The hover is the whole window's, its buttons included (pointer enter and leave: a Pressable's hover would end over
     // a button inside it); the press only the picture's.
@@ -79,9 +87,25 @@ export function PipWindow(p: PipWindowProps): ReactElement {
                 {p.forward ? (
                   <IconButton overVideo icon="forward" label={p.t.forward} onPress={p.forward} size={36} />
                 ) : null}
+                {p.next ? (
+                  <View style={{ marginLeft: 20 }}>
+                    <IconButton overVideo icon="next" label={p.t.next} onPress={p.next} size={36} testID="pip-next" />
+                  </View>
+                ) : null}
               </>
             )}
           </View>
+          {p.seek && !p.failure ? (
+            <View style={styles.bar} pointerEvents="box-none">
+              <Position
+                focusKey="pip-bar"
+                target={drag ?? p.target}
+                onPress={() => p.togglePause?.()}
+                onScrub={setDrag}
+                onSeek={p.seek}
+              />
+            </View>
+          ) : null}
           <Pressable style={styles.grip} focusable={false} onPressIn={p.frame.resize} />
         </View>
       ) : null}
@@ -93,4 +117,5 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', justifyContent: 'space-between', padding: 10 },
   grip: { position: 'absolute', right: 0, bottom: 0, width: 20, height: 20 },
+  bar: { position: 'absolute', left: 16, right: 28, bottom: 8 },
 });

@@ -53,7 +53,8 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 From `@monktv/player` (each build's entry):
 
-- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `state`, `subscribe`, `lend`
+- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setNext` (the system's
+  own "next": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
 - `controls`: what this engine can change while a stream plays (speed, delays, subtitle look)
