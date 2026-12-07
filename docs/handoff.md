@@ -23,8 +23,8 @@ only), Up Next and the next episode in mpv and Media3, the Episodes / Sources / 
 TV's Watch Next row and "Type on your phone", haptics (expo-haptics: iOS generators, Android view feedback) and the
 held press's sink on iOS (seen only in a browser with `?look=apple`), reordering by drag on native (PanResponder inside a ScrollView), an add-on's Set up QR code scanned from a real TV, Liquid Glass and the system tab bar (its four tabs and its search tab: `role: 'search'` set apart, iOS 27's prominent tab, and Search started from the tab left), the phones' pull-down to Search (iOS's rubber band offset and haptic, Android's drag heuristic under its stretch: only the DOM's touches in Chromium), Browse's pager under a real finger (its rows and hero swipe inside it), the edge swipe, sheet drag, Android
 predictive back and ripple, `setAppearance`, voice search (no real recognizer in tests), profiles' PIN entry on a TV
-or iPhone keyboard, the Cards layout on a real TV, MDBList
-rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), a profile's photo from the system
+or iPhone keyboard, the Cards layout on a real TV, the start-up deletion of earlier builds' linked accounts
+(dropOldAccounts) on a device that had one, MDBList rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), a profile's photo from the system
 picker (expo-image-picker and expo-image-manipulator on iPhone, Android and Android TV; Qt WebEngine's file dialog),
 the avatars' WebP on Vega (Amazon does not list its Image's formats), the film redirect reuse in
 `HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read
@@ -39,7 +39,8 @@ Vega, which pause but report nothing held, so they show no ±10 s and Back to li
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS
 master with a separate audio playlist; native low-end detection (RAM under 1.75 GB, `expo-device`) never ran on a slow stick, and Vega has none; Android TV's remote
-microphone key opens Google's assistant, not the app.
+microphone key opens Google's assistant, not the app; an earlier build's account tokens may remain in the iOS Keychain
+after it was deleted and this one installed (no record names them, so the start-up deletion cannot find them).
 
 ## Building
 
