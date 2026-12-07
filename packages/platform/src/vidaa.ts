@@ -7,6 +7,15 @@ import { phonePage, phoneValues } from './phone-page';
 
 const g = (typeof window !== 'undefined' ? window : {}) as unknown as { Hisense_Exit?: () => void };
 
+// VIDAA's engine (Vewd, seen on a U06.12 TV) reports its device pixel ratio as the visual viewport's pinch-zoom scale
+// (1.5 on a 1280×720 page), and react-native-web multiplies the window's size by it: the app laid itself out for
+// 1920×1080 inside 1280×720. A TV has no pinch zoom, so the scale is 1; react-native-web reads it again on a resize.
+const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
+if (viewport && viewport.scale !== 1) {
+  Object.defineProperty(viewport, 'scale', { get: () => 1 });
+  viewport.dispatchEvent(new Event('resize'));
+}
+
 /**
  * Typing a form on a phone: the computer that serves this build on the owner's network (apps/web's `serve:vidaa`)
  * carries the page to the phone and its answer back (`/phone` on the app's own address, apps/web/vite.config.ts). The

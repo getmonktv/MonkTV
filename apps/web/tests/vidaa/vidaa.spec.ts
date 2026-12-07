@@ -234,3 +234,21 @@ test("V5. VIDAA's keyboard window: its text fills the field, then the remote has
   await remote(page, BACK);
   await expect(page.getByTestId('settings-form')).toHaveCount(0);
 });
+
+test.describe('a U06.12 TV', () => {
+  // Its engine's numbers (logged on the TV): a 1280×720 page, device pixel ratio 1.5, and that ratio reported again as
+  // the visual viewport's pinch-zoom scale.
+  test.use({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+
+  test('V6. the layout fits the 1280×720 page, as at a scale of 1', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(VisualViewport.prototype, 'scale', { get: () => 1.5 });
+    });
+    await openApp(page, '/');
+    const menu = await page.getByTestId('menu').boundingBox();
+    // The rail is 112 of 1920 design px: 75 at 1280 (112 at the 1920 the engine's scale would give).
+    expect(Math.round(menu!.width)).toBeLessThan(100);
+    expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1);
+    await shot(page, 'V6-home-1280');
+  });
+});
