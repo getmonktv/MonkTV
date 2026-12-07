@@ -14,10 +14,8 @@ import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
 import {
-  getAccounts,
   playable,
   settings,
-  useAccounts,
   useCatalog,
   useKids,
   useProfile,
@@ -62,7 +60,6 @@ import {
   type MediaLang,
 } from './model';
 import { HomeRowsBody, RowForm, useHomeRows } from './HomeRows';
-import { AccountsBody } from './Accounts';
 import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
@@ -76,18 +73,13 @@ const ALL: readonly CategoryId[] = [
   'appearance',
   'adult',
   'profiles',
-  'accounts',
   'about',
 ];
-/** Accounts only when the build has a Trakt or SIMKL key (asked at render: the shell configures the keys). */
-const categories = (): CategoryId[] =>
-  ALL.filter((c) => c !== 'accounts' || getAccounts().getState().available.length > 0);
 /** A kids profile manages nothing but which profile is in use. */
 const KIDS: readonly CategoryId[] = ['profiles'];
 const ICONS: Record<CategoryId, IconName> = {
   sources: 'sources',
   home: 'home',
-  accounts: 'refresh',
   playback: 'play',
   languages: 'language',
   appearance: 'appearance',
@@ -99,7 +91,6 @@ const ICONS: Record<CategoryId, IconName> = {
 const FIRST: Record<CategoryId, string> = {
   sources: 'settings-add',
   home: 'settings-home-add',
-  accounts: 'settings-account-trakt',
   playback: 'settings-autoplay',
   languages: 'settings-lang',
   appearance: 'settings-theme-blue',
@@ -123,7 +114,7 @@ interface Saved {
   step?: SetupStep;
 }
 
-const isCategory = (p: string | undefined): p is CategoryId => categories().indexOf(p as CategoryId) >= 0;
+const isCategory = (p: string | undefined): p is CategoryId => ALL.indexOf(p as CategoryId) >= 0;
 
 export default function Screen({ params, saved, save }: ScreenProps<Params, Saved>): ReactElement {
   const u = useUi();
@@ -165,7 +156,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
     return <SourcePage id={params.id} go={go()} focus={saved?.focus ?? params.focus} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
   if (isCategory(page)) return <CategoryPage id={page} go={go()} keep={keep()} saved={saved} />;
-  const shown = kids ? KIDS : categories();
+  const shown = kids ? KIDS : ALL;
   return u.stacked ? (
     <PhoneRoot go={go()} saved={saved} shown={shown} />
   ) : (
@@ -185,12 +176,7 @@ function useRestore(id: CategoryId, saved: Saved | undefined): void {
   const sourcesKey = useSourcesFocus(saved?.focus);
   // One profile: no Switch profile, its own line comes first.
   const only = useProfiles((s) => (s.list.length > 1 ? undefined : s.list[0]!.id));
-  const first =
-    id === 'profiles' && only
-      ? `settings-profile-${only}`
-      : id === 'accounts'
-        ? `settings-account-${getAccounts().getState().available[0]}`
-        : FIRST[id];
+  const first = id === 'profiles' && only ? `settings-profile-${only}` : FIRST[id];
   useInitialFocus(id === 'sources' ? sourcesKey : (saved?.focus ?? first));
 }
 
@@ -217,19 +203,12 @@ function PhoneRoot({
   const deep = usePushed();
   const profile = useProfile();
   const main = useStrings(shellStrings).profiles.main;
-  const linked = useAccounts((s) =>
-    s.available
-      .filter((id) => !!s.accounts[id])
-      .map((id) => getAccounts().name(id))
-      .join(', '),
-  );
   useInitialFocus(saved?.focus ?? `settings-go-${shown[0]}`);
   const values: Record<CategoryId, string | undefined> = {
     sources: src.text,
     home: (own ? t.homeValueOwn : t.homeValue)
       .replace('{n}', String(rows.filter((r) => !r.hidden).length))
       .replace('{k}', String(own)),
-    accounts: linked || t.accountsNone,
     playback: undefined,
     languages: endonym(language) ?? t.deviceLanguage,
     appearance: t.appearanceValue
@@ -465,8 +444,6 @@ function CategoryBody({
       return <SourcesBody t={t} go={go} />;
     case 'home':
       return <HomeRowsBody t={t} go={go} />;
-    case 'accounts':
-      return <AccountsBody />;
     case 'playback':
       return <PlaybackBody t={t} />;
     case 'languages':

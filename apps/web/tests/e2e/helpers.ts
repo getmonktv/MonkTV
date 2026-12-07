@@ -5,8 +5,6 @@ import type { MockStats } from '../../../../tests/iptv-mock/server.ts';
 import { join } from 'node:path';
 
 export const mock = (): string => process.env.MONKTV_E2E_MOCK!;
-/** tests/trackers-mock: Trakt under /trakt, SIMKL under /simkl. */
-export const trackers = (): string => process.env.MONKTV_E2E_TRACKERS!;
 /** Synthetic mock credentials (tests/iptv-mock defaults), never real ones. */
 export const USER = 'u1',
   PASS = 'p@ss/1';
@@ -188,8 +186,8 @@ async function forward(r: Route, url: string): Promise<void> {
     await r.abort().catch(() => undefined);
   }
 }
-/** No real network: TMDB and Cinemeta go to the mock, Trakt and SIMKL to theirs, images are drawn locally (logos fail,
- *  so names show), anything else off this machine is refused. */
+/** No real network: TMDB and Cinemeta go to the mock, images are drawn locally (logos fail, so names show), anything
+ *  else off this machine is refused. */
 export async function offline(page: Page): Promise<void> {
   const ctx = page.context();
   await ctx.route(/^https:\/\/api\.themoviedb\.org\/3\//, (r) =>
@@ -197,12 +195,6 @@ export async function offline(page: Page): Promise<void> {
   );
   await ctx.route(/^https:\/\/v3-cinemeta\.strem\.io\//, (r) =>
     forward(r, r.request().url().replace('https://v3-cinemeta.strem.io/', `${mock()}/cinemeta/`)),
-  );
-  await ctx.route(/^https:\/\/api\.trakt\.tv\//, (r) =>
-    forward(r, r.request().url().replace('https://api.trakt.tv/', `${trackers()}/trakt/`)),
-  );
-  await ctx.route(/^https:\/\/api\.simkl\.com\//, (r) =>
-    forward(r, r.request().url().replace('https://api.simkl.com/', `${trackers()}/simkl/`)),
   );
   await ctx.route(/^https:\/\/(image\.tmdb\.org|images\.metahub\.space)\//, (r) => {
     const url = r.request().url();
@@ -213,7 +205,7 @@ export async function offline(page: Page): Promise<void> {
   await ctx.route(
     (u) =>
       !/^(https?:\/\/(localhost|127\.0\.0\.1)[:/]|data:|blob:)/.test(u.href) &&
-      !/^https:\/\/(api\.themoviedb\.org|image\.tmdb\.org|v3-cinemeta\.strem\.io|images\.metahub\.space|api\.trakt\.tv|api\.simkl\.com)\//.test(
+      !/^https:\/\/(api\.themoviedb\.org|image\.tmdb\.org|v3-cinemeta\.strem\.io|images\.metahub\.space)\//.test(
         u.href,
       ),
     (r) => r.abort('blockedbyclient'),

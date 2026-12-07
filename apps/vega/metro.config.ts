@@ -3,19 +3,13 @@
 // ports of native libraries (`@amazon-devices/*`) replace the originals by name.
 import { join, resolve } from 'node:path';
 import { getDefaultConfig, mergeConfig } from '@react-native/metro-config';
-import { accountKeys, tmdbKey } from '../native/scripts/tmdb-key.ts';
+import { tmdbKey } from '../native/scripts/tmdb-key.ts';
 import pkg from './package.json' with { type: 'json' };
 
-// The bundled keys, as in apps/native (inlined by babel.config.ts, never logged). No key: Cinemeta.
+// The bundled TMDB key, as in apps/native (inlined by babel.config.ts, never logged). No key: Cinemeta.
 const key = tmdbKey();
 if (key) process.env.MONKTV_TMDB_KEY = key;
 else console.warn('MonkTV: no TMDB key (.env.local MONKTV_TMDB_KEY): this build uses Cinemeta.');
-const acc = accountKeys();
-if (acc.traktId && acc.traktSecret) {
-  process.env.MONKTV_TRAKT_CLIENT_ID = acc.traktId;
-  process.env.MONKTV_TRAKT_CLIENT_SECRET = acc.traktSecret;
-}
-if (acc.simklId) process.env.MONKTV_SIMKL_CLIENT_ID = acc.simklId;
 
 const root = resolve(import.meta.dirname, '../..');
 const here = join(import.meta.dirname, 'index.js');
@@ -32,7 +26,7 @@ const PORTS = new Map(
 
 export default mergeConfig(getDefaultConfig(import.meta.dirname), {
   watchFolders: [root],
-  cacheVersion: `monktv-vega:${key ? 'tmdb-key' : 'no-tmdb-key'}:${acc.traktId ? 'trakt' : ''}:${acc.simklId ? 'simkl' : ''}`,
+  cacheVersion: `monktv-vega:${key ? 'tmdb-key' : 'no-tmdb-key'}`,
   resolver: {
     unstable_enablePackageExports: true,
     unstable_conditionNames: ['vega', 'react-native', 'require'],

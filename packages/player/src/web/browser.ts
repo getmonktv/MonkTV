@@ -2,11 +2,58 @@
 // player, which only pages served over http(s) can have (YouTube refuses file://), so the Tizen and webOS bundles never
 // carry their driver. These exports shadow index.ts's stubs.
 import { animation, platform } from '@monktv/platform';
-import { playback } from './index';
+import type { Episodes, Pip, Playback } from '../types';
+import { pipSupported } from './engine';
+import { playback as base } from './index';
 import { createTrailer } from './trailer';
 
 export * from './index';
-export const Trailer = createTrailer(playback, platform, () => animation.on);
+export const Trailer = createTrailer(base, platform, () => animation.on);
 export const trailers: boolean = !platform.lowEnd;
 /** A page in a browser: what it cannot play (a format, CORS, http in https, headers) the MonkTV apps can. */
 export const browser: boolean = true;
+/** The browser's own small window, as ARVIO's web player; never on a TV (VIDAA's browser). */
+export const pip: Pip = !platform.isTV && pipSupported() ? 'system' : false;
+
+/** The browser's media controls (its picture-in-picture window, media keys, the lock screen) go through the player: play
+ *  and pause, 10 s back and forward over a title (as ARVIO's; a live channel only plays and pauses), and the app's next
+ *  and previous episode. */
+let episodes: Episodes = {};
+const session = ((p: Playback) => {
+  const ms = typeof navigator === 'undefined' ? undefined : navigator.mediaSession;
+  if (!ms) return () => undefined;
+  const handle = (action: MediaSessionAction, h: (() => void) | null) => {
+    try {
+      ms.setActionHandler(action, h);
+    } catch {
+      // An action this browser does not know.
+    }
+  };
+  const by = (d: number) => () => p.seek(Math.max(0, p.state().position + d));
+  let was = '';
+  const refresh = () => {
+    const s = p.state();
+    const open = s.status !== 'idle';
+    const seeks = open && !s.live && s.duration > 0;
+    const { next, previous } = episodes;
+    const now = `${open}${seeks}${!!next}${!!previous}`;
+    if (now === was) return;
+    was = now;
+    handle('play', open ? () => p.resume() : null);
+    handle('pause', open ? () => p.pause() : null);
+    handle('seekbackward', seeks ? by(-10) : null);
+    handle('seekforward', seeks ? by(10) : null);
+    handle('nexttrack', open && next ? next : null);
+    handle('previoustrack', open && previous ? previous : null);
+  };
+  p.subscribe(refresh);
+  return refresh;
+})(base);
+
+export const playback: Playback = {
+  ...base,
+  setEpisodes(e) {
+    episodes = e;
+    session();
+  },
+};

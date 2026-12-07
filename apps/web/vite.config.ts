@@ -108,10 +108,6 @@ export default defineConfig(({ mode, command }) => {
     define: {
       // The bundled TMDB key (repo-root .env.local). It ships in the build by design; it is never logged.
       __MONKTV_TMDB_KEY__: JSON.stringify(env.MONKTV_TMDB_KEY || ''),
-      // Trakt and SIMKL app keys (repo-root .env.local), the same way; without them Settings has no Accounts.
-      __MONKTV_TRAKT_CLIENT_ID__: JSON.stringify(env.MONKTV_TRAKT_CLIENT_ID || ''),
-      __MONKTV_TRAKT_CLIENT_SECRET__: JSON.stringify(env.MONKTV_TRAKT_CLIENT_SECRET || ''),
-      __MONKTV_SIMKL_CLIENT_ID__: JSON.stringify(env.MONKTV_SIMKL_CLIENT_ID || ''),
       __MONKTV_VERSION__: JSON.stringify(pkg.version),
       // Where a browser user gets the MonkTV app (MONKTV_APP_URL_DESKTOP / _IOS / _ANDROID in .env.local): offered when
       // the browser cannot play or reach what the app can. The web target only: TVs and the desktop app are apps.

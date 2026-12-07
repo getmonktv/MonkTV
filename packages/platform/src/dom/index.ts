@@ -20,8 +20,9 @@ interface DomTarget {
   keepAwake(on: boolean): void;
   /** Leaves the app; absent where a page cannot. */
   exit?(): void;
-  /** Full screen is the system's on TVs. */
-  fullscreen: boolean;
+  /** Full screen: the document's (browsers), the window's (the desktop shell: no user gesture needed), none (TVs: the
+   *  system's). */
+  fullscreen: boolean | ((on: boolean) => void);
   /** A document event that also means "shown again" (webOS relaunching a running app). */
   relaunchEvent?: string;
   /** The browser's Back (a phone's gesture or button) is the remote's Back: one history entry is kept in front, and
@@ -233,7 +234,8 @@ export function domPlatform(t: DomTarget) {
     },
     keepAwake: t.keepAwake,
     immersive: (on: boolean) => {
-      if (t.fullscreen && hasDom) setFullscreen(on);
+      if (typeof t.fullscreen === 'function') t.fullscreen(on);
+      else if (t.fullscreen && hasDom) setFullscreen(on);
     },
     setBackLeaves: (on: boolean) => {
       start();
@@ -259,6 +261,15 @@ export function domPlatform(t: DomTarget) {
               document.removeEventListener('mousemove', move);
               document.removeEventListener('cursorStateChange', cursor);
             };
+          },
+        }
+      : {}),
+    ...(!t.isTV && hasDom
+      ? {
+          watchPointerPress(h: () => void): () => void {
+            const press = (): void => h();
+            document.addEventListener('pointerdown', press, { capture: true, passive: true });
+            return () => document.removeEventListener('pointerdown', press, { capture: true });
           },
         }
       : {}),

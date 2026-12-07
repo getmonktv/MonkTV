@@ -3,8 +3,9 @@
 The desktop app for macOS, Windows and Linux: the web app's `desktop` build ([apps/web](../web/README.md)) in a
 see-through Qt WebEngine view over libmpv, which draws the video under the page. The page reaches the one player over
 Qt WebChannel ([src/Player.h](src/Player.h)); progressive files go through FFmpeg's libavformat
-([src/HttpSource.cpp](src/HttpSource.cpp)). One instance at a time; a minimized window closes the stream. It is not a
-pnpm package: [CMakeLists.txt](CMakeLists.txt) builds it.
+([src/HttpSource.cpp](src/HttpSource.cpp)), its window over the channel's `frame` ([src/Frame.h](src/Frame.h): full screen, and
+picture in picture, which turns it small, frameless and on top). One instance at a time; a minimized window closes the stream. It is
+not a pnpm package: [CMakeLists.txt](CMakeLists.txt) builds it.
 
 ## Build
 

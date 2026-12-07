@@ -58,7 +58,8 @@ export type IconName =
   | 'addon'
   | 'phone'
   | 'profile'
-  | 'upload';
+  | 'upload'
+  | 'pip';
 
 const BOOKMARK = 'M7 3.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V4.5a1 1 0 0 1 1-1z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
@@ -237,6 +238,13 @@ function shapes(name: IconName, c: string): ReactElement {
       );
     case 'close':
       return <Path d="M6 6l12 12M18 6L6 18" />;
+    case 'pip':
+      return (
+        <>
+          <Rect x={3} y={5} width={18} height={14} rx={2} />
+          <Rect x={12} y={12} width={6} height={4} rx={1} />
+        </>
+      );
     case 'chevron-down':
       return <Path d="M6 9l6 6 6-6" />;
     case 'chevron-left':

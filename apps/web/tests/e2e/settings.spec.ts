@@ -86,8 +86,7 @@ test.describe('TV', () => {
     await settingsByKeys(page);
     await expect(page.getByTestId('settings-root')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
-    // Accounts among them: the e2e build has Trakt and SIMKL keys.
-    await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(9);
+    await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(8);
     // The rail marks Settings while the focus is elsewhere.
     await expect(page.getByTestId('menu-settings')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await shot(page, 'SET10-tv-root');

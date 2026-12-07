@@ -1,4 +1,4 @@
-// Library, as ARVIO's: the Watchlist (an account's watchlist too), Favourites and My lists (the lists the user makes, as
+// Library, as ARVIO's: the Watchlist, Favourites and My lists (the lists the user makes, as
 // covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
 // and the count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
 // grid under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote

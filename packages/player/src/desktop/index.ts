@@ -1,12 +1,13 @@
 // The desktop app (apps/desktop): libmpv in the Qt shell, drawn under the page, through the shared mpv driver (../mpv.ts)
 // and the native engine (one view per source, the next mounted only after the previous one confirmed its close). The
-// page reaches the shell's one player over Qt WebChannel (`window.__monktvShell`, injected by the shell).
+// page reaches the shell's one player and its window over Qt WebChannel (`window.__monktvShell`, injected by the shell).
+// Picture in picture is the window itself turned small and always on top: the same player, the same stream.
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { createPlayback } from '../gate';
+import { createPlayback, type EnginePip } from '../gate';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
-import type { TrailerProps, VideoSurfaceProps } from '../types';
+import type { Pip, TrailerProps, VideoSurfaceProps } from '../types';
 
 export * from '../types';
 
@@ -33,9 +34,24 @@ interface Shell {
   tracks: Signal<(id: number, json: string) => void>;
   stopped: Signal<(id: number, ok: boolean) => void>;
 }
-const shell: Promise<Shell | undefined> =
-  (typeof window !== 'undefined' && (window as { __monktvShell?: Promise<Shell> }).__monktvShell) ||
+/** apps/desktop/src/Frame.h: the window. */
+interface Frame {
+  /** The window is the small one. */
+  readonly pip: boolean;
+  pipChanged: Signal<() => void>;
+  /** Not minimized or hidden. */
+  readonly shown: boolean;
+  shownChanged: Signal<() => void>;
+  setPip(on: boolean): void;
+  move(): void;
+  resize(): void;
+}
+const objects: Promise<{ mpv: Shell; frame: Frame } | undefined> =
+  (typeof window !== 'undefined' &&
+    (window as { __monktvShell?: Promise<{ mpv: Shell; frame: Frame }> }).__monktvShell) ||
   Promise.resolve(undefined);
+const shell = objects.then((o) => o?.mpv);
+const frame = objects.then((o) => o?.frame);
 
 /** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
 const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unknown> => {
@@ -135,12 +151,51 @@ function MpvView(p: MpvProps) {
   return createElement('div', { ref: box, style: { ...clear(p.style), pointerEvents: 'none' } });
 }
 
+/** The small window floats only while it is on screen: minimized, the page is hidden and nothing floats. */
+let small = false;
+/** The answer a request waits for: a newer request settles it. */
+let settle: (() => void) | undefined;
+const floating: EnginePip = {
+  set: (on) =>
+    frame.then((f) => {
+      if (!f) return false;
+      settle?.();
+      // Always sent: the shell follows the newest request, also one that reverses another still under way.
+      f.setPip(on);
+      if (f.pip === on) return f.pip;
+      return new Promise<boolean>((resolve) => {
+        const done = () => {
+          f.pipChanged.disconnect(done);
+          if (settle === done) settle = undefined;
+          resolve(f.pip);
+        };
+        settle = done;
+        f.pipChanged.connect(done);
+      });
+    }),
+  floating: () => small,
+  watch(h) {
+    void frame.then((f) => {
+      if (!f) return;
+      const update = () => h((small = f.pip && f.shown));
+      small = f.pip && f.shown;
+      f.pipChanged.connect(update);
+      f.shownChanged.connect(update);
+    });
+  },
+};
+
 const video = mpvVideo(MpvView);
 const { engine, VideoSurface: Picture } = createNativeEngine(video);
 export const support = video.support;
 export const controls = video.controls;
 // No tab slot: the shell is one window with one player.
-export const playback = createPlayback(engine, platform);
+export const playback = createPlayback({ ...engine, pip: floating }, platform);
+/** The window turns small, without its frame, above every other app's (Frame.h). */
+export const pip: Pip = {
+  move: () => void frame.then((f) => f?.move()),
+  resize: () => void frame.then((f) => f?.resize()),
+};
 
 /** The picture is under the page: the app leaves its background to the VideoSurface. */
 export const underPage: boolean = true;

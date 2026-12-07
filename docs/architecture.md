@@ -40,7 +40,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
 
 `playback.open(resolve)` (packages/player) is the only way to open a stream; its rules are in
 `packages/player/src/types.ts`: close and confirm before opening, newest call wins, refusals are never retried, engines
-never retry by themselves, nothing probes or preloads, hidden means closed, a live drop reopens only after a real
+never retry by themselves, nothing probes or preloads, hidden means closed (but a picture that floats in picture in
+picture: it closes when its window does, and opens again where it was once the app shows, as ARVIO's), a live drop reopens only after a real
 offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the app is its only caller.
 
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Check the account first_ on (default) a full
@@ -155,9 +156,11 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   title has no IMDb id), cancelled when the focus moves. Unknown (no note) while a source cannot say, with no source
   or before a first sync. Answers are forgotten when the sources, a sync or the adult setting change.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
-  Watchlist, lists, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
+  Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
+  Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
+  (`dropOldAccounts`).
   - **Avatars** (as ARVIO's): a profile shows its photo, else one of ARVIO's 84 avatars (`Profile.avatar`, its ids and
     order: Fluent Emoji 3D, MIT, `ui/avatars/`: 160 px WebP files, never inlined by Vite, each on ARVIO's dark gradient),
     else its initial on its colour. Older profiles' emoji become the nearest image at load (`migrateProfile`). One
@@ -170,10 +173,6 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   with a small title snapshot so Home renders without catalog requests. A watched episode keeps the one after it
   (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its
   cards (Home, Library; Search and the grids also tick a started series).
-- **Accounts** (Trakt, SIMKL; shown only when the build has their keys): device-code login, tokens per profile in
-  secrets. A sync first asks what moved (`last_activities` / `activities`) and stops if nothing did; SIMKL is read
-  incrementally (`date_from`), never whole libraries. Three-way merge against the last synced state; the Watchlist
-  (`UserEntry.fav`) ↔ the account's watchlist (SIMKL: plan to watch). Only catalog ids, episode numbers, progress and times leave the device.
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts, in the user's languages. One that needs a
   configuration is added off; its row has Set up (its configure page: opened on touch, a QR code on TV), and the link
@@ -234,7 +233,7 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   its channels are in no list (All channels, Favourites, Recent, Search, the guide, CH±), like a hidden group; TV lists
   it with a lock, and the PIN opens it until a restart or another profile (`openGroups`). Kids profiles never see it.
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
-- **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`, synced),
+- **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
   are Settings' Home rows). "Add to list" (`shell/lists.tsx`, as ARVIO's ListPickerMenu) ticks every list holding the
   title and stays open; from the title page and the card actions.
@@ -328,7 +327,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   OK or Back drops it; on touch the number drags at once and a held row follows the finger (`Platform.useDragY`). One
   write per drop. The item's page has "Order · n of N" for remotes without a held OK.
 - **Forms** are full-screen pages; `KeyboardAvoidingView` wraps the form and the layer. Phone touch targets: 44 pt.
-- Shells call `configure({ tmdbKey, trakt, simklClientId, version, … })` before mounting `App`. Keys come from the
+- Shells call `configure({ tmdbKey, version, … })` before mounting `App`. Keys come from the
   repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed. The web target also takes
   `MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID`: the "Use the MonkTV app" button when the browser cannot play
   (`PlayFailure.browser`, set by the web player only). A browser cannot tell a server without CORS from one that does
@@ -359,7 +358,12 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
 - **Desktop**: the `desktop` web build in a see-through `WebEngineView` over libmpv's OpenGL render (as Plex and
   Jellyfin Desktop); Qt was chosen over Electron and Tauri because only its scene graph composes mpv under the page on
   every OS. The page reaches the player over Qt WebChannel (`apps/desktop/src/Player.h`), mirroring the iOS mpv module.
-  One instance; a minimized window closes the stream. macOS: `apps/desktop/scripts/app.sh`; Windows and Linux:
+  One instance; a minimized window closes the stream. The window is `Frame` (`apps/desktop/src/Frame.h`, `frame` on the
+  channel): full screen is the window's (no user gesture needed), and picture in picture turns the same window small,
+  frameless and on top, on every Space: the same render context and stream (libmpv has one render context per core,
+  and macOS's own PiP needs AVKit layers mpv cannot feed). It leaves full screen first and waits for AppKit's end of
+  the animation (Qt reports the new state at once); never `Qt::Tool` (macOS hides it when another app is active); a
+  minimized small window floats nothing. macOS: `apps/desktop/scripts/app.sh`; Windows and Linux:
   `.github/workflows/desktop.yml`.
 
 ## Tooling and tests
@@ -377,18 +381,18 @@ file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles
 
 - `pnpm check` (`scripts/check.ts`): `scripts/ts-only.ts`, every typecheck, oxlint, `oxfmt --check`, Vitest and the five builds at once, each build's es-check as
   soon as it is built, build-contents once all are; a step's output prints whole when it ends, any failure fails it
-  (about 25 s). Unit tests never wait on real timers meant for servers: the sources' host spacing (`http.ts` `spacing`)
-  and the trackers' poll second (`createAccounts` `secondMs`) are shortened in tests.
+  (about 25 s). Unit tests never wait on real timers meant for servers: the sources' host spacing (`http.ts` `spacing`) is
+  shortened in tests.
 - `tests/` (the mocks, `build-contents.ts`, `test-streams.ts`) is TypeScript that Node runs as it is (type stripping:
   erasable syntax only, imports name their `.ts` files), typechecked by `tests/tsconfig.json`; the mocks export the
   types of what they answer, and tests import them by their `.ts` names.
 
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
-  and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), 57 tests on 8
+  and PINs, the guide and channels, search, Library, keys and taps through the sections), 60 tests on 8
   workers (about 2 min), each worker with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed:
   screenshots are looked at instead. Playwright on a production build of the web target (`vite preview`;
   `MONKTV_E2E_BUILD=1` keeps `?phone=1` and `?look=`) in Chromium (keys at 1920×1080, taps at 390×844), offline against
-  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock`, `trackers-mock`; `pnpm e2e:iphone` runs `@phone` tests in
+  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock`; `pnpm e2e:iphone` runs `@phone` tests in
   WebKit. No fixed sleeps: after a key `press` waits for the app to answer (`quiet`: two frames, animations ended, the
   page unchanged for 100 ms), keys of a run 130 ms apart (less is a held key for the app); a test waits for what it
   checks (`expect.poll`, the mock's counters), and sleeps only to prove that nothing happens. A new feature adds at most

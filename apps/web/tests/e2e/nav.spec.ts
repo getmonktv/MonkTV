@@ -213,6 +213,21 @@ test.describe('phone', () => {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
+  test('N14. a mouse hides the focus ring until the next key (as :focus-visible): the focus stays where it was', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await press(page, 'ArrowRight');
+    const focused = await focusedTestId(page);
+    expect(focused).not.toBeNull();
+    // A press of the mouse on nothing (the page's top edge): no ring, nothing moved.
+    await page.mouse.click(960, 2);
+    await expect.poll(() => focusedTestId(page)).toBeNull();
+    // The next key shows the ring again, from where the focus was.
+    await press(page, 'ArrowLeft');
+    await expect.poll(() => focusedTestId(page)).not.toBeNull();
+  });
+
   test('N11. keys: Movies › Filters › a genre and a sort › the grid of that type › a title › Back keeps them', async ({
     page,
   }) => {

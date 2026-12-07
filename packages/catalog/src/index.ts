@@ -25,8 +25,6 @@ const MDB_LIST = /^(?:https?:\/\/)?(?:www\.)?mdblist\.com\/lists\/([\w.-]+)\/([\
 const SITES: [RegExp, Extract<ListLink, { site: string }>['site']][] = [
   [/(^|\.)themoviedb\.org$/, 'TMDB'],
   [/(^|\.)mdblist\.com$/, 'MDBList'],
-  [/(^|\.)trakt\.tv$/, 'Trakt'],
-  [/(^|\.)simkl\.com$/, 'Simkl'],
   [/(^|\.)imdb\.com$/, 'IMDb'],
   [/(^|\.)(letterboxd\.com|boxd\.it)$/, 'Letterboxd'],
 ];

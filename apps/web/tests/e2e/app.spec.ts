@@ -381,6 +381,42 @@ test('12. hidden closes the stream and nothing opens while hidden', async ({ pag
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 });
 
+test('12b. picture in picture: the floating stream plays on while hidden, and closes with its window', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addPanel(page);
+  await openSection(page, 'search');
+  await page.getByTestId('search-input').fill('Aurora');
+  await page.getByTestId('card-search-row-ch-0').click();
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+  // The HUD shows (a tap on the picture, once it has hidden), then its button.
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await page.getByTestId('player-tap').click();
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+  await page.getByTestId('player-pip').click();
+  await expect.poll(() => page.evaluate(() => document.pictureInPictureElement?.tagName)).toBe('VIDEO');
+  await shot(page, '12b-pip');
+  const before = await stats();
+  expect(before.inFlight.streams).toBe(1);
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
+  // Still read while it floats: no close, no second stream.
+  await page.waitForTimeout(2000);
+  expect((await stats()).inFlight.streams).toBe(1);
+  expect((await stats()).streamOpens).toBe(before.streamOpens);
+  // The user closes the small window while the page stays hidden: the stream closes.
+  await page.evaluate(() => document.exitPictureInPicture());
+  await expect.poll(async () => (await stats()).inFlight.streams, { timeout: 10_000 }).toBe(0);
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

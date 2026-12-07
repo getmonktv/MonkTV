@@ -1,6 +1,6 @@
 // The TMDB key a native build bundles: EXPO_PUBLIC_TMDB_KEY or MONKTV_TMDB_KEY in the environment (CI), else
 // MONKTV_TMDB_KEY in the repo-root .env.local (shared with the web shell); none with NO_TMDB=1 (a build on Cinemeta on
-// purpose). It is never printed, only whether there is one. `accountKeys()`: the Trakt and SIMKL app keys, the same way.
+// purpose). It is never printed, only whether there is one.
 //   import { tmdbKey } from './scripts/tmdb-key.ts'   the key, or '' (metro.config.ts)
 //   node scripts/tmdb-key.ts                        exits 1 without a key (ipa.sh, apk.sh before building)
 //   node scripts/tmdb-key.ts <bundle | ->           prints "TMDB key: bundled | missing", exits 1 when missing (after
@@ -17,18 +17,6 @@ function envFile(): NodeJS.Dict<string> {
   } catch {
     return {}; // no file
   }
-}
-
-/** The Trakt and SIMKL app keys, from the environment or .env.local like the TMDB key; '' for each one missing. Never
- *  printed. */
-export function accountKeys() {
-  const env = envFile();
-  const get = (name: string) => process.env[name] || env[name] || '';
-  return {
-    traktId: get('MONKTV_TRAKT_CLIENT_ID'),
-    traktSecret: get('MONKTV_TRAKT_CLIENT_SECRET'),
-    simklId: get('MONKTV_SIMKL_CLIENT_ID'),
-  };
 }
 
 export function tmdbKey() {

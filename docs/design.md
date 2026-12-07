@@ -459,6 +459,13 @@ What each component adds to that model (rest · focus · selected; pressed and d
   link failed, with one line on what a guide is. Adding a source never asks for a guide link: the source's own comes
   by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
   its guide link.
+- **Picture in picture** (as ARVIO's): a button beside Playback (a phone's header, a wide screen's icon row) where the
+  build can float the picture, never by itself, never on TVs. It toggles. In the browser the browser's own window,
+  with 10 s back, play/pause and 10 s forward (a live channel: play/pause) and the next and previous episodes; on
+  desktop the window turns small, above other apps, at the bottom right: only the picture, and under the pointer what
+  plays at the top left (the name; a series' season, episode and its name), those buttons, a title's bar (as the full
+  window's), back to the full window (also Esc) and stop at the top right; a press on the picture moves it, its
+  bottom-right corner sizes it. An episode's end brings the full window back for Up Next.
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
   buttons, and never our mark. If a platform cannot, show the still image instead. Every line of HUD text sits on the
   scrim and is Paper.

@@ -58,6 +58,10 @@ export function startKeyRest(): void {
     if (e.type === 'down') notePress();
   });
   platform.watchPointer?.((visible) => keyRest.setState({ pointer: visible }));
+  // A mouse or a finger in a browser or on the desktop: no ring until the next key (`:focus-visible`).
+  platform.watchPointerPress?.(() => {
+    if (keyRest.getState().keys) keyRest.setState({ keys: false });
+  });
 }
 
 /** Runs `fn` now while the keys rest (always on touch and mouse: they never end the rest), else once at the next rest.

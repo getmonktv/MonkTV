@@ -255,11 +255,11 @@ export type RowDef =
 export type TmdbPage = 'list' | 'collection' | 'company' | 'network' | 'person' | 'keyword' | 'genre';
 
 /** What a pasted link is (`parseListLink`): a row this app can make, or the list site it comes from when it cannot
- *  (TMDB or MDBList: a page that is not a list; Trakt needs an app id this app does not have, Simkl a login, IMDb
- *  and Letterboxd have no public API). */
+ *  (TMDB or MDBList: a page that is not a list; IMDb and Letterboxd have no public API). Any other site: not a list
+ *  link. */
 export type ListLink =
   | { def: Exclude<RowDef, { kind: 'discover' }> }
-  | { site: 'TMDB' | 'MDBList' | 'Trakt' | 'Simkl' | 'IMDb' | 'Letterboxd' };
+  | { site: 'TMDB' | 'MDBList' | 'IMDb' | 'Letterboxd' };
 
 /** A choice of the row form (a genre, a streaming service). */
 export interface Option {

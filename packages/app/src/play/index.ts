@@ -2,11 +2,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
-import { browser, controls, playback, support } from '@monktv/player';
+import { browser, controls, pip, playback, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
-import { getAccounts, getCatalog, setPlaying, settings, sources, user } from '../state/app';
-import { scrobbler } from '../state/accounts';
+import { getCatalog, settings, sources, user } from '../state/app';
 import { createPlayController, pickSubtitles, type PlayState } from './controller';
 
 export * from './controller';
@@ -32,38 +31,12 @@ export const player = createPlayController({
   checkInUse: () => settings.getState().checkInUse,
 });
 
-// What plays reaches the Trakt and SIMKL accounts (scrobbles); their syncs wait while a title plays.
-const scrobble = scrobbler((action, w, progress) => getAccounts().scrobble(action, w, progress));
-const watching = () => {
-  const p = player.getState().playing;
-  return p && p.kind === 'title' ? p : undefined;
-};
-setPlaying(() => !!watching());
-const report = (): void => {
-  const p = watching();
-  const s = playback.state();
-  scrobble(
-    p && !s.live
-      ? {
-          key: p.userKey,
-          title: p.title,
-          ...(p.season !== undefined && p.episode !== undefined ? { season: p.season, episode: p.episode } : {}),
-        }
-      : undefined,
-    s.status,
-    s.position,
-    s.duration,
-  );
-};
-playback.subscribe(report);
-player.subscribe(report);
-
 export function usePlay<T>(selector: (s: PlayState) => T): T {
   return useStore(player, selector);
 }
 
 /** The player's own state (status, position, tracks), for the player screen. */
-export { controls, playback };
+export { controls, pip, playback };
 
 const subscribe = (cb: () => void): (() => void) => playback.subscribe(() => cb());
 

@@ -22,8 +22,6 @@ const appLink = (): string | undefined => {
 configure({
   tmdbKey: __MONKTV_TMDB_KEY__,
   appLink,
-  trakt: { clientId: __MONKTV_TRAKT_CLIENT_ID__, clientSecret: __MONKTV_TRAKT_CLIENT_SECRET__ },
-  simklClientId: __MONKTV_SIMKL_CLIENT_ID__,
   version: __MONKTV_VERSION__,
   fontFamily,
   fontsReady,

@@ -138,7 +138,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
   const favs = useMemo(() => user.favouriteChannels(), [entries]);
-  /** My list: the favourite titles (an account's watchlist too), newest first. */
+  /** My list: the favourite titles, newest first. */
   const mine = useMemo(() => user.favouriteTitles().map((e) => e.title!), [entries]);
   // A held card's actions (the Watchlist, watched, taking it off Continue watching): said once, the first time the
   // user has a row of their own (Continue watching, the Watchlist).

@@ -3,7 +3,7 @@
 import { platform } from '@monktv/platform';
 import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
-import { type Engine, type EngineEvent, httpError, notMedia } from '../gate';
+import { type Engine, type EngineEvent, type EnginePip, httpError, notMedia } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
 import { LIVE_BUFFER_S, StreamError, SUBTITLE_RGB } from '../types';
 import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
@@ -352,6 +352,30 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
   return me;
 }
 
+// ---------- picture in picture ----------
+// The standard API (Chromium, Firefox 153+, Safari 14+), else WebKit's presentation mode (older Safari, iPhone).
+type WebkitVideo = HTMLVideoElement & {
+  webkitSupportsPresentationMode?(mode: string): boolean;
+  webkitSetPresentationMode?(mode: string): void;
+  webkitPresentationMode?: string;
+};
+const PIP_EVENTS = ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged'];
+
+/** Whether this browser can float a video. WebKit says it supports the API where it cannot float (measured in a WebKit
+ *  build): its own answer goes first. */
+export function pipSupported(): boolean {
+  if (typeof document === 'undefined') return false;
+  const v = document.createElement('video') as WebkitVideo;
+  if (typeof v.webkitSupportsPresentationMode === 'function')
+    return v.webkitSupportsPresentationMode('picture-in-picture');
+  return document.pictureInPictureEnabled === true && typeof v.requestPictureInPicture === 'function';
+}
+
+const floats = (v: WebkitVideo | null): boolean =>
+  !!v &&
+  ((typeof document !== 'undefined' && document.pictureInPictureElement === v) ||
+    v.webkitPresentationMode === 'picture-in-picture');
+
 /** WebKit on iOS keeps a video's volume at 1 (the system's buttons own it). */
 const volumeControl = ((): boolean => {
   if (typeof document === 'undefined') return false;
@@ -427,8 +451,12 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
   let cues: ReturnType<typeof cueTimer> | undefined;
 
   let volume = 1;
+  let onPip: ((on: boolean) => void) | undefined;
+  const pipChanged = () => onPip?.(floats(video));
   const attach = (v: HTMLVideoElement | null) => {
+    PIP_EVENTS.forEach((e) => video?.removeEventListener(e, pipChanged));
     video = v;
+    PIP_EVENTS.forEach((e) => v?.addEventListener(e, pipChanged));
     if (v) {
       v.volume = volume;
       const m = mounted;
@@ -781,9 +809,26 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     });
   }
 
+  const pip: EnginePip = {
+    set(on) {
+      const v = video as WebkitVideo | null;
+      if (!v || on === floats(v)) return Promise.resolve(floats(v));
+      const now = () => floats(v);
+      if (typeof document !== 'undefined' && document.pictureInPictureEnabled && v.requestPictureInPicture)
+        return (on ? v.requestPictureInPicture().then(now) : document.exitPictureInPicture().then(now)).catch(now);
+      v.webkitSetPresentationMode?.(on ? 'picture-in-picture' : 'inline');
+      return Promise.resolve(now());
+    },
+    floating: () => floats(video),
+    watch(h) {
+      onPip = h;
+    },
+  };
+
   return {
     attach,
     open,
+    pip,
     close() {
       const c = cur;
       cur = undefined;

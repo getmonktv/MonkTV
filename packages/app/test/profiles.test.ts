@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
 import { createRecent } from '../src/screens/search/model';
-import { createProfiles, MAIN, migrateProfile, photoKey, recentKey, userKey } from '../src/state/profiles';
+import {
+  createProfiles,
+  dropOldAccounts,
+  MAIN,
+  migrateProfile,
+  photoKey,
+  recentKey,
+  userKey,
+} from '../src/state/profiles';
 import { createUser, titleKey } from '../src/state/user';
 import { testKv } from './kv';
 
@@ -156,5 +164,22 @@ describe('profiles', () => {
     expect(recent.getState().list).toEqual(['matrix']);
     expect(await kv.get('app:search:recent')).toEqual(['matrix']);
     expect(await kv.get('app:search:recent:p-kid')).toEqual(['cartoons']);
+  });
+
+  it('what earlier builds kept for accounts elsewhere is deleted at start, tokens with it; the rest stays', async () => {
+    const kv = testKv();
+    const secrets = testKv();
+    await kv.set('app:accounts', { 'svc-a': { user: 'u' }, 'svc-b': { user: 'v' } });
+    await kv.set('app:accounts:svc-a', { base: { watchlist: [], watched: [] } });
+    await kv.set('app:accounts:p-kid', { 'svc-a': { user: 'w' } });
+    await kv.set('app:accounts:p-kid:svc-a', { base: { watchlist: [], watched: [] } });
+    await kv.set('app:user', []);
+    await secrets.set('account:svc-a', 'token-a');
+    await secrets.set('account:svc-b', 'token-b');
+    await secrets.set('account:p-kid:svc-a', 'token-w');
+    await secrets.set('source:s1', 'kept');
+    await dropOldAccounts(kv, secrets, [MAIN, 'p-kid', 'p-none']);
+    expect([...kv.data.keys()]).toEqual(['app:user']);
+    expect([...secrets.data.keys()]).toEqual(['source:s1']);
   });
 });

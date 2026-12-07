@@ -5,13 +5,15 @@ What is verified where, how to build, what the owners must decide, and the traps
 
 ## State per platform
 
-- **Web.** `pnpm e2e` (Chromium keys and taps) and `pnpm e2e:iphone` (WebKit) cover every screen and source kind but Stalker; `pnpm e2e:player`: one stream in Chromium and WebKit. Never run: Firefox, Safari proper, real IPTV panels.
+- **Web.** `pnpm e2e` (Chromium keys and taps) and `pnpm e2e:iphone` (WebKit) cover every screen and source kind but Stalker; `pnpm e2e:player`: one stream in Chromium and WebKit. Picture in picture: `pnpm e2e` 12b floats the video in Chromium, keeps the one stream while hidden and closes it with the window. Never run: Firefox, Safari proper (its PiP and Media Session buttons), real IPTV panels.
 - **Tizen, webOS.** Builds contain only their code and pass es-check. `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels) within budget at 1× and 6×. `scripts/old-engines.ts` (Dec 2026): in Chromium 38, 53 and 68 the remote's focus stays on screen through Home, the title page, Movies' rows and grid, Search, Library, TV's channels and guide, Settings, and the pointer then the arrows. MKV: TV engines answer nothing to `canPlayType('video/x-matroska')` (an LG said "cannot play MKV"), so TV builds try it after a source's other files, and a failure before any data counts as `unsupported` (the next candidate). Never run: a TV (LG's engine has its own fonts and media pipeline; MKV on a real LG, Samsung or Hisense), video in those Chromium builds (no H.264), `wgt.sh` / `ipk.sh` (no CLI or Samsung certificate here).
 - **iPhone, iPad.** The owners build and use it (Dec 2026). Never run: most features below on a device; see the list.
 - **Android phone, Android TV.** `apk.sh` builds the TV APK (Gradle passes; its last check no longer takes `react-native-webview` for `react-native-web`, not rerun since). Never run: any Android device; no phone APK built.
 - **Apple TV.** `tvos.sh` builds the unsigned IPA; Simulator driven with the Siri Remote: Home, focus, live and films play under mpv, one stream. Never run: a real Apple TV (signing, 4K/HDR, audio), subtitles, the Playback sheet.
 - **VIDAA.** `pnpm e2e:vidaa` (VIDAA user agent, remote key codes); boots in Chromium 88. Key codes come from community ports. Never run: a VIDAA TV.
-- **Desktop.** `app.sh` builds `MonkTV.app` (macOS arm64), driven like a user: live, zaps, films behind redirects, HEVC + AC3 MKV, one stream. Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.
+- **Desktop.** `app.sh` builds `MonkTV.app` (macOS arm64), driven like a user: live, zaps, films behind redirects, HEVC + AC3 MKV, one stream. Picture in picture (Dec 2026):
+  built, never looked at on screen (the small window on top, moving and sizing it, other apps' full-screen Spaces, the
+  window's visibility while its flags change). Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.
 - **Vega OS.** Vega Virtual Device: Home, remote, M3U added, live TS/HLS and MP4 play, one stream. Never run: a real Fire TV, every source kind but M3U, MKV, tracks, performance.
 
 **Not verified on any device** (built and tested only in browsers or simulators): trailers from the extracted stream
@@ -21,8 +23,8 @@ only), Up Next and the next episode in mpv and Media3, the Episodes / Sources / 
 TV's Watch Next row and "Type on your phone", haptics (expo-haptics: iOS generators, Android view feedback) and the
 held press's sink on iOS (seen only in a browser with `?look=apple`), reordering by drag on native (PanResponder inside a ScrollView), an add-on's Set up QR code scanned from a real TV, Liquid Glass and the system tab bar (its four tabs and its search tab: `role: 'search'` set apart, iOS 27's prominent tab, and Search started from the tab left), the phones' pull-down to Search (iOS's rubber band offset and haptic, Android's drag heuristic under its stretch: only the DOM's touches in Chromium), Browse's pager under a real finger (its rows and hero swipe inside it), the edge swipe, sheet drag, Android
 predictive back and ripple, `setAppearance`, voice search (no real recognizer in tests), profiles' PIN entry on a TV
-or iPhone keyboard, the Cards layout on a real TV, Trakt and SIMKL against the real services (only the mock), MDBList
-rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), a profile's photo from the system
+or iPhone keyboard, the Cards layout on a real TV, the start-up deletion of earlier builds' linked accounts
+(dropOldAccounts) on a device that had one, MDBList rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), a profile's photo from the system
 picker (expo-image-picker and expo-image-manipulator on iPhone, Android and Android TV; Qt WebEngine's file dialog),
 the avatars' WebP on Vega (Amazon does not list its Image's formats), the film redirect reuse in
 `HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read
@@ -47,7 +49,8 @@ for TVs above the `lowEnd` cut (Chrome/87, 4× CPU) and `pnpm perf` with the new
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS
 master with a separate audio playlist; native low-end detection (RAM under 1.75 GB, `expo-device`) never ran on a slow stick, and Vega has none; Android TV's remote
-microphone key opens Google's assistant, not the app.
+microphone key opens Google's assistant, not the app; an earlier build's account tokens may remain in the iOS Keychain
+after it was deleted and this one installed (no record names them, so the start-up deletion cannot find them).
 
 ## Building
 

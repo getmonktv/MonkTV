@@ -38,9 +38,8 @@ the webOS CLI (`ares-package`). Both check the build's contents and syntax first
 
 ## Environment
 
-The repo-root `.env.local` (never committed, never printed): `MONKTV_TMDB_KEY` (without it: Cinemeta),
-`MONKTV_TRAKT_CLIENT_ID` / `_SECRET` and `MONKTV_SIMKL_CLIENT_ID` (without them: no Accounts), and for the web build
-`MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID` (the "Use the MonkTV app" link). [vite.config.ts](vite.config.ts)
+The repo-root `.env.local` (never committed, never printed): `MONKTV_TMDB_KEY` (without it: Cinemeta), and for the
+web build `MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID` (the "Use the MonkTV app" link). [vite.config.ts](vite.config.ts)
 inlines them.
 
 ## Tests

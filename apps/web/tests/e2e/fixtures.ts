@@ -1,12 +1,11 @@
-// Each test worker has its own IPTV, Stremio, Jellyfin and Trakt / SIMKL mocks on free ports, so workers run in
-// parallel and a mock's counters (streams opened, requests) only ever see one test at a time. Their URLs reach the
-// helpers through process.env. Specs import `test` from here.
+// Each test worker has its own IPTV, Stremio and Jellyfin mocks on free ports, so workers run in parallel and a mock's
+// counters (streams opened, requests) only ever see one test at a time. Their URLs reach the helpers through
+// process.env. Specs import `test` from here.
 import { join } from 'node:path';
 import { test as base } from '@playwright/test';
 import { startMock } from '../../../../tests/iptv-mock/server.ts';
 import { start as startStremio } from '../../../../tests/stremio-mock/server.ts';
 import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.ts';
-import { start as startTrackers } from '../../../../tests/trackers-mock/server.ts';
 import { STREAMS } from '../../../../tests/test-streams.ts';
 
 export const test = base.extend<{ fresh: void }, { mocks: void }>({
@@ -25,13 +24,11 @@ export const test = base.extend<{ fresh: void }, { mocks: void }>({
       const m = await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: 0 });
       const s = await startStremio();
       const j = await startJellyfin({ movies: 30, file: STREAMS && join(STREAMS, 'mp4_h264_aac.mp4') });
-      const k = await startTrackers();
       process.env.MONKTV_E2E_MOCK = m.url;
-      process.env.MONKTV_E2E_TRACKERS = k.url;
       process.env.MONKTV_E2E_STREMIO = s.url;
       process.env.MONKTV_E2E_JELLYFIN = j.url;
       await use();
-      await Promise.all([m.close(), s.close(), j.close(), k.close()]);
+      await Promise.all([m.close(), s.close(), j.close()]);
     },
     { scope: 'worker', auto: true },
   ],
