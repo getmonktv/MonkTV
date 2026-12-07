@@ -1264,9 +1264,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     <SkipPill seg={seg} label={t.skip[seg.kind]} focusKey={SKIP} onPress={() => skip(seg)} />
   ) : null;
   const gapX = sp(18, 14);
-  const icon = (key: string, name: IconName, label: string, onPress: () => void, off?: boolean): ReactElement => (
+  const icon = (key: string, name: IconName, label: string, onPress: () => void): ReactElement => (
     <View key={key} style={{ marginRight: gapX }}>
-      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} off={!!off} />
+      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} />
     </View>
   );
   // ── Live controls (as ARVIO's): Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;

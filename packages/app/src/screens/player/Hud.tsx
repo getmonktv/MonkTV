@@ -1,6 +1,5 @@
 // The player's parts: the position bar, the end time of a paused file, the audio and subtitle sheet, the episodes
-// sheet, the Playback sheet and the Up Next card.
-// They only show; the screen decides what they do.
+// sheet, the Playback sheet, the Up Next card and the live line. They only show; the screen decides what they do.
 import {
   memo,
   useCallback,
@@ -78,7 +77,7 @@ import {
   untilNextMinute,
   type Steps,
 } from './model';
-import { strings } from './strings';
+import { strings, type PlayerStrings } from './strings';
 
 /** react-native-web applies pointerEvents only from created styles. */
 const noTouch = StyleSheet.create({ none: { pointerEvents: 'none' } });
@@ -140,7 +139,7 @@ const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: bo
   );
 });
 
-export interface PositionProps {
+interface PositionProps {
   focusKey: string;
   /** Where a seek is going (shown instead of the position until it lands). */
   target: number | undefined;
@@ -150,6 +149,13 @@ export interface PositionProps {
   onSeek(seconds: number): void;
   /** A finger or the mouse is on the bar at `seconds` (undefined: it left); keeps the HUD up. */
   onScrub(seconds: number | undefined): void;
+}
+
+/** Where the file is (or where a seek is going) and its length, in whole seconds. */
+function useAt(target: number | undefined): { at: number; duration: number } {
+  const pos = usePlayback((s) => Math.floor(s.position));
+  const duration = usePlayback((s) => Math.floor(s.duration));
+  return { at: Math.min(duration, target ?? pos), duration };
 }
 
 /** The position of a film or an episode, the only part that follows the time (about once a second): where it is, the
@@ -164,13 +170,11 @@ export const Position = memo(function Position({
   const u = useUi();
   const st = bars(u);
   const t = useStrings(strings);
-  const pos = usePlayback((s) => Math.floor(s.position));
-  const duration = usePlayback((s) => Math.floor(s.duration));
+  const { at, duration } = useAt(target);
   const paused = usePlayback((s) => s.status === 'paused');
   const { ref, focused } = usePress({ focusKey, onPress });
   const [total, setTotal] = useState(false);
   const [held, setHeld] = useState(false);
-  const at = Math.min(duration, target ?? pos);
   const value = duration > 0 ? at / duration : 0;
   // Read from across a room on a TV: body size, bone.
   const time = u.stacked ? 'caption' : 'body';
@@ -247,9 +251,7 @@ export const Position = memo(function Position({
 export const SeekStrip = memo(function SeekStrip({ target }: { target: number | undefined }): ReactElement {
   const u = useUi();
   const st = bars(u);
-  const pos = usePlayback((s) => Math.floor(s.position));
-  const duration = usePlayback((s) => Math.floor(s.duration));
-  const at = Math.min(duration, target ?? pos);
+  const { at, duration } = useAt(target);
   const time = u.stacked ? 'caption' : 'body';
   return (
     <View testID="player-seekstrip" style={st.row}>
@@ -275,7 +277,6 @@ export const HudIcon = memo(function HudIcon({
   focusKey,
   testID,
   big,
-  off,
 }: {
   icon: IconName;
   label: string;
@@ -284,14 +285,9 @@ export const HudIcon = memo(function HudIcon({
   testID?: string;
   /** Play/pause in the middle of a touch screen. */
   big?: boolean;
-  /** Cannot act now: translucent, still focusable (as TV platforms want), its label saying why. */
-  off?: boolean;
 }): ReactElement {
   const u = useUi();
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
-    onPress,
-    ...(focusKey ? { focusKey } : {}),
-  });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
   const d = big ? (u.stacked ? 64 : u.px(96)) : u.stacked ? 40 : u.px(60);
   const lit = focused || pressed;
   const moved = useLift(u, focused, pressed, true);
@@ -319,11 +315,8 @@ export const HudIcon = memo(function HudIcon({
         lit ? glow(u, 0.35, media) : null,
         moved as object,
       ]}
-      accessibilityState={off ? { disabled: true } : undefined}
     >
-      <View style={off ? { opacity: 0.4 } : null}>
-        <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
-      </View>
+      <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
       <Ring u={u} radius={d / 2} on={focused} />
       {focused && !u.stacked ? (
         <View style={[noTouch.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
@@ -420,6 +413,10 @@ function languageName(code: string | undefined, lang: string): string | undefine
   return code;
 }
 
+/** A track's name: its label, else its language's, else "Track 2". */
+const trackName = (tr: Track, i: number, lang: string, t: PlayerStrings): string =>
+  tr.label || languageName(tr.language, lang) || t.track.replace('{n}', String(i + 1));
+
 /** A heading in the player's sheets; `first`: at the top, no space above. */
 const heading = (u: Ui, text: string, first = false): ReactNode => (
   <Text
@@ -445,8 +442,7 @@ export function TrackSheet({
   const t = useStrings(strings);
   const lang = useLang();
   const s = usePlayback(trackState, sameTracks);
-  const name = (tr: Track, i: number): string =>
-    tr.label || languageName(tr.language, lang) || t.track.replace('{n}', String(i + 1));
+  const name = (tr: Track, i: number): string => trackName(tr, i, lang, t);
   const audioSel = s.audioId ?? s.audio[0]?.id;
   return (
     <Sheet title={t.tracks} focusKey="player-tracks-sheet" onClose={onClose} pass={pass} testID="player-tracks-sheet">
@@ -504,8 +500,7 @@ export function TrackChips({ onTracks, onPlayback }: { onTracks(): void; onPlayb
   const lang = useLang();
   const s = usePlayback(trackState, sameTracks);
   const speed = usePlayback((x) => (controls.speed && !x.live && x.duration > 0 ? x.adjustments.speed : undefined));
-  const name = (tr: Track | undefined, i: number): string =>
-    !tr ? '' : tr.label || languageName(tr.language, lang) || t.track.replace('{n}', String(i + 1));
+  const name = (tr: Track | undefined, i: number): string => (tr ? trackName(tr, i, lang, t) : '');
   const ai = Math.max(
     0,
     s.audio.findIndex((a) => a.id === s.audioId),
@@ -775,7 +770,7 @@ export function EpisodesSheet({
                   onPress={pick}
                   inset={u.ring + u.ringGap}
                   testID="player-ep-list"
-                  {...(playingAt > 0 ? { initialIndex: playingAt } : {})}
+                  initialIndex={playingAt}
                 />
               </View>
             ) : (
@@ -1014,7 +1009,7 @@ export function PlaybackSheet({
 
 export const UP_NEXT_PLAY = 'player-upnext-play';
 
-export interface UpNextProps {
+interface UpNextProps {
   ep: NextEpisode;
   /** The episode's still, else the show's backdrop. */
   art: string | undefined;
