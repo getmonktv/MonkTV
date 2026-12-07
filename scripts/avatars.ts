@@ -1,15 +1,17 @@
-// Draws the profile avatars (packages/app/src/ui/avatars/): 18 brush subjects on tinted grounds, each a few filled
-// shapes in a 100-unit square. Brush strokes are outlines of a centreline with a pressed width, rough edges and, where
-// asked, a dry tail of strands; every irregularity comes from a fixed seed, so a run writes the same files. Writes
-// each avatar's SVG (no filter, mask or stroke) and art.ts, the same shapes as path data for ui/avatars.
+// Draws the profile avatars (packages/app/src/ui/avatars/): 18 friendly brush subjects on tinted discs, each a few
+// filled shapes in a 100-unit square. Every subject is painted the same way: a light paper body, ink brush strokes for
+// its edge and features (a pressed width, tapered ends, bristled edges and, where asked, a dry tail of strands), light
+// ink washes, and vermilion only as a small accent. Every irregularity comes from a fixed seed, so a run writes the same
+// files. Writes each avatar's SVG (no filter, mask or stroke) and art.ts, the same shapes as path data for ui/avatars.
 // Run after changing a drawing: node scripts/avatars.ts
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 type P = readonly [number, number];
-/** ink: the drawing; ground: a cut-out in it, which shows the disc; wash: the disc; seal: the one red. */
-type Fill = 'ink' | 'ground' | 'seal' | 'wash';
+/** ink: the strokes; body: the light paper a subject is painted on; soft: a light ink wash; blush: the seal thinned on
+ *  paper; seal: the one red; ground: a cut-out that shows the disc; wash: the disc. */
+type Fill = 'ink' | 'body' | 'soft' | 'blush' | 'seal' | 'ground' | 'wash';
 interface Shape {
   fill: Fill;
   d: string;
@@ -17,14 +19,15 @@ interface Shape {
 interface Avatar {
   id: string;
   ground: string;
-  ink: string;
   shapes: Shape[];
 }
 
 const SEAL = '#E0432A';
 const PAPER = '#F2EBDD';
 const INK = '#1B1713';
-/** Grounds: light washes carry Ink, dark ones Paper. */
+/** The body: paper a little lighter than the app's, so it stays apart from the light discs. */
+const BODY = '#FAF5EA';
+/** Grounds. The disc and the soft wash lean towards Ink on a light ground, towards Paper on a dark one. */
 const G = {
   ochre: '#E4CD9C',
   clay: '#E0B9A2',
@@ -61,9 +64,15 @@ const n1 = (v: number): string => {
   return (Object.is(r, -0) ? '0' : String(r)).replace(/^(-?)0\./, '$1.');
 };
 
-/** A closed outline through `pts`, smoothed: quadratic curves through the midpoints, the points as controls (relative
+/** A closed outline through `outline`, smoothed: quadratic curves through the midpoints, the points as controls (relative
  *  coordinates, a tenth of a unit, so the data stays small). */
-function smooth(pts: readonly P[]): string {
+function smooth(outline: readonly P[]): string {
+  // Every outline turns the same way, so shapes of one colour joined into one path add up and never cut each other.
+  const area = outline.reduce((sum, p, i) => {
+    const o = outline[(i + 1) % outline.length]!;
+    return sum + p[0] * o[1] - o[0] * p[1];
+  }, 0);
+  const pts = area < 0 ? [...outline].reverse() : outline;
   const q = (v: number): number => Math.round(v * 10);
   const m = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const n = pts.length;
@@ -111,6 +120,8 @@ interface StrokeOpts {
   seed?: number;
   /** Edge roughness, a share of the width. */
   rough?: number;
+  /** Bristles: a fine seeded jitter on each edge, a share of the width. */
+  bristle?: number;
   /** A dry tail: the last `dry` of the stroke splits into strands. */
   dry?: number;
   strands?: number;
@@ -121,19 +132,25 @@ const pressed = (t: number): number => {
   const out = t > 0.72 ? Math.max(0.18, 1 - ((t - 0.72) / 0.28) * 0.85) : 1;
   return Math.min(inn, out);
 };
+/** Thin at both ends, full in the middle: a lid, a whisker, a petal's line. */
+const taper = (t: number): number => 0.35 + 0.65 * Math.sin(Math.PI * t);
 const even = (): number => 1;
 /** Pressed hard at the start (a round, heavy entry), thin at the end. */
 const heavy = (t: number): number => 1 - 0.75 * t ** 1.4;
 
 /** A brush stroke along the control points, `w` wide: its outline (and its dry strands). */
 function stroke(c: readonly P[], w: number, o: StrokeOpts = {}): string[] {
-  const n = o.n ?? 40;
+  // Samples: enough for the stroke's length (a lid needs few), so the data stays small.
+  const len = c.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - c[i]![0], p[1] - c[i]![1]), 0);
+  const n = o.n ?? Math.max(12, Math.min(40, Math.round(len * 0.9)));
   const s = spline(c, n);
   const prof = o.profile ?? pressed;
   const seed = o.seed ?? 1;
   const rough = o.rough ?? 0.16;
+  const bristle = o.bristle ?? 0.08;
   const wl = wobble(seed);
   const wr = wobble(seed + 101);
+  const jr = rng(seed + 33);
   const normal = (i: number): P => {
     const a = s[Math.max(0, i - 1)]!;
     const b = s[Math.min(n - 1, i + 1)]!;
@@ -150,8 +167,8 @@ function stroke(c: readonly P[], w: number, o: StrokeOpts = {}): string[] {
     const t = i / (n - 1);
     const nn = normal(i);
     const half = (w * prof(t)) / 2;
-    const l = half * (1 + rough * wl(t));
-    const r = half * (1 + rough * wr(t));
+    const l = half * (1 + rough * wl(t) + bristle * (jr() - 0.5) * 2);
+    const r = half * (1 + rough * wr(t) + bristle * (jr() - 0.5) * 2);
     left.push([s[i]![0] + nn[0] * l, s[i]![1] + nn[1] * l]);
     right.push([s[i]![0] - nn[0] * r, s[i]![1] - nn[1] * r]);
   }
@@ -190,19 +207,19 @@ function stroke(c: readonly P[], w: number, o: StrokeOpts = {}): string[] {
         L.push([s[i]![0] + nn[0] * (off + sw), s[i]![1] + nn[1] * (off + sw)]);
         R.push([s[i]![0] + nn[0] * (off - sw), s[i]![1] + nn[1] * (off - sw)]);
       }
-      out.push(smooth([...L, s[i1]! && lerp(L[L.length - 1]!, R[R.length - 1]!, 0.5), ...R.reverse()]));
+      out.push(smooth([...L, lerp(L[L.length - 1]!, R[R.length - 1]!, 0.5), ...R.reverse()]));
     }
   }
   return out;
 }
 
-/** An ink drop: an ellipse with a soft irregular edge, turned by `rot` degrees. */
+/** An ink drop or a wash: an ellipse with a soft irregular edge, turned by `rot` degrees. */
 function blob(cx: number, cy: number, rx: number, ry: number, o: { rot?: number; seed?: number; rough?: number } = {}) {
   const w = wobble(o.seed ?? 3);
-  const rough = o.rough ?? 0.07;
+  const rough = o.rough ?? 0.05;
   const rot = ((o.rot ?? 0) * Math.PI) / 180;
   const pts: P[] = [];
-  const N = 36;
+  const N = 32;
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
     const k = 1 + rough * w(i / N);
@@ -212,8 +229,8 @@ function blob(cx: number, cy: number, rx: number, ry: number, o: { rot?: number;
   }
   return smooth(pts);
 }
-/** A shape with brushed sides: each side bends slightly and the corners stay soft. */
-function brushed(pts: readonly P[], seed = 5, rough0 = 0.6): string {
+/** A shape with brushed sides: each side bends slightly; `round` (a share of each side) rounds the corners. */
+function brushed(pts: readonly P[], seed = 5, rough0 = 0.6, round = 0.05): string {
   const rough = rough0 * 1.6;
   const r = rng(seed);
   const out: P[] = [];
@@ -227,26 +244,80 @@ function brushed(pts: readonly P[], seed = 5, rough0 = 0.6): string {
     const nx = -dy / l;
     const ny = dx / l;
     // The corner, then three points along the side, pushed out or in a little.
-    out.push(lerp(a, prev, 0.05), a, lerp(a, b, 0.05));
-    for (const t of [0.3, 0.55, 0.8]) {
+    out.push(lerp(a, prev, round), a, lerp(a, b, round));
+    for (const t of [0.35, 0.5, 0.65]) {
       const e = (r() - 0.5) * rough;
       const p = lerp(a, b, t);
       out.push([p[0] + nx * e, p[1] + ny * e]);
     }
   }
-  // Each corner is a control between two points close to it: a soft corner where it is.
   return smooth(out);
 }
-/** Points around a circle (for shapes cut from one). */
-const arc = (cx: number, cy: number, r: number, from: number, to: number, n = 16): P[] =>
+/** Points along an ellipse, from `from` to `to` degrees (0 is right, 90 down). */
+const ell = (cx: number, cy: number, rx: number, ry: number, from: number, to: number, n = 9): P[] =>
   Array.from({ length: n }, (_, i) => {
     const a = ((from + ((to - from) * i) / (n - 1)) * Math.PI) / 180;
-    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as P;
+    return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as P;
   });
+/** Mirrored across the vertical middle. */
+const mx = (ps: readonly P[]): P[] => ps.map(([x, y]) => [100 - x, y] as P);
+/** Turned `deg` degrees around `c`. */
+const turn = (ps: readonly P[], deg: number, c: P = [50, 50]): P[] => {
+  const a = (deg * Math.PI) / 180;
+  return ps.map(([x, y]) => {
+    const dx = x - c[0];
+    const dy = y - c[1];
+    return [c[0] + dx * Math.cos(a) - dy * Math.sin(a), c[1] + dx * Math.sin(a) + dy * Math.cos(a)] as P;
+  });
+};
 
-/** Each avatar's disc: a wash of its ground's other tone, brushed round, its tail running dry at the lower left. */
+/** A closed, smiling eye: a short arch, thin at both ends (never open, never a slit). */
+const lid = (cx: number, cy: number, w: number, seed: number, h = w * 0.36, sw = 2.5): string[] =>
+  stroke(
+    [
+      [cx - w / 2, cy + h / 2],
+      [cx, cy - h / 2],
+      [cx + w / 2, cy + h / 2],
+    ],
+    sw,
+    { profile: taper, seed, rough: 0.08, bristle: 0.03 },
+  );
+/** A small smiling mouth: ‿‿ under a nose. */
+const mouth = (cx: number, cy: number, w: number, seed: number, sw = 1.6): string[] => [
+  ...stroke(
+    [
+      [cx - w, cy],
+      [cx - w / 2, cy + w * 0.5],
+      [cx, cy],
+    ],
+    sw,
+    { profile: taper, seed, rough: 0.06, bristle: 0.02 },
+  ),
+  ...stroke(
+    [
+      [cx, cy],
+      [cx + w / 2, cy + w * 0.5],
+      [cx + w, cy],
+    ],
+    sw,
+    { profile: taper, seed: seed + 1, rough: 0.06, bristle: 0.02 },
+  ),
+];
+
+/** Each avatar's disc: a wash of its ground's other tone, its rim one brush stroke round, as the ensō's, running dry
+ *  at its end. */
 function disc(seed: number): string[] {
-  return [blob(50, 50, 41, 41, { seed, rough: 0.035 })];
+  return [
+    blob(50, 50, 38, 38, { seed, rough: 0.02 }),
+    ...stroke(ell(50, 50, 38, 38, 125, 445, 24), 7, {
+      seed: seed + 1,
+      profile: heavy,
+      rough: 0.12,
+      dry: 0.16,
+      strands: 4,
+      n: 36,
+    }),
+  ];
 }
 
 const S = (fill: Fill, ...ds: (string | string[])[]): Shape[] => ds.flat().map((d) => ({ fill, d }));
@@ -254,1061 +325,1185 @@ const S = (fill: Fill, ...ds: (string | string[])[]): Shape[] => ds.flat().map((
 // ── The subjects, by category; the order is the picker's ──
 const ANIMALS: Avatar[] = [
   {
-    // A cat asleep: a round head, two ears, closed lids.
+    // A white cat, smiling with closed eyes: rounded ears, a vermilion nose, pink cheeks, whiskers.
     id: 'cat',
-    ground: G.ochre,
-    ink: INK,
-    shapes: [
-      ...S('ink', blob(50, 58, 27, 22, { seed: 11 })),
-      ...S(
-        'ink',
-        brushed(
-          [
-            [25, 52],
-            [27, 21],
-            [47, 38],
-          ],
-          12,
-          1,
-        ),
-        brushed(
-          [
-            [75, 52],
-            [73, 21],
-            [53, 38],
-          ],
-          13,
-          1,
-        ),
-      ),
-      ...S(
-        'ground',
-        stroke(
-          [
-            [34, 56],
-            [39.5, 60],
-            [45, 56],
-          ],
-          3.2,
-          { profile: even, seed: 14 },
-        ),
-      ),
-      ...S(
-        'ground',
-        stroke(
-          [
-            [55, 56],
-            [60.5, 60],
-            [66, 56],
-          ],
-          3.2,
-          { profile: even, seed: 15 },
-        ),
-      ),
-      ...S('ground', blob(50, 66, 2.6, 1.8, { seed: 16 })),
-    ],
-  },
-  {
-    // A hare in the moon.
-    id: 'rabbit',
-    ground: G.indigoNight,
-    ink: PAPER,
-    shapes: [
-      ...S('ink', blob(50, 52, 33, 33, { seed: 21, rough: 0.025 })),
-      ...S('ground', blob(55, 68, 16, 11, { seed: 22 })),
-      ...S('ground', blob(42, 56, 8.5, 7.5, { seed: 23 })),
-      ...S(
-        'ground',
-        stroke(
-          [
-            [40, 52],
-            [35, 40],
-            [33, 28],
-          ],
-          6,
-          { profile: (t) => 1 - 0.4 * t, seed: 24 },
-        ),
-      ),
-      ...S(
-        'ground',
-        stroke(
-          [
-            [45, 51],
-            [45, 39],
-            [47, 27],
-          ],
-          6,
-          { profile: (t) => 1 - 0.4 * t, seed: 25 },
-        ),
-      ),
-      ...S('ground', blob(71, 65, 3.6, 3.4, { seed: 26 })),
-      ...S(
-        'ground',
-        stroke(
-          [
-            [44, 76],
-            [52, 79],
-            [62, 78],
-          ],
-          3,
-          { profile: even, seed: 27 },
-        ),
-      ),
-    ],
-  },
-  {
-    // A fox's face: tall ears, a pointed chin, light cheeks, closed lids.
-    id: 'fox',
     ground: G.clay,
-    ink: INK,
     shapes: [
       ...S(
-        'ink',
-        brushed(
-          [
-            [21, 17],
-            [40, 36],
-            [60, 36],
-            [79, 17],
-            [77, 50],
-            [50, 82],
-            [23, 50],
-          ],
-          31,
-          1.2,
-        ),
-      ),
-      ...S(
-        'ground',
+        'body',
+        blob(50, 58, 25, 20.5, { seed: 11 }),
         brushed(
           [
             [27, 52],
-            [41, 56],
-            [50, 61],
-            [59, 56],
-            [73, 52],
-            [61, 67],
-            [50, 79],
-            [39, 67],
+            [29, 25],
+            [48, 40],
           ],
-          32,
-          0.5,
+          12,
+          0.4,
+          0.22,
+        ),
+        brushed(
+          mx([
+            [27, 52],
+            [29, 25],
+            [48, 40],
+          ]),
+          13,
+          0.4,
+          0.22,
         ),
       ),
       ...S(
-        'ground',
-        stroke(
+        'blush',
+        brushed(
           [
-            [35, 47],
-            [40, 50],
-            [45, 48],
+            [31.5, 44],
+            [32, 32],
+            [41, 40],
           ],
-          3,
-          { profile: even, seed: 33 },
+          14,
+          0.2,
+          0.25,
         ),
-      ),
-      ...S(
-        'ground',
-        stroke(
-          [
-            [55, 48],
-            [60, 50],
-            [65, 47],
-          ],
-          3,
-          { profile: even, seed: 34 },
+        brushed(
+          mx([
+            [31.5, 44],
+            [32, 32],
+            [41, 40],
+          ]),
+          15,
+          0.2,
+          0.25,
         ),
+        blob(34, 65, 4.6, 3, { seed: 16 }),
+        blob(66, 65, 4.6, 3, { seed: 17 }),
       ),
-      ...S('ink', blob(50, 77, 3.4, 2.8, { seed: 35 })),
-    ],
-  },
-  {
-    // An owl: ear tufts, two wide eyes, folded wings.
-    id: 'owl',
-    ground: G.night,
-    ink: PAPER,
-    shapes: [
-      ...S('ink', blob(50, 58, 25, 28, { seed: 41 })),
       ...S(
         'ink',
-        brushed(
-          [
-            [26, 44],
-            [28, 24],
-            [42, 36],
-          ],
-          42,
-          1,
-        ),
-        brushed(
-          [
-            [74, 44],
-            [72, 24],
-            [58, 36],
-          ],
-          43,
-          1,
-        ),
-      ),
-      ...S('ground', blob(39.5, 49, 9, 9, { seed: 44, rough: 0.03 }), blob(60.5, 49, 9, 9, { seed: 45, rough: 0.03 })),
-      ...S('ink', blob(40.5, 49.5, 3.2, 3.2, { seed: 46 }), blob(59.5, 49.5, 3.2, 3.2, { seed: 47 })),
-      ...S(
-        'ground',
-        brushed(
-          [
-            [46.5, 57],
-            [53.5, 57],
-            [50, 64],
-          ],
-          48,
-          0.3,
-        ),
-      ),
-      ...S(
-        'ground',
+        stroke(ell(50, 58, 25.5, 21, 172, 8, 14), 3.6, { seed: 18, dry: 0.22, strands: 4 }),
         stroke(
           [
-            [31, 62],
-            [36, 74],
-            [44, 82],
+            [26.5, 50],
+            [28.5, 25.5],
+            [44.5, 37],
           ],
-          2.6,
-          { profile: even, seed: 49 },
+          3,
+          { seed: 19, profile: heavy },
         ),
-      ),
-      ...S(
-        'ground',
         stroke(
-          [
-            [69, 62],
-            [64, 74],
-            [56, 82],
-          ],
-          2.6,
-          { profile: even, seed: 50 },
+          mx([
+            [26.5, 50],
+            [28.5, 25.5],
+            [44.5, 37],
+          ]),
+          3,
+          { seed: 20, profile: heavy },
         ),
+        lid(39.5, 57, 9, 21),
+        lid(60.5, 57, 9, 22),
+        mouth(50, 65.5, 4.2, 23),
+        ...[
+          [21.5, 59, 12, 57],
+          [22, 64, 13, 66],
+        ].flatMap(([x0, y0, x1, y1], i) => [
+          stroke(
+            [
+              [x0!, y0!],
+              [x1!, y1!],
+            ],
+            1.5,
+            { profile: heavy, seed: 25 + i },
+          ),
+          stroke(
+            mx([
+              [x0!, y0!],
+              [x1!, y1!],
+            ]),
+            1.5,
+            { profile: heavy, seed: 27 + i },
+          ),
+        ]),
+      ),
+      ...S('seal', blob(50, 62.6, 2.6, 1.9, { seed: 29 })),
+    ],
+  },
+  {
+    // A puppy: floppy ears, closed smiling eyes, a round nose, a little tongue.
+    id: 'dog',
+    ground: G.sage,
+    shapes: [
+      ...S('body', blob(50, 56, 23, 21, { seed: 31 })),
+      ...S('soft', blob(30.5, 51, 7, 14, { rot: 24, seed: 32 }), blob(69.5, 51, 7, 14, { rot: -24, seed: 33 })),
+      ...S('seal', blob(50, 70.5, 3.2, 3.6, { seed: 34 })),
+      ...S('blush', blob(37, 63, 4, 2.6, { seed: 35 }), blob(63, 63, 4, 2.6, { seed: 36 })),
+      ...S(
+        'ink',
+        stroke(ell(50, 56, 23.5, 21.5, 150, 30, 12), 3.4, { seed: 37, dry: 0.22, strands: 4 }),
+        lid(41, 53, 8, 39),
+        lid(59, 53, 8, 40),
+        blob(50, 60.5, 4.6, 3.3, { seed: 41 }),
+        mouth(50, 65, 4, 42),
       ),
     ],
   },
   {
-    // A red-crowned crane standing: the one red is its crown.
-    id: 'crane',
+    // A white bunny: long ears with pink insides, closed smiling eyes.
+    id: 'rabbit',
+    ground: G.indigoNight,
+    shapes: [
+      ...S(
+        'body',
+        blob(40.5, 33, 6.8, 17, { rot: -12, seed: 51 }),
+        blob(59.5, 33, 6.8, 17, { rot: 12, seed: 52 }),
+        blob(50, 61, 22.5, 18.5, { seed: 53 }),
+      ),
+      ...S(
+        'blush',
+        blob(40.8, 34, 3, 11.5, { rot: -12, seed: 54 }),
+        blob(59.2, 34, 3, 11.5, { rot: 12, seed: 55 }),
+        blob(36, 67, 4, 2.6, { seed: 56 }),
+        blob(64, 67, 4, 2.6, { seed: 57 }),
+      ),
+      ...S(
+        'ink',
+        stroke(ell(50, 61, 23, 19, 165, 15, 12), 3, { seed: 58, dry: 0.2, strands: 3 }),
+        lid(41.5, 60, 7.5, 59),
+        lid(58.5, 60, 7.5, 60),
+        mouth(50, 67, 3.4, 61),
+      ),
+      ...S('seal', blob(50, 64.6, 2.3, 1.7, { seed: 63 })),
+    ],
+  },
+  {
+    // A round little bird in profile: a soft wing, a short tail, a vermilion beak, a closed eye.
+    id: 'bird',
     ground: G.indigoWash,
-    ink: INK,
     shapes: [
-      ...S('ink', blob(58, 57, 19, 10.5, { rot: -18, seed: 51 })),
       ...S(
-        'ink',
+        'soft',
         stroke(
           [
-            [72, 56],
-            [80, 64],
-            [84, 72],
+            [34, 56],
+            [24, 50],
+            [16, 47],
           ],
-          10,
-          { profile: heavy, seed: 52, dry: 0.45, strands: 3 },
+          9,
+          { profile: heavy, seed: 71 },
+        ),
+        stroke(
+          [
+            [34, 60],
+            [25, 60],
+            [17, 62],
+          ],
+          7.5,
+          { profile: heavy, seed: 72 },
+        ),
+      ),
+      ...S('body', blob(50, 56, 23.5, 20.5, { rot: -6, seed: 73 })),
+      ...S(
+        'seal',
+        brushed(
+          [
+            [71.5, 48.5],
+            [80.5, 52],
+            [71.5, 55],
+          ],
+          74,
+          0.2,
+          0.18,
         ),
       ),
       ...S(
-        'ink',
+        'soft',
         stroke(
           [
-            [47, 56],
-            [39, 44],
-            [40, 33],
-            [45, 24],
+            [56, 59],
+            [46, 61],
+            [35, 58],
           ],
-          5.5,
-          { profile: (t) => 1.3 - 0.5 * t, seed: 53 },
+          11,
+          { profile: (t) => 1 - 0.6 * t, seed: 75, rough: 0.06, bristle: 0.02 },
         ),
       ),
-      ...S('ink', blob(46, 22, 4.6, 4, { seed: 54 })),
+      ...S('blush', blob(64, 57.5, 3.8, 2.6, { seed: 76 })),
       ...S(
         'ink',
+        stroke(ell(50, 56, 24, 21, 195, 290, 9), 3.2, { seed: 77, profile: heavy, dry: 0.25, strands: 3 }),
+        lid(62.5, 49.5, 7, 78),
         stroke(
           [
-            [49, 22.5],
-            [56, 24.5],
-            [62, 27],
-          ],
-          2.8,
-          { profile: (t) => 1 - 0.8 * t, seed: 55 },
-        ),
-      ),
-      ...S('seal', blob(45.5, 18.6, 2.6, 2.2, { seed: 56 })),
-      ...S(
-        'ink',
-        stroke(
-          [
-            [55, 66],
-            [54, 77],
-            [53, 88],
+            [45, 76],
+            [44, 83],
           ],
           2.2,
-          { profile: even, seed: 57 },
+          { profile: even, seed: 79 },
         ),
-      ),
-      ...S(
-        'ink',
         stroke(
           [
-            [61, 65],
-            [63, 76],
-            [66, 87],
+            [54, 76],
+            [54.5, 83],
           ],
           2.2,
-          { profile: even, seed: 58 },
+          { profile: even, seed: 80 },
         ),
       ),
     ],
   },
   {
-    // A koi seen from above, turning: a full body, a fanned tail, red patches.
+    // A round koi, swimming calmly: vermilion patches, a soft flowing tail, two bubbles.
     id: 'koi',
     ground: G.mossNight,
-    ink: PAPER,
     shapes: [
+      ...S('soft', blob(52, 40, 8, 4.5, { rot: -12, seed: 83 })),
       ...S(
-        'ink',
-        brushed(
+        'body',
+        stroke(
           [
-            [38, 70],
-            [22, 84],
-            [33, 82],
-            [38, 90],
-            [44, 80],
-            [52, 90],
-            [48, 74],
+            [36, 51],
+            [27, 43],
+            [18, 38],
           ],
-          62,
-          0.6,
+          12,
+          { profile: (t) => 0.55 + 0.45 * t, seed: 81, rough: 0.1, bristle: 0.03 },
+        ),
+        stroke(
+          [
+            [36, 54],
+            [27, 62],
+            [18, 67],
+          ],
+          12,
+          { profile: (t) => 0.55 + 0.45 * t, seed: 82, rough: 0.1, bristle: 0.03 },
         ),
       ),
+      ...S(
+        'body',
+        // A round head tapering to the tail.
+        smooth([...ell(60, 52, 16.5, 14, -100, 100, 12), [46, 64], [36, 57], [33, 52.5], [36, 48], [46, 40]]),
+        blob(77, 33, 2.4, 2.4, { seed: 86 }),
+        blob(82, 25.5, 1.7, 1.7, { seed: 87 }),
+      ),
+      ...S('seal', blob(51, 47, 6.5, 4, { rot: -8, seed: 88 }), blob(44, 55, 3.4, 2.4, { rot: 10, seed: 89 })),
       ...S(
         'ink',
         stroke(
           [
-            [66, 22],
-            [57, 38],
-            [48, 56],
-            [41, 76],
+            [74, 62],
+            [60, 65],
+            [44, 60],
           ],
-          25,
-          { profile: (t) => (t < 0.1 ? 0.75 + 2.5 * t : 1 - 0.62 * ((t - 0.1) / 0.9) ** 1.2), seed: 61, n: 56 },
+          2.4,
+          { seed: 90, profile: taper },
         ),
+        lid(70.5, 49, 5.5, 91, 2, 2.2),
       ),
-      ...S('ink', blob(48, 38, 7, 3.6, { rot: 20, seed: 64 }), blob(68, 50, 7, 3.6, { rot: 70, seed: 65 })),
-      ...S('seal', blob(63, 29, 6.5, 5, { rot: -30, seed: 66 }), blob(50, 52, 5, 3.6, { rot: -55, seed: 67 })),
+    ],
+  },
+  {
+    // A teddy-bear cub: round ears, a light muzzle, closed smiling eyes, pink cheeks.
+    id: 'bear',
+    ground: G.ochre,
+    shapes: [
+      ...S('soft', blob(29.5, 36, 9, 9, { seed: 101 }), blob(70.5, 36, 9, 9, { seed: 102 })),
+      ...S('blush', blob(30, 37, 4.6, 4.6, { seed: 103 }), blob(70, 37, 4.6, 4.6, { seed: 104 })),
+      ...S('soft', blob(50, 57, 25, 21.5, { seed: 105 })),
+      ...S('body', blob(50, 64, 11.5, 8.5, { seed: 106 })),
+      ...S('blush', blob(33.5, 63, 4.4, 2.8, { seed: 107 }), blob(66.5, 63, 4.4, 2.8, { seed: 108 })),
+      ...S(
+        'ink',
+        stroke(ell(50, 57, 25.5, 22, 160, 20, 12), 3.4, { seed: 109, dry: 0.22, strands: 4 }),
+        lid(39, 54, 7.5, 110),
+        lid(61, 54, 7.5, 111),
+        blob(50, 61, 4, 2.8, { seed: 112 }),
+        mouth(50, 65, 3.4, 113),
+      ),
     ],
   },
 ];
 
 const MEDIA: Avatar[] = [
   {
-    // Popcorn in a striped tub.
+    // Popcorn: white puffs over a striped paper box.
     id: 'popcorn',
     ground: G.clayNight,
-    ink: PAPER,
     shapes: [
       ...S(
-        'ink',
+        'body',
+        blob(37, 44, 9, 8, { seed: 121 }),
+        blob(50, 38, 10, 9, { seed: 122 }),
+        blob(63, 44, 9, 8, { seed: 123 }),
+        blob(44, 32, 7, 6.5, { seed: 124 }),
+        blob(57, 31, 6.5, 6, { seed: 125 }),
+      ),
+      ...S(
+        'body',
         brushed(
           [
-            [30, 48],
-            [70, 48],
+            [31, 48],
+            [69, 48],
             [64, 86],
             [36, 86],
           ],
-          71,
-          0.8,
+          129,
+          0.3,
+          0.06,
         ),
       ),
       ...S(
         'seal',
-        brushed(
-          [
-            [39, 48],
-            [45, 48],
-            [44.5, 86],
-            [40.5, 86],
-          ],
-          72,
-          0.3,
-        ),
-      ),
-      ...S(
-        'seal',
-        brushed(
-          [
-            [55, 48],
-            [61, 48],
-            [59.5, 86],
-            [55.5, 86],
-          ],
-          73,
-          0.3,
+        ...[0.25, 0.5, 0.75].map((u, i) =>
+          brushed(
+            [
+              [31 + 38 * u - 3, 48],
+              [31 + 38 * u + 3, 48],
+              [36 + 28 * u + 2.3, 86],
+              [36 + 28 * u - 2.3, 86],
+            ],
+            130 + i,
+            0.2,
+            0.06,
+          ),
         ),
       ),
       ...S(
         'ink',
-        blob(36, 42, 8.5, 7.5, { seed: 74 }),
-        blob(50, 38, 9.5, 8.5, { seed: 75 }),
-        blob(64, 42, 8.5, 7.5, { seed: 76 }),
-        blob(43, 29, 7, 6.5, { seed: 77 }),
-        blob(57, 28, 7.5, 6.5, { seed: 78 }),
-      ),
-      ...S(
-        'ground',
         stroke(
           [
-            [29, 49],
-            [50, 50],
-            [71, 49],
+            [30, 48.5],
+            [50, 47.5],
+            [70, 48.5],
           ],
-          2.2,
-          { profile: even, seed: 79 },
+          2.6,
+          { seed: 134, profile: heavy },
+        ),
+        stroke(
+          [
+            [31, 49],
+            [36, 86],
+          ],
+          2.6,
+          { seed: 135, profile: heavy, dry: 0.25, strands: 3 },
         ),
       ),
     ],
   },
   {
-    // A clapperboard, its stick lifted.
+    // A clapperboard: the board in ink with two chalk lines, its striped arm lifted.
     id: 'clapper',
     ground: G.sage,
-    ink: INK,
     shapes: [
       ...S(
         'ink',
         brushed(
           [
-            [22, 46],
-            [78, 46],
-            [78, 82],
-            [22, 82],
+            [25, 50],
+            [75, 50],
+            [75, 81],
+            [25, 81],
           ],
-          81,
-          0.8,
+          141,
+          0.6,
+          0.08,
+        ),
+        brushed(
+          turn(
+            [
+              [25, 37],
+              [75, 37],
+              [75, 46],
+              [25, 46],
+            ],
+            -12,
+            [25, 46],
+          ),
+          142,
+          0.4,
+          0.06,
         ),
       ),
       ...S(
-        'ink',
-        brushed(
-          [
-            [22, 41],
-            [76, 29],
-            [78, 37],
-            [24, 49],
-          ],
-          82,
-          0.5,
-        ),
-      ),
-      ...S(
-        'ground',
-        brushed(
-          [
-            [31, 39.5],
-            [38, 38],
-            [35, 46],
-            [28, 47.5],
-          ],
-          83,
-          0.2,
+        'body',
+        ...[0, 1, 2, 3].map((i) =>
+          brushed(
+            turn(
+              [
+                [30 + i * 12, 37.8],
+                [36 + i * 12, 37.8],
+                [32 + i * 12, 45.2],
+                [26 + i * 12, 45.2],
+              ],
+              -12,
+              [25, 46],
+            ),
+            143 + i,
+            0.1,
+            0.1,
+          ),
         ),
         brushed(
           [
-            [45, 36.5],
-            [52, 35],
-            [49, 43],
-            [42, 44.5],
+            [30, 51.5],
+            [37, 51.5],
+            [34, 56.5],
+            [27, 56.5],
           ],
-          84,
-          0.2,
+          147,
+          0.1,
+          0.1,
         ),
-        brushed(
-          [
-            [59, 33.5],
-            [66, 32],
-            [63, 40],
-            [56, 41.5],
-          ],
-          85,
-          0.2,
+        ...[0, 1, 2].map((i) =>
+          brushed(
+            [
+              [43 + i * 12, 51.5],
+              [49 + i * 12, 51.5],
+              [45 + i * 12, 56.5],
+              [39 + i * 12, 56.5],
+            ],
+            148 + i,
+            0.1,
+            0.1,
+          ),
         ),
-      ),
-      ...S(
-        'ground',
         stroke(
           [
-            [28, 58],
-            [72, 58],
+            [32, 66],
+            [50, 65.5],
+            [66, 66],
           ],
-          2.2,
-          { profile: even, seed: 86 },
+          2.4,
+          { seed: 151, dry: 0.3, strands: 3 },
         ),
-      ),
-      ...S(
-        'ground',
         stroke(
           [
-            [28, 70],
-            [56, 70],
+            [32, 73.5],
+            [44, 73],
+            [52, 73.5],
           ],
-          2.2,
-          { profile: even, seed: 87 },
+          2.4,
+          { seed: 152, dry: 0.3, strands: 3 },
         ),
       ),
     ],
   },
   {
-    // A film reel with its film running out.
+    // A film reel: a paper disc with five round windows, its film unrolling in a soft wash.
     id: 'reel',
     ground: G.night,
-    ink: PAPER,
     shapes: [
       ...S(
-        'ink',
+        'soft',
         stroke(
           [
-            [56, 70],
-            [70, 80],
-            [88, 80],
+            [44, 70],
+            [60, 73],
+            [72, 79],
+            [82, 89],
           ],
-          9,
-          { profile: (t) => 1 - 0.35 * t, seed: 91, dry: 0.3, strands: 3 },
+          8,
+          { profile: even, seed: 161 },
         ),
       ),
-      ...S('ink', blob(46, 46, 29, 29, { seed: 92, rough: 0.03 })),
       ...S(
         'ground',
+        ...spline(
+          [
+            [52, 72],
+            [62, 74],
+            [71, 79],
+            [78, 85],
+          ],
+          5,
+        ).map(([x, y], i) => blob(x, y, 1.2, 1.2, { seed: 170 + i })),
+      ),
+      ...S('body', blob(46, 46, 26, 26, { seed: 162, rough: 0.03 })),
+      ...S(
+        'soft',
         ...[0, 72, 144, 216, 288].map((a, i) => {
           const r = ((a - 90) * Math.PI) / 180;
-          return blob(46 + Math.cos(r) * 15.5, 46 + Math.sin(r) * 15.5, 6.6, 6.6, { seed: 93 + i, rough: 0.03 });
+          return blob(46 + Math.cos(r) * 14, 46 + Math.sin(r) * 14, 6, 6, { seed: 163 + i });
         }),
       ),
-      ...S('ground', blob(46, 46, 3, 3, { seed: 99 })),
+      ...S('ink', blob(46, 46, 2.6, 2.6, { seed: 168 })),
+      ...S('ink', stroke(ell(46, 46, 26.5, 26.5, 120, 250, 10), 3, { seed: 169, profile: heavy, dry: 0.25 })),
     ],
   },
   {
-    // A torn ticket, tilted.
+    // A cinema ticket, tilted: notched ends, a dotted tear line, a vermilion stamp.
     id: 'ticket',
     ground: G.stone,
-    ink: INK,
     shapes: [
       ...S(
-        'ink',
+        'body',
         brushed(
-          rot(
+          turn(
             [
-              [18, 36],
-              [82, 36],
-              [82, 64],
-              [18, 64],
+              [17, 36],
+              [83, 36],
+              [83, 64],
+              [17, 64],
             ],
             -12,
           ),
-          101,
-          0.6,
+          171,
+          0.4,
+          0.05,
         ),
       ),
       ...S(
         'ground',
-        blob(...rotP([18, 50], -12), 6, 6, { seed: 102 }),
-        blob(...rotP([82, 50], -12), 6, 6, { seed: 103 }),
+        ...turn(
+          [
+            [17, 50],
+            [83, 50],
+          ],
+          -12,
+        ).map(([x, y], i) => blob(x, y, 5, 5, { seed: 172 + i })),
       ),
-      ...S('ground', ...[40, 45, 50, 55, 60].map((y, i) => blob(...rotP([64, y], -12), 1.4, 1.4, { seed: 104 + i }))),
       ...S(
-        'ground',
+        'ink',
         stroke(
-          rot(
+          turn(
             [
-              [28, 45],
-              [54, 45],
+              [17, 36],
+              [50, 35.5],
+              [83, 36],
             ],
             -12,
           ),
-          3,
-          { profile: even, seed: 110 },
+          2.6,
+          { seed: 174, dry: 0.2, strands: 3 },
         ),
-      ),
-      ...S(
-        'ground',
         stroke(
-          rot(
+          turn(
             [
-              [28, 55],
-              [46, 55],
+              [83, 64],
+              [50, 64.5],
+              [17, 64],
             ],
             -12,
           ),
-          3,
-          { profile: even, seed: 111 },
+          2.6,
+          { seed: 175, dry: 0.2, strands: 3 },
+        ),
+        ...turn(
+          [40, 45, 50, 55, 60].map((y) => [67, y] as P),
+          -12,
+        ).map(([x, y], i) => blob(x, y, 1.3, 1.3, { seed: 176 + i })),
+        stroke(
+          turn(
+            [
+              [43, 46],
+              [58, 46],
+            ],
+            -12,
+          ),
+          2.4,
+          { seed: 181, profile: heavy },
+        ),
+        stroke(
+          turn(
+            [
+              [43, 54],
+              [54, 54],
+            ],
+            -12,
+          ),
+          2.4,
+          { seed: 182, profile: heavy },
         ),
       ),
+      ...S('seal', ...turn([[31, 50]], -12).map(([x, y]) => blob(x, y, 5.5, 5.5, { seed: 183 }))),
     ],
   },
   {
-    // A paper lantern on its cord.
-    id: 'lantern',
-    ground: G.indigoNight,
-    ink: PAPER,
-    shapes: [
-      ...S(
-        'ink',
-        stroke(
-          [
-            [50, 6],
-            [50, 26],
-          ],
-          2,
-          { profile: even, seed: 121 },
-        ),
-      ),
-      ...S('ink', blob(50, 53, 23, 25, { seed: 122, rough: 0.03 })),
-      ...S(
-        'ink',
-        brushed(
-          [
-            [40, 24],
-            [60, 24],
-            [60, 31],
-            [40, 31],
-          ],
-          123,
-          0.3,
-        ),
-      ),
-      ...S(
-        'ink',
-        brushed(
-          [
-            [40, 75],
-            [60, 75],
-            [60, 82],
-            [40, 82],
-          ],
-          124,
-          0.3,
-        ),
-      ),
-      ...S(
-        'ink',
-        stroke(
-          [
-            [50, 82],
-            [50, 94],
-          ],
-          3,
-          { profile: heavy, seed: 125, dry: 0.6, strands: 3 },
-        ),
-      ),
-      ...S(
-        'ground',
-        ...[40, 49, 58, 67].map((y, i) => {
-          const half = 23 * Math.sqrt(Math.max(0, 1 - ((y - 53) / 25) ** 2)) - 2;
-          return stroke(
-            [
-              [50 - half, y - 1],
-              [50, y + 1.5],
-              [50 + half, y - 1],
-            ],
-            1.8,
-            { profile: even, seed: 126 + i },
-          );
-        }),
-      ),
-    ],
-  },
-  {
-    // A film camera: two reels on a box, a lens.
-    id: 'camera',
+    // An old television: a paper cabinet, a soft screen, two antennas, a vermilion knob.
+    id: 'tv',
     ground: G.indigoWash,
-    ink: INK,
     shapes: [
-      ...S('ink', blob(34, 34, 12, 12, { seed: 131 }), blob(58, 33, 11, 11, { seed: 132 })),
-      ...S('ground', blob(34, 34, 3, 3, { seed: 133 }), blob(58, 33, 2.8, 2.8, { seed: 134 })),
       ...S(
         'ink',
-        brushed(
+        stroke(
           [
-            [20, 48],
-            [66, 48],
-            [66, 78],
-            [20, 78],
+            [50, 39],
+            [42, 29],
+            [35, 21],
           ],
-          135,
-          0.8,
+          2.6,
+          { seed: 191, profile: heavy },
+        ),
+        stroke(
+          [
+            [50, 39],
+            [57, 30],
+            [63, 23],
+          ],
+          2.6,
+          { seed: 192, profile: heavy },
+        ),
+        stroke(
+          [
+            [33, 79],
+            [31, 86],
+          ],
+          3,
+          { seed: 193, profile: even },
+        ),
+        stroke(
+          [
+            [67, 79],
+            [69, 86],
+          ],
+          3,
+          { seed: 194, profile: even },
         ),
       ),
       ...S(
-        'ink',
+        'body',
         brushed(
           [
-            [66, 56],
-            [84, 47],
-            [84, 79],
-            [66, 70],
+            [23, 38],
+            [77, 38],
+            [77, 80],
+            [23, 80],
           ],
-          136,
-          0.6,
+          195,
+          0.5,
+          0.16,
         ),
       ),
+      ...S(
+        'soft',
+        brushed(
+          [
+            [29, 44],
+            [64, 44],
+            [64, 74],
+            [29, 74],
+          ],
+          196,
+          0.4,
+          0.2,
+        ),
+      ),
+      ...S(
+        'body',
+        stroke(
+          [
+            [33, 55],
+            [35, 49],
+            [41, 47.5],
+          ],
+          2.2,
+          { seed: 197, profile: taper },
+        ),
+      ),
+      ...S('seal', blob(70.5, 52, 2.8, 2.8, { seed: 198 })),
+      ...S(
+        'ink',
+        blob(70.5, 61, 2.2, 2.2, { seed: 199 }),
+        stroke(
+          [
+            [23.5, 41],
+            [22.5, 60],
+            [24, 79.5],
+            [50, 80.5],
+            [76, 79.5],
+          ],
+          3.2,
+          { seed: 200, dry: 0.2, strands: 4 },
+        ),
+      ),
+    ],
+  },
+  {
+    // A star, as on a cinema's sign: five round points, two small sparkles.
+    id: 'star',
+    ground: G.indigoNight,
+    shapes: [
+      ...S(
+        'body',
+        brushed(
+          Array.from({ length: 10 }, (_, i) => {
+            const a = ((i * 36 - 90) * Math.PI) / 180;
+            const r = i % 2 ? 13.5 : 30;
+            return [50 + Math.cos(a) * r, 53 + Math.sin(a) * r] as P;
+          }),
+          211,
+          0.4,
+          0.16,
+        ),
+      ),
+      ...S(
+        'soft',
+        ...(
+          [
+            [24, 28, 5],
+            [79, 74, 4],
+          ] as const
+        ).map(([x, y, r], i) =>
+          brushed(
+            [
+              [x, y - r],
+              [x + r * 0.25, y - r * 0.25],
+              [x + r, y],
+              [x + r * 0.25, y + r * 0.25],
+              [x, y + r],
+              [x - r * 0.25, y + r * 0.25],
+              [x - r, y],
+              [x - r * 0.25, y - r * 0.25],
+            ],
+            212 + i,
+            0.05,
+            0.12,
+          ),
+        ),
+      ),
+      ...S('seal', blob(76, 27, 2, 2, { seed: 214 })),
     ],
   },
 ];
 
 const NATURE: Avatar[] = [
   {
-    // Bamboo: two stalks with their joints, leaves in single strokes.
+    // Bamboo: an ink stalk and a soft one behind, jointed, with tapered leaves.
     id: 'bamboo',
     ground: G.sage,
-    ink: INK,
     shapes: [
       ...S(
-        'ink',
+        'soft',
         stroke(
           [
-            [38, 96],
-            [38, 52],
-            [39, 8],
+            [61, 88],
+            [60, 56],
+            [62, 22],
           ],
-          8,
-          { profile: even, seed: 141, rough: 0.05 },
+          6,
+          { profile: even, seed: 221 },
+        ),
+        stroke(
+          [
+            [61, 41],
+            [70, 34],
+            [80, 32],
+          ],
+          5.5,
+          { profile: heavy, seed: 222, dry: 0.3, strands: 3 },
+        ),
+        stroke(
+          [
+            [61, 42],
+            [71, 45],
+            [79, 50],
+          ],
+          5,
+          { profile: heavy, seed: 223, dry: 0.3, strands: 3 },
         ),
       ),
       ...S(
         'ink',
         stroke(
           [
-            [57, 96],
-            [58, 60],
-            [59, 30],
+            [42, 90],
+            [41, 52],
+            [43, 13],
+          ],
+          7.5,
+          { profile: even, seed: 224 },
+        ),
+        stroke(
+          [
+            [42, 31],
+            [32, 25],
+            [21, 25],
           ],
           6,
-          { profile: even, seed: 142, rough: 0.05 },
+          { profile: heavy, seed: 225, dry: 0.3, strands: 3 },
+        ),
+        stroke(
+          [
+            [42, 32],
+            [31, 36],
+            [22, 42],
+          ],
+          5.5,
+          { profile: heavy, seed: 226, dry: 0.3, strands: 3 },
+        ),
+        stroke(
+          [
+            [43, 53],
+            [52, 50],
+            [60, 52],
+          ],
+          5,
+          { profile: heavy, seed: 227, dry: 0.3, strands: 3 },
         ),
       ),
       ...S(
         'ground',
-        ...[78, 56, 32].map((y, i) =>
+        ...[70, 50, 31].map((y, i) =>
           stroke(
             [
-              [33, y],
-              [43, y - 0.6],
+              [37.5, y + 0.6],
+              [42, y],
+              [46.5, y - 0.4],
             ],
-            1.6,
-            { profile: even, seed: 143 + i },
+            1.3,
+            { profile: taper, seed: 228 + i },
           ),
         ),
-      ),
-      ...S(
-        'ground',
-        ...[80, 56].map((y, i) =>
+        ...[72, 47].map((y, i) =>
           stroke(
             [
-              [53, y],
-              [62, y - 0.6],
+              [57.5, y + 0.5],
+              [61, y],
+              [64.5, y - 0.3],
             ],
-            1.4,
-            { profile: even, seed: 147 + i },
+            1.2,
+            { profile: taper, seed: 231 + i },
           ),
-        ),
-      ),
-      ...S(
-        'ink',
-        stroke(
-          [
-            [60, 40],
-            [72, 30],
-            [86, 26],
-          ],
-          7,
-          { profile: pressed, seed: 150 },
-        ),
-      ),
-      ...S(
-        'ink',
-        stroke(
-          [
-            [60, 42],
-            [74, 42],
-            [88, 47],
-          ],
-          6.5,
-          { profile: pressed, seed: 151 },
-        ),
-      ),
-      ...S(
-        'ink',
-        stroke(
-          [
-            [60, 38],
-            [66, 26],
-            [68, 14],
-          ],
-          6,
-          { profile: pressed, seed: 152 },
-        ),
-      ),
-      ...S(
-        'ink',
-        stroke(
-          [
-            [40, 30],
-            [28, 22],
-            [14, 20],
-          ],
-          6,
-          { profile: pressed, seed: 153 },
         ),
       ),
     ],
   },
   {
-    // A wave curling over.
+    // A calm wave rolling in, and a little paper boat riding it.
     id: 'wave',
     ground: G.indigoNight,
-    ink: PAPER,
     shapes: [
       ...S(
-        'ink',
+        'soft',
+        // The sea: a wavy top over the disc's lower edge.
+        smooth([
+          ...spline(
+            [
+              [9.5, 62],
+              [22, 56],
+              [34, 61],
+              [48, 64],
+              [62, 59],
+              [76, 56],
+              [90.5, 62],
+            ],
+            28,
+          ),
+          ...ell(50, 50, 41.2, 41.2, 17, 163, 14),
+        ]),
+      ),
+      ...S(
+        'body',
         stroke(
           [
-            [14, 80],
-            [26, 52],
-            [48, 32],
-            [72, 32],
-            [80, 46],
-            [70, 56],
-            [60, 50],
+            [18, 72],
+            [32, 68],
+            [46, 72],
+            [60, 68],
+            [74, 72],
           ],
-          11,
-          {
-            profile: (t) => (t < 0.08 ? 0.5 + t / 0.16 : t > 0.75 ? 1 - ((t - 0.75) / 0.25) * 0.8 : 1),
-            seed: 161,
-            n: 72,
-          },
+          3.4,
+          { profile: taper, seed: 246 },
+        ),
+        stroke(
+          [
+            [30, 81],
+            [42, 78],
+            [56, 81],
+            [70, 78],
+          ],
+          3,
+          { profile: taper, seed: 247 },
         ),
       ),
       ...S(
-        'ink',
-        stroke(
+        'body',
+        brushed(
           [
-            [54, 30],
-            [60, 22],
-            [70, 20],
+            [40, 54],
+            [70, 54],
+            [64, 62],
+            [46, 62],
           ],
-          4,
-          { profile: heavy, seed: 162 },
+          243,
+          0.2,
+          0.12,
         ),
       ),
       ...S(
-        'ink',
-        stroke(
+        'seal',
+        brushed(
           [
-            [68, 30],
-            [76, 24],
-            [84, 24],
+            [56, 50],
+            [56, 29],
+            [70, 50],
           ],
-          3.5,
-          { profile: heavy, seed: 163 },
+          244,
+          0.2,
+          0.1,
         ),
       ),
       ...S(
-        'ink',
-        stroke(
+        'body',
+        brushed(
           [
-            [30, 84],
-            [56, 80],
-            [86, 82],
+            [54, 50],
+            [54, 33],
+            [43, 50],
           ],
-          4,
-          { profile: pressed, seed: 164, dry: 0.3, strands: 3 },
+          245,
+          0.2,
+          0.1,
         ),
       ),
     ],
   },
   {
-    // A mountain with snow on its peak and a red sun.
+    // A mountain with snow on its top, and the sun.
     id: 'mountain',
     ground: G.stone,
-    ink: INK,
     shapes: [
-      ...S('seal', blob(72, 28, 9, 9, { seed: 171, rough: 0.02 })),
+      ...S('seal', blob(71, 29, 8, 8, { seed: 251 })),
       ...S(
-        'ink',
+        'soft',
         brushed(
           [
-            [10, 84],
-            [50, 30],
-            [90, 84],
+            [13, 80],
+            [41, 35],
+            [59, 35],
+            [87, 80],
           ],
-          172,
-          1.4,
+          252,
+          0.6,
+          0.08,
         ),
       ),
       ...S(
-        'ground',
+        'body',
         brushed(
           [
-            [37, 48],
-            [50, 31],
-            [63, 48],
-            [58, 45],
-            [53.5, 51],
-            [49, 45.5],
-            [44, 50.5],
+            [41, 35],
+            [59, 35],
+            [66, 47],
+            [60, 44],
+            [55, 49],
+            [50, 44],
+            [45, 49],
+            [40, 44],
+            [34, 47],
           ],
-          173,
-          0.4,
+          253,
+          0.3,
+          0.14,
+        ),
+      ),
+      ...S(
+        'ink',
+        stroke(
+          [
+            [41, 35],
+            [27, 57],
+            [13, 80],
+          ],
+          3.2,
+          { seed: 254, dry: 0.3, strands: 4 },
+        ),
+        stroke(
+          [
+            [59, 35],
+            [71, 55],
+            [86, 79],
+          ],
+          2.6,
+          { seed: 255, dry: 0.35, strands: 3 },
+        ),
+        stroke(
+          [
+            [12, 81],
+            [50, 80],
+            [88, 81],
+          ],
+          2.2,
+          { seed: 256, profile: taper },
         ),
       ),
     ],
   },
   {
-    // A cherry blossom: five notched petals.
+    // A cherry blossom: five round petals, each notched, a pink heart and vermilion stamens.
     id: 'blossom',
     ground: G.clayNight,
-    ink: PAPER,
     shapes: [
       ...S(
-        'ink',
+        'body',
         ...[0, 72, 144, 216, 288].map((a, i) => {
           const r = ((a - 90) * Math.PI) / 180;
-          return blob(50 + Math.cos(r) * 17, 52 + Math.sin(r) * 17, 13, 11, { rot: a - 90, seed: 181 + i });
+          return blob(50 + Math.cos(r) * 15, 52 + Math.sin(r) * 15, 13, 11.5, { rot: a - 90, seed: 261 + i });
         }),
       ),
       ...S(
         'ground',
         ...[0, 72, 144, 216, 288].map((a, i) => {
           const r = ((a - 90) * Math.PI) / 180;
-          const tip: P = [50 + Math.cos(r) * 30, 52 + Math.sin(r) * 30];
-          return blob(tip[0], tip[1], 3, 3, { seed: 186 + i });
+          return blob(50 + Math.cos(r) * 28.5, 52 + Math.sin(r) * 28.5, 2.6, 2.6, { seed: 266 + i });
         }),
       ),
-      ...S('ground', blob(50, 52, 6, 6, { seed: 191 })),
+      ...S('blush', blob(50, 52, 9.5, 9.5, { seed: 271 })),
       ...S(
-        'ink',
+        'seal',
         ...[0, 72, 144, 216, 288].map((a, i) => {
           const r = ((a - 54) * Math.PI) / 180;
-          return blob(50 + Math.cos(r) * 3.6, 52 + Math.sin(r) * 3.6, 1.2, 1.2, { seed: 192 + i });
+          return blob(50 + Math.cos(r) * 5, 52 + Math.sin(r) * 5, 1.3, 1.3, { seed: 272 + i });
         }),
       ),
     ],
   },
   {
-    // A ginkgo leaf, split at its edge.
-    id: 'ginkgo',
+    // A leaf: a paper blade with an ink midrib and edge, soft veins, a short stem.
+    id: 'leaf',
     ground: G.ochre,
-    ink: INK,
     shapes: [
-      ...S('ink', brushed([[50, 70], ...arc(50, 72, 38, 208, 332, 12)], 201, 0.8)),
       ...S(
-        'ground',
-        brushed(
-          [
-            [50, 50],
-            [46, 33],
-            [54, 33],
-          ],
-          202,
-          0.3,
-        ),
+        'body',
+        smooth([
+          ...spline(
+            [
+              [30, 76],
+              [27, 54],
+              [42, 33],
+              [72, 22],
+            ],
+            14,
+          ),
+          ...spline(
+            [
+              [72, 22],
+              [74, 46],
+              [60, 68],
+              [30, 76],
+            ],
+            14,
+          ),
+        ]),
       ),
       ...S(
-        'ground',
-        ...[232, 256, 284, 308].map((a, i) => {
-          const r = (a * Math.PI) / 180;
-          return stroke(
-            [
-              [50 + Math.cos(r) * 8, 72 + Math.sin(r) * 8],
-              [50 + Math.cos(r) * 30, 72 + Math.sin(r) * 30],
-            ],
-            1.4,
-            {
-              profile: (t) => 1 - 0.6 * t,
-              seed: 203 + i,
-            },
-          );
+        'soft',
+        ...[0.3, 0.5, 0.7].flatMap((u, i) => {
+          const m = lerp([31, 75], [70, 25], u);
+          return [
+            stroke([m, [m[0] - 9 + i * 2, m[1] - 10 + i * 1.5]], 1.5, { profile: (t) => 1 - 0.6 * t, seed: 282 + i }),
+            stroke([m, [m[0] + 10 - i, m[1] + 6 - i]], 1.5, { profile: (t) => 1 - 0.6 * t, seed: 285 + i }),
+          ];
         }),
       ),
       ...S(
         'ink',
         stroke(
           [
-            [50, 68],
-            [47, 80],
-            [40, 92],
+            [22, 86],
+            [31, 75],
+            [50, 51],
+            [70, 25],
           ],
-          3.6,
-          { profile: heavy, seed: 208 },
+          3.2,
+          { profile: heavy, seed: 288, dry: 0.25, strands: 3 },
+        ),
+        stroke(
+          [
+            [30, 76],
+            [27, 54],
+            [42, 33],
+          ],
+          2.6,
+          { profile: taper, seed: 289 },
         ),
       ),
     ],
   },
   {
-    // A bonsai pine: a bent trunk, three pads, a low pot.
+    // A bonsai pine: a bent paper trunk, three soft pads, a low vermilion-rimmed pot.
     id: 'bonsai',
     ground: G.mossNight,
-    ink: PAPER,
     shapes: [
       ...S(
-        'ink',
-        brushed(
-          [
-            [28, 78],
-            [72, 78],
-            [66, 90],
-            [34, 90],
-          ],
-          211,
-          0.5,
-        ),
-      ),
-      ...S(
-        'ink',
+        'body',
         stroke(
           [
-            [52, 78],
+            [51, 77],
             [44, 64],
             [56, 52],
-            [48, 40],
+            [49, 38],
           ],
           7,
-          { profile: (t) => 1.2 - 0.6 * t, seed: 212 },
+          { profile: (t) => 1.2 - 0.6 * t, seed: 291 },
         ),
-      ),
-      ...S(
-        'ink',
         stroke(
           [
             [52, 54],
-            [64, 48],
-            [70, 46],
+            [63, 48],
+            [69, 46],
           ],
           3,
-          { profile: heavy, seed: 213 },
+          { profile: heavy, seed: 292 },
         ),
       ),
       ...S(
-        'ink',
-        blob(34, 46, 15, 7.5, { rot: -6, seed: 214 }),
-        blob(66, 42, 15, 7.5, { rot: 5, seed: 215 }),
-        blob(49, 30, 14, 7.5, { seed: 216 }),
+        'soft',
+        stroke(
+          [
+            [19, 49],
+            [32, 44],
+            [45, 48],
+          ],
+          11,
+          { profile: (t) => 0.3 + 0.7 * Math.sin(Math.PI * t) ** 0.6, seed: 293, rough: 0.14, bristle: 0.05 },
+        ),
+        stroke(
+          [
+            [56, 45],
+            [69, 40],
+            [82, 44],
+          ],
+          11,
+          { profile: (t) => 0.3 + 0.7 * Math.sin(Math.PI * t) ** 0.6, seed: 294, rough: 0.14, bristle: 0.05 },
+        ),
+        stroke(
+          [
+            [37, 30],
+            [49, 24],
+            [61, 28],
+          ],
+          11,
+          { profile: (t) => 0.3 + 0.7 * Math.sin(Math.PI * t) ** 0.6, seed: 295, rough: 0.14, bristle: 0.05 },
+        ),
+      ),
+      ...S(
+        'body',
+        brushed(
+          [
+            [28, 77],
+            [72, 77],
+            [66, 89],
+            [34, 89],
+          ],
+          299,
+          0.4,
+          0.1,
+        ),
+      ),
+      ...S(
+        'seal',
+        stroke(
+          [
+            [28, 77.5],
+            [50, 76.5],
+            [72, 77.5],
+          ],
+          2.6,
+          { profile: taper, seed: 300 },
+        ),
       ),
     ],
   },
 ];
-
-function rotP(p: P, deg: number, c: P = [50, 50]): [number, number] {
-  const a = (deg * Math.PI) / 180;
-  const x = p[0] - c[0];
-  const y = p[1] - c[1];
-  return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)];
-}
-function rot(ps: readonly P[], deg: number): P[] {
-  return ps.map((p) => rotP(p, deg));
-}
 
 const ALL = [...ANIMALS, ...MEDIA, ...NATURE];
 
@@ -1327,8 +1522,14 @@ function mix(a: string, b: string, k: number): string {
       .toUpperCase()
   );
 }
-const wash = (a: Avatar): string => mix(a.ground, a.ink, 0.09);
-const colour = (a: Avatar, f: Fill): string => ({ ink: a.ink, ground: wash(a), seal: SEAL, wash: wash(a) })[f];
+const dark = (hex: string): boolean => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) < 200;
+/** Each role's colour in an avatar. */
+function colour(a: Avatar, f: Fill): string {
+  const other = dark(a.ground) ? PAPER : INK;
+  if (f === 'wash' || f === 'ground') return mix(a.ground, other, 0.09);
+  if (f === 'soft') return mix(a.ground, other, dark(a.ground) ? 0.45 : 0.3);
+  return { ink: INK, body: BODY, blush: mix(BODY, SEAL, 0.38), seal: SEAL }[f];
+}
 const withDisc = (a: Avatar): Shape[] => [...S('wash', disc(ALL.indexOf(a) * 13 + 5)), ...a.shapes];
 function svg(a: Avatar): string {
   const paths = withDisc(a)
@@ -1345,24 +1546,22 @@ ${paths}
 {
   const dir = new URL('../packages/app/src/ui/avatars/', import.meta.url);
   for (const a of ALL) writeFileSync(new URL(`${a.id}.svg`, dir), svg(a));
-  // Shapes of one colour are joined into one path.
+  // Shapes of one colour in a row are joined into one path.
   const art = ALL.map((a) => {
-    const layers: { fill: Fill; d: string }[] = [];
+    const layers: [string, string][] = [];
     for (const s of withDisc(a)) {
-      const fill = s.fill === 'ground' ? 'wash' : s.fill;
+      const c = colour(a, s.fill);
       const top = layers[layers.length - 1];
-      if (top && top.fill === fill) top.d += s.d;
-      else layers.push({ fill, d: s.d });
+      if (top && top[0] === c) top[1] += s.d;
+      else layers.push([c, s.d]);
     }
-    return { id: a.id, ground: a.ground, ink: a.ink, wash: wash(a), layers: layers.map((l) => [l.fill, l.d]) };
+    return { id: a.id, ground: a.ground, layers };
   });
   writeFileSync(
     new URL('art.ts', dir),
-    `// Generated by scripts/avatars.ts: do not edit. Each avatar's ground, its ink and its shapes (fill role, path data
-// in a 100-unit square: ink, the drawing's colour; wash, the disc and the cut-outs that show it; seal), in the
-// picker's order. The SVG files beside this one draw the same.
+    `// Generated by scripts/avatars.ts: do not edit. Each avatar's ground and its shapes (a colour and its path data in a
+// 100-unit square: the disc, then the subject), in the picker's order. The SVG files beside this one draw the same.
 export const AVATAR_ART = ${JSON.stringify(art)} as const;
-export const AVATAR_SEAL = '${SEAL}';
 `,
   );
   // As the repo formats it (pnpm check).

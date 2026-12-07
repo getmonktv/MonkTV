@@ -35,9 +35,9 @@ export interface ProfilesState {
 
 /** The avatars (ui/avatars: the app's own brush drawings), by category in the picker's order. */
 export const AVATAR_GROUPS = {
-  animals: ['cat', 'rabbit', 'fox', 'owl', 'crane', 'koi'],
-  media: ['popcorn', 'clapper', 'reel', 'ticket', 'lantern', 'camera'],
-  nature: ['bamboo', 'wave', 'mountain', 'blossom', 'ginkgo', 'bonsai'],
+  animals: ['cat', 'dog', 'rabbit', 'bird', 'koi', 'bear'],
+  media: ['popcorn', 'clapper', 'reel', 'ticket', 'tv', 'star'],
+  nature: ['bamboo', 'wave', 'mountain', 'blossom', 'leaf', 'bonsai'],
 } as const;
 export type AvatarId = (typeof AVATAR_GROUPS)[keyof typeof AVATAR_GROUPS][number];
 export const AVATAR_IDS: readonly AvatarId[] = [

@@ -223,20 +223,24 @@ except icons and labels of 19 px bold and up.
 ### Avatars
 
 The profile avatars are the app's own (owners, Dec 2026: no set taken from another app or an emoji font). 18 brush
-subjects in three rows of six, Animals (cat, hare in the moon, fox, owl, crane, koi), Cinema (popcorn, clapperboard,
-film reel, ticket, lantern, film camera) and Nature (bamboo, wave, mountain, cherry blossom, ginkgo leaf, bonsai), in
-`packages/app/src/ui/avatars/` (SVG files, README, path data) and drawn by `AvatarArt`; `scripts/avatars.ts` writes
-them.
+subjects in three rows of six, Animals (cat, puppy, bunny, little bird, koi, teddy bear), Cinema (popcorn,
+clapperboard, film reel, ticket, television, star) and Nature (bamboo, boat on the sea, mountain, cherry blossom, leaf,
+bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and drawn by `AvatarArt`;
+`scripts/avatars.ts` writes them.
 
-- **Drawing**: one simple subject in ink (Ink on a light ground, Paper on a dark one) on a disc of its ground 9 %
-  towards the ink, in a 100-unit square. Brush strokes with pressed widths, rough edges and dry tails, all fixed
-  shapes (Texture): no filter, mask, stroke or randomness at run time. Closed lids where a face has eyes (the cat, the
-  fox), as the monk's; the monk himself is never an avatar (one monk per screen, and he speaks only for the app).
+- **Friendly** (owners, Dec 2026: some of the first set were scary): something a child would happily pick for a
+  family profile. Soft round shapes; eyes closed and smiling, or none: never open, slit, glowing or staring; no
+  teeth, claws or dark silhouette with a face; nothing that reads as a ghost, skull, demon or wound. Every new
+  drawing is checked at 160 and 48 px: could a six-year-old or a grandmother find it scary or odd?
+- **Drawing**: the hero mark's dry-brush hand. A light paper body with Ink brush strokes for its edge and features
+  (pressed widths, tapered ends, bristled edges, dry tails), soft washes of the ground's other tone, pink cheeks; all
+  fixed shapes (Texture): no filter, mask, stroke or randomness at run time. The disc's rim is one stroke running dry,
+  as the ensō's. The monk himself is never an avatar (one monk per screen, and he speaks only for the app).
 - **Colour**: fixed in every theme, outside the palette. Grounds: ochre `#E4CD9C`, clay `#E0B9A2`, sage `#C7D2BC`,
   indigo wash `#CAD3DF`, stone `#D9D0BF`; night `#211C17`, indigo `#1A2231`, moss `#1C271F`, clay night `#38231C`.
-  Light and dark alternate along each row. Seal only as a small accent on four: the crane's crown, the koi's patches,
-  the popcorn's stripes, the mountain's sun.
-- **Legible** at 48 pt (the picker on a phone) and 36 round (the menu): one silhouette, no detail under 2 units.
+  Body `#FAF5EA`, lines Ink on every ground. Seal only as a small accent (a nose, a beak, a stamp, a sun, stripes).
+- **Legible** at 48 pt (the picker on a phone) and 36 round (the menu): one silhouette; what must be seen is at least
+  2 units wide (whiskers, mouths and veins may fade).
 - **Shape**: the holder clips the square, a rounded square (radius 0.18 of the side) on tiles and in the picker, a
   circle in the menu. The picker's "none" tile is a flat `#2E2925` with "Aa"; an initial sits on its AVATAR_COLORS.
 - **Older avatars** map on load without a prompt (the README beside the files: same category, same place).

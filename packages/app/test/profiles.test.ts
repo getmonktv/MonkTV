@@ -53,15 +53,15 @@ describe('profiles', () => {
       id: 'a',
       name: 'A',
       color: 1,
-      avatar: 'fox',
+      avatar: 'rabbit',
     });
     // The numbered images: the same category at the same place (modulo six); a character, any of today's.
     expect([1, 3, 6, 13, 30, 24, 84, 7, 40].map(avatarOfNumber)).toEqual([
       'cat',
-      'fox',
-      'koi',
+      'rabbit',
+      'bear',
       'popcorn',
-      'koi',
+      'bear',
       'bonsai',
       'mountain',
       'cat',
@@ -74,7 +74,7 @@ describe('profiles', () => {
       name: 'B',
       color: 2,
     });
-    const today = { id: 'c', name: 'C', color: 0, avatar: 'crane' as const };
+    const today = { id: 'c', name: 'C', color: 0, avatar: 'bird' as const };
     expect(migrateProfile(today)).toBe(today);
 
     const kv = testKv();
@@ -87,7 +87,7 @@ describe('profiles', () => {
     });
     const profiles = createProfiles(kv);
     await profiles.load();
-    expect(profiles.getState().list.map((p) => p.avatar)).toEqual(['popcorn', 'koi']);
+    expect(profiles.getState().list.map((p) => p.avatar)).toEqual(['popcorn', 'bear']);
 
     await profiles.setPhoto('p-1', 'data:image/jpeg;base64,AAAA');
     expect(kv.data.get(photoKey('p-1'))).toBeDefined();
