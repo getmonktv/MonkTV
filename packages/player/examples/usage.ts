@@ -1,6 +1,6 @@
 // The README's examples, typechecked by `pnpm check` (tests/readmes.test.ts keeps them equal to the README).
 import { platform } from '@monktv/platform';
-import { browser, controls, playback, StreamError, support } from '@monktv/player';
+import { browser, controls, pip, playback, StreamError, support } from '@monktv/player';
 import type { PlaybackState } from '@monktv/player';
 
 // Open a stream. The player closes the one before and waits for its close, then calls `resolve`: build the URL there.
@@ -26,3 +26,12 @@ export function follow(): () => void {
 
 // Close it: resolves once the engine confirmed the close (the server may still count it a few seconds).
 export const stop = (): Promise<void> => playback.close();
+
+// Picture in picture where the build has it, straight from the user's press (a browser refuses it after an await).
+// Phones and tablets also float by themselves when the user leaves the app while a stream plays; the window's next
+// button (Android) plays what setEpisodes says.
+export function togglePip(next?: () => void): void {
+  if (!pip) return;
+  playback.setEpisodes(next ? { next } : {});
+  void playback.pip(!playback.state().pip).then((on) => console.log(on ? 'floating' : 'in the app'));
+}

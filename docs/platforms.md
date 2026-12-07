@@ -112,6 +112,12 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 - Keep the original aspect ratio.
 - Resume without asking.
 - Leaving the player lands on the title page with Resume.
+- **Picture in picture** (iOS 15+ for a custom layer): AVKit's window, from the player's button and by itself when
+  the user goes Home while a video plays (`canStartPictureInPictureAutomaticallyFromInline`). The window draws play/pause
+  and skip buttons (shown only for content of known length) and a ✕ and a restore button; no next-item button. It
+  needs the `.playback` audio session and `UIBackgroundModes` audio. Restore calls
+  `restoreUserInterfaceForPictureInPictureStop` before the stop. A background app may not use the GPU, PiP or not.
+  ([adopting PiP in a custom player](https://developer.apple.com/documentation/avkit/adopting-picture-in-picture-in-a-custom-player))
 
 (…/playing-video)
 
@@ -180,6 +186,8 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
    Done (`platform.haptic`, expo-haptics): medium impact as a held press opens options or lifts a row; selection for a
    switch, a segmented choice and a dropped row. No notification kind yet.
 4. Sheets with medium and large detents, a grabber and swipe down to close; form sheets on iPad.
+   Picture in picture as other players: the player's button, and Home while a video plays floats it; ±10 s over a
+   title. Done (Dec 2026, `Pip.swift`; never run on a device).
 5. Touch targets of 44 pt or more, text of 17 pt or more with Dynamic Type, Reduce Motion respected, and short springs (about 0.5 s, no bounce).
    Exception (Ink & seal): body stays 15 pt, today's size and ARVIO's density; Reduce Motion cuts every scale
    (`docs/motion.md`).
@@ -322,6 +330,12 @@ M3 component rules come from Material 3. Its pages did not render for the resear
    Done: the bounded ripple, `LONG_PRESS` through `View.performHapticFeedback` (no VIBRATE permission), the sheet;
    'select' is `CLOCK_TICK`. Tablets get the centred dialog, not an anchored menu.
 3. **Predictive back.** 90% / 110% scale on the curve (0.1, 0.1, 0, 1); a gesture dismisses sheets.
+   **Picture in picture** (phones and tablets, not TVs): the activity's own window, `supportsPictureInPicture`, the
+   video's aspect ratio (2.39:1 to 1:2.39), `setAutoEnterEnabled(true)` on Android 12+ while a video plays (before 12:
+   enter in `onUserLeaveHint`), RemoteActions for its buttons (`getMaxNumPictureInPictureActions`, 3 on most phones),
+   and `onPause` must not pause it. The ✕ stops the activity before the mode ends; tapping the window to expand resumes
+   it. ([PiP](https://developer.android.com/develop/ui/views/picture-in-picture)) Done (Dec 2026,
+   `native/picture-in-picture`; never run on a device).
 4. **Motion.** M3 tokens only: emphasized decelerate to enter, emphasized accelerate to leave, 200–500 ms, and the 0.9 / 700 spring for sheets.
 5. **TV focus.** A 1.1 scale plus an outline or glow, never colour alone. Grids leave room for the growth.
 6. **TV safe area.** 48 × 27 dp margins with full-bleed backgrounds; body text at least 14 sp.

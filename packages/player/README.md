@@ -65,9 +65,12 @@ From `@monktv/player` (each build's entry):
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop)
-- `pip`: picture in picture: `'system'` (the browser's own small window, its buttons from the Media Session), a
-  `PipWindow` (desktop: the app's window turns small and stays on top; `move()` and `resize()` from the app's own
-  controls) or `false` (TVs, phones for now). `playback.pip(on)` straight from the press; `state().pip` follows it
+- `pip`: picture in picture: `'system'` (the system's own small window: a browser's, its buttons from the Media
+  Session; on iPhone, iPad and Android AVKit's or the activity's, which also floats by itself when the user leaves the
+  app while a stream plays, with play/pause, 10 s back and forward over a title and, on Android, the next episode of
+  `setEpisodes`), a `PipWindow` (desktop: the app's window turns small and stays on top; `move()` and `resize()` from
+  the app's own controls) or `false` (TVs, Node). `playback.pip(on)` straight from the press; `state().pip` follows it.
+  The floating picture keeps its stream; closing the window closes it, coming back from it keeps it
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
@@ -107,6 +110,14 @@ export function follow(): () => void {
 
 // Close it: resolves once the engine confirmed the close (the server may still count it a few seconds).
 export const stop = (): Promise<void> => playback.close();
+// Picture in picture where the build has it, straight from the user's press (a browser refuses it after an await).
+// Phones and tablets also float by themselves when the user leaves the app while a stream plays; the window's next
+// button (Android) plays what setEpisodes says.
+export function togglePip(next?: () => void): void {
+  if (!pip) return;
+  playback.setEpisodes(next ? { next } : {});
+  void playback.pip(!playback.state().pip).then((on) => console.log(on ? 'floating' : 'in the app'));
+}
 ```
 
 With its imports: [examples/usage.ts](examples/usage.ts). A source's stream comes from `Source.stream()` inside
@@ -117,8 +128,8 @@ With its imports: [examples/usage.ts](examples/usage.ts). A source's stream come
 Picked by export conditions in [package.json](package.json): `tizen` and `webos` → `src/web/index.ts` (no trailers),
 `web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
 WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
-modules in [native/](native): `mpv-player` on iOS and Apple TV, `stream-connections` on Android, `system-volume` on
-phones and tablets), `default` → `src/node.ts` (Node: every open fails as `'unsupported'`). All share
+modules in [native/](native): `mpv-player` on iOS and Apple TV (and AVKit's picture in picture on iPhone and iPad),
+`stream-connections` on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default` → `src/node.ts` (Node: every open fails as `'unsupported'`). All share
 `src/gate.ts`, which keeps the rules.
 
 ## Tests

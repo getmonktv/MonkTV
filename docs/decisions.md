@@ -24,10 +24,11 @@ applies it, so both owners and their agents share it.
 - **One search**, started where it was opened (a removable chip: Movies, Series, Channels and its category, My
   library; everything from anywhere else), "Also in" for the rest; no page keeps its own search. On phones a page pulled
   down from its top opens it; no search field or button at the top of pages (Dec 2026).
-- **Picture in picture** as ARVIO's (a button, never by itself, never on TVs): in browsers and on desktop first
-  (Dec 2026). Only public APIs: on macOS the app's own window turns small, not Apple's private PiP framework. Android
-  phones (the activity's PiP through react-native-video) and iPhone (mpv cannot feed AVKit's window without a patched
-  libmpv) wait for the owners.
+- **Picture in picture** as ARVIO's (a button, never on TVs): in browsers and on desktop first (Dec 2026). Only public
+  APIs: on macOS the app's own window turns small, not Apple's private PiP framework. On iPhone, iPad and Android
+  phones and tablets as other apps do (owners, Dec 2026): the button, and by itself when the user leaves the app while
+  a video plays; play/pause, ±10 s and the next episode in the window where the system has the button (Android);
+  the same stream while it floats, closed with the window, the full player back where it was on restore.
 
 - **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
   avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.

@@ -78,6 +78,32 @@ show the same level); the video stays at its full level. Elsewhere it is the vid
 with others) would let the silent switch mute the video: the session is mpv's alone, so the module never touches it.
 Where each platform stands: docs/platforms.md (The player's volume).
 
+**Picture in picture** (`playback.pip`, `state().pip`; `pip` says how): a browser's own window, the desktop's window
+turned small (Devices), and on phones and tablets the system's, which also floats by itself when the user leaves the
+app while a stream plays (not paused), as other players do. The gate keeps the stream while it floats (hidden is not
+closed), closes it when the window closes while the app is hidden, and keeps it when the user comes back from the window
+(`watch(on, restored)`: no close and reopen). It tells the engine what the window needs (`EnginePip.update`: may it
+float by itself, paused, a title of known length, a next episode) and turns the window's buttons into its own calls
+(`command`: play, pause, skip ±10 s over a title, next episode). `native/pip.ts` maps both phone modules:
+
+- **iPhone, iPad** (`mpv-player/ios/Pip.swift`): AVKit floats only an `AVSampleBufferDisplayLayer` (iOS 15+), and a
+  background app may not use the GPU, so mpv's MoltenVK output cannot be floated. While it floats, mpv switches its own
+  video output at runtime to `vo=libmpv` with the software renderer (its render context made first; decoding becomes
+  VideoToolbox with a copy back, `hwdec=videotoolbox,videotoolbox-copy`, or FFmpeg's): each frame is drawn by the CPU
+  into a pixel buffer of the window's size (at most 1280 wide, `sw-fast`) and enqueued to display at once; back in the
+  app `vo=gpu-next` returns and the render context is freed after it. Same file, same requests: mpv's runtime `vo`
+  change seeks to where it is inside what it holds. `didEnterBackground` does not close a floating stream; the window's
+  ✕ in the background closes it natively (JavaScript may be suspended). `UIBackgroundModes` audio (AVKit needs it);
+  the audio session stays mpv's `.playback`. Traps: freeing the render context while mpv uses it disables video;
+  every render call on one queue; the switch back waits for mpv's core (never on the main thread).
+- **Android** (`native/picture-in-picture`, phone builds only): the module owns the activity's parameters (the
+  video's shape, `setAutoEnterEnabled` on 12+, `onUserLeaveHint` before, RemoteActions: 10 s back, play/pause, 10 s
+  forward, next, the first ones kept when the system shows fewer); react-native-video moves its picture over the
+  activity while it floats and keeps playing past `onPause`. Its own parameter updates are patched out
+  (`patches/react-native-video@6.19.3.patch`): they would set play/pause only and auto-enter off. The activity has
+  `supportsPictureInPicture` and `smallestScreenSize` in its configChanges (`app.config.ts`): floating must not
+  recreate it. Closed with its ✕, the activity is CREATED when the mode ends; brought back, it is STARTED.
+
 **Trailers** come from the catalog as YouTube ids. On the title page (as ARVIO) the Trailer action plays one full screen
 with sound over the page, and Back closes it with the focus still on Trailer; with Settings › Trailers on, a muted
 preview plays in the media box after 2 s of rest. One `<Trailer>` at a time. Only the bare picture shows, never
