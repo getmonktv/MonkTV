@@ -29,7 +29,7 @@ import { shellStrings } from './strings';
 
 /** A photo is kept at this side (px): the largest avatar on screen ("Who's watching?" on a phone, 104 pt at 3×, is
  *  312 px; a TV's 200 px). */
-export const PHOTO_SIDE = 256;
+const PHOTO_SIDE = 256;
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
@@ -59,6 +59,17 @@ function usePhoto(id: string | undefined, version: number | undefined): string |
   return got;
 }
 
+/** A picture's rounded square of side `size`, its content centred. */
+const tileOf = (size: number) =>
+  ({
+    width: size,
+    height: size,
+    borderRadius: Math.round(size * 0.18),
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  }) as const;
+
 type Who = Pick<Profile, 'name' | 'color' | 'avatar'> & Partial<Pick<Profile, 'id' | 'photo'>>;
 
 /** The profile's photo, avatar or initial in a rounded square of side `size`. `photo`: a photo not stored yet (a
@@ -67,14 +78,7 @@ export function Avatar({ profile, size, photo }: { profile: Who; size: number; p
   const t = useStrings(shellStrings).profiles;
   const stored = usePhoto(photo === undefined ? profile.id : undefined, profile.photo);
   const shown = photo ?? (photo === null ? undefined : stored);
-  const box = {
-    width: size,
-    height: size,
-    borderRadius: Math.round(size * 0.18),
-    overflow: 'hidden' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  };
+  const box = tileOf(size);
   if (shown)
     return (
       <View style={box}>
@@ -102,6 +106,9 @@ export function Avatar({ profile, size, photo }: { profile: Who; size: number; p
   );
 }
 
+/** The "none" tile's gradient (the initial). */
+const NONE = ['#2A2A2A', '#333333'];
+
 const avatarKey = (id: number): string => (id ? `avatar-${id}` : 'avatar-none');
 
 /** One category's avatars in a row that scrolls sideways (the first row starts with "none": the initial). */
@@ -122,6 +129,7 @@ function AvatarRow({
   const gap = u.stacked ? 8 : u.px(16);
   const pad = u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4);
   const step = cell + gap;
+  const tile = tileOf(cell);
   const items = none ? [0, ...ids] : ids;
   const scroll = useRef<ScrollViewInstance>(null);
   const view = useRef({ x: 0, w: 0 });
@@ -167,32 +175,17 @@ function AvatarRow({
             testID={`profile-avatar-${id}`}
             label={id ? `${t.avatar} ${id}` : t.noAvatar}
             checked={on}
-            ringRadius={Math.round(cell * 0.18) + u.ringGap}
+            ringRadius={tile.borderRadius + u.ringGap}
             onFocus={() => reveal(i)}
             onPress={() => onPick(id)}
             style={{ width: cell, height: cell, marginRight: i < items.length - 1 ? gap : 0 }}
           >
-            {id ? (
-              i >= range[0] && i <= range[1] ? (
-                <Avatar profile={{ name: '', color: 0, avatar: id }} size={cell} photo={null} />
-              ) : (
-                <View style={{ width: cell, height: cell, borderRadius: Math.round(cell * 0.18), overflow: 'hidden' }}>
-                  <Gradient colors={avatarGradient(id)} direction="down" style={FILL} />
-                </View>
-              )
+            {id && i >= range[0] && i <= range[1] ? (
+              <Avatar profile={{ name: '', color: 0, avatar: id }} size={cell} photo={null} />
             ) : (
-              <View
-                style={{
-                  width: cell,
-                  height: cell,
-                  borderRadius: Math.round(cell * 0.18),
-                  overflow: 'hidden',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Gradient colors={['#2A2A2A', '#333333']} direction="down" style={FILL} />
-                {on ? null : (
+              <View style={tile}>
+                <Gradient colors={id ? avatarGradient(id) : NONE} direction="down" style={FILL} />
+                {id || on ? null : (
                   <Text
                     style={{ color: 'rgba(255,255,255,0.7)', fontSize: Math.round(cell * 0.36), fontWeight: '600' }}
                   >
@@ -206,7 +199,7 @@ function AvatarRow({
                 style={[
                   FILL,
                   {
-                    borderRadius: Math.round(cell * 0.18),
+                    borderRadius: tile.borderRadius,
                     borderWidth: 2,
                     borderColor: color.bone,
                     backgroundColor: scrim(0.35),
@@ -250,7 +243,7 @@ function AvatarRows({ value, onPick }: { value: number; onPick(id: number): void
 
 /** What the dialog gives back: the name (when it asks for one), the avatar (0: none) and the photo (a new one, null
  *  when removed, undefined when kept). */
-export interface ProfileChoice {
+interface ProfileChoice {
   name: string;
   avatar: number;
   photo: string | null | undefined;

@@ -77,7 +77,8 @@ export function ProfilePicker(): ReactElement {
   const closable = useProfiles((s) => s.picking === 'closable');
   const insets = useSafeAreaInsets();
   const [asking, setAsking] = useState<Profile | undefined>();
-  useInitialFocus(list.some((p) => p.id === current) ? tileKey(current) : ADD);
+  const first = list.some((p) => p.id === current) ? tileKey(current) : ADD;
+  useInitialFocus(first);
   // From Settings, Back keeps the profile in use; at start it goes on to the exit prompt.
   useBack(() => {
     if (!closable) return false;
@@ -128,7 +129,7 @@ export function ProfilePicker(): ReactElement {
         focusKey="profiles"
         boundary
         next={next}
-        preferred={list.some((p) => p.id === current) ? tileKey(current) : ADD}
+        preferred={first}
         style={{
           flexDirection: 'row',
           flexWrap: 'wrap',
@@ -142,7 +143,7 @@ export function ProfilePicker(): ReactElement {
             focusKey={tileKey(p.id)}
             testID={tileKey(p.id)}
             label={profileName(p, t.main)}
-            ringRadius={Math.round(side * 0.18) + u.ringGap}
+            ringRadius={radius + u.ringGap}
             onPress={() => choose(p)}
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
