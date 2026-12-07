@@ -207,9 +207,6 @@ class ItemRows extends BaseRows {
 }
 
 export const NO_ROWS: Rows = new ItemRows([], undefined);
-/** The data of a virtual list over `n` rows: their positions (a cell reads its row by position; LegendList needs an
- *  item for each). Small numbers: no object per row. */
-export const slots = (n: number): number[] => Array.from({ length: n }, (_x, i) => i);
 /** Rows of channels already read (Search's results, tests). */
 export function rowsOf(rows: readonly LiveRow[]): Rows {
   const by = new Map<Source, SourceLive>();

@@ -40,7 +40,7 @@ import {
 } from '../../ui';
 import { dayStart, programmeAt } from '../live/grid';
 import { playsAlready, useGuides, useLive, useLoadedGuide, useNow, useRow } from '../live/data';
-import { slots, type LiveRow, type RailEntry, type Rows, type SourceLive } from '../live/model';
+import type { LiveRow, RailEntry, Rows, SourceLive } from '../live/model';
 import {
   BAR_H,
   GroupSheet,
@@ -81,7 +81,6 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   const railId = entry?.id;
   const playingKey = usePlayingKey();
   const tag = !rows.tag;
-  const items = useMemo(() => slots(rows.length), [rows]);
 
   // The guide column when it fits beside the categories and the channels (a tablet in portrait: ⓘ on a row instead).
   const paneW = u.px(700);
@@ -258,7 +257,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   ) : rows.length ? (
     <FocusList
       key={railId}
-      items={items}
+      rows={rows.length}
       itemHeight={sz.row + cellPad(u)}
       focus={listFocus}
       inset={u.stacked ? 8 : u.px(16)}

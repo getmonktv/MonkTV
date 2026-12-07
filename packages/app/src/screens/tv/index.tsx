@@ -24,7 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { View } from 'react-native';
-import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
+import { LegendList } from '@legendapp/list/react-native';
 import { createStore } from 'zustand/vanilla';
 import type { DragX, DragXOptions } from '@monktv/platform/types';
 import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
@@ -54,7 +54,6 @@ import {
   Pulse,
   Skel,
   SyncNote,
-  RingSpace,
   ringRoom,
   Sheet,
   Text,
@@ -70,7 +69,8 @@ import {
   toast,
   useUi,
   veil,
-  revealIndex,
+  RowList,
+  type RowListRef,
   MotionView,
   useFrom,
   useTo,
@@ -111,7 +111,6 @@ import {
   liveRow,
   minutesLeft,
   progressOf,
-  slots,
   type LiveIndex,
   type LiveRow,
   type RailEntry,
@@ -229,10 +228,10 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   }, [store, win]);
   const latest = useRef({ rows, guides, rail, catId, all });
   latest.current = { rows, guides, rail, catId, all };
-  const list = useRef<LegendListRef>(null);
+  const list = useRef<RowListRef>(null);
   const placed = useRef(false);
   const reveal = useCallback((pos: number) => {
-    revealIndex(list.current, pos, !placed.current);
+    list.current?.reveal(pos, !placed.current);
     placed.current = true;
   }, []);
   /** A row to focus once it mounts. */
@@ -678,7 +677,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     if (shownCat.current === catId) return;
     shownCat.current = catId;
     store.setState({ pos: target(), zone: 'ch' });
-    if (!wide) void list.current?.scrollToIndex({ index: 0, animated: false });
+    if (!wide) list.current?.reveal(0, true);
   }, [catId, store, target, wide]);
   const listFocus = useMemo(() => createListFocus('tv-list'), []);
   // A menu or a sheet closed over a row that is gone: the focus goes back somewhere useful.
@@ -697,13 +696,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   };
   const preview = usePreview(wide ? videoBox : miniBox);
 
-  const renderItem = useCallback(
-    ({ index }: { index: number }) => <GuideRow rows={rows} pos={index} ctx={ctx} />,
-    [rows, ctx],
-  );
-  // The list's data: as many slots as rows, each row read by its position.
-  const cells = useMemo(() => slots(rows.length), [rows]);
-  const fixed = useCallback(() => sz.row, [sz]);
+  const renderRow = useCallback((pos: number) => <GuideRow rows={rows} pos={pos} ctx={ctx} />, [rows, ctx]);
   // The rows replace their skeleton with a fade; rows that were there already (Back) show at once.
   const skeleton = useRef(false);
   const [sheet, setSheet] = useState(false);
@@ -904,24 +897,16 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       <View style={{ flex: 1 }} testID="tv-rows">
         <FadeIn on={skeleton.current}>
           {rows.length ? (
-            <LegendList
+            <RowList
               ref={list}
-              data={cells}
-              renderItem={renderItem}
-              keyExtractor={keyOf}
-              getFixedItemSize={fixed}
-              estimatedItemSize={sz.row}
-              recycleItems={false}
-              drawDistance={sz.row * 2}
+              count={rows.length}
+              row={sz.row}
+              renderRow={renderRow}
+              initialPos={store.getState().pos}
+              // Room for the first and the last row's ring, which the list would clip.
+              pad={ringRoom(u)}
               style={[{ flex: 1 }, drag.scrollStyle]}
               {...(drag.scrollEnabled === undefined ? null : { scrollEnabled: drag.scrollEnabled })}
-              // Room for the first and the last row's ring, which the list would clip.
-              ListHeaderComponent={RingSpace}
-              ListFooterComponent={RingSpace}
-              extraData={renderItem}
-              {...(store.getState().pos > 0
-                ? { initialScrollIndex: { index: store.getState().pos, viewPosition: 0.4 } }
-                : {})}
             />
           ) : (
             <Text variant="body" tone="ash" style={{ padding: wide ? u.px(24) : 16 }}>
@@ -1030,8 +1015,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     </View>
   );
 }
-
-const keyOf = (_x: number, i: number): string => String(i);
 
 /** ARVIO's drawer slide (LiveDrawerWorkspace, 260 ms). */
 const DRAWER_MS = 260;
@@ -1424,7 +1407,6 @@ function PhoneTv(p: {
   const recentRow = useKeptRow(p.recentKey, p.all);
   // The categories page pulled down from its top: Search, in Channels.
   const pull = usePullSearch({ top: !p.page });
-  const items = useMemo(() => slots(rows.length), [rows]);
   const renderRow = useCallback(
     ({ pos, focused }: { pos: number; focused: boolean }) => (
       <RowCell rows={rows} pos={pos} focused={focused} epg={p.epg} tag={tag} />
@@ -1605,7 +1587,7 @@ function PhoneTv(p: {
             {p.rows.length ? (
               <FocusList
                 key={p.catId}
-                items={items}
+                rows={rows.length}
                 itemHeight={liveSizes(u).row + cellPad(u)}
                 focus={p.listFocus}
                 initialIndex={p.pos}

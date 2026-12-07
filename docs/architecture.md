@@ -120,6 +120,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   Descriptions are text pages apart (`guideText`, ~32k characters each, a text once per page), and `Guide.description`
   reads the one page a programme needs (4 kept), once the keys rest. A guide stored before them keeps its descriptions
   inline until the next sync; one stored before its page starts finds them by reading it once.
+- **Live lists** (`ui/RowList.tsx`, `ui/rowWindow.ts`): the guide grid, the phone list and the player's channel list
+  are our own virtual list of rows of one height, not LegendList. Row i sits at i × height in a content as tall as
+  every row; only the rows in view are drawn, with 2 rows of margin, by blocks of 8 (one render per block scrolled),
+  the focused row's neighbours, and up to a viewport more on the side a fling is heading (its speed × 150 ms). Nothing
+  is kept per row, so the list's memory is the same at row 0, after 20,000 rows or after a jump to 99,999, and a jump
+  is one scroll. A reveal glides 3 rows or fewer, else jumps. Trap: LegendList keeps a key, a position and sizes for
+  every item it was ever given (300k channels held ~45 MB; ARVIO's growing prefix and a trimmed window still grow,
+  since its size caches keep every key). The content is count × height tall (as LegendList's was): Chromium caps an
+  element near 33.5M px, about 520k rows of the guide and 300k of the player's list at 1080p.
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in
   order: `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is

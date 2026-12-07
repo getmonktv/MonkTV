@@ -1,7 +1,8 @@
 // A focusable single-column list (LegendList, fixed item height). One focused position per list lives in a ListFocus
 // store and each cell selects `focused === pos`, so a key press re-renders two cells, never the list. Focus keys are
 // `<prefix>-<pos>`, stable by position. Rows re-render when `items` change at the same positions (extraData), and the
-// list can open at a far position (initialIndex).
+// list can open at a far position (initialIndex). A long list of positions of one height (`rows`: channels) is drawn by
+// RowList, which keeps nothing per row; its cells re-render when `renderCell` changes.
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
@@ -10,13 +11,13 @@ import { setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation
 import { useShowFocus } from './keyRest';
 import { platform } from '../platform';
 import { Pressable, useHeldOk } from './press';
-import { RingSpace } from './ScrollPage';
-import { motion } from './theme';
+import { RingSpace, ringRoom } from './ScrollPage';
+import { RowList, type RowListRef } from './RowList';
+import { motion, useUi } from './theme';
 import { revealIndex } from './reveal';
 import type { ListFocus } from './PosterGrid';
 
-export interface FocusListProps<T> {
-  items: readonly T[];
+interface BaseProps<T> {
   /** Fixed height of each item, spacing included. */
   itemHeight: number;
   focus: ListFocus & { prefix: string };
@@ -35,15 +36,21 @@ export interface FocusListProps<T> {
   inset?: number;
   testID?: string;
 }
+export type FocusListProps<T> = BaseProps<T> &
+  (
+    | { items: readonly T[]; rows?: undefined }
+    /** Positions 0..rows-1 (each cell's item is its position). */
+    | { rows: number; items?: undefined }
+  );
 
 interface Ctx<T> {
   focus: ListFocus & { prefix: string };
   count: number;
-  renderCell: FocusListProps<T>['renderCell'];
+  renderCell: BaseProps<T>['renderCell'];
   onPress(item: T, pos: number): void;
   onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
-  onExit?: FocusListProps<T>['onExit'];
+  onExit?: BaseProps<T>['onExit'];
 }
 
 function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }): ReactElement {
@@ -101,7 +108,6 @@ const Cell = memo(CellImpl) as typeof CellImpl;
 
 export function FocusList<T>(p: FocusListProps<T>): ReactElement {
   const {
-    items,
     itemHeight,
     focus,
     renderCell,
@@ -114,7 +120,11 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
     inset = 0,
     testID,
   } = p;
+  const u = useUi();
+  const rows = p.rows !== undefined;
+  const items = p.items ?? NONE;
   const list = useRef<LegendListRef>(null);
+  const rowList = useRef<RowListRef>(null);
   const last = useRef(-1);
   useEffect(() => {
     // Once per position change: in view nothing moves, a cut-off row comes in (reveal.ts).
@@ -122,27 +132,29 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       if (pos === last.current) return;
       const first = last.current < 0;
       last.current = pos;
-      revealIndex(list.current, pos, first);
+      if (rows) rowList.current?.reveal(pos, first);
+      else revealIndex(list.current, pos, first);
     };
     focus.reveal.current = show;
     return () => {
       if (focus.reveal.current === show) focus.reveal.current = undefined;
     };
-  }, [focus]);
+  }, [focus, rows]);
+  const count = p.rows ?? items.length;
   const ctx = useMemo<Ctx<T>>(
     () => ({
       focus,
-      count: items.length,
+      count,
       renderCell,
       onPress,
       ...(onLongPress ? { onLongPress } : {}),
       ...(onFocusItem ? { onFocusItem } : {}),
       ...(onExit ? { onExit } : {}),
     }),
-    [focus, items.length, renderCell, onPress, onLongPress, onFocusItem, onExit],
+    [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit],
   );
-  const renderItem = useCallback(
-    ({ item, index }: { item: T; index: number }) => (
+  const renderAt = useCallback(
+    (item: T, pos: number) => (
       <View
         style={{
           height: itemHeight,
@@ -153,36 +165,53 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
         }}
       >
         <View style={{ flex: 1 }}>
-          <Cell item={item} pos={index} ctx={ctx} />
+          <Cell item={item} pos={pos} ctx={ctx} />
         </View>
-        {renderAside ? renderAside(item, index) : null}
+        {renderAside ? renderAside(item, pos) : null}
       </View>
     ),
     [ctx, itemHeight, inset, renderAside],
   );
+  const renderItem = useCallback(({ item, index }: { item: T; index: number }) => renderAt(item, index), [renderAt]);
+  // A list of positions: each cell's item is its position.
+  const renderRow = useCallback((pos: number) => renderAt(pos as T, pos), [renderAt]);
   const fixed = useCallback(() => itemHeight, [itemHeight]);
-  const start = initialIndex && initialIndex > 0 && initialIndex < items.length ? initialIndex : 0;
+  const start = initialIndex && initialIndex > 0 && initialIndex < count ? initialIndex : 0;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      <LegendList
-        ref={list}
-        data={items}
-        renderItem={renderItem}
-        keyExtractor={posKey}
-        getFixedItemSize={fixed}
-        estimatedItemSize={itemHeight}
-        recycleItems={false}
-        drawDistance={itemHeight * 2}
-        extraData={items}
-        style={{ flex: 1 }}
-        // Room for the first and the last cell's ring, which the scroll view would clip.
-        ListHeaderComponent={RingSpace}
-        ListFooterComponent={RingSpace}
-        // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
-        {...platform.listScroll}
-        {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})}
-      />
+      {rows ? (
+        <RowList
+          ref={rowList}
+          count={count}
+          row={itemHeight}
+          renderRow={renderRow}
+          initialPos={start}
+          pad={ringRoom(u)}
+          style={{ flex: 1 }}
+          scrollProps={platform.listScroll}
+        />
+      ) : (
+        <LegendList
+          ref={list}
+          data={items}
+          renderItem={renderItem}
+          keyExtractor={posKey}
+          getFixedItemSize={fixed}
+          estimatedItemSize={itemHeight}
+          recycleItems={false}
+          drawDistance={itemHeight * 2}
+          extraData={items}
+          style={{ flex: 1 }}
+          // Room for the first and the last cell's ring, which the scroll view would clip.
+          ListHeaderComponent={RingSpace}
+          ListFooterComponent={RingSpace}
+          // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
+          {...platform.listScroll}
+          {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})}
+        />
+      )}
     </View>
   );
 }
 const posKey = (_item: unknown, index: number): string => String(index);
+const NONE: readonly never[] = [];
