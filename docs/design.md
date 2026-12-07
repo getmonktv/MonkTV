@@ -262,7 +262,8 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
   `tv-seal.svg` is the TV box alone, one drawing at every size. A logo, so the text contrast rules do not apply to
   Paper on Seal there. Below a 20 px font size, the mark alone. Lockup: the mid or brush mark, Still, 1.83 em tall, 0.3
   em before the word; a lockup's height is the mark's height. The product is spelt MonkTV in words.
-- **App icon and assets** (the board's tiles; grounds and splash colours `#0F0D0B`, replacing NAVY `#182E5A` and INK
+- **App icon and assets** (the board's tiles, drawn with the board's hero brush, never its simplified 29–76 px
+  symbol: an app icon is rendered at 1024 px and launchers show it large; grounds and splash colours `#0F0D0B`, replacing NAVY `#182E5A` and INK
   `#0A1020` in `app.config.ts`, `index.html` and `theme-color`). The tiles' rounded corners are for previews: stores
   and launchers get the square tile and apply their own mask.
 
