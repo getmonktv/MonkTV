@@ -132,11 +132,27 @@ function useOverlayFocus(p: OverlayProps) {
 }
 
 /** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
-function Cover({ children, testID, center }: { children: ReactNode; testID?: string; center?: object }): ReactElement {
+/** The dimmed page under an overlay. `onPress`: a tap or click on it closes the overlay (a dialog's menu or
+ *  question, as every phone's and desktop's do); the remote's Back does the same on a TV. */
+function Cover({
+  children,
+  testID,
+  center,
+  onPress,
+}: {
+  children: ReactNode;
+  testID?: string;
+  center?: object;
+  onPress?(): void;
+}): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fadeMs);
+  const t = useStrings(shellStrings);
   return (
     <View style={[FILL, center]} testID={testID}>
       <MotionView style={[FILL, { backgroundColor: color.cover, pointerEvents: 'none' }, enter as object]} />
+      {onPress ? (
+        <Pressable style={FILL} onPress={onPress} accessibilityLabel={t.close} focusable={false} testID="cover-close" />
+      ) : null}
       {children}
     </View>
   );
@@ -268,6 +284,7 @@ function DialogBody(p: DialogProps): ReactElement {
     <Cover
       center={{ justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }}
       testID={p.testID}
+      onPress={p.onClose}
     >
       <FocusContext.Provider value={focusKey}>
         {/* At most the room it has (above the keyboard too): what does not fit scrolls, never under the keyboard. */}

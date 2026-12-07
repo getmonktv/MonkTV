@@ -18,6 +18,7 @@ import {
   restartWith,
   shot,
   stats,
+  holdTouch,
 } from './helpers';
 const oneStream = async (): Promise<void> => expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 /** Catch-up streams the mock opened. */
@@ -61,6 +62,19 @@ async function showPreviewControls(page: Page): Promise<void> {
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('T1b. @phone a held category opens its menu; a tap outside closes it', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-tv').click();
+    const cat = page.locator('[data-testid^="tv-cat-g:"]', { hasText: 'Calcio Arena' });
+    await expect(cat).toBeVisible();
+    await holdTouch(page, (await cat.getAttribute('data-testid'))!);
+    await expect(page.getByTestId('tv-cat-menu')).toBeVisible();
+    // Above the card: the dimmed page, which closes it.
+    await page.mouse.click(195, 40);
+    await expect(page.getByTestId('tv-cat-menu')).toHaveCount(0);
+  });
 
   test('T1. @phone the categories page, a category under the preview: a tap plays; a burst ends on the last; full screen and back keep it', async ({
     page,
