@@ -476,7 +476,7 @@ export const RailCell = memo(function RailCell({
           paddingLeft: sz.pad + (entry.indent ? (u.stacked ? 16 : u.px(24)) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
-          // The focus is the inverted card (as ARVIO's category sidebar); the chosen one keeps its mark in the text colour.
+          // The focus is the inverted card (as ARVIO's category sidebar); the chosen one is on washHi.
           backgroundColor: focused ? color.solid : selected ? color.cardFocus : 'transparent',
         },
         moved,
@@ -484,19 +484,6 @@ export const RailCell = memo(function RailCell({
       testID={`live-rail-${entry.id}`}
       aria-selected={selected}
     >
-      {selected ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: sz.railRow * 0.25,
-            bottom: sz.railRow * 0.25,
-            width: Math.max(3, u.px(4)),
-            borderRadius: 4,
-            backgroundColor: color.bone,
-          }}
-        />
-      ) : null}
       {entry.kind === 'search' ? (
         <View style={{ marginRight: u.stacked ? 10 : u.px(16) }}>
           <Icon
@@ -1092,7 +1079,6 @@ export function NumberOverlay({
 }): ReactElement | null {
   const u = useUi();
   // Over the player it is on media (dark in Light too), like its text.
-  const p = usePalette();
   const t = useStrings(strings);
   const digits = useStore(entry.store, (s) => s.digits);
   const missing = useStore(entry.store, (s) => s.missing);
@@ -1132,22 +1118,20 @@ export function NumberOverlay({
           paddingVertical: u.stacked ? 10 : u.px(20),
           paddingHorizontal: u.stacked ? 16 : u.px(32),
           borderRadius: u.radius.panel,
-          backgroundColor: p.stone,
+          // Paper on the scrim, over video or the guide (docs/design.md › Number entry).
+          backgroundColor: media.scrim,
           zIndex: 20,
         },
         pe.none,
       ]}
       testID="live-number"
     >
-      {big ? <Text variant="display">{big}</Text> : null}
-      <Text
-        variant="body"
-        tone={missing && !digits ? 'bone' : 'ash'}
-        numberOfLines={1}
-        style={{ maxWidth: u.stacked ? 220 : u.px(520) }}
-      >
-        {name}
-      </Text>
+      <OnMedia.Provider value={true}>
+        {big ? <Text variant="display">{big}</Text> : null}
+        <Text variant="body" numberOfLines={1} style={{ maxWidth: u.stacked ? 220 : u.px(520) }}>
+          {name}
+        </Text>
+      </OnMedia.Provider>
     </View>
   );
 }

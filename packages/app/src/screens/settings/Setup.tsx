@@ -76,7 +76,7 @@ export function SetupPage({
         }}
       >
         <View style={{ width: '100%', maxWidth: wide ? u.px(1040) : undefined }}>
-          {/* The steps: one bar each, the ones done and this one in the accent. */}
+          {/* The steps: one bar each, the ones done and this one in the text colour. */}
           <View
             style={{ flexDirection: 'row', marginBottom: gap }}
             accessibilityLabel={s.step.replace('{n}', String(i + 1)).replace('{of}', String(steps.length))}

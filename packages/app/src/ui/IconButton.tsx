@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
-import { usePalette, useUi } from './theme';
+import { usePalette, useUi, media } from './theme';
 import { Text } from './Text';
 
 export interface IconButtonProps {
@@ -45,7 +45,9 @@ export const IconButton = memo(function IconButton({
   onArrow,
 }: IconButtonProps): ReactElement {
   const u = useUi();
-  const p = usePalette();
+  const page = usePalette();
+  // Over a picture: the media palette in every theme (a Paper glyph on the scrim).
+  const p = overVideo ? media : page;
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
     onPress,
     focusKey,

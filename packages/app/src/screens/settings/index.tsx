@@ -27,9 +27,9 @@ import {
 import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
+  Inverted,
   PageTitle,
   Lockup,
-  font,
   color,
   Button,
   Dialog,
@@ -385,9 +385,14 @@ function Tab({
       onFocus={() => onFocus(id)}
       onPress={() => onPress(id)}
     >
-      <Text variant="heading" tone={selected ? 'bone' : 'ash'} numberOfLines={1} style={font('500')}>
-        {label}
-      </Text>
+      {(focused) => (
+        // A remote's focus inverts it: solid with the onSolid label.
+        <Inverted.Provider value={u.tv && focused}>
+          <Text variant="heading" tone={selected || focused ? 'bone' : 'ash'} numberOfLines={1}>
+            {label}
+          </Text>
+        </Inverted.Provider>
+      )}
     </Focusable>
   );
 }

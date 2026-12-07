@@ -35,27 +35,32 @@ in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a brows
 in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel holding a paused stream, mpv, Media3 or
 Vega, which pause but report nothing held, so they show no ±10 s and Back to live opens the channel again).
 
-**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: phase 1 built (Dec 2026, branch `design/ink`): the
+**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: built on branch `design/ink` (Dec 2026). Phase 1: the
 tokens (grounds, pigments, roles, one shape), Allo in every build, the Mark and the lockup, the motion kit, the kit's
-components restyled, the icons, banners and splash images of every build (`scripts/icons.ts`), the web and TV launch
-splash (wipe, lids, stamp, wake) and the native splash's in-app copy. Seen only in the web build (Chromium, phone and
-1080p e2e screenshots in Day and Night); nothing of it has run on a device, a simulator or an emulator. Phase 2 (the
-screens) is not built: page titles' brush rule, grain and the poster mount, Home's and the title page's Ink states,
-the HUD's accent bar and the guide's on-air progress in the text colour, the mark in the player's opening, trying-next,
-buffering, failure and Up Next, `InUseDialog`, `Crash`, the exit dialog, the profile picker's lockup, the reorder
-number's Seal box, tvOS's 23 pt text floor. Built but unchecked: the Tizen `config.xml` declares no CSP, so the
-splash's inline script should run (check on a set); Apple TV's icon is three layers per size (`iconLayers`; never
-prebuilt or seen on an Apple TV); iOS's Any appearance and Dark icons are the Night tile, tinted `mono-white` at .82
-(never seen on an iPhone); the web target's manifest makes it installable (never installed). To check
-on devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small
-trying-next pose; the wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 %
-decides `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load
-inside `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3
-set and the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test on a ≤ 2 GB Android phone
-and grain on a low-end Android; the TV guide (1080p and 720p e2e screenshots) with 22/20 px text in
-its 64 px rows; a focused first and last card in a row and in the grid, ring not clipped; surface, raised and the
-line edge told apart from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the motion perf project
-for TVs above the `lowEnd` cut (Chrome/87, 4× CPU) and `pnpm perf` with the new look; the Chromium 68 probe rerun.
+components, every build's icons, banners and splash images (`scripts/icons.ts`), the web and TV launch splash and the
+native splash's in-app copy. Phase 2: the screens compose the kit and write no colour or alpha (`scrim()`, `fade()`,
+`veil()` stay in `ui/`); the moods of the state map (the player's opening after 400 ms, trying the next candidate
+from the play store's `retry`, the first frame's wake, buffering on its disc, the failure card, Up Next's Play now,
+the account-in-use dialog, Crash, the exit dialog, Home's and Browse's failed catalogue, the Sources sheet's Nothing
+found and its searching ring, the profile picker's lockup, toasts by what happened); the brush rule under page titles
+(a line on TVs); the grain on the Paper ground; the guide's cells, NOW stamp and playing bars; the reorder number's
+Seal box; the episode still's Play glyph; the mouse's hover wash; the ring hidden while a TV's pointer shows; tvOS's
+23 pt floor and card shadow; at most 3 turning rings on TVs; Apple TV's layered icon; the web manifest; iOS's Night
+icon for Any appearance. Seen only in Chromium: the web build (`pnpm e2e`, phone and 1080p, Day and Night) and the
+webOS build as a current TV (a Chrome/120 user agent, Day and Night); nothing of it has run on a device, a simulator
+or an emulator. Not built: the poster mount, which ships only after its fling test on a ≤ 2 GB Android phone
+(`docs/design.md` › Texture; no such phone here). Kept on purpose: the seek bar keeps the ring around it with its
+knob (every TV control shows the ring; the tests read the focus from it). Built but unchecked: the Tizen `config.xml`
+declares no CSP, so the splash's inline script should run (check on a set); Apple TV's icon layers and iOS's icon
+variants never prebuilt or seen on a device; the web manifest never installed; the grain's tile seams at 2× and 3×,
+and on native `Image` with `resizeMode="repeat"`; tvOS's shadow under a focused card (`CardFocus`). To check on
+devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small trying-next pose; the
+wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 % decides
+`animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load inside
+`fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3 set and
+the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test and grain on a low-end Android; the
+TV guide with 22/20 px text in its 64 px rows on a 720p webOS panel; surface, raised and the line edge told apart
+from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the Chromium 68 probe rerun.
 
 **Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar

@@ -102,8 +102,16 @@ const bars = themed((u: Ui) => ({
 }));
 
 /** The line of a file's position (docs/design.md › Seek bar): Paper on a line2 track; focused (`on`), the knob, a
- *  round Seal disc with a Paper edge (you move what plays). */
-const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: boolean }): ReactElement {
+ *  round Seal disc with a Paper edge (you move what plays), and on a TV the time above it. */
+const SeekTrack = memo(function SeekTrack({
+  value,
+  on,
+  label,
+}: {
+  value: number;
+  on: boolean;
+  label?: string;
+}): ReactElement {
   const u = useUi();
   const st = bars(u);
   const h = on ? st.trackOn : st.track;
@@ -140,6 +148,19 @@ const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: bo
           },
         ]}
       />
+      {on && label && u.tv ? (
+        <View
+          style={[pe.none, { position: 'absolute', left: pct, bottom: k, width: u.px(240), marginLeft: -u.px(120) }]}
+        >
+          <Text
+            variant="caption"
+            style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}
+            testID="player-knob-time"
+          >
+            {label}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -234,7 +255,7 @@ export const Position = memo(function Position({
             onScrub(undefined);
           }}
         >
-          <SeekTrack value={value} on={focused || held} />
+          <SeekTrack value={value} on={focused || held} label={clock(at)} />
         </View>
         <Ring u={u} radius={u.radius.pill} on={focused} />
       </View>
@@ -264,7 +285,7 @@ export const SeekStrip = memo(function SeekStrip({ target }: { target: number | 
         {clock(at)}
       </Text>
       <View style={[st.box, { marginHorizontal: st.gap }]}>
-        <SeekTrack value={duration > 0 ? at / duration : 0} on={target !== undefined} />
+        <SeekTrack value={duration > 0 ? at / duration : 0} on={target !== undefined} label={clock(at)} />
       </View>
       <Text variant={time} tone="ash" style={[st.time, { textAlign: 'right' }]} numberOfLines={1}>
         {duration > 0 ? `−${clock(Math.max(0, duration - at))}` : ''}

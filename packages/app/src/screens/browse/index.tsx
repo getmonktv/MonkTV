@@ -14,6 +14,7 @@ import { nav, type Params } from '../../nav';
 import { platform } from '../../platform';
 import { openTitle, perCatalog, recentHeroes, useCatalog, user, useUser } from '../../state';
 import {
+  Text,
   PageTitle,
   Notice,
   Button,
@@ -528,7 +529,9 @@ function Rows({
           : { height: headH, paddingHorizontal: u.gutter },
       ]}
     >
-      <PageTitle title={title} style={{ marginRight: u.px(40) }} />
+      <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ marginRight: u.px(40) }}>
+        {title}
+      </Text>
       {discover ? (
         <FocusGroup focusKey={`${pre}-head`} style={{ flexDirection: 'row' }}>
           <Button icon="list" label={t.filters} focusKey={FILTERS} testID={FILTERS} onPress={onFilters} />
