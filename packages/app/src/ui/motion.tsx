@@ -1,7 +1,9 @@
 // The app's motion (docs/motion.md), on the platform's kit: only opacity and transform, every transition 320 ms or less,
 // enter-only (closing, popping and unmounting are instant). Off on slow devices and when the user turns animations off.
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { createStore } from 'zustand/vanilla';
+import { useStore } from 'zustand';
 import type { Curve, MotionValues } from '@monktv/platform/types';
 import type { NavState } from '../nav';
 import { animation, platform } from '../platform';
@@ -20,8 +22,22 @@ export const useFrom = (
   delay = 0,
   curve?: Curve,
 ): unknown => animation.useFrom(from, ms, delay, curve);
-/** A turn every `lapMs` while `active` (one shared loop per lap length). Undefined: show the still pose. */
-export const useSpin = (active: boolean, lapMs: number = motion.lapMs): unknown => animation.useSpin(active, lapMs);
+/** On TVs at most this many rings turn; the others show the pose (docs/motion.md › One loop on screen). */
+const TV_RINGS = 3;
+/** The rings asking to turn, in the order they asked. */
+const turning = createStore<readonly string[]>(() => []);
+/** A turn every `lapMs` while `active` (one shared loop per lap length). Undefined: show the still pose, as every ring
+ *  past the first three on a TV does. */
+export function useSpin(active: boolean, lapMs: number = motion.lapMs): unknown {
+  const id = useId();
+  useEffect(() => {
+    if (!active || !platform.isTV) return undefined;
+    turning.setState((s) => s.concat(id), true);
+    return () => turning.setState((s) => s.filter((x) => x !== id), true);
+  }, [active, id]);
+  const allowed = useStore(turning, (s) => !platform.isTV || s.indexOf(id) < TV_RINGS);
+  return animation.useSpin(active && allowed, lapMs);
+}
 /** The wipe, when `play` at mount (docs/motion.md › Wipe). */
 export const useWipe = (play: boolean) => animation.useWipe(play);
 
