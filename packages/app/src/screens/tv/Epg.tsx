@@ -30,10 +30,11 @@ import {
 } from '../../ui';
 import { useUser } from '../../state';
 import { useGuideFor, useNow, useRow } from '../live/data';
-import { SNAP_SEC, clipped, dayStart, kept, nearDay, nowLine, programmeAt, snap } from '../live/grid';
+import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snap } from '../live/grid';
 import { progressOf, type Rows } from '../live/model';
 import { LogoPlate, Star, pe, usePlayingKey } from '../live/parts';
-import { strings as liveStrings, type LiveStrings } from '../live/strings';
+import { dayName } from '../live/Schedule';
+import { strings as liveStrings } from '../live/strings';
 import { strings } from './strings';
 
 export interface GridState {
@@ -86,12 +87,6 @@ export function windowOf(
   to: number,
 ): Programme[] | undefined {
   return guide === undefined ? undefined : guide ? guide.window(id, from, to) : [];
-}
-
-/** The day in words: Today, Tomorrow, Yesterday, else "Wed 2 Dec". */
-export function dayLabel(t: number, now: number, lt: LiveStrings, lang: Lang): string {
-  const near = nearDay(t, now);
-  return near ? lt[near] : formatDay(t, lang, 'short');
 }
 
 export interface RowCtx {
@@ -545,7 +540,7 @@ export const Ruler = memo(function Ruler({
           testID="tv-day"
         >
           <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1, ...font('600') }}>
-            {dayLabel(day, now, lt, lang)}
+            {dayName(day, now, lt, lang)}
           </Text>
           <Icon name="chevron-down" size={12} color={color.ash} />
         </Pressable>
@@ -557,7 +552,7 @@ export const Ruler = memo(function Ruler({
           style={{ width: sz.name, paddingLeft: sz.edge + sz.num / 3, ...font('600') }}
           testID="tv-day"
         >
-          {dayLabel(day, now, lt, lang)}
+          {dayName(day, now, lt, lang)}
         </Text>
       )}
       <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: color.hairline }} />

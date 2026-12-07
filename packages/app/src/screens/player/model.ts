@@ -10,7 +10,7 @@ import type { PlaybackState } from '@monktv/player/types';
 import type { Channel, Programme } from '@monktv/sources';
 
 /** Seconds per press, then while held for 1.5 s and 4 s. */
-export const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [
+const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [
   [0, 10],
   [1500, 30],
   [4000, 60],

@@ -135,14 +135,13 @@ import {
   usePreview,
   type Preview,
 } from '../live/parts';
-import { Schedule } from '../live/Schedule';
+import { Schedule, dayName } from '../live/Schedule';
 import { strings as liveStrings, type LiveStrings } from '../live/strings';
 import {
   GridSkeleton,
   GuideRow,
   NowLine,
   Ruler,
-  dayLabel,
   rowKey,
   sizes,
   windowOf,
@@ -1794,14 +1793,14 @@ function TimeSheet({
       {list.map(({ k, day }) => (
         <View key={day} style={{ flexDirection: 'row', marginBottom: gap * 1.5 }}>
           <Text variant="body" style={{ width: 88, paddingTop: 12 }}>
-            {dayLabel(day, now, lt, lang)}
+            {dayName(day, now, lt, lang)}
           </Text>
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}>
             {HOURS.map((h) => (
               <Pressable
                 key={h}
                 accessibilityRole="button"
-                accessibilityLabel={`${dayLabel(day, now, lt, lang)} ${formatTime(atHour(day, h), lang)}`}
+                accessibilityLabel={`${dayName(day, now, lt, lang)} ${formatTime(atHour(day, h), lang)}`}
                 onPress={() => onPick(atHour(day, h))}
                 style={{
                   height: u.button,

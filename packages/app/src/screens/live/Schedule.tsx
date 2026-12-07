@@ -54,6 +54,7 @@ const sz = themed((u) => ({
   logo: u.stacked ? { width: 56, height: 34 } : { width: u.px(96), height: u.px(58) },
 }));
 
+/** The day in words: Today, Tomorrow, Yesterday, else "Wed 2 Dec". */
 export const dayName = (d: number, now: number, t: LiveStrings, lang: Lang): string => {
   const near = nearDay(d, now);
   return near ? t[near] : formatDay(d, lang, 'short');

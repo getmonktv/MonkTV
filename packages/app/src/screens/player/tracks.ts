@@ -23,7 +23,7 @@ export interface TrackWords {
 }
 
 /** Rows of one language past which it collapses to the first SHOWN (and the one playing). */
-export const SHOWN = 3;
+const SHOWN = 3;
 
 // ── Language names ──
 
@@ -172,7 +172,7 @@ export function codecName(codec: string | undefined, label = ''): string | undef
   return undefined;
 }
 
-export function channelsName(n: number | undefined, w: TrackWords): string | undefined {
+function channelsName(n: number | undefined, w: TrackWords): string | undefined {
   if (!n || n < 1) return undefined;
   if (n === 1) return w.mono;
   if (n === 2) return w.stereo;
@@ -200,7 +200,7 @@ export type Item =
 
 const dot = (parts: (string | undefined | false)[]): string => parts.filter(Boolean).join(' · ');
 
-export function audioItem(t: Track, i: number, selected: boolean, lang: Lang, w: TrackWords): Item {
+function audioItem(t: Track, i: number, selected: boolean, lang: Lang, w: TrackWords): Item {
   const k = kindOf(t);
   return {
     type: 'track',

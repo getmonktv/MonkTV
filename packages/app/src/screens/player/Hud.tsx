@@ -77,11 +77,9 @@ import {
   untilNextMinute,
   type Steps,
 } from './model';
+import { pe } from '../live/parts';
 import { strings } from './strings';
 import { trackItems, trackTitle, type Item } from './tracks';
-
-/** react-native-web applies pointerEvents only from created styles, not from inline ones. */
-export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 // ── Bars ──
 
