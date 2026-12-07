@@ -1,9 +1,9 @@
 // Scrolling on a slow TV, measured like a user with a remote. For each CPU throttle rate:
 // - key → second frame: from the keydown to the frame after the first frame that shows the focus ring on its new owner
 //   (the ring as drawn, never document.activeElement), p50/p90 over 60 presses on Home (Down, then Right), the Movies
-//   grid and the Live list;
-// - mounted cells after each run;
-// - a key held at 20 Hz: no image request may start until 120 ms after the last key;
+//   grid and the Live list, and the frames' lengths during those presses (p50, p90, longer than 50 ms);
+// - mounted cells and the JS heap (after a full GC) after each run;
+// - a key held at 20 Hz: no request for art the page never showed may start until 120 ms after the last key;
 // - warm start: navigation to the first focus ring and to the first card (no TMDB list request before it: hard), then
 //   Down to the first focused card.
 // - a mode switch by keys (Warm: Night → Day → Night): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
@@ -46,7 +46,8 @@ declare global {
       ringAt: number;
       presses: Press[];
       keys: number[];
-      images: [number, string][];
+      /** Image requests: when, the URL, and whether this page had asked for it before. */
+      images: [number, string, boolean][];
       /** When each TMDB list request started (Home, Movies, Series rows). */
       lists: number[];
       /** When the first Home card showed. */
@@ -55,6 +56,8 @@ declare global {
       animations: number;
       /** When a poster opened (Card's opened layer), and which. */
       opens: [number, string][];
+      /** Each frame's length (ms) since `frames` was reset. */
+      frames: number[];
     };
   }
 }
@@ -83,10 +86,14 @@ function probe(): void {
     cardAt: -1,
     animations: 0,
     opens: [],
+    frames: [],
   };
-  const watch = (): void => {
+  let last = 0;
+  const watch = (t: number): void => {
     const n = typeof document.getAnimations === 'function' ? document.getAnimations().length : 0;
     if (n > w.__perf.animations) w.__perf.animations = n;
+    if (last) w.__perf.frames.push(t - last);
+    last = t;
     requestAnimationFrame(watch);
   };
   requestAnimationFrame(watch);
@@ -163,11 +170,14 @@ function probe(): void {
     },
     true,
   );
+  const asked: Record<string, true> = {};
   try {
     new PerformanceObserver((l) => {
       for (const e of l.getEntries())
-        if (/^https:\/\/(image\.tmdb\.org|images\.metahub\.space)\/|\/logos\//.test(e.name))
-          P.images.push([e.startTime, e.name]);
+        if (/^https:\/\/(image\.tmdb\.org|images\.metahub\.space)\/|\/logos\//.test(e.name)) {
+          P.images.push([e.startTime, e.name, !!asked[e.name]]);
+          asked[e.name] = true;
+        }
     }).observe({ entryTypes: ['resource'] });
   } catch (_e) {
     /* no resource timing */
@@ -237,6 +247,8 @@ interface Run {
   max: number;
   slowest: string[];
   nextKey: string;
+  /** Frame lengths during the run (ms): p50, p90, and frames longer than 50 ms. */
+  frames: { p50: number; p90: number; long: number };
 }
 /** 60 presses, each waited for and followed by `gap` ms (a user stepping through). `next` picks the key and bounces
  *  at an edge (a press that did not move). */
@@ -248,6 +260,7 @@ async function keyRun(
 ): Promise<Run> {
   await page.evaluate(() => {
     window.__perf.presses = [];
+    window.__perf.frames = [];
   });
   let key: string | undefined,
     moved = true;
@@ -266,6 +279,7 @@ async function keyRun(
     await settle(page, gap);
   }
   const all = await page.evaluate(() => window.__perf.presses);
+  const frames = await page.evaluate(() => window.__perf.frames);
   const ms = all.filter((r) => r.moved && r.ms >= 0).map((r) => r.ms);
   const slowest = all
     .filter((r) => r.moved && r.ms >= 0)
@@ -280,6 +294,7 @@ async function keyRun(
     max: q(ms, 1),
     slowest,
     nextKey: next(n, key, moved),
+    frames: { p50: q(frames, 0.5), p90: q(frames, 0.9), long: frames.filter((f) => f > 50).length },
   };
 }
 const bounce =
@@ -291,6 +306,8 @@ interface Held {
   keys: number;
   maxGapMs: number;
   early: number;
+  /** Early requests for art this page had shown before: a cache hit on a device (see `held`). */
+  seen: number;
   after: number;
   earlyAt: string[];
   /** Posters that opened within 120 ms of a key. */
@@ -298,7 +315,10 @@ interface Held {
 }
 /** A key held at 20 Hz like a remote: repeats leave on a 20 Hz clock whatever the page is doing (a busy page finds them
  *  queued), then one keyup and 1.5 s of rest. `early`: image requests that started before 120 ms passed since the last
- *  key the page handled; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys (on a
+ *  key the page handled, for art this page had never asked for; `seen`: early ones for art it had shown before, which
+ *  the app shows at once on purpose (ui/Image.tsx: art that was seen passes by, as ARVIO's rows). On a device that is
+ *  the memory or HTTP cache (TMDB's art is cached for a year), but here Playwright's routes turn the HTTP cache off, so
+ *  the browser asks again; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys (on a
  *  busy host the driver's clock can stall: images after such a pause are the app resting, as it should, not early). */
 async function held(page: Page, key: string, n = 20): Promise<Held> {
   await settle(page, 1500);
@@ -323,7 +343,8 @@ async function held(page: Page, key: string, n = 20): Promise<Held> {
   }));
   /** How long after the last key the page handled before `t` (Infinity before the first key). */
   const since = (t: number): number => t - Math.max(...r.keys.filter((k) => k <= t));
-  const early = r.images.filter(([t]) => since(t) < 120);
+  const all = r.images.filter(([t]) => since(t) < 120);
+  const early = all.filter(([, , seen]) => !seen);
   // Each early request: how long after the key before it, and what.
   const earlyAt = early.map(([t, url]) => `${Math.round(since(t))} ms ${url.slice(-40)}`);
   const maxGapMs = Math.round(Math.max(0, ...r.keys.slice(1).map((k, i) => k - r.keys[i]!)));
@@ -333,13 +354,22 @@ async function held(page: Page, key: string, n = 20): Promise<Held> {
     keys: r.keys.length,
     maxGapMs,
     early: early.length,
-    after: r.images.length - early.length,
+    seen: all.length - early.length,
+    after: r.images.length - all.length,
     earlyAt,
     openedEarly,
   };
 }
 
-const counts = (page: Page) =>
+/** The page's DOM and, after a full garbage collection, its JS heap (MB). */
+const counts = async (page: Page) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.collectGarbage');
+  const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+  await cdp.detach();
+  return { ...(await dom(page)), heapMb: +(usedSize / 1048576).toFixed(1) };
+};
+const dom = (page: Page) =>
   page.evaluate(() => ({
     nodes: document.getElementsByTagName('*').length,
     cards: document.querySelectorAll('[data-testid^="card-"]').length,
@@ -419,6 +449,7 @@ interface RateResult {
   cells: Record<string, Awaited<ReturnType<typeof counts>>>;
   /** Dark → Light, Light → Dark. */
   theme: ThemeSwitch[];
+  themeError?: string;
   /** The most animations at once during a held key on Home. */
   animations: number;
 }
@@ -531,14 +562,20 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   r.cells.live = await counts(page);
   r.held.live = await held(page, r.runs.live.nextKey, 30);
   await page.screenshot({ path: join(OUT, `live-${rate}x.png`) });
-  r.theme = await themeSwitch(page);
+  // A switch that fails (a key the throttled page dropped) fails the test but keeps this rate's other results.
+  r.theme = await themeSwitch(page).catch((e: Error) => {
+    r.themeError = e.message.split('\n')[0];
+    return [];
+  });
   await openSection(page, 'home');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   return r;
 }
 
 function table(all: Record<number, RateResult>): string {
-  const lines = ['rate  run        p50     p90     max   moved | held: keys early after | cards grid live nodes imgs'];
+  const lines = [
+    'rate  run        p50     p90     max   moved | frames p50 p90 >50ms | held: keys early seen after | cards grid live nodes imgs heap MB',
+  ];
   for (const [rate, r] of Object.entries(all)) {
     for (const k of Object.keys(r.runs)) {
       const x = r.runs[k]!,
@@ -546,8 +583,9 @@ function table(all: Record<number, RateResult>): string {
         c = r.cells[k]!;
       lines.push(
         `${rate.padStart(3)}x  ${k.padEnd(9)} ${String(x.p50).padStart(6)} ${String(x.p90).padStart(7)} ${String(x.max).padStart(7)} ${String(x.moved).padStart(5)}  | ` +
-          `${h ? `${String(h.keys).padStart(4)} ${String(h.early).padStart(5)} ${String(h.after).padStart(5)}` : '                '} | ` +
-          `${String(c.cards).padStart(5)} ${String(c.gridCells).padStart(4)} ${String(c.liveCells).padStart(4)} ${String(c.nodes).padStart(5)} ${String(c.imgs).padStart(4)}`,
+          `${String(x.frames.p50).padStart(10)} ${String(x.frames.p90).padStart(4)} ${String(x.frames.long).padStart(5)} | ` +
+          `${h ? `${String(h.keys).padStart(4)} ${String(h.early).padStart(5)} ${String(h.seen).padStart(4)} ${String(h.after).padStart(5)}` : '                     '} | ` +
+          `${String(c.cards).padStart(5)} ${String(c.gridCells).padStart(4)} ${String(c.liveCells).padStart(4)} ${String(c.nodes).padStart(5)} ${String(c.imgs).padStart(4)} ${String(c.heapMb).padStart(7)}`,
       );
     }
     lines.push(
@@ -595,6 +633,7 @@ test('slow-TV scrolling', async ({ page }) => {
     // A slow TV animates nothing (lowEnd): the DOM is today's.
     if (!MODERN) expect(r.animations, `${rate}x: animations on a slow TV`).toBe(0);
     // The ring comes back on the line OK was pressed on (Settings saves it before the theme remounts the screen).
+    expect.soft(r.themeError, `${rate}x theme switch`).toBeUndefined();
     for (const t of r.theme) expect.soft(t.ring, `${rate}x theme switch: the ring`).toBe(t.line);
     const themeMs = THEME_SWITCH_MS[rate];
     if (themeMs) for (const t of r.theme) expect.soft(t.ms, `${rate}x theme switch`).toBeLessThanOrEqual(themeMs);
