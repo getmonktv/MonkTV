@@ -1,10 +1,7 @@
 // One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; Apple TV
 // with -p ios) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
-// Expo evaluates this file as CommonJS (its own TypeScript transform): no import.meta, paths come from projectRoot.
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import type { ConfigContext, ExpoConfig } from 'expo/config';
+// Expo evaluates this file as CommonJS (its own TypeScript transform): no import.meta; paths are relative to the app.
+import type { ExpoConfig } from 'expo/config';
 import {
   type ConfigPlugin,
   withAndroidManifest,
@@ -17,10 +14,9 @@ import { version } from './package.json';
 /** Expo's config, with plugins as Expo applies them (withPlugins): its ExpoConfig type leaves function plugins out. */
 type AppConfig = Omit<ExpoConfig, 'plugins'> & { plugins: Parameters<typeof withPlugins>[1] };
 const tv = process.env.EXPO_TV === '1';
-const INK = '#0A1020';
-// The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
-// launch screen's, into which the splash art's feathered edges melt.
-const NAVY = '#182E5A';
+// Night: the root view's and the launch screen's colour (docs/design.md › App icon and assets). Every image is written
+// by scripts/icons.ts from the mark's masters.
+const NIGHT = '#0F0D0B';
 
 // expo-video plays trailers on iPhone, iPad and Apple TV (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
@@ -66,33 +62,14 @@ const withAppleTVExcludes: ConfigPlugin = (config) => {
   });
 };
 
-// The Apple TV icon and Top Shelf: the splash's logo on the navy it melts into, sized by macOS's sips at prebuild into
-// .expo/tvos (not committed; remade when the splash changes). Flat: every layer of the icon is the same image.
-function appleTVImages(root: string) {
-  const src = join(root, 'assets/splash.png');
-  const dir = join(root, '.expo/tvos');
-  const sizes = {
-    icon: [1280, 768, 540],
-    iconSmall: [400, 240, 170],
-    iconSmall2x: [800, 480, 340],
-    topShelf: [1920, 720, 440],
-    topShelf2x: [3840, 1440, 880],
-    topShelfWide: [2320, 720, 440],
-    topShelfWide2x: [4640, 1440, 880],
-  } satisfies Record<string, [number, number, number]>;
-  const run = (...a: string[]) => execFileSync('sips', a, { stdio: 'ignore' });
-  return Object.fromEntries(
-    Object.entries(sizes).map(([name, [w, h, logo]]) => {
-      const to = join(dir, `${name}.png`);
-      if (!existsSync(to) || statSync(to).mtimeMs <= statSync(src).mtimeMs) {
-        mkdirSync(dir, { recursive: true });
-        run('-Z', String(logo), src, '--out', to);
-        run('-p', String(h), String(w), '--padColor', NAVY.slice(1), to, '--out', to);
-      }
-      return [name, to];
-    }),
-  );
-}
+// The Apple TV icon (its three layers drawn as one) and Top Shelf (the lockup on the TV tile), written by
+// scripts/icons.ts from docs/design/mark.
+const APPLE_TV_IMAGES = Object.fromEntries(
+  ['icon', 'iconSmall', 'iconSmall2x', 'topShelf', 'topShelf2x', 'topShelfWide', 'topShelfWide2x'].map((n) => [
+    n,
+    `./assets/tvos/${n}.png`,
+  ]),
+);
 
 // react-native-svg's podspec finds React Native by the folder above `require.resolve('react-native/package.json')`:
 // under pnpm that is the store's react-native-tvos, whose node_modules has no `react-native`, and `pod install` stops
@@ -117,7 +94,7 @@ const withOptionalMicrophone: ConfigPlugin = (config) =>
     return c;
   });
 
-export default ({ projectRoot }: ConfigContext): AppConfig => ({
+export default (): AppConfig => ({
   name: 'MonkTV',
   slug: 'monktv',
   version,
@@ -126,9 +103,14 @@ export default ({ projectRoot }: ConfigContext): AppConfig => ({
   // Phones and tablets report the device's appearance (Settings › Appearance › Auto; the app forces Dark or Light
   // otherwise); TVs are dark.
   userInterfaceStyle: tv ? 'dark' : 'automatic',
-  backgroundColor: INK,
+  backgroundColor: NIGHT,
   android: {
-    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: NAVY },
+    // The small master in its safe circle on the Night tile; the one-colour mark for themed icons (Android 13+).
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      backgroundImage: './assets/adaptive-background.png',
+      monochromeImage: './assets/adaptive-monochrome.png',
+    },
     // Placeholder id, to be confirmed by the owner before the first store release.
     package: 'tv.monk.app',
     // Phones take the system Back gesture's OnBackInvoked path (Android 16 enforces it); TVs keep their remote's Back.
@@ -143,6 +125,8 @@ export default ({ projectRoot }: ConfigContext): AppConfig => ({
     ].map((p) => `android.permission.${p}`),
   },
   ios: {
+    // iOS 18+: the board's dark icon, the light one and the tinted one (docs/design.md › App icon and assets).
+    icon: { dark: './assets/icon.png', light: './assets/icon-light.png', tinted: './assets/icon-tinted.png' },
     bundleIdentifier: 'tv.monk.app',
     supportsTablet: true,
     infoPlist: {
@@ -154,7 +138,7 @@ export default ({ projectRoot }: ConfigContext): AppConfig => ({
   },
   plugins: [
     // The Android TV launcher banner (320×180; Fire TV ignores it: its store listing sets one), the Apple TV icon and
-    // Top Shelf (only on a Mac, where tvOS builds are made), tvOS at least as the iOS build (16.4).
+    // Top Shelf, tvOS at least as the iOS build (16.4).
     ...(tv
       ? ([
           [
@@ -163,24 +147,23 @@ export default ({ projectRoot }: ConfigContext): AppConfig => ({
               isTV: true,
               androidTVBanner: './assets/tv_banner.png',
               tvosDeploymentTarget: '16.4',
-              ...(process.platform === 'darwin' ? { appleTVImages: appleTVImages(projectRoot) } : {}),
+              appleTVImages: APPLE_TV_IMAGES,
             },
           ],
         ] satisfies AppConfig['plugins'])
       : []),
-    // The big logo, until the first screen is ready (platform.ready()). iOS: 260 pt wide, the logo about 213 pt.
-    // Android 12+ shows only the 192 dp circle of a 288 dp icon area: the logo, centred on its smallest enclosing
-    // circle, is about 159 dp there, the most it allows.
+    // The Still lockup on Night until the first screen is ready (platform.ready()): iOS the Paper lockup, 260 pt wide;
+    // Android 12+ shows only the 192 dp circle of a 288 dp icon area: the mark alone inside it.
     [
       'expo-splash-screen',
       {
-        backgroundColor: NAVY,
+        backgroundColor: NIGHT,
         image: './assets/splash.png',
         imageWidth: 260,
         android: { image: './assets/splash-android.png', imageWidth: 196 },
       },
     ],
-    // The root view is ink: no white flash between the splash and the first screen (then the theme's own colour).
+    // The root view is Night: no white flash between the splash and the first screen (then the theme's own colour).
     'expo-system-ui',
     // Allo, embedded at build (no wait at start), its licence beside it (docs/design.md › Type).
     [

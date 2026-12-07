@@ -18,10 +18,11 @@ import { systemTabs } from './tabs';
 import { glass, imageCached, prefetchImages } from './picture';
 import { isPhone, nativeRoot, onKey, setBackLeaves, watchKeys } from './ui';
 
-// The launch screen stays until the first screen is ready (platform.ready()), then fades out (iOS: 250 ms). At module
-// load, as Expo advises: before anything renders.
+// The launch screen stays until the first screen is ready (platform.ready()), then goes at once: the app's copy of it
+// is already drawn over the first screen, and that copy wakes and fades (`splashCopy`). At module load, as Expo
+// advises: before anything renders.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
-SplashScreen.setOptions({ duration: 250, fade: true });
+SplashScreen.setOptions({ duration: 0, fade: false });
 
 const noop = (): void => undefined;
 
@@ -197,6 +198,7 @@ export const platform = {
   },
   ...(systemScheme ? { systemScheme } : {}),
   ...(speech ? { speech } : {}),
+  splashCopy: true,
   ready() {
     if (launched) return;
     launched = true;

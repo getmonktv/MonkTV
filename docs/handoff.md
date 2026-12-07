@@ -35,8 +35,20 @@ in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a brows
 in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel holding a paused stream, mpv, Media3 or
 Vega, which pause but report nothing held, so they show no ±10 s and Back to live opens the channel again).
 
-**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: specified, not yet built; nothing of it has run on a
-device. To check once built: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small
+**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: phase 1 built (Dec 2026, branch `design/ink`): the
+tokens (grounds, pigments, roles, one shape), Allo in every build, the Mark and the lockup, the motion kit, the kit's
+components restyled, the icons, banners and splash images of every build (`scripts/icons.ts`), the web and TV launch
+splash (wipe, lids, stamp, wake) and the native splash's in-app copy. Seen only in the web build (Chromium, phone and
+1080p e2e screenshots in Day and Night); nothing of it has run on a device, a simulator or an emulator. Phase 2 (the
+screens) is not built: page titles' brush rule, grain and the poster mount, Home's and the title page's Ink states,
+the HUD's accent bar and the guide's on-air progress in the text colour, the mark in the player's opening, trying-next,
+buffering, failure and Up Next, `InUseDialog`, `Crash`, the exit dialog, the profile picker's lockup, the reorder
+number's Seal box, tvOS's 23 pt text floor. Built but unchecked: the Tizen `config.xml` declares no CSP, so the
+splash's inline script should run (check on a set); Apple TV's icon is its three layers drawn as one image
+(`@react-native-tvos/config-tv` takes one image per size; a layered image stack is still to do); iOS's icon variants
+are `light` = `icon-light`, `dark` = `icon` and `tinted` = `mono-white` at .82 (confirm the default appearance shows
+the Paper tile, as the doc lists it); the web has no PWA manifest yet for `icon.svg` and the maskable icon. To check
+on devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small
 trying-next pose; the wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 %
 decides `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load
 inside `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3
@@ -85,8 +97,9 @@ after it was deleted and this one installed (no record names them, so the start-
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
   needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing (the avatars' MIT licence sits beside
-  them in `packages/app/src/ui/avatars/LICENSE`). Allo is OFL-1.1: its `OFL.txt` must ship beside the font files and
-  appear in Settings › About › Licences (`docs/design.md` › Type). TMDB's free API is non-commercial
+  them in `packages/app/src/ui/avatars/LICENSE`). Allo is OFL-1.1: its `OFL.txt` ships beside the font files
+  (`licenses/` in the web builds, `packages/app/fonts/` for native, `assets/fonts` for Vega) and Settings › About ›
+  Licences lists it and the avatars. TMDB's free API is non-commercial
   and needs attribution.
 - **Signing**: Android uses the debug key (a release key is needed); desktop needs Developer ID + notarization (Mac)
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.

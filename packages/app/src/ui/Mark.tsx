@@ -4,11 +4,13 @@
 // static Svg in its own View (no SVG attribute ever moves), stacked in the 200-unit box.
 import { memo, useRef, type ReactElement, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
 import { animation } from '../platform';
-import { MARK_PATHS } from './markPaths';
+import { MARK_PATHS, WORDMARK } from './markPaths';
 import { MotionView, useFrom, useSpin, useTo, useWipe } from './motion';
 import { BRAND, motion, usePalette } from './theme';
+
+const WORD_BOX = WORDMARK.box.split(' ').map(Number) as [number, number, number, number];
 
 /** Still: calm or working and asking nothing. Drawing: working (the ring turns). One eye open: something did not go
  *  right. Trying next: one eye open while the ring turns (the next source). Awake: ready, starting, done. */
@@ -247,3 +249,46 @@ function Wiped({ play, size, children }: { play: boolean; size: number; children
     </View>
   );
 }
+
+/** The lockup (docs/design.md › Wordmark): the mark, 1.83 em tall, 0.3 em before the wordmark ("Monk" in the ink, TV
+ *  Paper on its Seal box on both grounds); its height is the mark's. Below a 20 px font size, the mark alone. */
+export const Lockup = memo(function Lockup({
+  height,
+  mood = 'still',
+  ink,
+  testID,
+}: {
+  height: number;
+  mood?: Mood;
+  ink?: string;
+  testID?: string;
+}): ReactElement {
+  const p = usePalette();
+  const fill = ink ?? p.bone;
+  const em = height / 1.83;
+  const [x, y, w, h] = WORD_BOX;
+  const [deg, cx, cy] = WORDMARK.turn;
+  return (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center' }}
+      testID={testID ?? 'lockup'}
+      accessibilityLabel="MonkTV"
+    >
+      <Mark mood={mood} size={height} ink={fill} />
+      {em < 20 ? null : (
+        <Svg
+          width={(w * em) / 100}
+          height={(h * em) / 100}
+          viewBox={`${x} ${y} ${w} ${h}`}
+          style={{ marginLeft: 0.3 * em }}
+        >
+          <Path d={WORDMARK.monk} fill={fill} />
+          <G transform={`rotate(${deg} ${cx} ${cy})`}>
+            <Path d={WORDMARK.tvBox} fill={BRAND.seal} />
+            <Path d={WORDMARK.tvLetters} fill={BRAND.paper} />
+          </G>
+        </Svg>
+      )}
+    </View>
+  );
+});

@@ -276,8 +276,8 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
     one colour with its Play solid in that colour
   - **Splash**: iOS and the HTML `#splash`: the Paper lockup on Night, today's sizes. Android 12+: the mark alone
     inside the 192 dp circle (no wordmark)
-  - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play); Top Shelf: the lockup
-    centred on the TV tile's ground
+  - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play) (drawn as one image
+    for now: `docs/handoff.md`); Top Shelf: the lockup centred on the TV tile's ground
   - **Android TV**: banner 320 × 180: the board's 16:9 TV tile, the lockup (brush mark) centred on Night with its soft
     light (radial `#221D18` → `#0F0D0B`, 120 % × 90 % at 30 % / 20 %), the same light as the board's Night lockup card
     in store art
@@ -286,7 +286,8 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
   - **Web**: favicon `carved.svg`, PWA icons `icon.svg`, maskable `adaptive.svg` on `icon.svg`'s tile
 
   These three are the identity's only gradients (Principles); screens and splashes stay flat. The vermilion carved
-  tile is a candidate alternate icon.
+  tile is a candidate alternate icon. `scripts/icons.ts` writes every build's images from the masters; the web and TV
+  `#splash` is drawn from them by `apps/web/vite.config.ts`.
 
 - **Never**: recolour, glow, shadow or outline the mark; rotate it; put the Play in a square, circle or border; draw
   its texture with a live filter; show eyes at 28 or less; put a Play on the Drawing mood, a red Play on One eye open

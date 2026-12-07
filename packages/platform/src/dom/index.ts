@@ -126,8 +126,8 @@ const SPLASH_FADE_MS = 200;
 export function domPlatform(t: DomTarget) {
   let backLeaves = false;
   const animation = createAnimation(t.lowEnd);
-  /** The launch screen (#splash in index.html) goes: a fade when animations are on, else at once. It keeps its id (its
-   *  styles) while it fades. */
+  /** The launch screen (#splash in index.html) goes: the mark wakes (its `awake` class) while the screen fades over the
+   *  first one, at the same time, when animations are on; else at once. It keeps its id (its styles) while it fades. */
   let splashGone = false;
   const ready = (): void => {
     const s = hasDom && !splashGone ? document.getElementById('splash') : null;
@@ -138,6 +138,7 @@ export function domPlatform(t: DomTarget) {
       return;
     }
     const done = (): void => s.remove();
+    s.className = 'awake';
     s.style.pointerEvents = 'none'; // the first screen takes touches and clicks while it fades
     s.style.transition = `opacity ${SPLASH_FADE_MS}ms ease-out`;
     s.style.opacity = '0';

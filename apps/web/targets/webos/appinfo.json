@@ -9,6 +9,6 @@
   "largeIcon": "largeIcon.png",
   "splashBackground": "splash.png",
   "resolution": "1920x1080",
-  "bgColor": "#182E5A",
+  "bgColor": "#0F0D0B",
   "disableBackHistoryAPI": true
 }

@@ -83,6 +83,51 @@ const fontLicence = (): Plugin => ({
   },
 });
 
+/** The launch screen (docs/motion.md › Launch): the Still lockup drawn from the mark's masters into `#splash`, and an
+ *  inline script that adds `go` to <html> above this build's lowEnd cut (the cuts of platform/src/{webos,tizen,vidaa}.ts),
+ *  under which index.html's CSS wipes the ensō, fades the lids in and stamps the Play. */
+const splash = (target: string): Plugin => {
+  const read = (f: string): string =>
+    readFileSync(new URL(`../../docs/design/mark/${f}.svg`, import.meta.url), 'utf8')
+      .split('#1B1713')
+      .join('#F2EBDD');
+  const layer = (f: string, id: string): string => {
+    const g = new RegExp(`<g id="${id}"[^>]*>[\\s\\S]*?</g>`).exec(read(f));
+    if (!g) throw new Error(`${f}.svg has no #${id}`);
+    return `<svg viewBox="0 0 200 200">${g[0]}</svg>`;
+  };
+  const word = read('wordmark-night')
+    .replace(/<title>[\s\S]*?<\/title>/, '')
+    .replace(/ width="\d+" height="\d+"/, '');
+  const enso = layer('brush-still', 'enso');
+  // Each half: a clip holding a rotor that turns 180°, holding the ensō turned back (docs/motion.md › Wipe).
+  const half = (n: number): string =>
+    `<div class="h h${n}"><div class="r"><div class="c"><div class="i"><div class="b">${enso}</div></div></div></div></div>`;
+  const mark =
+    `<div class="mark"><div class="enso">${half(1)}${half(2)}</div>` +
+    `<div class="lids">${layer('brush-still', 'lids')}</div><div class="eyes">${layer('brush-awake', 'eyes')}</div>` +
+    `<div class="seal">${layer('brush-still', 'seal')}</div></div>`;
+  const chrome = (n: number): string => `var m=/Chrome\\/(\\d+)/.exec(navigator.userAgent);go=!!m&&+m[1]>${n};`;
+  const cut =
+    target === 'webos'
+      ? chrome(79)
+      : target === 'vidaa'
+        ? chrome(88)
+        : target === 'tizen'
+          ? "try{go=parseFloat(tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version'))>=6.5}catch(e){}"
+          : 'go=true;';
+  return {
+    name: 'monktv-splash',
+    transformIndexHtml: (html) =>
+      html
+        .replace('<div id="splash"></div>', `<div id="splash"><div class="lock">${mark}${word}</div></div>`)
+        .replace(
+          '<!-- splash: go -->',
+          `<script>(function(){var go=false;${cut}if(go)document.documentElement.className+=' go'})()</script>`,
+        ),
+  };
+};
+
 /** Tizen's TV APIs (screensaver control) come from the device. */
 const tizenWebapis = (): Plugin => ({
   name: 'monktv-tizen-webapis',
@@ -150,6 +195,7 @@ export default defineConfig(({ mode, command }) => {
     plugins: [
       react(),
       fontLicence(),
+      splash(target),
       // webOS 3.x (2016-2017) runs Chromium 38: its build is ES5 from Babel, nothing left to lower.
       ...(target === 'webos'
         ? [

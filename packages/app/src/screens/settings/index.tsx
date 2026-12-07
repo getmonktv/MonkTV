@@ -27,6 +27,7 @@ import {
 import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
+  Lockup,
   font,
   color,
   Button,
@@ -663,6 +664,9 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
   return (
     <View testID="settings-about">
+      <View style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
+        <Lockup height={u.stacked ? 30 : u.px(44)} />
+      </View>
       <Text variant="heading" style={{ marginBottom: u.stacked ? 4 : u.px(8) }}>
         {`MonkTV · ${t.version.replace('{v}', VERSION)}`}
       </Text>

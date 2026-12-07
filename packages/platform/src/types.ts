@@ -544,9 +544,12 @@ export interface Platform {
   readonly pickPhoto?: (side: number) => Promise<string | undefined>;
   /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
   readonly brightness?: Brightness;
-  /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when
-   *  animations are on, else is removed). Idempotent. */
+  /** The first screen is ready: the launch screen goes (native: at once, under the app's copy of it, `splashCopy`; DOM:
+   *  #splash's mark wakes while it fades 200 ms when animations are on, else it is removed). Idempotent. */
   ready(): void;
+  /** The system's launch screen cannot animate (native): the app draws a copy of it (the Still lockup on Night) over
+   *  the first screen, calls `ready()` under it, then the copy wakes and fades. */
+  readonly splashCopy?: boolean;
 }
 
 /** `lru(max, options)`: a map bounded by count or weight, least recently used out first. */

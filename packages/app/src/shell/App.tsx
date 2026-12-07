@@ -29,8 +29,10 @@ import { openFromLauncher } from '../state/launcher';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
+import { Lockup, Mark } from '../ui/Mark';
+import { MotionView, useTo } from '../ui/motion';
 import { Dialog } from '../ui/Sheet';
-import { color, media, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
+import { BRAND, color, media, motion, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
@@ -260,7 +262,8 @@ function Shell(): ReactElement {
   };
   // After Home's first paint: the other screens load one per idle moment.
   useEffect(() => preloadRoutes(), []);
-  // The first screen is drawn: the launch screen goes.
+  // The first screen is drawn: the launch screen goes (native: under the app's copy of it, which then wakes and fades).
+  const [launch, setLaunch] = useState(!!platform.splashCopy);
   useEffect(() => {
     const r = requestAnimationFrame(() => platform.ready());
     return () => cancelAnimationFrame(r);
@@ -331,7 +334,46 @@ function Shell(): ReactElement {
         <Toasts bottom={bottom} />
         {exitPrompt && platform.rootBack === 'ask' ? <ExitDialog /> : null}
       </Fragment>
+      {launch ? <LaunchCopy done={() => setLaunch(false)} /> : null}
     </>
+  );
+}
+
+/** The native launch screen's copy (docs/motion.md › Launch, native): the Still lockup on Night where the system drew
+ *  it (iOS: 260 pt wide; Android 12+: the mark alone in its circle), over the first screen. On its first frame (the
+ *  system's screen hidden under it) he wakes and the copy fades; motion off, a cut. It never takes a touch. */
+function LaunchCopy({ done }: { done(): void }): ReactElement {
+  const [awake, setAwake] = useState(false);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setAwake(true));
+    return () => cancelAnimationFrame(r);
+  }, []);
+  useEffect(() => {
+    if (!awake) return undefined;
+    if (!animation.on) {
+      done();
+      return undefined;
+    }
+    const t = setTimeout(done, motion.fadeMs + 20);
+    return () => clearTimeout(t);
+  }, [awake]);
+  const fade = useTo({ opacity: awake ? 0 : 1 }, 200);
+  const mood = awake ? 'awake' : 'still';
+  return (
+    <MotionView
+      style={[
+        FILL,
+        { backgroundColor: BRAND.night, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+        fade as object,
+      ]}
+      testID="launch"
+    >
+      {platform.look.idiom === 'material' ? (
+        <Mark mood={mood} size={118} ink={BRAND.paper} />
+      ) : (
+        <Lockup mood={mood} height={81} ink={BRAND.paper} />
+      )}
+    </MotionView>
   );
 }
 

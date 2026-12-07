@@ -241,7 +241,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         }
         // Where it went (Play order or Extras), and the focus on its row.
         const went = addedPlace(r.entry.id, t, lang);
-        toast(went.text);
+        toast(went.text, 'success');
         done();
         after(() => {
           if (doesFocusableExist(went.row)) void setFocus(went.row);
