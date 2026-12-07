@@ -10,6 +10,7 @@ import { goBack } from '../shell/Stack';
 import { shellStrings } from '../shell/strings';
 import { Surface } from '../platform';
 import { Brush } from './Brush';
+import { ScrollPage, ringRoom } from './ScrollPage';
 import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
 import { useLift } from './motion';
@@ -218,6 +219,46 @@ export function PageTitle({
       ) : (
         <View style={{ marginTop: u.stacked ? 2 : u.px(6) }} testID="page-rule">
           <Brush kind="rule" width="100%" height={u.stacked ? 12 : u.px(10)} color={color.bone} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** A pushed page with no header (a person, a service). Touch screens have no Back key on iOS: a bar above the page on a
+ *  phone, the button at the top left on wide screens (as the title page); a TV has the remote's Back. The page stays at
+ *  its top while the focused row fits there. `top`, `bottom`: the frame's. */
+export function BackPage({
+  top,
+  bottom,
+  testID,
+  children,
+}: {
+  top: number;
+  bottom: number;
+  testID: string;
+  children: ReactNode;
+}): ReactElement {
+  const u = useUi();
+  return (
+    <View style={{ flex: 1 }} testID={testID}>
+      {u.stacked ? (
+        <View style={{ height: top + 56, paddingTop: top, paddingLeft: 12, justifyContent: 'center' }}>
+          <BackButton />
+        </View>
+      ) : null}
+      <ScrollPage
+        keepTop
+        contentStyle={{
+          paddingTop: u.stacked ? 0 : top + u.px(64),
+          paddingBottom: bottom + (u.stacked ? 24 : u.px(64)),
+        }}
+      >
+        {children}
+      </ScrollPage>
+      {u.tv || u.stacked ? null : (
+        <View style={{ position: 'absolute', top: top + ringRoom(u), left: 12 }}>
+          <BackButton />
         </View>
       )}
     </View>

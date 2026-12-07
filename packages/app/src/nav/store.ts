@@ -38,9 +38,9 @@ export interface NavState {
 }
 
 /** 'stay': at the root of a page or window that never leaves (Back does nothing more). */
-export type BackResult = 'popped' | 'menu' | 'prompt' | 'leave' | 'stay';
+type BackResult = 'popped' | 'menu' | 'prompt' | 'leave' | 'stay';
 /** What Back at the root does on this device (platform.rootBack): ask first, leave at once, or nothing. */
-export type ExitMode = 'ask' | 'leave' | 'stay';
+type ExitMode = 'ask' | 'leave' | 'stay';
 
 export interface Nav extends StoreApi<NavState> {
   push(screen: ScreenId, params?: Params): void;

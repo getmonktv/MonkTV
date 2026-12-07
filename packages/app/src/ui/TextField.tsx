@@ -30,8 +30,7 @@ const BREAK_ANYWHERE = { wordBreak: 'break-all' } as unknown as TextStyle;
 const LINK_LINES = 4;
 
 /** What a field keeps of what was typed or pasted: no line break ever, and in a link no space at all. */
-export const cleanField = (v: string, link: boolean): string =>
-  link ? v.replace(/\s+/g, '') : v.replace(/[\r\n]+/g, '');
+const cleanField = (v: string, link: boolean): string => (link ? v.replace(/\s+/g, '') : v.replace(/[\r\n]+/g, ''));
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 

@@ -8,12 +8,11 @@ import { useStrings } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { openTitle, useCatalog } from '../../state';
 import {
-  BackButton,
+  BackPage,
   Button,
   FocusGroup,
   Img,
   Row,
-  ScrollPage,
   Text,
   color,
   getCurrentFocusKey,
@@ -159,93 +158,72 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
   const stacked = u.stacked;
   const tile = stacked ? 56 : u.px(96);
   return (
-    <View style={{ flex: 1 }} testID="screen-service">
-      {/* Touch screens have no Back key on iOS: a bar above the page on a phone, the button at the top left on wide
-          screens (as the title page). A TV has the remote's Back. */}
-      {stacked ? (
-        <View style={{ height: frame.top + 56, paddingTop: frame.top, paddingLeft: 12, justifyContent: 'center' }}>
-          <BackButton />
-        </View>
-      ) : null}
-      {/* The page stays at its top while the focused row fits there: the service's name stays in view. */}
-      <ScrollPage
-        keepTop
-        contentStyle={{
-          paddingTop: stacked ? 0 : frame.top + u.px(64),
-          paddingBottom: frame.bottom + (stacked ? 24 : u.px(64)),
-        }}
+    <BackPage top={frame.top} bottom={frame.bottom} testID="screen-service">
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter - ringRoom(u) }}
+        testID="service-header"
       >
         <View
-          style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter - ringRoom(u) }}
-          testID="service-header"
+          style={{
+            width: tile,
+            height: tile,
+            borderRadius: u.radius.poster,
+            overflow: 'hidden',
+            backgroundColor: color.stone,
+            marginRight: stacked ? 14 : u.px(28),
+          }}
         >
-          <View
-            style={{
-              width: tile,
-              height: tile,
-              borderRadius: u.radius.poster,
-              overflow: 'hidden',
-              backgroundColor: color.stone,
-              marginRight: stacked ? 14 : u.px(28),
-            }}
-          >
-            <Img uri={logo} width={tile} height={tile} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text variant="title" numberOfLines={1} testID="service-name">
-              {name}
-            </Text>
-            <Text variant="caption" tone="ash" style={{ marginTop: stacked ? 4 : u.px(8) }} testID="service-source">
-              {t.source}
-            </Text>
-          </View>
+          <Img uri={logo} width={tile} height={tile} />
         </View>
-        {failed ? (
-          <View style={{ paddingHorizontal: u.gutter - ringRoom(u), marginTop: stacked ? 20 : u.px(40) }}>
-            <Text variant="body" style={{ marginBottom: stacked ? 12 : u.px(24) }} testID="service-failed">
-              {t.failed}
-            </Text>
-            <FocusGroup style={{ flexDirection: 'row' }}>
-              <Button
-                label={t.retry}
-                focusKey="service-retry"
-                testID="service-retry"
-                onPress={() => {
-                  dataNow.current = {};
-                  setData({});
-                  setTries((n) => n + 1);
-                }}
+        <View style={{ flex: 1 }}>
+          <Text variant="title" numberOfLines={1} testID="service-name">
+            {name}
+          </Text>
+          <Text variant="caption" tone="ash" style={{ marginTop: stacked ? 4 : u.px(8) }} testID="service-source">
+            {t.source}
+          </Text>
+        </View>
+      </View>
+      {failed ? (
+        <View style={{ paddingHorizontal: u.gutter - ringRoom(u), marginTop: stacked ? 20 : u.px(40) }}>
+          <Text variant="body" style={{ marginBottom: stacked ? 12 : u.px(24) }} testID="service-failed">
+            {t.failed}
+          </Text>
+          <FocusGroup style={{ flexDirection: 'row' }}>
+            <Button
+              label={t.retry}
+              focusKey="service-retry"
+              testID="service-retry"
+              onPress={() => {
+                dataNow.current = {};
+                setData({});
+                setTries((n) => n + 1);
+              }}
+            />
+          </FocusGroup>
+        </View>
+      ) : (
+        ROWS.map((r) =>
+          data[r.key] === null || (data[r.key] && !items[r.key]?.length) ? null : (
+            // Across the whole width: the page's ring room is the row's own.
+            <View key={r.key} style={{ marginTop: stacked ? 12 : u.px(24), marginHorizontal: -ringRoom(u) }}>
+              <Row
+                id={`service-${r.key}`}
+                focusPrefix={`service-${r.key}`}
+                title={titles[r.key]!}
+                shape="poster"
+                items={items[r.key]}
+                inset={u.gutter}
+                mounted
+                images
+                onFocusItem={noop}
+                onPressItem={onPress}
+                onEndReached={onEnd}
               />
-            </FocusGroup>
-          </View>
-        ) : (
-          ROWS.map((r) =>
-            data[r.key] === null || (data[r.key] && !items[r.key]?.length) ? null : (
-              // Across the whole width: the page's ring room is the row's own.
-              <View key={r.key} style={{ marginTop: stacked ? 12 : u.px(24), marginHorizontal: -ringRoom(u) }}>
-                <Row
-                  id={`service-${r.key}`}
-                  focusPrefix={`service-${r.key}`}
-                  title={titles[r.key]!}
-                  shape="poster"
-                  items={items[r.key]}
-                  inset={u.gutter}
-                  mounted
-                  images
-                  onFocusItem={noop}
-                  onPressItem={onPress}
-                  onEndReached={onEnd}
-                />
-              </View>
-            ),
-          )
-        )}
-      </ScrollPage>
-      {u.tv || stacked ? null : (
-        <View style={{ position: 'absolute', top: frame.top + ringRoom(u), left: 12 }}>
-          <BackButton />
-        </View>
+            </View>
+          ),
+        )
       )}
-    </View>
+    </BackPage>
   );
 }

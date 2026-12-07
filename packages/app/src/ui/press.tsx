@@ -346,7 +346,7 @@ export function usePress(o: PressOptions) {
 /** A touch held 80 ms shows "pressed" until it lifts; a fling or a quick tap never flashes it. Spread `onPressIn` and
  *  `onPressOut` on the Pressable. The key path: OK down (`onKeyDown`) shows it at once, its release (`onKeyUp`) clears
  *  it, with no minimum duration. */
-export function usePressed(): {
+function usePressed(): {
   pressed: boolean;
   onPressIn(): void;
   onPressOut(): void;

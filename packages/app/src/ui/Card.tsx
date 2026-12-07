@@ -26,7 +26,7 @@ import { Text } from './Text';
 export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
 
 /** A large card opens after the focus rested on it this long (the keys rest at 120 ms: a held key opens nothing). */
-export const CARD_OPEN_MS = 500;
+const CARD_OPEN_MS = 500;
 /** Its trailer starts this long after the focus came (ARVIO: one second). */
 const CARD_TRAILER_MS = 1000;
 

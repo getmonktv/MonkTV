@@ -10,13 +10,12 @@ import { nav, type Params } from '../../nav';
 import { lru } from '../../platform';
 import { openTitle, perCatalog, useCatalog } from '../../state';
 import {
-  BackButton,
+  BackPage,
   Button,
   FocusGroup,
   Img,
   Pulse,
   Row,
-  ScrollPage,
   Skel,
   Text,
   color,
@@ -208,40 +207,19 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     ) : null;
 
   return (
-    <View style={{ flex: 1 }} testID="screen-person">
-      {/* Touch screens have no Back key on iOS: a bar above the page on a phone, the button at the top left on wide
-          screens (as the title page). A TV has the remote's Back. */}
-      {stacked ? (
-        <View style={{ height: frame.top + 56, paddingTop: frame.top, paddingLeft: 12, justifyContent: 'center' }}>
-          <BackButton />
-        </View>
-      ) : null}
-      {/* The page stays at its top while the focused row fits there: the photo and the biography stay in view. */}
-      <ScrollPage
-        keepTop
-        contentStyle={{
-          paddingTop: stacked ? 0 : frame.top + u.px(64),
-          paddingBottom: frame.bottom + (stacked ? 24 : u.px(64)),
+    <BackPage top={frame.top} bottom={frame.bottom} testID="screen-person">
+      <View
+        style={{
+          flexDirection: stacked ? 'column' : 'row',
+          alignItems: stacked ? 'stretch' : 'flex-start',
+          paddingHorizontal: u.gutter - ringRoom(u),
         }}
       >
-        <View
-          style={{
-            flexDirection: stacked ? 'column' : 'row',
-            alignItems: stacked ? 'stretch' : 'flex-start',
-            paddingHorizontal: u.gutter - ringRoom(u),
-          }}
-        >
-          {facts}
-          {about}
-        </View>
-        {row('known', t.knownFor, knownFor)}
-        {row('all', t.filmography, credits)}
-      </ScrollPage>
-      {u.tv || stacked ? null : (
-        <View style={{ position: 'absolute', top: frame.top + ringRoom(u), left: 12 }}>
-          <BackButton />
-        </View>
-      )}
-    </View>
+        {facts}
+        {about}
+      </View>
+      {row('known', t.knownFor, knownFor)}
+      {row('all', t.filmography, credits)}
+    </BackPage>
   );
 }

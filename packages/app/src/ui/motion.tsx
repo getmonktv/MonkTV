@@ -49,7 +49,7 @@ export function Appear({ after, children }: { after: boolean; children: ReactNod
 }
 
 /** How long a slot waits for what decides it (the detail, a logo) before it settles on what it has. */
-export const SETTLE_MS = 1500;
+const SETTLE_MS = 1500;
 /** True once `ready` was, or SETTLE_MS after mount: a slot decides once what it shows, so nothing in it is replaced
  *  later (a name by a logo, a star by the IMDb badge). Key the owner by the title for a new wait. */
 export function useSettled(ready: boolean): boolean {

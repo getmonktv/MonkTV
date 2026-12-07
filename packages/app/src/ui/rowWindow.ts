@@ -10,17 +10,17 @@ export interface Span {
 }
 
 /** Rows drawn beyond the view on each side. */
-export const MARGIN = 2;
+const MARGIN = 2;
 /** The drawn span moves by blocks of rows, so a scroll re-renders the list once per block, not per frame. */
-export const BLOCK = 8;
+const BLOCK = 8;
 /** A reveal glides at most this many rows (reveal.ts); farther, it jumps. */
 export const GLIDE_ROWS = 3;
 /** How far ahead of a fling rows are drawn: what it covers in this time at its speed, at most a viewport. */
-export const AHEAD_MS = 150;
+const AHEAD_MS = 150;
 /** How far ahead of a scroll a list read by pages reads the next one (RowList's `onAhead`): what it covers in this
  *  time, at most READ_AHEAD_ROWS (far less than a page of 1000, so it never pushes out the page in view). */
-export const READ_AHEAD_MS = 1000;
-export const READ_AHEAD_ROWS = 200;
+const READ_AHEAD_MS = 1000;
+const READ_AHEAD_ROWS = 200;
 
 export interface View {
   /** Scroll offset and viewport height, in points. */

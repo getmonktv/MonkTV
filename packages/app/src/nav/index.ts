@@ -3,18 +3,7 @@ import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 import { nav, shownStack, type NavEntry, type NavState } from './store';
 
-export {
-  nav,
-  createNav,
-  stackKey,
-  shownStack,
-  type Nav,
-  type NavEntry,
-  type NavState,
-  type Params,
-  type ScreenId,
-  type BackResult,
-} from './store';
+export { nav, stackKey, shownStack, type Nav, type NavEntry, type NavState, type Params, type ScreenId } from './store';
 export { useKey, useBack } from './keys';
 
 export function useNav<T>(selector: (s: NavState) => T): T {

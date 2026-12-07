@@ -12,7 +12,7 @@ import { MotionView, useFrom, useTo } from './motion';
 import { color, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
-export interface ToastItem {
+interface ToastItem {
   id: number;
   text: string;
   tone: ToastTone | 'tip';
