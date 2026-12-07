@@ -183,7 +183,7 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   the same `search/multi` answer (`Catalog.searchPeople`); one TMDB names no titles for is asked for by `person` (2 s at
   most) and added when it answers.
 - **Movies and Series** (`screens/browse`, as ARVIO's service pages): a featured title of the type (Home's billboard;
-  none in the Cards layout), then a finite set of rows, one page each (TMDB: Trending, Popular, New releases or
+  none in the Cards layout; the hero and the windowed rows are Home's hooks, `home/page.ts`), then a finite set of rows, one page each (TMDB: Trending, Popular, New releases or
   Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in View all. The
   grid page (`params.grid`, same screen) pages a row (`row`) or the Discover filters. Filters live in the nav entry;
   Cinemeta has no filters. A phone's Browse (`browse` without `type`) holds both pages in a horizontal pager (each

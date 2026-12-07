@@ -7,7 +7,7 @@
 // one to the other; each keeps its place. Pulled down from its top, a phone's page opens Search.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import type { MediaType, Title, TitleDetail } from '@monktv/catalog';
+import type { MediaType, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
@@ -18,7 +18,6 @@ import {
   perCatalog,
   playable,
   recentHeroes,
-  rememberHero,
   sources,
   useCatalog,
   user,
@@ -32,15 +31,10 @@ import {
   Row,
   Segmented,
   Text,
-  atRest,
-  focusScrolls,
   getCurrentFocusKey,
-  keyRest,
-  motion,
   rowHeight,
   toast,
   useChrome,
-  glides,
   type CardItem,
   type SegmentedOption,
 } from '../../ui';
@@ -49,7 +43,8 @@ import { shellStrings } from '../../shell/strings';
 import { usePullSearch } from '../../shell/pull';
 import { useSearchScope } from '../../shell/scope';
 import { Billboard, BillboardArt } from '../home/Billboard';
-import { firstRow, heroPages, heroPool, mountedRows, pickHero, shortOverview } from '../home/model';
+import { firstRow, heroPages, heroPool, pickHero, shortOverview } from '../home/model';
+import { useHero, useRowWindow } from '../home/page';
 import { strings as homeStrings } from '../home/strings';
 import { pageRows, useGenres, useLists, type PageRow } from './data';
 import Grid, { type GridSaved } from './Grid';
@@ -305,32 +300,14 @@ function Rows({
   const hasHero = !frame.cards;
   const headH = u.px(140);
   const viewH = u.stacked ? u.height : u.height - frame.bar - (hasHero ? u.billboard : headH);
-  const scroll = useRef<ScrollViewInstance>(null);
-  const leaveNow = useRef<() => void>(() => undefined);
-  const y = useRef(0);
-  const heroH = useRef(0);
-  const lead = useCallback(() => (u.stacked ? heroH.current : 0), [u.stacked]);
-  const [seen, setSeen] = useState({ from: 0, to: 0 });
-  const [rested, setRested] = useState(seen);
-  const look = useCallback(() => {
-    const at = y.current - lead();
-    const from = Math.max(0, Math.floor(at / rowH));
-    const to = Math.max(0, Math.min(blocks.length - 1, Math.floor((at + viewH - 1) / rowH)));
-    const same = (x: { from: number; to: number }) => (x.from === from && x.to === to ? x : { from, to });
-    setSeen(same);
-    if (keyRest.getState().resting) setRested(same);
-  }, [rowH, viewH, lead, blocks.length]);
-  useLayoutEffect(look, [look]);
-  useLayoutEffect(() => atRest(() => setRested((r) => (r.from === seen.from && r.to === seen.to ? r : seen))), [seen]);
-  const ids = useMemo(() => blocks.map((b) => b.id), [blocks]);
-  const [focusedRow, setFocusedRow] = useState<string | undefined>(saved?.row);
-  const focusedAt = focusedRow ? ids.indexOf(focusedRow) : -1;
-  const mounted = useMemo(
-    () => mountedRows((i) => !!blocks[i]?.items?.length, blocks.length, seen, rested, focusedAt, !platform.isTV),
-    [blocks, seen, rested, focusedAt],
+  const tops = useMemo(() => Array.from({ length: blocks.length + 1 }, (_, i) => i * rowH), [blocks.length, rowH]);
+  const { scroll, rested, mounted, focusedRow, onScroll, onLead, focusRow, nextRow } = useRowWindow(
+    blocks,
+    tops,
+    viewH,
+    u.stacked,
+    saved?.row,
   );
-  const mountedNow = useRef(mounted);
-  mountedNow.current = mounted;
   // The hero's row loads wherever it is; the others when mounted, and the next two below the rested view ahead.
   const { load } = lists;
   useEffect(() => {
@@ -343,33 +320,7 @@ function Rows({
     if (rows[0]) load(rows[0].row, false);
   }, [mounted, rested, blocks, rows, load]);
 
-  // The remote keeps its row at the top of the rows; a finger takes over.
-  const followed = useRef<{ row: string; at: number } | undefined>(
-    saved?.row ? { row: saved.row, at: Date.now() } : undefined,
-  );
-  const follow = useCallback(
-    (row: string, glide = false) => {
-      const i = ids.indexOf(row);
-      if (i < 0) return;
-      const from = followed.current ? ids.indexOf(followed.current.row) : -1;
-      followed.current = { row, at: Date.now() };
-      y.current = i * rowH + lead();
-      scroll.current?.scrollTo({ y: y.current, animated: glide && glides() && from >= 0 && Math.abs(i - from) <= 4 });
-      look();
-    },
-    [ids, rowH, lead, look],
-  );
-  useLayoutEffect(() => {
-    if (followed.current) follow(followed.current.row);
-  }, [follow]);
-  const onScroll = useCallback(
-    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-      y.current = e.nativeEvent.contentOffset.y;
-      if (followed.current && Date.now() - followed.current.at > 300) followed.current = undefined;
-      look();
-    },
-    [look],
-  );
+  const leaveNow = useRef<() => void>(() => undefined);
   const pull = usePullSearch({ top, onScroll, leave: () => leaveNow.current() });
 
   // ── The hero: the visit's pick from the first row (Trending), once it has answered ──
@@ -385,58 +336,18 @@ function Rows({
     visitsOf(catalog)[type] = out;
     return out;
   }, [catalog, type, firstList]);
-  const pick = hasHero ? pages?.[0] : undefined;
-  useEffect(() => {
-    if (pick) rememberHero(pick.id);
-  }, [pick]);
-  const [page, setPage] = useState(() =>
-    Math.max(0, pages && saved?.hero ? pages.findIndex((x) => x.id === saved.hero!.id) : 0),
-  );
-  const [picked, setPicked] = useState<Title | undefined>(u.stacked ? undefined : saved?.hero);
-  const hero = !hasHero ? undefined : u.stacked ? pages?.[Math.min(page, pages.length - 1)] : (picked ?? pick);
-  const heroNow = useRef(hero);
-  heroNow.current = hero;
-  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const hold = useCallback(() => {
-    if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-    restTimer.current = undefined;
-  }, []);
-  useEffect(() => hold, [hold]);
-  const rest = useCallback(
-    (title: Title) => {
-      if (u.stacked) return;
-      hold();
-      restTimer.current = setTimeout(() => {
-        restTimer.current = undefined;
-        setPicked(title);
-      }, motion.billboardRestMs);
-    },
-    [hold, u.stacked],
-  );
-  // The hero's detail (logo, runtime); on phones the next page's too, so a swipe shows it at once.
-  const [detail, setDetail] = useState<TitleDetail | undefined>();
-  const details = useRef(new Map<string, TitleDetail>());
-  const heroId = hero?.id;
-  const nextId = u.stacked ? pages?.[page + 1]?.id : undefined;
-  useEffect(() => {
-    if (heroId && details.current.has(heroId)) setDetail(details.current.get(heroId));
-    const want = [heroId, nextId].filter((id): id is string => !!id && !details.current.has(id));
-    if (!want.length) return undefined;
-    const ctl = new AbortController();
-    for (const id of want)
-      catalog.title(id, ctl.signal).then(
-        (d) => {
-          details.current.set(id, d);
-          if (!ctl.signal.aborted && id === heroNow.current?.id) setDetail(d);
-        },
-        () => undefined,
-      );
-    return () => ctl.abort();
-  }, [heroId, nextId, catalog]);
-  const heroLogo = useMemo(
-    () => (detail && detail.id === heroId ? { id: detail.id, uri: detail.logo } : undefined),
-    [detail, heroId],
-  );
+  const {
+    hero,
+    heroNow,
+    page,
+    setPage,
+    rest,
+    hold,
+    detail,
+    known,
+    details,
+    logo: heroLogo,
+  } = useHero(catalog, u.stacked, pages, saved?.hero, undefined, !hasHero);
 
   // ── Actions ──
   const latest = useRef({ blocks, cont });
@@ -459,23 +370,14 @@ function Rows({
   };
   const titleAtNow = useRef(titleAt);
   titleAtNow.current = titleAt;
-  const rowNow = useRef(focusedRow);
-  const followNow = useRef(follow);
-  followNow.current = follow;
   const onFocusItem = useCallback(
     (rowId: string, pos: number) => {
       place.current = { row: rowId, pos };
-      // Only where a focus may move the page (a TV, a key): on a phone the first row could take the first focus before
-      // the hero is known, and the page would scroll under it.
-      if (rowNow.current !== rowId || !followed.current) {
-        rowNow.current = rowId;
-        setFocusedRow(rowId);
-        if (focusScrolls()) followNow.current(rowId, true);
-      }
+      focusRow(rowId);
       const title = titleAtNow.current(rowId, pos);
       if (title) rest(title);
     },
-    [rest],
+    [focusRow, rest],
   );
   const onHoverItem = useCallback(
     (rowId: string, pos: number) => {
@@ -567,16 +469,6 @@ function Rows({
     saved?.focus ?? (hero ? `${pre}-play` : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined),
     !!hero || firstAt >= 0,
   );
-  // Up and Down go to the next row that can take the focus, by order.
-  const nextRow = useCallback((dir: string, from: string) => {
-    if (dir !== 'up' && dir !== 'down') return undefined;
-    const step = dir === 'down' ? 1 : -1;
-    const bs = latest.current.blocks;
-    for (let i = bs.findIndex((b) => `row-${b.id}` === from) + step; i >= 0 && i < bs.length; i += step)
-      if (mountedNow.current.has(i) && bs[i]!.items?.length) return `row-${bs[i]!.id}`;
-    // Up from the first row: the billboard.
-    return undefined;
-  }, []);
   const [inRows, setInRows] = useState(false);
 
   const title = type === 'movie' ? shell.sections.movies : shell.sections.series;
@@ -697,12 +589,7 @@ function Rows({
           {...(head ? { testID: `${pre}-scroll` } : {})}
           showsVerticalScrollIndicator={false}
         >
-          <View
-            onLayout={(e) => {
-              heroH.current = e.nativeEvent.layout.height;
-              look();
-            }}
-          >
+          <View onLayout={onLead}>
             {hasHero ? billboard : null}
             {header}
           </View>
@@ -714,12 +601,7 @@ function Rows({
   }
   return (
     <View style={{ flex: 1 }} testID={head ? `${pre}-page` : 'screen-browse'}>
-      {hasHero ? (
-        <BillboardArt
-          uri={(detail && hero && detail.id === hero.id ? detail.backdrop : undefined) ?? hero?.backdrop}
-          u={u}
-        />
-      ) : null}
+      {hasHero ? <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} /> : null}
       {hasHero ? billboard : header}
       <ScrollView
         ref={scroll}

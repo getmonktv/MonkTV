@@ -11,10 +11,10 @@
 // Rows have fixed heights and are windowed by hand: only rows near the view or the focus mount their cards, rows load
 // when they first mount, and images wait for the view to rest. On a phone a gear on the hero's top right opens
 // Settings, pushed in Home. Pulled down from its top, the page opens Search (`usePullSearch`).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { trailers } from '@monktv/player';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import type { Catalog, Row as CatalogRow, Option, Title, TitleDetail } from '@monktv/catalog';
+import { ScrollView, View } from 'react-native';
+import type { Catalog, Row as CatalogRow, Option, Title } from '@monktv/catalog';
 import type { Channel } from '@monktv/sources';
 import { episodeCode, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
@@ -27,7 +27,6 @@ import {
   openTitle,
   playable,
   recentHeroes,
-  rememberHero,
   sources,
   useCatalog,
   user,
@@ -41,13 +40,10 @@ import {
   FocusGroup,
   Row,
   atRest,
-  keyRest,
   cardSize,
   doesFocusableExist,
   Text,
-  focusScrolls,
   getCurrentFocusKey,
-  motion,
   rowHeight,
   setFocus,
   toast,
@@ -55,7 +51,6 @@ import {
   type CardItem,
   type CardShape,
   useChrome,
-  glides,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
@@ -75,12 +70,12 @@ import {
   homeOrder,
   loadedRows,
   onlyRows,
-  mountedRows,
   pickHero,
   shortOverview,
   visitHeroes,
   type RowData,
 } from './model';
+import { useHero, useRowWindow } from './page';
 import { strings } from './strings';
 
 const ROW_LIMIT = 30;
@@ -108,10 +103,6 @@ const notTitles = (b: Block | undefined): boolean => !!b && (b.kind === 'favs' |
 
 /** The streaming services of each catalog, once asked: Back to Home shows them at once. */
 const servicesOf = new WeakMap<Catalog, Option[]>();
-
-/** Whether row `i` can take the remote's focus: drawn, with titles. */
-const takesFocus = (bs: readonly Block[], mounted: ReadonlySet<number>, i: number): boolean =>
-  mounted.has(i) && !!bs[i]?.items?.length;
 
 const episodeLabel = (e: UserEntry): string | undefined =>
   e.season !== undefined && e.episode !== undefined ? episodeCode(e.season, e.episode) : undefined;
@@ -421,7 +412,6 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     });
 
   // ── Windowing ──
-  const ids = useMemo(() => blocks.map((b) => b.id), [blocks]);
   const tops = useMemo(() => {
     const out = [0];
     for (const b of blocks) out.push(out[out.length - 1]! + rowHeight(u, b.shape));
@@ -430,38 +420,14 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // Wide: the billboard's fixed height (none in the Cards layout).
   const billboardH = large ? 0 : u.billboard;
   const viewH = u.stacked ? u.height : u.height - frame.bar - billboardH;
-  const scroll = useRef<ScrollViewInstance>(null);
-  const y = useRef(0);
-  // What the scroll view holds above the rows: the phone's billboard.
-  const heroH = useRef(0);
-  const lead = useCallback(() => (u.stacked ? heroH.current : 0), [u.stacked]);
-  const [seen, setSeen] = useState({ from: 0, to: 0 });
-  // The view once it has rested: images, and the rows just beyond it, follow it. Keys: 120 ms after the last key (a
-  // held key mounts and loads nothing). Touch: at once, in the same render as the view (one commit per row crossed,
-  // not per event).
-  const [rested, setRested] = useState(seen);
-  const look = useCallback(() => {
-    const at = y.current - lead();
-    let from = 0,
-      to = 0;
-    for (let i = 0; i < tops.length - 1; i++) {
-      if (tops[i + 1]! <= at) from = i + 1;
-      if (tops[i]! < at + viewH) to = i;
-    }
-    const same = (x: { from: number; to: number }) => (x.from === from && x.to === to ? x : { from, to });
-    setSeen(same);
-    if (keyRest.getState().resting) setRested(same);
-  }, [tops, viewH, lead]);
-  useLayoutEffect(look, [look]);
-  useLayoutEffect(() => atRest(() => setRested((r) => (r.from === seen.from && r.to === seen.to ? r : seen))), [seen]);
-  const [focusedRow, setFocusedRow] = useState<string | undefined>(saved?.row);
-  const focusedAt = focusedRow ? ids.indexOf(focusedRow) : -1;
-  const mounted = useMemo(
-    () => mountedRows((i) => !!blocks[i]?.items?.length, blocks.length, seen, rested, focusedAt, !platform.isTV),
-    [blocks, seen, rested, focusedAt],
+  // Images, and the rows just beyond the view, follow the rested view.
+  const { scroll, ids, rested, mounted, focusedRow, onScroll, onLead, focusRow, nextRow } = useRowWindow(
+    blocks,
+    tops,
+    viewH,
+    u.stacked,
+    saved?.row,
   );
-  const mountedNow = useRef(mounted);
-  mountedNow.current = mounted;
 
   // ── The hero: the visit's pick, from the Top 10 and trending rows once they have answered ──
   const heroFrom = useMemo(
@@ -473,10 +439,6 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     [blocks, heroFrom],
   );
   const pages = visitOf(catalog, heroFrom, data);
-  const pick = pages?.[0];
-  useEffect(() => {
-    if (pick) rememberHero(pick.id);
-  }, [pick]);
 
   // Rows load when they mount, and the next three below the rested view load their data ahead of their cards (from
   // the device's store on a warm start); the hero's rows load wherever they are.
@@ -501,41 +463,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     return urls.length ? atRest(() => platform.prefetchImages(urls)) : undefined;
   }, [imagesTo, blocks, u]);
 
-  // The remote keeps its row at the top of the rows, also when a row above appears or goes; a wheel or a finger takes over.
-  const followed = useRef<{ row: string; at: number } | undefined>(
-    saved?.row ? { row: saved.row, at: Date.now() } : undefined,
-  );
-  const follow = useCallback(
-    (row: string, glide = false) => {
-      const i = ids.indexOf(row);
-      if (i < 0) return;
-      const from = followed.current ? ids.indexOf(followed.current.row) : -1;
-      followed.current = { row, at: Date.now() };
-      y.current = tops[i]! + lead();
-      // A move of 4 rows or fewer glides (ARVIO's home), a longer one or a layout change goes at once.
-      scroll.current?.scrollTo({ y: y.current, animated: glide && glides() && from >= 0 && Math.abs(i - from) <= 4 });
-      // The rows in view change in this render, not in the one the scroll event would bring.
-      look();
-    },
-    [ids, tops, lead, look],
-  );
-  useLayoutEffect(() => {
-    if (followed.current) follow(followed.current.row);
-  }, [follow]);
-  const onScroll = useCallback(
-    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-      y.current = e.nativeEvent.contentOffset.y;
-      if (followed.current && Date.now() - followed.current.at > 300) followed.current = undefined;
-      look();
-    },
-    [look],
-  );
-
   // ── Billboard: phones show the page swiped to; TV the focused title after a rest, else the pick ──
-  const [page, setPage] = useState(() =>
-    Math.max(0, pages && saved?.hero ? pages.findIndex((x) => x.id === saved.hero!.id) : 0),
-  );
-  const [picked, setPicked] = useState<Title | undefined>(u.stacked ? undefined : saved?.hero);
   // No pick (the hero's rows have no art): the first title Home has.
   const first = useMemo(() => {
     if (!heroFrom.every((r) => data[r.id])) return undefined;
@@ -547,58 +475,25 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     }
     return cont[0]?.title;
   }, [heroFrom, blocks, data, cont]);
-  const hero = (u.stacked ? pages?.[Math.min(page, pages.length - 1)] : (picked ?? pick)) ?? first;
-  const heroNow = useRef(hero);
-  heroNow.current = hero;
-  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const hold = useCallback(() => {
-    if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-    restTimer.current = undefined;
-  }, []);
-  useEffect(() => hold, [hold]);
-  const rest = useCallback(
-    (title: Title) => {
-      if (u.stacked) return;
-      hold();
-      restTimer.current = setTimeout(() => {
-        restTimer.current = undefined;
-        setPicked(title);
-      }, motion.billboardRestMs);
-    },
-    [hold, u.stacked],
-  );
-  // The hero's detail (logo, runtime); on phones the next page's too, so a swipe shows it at once.
-  const [detail, setDetail] = useState<TitleDetail | undefined>();
-  const details = useRef(new Map<string, TitleDetail>());
+  const {
+    hero,
+    heroNow,
+    page,
+    setPage,
+    rest,
+    hold,
+    detail,
+    known,
+    details,
+    logo: heroLogo,
+  } = useHero(catalog, u.stacked, pages, saved?.hero, first);
   const heroId = hero?.id;
-  const nextId = u.stacked ? pages?.[page + 1]?.id : undefined;
-  useEffect(() => {
-    if (heroId && details.current.has(heroId)) setDetail(details.current.get(heroId));
-    const want = [heroId, nextId].filter((id): id is string => !!id && !details.current.has(id));
-    if (!want.length) return undefined;
-    const ctl = new AbortController();
-    for (const id of want)
-      catalog.title(id, ctl.signal).then(
-        (d) => {
-          details.current.set(id, d);
-          if (!ctl.signal.aborted && id === heroNow.current?.id) setDetail(d);
-        },
-        () => undefined,
-      );
-    return () => ctl.abort();
-  }, [heroId, nextId, catalog]);
-
-  // The logo of the hero's title, for its card when opened (TV: the hero follows the focused title).
-  const heroLogo = useMemo(
-    () => (detail && detail.id === heroId ? { id: detail.id, uri: detail.logo } : undefined),
-    [detail, heroId],
-  );
 
   // The Cards layout: the focused card's trailer, the hero's (the hero follows the focus at rest), while one may play.
   const overlay = useLayerOpen();
   const busy = usePlay((s) => !!(s.working || s.playing || s.zapping));
   const trailerOn = useSettings((s) => s.trailers);
-  const heroTrailers = detail && detail.id === heroId ? detail.trailers : undefined;
+  const heroTrailers = known?.trailers;
   const cardTrailer = useMemo(() => {
     if (!large || !trailers || !trailerOn || !top || overlay || busy || !animation.on || animation.reduced)
       return undefined;
@@ -657,22 +552,14 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     if (b.kind === 'catalog' && b.row) return d[b.row.id]?.titles[pos];
     return undefined;
   };
-  const followNow = useRef(follow);
-  followNow.current = follow;
-  const rowNow = useRef(focusedRow);
   const onFocusItem = useCallback(
     (rowId: string, pos: number) => {
       place.current = { row: rowId, pos };
-      // Scroll once per row change, only where a focus may move the page (a TV, a key): a finger scrolls by itself.
-      if (rowNow.current !== rowId || !followed.current) {
-        rowNow.current = rowId;
-        setFocusedRow(rowId);
-        if (focusScrolls()) followNow.current(rowId, true);
-      }
+      focusRow(rowId);
       const title = titleAt(rowId, pos);
       if (title) rest(title);
     },
-    [rest],
+    [focusRow, rest],
   );
   const onHoverItem = useCallback(
     (rowId: string, pos: number) => {
@@ -787,7 +674,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       // The rows below moved up by one: the nearest row that can take the focus, below before above.
       const far = (k: number): number => (k >= r.at ? k - r.at : r.at - k - 0.5);
       const near = blocks.map((_, i) => i).sort((a, b) => far(a) - far(b));
-      const i = near.find((k) => takesFocus(blocks, mounted, k));
+      const i = near.find((k) => mounted.has(k) && !!blocks[k]!.items?.length);
       if (i !== undefined) to = `row-${blocks[i]!.id}`;
     }
     if (doesFocusableExist(to)) void setFocus(to);
@@ -835,17 +722,6 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     large ? firstAt >= 0 : !!hero,
   );
 
-  // Up and Down go to the next row that can take the focus, by order: no geometry search over the rows.
-  const nextRow = useCallback((dir: string, from: string) => {
-    if (dir !== 'up' && dir !== 'down') return undefined;
-    const step = dir === 'down' ? 1 : -1;
-    const { blocks: bs } = latest.current;
-    for (let i = bs.findIndex((b) => `row-${b.id}` === from) + step; i >= 0 && i < bs.length; i += step) {
-      if (takesFocus(bs, mountedNow.current, i)) return `row-${bs[i]!.id}`;
-    }
-    // Up from the first row: the billboard.
-    return undefined;
-  }, []);
   // Wide screens: the row the remote is in (Row draws its heading bone, the others ash, on TVs).
   const [inRows, setInRows] = useState(false);
   const inset = u.gutter;
@@ -907,12 +783,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   );
   return (
     <View style={{ flex: 1 }} testID="screen-home">
-      {u.stacked || large ? null : (
-        <BillboardArt
-          uri={(detail && hero && detail.id === hero.id ? detail.backdrop : undefined) ?? hero?.backdrop}
-          u={u}
-        />
-      )}
+      {u.stacked || large ? null : <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} />}
       {u.stacked || large ? null : billboard}
       <ScrollView
         ref={scroll}
@@ -923,10 +794,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       >
         {u.stacked ? (
           <View
-            onLayout={(e) => {
-              heroH.current = e.nativeEvent.layout.height;
-              look();
-            }}
+            onLayout={onLead}
             // Cards on a phone: no billboard, only the status bar's room (and the gear where it lives).
             style={large ? { height: frame.top + (c.gear ? 56 : 12) } : undefined}
           >
