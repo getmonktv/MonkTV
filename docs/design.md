@@ -470,6 +470,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
+  Over art (Browse's Film | Series on the billboard): a flat scrim track (Night 80 %, no glass even on iOS: the glass
+  let bright art wash the labels out), the chosen option a solid Paper pill with a Night label, the others Paper.
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
   system switch tinted Ink / Paper; Android: M3 in the same colours · ring.
 - **Stepper and Choice** (`PlaybackSheet`): as Segmented.
