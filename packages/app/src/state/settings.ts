@@ -187,7 +187,7 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
     if (key) void kv.set(key, s).catch(() => undefined);
   }
   return Object.assign(store, {
-    async open(k: string) {
+    async open(k) {
       key = k;
       // Storage blocked: the defaults.
       const saved = await kv.get<Partial<Settings>>(k).catch(() => undefined);
@@ -205,12 +205,9 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
       apply(store.getState());
     },
     update,
-    forgetSource(id: string) {
-      const groups = store.getState().groups;
-      if (!(id in groups)) return;
-      const rest = Object.assign({}, groups);
-      delete rest[id];
-      update({ groups: rest });
+    forgetSource(id) {
+      const { [id]: gone, ...rest } = store.getState().groups;
+      if (gone) update({ groups: rest });
     },
-  });
+  } satisfies Omit<SettingsStore, keyof StoreApi<Settings>>);
 }

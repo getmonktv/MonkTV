@@ -112,7 +112,7 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
 
   return Object.assign(store, {
     load: () => read(gen),
-    async open(key: string): Promise<void> {
+    async open(key) {
       if (key === KEY && store.getState().loaded) return;
       const g = ++gen;
       KEY = key;
@@ -120,22 +120,22 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
       store.setState({ lists: [fixedList()], loaded: false });
       await read(g);
     },
-    all(): ListInfo[] {
+    all() {
       return [{ id: WATCHLIST, name: '', fixed: true }].concat(
         store.getState().lists.map((l) => ({ id: l.id, name: l.name, fixed: fixed(l.id) })),
       );
     },
-    titles(id: string): Title[] {
+    titles(id) {
       if (id === WATCHLIST) return user.favouriteTitles().map((e) => e.title!);
       const l = store.getState().lists.find((x) => x.id === id);
       return l ? l.items.map((x) => x.title) : [];
     },
-    has(id: string, titleId: string): boolean {
+    has(id, titleId) {
       if (id === WATCHLIST) return !!user.get(titleId)?.fav;
       const l = store.getState().lists.find((x) => x.id === id);
       return !!l && l.items.some((x) => x.title.id === titleId);
     },
-    toggle(id: string, title: Title): boolean {
+    toggle(id, title) {
       if (id === WATCHLIST) return user.toggleFavourite(title.id, { title });
       let on = false;
       edit(id, (l) => {
@@ -148,23 +148,23 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
       });
       return on;
     },
-    create(name: string): string | undefined {
+    create(name) {
       const n = clean(name);
       if (!n) return undefined;
       const id = `l${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
       set(store.getState().lists.concat([{ id, name: n, items: [] }]));
       return id;
     },
-    rename(id: string, name: string): void {
+    rename(id, name) {
       const n = clean(name);
       if (!n || fixed(id)) return;
       edit(id, (l) => (l.name === n ? l : { ...l, name: n }));
     },
-    remove(id: string): void {
+    remove(id) {
       if (fixed(id)) return;
       edit(id, () => undefined);
     },
-    refreshTitle(t: Title): void {
+    refreshTitle(t) {
       let changed = false;
       const next = store.getState().lists.map((l) => {
         const items = l.items.map((x) => {
@@ -177,5 +177,5 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
       });
       if (changed) set(next);
     },
-  });
+  } satisfies Omit<ListsStore, keyof StoreApi<ListsState>>);
 }

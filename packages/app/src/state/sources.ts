@@ -282,14 +282,14 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       show();
       store.setState({ loaded: true });
     },
-    setProfile(id: string) {
+    setProfile(id) {
       profile = id;
       show();
       const s = store.getState().syncing;
       if (s && !store.getState().entries.some((e) => e.id === s)) stopSync();
       void runSync();
     },
-    setOwner(id: string, owner: string | undefined) {
+    setOwner(id, owner) {
       save(
         all.map((e) => {
           if (e.id !== id) return e;
@@ -299,7 +299,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         }),
       );
     },
-    async removeOwned(owner: string) {
+    async removeOwned(owner) {
       const gone = all.filter((e) => e.owner === owner);
       if (!gone.length) return;
       const rest = { ...orders };
@@ -312,7 +312,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         await api.removeSource(e.id).catch(() => undefined);
       }
     },
-    async add(input: SourceInput, signal: AbortSignal, replaceId?: string, owner?: string) {
+    async add(input, signal, replaceId, owner) {
       const r = await api.addSource(input, signal, replaceId);
       if ('entry' in r) {
         const list = all;
@@ -338,7 +338,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       }
       return r;
     },
-    async remove(id: string) {
+    async remove(id) {
       if (isBuiltin(id)) return;
       if (store.getState().syncing === id) stopSync();
       setFailed(id, undefined);
@@ -347,7 +347,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       env.removed?.(id);
       await api.removeSource(id);
     },
-    move(id: string, to: number) {
+    move(id, to) {
       const list = store.getState().entries;
       const plays = list.filter(playable);
       const i = plays.findIndex((e) => e.id === id);
@@ -362,11 +362,11 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       void kv.set(ORDER_KEY, orders).catch(() => undefined);
       show();
     },
-    rename(id: string, name: string) {
+    rename(id, name) {
       const n = name.trim().slice(0, 80);
       if (n) save(all.map((e) => (e.id === id ? { ...e, name: n } : e)));
     },
-    async update(id: string, signal: AbortSignal) {
+    async update(id, signal) {
       const e = all.find((x) => x.id === id);
       const s = e && (await open(e).catch(() => undefined));
       if (!s?.update) return false;
@@ -379,7 +379,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       );
       return true;
     },
-    refresh(id: string) {
+    refresh(id) {
       if (!idle()) return false;
       due.add(id);
       // A sync of another source gives way; this one runs next.
@@ -387,7 +387,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       void runSync();
       return true;
     },
-    setEnabled(id: string, enabled: boolean) {
+    setEnabled(id, enabled) {
       if (isBuiltin(id)) {
         const builtins = store.getState().builtins.map((b) => (b.id === id ? { ...b, enabled } : b));
         store.setState({ builtins });
@@ -397,7 +397,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       save(all.map((e) => (e.id === id ? { ...e, enabled } : e)));
       if (enabled) void runSync();
     },
-    async setGuideShift(id: string, minutes: number) {
+    async setGuideShift(id, minutes) {
       const e = store.getState().entries.find((x) => x.id === id);
       const s = e && (await open(e));
       if (!s?.setGuideShift) return;
@@ -405,7 +405,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       store.setState({ guides: store.getState().guides + 1 });
     },
     open,
-    async get(id: string) {
+    async get(id) {
       const e = store.getState().entries.find((x) => x.id === id);
       return e && open(e).catch(() => undefined);
     },
@@ -443,5 +443,5 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       };
     },
     stopSync,
-  });
+  } satisfies Omit<SourcesStore, keyof StoreApi<SourcesState>>);
 }

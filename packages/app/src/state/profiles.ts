@@ -154,7 +154,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
     void kv.set(KEY, { list, current }).catch(() => undefined);
   };
   const api: ProfilesStore = Object.assign(store, {
-    async load(fresh?: () => Promise<boolean>) {
+    async load(fresh) {
       // Storage blocked: the main profile.
       const saved = await kv.get<{ list?: Profile[]; current?: string }>(KEY).catch(() => undefined);
       const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string').map(migrateProfile);
@@ -169,7 +169,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       if (isNew) save();
     },
     now: () => currentOf(store.getState()),
-    add(p: Omit<Profile, 'id'>) {
+    add(p) {
       const list = store.getState().list;
       if (list.length >= MAX_PROFILES) return undefined;
       const made: Profile = { ...p, id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` };
@@ -177,22 +177,18 @@ export function createProfiles(kv: Kv): ProfilesStore {
       save();
       return made;
     },
-    edit(id: string, patch: Partial<Omit<Profile, 'id'>>) {
+    edit(id, patch) {
       store.setState((s) => ({
         list: s.list.map((p) => {
           if (p.id !== id) return p;
           const out: Profile = { ...p, ...patch };
-          if (!out.pin) delete out.pin;
-          if (!out.kids) delete out.kids;
-          if (!out.setup) delete out.setup;
-          if (!out.avatar) delete out.avatar;
-          if (!out.photo) delete out.photo;
+          for (const k of ['pin', 'kids', 'setup', 'avatar', 'photo'] as const) if (!out[k]) delete out[k];
           return out;
         }),
       }));
       save();
     },
-    async setPhoto(id: string, photo: string | undefined) {
+    async setPhoto(id, photo) {
       try {
         await (photo ? kv.set(photoKey(id), photo) : kv.del(photoKey(id)));
       } catch {
@@ -200,7 +196,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       }
       api.edit(id, { photo: photo ? Date.now() : 0 });
     },
-    async remove(id: string) {
+    async remove(id) {
       const s = store.getState();
       if (id === s.current || s.list.length < 2 || !s.list.some((p) => p.id === id)) return;
       store.setState({ list: s.list.filter((p) => p.id !== id) });
@@ -214,13 +210,13 @@ export function createProfiles(kv: Kv): ProfilesStore {
         kv.del(photoKey(id)),
       ]).catch(() => undefined);
     },
-    use(id: string) {
+    use(id) {
       store.setState({ current: id, picking: false });
       save();
     },
-    pick(how: 'start' | 'closable' | false) {
+    pick(how) {
       store.setState({ picking: how });
     },
-  });
+  } satisfies Omit<ProfilesStore, keyof StoreApi<ProfilesState>>);
   return api;
 }
