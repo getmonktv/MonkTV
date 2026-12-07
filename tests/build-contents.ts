@@ -66,8 +66,12 @@ const EXTRACT: Marker[] = [['trailer extraction', /youtubei\/v1\/player/]];
 const TRAILERS: Marker[] = [...WEBVIEW, ...EXTRACT];
 // Android TV's launcher row (Watch Next): the TV bundle only.
 const LAUNCHER: Marker[] = [['launcher Watch Next', /monktv:\/\/title\//]];
-// The player's gestures set the brightness on phones and tablets; TV builds carry neither (platform's native entry).
-const GESTURES: Marker[] = [['expo-brightness', /ExpoBrightness/]];
+// The player's gestures set the brightness and the device's volume on phones and tablets; TV builds carry neither
+// (platform's and player's native entries).
+const GESTURES: Marker[] = [
+  ['expo-brightness', /ExpoBrightness/],
+  ['system-volume', /SystemVolume/],
+];
 // Haptics (platform.haptic): phones and tablets only, as the gestures.
 const HAPTICS: Marker[] = [['expo-haptics', /ExpoHaptics/]];
 // A profile's photo from the system's picker: phones, tablets and Android TV (tvOS has no photo library).
