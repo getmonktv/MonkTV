@@ -231,6 +231,80 @@ describe('gate', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
+  it('a film hidden while it plays opens again where it was once the app shows, after the close confirmed', async () => {
+    const log: string[] = [];
+    const p = fakePlatform();
+    const eng = fakeEngine(log);
+    const pb = createPlayback(eng, p);
+    const resolve = resolveTo(vod, log);
+    await pb.open(resolve);
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 42 } });
+    log.length = 0;
+    p.show(false);
+    p.show(true); // a quick round trip: shown again before the close confirmed
+    expect(pb.state().status).toBe('opening');
+    await vi.waitFor(() => expect(eng.opens.length).toBe(2));
+    expect(eng.opens[1]).toMatchObject({ url: vod.url, startAt: 42 });
+    expect(log).toEqual(['close', 'closed', 'close', 'closed', 'resolve', 'open']);
+    expect(pb.state().status).toBe('buffering');
+  });
+
+  it('a live channel hidden opens again live; paused stays paused; nothing opens again after a close', async () => {
+    const p = fakePlatform();
+    const paused: string[] = [];
+    const eng = Object.assign(fakeEngine([]), { pause: () => paused.push('pause') });
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo({ ...live, startAt: 7 }));
+    eng.emit({ type: 'state', patch: { status: 'paused', position: 99 } });
+    p.show(false);
+    await tick();
+    expect(pb.state().status).toBe('idle');
+    p.show(true);
+    await vi.waitFor(() => expect(pb.state().status).toBe('buffering'));
+    expect(eng.opens[1]).toMatchObject({ url: live.url, startAt: 7 }); // as resolve gives it: no position of ours
+    expect(paused).toEqual(['pause']);
+    // Closed by the app (Back) while hidden: it stays closed.
+    p.show(false);
+    await pb.close();
+    p.show(true);
+    await tick();
+    expect(eng.opens.length).toBe(2);
+    expect(pb.state().status).toBe('idle');
+  });
+
+  it("hidden while opening: it opens again once shown, through the caller's reopen when given", async () => {
+    const p = fakePlatform();
+    const eng = fakeEngine([]);
+    let release!: () => void;
+    eng.openResult = () => new Promise<void>((r) => (release = r));
+    const pb = createPlayback(eng, p);
+    const reopen = vi.fn((at: number | undefined) => {
+      eng.openResult = () => Promise.resolve();
+      void pb.open(resolveTo({ ...vod, ...(at ? { startAt: at } : {}) }));
+    });
+    const first = pb.open(resolveTo(vod), reopen);
+    await vi.waitFor(() => expect(eng.opens.length).toBe(1));
+    p.show(false);
+    expect(await first).toEqual({ ok: false, superseded: true });
+    release();
+    p.show(true);
+    expect(reopen).toHaveBeenCalledWith(undefined);
+    await vi.waitFor(() => expect(pb.state().status).toBe('buffering'));
+    expect(eng.opens.length).toBe(2);
+  });
+
+  it('hidden after a failure or an end: nothing opens again', async () => {
+    const p = fakePlatform();
+    const eng = fakeEngine([]);
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'failed', failure: { reason: 'network', detail: 'x' } });
+    p.show(false);
+    p.show(true);
+    await tick();
+    expect(eng.opens.length).toBe(1);
+  });
+
   /** An engine with a picture-in-picture window the test opens and closes (as the user or the system does). */
   function floatingEngine(log: string[]) {
     let floats = false;

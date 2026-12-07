@@ -40,9 +40,12 @@ Only by **package export conditions**, never by runtime checks on the platform o
 
 `playback.open(resolve)` (packages/player) is the only way to open a stream; its rules are in
 `packages/player/src/types.ts`: close and confirm before opening, newest call wins, refusals are never retried, engines
-never retry by themselves, nothing probes or preloads, hidden means closed (but a picture that floats in picture in
-picture: it closes when its window does, and opens again where it was once the app shows, as ARVIO's), a live drop reopens only after a real
-offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the app is its only caller.
+never retry by themselves, nothing probes or preloads, hidden means closed (a picture that floats in picture in
+picture closes when its window does) and what played or was opening opens again once the app shows (as ARVIO's
+ON_STOP / ON_START): a title where it was, a live channel live, paused if it was, through `open`'s `reopen` (the
+controller's own open, with the account check: the provider may still count the stream that just closed), a live drop
+reopens only after a real offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the
+app is its only caller.
 
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Check the account first_ on (default) a full
   account asks: Retry, Open anyway or Cancel.

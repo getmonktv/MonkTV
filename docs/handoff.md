@@ -145,7 +145,11 @@ after it was deleted and this one installed (no record names them, so the start-
 - Media3 retries by itself, and react-native-video may open a source already replaced (`StreamConnections`).
 - FFmpeg (so mpv) opens the new request **before** closing the old one when seeking: `mpv-player` avoids it for direct
   files, but mpv handles HLS itself. VLCKit and URLSession were tried and failed.
-- iOS suspends JavaScript before it can react to backgrounding: close streams in native code.
+- iOS suspends JavaScript before it can react to backgrounding: close streams in native code (`MpvPlayerView`, at
+  `didEnterBackground`). JavaScript hears 'background' then 'active' once it runs again, and only then the gate opens
+  the stream again (a new view, after the old one confirmed it closed). Until Dec 2026 nothing opened it again: back
+  from the background a film stayed black for good. 'inactive' alone (Control Centre, the app switcher left at once)
+  closes nothing.
 - Recheck all of this after every player update. Count requests on the server, including blocked ones.
 
 **Playback**

@@ -438,9 +438,12 @@ export function createPlayController(d: PlayDeps): PlayController {
     if (g === gen) store.setState({ working: false, retry: undefined });
     return { ok: false, superseded: true };
   };
-  const open = (resolve: (signal: AbortSignal) => Promise<Stream>): Promise<OpenResult> => {
+  const open = (
+    resolve: (signal: AbortSignal) => Promise<Stream>,
+    reopen: (at: number | undefined) => void,
+  ): Promise<OpenResult> => {
     d.beforeOpen?.();
-    return d.playback.open(resolve);
+    return d.playback.open(resolve, reopen);
   };
   const usable = (c: Candidate): boolean => c.sure && (!c.format || d.support(c.format) !== 'no');
   const NO_PICK: PickPrefs = { autoMinQuality: 0, autoMaxQuality: 0, autoMaxSizeGb: 0, qualityFilters: [] };
@@ -460,6 +463,15 @@ export function createPlayController(d: PlayDeps): PlayController {
     retry?: PlayState['retry'],
   ): Promise<Checked> {
     let check = !!source.inUse && (d.checkInUse?.() ?? true) && !unchecked.has(source.entry.id);
+    // The app shows again after hiding closed it: the same item, where it was, through the same check (the provider may
+    // still count the stream that just closed: then the user is asked, as ARVIO's admission check does).
+    const again = (at: number | undefined) =>
+      void single(
+        gen,
+        item,
+        source,
+        at === undefined ? build : (signal) => build(signal).then((s) => ({ ...s, startAt: at })),
+      );
     for (;;) {
       // An object: TypeScript does not follow assignments made inside the closure.
       const seen: { full?: InUse } = {};
@@ -476,7 +488,7 @@ export function createPlayController(d: PlayDeps): PlayController {
           }
         }
         return build(signal);
-      });
+      }, again);
       if (res.ok) held = { sourceId: source.entry.id, at: now() };
       if (g !== gen || !seen.full || res.ok || 'superseded' in res) return res;
       const a = await ask(item, seen.full);

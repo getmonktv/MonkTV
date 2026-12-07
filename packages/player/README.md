@@ -2,7 +2,7 @@
 
 The only way to play. One `playback` per app owns the one-connection rule: before a stream opens, the one before is
 closed and its close confirmed; the newest open wins; nothing is retried, probed or preloaded; a hidden app holds no
-stream; other tabs and windows share one slot. Engines (hls.js and mpegts.js on the web and TVs, mpv on iOS, Apple TV
+stream, and what it closed opens again where it was once the app shows; other tabs and windows share one slot. Engines (hls.js and mpegts.js on the web and TVs, mpv on iOS, Apple TV
 and desktop, Media3 on Android, W3C media on Vega) sit behind one API. It never transcodes or remuxes on a server, and
 a stream it cannot play fails as `'unsupported'` with the reason.
 
@@ -53,7 +53,8 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 From `@monktv/player` (each build's entry):
 
-- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setEpisodes` (the
+- `playback`: `open(resolve, reopen?)` (`reopen(at)`: how it opens again once the app shows after hiding closed it;
+  else `resolve` runs again), `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setEpisodes` (the
   system's own "next" and "previous": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`,
   `volume` (a `Volume`, or undefined where none can be set: iOS browsers, Node): `kind` `'device'` on phones and
   tablets (the device's own media volume, its buttons' level; `watch` follows their changes, and while it does iOS

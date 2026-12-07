@@ -262,15 +262,23 @@ export interface Preferences {
  *   online change does the player reopen once, through the same open() path (so `resolve` runs again).
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes
  *   'idle', unless the picture floats (`pip`): then it closes when the picture stops floating while still hidden (the
- *   user closed the small window, or a browser's "back to tab" before the page shows), and opens again where it was
- *   once the app shows (as ARVIO's). An open while hidden waits until visible. close() ends picture in picture.
+ *   user closed the small window, or a browser's "back to tab" before the page shows). Once the app shows, what played
+ *   or was opening opens again (as ARVIO's ON_STOP / ON_START): a title where it was, a live channel live, paused if it
+ *   was paused, through open()'s `reopen` when given (the app's own checks), else `resolve` again. Nothing opens again
+ *   when something else opened or closed meanwhile. An open while hidden waits until visible. close() ends picture in
+ *   picture.
  * - Seeks are coalesced (only the newest target is kept). Where an engine's own seek would overlap requests, a seek is
  *   a close plus a reopen at the new position.
  * - Across tabs and windows the newest open wins: it asks the holder to close and waits for its confirmation. The tab
  *   that lost its stream gets 'busy'; the new tab gets 'busy' only if the holder never confirms.
  */
 export interface Playback {
-  open(resolve: (signal: AbortSignal) => Promise<Stream>): Promise<OpenResult>;
+  /** `reopen`: opens this stream again once the app shows after hiding closed it (`at`: where a title was, undefined
+   *  for a live channel or before the first picture); it must call open() at once. Without it `resolve` runs again. */
+  open(
+    resolve: (signal: AbortSignal) => Promise<Stream>,
+    reopen?: (at: number | undefined) => void,
+  ): Promise<OpenResult>;
   close(): Promise<void>;
   pause(): void;
   resume(): void;

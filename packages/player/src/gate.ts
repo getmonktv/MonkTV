@@ -268,6 +268,9 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const shown = () => platform.visible;
   let waiters: Array<() => void> = [];
   let last: ((signal: AbortSignal) => Promise<Stream>) | undefined;
+  let lastReopen: ((at: number | undefined) => void) | undefined;
+  /** The next open starts paused: what the app hid was paused. */
+  let pauseNext = false;
   let reopen = false; // a live stream dropped while offline: reopen once when back online
   let dropped = false; // a live stream dropped while online: an offline event right after it still counts
   let wentOffline = false;
@@ -379,10 +382,16 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     if (patch.audio || patch.text) applyPreferences();
   };
 
-  async function open(resolve: (signal: AbortSignal) => Promise<Stream>): Promise<OpenResult> {
+  async function open(
+    resolve: (signal: AbortSignal) => Promise<Stream>,
+    reopen?: (at: number | undefined) => void,
+  ): Promise<OpenResult> {
     const my = supersede();
     const ac = (pending = new AbortController());
     last = resolve;
+    lastReopen = reopen;
+    const paused = pauseNext;
+    pauseNext = false;
     manual = { audio: false, text: false };
     applied = { audio: false, text: false };
     engineStatus = undefined;
@@ -437,6 +446,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     pending = early = undefined;
     active = true;
     set({ status: engineStatus && engineStatus !== 'idle' && engineStatus !== 'opening' ? engineStatus : 'buffering' });
+    if (paused) engine.pause();
     return { ok: true };
   }
 
@@ -447,10 +457,19 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     wantPip = false;
     void engine.pip?.set(false);
   };
-  /** The stream a picture-in-picture window took with it while the app was hidden (the `gen` of that close, and where a
-   *  title was): it opens again once the app shows, where it was, as ARVIO's does. A browser's "back to tab" closes the
+  /** What played or was opening when the app was hidden, or when a picture-in-picture window took it with it while the
+   *  app was hidden (the `gen` of that close, where a title was, whether it was paused): it opens again once the app
+   *  shows, where it was, as ARVIO's does (its ON_STOP closes, its ON_START reopens). A browser's "back to tab" closes the
    *  window before the page shows, so it looks just like the user closing it. */
-  let backFromPip: { gen: number; at?: number } | undefined;
+  let back: { gen: number; at?: number; paused: boolean } | undefined;
+  /** Closes what plays or opens here (hidden), kept to open again when the app shows. */
+  const hide = () => {
+    const again = (active || !!pending) && !!last;
+    const at = state.live || !(state.position > 0) ? undefined : state.position;
+    const paused = active && state.status === 'paused';
+    void close();
+    back = again ? { gen, paused, ...(at === undefined ? {} : { at }) } : undefined;
+  };
 
   async function close(): Promise<void> {
     land();
@@ -465,15 +484,18 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       const w = waiters;
       waiters = [];
       w.forEach((f) => f());
-      const b = backFromPip;
-      backFromPip = undefined;
+      const b = back;
+      back = undefined;
       const again = last;
-      if (b && b.gen === gen && again && !pending && !active)
-        void open(b.at === undefined ? again : (signal) => again(signal).then((s) => ({ ...s, startAt: b.at })));
+      if (b && b.gen === gen && again && !pending && !active) {
+        pauseNext = b.paused;
+        if (lastReopen) lastReopen(b.at);
+        else void open(b.at === undefined ? again : (signal) => again(signal).then((s) => ({ ...s, startAt: b.at })));
+      }
     } else {
       if (guest) void endGuest().then(() => closing.then(idle));
       // A floating picture is still seen: its stream closes when the window does (below).
-      if (playingHere() && !engine.pip?.floating()) void close();
+      if (playingHere() && !engine.pip?.floating()) hide();
     }
   });
 
@@ -482,11 +504,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     if (on !== state.pip) set({ pip: on });
     // Hidden and no longer floating (it may have floated with no event first): closed as any hidden stream, and kept to
     // open again when the app shows.
-    if (!on && !platform.visible && playingHere()) {
-      const at = state.live || !(state.position > 0) ? undefined : state.position;
-      void close();
-      if (last) backFromPip = at === undefined ? { gen } : { gen, at };
-    }
+    if (!on && !platform.visible && playingHere()) hide();
   });
 
   platform.onNetwork((online) => {

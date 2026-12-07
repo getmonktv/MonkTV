@@ -77,13 +77,16 @@ function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}, o
     /** Streams held now, and at most. */
     held: number;
     maxHeld: number;
+    /** The last open's `reopen`: what the gate calls once the app shows after hiding closed the stream. */
+    reopen?: (at: number | undefined) => void;
   } = {
     opened,
     closes: 0,
     held: 0,
     maxHeld: 0,
-    async open(resolve): Promise<OpenResult> {
+    async open(resolve, reopen): Promise<OpenResult> {
       const me = ++calls;
+      pb.reopen = reopen;
       pb.held = 0;
       if (openMs) await new Promise((r) => setTimeout(r, openMs));
       if (me !== calls) return { ok: false, superseded: true };
@@ -910,6 +913,34 @@ describe('play controller: the account in use', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(ctl.getState().ask?.recent).toBe(false);
     await ctl.stop();
+  });
+
+  it('back from the background: the same film opens again where it was, through the check (asked when full)', async () => {
+    vi.useFakeTimers();
+    let t = 1_000_000;
+    const a = source('a', [FREE, FULL]);
+    const { ctl, playback, find } = setup([a], { a: { candidates: [cand('k1')] } }, {}, { now: () => t });
+    const done = ctl.playTitle(movie);
+    await vi.advanceTimersByTimeAsync(0);
+    find.release('a');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await done).toEqual({ ok: true });
+    playback.emit({ status: 'playing', position: 42 });
+    t += 1000;
+    playback.emit({ status: 'idle' }); // hidden: the gate closed it
+    playback.reopen!(42); // shown again
+    await vi.advanceTimersByTimeAsync(0);
+    // The provider still counts the stream that just closed: the user is asked, nothing opens by itself.
+    expect(ctl.getState().ask).toMatchObject({ recent: true, item: { kind: 'title', title: movie } });
+    expect(playback.opened).toHaveLength(1);
+    ctl.answer('open');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(playback.opened.map((s) => [s.url, s.startAt])).toEqual([
+      ['a/k1', undefined],
+      ['a/k1', 42],
+    ]);
+    expect(ctl.getState()).toMatchObject({ working: false, playing: { kind: 'title' } });
+    expect(playback.maxHeld).toBe(1);
   });
 
   it('a refusal the player saw by itself says the account may be in use only for IPTV', async () => {
