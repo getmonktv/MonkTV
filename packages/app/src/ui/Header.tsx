@@ -171,7 +171,7 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
       testID={testID}
     >
       {deep || onBack ? (
-        <View style={{ marginRight: u.stacked ? 8 : u.px(16) }}>
+        <View style={{ marginRight: u.size(8, 16) }}>
           <BackButton close={close} onPress={onBack} />
         </View>
       ) : null}
@@ -217,8 +217,8 @@ export function PageTitle({
       {u.tv ? (
         <View style={{ height: 1, marginTop: u.px(12), backgroundColor: color.hairline }} />
       ) : (
-        <View style={{ marginTop: u.stacked ? 2 : u.px(6) }} testID="page-rule">
-          <Brush kind="rule" width="100%" height={u.stacked ? 12 : u.px(10)} color={color.bone} />
+        <View style={{ marginTop: u.size(2, 6) }} testID="page-rule">
+          <Brush kind="rule" width="100%" height={u.size(12, 10)} color={color.bone} />
         </View>
       )}
     </View>
@@ -251,7 +251,7 @@ export function BackPage({
         keepTop
         contentStyle={{
           paddingTop: u.stacked ? 0 : top + u.px(64),
-          paddingBottom: bottom + (u.stacked ? 24 : u.px(64)),
+          paddingBottom: bottom + u.size(24, 64),
         }}
       >
         {children}

@@ -58,7 +58,7 @@ export interface CardItem {
 }
 
 const styles = themed((u) => {
-  const pad = u.stacked ? 8 : u.px(14);
+  const pad = u.size(8, 14);
   return {
     art: {
       borderRadius: u.radius.poster,
@@ -71,7 +71,7 @@ const styles = themed((u) => {
     },
     fallback: { position: 'absolute' as const, left: pad, right: pad, textAlign: 'center' as const },
     track: { position: 'absolute' as const, left: pad, right: pad, bottom: pad },
-    caption: { marginTop: u.stacked ? 6 : u.px(12) },
+    caption: { marginTop: u.size(6, 12) },
     live: { position: 'absolute' as const, top: pad, left: pad },
     mark: {
       position: 'absolute' as const,
@@ -119,7 +119,7 @@ export function cardSize(u: Ui, shape: CardShape): { width: number; height: numb
   if (shape === 'wide')
     return {
       width: u.wide.width,
-      height: u.wide.height + (u.stacked ? 6 : u.px(12)) + (u.type.caption.lineHeight as number) * 2,
+      height: u.wide.height + u.size(6, 12) + (u.type.caption.lineHeight as number) * 2,
     };
   if (shape === 'top10') return { width: u.poster.width + u.rank * 0.86, height: u.poster.height };
   return u.poster;

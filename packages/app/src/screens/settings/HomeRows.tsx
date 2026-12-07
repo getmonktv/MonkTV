@@ -102,7 +102,7 @@ function RowName({ row, t }: { row: HomeRow; t: SettingsStrings }): ReactElement
         {row.name}
       </Text>
       {note ? (
-        <Text variant="body" tone="ash" numberOfLines={1} style={{ marginLeft: u.stacked ? 8 : u.px(16) }}>
+        <Text variant="body" tone="ash" numberOfLines={1} style={{ marginLeft: u.size(8, 16) }}>
           {note}
         </Text>
       ) : null}
@@ -184,7 +184,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
         testID="home-rows"
       />
       {ordered ? (
-        <View style={{ flexDirection: 'row', marginTop: u.stacked ? 16 : u.px(32) }}>
+        <View style={{ flexDirection: 'row', marginTop: u.size(16, 32) }}>
           <Button
             label={t.resetOrder}
             focusKey="home-reset"
@@ -497,7 +497,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
   );
   const open = choice ? choices[choice] : undefined;
 
-  const gap = u.stacked ? 12 : u.px(24);
+  const gap = u.size(12, 24);
   const go = (
     <Button
       primary
@@ -623,7 +623,7 @@ function PreviewStrip({
   width: number;
 }): ReactElement | null {
   const u = useUi();
-  const gap = u.stacked ? 8 : u.px(20);
+  const gap = u.size(8, 20);
   const w = Math.floor((width - gap * (PREVIEW_COUNT - 1)) / PREVIEW_COUNT);
   const h = Math.round(w * 1.5);
   if (!preview || preview.state === 'loading')

@@ -98,7 +98,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     : undefined;
   const stacked = u.stacked;
   const side = stacked ? Math.round(u.width * 0.36) : u.px(240);
-  const gap = stacked ? 16 : u.px(40);
+  const gap = u.size(16, 40);
 
   const facts = (
     <View style={stacked ? { alignItems: 'center' } : { width: side }}>
@@ -126,13 +126,13 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
       <Text
         variant={stacked ? 'title' : 'heading'}
         numberOfLines={2}
-        style={{ marginTop: stacked ? 14 : u.px(24), textAlign: stacked ? 'center' : 'left' }}
+        style={{ marginTop: u.size(14, 24), textAlign: stacked ? 'center' : 'left' }}
         testID="person-name"
       >
         {name}
       </Text>
       {life ? (
-        <Text variant="caption" tone="ash" style={{ marginTop: stacked ? 4 : u.px(8) }} testID="person-born">
+        <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="person-born">
           {life}
         </Text>
       ) : null}
@@ -141,7 +141,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
           variant="caption"
           tone="ash"
           numberOfLines={2}
-          style={{ marginTop: stacked ? 2 : u.px(4), textAlign: stacked ? 'center' : 'left' }}
+          style={{ marginTop: u.size(2, 4), textAlign: stacked ? 'center' : 'left' }}
         >
           {person.placeOfBirth}
         </Text>
@@ -152,7 +152,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const about = person ? (
     person.biography ? (
       <View style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }}>
-        <Text variant="heading" accessibilityRole="header" style={{ marginBottom: stacked ? 8 : u.px(16) }}>
+        <Text variant="heading" accessibilityRole="header" style={{ marginBottom: u.size(8, 16) }}>
           {t.biography}
         </Text>
         <Text variant="body" tone="ash" numberOfLines={stacked ? undefined : 8} testID="person-bio">
@@ -162,7 +162,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     ) : null
   ) : failed ? (
     <View style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }}>
-      <Text variant="body" style={{ marginBottom: stacked ? 12 : u.px(24) }} testID="person-failed">
+      <Text variant="body" style={{ marginBottom: u.size(12, 24) }} testID="person-failed">
         {t.failed}
       </Text>
       <FocusGroup style={{ flexDirection: 'row' }}>
@@ -171,17 +171,13 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     </View>
   ) : (
     <Pulse style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }} testID="person-loading">
-      <Skel
-        w={stacked ? 140 : u.px(220)}
-        h={stacked ? 18 : u.px(30)}
-        style={{ marginBottom: stacked ? 12 : u.px(20) }}
-      />
+      <Skel w={u.size(140, 220)} h={u.size(18, 30)} style={{ marginBottom: u.size(12, 20) }} />
       {[1, 0.95, 0.9, 0.6].map((f, k) => (
         <Skel
           key={k}
           w={Math.round((stacked ? u.width - u.gutter * 2 : u.px(900)) * f)}
-          h={stacked ? 12 : u.px(20)}
-          style={{ marginBottom: stacked ? 10 : u.px(14) }}
+          h={u.size(12, 20)}
+          style={{ marginBottom: u.size(10, 14) }}
         />
       ))}
     </Pulse>
@@ -191,7 +187,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const row = (key: 'known' | 'all', title: string, items: CardItem[]): ReactElement | null =>
     loading || items.length ? (
       // Across the whole width: the page's ring room is the row's own.
-      <View style={{ marginTop: stacked ? 16 : u.px(32), marginHorizontal: -ringRoom(u) }}>
+      <View style={{ marginTop: u.size(16, 32), marginHorizontal: -ringRoom(u) }}>
         <Row
           id={`person-${key}`}
           focusPrefix={`person-${key}`}

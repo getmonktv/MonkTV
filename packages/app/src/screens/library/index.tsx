@@ -445,7 +445,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       onClose={() => setFilters(false)}
       testID="library-filters-sheet"
     >
-      <View style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
+      <View style={{ marginBottom: u.size(12, 24) }}>
         <Segmented
           options={kindOptions}
           value={view.kind}
@@ -487,11 +487,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: u.gutter,
-        marginBottom: u.stacked ? 8 : u.px(12),
+        marginBottom: u.size(8, 12),
       }}
     >
       <Button icon="chevron-left" label={t.lists} focusKey={BACK} testID={BACK} onPress={closeList} />
-      <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.stacked ? 12 : u.px(24) }}>
+      <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.size(12, 24) }}>
         {opened.list.name}
       </Text>
     </View>
@@ -657,14 +657,14 @@ function CoverCard({
             bottom: 0,
             flexDirection: 'row',
             alignItems: 'center',
-            padding: u.stacked ? 12 : u.px(20),
+            padding: u.size(12, 20),
             borderBottomLeftRadius: u.radius.poster,
             borderBottomRightRadius: u.radius.poster,
             backgroundColor: media.scrim,
           }}
         >
-          <Icon name="list" size={u.stacked ? 18 : u.px(28)} color={color.bone} />
-          <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.stacked ? 8 : u.px(14) }}>
+          <Icon name="list" size={u.size(18, 28)} color={color.bone} />
+          <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.size(8, 14) }}>
             {cover.list.name}
           </Text>
         </View>

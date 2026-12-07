@@ -24,7 +24,7 @@ export function QrCode({
     <View
       testID={testID}
       accessibilityLabel={label}
-      style={{ backgroundColor: '#FFFFFF', padding: u.stacked ? 12 : u.px(20), borderRadius: u.radius.panel }}
+      style={{ backgroundColor: '#FFFFFF', padding: u.size(12, 20), borderRadius: u.radius.panel }}
     >
       <Svg width={side} height={side} viewBox={`0 0 ${qr.size} ${qr.size}`}>
         <Path d={qr.path} fill="#000000" />

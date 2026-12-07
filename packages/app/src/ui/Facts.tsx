@@ -42,7 +42,7 @@ export const Facts = memo(function Facts({
   const seasons = (detail?.seasons ?? []).filter((s) => s.number > 0 && s.episodeCount > 0).length;
   if (seasons) parts.push(plural(seasons, lang, SEASONS[lang]));
   const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres).map((g) => genreName(g, lang));
-  const item = { marginRight: u.stacked ? 12 : u.px(24) };
+  const item = { marginRight: u.size(12, 24) };
   const settled = useSettled(!!detail);
   const shown = useTo({ opacity: settled ? 1 : 0 }, motion.fadeMs);
   const badge = useTo({ opacity: imdb ? 1 : 0 }, motion.fadeMs);
@@ -57,7 +57,7 @@ export const Facts = memo(function Facts({
           // One line: a wrapped item is clipped away whole.
           height: Math.max(u.chip, u.type.caption.lineHeight as number),
           overflow: 'hidden',
-          marginBottom: u.stacked ? 12 : u.px(18),
+          marginBottom: u.size(12, 18),
         },
         shown as object,
       ]}
@@ -71,9 +71,9 @@ export const Facts = memo(function Facts({
           <View
             style={{
               backgroundColor: '#F5C518',
-              borderRadius: u.stacked ? 3 : u.px(5),
-              paddingHorizontal: u.stacked ? 4 : u.px(7),
-              marginRight: u.stacked ? 5 : u.px(8),
+              borderRadius: u.size(3, 5),
+              paddingHorizontal: u.size(4, 7),
+              marginRight: u.size(5, 8),
             }}
           >
             <Text variant="caption" style={{ color: '#000000', ...font('700') }}>

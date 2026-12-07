@@ -113,8 +113,8 @@ export function ProfilePicker(): ReactElement {
     if (p.pin && (p.id !== current || !closable)) setAsking(p);
     else open(p);
   };
-  const side = u.stacked ? 104 : u.px(200);
-  const gap = u.stacked ? 20 : u.px(48);
+  const side = u.size(104, 200);
+  const gap = u.size(20, 48);
   const keys = list.map((p) => tileKey(p.id)).concat(canAdd ? [ADD] : []);
   const cols = u.stacked ? 2 : keys.length;
   const next = (d: string, from: string): string | undefined => {
@@ -134,10 +134,10 @@ export function ProfilePicker(): ReactElement {
           <BackButton close onPress={() => profiles.pick(false)} testID="profiles-close" />
         </View>
       ) : null}
-      <View style={{ marginBottom: u.stacked ? 24 : u.px(48) }}>
-        <Lockup height={u.stacked ? 48 : u.px(72)} mood={picked ? 'awake' : 'still'} />
+      <View style={{ marginBottom: u.size(24, 48) }}>
+        <Lockup height={u.size(48, 72)} mood={picked ? 'awake' : 'still'} />
       </View>
-      <Text variant="display" accessibilityRole="header" style={{ marginBottom: u.stacked ? 32 : u.px(72) }}>
+      <Text variant="display" accessibilityRole="header" style={{ marginBottom: u.size(32, 72) }}>
         {t.title}
       </Text>
       <FocusGroup
@@ -163,10 +163,10 @@ export function ProfilePicker(): ReactElement {
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
             <Avatar profile={p} size={side} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 10 : u.px(20) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(10, 20) }}>
               {p.pin ? (
-                <View style={{ marginRight: u.stacked ? 4 : u.px(8) }} accessibilityLabel={t.locked}>
-                  <Icon name="lock" size={u.stacked ? 16 : u.px(28)} color={color.ash} />
+                <View style={{ marginRight: u.size(4, 8) }} accessibilityLabel={t.locked}>
+                  <Icon name="lock" size={u.size(16, 28)} color={color.ash} />
                 </View>
               ) : null}
               <Text variant="heading" numberOfLines={2} style={{ flexShrink: 1, textAlign: 'center' }}>
@@ -179,8 +179,8 @@ export function ProfilePicker(): ReactElement {
               </Text>
             ) : null}
             {picked === p.id ? (
-              <View style={{ marginTop: u.stacked ? 8 : u.px(16) }}>
-                <Busy size={u.stacked ? 24 : u.px(40)} />
+              <View style={{ marginTop: u.size(8, 16) }}>
+                <Busy size={u.size(24, 40)} />
               </View>
             ) : null}
           </Focusable>
@@ -211,7 +211,7 @@ export function ProfilePicker(): ReactElement {
               variant="heading"
               tone="ash"
               numberOfLines={2}
-              style={{ marginTop: u.stacked ? 10 : u.px(20), textAlign: 'center' }}
+              style={{ marginTop: u.size(10, 20), textAlign: 'center' }}
             >
               {t.add}
             </Text>
@@ -257,7 +257,7 @@ export function PinDialog({
   const cancel = onCancel ?? onClose;
   const t = useStrings(shellStrings).pin;
   const u = useUi();
-  const gap = u.stacked ? 10 : u.px(16);
+  const gap = u.size(10, 16);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
   const submit = (): void => {

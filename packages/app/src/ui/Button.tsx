@@ -18,12 +18,12 @@ const styles = themed((u) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     height: u.button,
-    paddingHorizontal: u.stacked ? 18 : u.px(32),
+    paddingHorizontal: u.size(18, 32),
     borderRadius: u.radius.control,
     borderWidth: 1,
   },
-  icon: { marginRight: u.stacked ? 8 : u.px(12) },
-  iconSize: u.stacked ? 18 : u.px(28),
+  icon: { marginRight: u.size(8, 12) },
+  iconSize: u.size(18, 28),
 }));
 
 export interface ButtonProps extends PressOptions {

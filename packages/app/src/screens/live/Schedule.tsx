@@ -48,9 +48,9 @@ export interface ScheduleProps {
 const SPAN = 7;
 
 const sz = themed((u) => ({
-  row: u.stacked ? 56 : u.px(84),
-  time: u.stacked ? 78 : u.px(150),
-  gap: u.stacked ? 12 : u.px(20),
+  row: u.size(56, 84),
+  time: u.size(78, 150),
+  gap: u.size(12, 20),
   logo: u.stacked ? { width: 56, height: 34 } : { width: u.px(96), height: u.px(58) },
 }));
 
@@ -326,21 +326,17 @@ function Panel({
         ) : null}
       </View>
       {p ? (
-        <Text
-          variant={u.stacked ? 'heading' : 'title'}
-          numberOfLines={2}
-          style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-        >
+        <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={2} style={{ marginTop: u.size(6, 10) }}>
           {p.title}
         </Text>
       ) : null}
       {p && description ? (
-        <Text variant="body" tone="ash" numberOfLines={4} style={{ marginTop: u.stacked ? 4 : u.px(8) }}>
+        <Text variant="body" tone="ash" numberOfLines={4} style={{ marginTop: u.size(4, 8) }}>
           {description}
         </Text>
       ) : null}
       {past && !keep ? (
-        <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 6 : u.px(10) }}>
+        <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
           {t.schedule.noCatchup}
         </Text>
       ) : null}
@@ -382,7 +378,7 @@ export function ProgrammeRow({
         height: s.row,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: u.stacked ? 10 : u.px(16),
+        paddingHorizontal: u.size(10, 16),
         borderRadius: u.radius.panel,
         // A dense row: inverted under the focus, washHi when chosen.
         backgroundColor: focused ? color.solid : chosen ? color.cardFocus : 'transparent',
@@ -400,8 +396,8 @@ export function ProgrammeRow({
               tone="ash"
               style={{
                 position: 'absolute',
-                right: u.stacked ? 10 : u.px(16),
-                top: u.stacked ? 2 : u.px(4),
+                right: u.size(10, 16),
+                top: u.size(2, 4),
               }}
             >
               {t.schedule.nowAt.replace('{time}', formatTime(now, lang))}

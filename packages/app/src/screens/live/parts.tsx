@@ -84,12 +84,12 @@ export const sizes = themed((u) => ({
   rail: u.px(340),
   list: u.px(740),
   /** Channel cell height (without cellPad). */
-  row: u.stacked ? 72 : u.px(100),
-  railRow: u.stacked ? 52 : u.px(60),
+  row: u.size(72, 100),
+  railRow: u.size(52, 60),
   logo: u.stacked ? { width: 64, height: 40 } : { width: u.px(120), height: u.px(72) },
-  num: u.stacked ? 28 : u.px(76),
-  radius: u.stacked ? 8 : u.px(10),
-  pad: u.stacked ? 8 : u.px(20),
+  num: u.size(28, 76),
+  radius: u.size(8, 10),
+  pad: u.size(8, 20),
 }));
 
 /** A channel logo on stone, or its monogram when there is none, until it loads, or when it failed. */
@@ -180,7 +180,7 @@ export const ChannelName = memo(function ChannelName({
       >
         {l.name}
       </Text>
-      {tag && l.tag ? <Chip label={l.tag} tone="outline" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
+      {tag && l.tag ? <Chip label={l.tag} tone="outline" style={{ marginLeft: u.size(6, 12) }} /> : null}
     </View>
   );
 });
@@ -221,8 +221,8 @@ export function LineBar({ width }: { width: number | `${number}%` }): ReactEleme
     <View
       style={{
         width,
-        height: u.stacked ? 10 : u.px(16),
-        marginVertical: u.stacked ? 3 : u.px(5),
+        height: u.size(10, 16),
+        marginVertical: u.size(3, 5),
         borderRadius: 4,
         backgroundColor: color.stone,
       }}
@@ -251,8 +251,8 @@ function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactE
         {onAir ? p.title : `${formatTime(p.start, lang)}  ${p.title}`}
       </Text>
       {onAir ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 3 : u.px(4) }}>
-          <View style={{ width: u.stacked ? 64 : u.px(160) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(3, 4) }}>
+          <View style={{ width: u.size(64, 160) }}>
             <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
           </View>
           {next ? (
@@ -260,7 +260,7 @@ function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactE
               variant="caption"
               tone="ash"
               numberOfLines={1}
-              style={{ flex: 1, marginLeft: u.stacked ? 8 : u.px(14) }}
+              style={{ flex: 1, marginLeft: u.size(8, 14) }}
             >{`${formatTime(next.start, lang)} ${next.title}`}</Text>
           ) : null}
         </View>
@@ -363,17 +363,17 @@ const ChannelCell = memo(function ChannelCell({
           {String(row.num)}
         </Text>
         <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
-        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
+        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.size(4, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
-            {playing ? <Chip label={t.live} tone="live" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
+            {playing ? <Chip label={t.live} tone="live" style={{ marginLeft: u.size(6, 12) }} /> : null}
           </View>
-          <View style={{ marginTop: u.stacked ? 2 : u.px(2) }} testID={`live-epg-${pos}`}>
+          <View style={{ marginTop: u.size(2, 2) }} testID={`live-epg-${pos}`}>
             <EpgLines nn={nn} now={now} />
           </View>
         </View>
         {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
-        {playing ? <LiveBars size={u.stacked ? 16 : u.px(28)} /> : null}
+        {playing ? <LiveBars size={u.size(16, 28)} /> : null}
       </Inverted.Provider>
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
@@ -403,7 +403,7 @@ export const RailCell = memo(function RailCell({
           height: sz.railRow,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingLeft: sz.pad + (entry.indent ? (u.stacked ? 16 : u.px(24)) : 0),
+          paddingLeft: sz.pad + (entry.indent ? u.size(16, 24) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
           // The focus is the inverted card (as ARVIO's category sidebar); the chosen one is on washHi.
@@ -415,12 +415,8 @@ export const RailCell = memo(function RailCell({
       aria-selected={selected}
     >
       {entry.kind === 'search' ? (
-        <View style={{ marginRight: u.stacked ? 10 : u.px(16) }}>
-          <Icon
-            name="search"
-            size={u.stacked ? 18 : u.px(28)}
-            color={focused ? color.ink : selected ? color.bone : color.ash}
-          />
+        <View style={{ marginRight: u.size(10, 16) }}>
+          <Icon name="search" size={u.size(18, 28)} color={focused ? color.ink : selected ? color.bone : color.ash} />
         </View>
       ) : null}
       <Text
@@ -432,8 +428,8 @@ export const RailCell = memo(function RailCell({
         {entry.label}
       </Text>
       {entry.lock ? (
-        <View style={{ marginLeft: u.stacked ? 8 : u.px(12) }} testID={`live-rail-lock-${entry.id}`}>
-          <Icon name="lock" size={u.stacked ? 16 : u.px(24)} color={focused ? color.ink : color.ash} />
+        <View style={{ marginLeft: u.size(8, 12) }} testID={`live-rail-lock-${entry.id}`}>
+          <Icon name="lock" size={u.size(16, 24)} color={focused ? color.ink : color.ash} />
         </View>
       ) : null}
       {entry.kind === 'search' ? null : (
@@ -545,7 +541,7 @@ export function GroupSheet({
   const renderCell = useRailCell(selected);
   const onPress = useCallback((e: RailEntry) => onPick(e), [onPick]);
   const sid = entries.find((e) => e.id === selected)?.sourceId ?? entries.find((e) => e.sourceId)?.sourceId;
-  const gap = u.stacked ? 12 : u.px(24);
+  const gap = u.size(12, 24);
   return (
     <Sheet title={t.categories} focusKey="group-sheet" onClose={onClose} testID="group-sheet" size="full">
       {entries.length > FILTER_FROM ? (
@@ -601,8 +597,8 @@ export function GroupSheet({
           style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 0 : gap, minHeight: u.button }}
           testID="group-manage"
         >
-          <Icon name="settings" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
-          <Text variant="body" tone="ash" style={{ marginLeft: u.stacked ? 10 : u.px(16) }}>
+          <Icon name="settings" size={u.size(18, 28)} color={color.ash} />
+          <Text variant="body" tone="ash" style={{ marginLeft: u.size(10, 16) }}>
             {t.manageGroups}
           </Text>
         </Pressable>
@@ -641,16 +637,12 @@ export function EmptyLive({
           justifyContent: 'center',
           backgroundColor: color.ink,
           paddingTop: top,
-          paddingBottom: bottom + (u.stacked ? 48 : u.px(96)),
+          paddingBottom: bottom + u.size(48, 96),
           paddingHorizontal: u.gutter,
         }}
         testID={testID}
       >
-        <Text
-          variant="title"
-          accessibilityRole="header"
-          style={{ textAlign: 'center', marginBottom: u.stacked ? 16 : u.px(32) }}
-        >
+        <Text variant="title" accessibilityRole="header" style={{ textAlign: 'center', marginBottom: u.size(16, 32) }}>
           {loading}
         </Text>
         <SyncNote testID="live-sync" />
@@ -661,7 +653,7 @@ export function EmptyLive({
       style={{
         flex: 1,
         backgroundColor: color.ink,
-        paddingTop: top + (u.stacked ? 16 : u.px(56)),
+        paddingTop: top + u.size(16, 56),
         paddingBottom: bottom,
       }}
       testID={testID}
@@ -863,7 +855,7 @@ export function MiniPlayer({
                   </Pressable>
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-                    <Busy size={u.stacked ? 40 : u.px(64)} disc after={0} />
+                    <Busy size={u.size(40, 64)} disc after={0} />
                     <Text variant="caption" tone="ash" style={{ marginLeft: 10 }}>
                       {t.opening.replace('{name}', channelLabel(item.channel).name)}
                     </Text>
@@ -1043,10 +1035,10 @@ export function NumberOverlay({
           position: 'absolute',
           top,
           right: u.stacked ? 16 : u.gutter,
-          minWidth: u.stacked ? 120 : u.px(260),
+          minWidth: u.size(120, 260),
           alignItems: 'flex-end',
-          paddingVertical: u.stacked ? 10 : u.px(20),
-          paddingHorizontal: u.stacked ? 16 : u.px(32),
+          paddingVertical: u.size(10, 20),
+          paddingHorizontal: u.size(16, 32),
           borderRadius: u.radius.panel,
           // Paper on the scrim, over video or the guide (docs/design.md › Number entry).
           backgroundColor: media.scrim,
@@ -1058,7 +1050,7 @@ export function NumberOverlay({
     >
       <OnMedia.Provider value={true}>
         {big ? <Text variant="display">{big}</Text> : null}
-        <Text variant="body" numberOfLines={1} style={{ maxWidth: u.stacked ? 220 : u.px(520) }}>
+        <Text variant="body" numberOfLines={1} style={{ maxWidth: u.size(220, 520) }}>
           {name}
         </Text>
       </OnMedia.Provider>

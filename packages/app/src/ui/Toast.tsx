@@ -73,9 +73,9 @@ const styles = themed((u) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     maxWidth: u.stacked ? ('92%' as const) : u.px(1100),
-    marginTop: u.stacked ? 8 : u.px(12),
-    paddingVertical: u.stacked ? 10 : u.px(18),
-    paddingHorizontal: u.stacked ? 16 : u.px(32),
+    marginTop: u.size(8, 12),
+    paddingVertical: u.size(10, 18),
+    paddingHorizontal: u.size(16, 32),
     borderRadius: u.radius.panel,
     backgroundColor: color.stone,
     borderWidth: 1,
@@ -86,18 +86,18 @@ const styles = themed((u) => ({
     alignItems: 'stretch' as const,
     borderColor: color.line2,
   },
-  tipHead: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.stacked ? 4 : u.px(6) },
-  tipLabel: { marginLeft: u.stacked ? 6 : u.px(10) },
+  tipHead: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.size(4, 6) },
+  tipLabel: { marginLeft: u.size(6, 10) },
   track: {
-    height: u.stacked ? 3 : u.px(5),
-    marginTop: u.stacked ? 10 : u.px(16),
+    height: u.size(3, 5),
+    marginTop: u.size(10, 16),
     borderRadius: 99,
     overflow: 'hidden' as const,
     backgroundColor: color.line2,
   },
   bar: { flex: 1, backgroundColor: color.bone },
-  mark: u.stacked ? 29 : u.px(48),
-  markGap: { marginRight: u.stacked ? 10 : u.px(16), marginLeft: u.stacked ? -6 : -u.px(12) },
+  mark: u.size(29, 48),
+  markGap: { marginRight: u.size(10, 16), marginLeft: u.stacked ? -6 : -u.px(12) },
 }));
 
 export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): ReactElement | null {
@@ -106,7 +106,7 @@ export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): Reac
   const items = useStore(store, (s) => s.items);
   if (!items.length) return null;
   return (
-    <View style={[st.box, { bottom: bottom + (u.stacked ? 12 : u.px(48)) }]} accessibilityLiveRegion="polite">
+    <View style={[st.box, { bottom: bottom + u.size(12, 48) }]} accessibilityLiveRegion="polite">
       {items.map((t) => (
         <Toast key={t.id} item={t} u={u} />
       ))}
@@ -154,7 +154,7 @@ function Tip({ item, u, enter }: { item: ToastItem; u: Ui; enter: unknown }): Re
   return (
     <MotionView style={[st.toast, st.tip, enter as object]} testID="toast-tip">
       <View style={st.tipHead}>
-        <Icon name="tip" size={u.stacked ? 16 : u.px(24)} color={color.bone} />
+        <Icon name="tip" size={u.size(16, 24)} color={color.bone} />
         <Text variant="label" style={st.tipLabel}>
           {item.label}
         </Text>

@@ -116,7 +116,7 @@ function posIn(focus: string | undefined, prefix: string): number | undefined {
 type Section = 'header' | 'retry' | 'episodes' | 'cast' | 'collection' | 'similar';
 const SECTIONS: readonly Section[] = ['header', 'retry', 'episodes', 'cast', 'collection', 'similar'];
 const gapAbove = (u: Ui, s: Section): number =>
-  s === 'episodes' ? (u.stacked ? 20 : 0) : s === 'header' || s === 'retry' ? 0 : u.stacked ? 16 : u.px(40);
+  s === 'episodes' ? (u.stacked ? 20 : 0) : s === 'header' || s === 'retry' ? 0 : u.size(16, 40);
 /** Poster cards of the saga and More like this. */
 const posterCards = (titles: readonly Title[] | undefined): CardItem[] =>
   (titles ?? []).map((x) => ({ id: x.id, title: x.name, of: x, image: x.poster }));
@@ -579,11 +579,11 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
               paddingTop: u.stacked ? frame.top + 64 : frame.top + u.px(240),
             }}
           >
-            <Text variant="title" style={{ marginBottom: u.stacked ? 8 : u.px(16) }} testID="title-failed">
+            <Text variant="title" style={{ marginBottom: u.size(8, 16) }} testID="title-failed">
               {id ? t.loadFailed : t.missing}
             </Text>
             {id ? (
-              <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
+              <FocusGroup style={{ flexDirection: 'row', marginTop: u.size(12, 24) }}>
                 <Button
                   label={t.retry}
                   focusKey="title-retry"
@@ -649,7 +649,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
         }}
       >
         <RevealContext.Provider value={reveal}>
-          <View ref={body} style={{ paddingBottom: frame.bottom + (u.stacked ? 32 : u.px(96)) }}>
+          <View ref={body} style={{ paddingBottom: frame.bottom + u.size(32, 96) }}>
             {section(
               'header',
               <>
@@ -697,8 +697,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
             )}
             {section(
               'retry',
-              <View style={{ paddingHorizontal: u.gutter, marginBottom: u.stacked ? 16 : u.px(32) }}>
-                <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
+              <View style={{ paddingHorizontal: u.gutter, marginBottom: u.size(16, 32) }}>
+                <Text variant="body" tone="ash" style={{ marginBottom: u.size(10, 16) }}>
                   {t.loadFailed}
                 </Text>
                 <FocusGroup style={{ flexDirection: 'row' }}>
@@ -813,7 +813,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
  *  under the text, bands from the box's edges hide the glows gradually toward it (left of it on wide screens, under it
  *  everywhere). They dim with the box. */
 function Seams({ u, box, dim }: { u: Ui; box: HeroBox; dim: unknown }): ReactElement {
-  const band = u.stacked ? 120 : u.px(240);
+  const band = u.size(120, 240);
   const top = u.stacked ? 0 : box.top;
   return (
     <MotionView style={[{ position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' }, dim as object]}>
@@ -952,7 +952,7 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
   );
 }
 
-const castWidth = (u: Ui): number => (u.stacked ? 84 : u.px(150));
+const castWidth = (u: Ui): number => u.size(84, 150);
 /** Room for a focused photo's ring and growth inside the horizontal scroll view, which clips its content. */
 const castPad = (u: Ui): number => (u.stacked ? 0 : ringRoom(u) + Math.ceil(castWidth(u) * 0.03));
 
@@ -1003,7 +1003,7 @@ const Cast = memo(function Cast({
       <Text
         variant="heading"
         accessibilityRole="header"
-        style={{ paddingLeft: u.gutter, marginBottom: u.stacked ? 10 : u.px(20) }}
+        style={{ paddingLeft: u.gutter, marginBottom: u.size(10, 20) }}
       >
         {t.cast}
       </Text>
@@ -1011,12 +1011,12 @@ const Cast = memo(function Cast({
         <Pulse testID="title-cast-loading" style={{ flexDirection: 'row', paddingLeft: u.gutter, overflow: 'hidden' }}>
           {Array.from({ length: u.stacked ? 5 : 9 }, (_, k) => (
             <View key={k} style={{ width: w, marginRight: u.gap }}>
-              <Skel w={w} h={w} r={u.radius.pill} style={{ marginBottom: u.stacked ? 6 : u.px(12) }} />
+              <Skel w={w} h={w} r={u.radius.pill} style={{ marginBottom: u.size(6, 12) }} />
               <View style={{ height: line, justifyContent: 'center' }}>
-                <Skel w={w} h={u.stacked ? 12 : u.px(18)} />
+                <Skel w={w} h={u.size(12, 18)} />
               </View>
               <View style={{ height: line, justifyContent: 'center' }}>
-                <Skel w={Math.round(w * 0.6)} h={u.stacked ? 12 : u.px(18)} />
+                <Skel w={Math.round(w * 0.6)} h={u.size(12, 18)} />
               </View>
             </View>
           ))}
@@ -1091,7 +1091,7 @@ const CastCard = memo(function CastCard({
       style={{ width: w, marginRight: u.gap }}
       testID={`title-cast-${pos}`}
     >
-      <MotionView style={[circle, { marginBottom: u.stacked ? 6 : u.px(12) }, lift]}>
+      <MotionView style={[circle, { marginBottom: u.size(6, 12) }, lift]}>
         <View
           style={[circle, { overflow: 'hidden', backgroundColor: color.stone }]}
           testID={`title-cast-circle-${pos}`}

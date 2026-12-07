@@ -35,7 +35,7 @@ const cleanField = (v: string, link: boolean): string => (link ? v.replace(/\s+/
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 const styles = themed((u) => ({
-  field: { marginBottom: u.stacked ? 12 : u.px(24), width: '100%' as const },
+  field: { marginBottom: u.size(12, 24), width: '100%' as const },
   box: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -53,7 +53,7 @@ const styles = themed((u) => ({
     minHeight: u.button,
     flex: 1,
     borderRadius: u.radius.control,
-    paddingHorizontal: u.stacked ? 14 : u.px(24),
+    paddingHorizontal: u.size(14, 24),
     // The ring is the focus; the browser draws none.
     ...({ outlineStyle: 'none' } as unknown as TextStyle),
   },
@@ -68,14 +68,14 @@ const styles = themed((u) => ({
   // A link's lines: the field grows with them, as tall as this copy of its text (the same type and padding).
   lines: {
     ...u.type.body,
-    paddingHorizontal: u.stacked ? 14 : u.px(24),
+    paddingHorizontal: u.size(14, 24),
     paddingVertical: (u.button - (u.type.body.lineHeight ?? 0)) / 2,
     opacity: 0,
     ...BREAK_ANYWHERE,
   },
   wrap: { flex: 1, minHeight: u.button },
-  label: { marginBottom: u.stacked ? 6 : u.px(10) },
-  note: { marginTop: u.stacked ? 6 : u.px(10) },
+  label: { marginBottom: u.size(6, 10) },
+  note: { marginTop: u.size(6, 10) },
 }));
 
 export interface TextFieldProps {

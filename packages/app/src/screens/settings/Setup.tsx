@@ -60,7 +60,7 @@ export function SetupPage({
   useInitialFocus('setup-next');
   const insets = useSafeAreaInsets();
   const c = useChrome();
-  const gap = u.stacked ? 16 : u.px(32);
+  const gap = u.size(16, 32);
   const wide = !u.stacked;
   const column = { width: '100%' as const, maxWidth: wide ? u.px(1040) : undefined };
   // The steps: one bar each, the ones done and this one in the text colour.

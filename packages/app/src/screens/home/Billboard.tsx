@@ -102,7 +102,7 @@ export const Billboard = memo(function Billboard({
               onFocus={onHold}
               testID={`${id}-play`}
             />
-            <View style={{ width: u.stacked ? 10 : u.px(20) }} />
+            <View style={{ width: u.size(10, 20) }} />
             <Button
               icon="info"
               label={t.moreInfo}

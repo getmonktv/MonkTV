@@ -1080,8 +1080,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // Landscape on a phone: nothing under the notch, the Dynamic Island or the rounded corners.
   const left = Math.max(g, frame.left),
     right = Math.max(g, frame.right);
-  const top = frame.top + (u.stacked ? 12 : u.px(48));
-  const bottom = frame.bottom + (u.stacked ? 16 : u.px(48));
+  const top = frame.top + u.size(12, 48);
+  const bottom = frame.bottom + u.size(16, 48);
   const name = zapping
     ? zapping.channel.name
     : shown

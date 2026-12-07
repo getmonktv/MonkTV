@@ -48,14 +48,14 @@ export function EmptyState({
   testID,
 }: EmptyStateProps): ReactElement {
   const u = useUi();
-  const tile = small ? (u.stacked ? 48 : u.px(72)) : u.stacked ? 88 : u.px(176);
-  const space = small ? (u.stacked ? 12 : u.px(24)) : u.stacked ? 24 : u.px(48);
+  const tile = small ? u.size(48, 72) : u.size(88, 176);
+  const space = small ? u.size(12, 24) : u.size(24, 48);
   const first = !!mood && !shown.has(title);
   if (mood) shown.add(title);
   return (
     <View
       style={[
-        { alignItems: 'center', justifyContent: 'center', paddingBottom: small ? space : u.stacked ? 48 : u.px(96) },
+        { alignItems: 'center', justifyContent: 'center', paddingBottom: small ? space : u.size(48, 96) },
         inline ? null : { flex: 1, paddingHorizontal: u.gutter },
         style,
       ]}
@@ -85,11 +85,7 @@ export function EmptyState({
         {title}
       </Text>
       {body ? (
-        <Text
-          variant="body"
-          tone="ash"
-          style={[{ marginTop: u.stacked ? 8 : u.px(16), maxWidth: u.stacked ? 300 : u.px(820) }, CENTER]}
-        >
+        <Text variant="body" tone="ash" style={[{ marginTop: u.size(8, 16), maxWidth: u.size(300, 820) }, CENTER]}>
           {body}
         </Text>
       ) : null}
@@ -131,9 +127,9 @@ export function Notice({
           alignItems: 'center',
           alignSelf: 'flex-start',
           maxWidth: u.stacked ? '100%' : u.px(900),
-          paddingVertical: u.stacked ? 10 : u.px(18),
-          paddingLeft: u.stacked ? 10 : u.px(18),
-          paddingRight: u.stacked ? 16 : u.px(32),
+          paddingVertical: u.size(10, 18),
+          paddingLeft: u.size(10, 18),
+          paddingRight: u.size(16, 32),
           borderRadius: u.radius.panel,
           backgroundColor: color.stone,
           borderWidth: 1,
@@ -143,8 +139,8 @@ export function Notice({
       ]}
       testID={testID}
     >
-      <View style={{ marginRight: u.stacked ? 10 : u.px(16) }}>
-        <Mark mood={mood} size={u.stacked ? 29 : u.px(48)} />
+      <View style={{ marginRight: u.size(10, 16) }}>
+        <Mark mood={mood} size={u.size(29, 48)} />
       </View>
       <Text variant="body" style={{ flexShrink: 1 }}>
         {text}

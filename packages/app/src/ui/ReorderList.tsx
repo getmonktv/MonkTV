@@ -200,8 +200,8 @@ function ReorderRowImpl<T>({
 }): ReactElement {
   const u = useUi();
   const key = `${p.prefix}-${pos}`;
-  const pad = u.stacked ? 12 : u.px(24);
-  const badge = u.stacked ? 28 : u.px(48);
+  const pad = u.size(12, 24);
+  const badge = u.size(28, 48);
   const drag = {
     onStart: () => ctl.dragStart(pos),
     onMove: (dy: number, y: number) => ctl.dragMove(dy, y),
@@ -226,8 +226,8 @@ function ReorderRowImpl<T>({
         {
           flexDirection: 'row',
           alignItems: 'stretch',
-          minHeight: u.stacked ? 64 : u.px(104),
-          marginBottom: u.stacked ? 8 : u.px(12),
+          minHeight: u.size(64, 104),
+          marginBottom: u.size(8, 12),
           borderRadius: u.radius.panel,
           ...surface(color),
         },

@@ -63,7 +63,7 @@ export function Page({
         ) : (
           <ScrollPage
             keep="page"
-            contentStyle={[column, { paddingTop: u.stacked ? 8 : u.px(16), paddingBottom: frame.bottom + 24 }]}
+            contentStyle={[column, { paddingTop: u.size(8, 16), paddingBottom: frame.bottom + 24 }]}
           >
             {children}
           </ScrollPage>
@@ -89,7 +89,7 @@ export function FormPage({
 }): ReactElement {
   const u = useUi();
   const insets = useSafeAreaInsets();
-  const gap = u.stacked ? 12 : u.px(24);
+  const gap = u.size(12, 24);
   const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
@@ -133,9 +133,9 @@ export function Section({ label, testID }: { label: string; testID?: string }): 
       numberOfLines={1}
       testID={testID}
       style={{
-        marginTop: u.stacked ? 16 : u.px(32),
-        marginBottom: u.stacked ? 8 : u.px(14),
-        marginLeft: u.stacked ? 4 : u.px(8),
+        marginTop: u.size(16, 32),
+        marginBottom: u.size(8, 14),
+        marginLeft: u.size(4, 8),
       }}
     >
       {label}

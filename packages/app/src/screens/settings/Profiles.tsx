@@ -48,7 +48,7 @@ export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
               style={st.line}
               onPress={() => go({ page: 'profile', id: x.id }, `settings-profile-${x.id}`)}
             >
-              <Avatar profile={x} size={u.stacked ? 36 : u.px(56)} />
+              <Avatar profile={x} size={u.size(36, 56)} />
               <Text variant="body" numberOfLines={1} style={[st.lineText, { marginLeft: st.gap }]}>
                 {profileName(x, main)}
               </Text>

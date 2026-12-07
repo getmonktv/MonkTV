@@ -17,7 +17,7 @@ import { Pressable, Ring, useNextChild, usePress } from './press';
 import { font, color, motion, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
-const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
+const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + u.size(6, 10);
 /** Room for the ring, its glow and (wide screens that animate) the 5 % growth: a horizontal scroll view clips its
  *  content. */
 const railPad = (u: Ui, shape?: CardShape): number =>
@@ -37,19 +37,19 @@ export const rowHeight = (u: Ui, shape: CardShape): number =>
   railPad(u, shape) * 2 +
   cardSize(u, shape).height +
   (shape === 'card' ? footerHeight(u) : 0) +
-  (u.stacked ? 10 : u.px(16));
+  u.size(10, 16);
 
 const styles = themed((u) => ({
   head: { height: headH(u), justifyContent: 'flex-end' as const },
   rail: { paddingTop: railPad(u), paddingBottom: railPad(u) },
   railLarge: { paddingTop: railPad(u, 'card'), paddingBottom: railPad(u, 'card') },
   skeleton: { flexDirection: 'row' as const, overflow: 'hidden' as const },
-  skelCaption: { marginTop: u.stacked ? 6 : u.px(12) },
+  skelCaption: { marginTop: u.size(6, 12) },
 }));
 
 /** The cards; with `on`, rising and fading in where the skeleton was. */
 function Rise({ u, on, children }: { u: Ui; on: boolean; children: ReactNode }): ReactElement {
-  const enter = useFrom(on ? { opacity: 0, y: u.stacked ? 8 : u.px(12) } : undefined, motion.enterMs);
+  const enter = useFrom(on ? { opacity: 0, y: u.size(8, 12) } : undefined, motion.enterMs);
   return <MotionView style={enter as object}>{children}</MotionView>;
 }
 
@@ -90,13 +90,8 @@ function Skeleton({
           <Skel w={art.width} h={art.height} r={u.radius.poster} />
           {shape === 'wide' ? (
             <>
-              <Skel w={u.stacked ? 160 : u.px(300)} h={bar} r={bar / 2} style={st.skelCaption} />
-              <Skel
-                w={u.stacked ? 96 : u.px(180)}
-                h={bar}
-                r={bar / 2}
-                style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-              />
+              <Skel w={u.size(160, 300)} h={bar} r={bar / 2} style={st.skelCaption} />
+              <Skel w={u.size(96, 180)} h={bar} r={bar / 2} style={{ marginTop: u.size(6, 10) }} />
             </>
           ) : null}
         </View>
@@ -191,15 +186,15 @@ const ViewAll = memo(function ViewAll({
             backgroundColor: veil(focused ? 0.14 : 0.06),
             alignItems: 'center',
             justifyContent: 'center',
-            padding: u.stacked ? 8 : u.px(16),
+            padding: u.size(8, 16),
           }}
         >
-          <Icon name="chevron-right" size={u.stacked ? 28 : u.px(48)} color={focused ? color.bone : color.ash} />
+          <Icon name="chevron-right" size={u.size(28, 48)} color={focused ? color.bone : color.ash} />
           <Text
             variant="body"
             tone={focused ? 'bone' : 'ash'}
             numberOfLines={2}
-            style={{ textAlign: 'center', marginTop: u.stacked ? 6 : u.px(12) }}
+            style={{ textAlign: 'center', marginTop: u.size(6, 12) }}
           >
             {label}
           </Text>

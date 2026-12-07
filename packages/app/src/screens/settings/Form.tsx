@@ -265,7 +265,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
       : error && error !== 'empty' && (error !== 'missing' || !missing)
         ? t.errors[error]
         : undefined;
-  const gap = u.stacked ? 12 : u.px(24);
+  const gap = u.size(12, 24);
   const go = (
     <Button
       primary

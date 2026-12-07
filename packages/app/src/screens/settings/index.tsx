@@ -671,10 +671,10 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
   return (
     <View testID="settings-about">
-      <View style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
-        <Lockup height={u.stacked ? 30 : u.px(44)} />
+      <View style={{ marginBottom: u.size(12, 24) }}>
+        <Lockup height={u.size(30, 44)} />
       </View>
-      <Text variant="heading" style={{ marginBottom: u.stacked ? 4 : u.px(8) }}>
+      <Text variant="heading" style={{ marginBottom: u.size(4, 8) }}>
         {`MonkTV · ${t.version.replace('{v}', VERSION)}`}
       </Text>
       <Text variant="body" tone="ash">

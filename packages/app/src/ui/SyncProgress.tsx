@@ -28,7 +28,7 @@ export const SyncLine = memo(function SyncLine({
   const w = useStrings(syncWords);
   const lang = useLang();
   const p = useSources((s) => (s.syncing === id ? s.progress : undefined));
-  const gap = u.stacked ? 6 : u.px(10);
+  const gap = u.size(6, 10);
   return (
     <View>
       <Text variant={variant} tone={tone} numberOfLines={1} testID={testID}>
@@ -49,7 +49,7 @@ export function SyncNote({ testID }: { testID?: string }): ReactElement | null {
   const id = useSources((s) => s.syncing);
   const name = useSources((s) => s.entries.find((e) => e.id === s.syncing)?.name);
   if (!id || !name) return null;
-  const pad = u.stacked ? 16 : u.px(28);
+  const pad = u.size(16, 28);
   return (
     <View
       style={{
@@ -62,12 +62,12 @@ export function SyncNote({ testID }: { testID?: string }): ReactElement | null {
       }}
       testID={testID}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.stacked ? 4 : u.px(8) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.size(4, 8) }}>
         <Text variant="body" numberOfLines={1} style={[font('600'), { flexShrink: 1 }]}>
           {name}
         </Text>
-        <View style={{ marginLeft: u.stacked ? 8 : u.px(12) }}>
-          <Mark mood="drawing" size={u.stacked ? 16 : u.px(24)} />
+        <View style={{ marginLeft: u.size(8, 12) }}>
+          <Mark mood="drawing" size={u.size(16, 24)} />
         </View>
       </View>
       <SyncLine id={id} fallback={w.updating} testID={testID ? `${testID}-line` : undefined} />

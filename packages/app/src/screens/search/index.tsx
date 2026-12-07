@@ -930,15 +930,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   // ── The grid (a filter set) ──
   const fit = posterGrid(u, frame.rail);
   const posterH = fit.posterH;
-  const capGap = u.stacked ? 6 : u.px(12);
-  const rowH =
-    u.ring +
-    u.ringGap +
-    u.lift +
-    posterH +
-    capGap +
-    (u.type.caption.lineHeight as number) +
-    (u.stacked ? 14 : u.px(28));
+  const capGap = u.size(6, 12);
+  const rowH = u.ring + u.ringGap + u.lift + posterH + capGap + (u.type.caption.lineHeight as number) + u.size(14, 28);
   const renderCell = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <PosterCell
@@ -1076,7 +1069,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         flexDirection: 'row',
         justifyContent: u.stacked ? 'flex-start' : 'center',
         paddingHorizontal: u.gutter,
-        marginBottom: u.stacked ? 8 : u.px(4),
+        marginBottom: u.size(8, 4),
       }}
     >
       <FocusGroup focusKey={`${SCOPE}-row`}>
@@ -1104,7 +1097,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         flexWrap: 'wrap',
         alignItems: 'center',
         paddingHorizontal: u.gutter,
-        marginTop: u.stacked ? 8 : u.px(16),
+        marginTop: u.size(8, 16),
       }}
     >
       <RecentLabel label={t.alsoIn} />
@@ -1128,7 +1121,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         <Text
           variant="body"
           tone="ash"
-          style={{ paddingHorizontal: u.gutter, marginTop: u.stacked ? 8 : u.px(16) }}
+          style={{ paddingHorizontal: u.gutter, marginTop: u.size(8, 16) }}
           testID="search-note"
         >
           {note}
@@ -1222,8 +1215,8 @@ function RecentLabel({ label }: { label: string }): ReactElement {
         height: chipHeight(u),
         flexDirection: 'row',
         alignItems: 'center',
-        marginRight: u.stacked ? 8 : u.px(14),
-        marginBottom: u.stacked ? 0 : u.px(14),
+        marginRight: u.size(8, 14),
+        marginBottom: u.size(0, 14),
       }}
     >
       <Text variant="label" tone="ash" numberOfLines={1}>

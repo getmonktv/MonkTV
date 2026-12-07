@@ -63,7 +63,7 @@ const Item = memo(function Item({
   const no = shown.support === 'no';
   const format = formatName(c);
   const reason = no ? (format ? t.cannotPlay.replace('{format}', format) : t.cannotPlayThis) : undefined;
-  const chip = { marginRight: u.stacked ? 6 : u.px(10), marginTop: u.stacked ? 6 : u.px(10) };
+  const chip = { marginRight: u.size(6, 10), marginTop: u.size(6, 10) };
   return (
     <Focusable
       focusKey={focusKey}
@@ -75,8 +75,8 @@ const Item = memo(function Item({
       style={{
         ...surface(color),
         borderRadius: u.radius.panel,
-        padding: u.stacked ? 12 : u.px(20),
-        marginBottom: u.stacked ? 8 : u.px(14),
+        padding: u.size(12, 20),
+        marginBottom: u.size(8, 14),
       }}
     >
       {(focused) => (
@@ -94,7 +94,7 @@ const Item = memo(function Item({
             </View>
           ) : null}
           {reason ? (
-            <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 6 : u.px(10) }}>
+            <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
               {reason}
             </Text>
           ) : null}
@@ -109,7 +109,7 @@ function Loading({ id, u }: { id: string; u: Ui }): ReactElement | null {
   const on = useSources((s) => s.syncing === id);
   if (!on) return null;
   return (
-    <View style={{ maxWidth: u.stacked ? undefined : u.px(720), marginBottom: u.stacked ? 8 : u.px(14) }}>
+    <View style={{ maxWidth: u.stacked ? undefined : u.px(720), marginBottom: u.size(8, 14) }}>
       <SyncLine id={id} fallback="" testID={`title-src-sync-${id}`} />
     </View>
   );
@@ -141,21 +141,21 @@ function GroupView({
           : t.notHere;
   const items = open ? g.items : g.items.slice(0, PAGE);
   return (
-    <View style={{ marginBottom: u.stacked ? 16 : u.px(28) }} testID={`title-src-group-${g.index}`}>
+    <View style={{ marginBottom: u.size(16, 28) }} testID={`title-src-group-${g.index}`}>
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           flexWrap: 'wrap',
-          marginBottom: u.stacked ? 8 : u.px(14),
+          marginBottom: u.size(8, 14),
         }}
       >
-        <Text variant="heading" numberOfLines={1} style={{ marginRight: u.stacked ? 10 : u.px(16), flexShrink: 1 }}>
+        <Text variant="heading" numberOfLines={1} style={{ marginRight: u.size(10, 16), flexShrink: 1 }}>
           {g.source.entry.name}
         </Text>
         {g.state === 'pending' ? (
-          <View style={{ marginRight: u.stacked ? 8 : u.px(12) }}>
-            <Mark mood="drawing" size={u.stacked ? 14 : u.px(24)} />
+          <View style={{ marginRight: u.size(8, 12) }}>
+            <Mark mood="drawing" size={u.size(14, 24)} />
           </View>
         ) : null}
         {/* A list still loading is no error. */}
@@ -277,18 +277,18 @@ export function SourcesSheet({
           variant="body"
           tone="ash"
           numberOfLines={2}
-          style={{ marginTop: u.stacked ? -6 : u.px(-12), marginBottom: u.stacked ? 12 : u.px(24) }}
+          style={{ marginTop: u.size(-6, -12), marginBottom: u.size(12, 24) }}
         >
           {t.sourcesFor.replace('{ep}', subtitle)}
         </Text>
       ) : null}
       {pending ? (
-        <View style={{ alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
-          <Busy size={u.stacked ? 40 : u.px(64)} />
+        <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
+          <Busy size={u.size(40, 64)} />
           <Text
             variant="caption"
             tone="ash"
-            style={{ marginTop: u.stacked ? 8 : u.px(16) }}
+            style={{ marginTop: u.size(8, 16) }}
             testID="title-src-progress"
             accessibilityLiveRegion="polite"
           >
@@ -316,8 +316,8 @@ export function SourcesSheet({
           />
         ) : null}
         {panel.pinned ? (
-          <View style={{ marginBottom: u.stacked ? 16 : u.px(28) }}>
-            <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 6 : u.px(10) }}>
+          <View style={{ marginBottom: u.size(16, 28) }}>
+            <Text variant="caption" tone="ash" style={{ marginBottom: u.size(6, 10) }}>
               {panel.pinned.source.entry.name}
             </Text>
             <Item
@@ -372,7 +372,7 @@ export function AddSourceSheet({ onClose, onAddSource }: { onClose(): void; onAd
           onPress: onAddSource,
         }}
         inline
-        style={{ paddingBottom: u.stacked ? 8 : u.px(16) }}
+        style={{ paddingBottom: u.size(8, 16) }}
       />
     </Sheet>
   );

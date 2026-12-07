@@ -1721,13 +1721,13 @@ function CategoryMenu({
  *  "Profile PIN required"). */
 function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void; onSettings(): void }): ReactElement {
   const u = useUi();
-  const gap = u.stacked ? 10 : u.px(16);
+  const gap = u.size(10, 16);
   return (
     <Dialog title={t.lock.noPinTitle} focusKey="tv-nopin" onClose={onClose} testID="tv-nopin">
       <Text variant="body" tone="ash">
         {t.lock.noPin}
       </Text>
-      <View style={{ flexDirection: 'row', marginTop: u.stacked ? 20 : u.px(32) }}>
+      <View style={{ flexDirection: 'row', marginTop: u.size(20, 32) }}>
         <View style={{ marginRight: gap }}>
           <Button primary label={t.lock.setPin} focusKey="tv-nopin-set" testID="tv-nopin-set" onPress={onSettings} />
         </View>

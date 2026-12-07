@@ -151,17 +151,13 @@ function CrashScreen({ onRestart }: { onRestart(): void }): ReactElement {
   }, []);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: u.gutter }} testID="crash">
-      <View style={{ marginBottom: u.stacked ? 24 : u.px(48) }}>
-        <Mark mood="one-eye-open" size={u.stacked ? 88 : u.px(176)} />
+      <View style={{ marginBottom: u.size(24, 48) }}>
+        <Mark mood="one-eye-open" size={u.size(88, 176)} />
       </View>
       <Text variant="title" style={{ textAlign: 'center' }}>
         {t.title}
       </Text>
-      <Text
-        variant="body"
-        tone="ash"
-        style={{ textAlign: 'center', marginTop: 8, marginBottom: u.stacked ? 24 : u.px(48) }}
-      >
+      <Text variant="body" tone="ash" style={{ textAlign: 'center', marginTop: 8, marginBottom: u.size(24, 48) }}>
         {t.body}
       </Text>
       <Button primary label={t.restart} focusKey="crash-restart" testID="crash-restart" onPress={onRestart} />
@@ -400,13 +396,13 @@ function InUseDialog(): ReactElement | null {
   const body = (ask.recent ? t.recent : t.other)
     .replace('{active}', String(ask.active))
     .replace('{max}', String(ask.max));
-  const gap = u.stacked ? 12 : u.px(24);
+  const gap = u.size(12, 24);
   // Margins, not flex gap: Chromium 68 (the TVs) lacks it.
   const step = u.stacked ? { marginBottom: gap } : { marginRight: gap };
   return (
     <Dialog
       title={t.title}
-      mark={{ mood: 'one-eye-open', size: u.stacked ? 48 : u.px(72) }}
+      mark={{ mood: 'one-eye-open', size: u.size(48, 72) }}
       focusKey="inuse-dialog"
       initialFocus={ask.recent ? 'inuse-open' : 'inuse-retry'}
       pass={CH}
@@ -445,7 +441,7 @@ function InUseDialog(): ReactElement | null {
           onPress={() => player.answer('cancel')}
         />
       </View>
-      <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 16 : u.px(32) }}>
+      <Text variant="caption" tone="ash" style={{ marginTop: u.size(16, 32) }}>
         {t.hint}
       </Text>
     </Dialog>
@@ -465,7 +461,7 @@ function ExitDialog(): ReactElement {
   return (
     <Dialog
       title={t.exitTitle}
-      mark={{ mood: still ? 'still' : 'awake', size: u.stacked ? 64 : u.px(96) }}
+      mark={{ mood: still ? 'still' : 'awake', size: u.size(64, 96) }}
       focusKey="exit-dialog"
       initialFocus="exit-cancel"
       onClose={() => nav.dismissExit()}
@@ -475,7 +471,7 @@ function ExitDialog(): ReactElement {
         style={{
           flexDirection: u.stacked ? 'column' : 'row',
           justifyContent: 'center',
-          marginTop: u.stacked ? 8 : u.px(16),
+          marginTop: u.size(8, 16),
         }}
       >
         <View style={u.stacked ? { marginBottom: 12 } : { marginRight: u.px(24) }}>

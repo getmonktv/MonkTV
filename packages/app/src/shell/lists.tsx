@@ -63,7 +63,7 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
           variant="body"
           tone="ash"
           numberOfLines={1}
-          style={{ marginTop: u.stacked ? -8 : u.px(-16), marginBottom: u.stacked ? 12 : u.px(24) }}
+          style={{ marginTop: u.size(-8, -16), marginBottom: u.size(12, 24) }}
         >
           {title.name}
         </Text>
@@ -163,7 +163,7 @@ export function ListMenu({
   // where it was before the menu (an overlay that replaced it would have no way back).
   const [step, setStep] = useState<'rename' | 'delete' | undefined>();
   const Overlay = u.stacked ? Sheet : Dialog;
-  const gap = u.stacked ? 10 : u.px(18);
+  const gap = u.size(10, 18);
   return (
     <>
       <Overlay title={list.name} focusKey="list-menu" onClose={onClose} testID="list-menu">

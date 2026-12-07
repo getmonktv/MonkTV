@@ -133,8 +133,8 @@ function AvatarRow({
 }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
-  const cell = u.stacked ? 48 : u.px(104);
-  const gap = u.stacked ? 8 : u.px(16);
+  const cell = u.size(48, 104);
+  const gap = u.size(8, 16);
   const pad = u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4);
   const step = cell + gap;
   const tile = tileOf(cell);
@@ -213,7 +213,7 @@ function AvatarRows({ value, onPick }: { value: Choice; onPick(id: Choice): void
       ) : null}
       {(Object.keys(AVATAR_GROUPS) as (keyof typeof AVATAR_GROUPS)[]).map((c, i) => (
         <View key={c} style={{ marginTop: i && u.stacked ? 4 : 0 }}>
-          <Text variant="caption" tone="ash" style={{ marginLeft: u.stacked ? 2 : u.px(8) }}>
+          <Text variant="caption" tone="ash" style={{ marginLeft: u.size(2, 8) }}>
             {t.categories[c]}
           </Text>
           <AvatarRow ids={AVATAR_GROUPS[c]} none={i === 0} value={value} onPick={onPick} />
@@ -256,7 +256,7 @@ export function ProfileDialog({
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | undefined>();
   const hasPhoto = photo ? true : photo === null ? false : !!profile.photo;
-  const gap = u.stacked ? 12 : u.px(20);
+  const gap = u.size(12, 20);
   const done = (): void => {
     const n = name.trim().slice(0, 40);
     if (askName && !n) {
@@ -283,7 +283,7 @@ export function ProfileDialog({
   const preview = (
     <Avatar
       profile={{ ...profile, name: name || t.main, ...(avatar ? { avatar } : { avatar: undefined }) }}
-      size={u.stacked ? 80 : u.px(200)}
+      size={u.size(80, 200)}
       {...(photo !== undefined ? { photo } : {})}
     />
   );

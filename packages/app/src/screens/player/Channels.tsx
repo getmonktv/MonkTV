@@ -257,7 +257,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       onAhead={rows.prefetch}
       itemHeight={sz.row + cellPad(u)}
       focus={listFocus}
-      inset={u.stacked ? 8 : u.px(16)}
+      inset={u.size(8, 16)}
       renderCell={renderRow}
       onPress={onPressRow}
       onFocusItem={onFocusRow}
@@ -423,7 +423,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
 function Note({ text }: { text: string }): ReactElement {
   const u = useUi();
   return (
-    <Text variant="body" tone="ash" style={{ paddingHorizontal: u.stacked ? 16 : u.px(28), paddingTop: u.px(16) }}>
+    <Text variant="body" tone="ash" style={{ paddingHorizontal: u.size(16, 28), paddingTop: u.px(16) }}>
       {text}
     </Text>
   );

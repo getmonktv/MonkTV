@@ -96,7 +96,7 @@ export function Actions({ play, saved }: { play(): void; saved: boolean }): Reac
         onPress={() => toast('Saved', 'success')}
       />
       <Chip label="LIVE" tone="live" />
-      <Mark mood="drawing" size={u.stacked ? 24 : u.px(40)} />
+      <Mark mood="drawing" size={u.size(24, 40)} />
       <Text variant="caption" tone="ash">
         One stream at a time.
       </Text>

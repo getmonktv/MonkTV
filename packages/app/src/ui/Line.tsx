@@ -12,19 +12,19 @@ import { Inverted, color, font, surface, themed, useChrome, usePalette, useUi } 
 import { Text } from './Text';
 
 export const lineStyles = themed((u) => {
-  const gap = u.stacked ? 10 : u.px(16);
-  const switchW = u.stacked ? 44 : u.px(72),
-    switchH = u.stacked ? 26 : u.px(40);
-  const knob = switchH - (u.stacked ? 6 : u.px(10));
+  const gap = u.size(10, 16);
+  const switchW = u.size(44, 72),
+    switchH = u.size(26, 40);
+  const knob = switchH - u.size(6, 10);
   return {
     gap,
     line: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
-      minHeight: u.stacked ? 56 : u.px(88),
-      paddingHorizontal: u.stacked ? 16 : u.px(32),
-      paddingVertical: u.stacked ? 10 : u.px(16),
-      marginBottom: u.stacked ? 8 : u.px(12),
+      minHeight: u.size(56, 88),
+      paddingHorizontal: u.size(16, 32),
+      paddingVertical: u.size(10, 16),
+      marginBottom: u.size(8, 12),
       borderRadius: u.radius.panel,
       ...surface(color),
     },
@@ -45,9 +45,9 @@ export const lineStyles = themed((u) => {
     knobTravel: switchW - knob - (switchH - knob),
     knobInset: (switchH - knob) / 2,
     focused: { backgroundColor: color.solid, borderColor: color.solid },
-    check: { width: u.stacked ? 22 : u.px(32), marginLeft: gap },
-    icon: u.stacked ? 22 : u.px(36),
-    chevron: u.stacked ? 18 : u.px(28),
+    check: { width: u.size(22, 32), marginLeft: gap },
+    icon: u.size(22, 36),
+    chevron: u.size(18, 28),
   };
 });
 
@@ -239,7 +239,7 @@ function LineBody({
   return (
     <>
       {icon ? (
-        <View style={{ marginRight: st.gap + (u.stacked ? 2 : u.px(4)) }}>
+        <View style={{ marginRight: st.gap + u.size(2, 4) }}>
           <Icon name={icon} size={st.icon} color={dim ? p.ash : p.bone} />
         </View>
       ) : null}
@@ -252,7 +252,7 @@ function LineBody({
             variant="caption"
             tone="ash"
             numberOfLines={oneLine ? 1 : undefined}
-            style={{ marginTop: u.stacked ? 2 : u.px(4) }}
+            style={{ marginTop: u.size(2, 4) }}
           >
             {note}
           </Text>
@@ -278,9 +278,7 @@ function LineBody({
       ) : null}
       {checked !== undefined ? <Switch on={checked} /> : null}
       {selected !== undefined ? (
-        <View style={st.check}>
-          {selected ? <Icon name="check" size={u.stacked ? 22 : u.px(32)} color={p.bone} /> : null}
-        </View>
+        <View style={st.check}>{selected ? <Icon name="check" size={u.size(22, 32)} color={p.bone} /> : null}</View>
       ) : null}
     </>
   );

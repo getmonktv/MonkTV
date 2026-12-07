@@ -50,9 +50,9 @@ const styles = themed((u) => ({
     marginBottom: 'auto' as const,
     width: u.stacked ? ('88%' as const) : u.px(860),
   },
-  title: { marginBottom: u.stacked ? 12 : u.px(24) },
-  actions: { marginTop: u.stacked ? 12 : u.px(24) },
-  head: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.stacked ? 12 : u.px(24) },
+  title: { marginBottom: u.size(12, 24) },
+  actions: { marginTop: u.size(12, 24) },
+  head: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.size(12, 24) },
 }));
 
 interface OverlayProps {
@@ -305,13 +305,13 @@ function DialogBody(p: DialogProps): ReactElement {
               {
                 flexShrink: 1,
                 borderRadius: c.dialogRadius,
-                padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
+                padding: c.idiom === 'material' ? 24 : u.size(20, 48),
               },
               c.glass ? null : { borderWidth: 1, borderColor: color.hairline },
             ]}
           >
             {p.mark ? (
-              <View style={{ alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
+              <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
                 <Mark mood={p.mark.mood} size={p.mark.size} />
               </View>
             ) : null}

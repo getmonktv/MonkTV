@@ -155,8 +155,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
     'rated-series': t.ratedSeries,
     'rated-movie': t.ratedMovies,
   };
-  const stacked = u.stacked;
-  const tile = stacked ? 56 : u.px(96);
+  const tile = u.size(56, 96);
   return (
     <BackPage top={frame.top} bottom={frame.bottom} testID="screen-service">
       <View
@@ -170,7 +169,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
             borderRadius: u.radius.poster,
             overflow: 'hidden',
             backgroundColor: color.stone,
-            marginRight: stacked ? 14 : u.px(28),
+            marginRight: u.size(14, 28),
           }}
         >
           <Img uri={logo} width={tile} height={tile} />
@@ -179,14 +178,14 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
           <Text variant="title" numberOfLines={1} testID="service-name">
             {name}
           </Text>
-          <Text variant="caption" tone="ash" style={{ marginTop: stacked ? 4 : u.px(8) }} testID="service-source">
+          <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="service-source">
             {t.source}
           </Text>
         </View>
       </View>
       {failed ? (
-        <View style={{ paddingHorizontal: u.gutter - ringRoom(u), marginTop: stacked ? 20 : u.px(40) }}>
-          <Text variant="body" style={{ marginBottom: stacked ? 12 : u.px(24) }} testID="service-failed">
+        <View style={{ paddingHorizontal: u.gutter - ringRoom(u), marginTop: u.size(20, 40) }}>
+          <Text variant="body" style={{ marginBottom: u.size(12, 24) }} testID="service-failed">
             {t.failed}
           </Text>
           <FocusGroup style={{ flexDirection: 'row' }}>
@@ -206,7 +205,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
         ROWS.map((r) =>
           data[r.key] === null || (data[r.key] && !items[r.key]?.length) ? null : (
             // Across the whole width: the page's ring room is the row's own.
-            <View key={r.key} style={{ marginTop: stacked ? 12 : u.px(24), marginHorizontal: -ringRoom(u) }}>
+            <View key={r.key} style={{ marginTop: u.size(12, 24), marginHorizontal: -ringRoom(u) }}>
               <Row
                 id={`service-${r.key}`}
                 focusPrefix={`service-${r.key}`}

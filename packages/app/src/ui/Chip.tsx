@@ -66,7 +66,7 @@ export const Chip = memo(function Chip({
           : {
               height: u.chip,
               justifyContent: 'center',
-              paddingHorizontal: u.stacked ? 8 : u.px(14),
+              paddingHorizontal: u.size(8, 14),
               borderRadius: tone === 'note' ? u.radius.pill : u.radius.chip,
               borderWidth: 1,
             },
@@ -120,9 +120,9 @@ export function FilterChip(p: {
         height: chipHeight(u),
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: u.stacked ? 12 : u.px(14),
-        marginRight: u.stacked ? 8 : u.px(10),
-        marginBottom: u.stacked ? 0 : u.px(10),
+        paddingHorizontal: u.size(12, 14),
+        marginRight: u.size(8, 10),
+        marginBottom: u.size(0, 10),
         borderRadius: r,
         borderWidth: on ? 1.5 : 1,
         borderColor: on ? color.bone : u.tv ? color.hairline : 'transparent',
@@ -138,16 +138,16 @@ export function FilterChip(p: {
           <>
             {flip ? <Bleed color={color.solid} radius={r} /> : null}
             {p.icon ? (
-              <View style={{ marginRight: u.stacked ? 6 : u.px(8) }}>
-                <Icon name={p.icon} size={u.stacked ? 16 : u.px(22)} color={fg} />
+              <View style={{ marginRight: u.size(6, 8) }}>
+                <Icon name={p.icon} size={u.size(16, 22)} color={fg} />
               </View>
             ) : null}
-            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.stacked ? 180 : u.px(320), color: fg }}>
+            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.size(180, 320), color: fg }}>
               {p.label}
             </Text>
             {p.chevron || p.close ? (
-              <View style={{ marginLeft: u.stacked ? 4 : u.px(6) }}>
-                <Icon name={p.close ? 'close' : 'chevron-down'} size={u.stacked ? 14 : u.px(20)} color={fg} />
+              <View style={{ marginLeft: u.size(4, 6) }}>
+                <Icon name={p.close ? 'close' : 'chevron-down'} size={u.size(14, 20)} color={fg} />
               </View>
             ) : null}
           </>

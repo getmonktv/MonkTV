@@ -345,7 +345,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
 | **Awake**        | both eyes open (domed drops of ink), the Play inked                       | ready, starting, done                                                                     |
 
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
-ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quoted are unchanged.
+ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, tv)` picks one); words not quoted are unchanged.
 
 - **Launch** (OS splash (native), `#splash` (web, desktop, TVs); owners, Dec 2026): he is off with his eyes closed,
   then wakes up. The first frame is the app icon's drawing (Still, as the icon) on Night, off: the ink at .4, the Play

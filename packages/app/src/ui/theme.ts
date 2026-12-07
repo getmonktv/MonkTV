@@ -321,6 +321,8 @@ export interface Ui {
   low: boolean;
   /** Token px (1920×1080) → layout px. */
   px(n: number): number;
+  /** `phone` on a stacked viewport, else `px(wide)`. */
+  size(phone: number, wide: number): number;
   type: Record<TypeName, TextStyle>;
   gutter: number;
   /** Section rail width, collapsed and open (wide viewports). */
@@ -374,6 +376,7 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     tv,
     low,
     px,
+    size: (phone, wide) => (stacked ? phone : px(wide)),
     type,
     gutter: stacked ? 16 : px(64),
     rail: stacked ? 0 : px(112),

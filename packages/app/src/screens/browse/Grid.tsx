@@ -48,8 +48,8 @@ const FIRST_CHIP = 'browse-f-genre';
 const cellKey = (pos: number): string => `${CELL}-${pos}`;
 
 const layout = themed((u) => ({
-  top: u.stacked ? 12 : u.px(56),
-  bar: u.stacked ? 52 : u.px(96),
+  top: u.size(12, 56),
+  bar: u.size(52, 96),
 }));
 
 export default function Grid({ params, saved, save }: ScreenProps<Params, GridSaved>): ReactElement {
@@ -154,7 +154,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   const emptyText = failed ? t.failed : rowId ? t.empty : filtersSet(filters) ? t.noMatch : t.empty;
 
   const chips = discover ? (
-    <View style={{ marginBottom: u.stacked ? 4 : u.px(8) }}>
+    <View style={{ marginBottom: u.size(4, 8) }}>
       <FilterChips prefix="browse" kind={type} filters={rowId ? NO_FILTERS : filters} onChange={apply} />
     </View>
   ) : null;
@@ -171,12 +171,12 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: u.gutter,
-          marginBottom: u.stacked ? 4 : u.px(16),
+          marginBottom: u.size(4, 16),
         }}
       >
         {/* A TV has the remote's Back; touch screens a button. */}
         {u.tv ? null : (
-          <View style={{ marginRight: u.stacked ? 8 : u.px(24) }}>
+          <View style={{ marginRight: u.size(8, 24) }}>
             <BackButton />
           </View>
         )}
@@ -248,8 +248,8 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
       style={{
         flexDirection: 'row',
         paddingLeft: inset,
-        paddingTop: u.stacked ? 8 : u.px(8),
-        paddingBottom: u.stacked ? 24 : u.px(48),
+        paddingTop: u.size(8, 8),
+        paddingBottom: u.size(24, 48),
       }}
     >
       {moreButton}
@@ -299,12 +299,12 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
       );
     } else
       body = (
-        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.stacked ? 8 : u.px(8) }}>
+        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.size(8, 8) }}>
           <Text variant="body" tone="ash" testID={`${id}-empty`}>
             {p.emptyText}
           </Text>
           {moreButton || p.onReset ? (
-            <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
+            <FocusGroup style={{ flexDirection: 'row', marginTop: u.size(12, 24) }}>
               {moreButton ?? (
                 <Button icon="restart" label={p.resetLabel} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
               )}

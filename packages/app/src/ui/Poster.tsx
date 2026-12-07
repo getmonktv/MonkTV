@@ -16,7 +16,7 @@ import { OnMedia, color, media, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 /** The watched tick's size and its inset from the art's edges. */
-const tickOf = (u: Ui): { s: number; pad: number } => ({ s: u.stacked ? 20 : u.px(36), pad: u.stacked ? 6 : u.px(12) });
+const tickOf = (u: Ui): { s: number; pad: number } => ({ s: u.size(20, 36), pad: u.size(6, 12) });
 
 /** A watched title's mark, as ARVIO's: a small accent tick at the art's bottom right. Inside the art's box. */
 export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
@@ -174,7 +174,7 @@ export const Poster = memo(function Poster({
   children,
 }: PosterProps): ReactElement {
   const u = useUi();
-  const pad = u.stacked ? 6 : u.px(12);
+  const pad = u.size(6, 12);
   const moved = useLift(u, focused, false);
   return (
     <MotionView style={moved as object} accessibilityLabel={name}>

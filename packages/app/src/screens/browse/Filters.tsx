@@ -99,7 +99,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const [own, setOwn] = useState<FilterId | undefined>();
   const open = p.onOpen ? undefined : own;
   const setOpen = p.onOpen ?? setOwn;
-  const gap = u.stacked ? 8 : u.px(10);
+  const gap = u.size(8, 10);
   const any = t.any;
 
   // A chip opens its filter's dialog (a chevron; nothing when dimmed), unless it does `press` itself.
@@ -241,7 +241,7 @@ export function FilterDialog({
     const fk = `${prefix}-${id}-${key}`;
     if (selected && !first) first = fk;
     return (
-      <View key={key} style={{ marginRight: u.stacked ? 8 : u.px(16), marginBottom: u.stacked ? 8 : u.px(16) }}>
+      <View key={key} style={{ marginRight: u.size(8, 16), marginBottom: u.size(8, 16) }}>
         <Button label={label} selected={selected} focusKey={fk} testID={fk} onPress={() => onChange(next)} />
       </View>
     );
@@ -351,7 +351,7 @@ export function FilterDialog({
       testID={`${prefix}-dialog`}
     >
       {body}
-      <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 8 : u.px(12) }}>
+      <Text variant="caption" tone="ash" style={{ marginTop: u.size(8, 12) }}>
         {hint}
       </Text>
     </Overlay>

@@ -47,7 +47,7 @@ function Tile({
   children: ReactNode;
 }): ReactElement {
   const u = useUi();
-  const pad = u.stacked ? 8 : u.px(12);
+  const pad = u.size(8, 12);
   return (
     <Focusable
       focusKey={id}
@@ -68,27 +68,22 @@ function Tile({
       onPress={onPress}
     >
       {children}
-      <Text
-        variant="caption"
-        tone={on ? 'bone' : 'ash'}
-        numberOfLines={1}
-        style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-      >
+      <Text variant="caption" tone={on ? 'bone' : 'ash'} numberOfLines={1} style={{ marginTop: u.size(6, 10) }}>
         {label}
       </Text>
     </Focusable>
   );
 }
 
-const rowStyle = (u: Ui): ViewStyle => ({ flexDirection: 'row', marginBottom: u.stacked ? 8 : u.px(12) });
-const between = (u: Ui, i: number): ViewStyle => (i ? { marginLeft: u.stacked ? 8 : u.px(16) } : {});
+const rowStyle = (u: Ui): ViewStyle => ({ flexDirection: 'row', marginBottom: u.size(8, 12) });
+const between = (u: Ui, i: number): ViewStyle => (i ? { marginLeft: u.size(8, 16) } : {});
 
 /** Each ground as its Paper and Night pages side by side, a line of text on each and the Play on the Night one. A
  *  wide screen: one row; a phone: two and two. */
 export function GroundTiles({ t, keep }: { t: SettingsStrings; keep: Keep }): ReactElement {
   const u = useUi();
   const id = groundOf(useSettings((s) => s.theme));
-  const h = u.stacked ? 52 : u.px(84);
+  const h = u.size(52, 84);
   const rows = u.stacked ? [GROUNDS.slice(0, 2), GROUNDS.slice(2)] : [GROUNDS];
   return (
     <>
@@ -164,7 +159,7 @@ export function ModePicker({ t, keep }: { t: SettingsStrings; keep: Keep }): Rea
   const oled = useSettings((s) => s.oled);
   return (
     <>
-      <View style={{ marginBottom: u.stacked ? 8 : u.px(12), width: u.stacked ? undefined : u.px(600) }}>
+      <View style={{ marginBottom: u.size(8, 12), width: u.stacked ? undefined : u.px(600) }}>
         <Segmented
           focusKey="settings-mode"
           value={mode}
@@ -197,7 +192,7 @@ export function ModePicker({ t, keep }: { t: SettingsStrings; keep: Keep }): Rea
 export function Swatches({ t, keep }: { t: SettingsStrings; keep: Keep }): ReactElement {
   const u = useUi();
   const id = pigmentOf(useSettings((s) => s.accent));
-  const h = u.stacked ? 36 : u.px(56);
+  const h = u.size(36, 56);
   return (
     <View style={rowStyle(u)}>
       {PIGMENTS.map((a, i) => {

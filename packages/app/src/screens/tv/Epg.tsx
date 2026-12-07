@@ -57,20 +57,20 @@ export type GridStore = StoreApi<GridState>;
 /** ARVIO's LiveDims × 2 (dp on a 1080p TV) and its compact (phone) grid. */
 export const sizes = themed((u) => ({
   drawer: u.px(464),
-  name: u.stacked ? 164 : u.px(392),
-  row: u.stacked ? 52 : u.px(64),
-  ruler: u.stacked ? 32 : u.px(56),
+  name: u.size(164, 392),
+  row: u.size(52, 64),
+  ruler: u.size(32, 56),
   /** Px a minute of time. */
-  ppm: u.stacked ? 3.2 : u.px(8),
+  ppm: u.size(3.2, 8),
   /** Where now opens after the window's left edge, in px (30 dp). */
-  lead: u.stacked ? 30 : u.px(60),
+  lead: u.size(30, 60),
   /** The grid's sides and bottom. */
-  side: u.stacked ? 0 : u.px(24),
-  bottom: u.stacked ? 0 : u.px(40),
-  inset: u.stacked ? 1 : u.px(2),
+  side: u.size(0, 24),
+  bottom: u.size(0, 40),
+  inset: u.size(1, 2),
   /** Room for the ring at the list's left and right edges, which it would clip. */
   edge: u.stacked ? 1 : ringRoom(u),
-  radius: u.stacked ? 3 : u.px(6),
+  radius: u.size(3, 6),
   logo: u.stacked ? { width: 40, height: 28 } : { width: u.px(48), height: u.px(48) },
   num: u.px(64),
   video: { width: u.px(608), height: u.px(294) },
@@ -244,7 +244,7 @@ export const GuideRow = memo(function GuideRow({
             flexDirection: 'row',
             alignItems: 'center',
             borderRadius: sz.radius,
-            paddingRight: u.stacked ? 4 : u.px(12),
+            paddingRight: u.size(4, 12),
             // The focus is the inverted card (as ARVIO's guide): solid with onSolid text, readable from the sofa.
             backgroundColor: chOn ? color.solid : undefined,
           }}
@@ -266,19 +266,19 @@ export const GuideRow = memo(function GuideRow({
             variant={u.stacked ? 'caption' : 'body'}
             tone={tone}
             numberOfLines={1}
-            style={{ flexShrink: 1, marginLeft: u.stacked ? 6 : u.px(12), ...font('600') }}
+            style={{ flexShrink: 1, marginLeft: u.size(6, 12), ...font('600') }}
           >
             {row?.channel.name ?? ''}
           </Text>
           {fav ? (
-            <View style={{ marginLeft: u.stacked ? 3 : u.px(8) }}>
-              <Star size={u.stacked ? 11 : u.px(22)} on />
+            <View style={{ marginLeft: u.size(3, 8) }}>
+              <Star size={u.size(11, 22)} on />
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
           {playing ? (
-            <View style={{ marginLeft: u.stacked ? 4 : u.px(8) }} testID="tv-playing">
-              <Icon name="playing" size={u.stacked ? 14 : u.px(28)} color={chOn ? color.accentOnSolid : color.accent} />
+            <View style={{ marginLeft: u.size(4, 8) }} testID="tv-playing">
+              <Icon name="playing" size={u.size(14, 28)} color={chOn ? color.accentOnSolid : color.accent} />
             </View>
           ) : null}
           <Ring u={u} radius={sz.radius} on={chOn} />
@@ -344,7 +344,7 @@ const cellBox = themed((u) => ({
 const cellFill = themed((u) => ({
   flex: 1,
   justifyContent: 'center' as const,
-  paddingHorizontal: u.stacked ? 6 : u.px(14),
+  paddingHorizontal: u.size(6, 14),
   borderRadius: sizes(u).radius,
 }));
 
@@ -389,9 +389,9 @@ const Cell = memo(function Cell({
   const r = useStore(store, (s) => clipped(p, s.start, s.win)[1]);
   if (r <= l) return null;
   const px = (r - l) * pps;
-  const titled = px >= (u.stacked ? 24 : u.px(48));
-  const timed = px >= (u.stacked ? 96 : u.px(240));
-  const badge = keep && px >= (u.stacked ? 120 : u.px(300));
+  const titled = px >= u.size(24, 48);
+  const timed = px >= u.size(96, 240);
+  const badge = keep && px >= u.size(120, 300);
   const faded = when === 'past' && !keep && !on;
   return (
     <View
@@ -418,16 +418,13 @@ const Cell = memo(function Cell({
             {badge ? (
               <View
                 style={{
-                  paddingHorizontal: u.stacked ? 3 : u.px(6),
-                  marginRight: u.stacked ? 4 : u.px(10),
-                  borderRadius: u.stacked ? 2 : u.px(4),
+                  paddingHorizontal: u.size(3, 6),
+                  marginRight: u.size(4, 10),
+                  borderRadius: u.size(2, 4),
                   backgroundColor: color.cardFocus,
                 }}
               >
-                <Text
-                  variant="label"
-                  style={{ fontSize: u.stacked ? 9 : u.px(18), color: on ? color.onSolid : color.bone }}
-                >
+                <Text variant="label" style={{ fontSize: u.size(9, 18), color: on ? color.onSolid : color.bone }}>
                   {archive}
                 </Text>
               </View>
@@ -455,7 +452,7 @@ const Cell = memo(function Cell({
               ...font('500'),
               letterSpacing: 0,
               textTransform: 'none',
-              lineHeight: u.stacked ? 13 : u.px(20),
+              lineHeight: u.size(13, 20),
             }}
           >
             {`${formatTime(p.start, lang)} - ${formatTime(p.end, lang)}`}
@@ -513,15 +510,15 @@ export const Ruler = memo(function Ruler({
   const win = useStore(store, (s) => s.win);
   const now = useNow();
   const line = nowLine(now, start, win);
-  const pillW = u.stacked ? 52 : u.px(96);
+  const pillW = u.size(52, 96);
   const pillL = line !== undefined ? line * width - pillW / 2 : now < start ? 0 : width - pillW;
-  const labelW = u.stacked ? 40 : u.px(90);
+  const labelW = u.size(40, 90);
   const covered = (x: number): boolean => x < pillL + pillW && x + labelW > pillL;
   const ticks: number[] = [];
   for (let x = snap(start); x < start + win; x += SNAP_SEC) ticks.push(x);
   const day = dayStart(start);
   // The NOW stamp (Seal, Night numerals); off the window, the chevron beside it in the text colour.
-  const chevron = u.stacked ? 12 : u.px(24);
+  const chevron = u.size(12, 24);
   const pill = (
     <View style={{ minWidth: pillW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
       {line === undefined && now < start ? <Icon name="chevron-left" size={chevron} color={color.bone} /> : null}
@@ -566,9 +563,9 @@ export const Ruler = memo(function Ruler({
                 position: 'absolute',
                 left: x,
                 top: 0,
-                bottom: u.stacked ? 0 : u.px(8),
+                bottom: u.size(0, 8),
                 justifyContent: u.stacked ? 'center' : 'flex-end',
-                paddingLeft: u.stacked ? 4 : u.px(24),
+                paddingLeft: u.size(4, 24),
               }}
             >
               <Text variant="caption" tone="ash" numberOfLines={1}>
@@ -585,7 +582,7 @@ export const Ruler = memo(function Ruler({
               {
                 position: 'absolute',
                 left: Math.max(0, Math.min(width - pillW, line * width - pillW / 2)),
-                top: u.stacked ? 6 : u.px(4),
+                top: u.size(6, 4),
               },
               pe.none,
             ]}
@@ -600,7 +597,7 @@ export const Ruler = memo(function Ruler({
             accessibilityLabel={t.now}
             style={{
               position: 'absolute',
-              top: u.stacked ? 6 : u.px(4),
+              top: u.size(6, 4),
               ...(now < start ? { left: 0 } : { right: 0 }),
             }}
             testID="tv-to-now"
@@ -652,8 +649,8 @@ export function GridSkeleton({ rows }: { rows: number }): ReactElement {
             style={{ width: sz.name, flexDirection: 'row', alignItems: 'center', paddingLeft: u.stacked ? 10 : sz.num }}
           >
             <Skel w={sz.logo.width} h={sz.logo.height} r={u.radius.poster} />
-            <View style={{ flex: 1, marginLeft: u.stacked ? 6 : u.px(12), marginRight: u.px(16) }}>
-              <Skel w={u.stacked ? 60 : u.px(180)} h={u.stacked ? 10 : u.px(20)} r={4} style={{ maxWidth: '100%' }} />
+            <View style={{ flex: 1, marginLeft: u.size(6, 12), marginRight: u.px(16) }}>
+              <Skel w={u.size(60, 180)} h={u.size(10, 20)} r={4} style={{ maxWidth: '100%' }} />
             </View>
           </View>
           <View style={{ flex: 1, flexDirection: 'row' }}>

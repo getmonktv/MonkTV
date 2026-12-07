@@ -38,7 +38,7 @@ export function episodeRowHeight(u: Ui): number {
 /** From the top of Episodes to its first row: the season pills (when there are seasons) and the space under them. */
 export function seasonBarHeight(u: Ui, seasons: number): number {
   const pills = seasons ? 2 * (u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4)) + u.button : 0;
-  return pills + (u.stacked ? 8 : u.px(24));
+  return pills + u.size(8, 24);
 }
 
 const seasonKey = (i: number): string => `title-season-${i}`;
@@ -91,7 +91,7 @@ const EpisodeRow = memo(function EpisodeRow({
   ].filter(Boolean);
   // No overview: the air date fills its place.
   const about = ep.overview || (ep.airDate && !future ? formatDate(ep.airDate, lang) : '');
-  const pad = u.stacked ? 6 : u.px(10);
+  const pad = u.size(6, 10);
   const art = (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
       <Img uri={ep.still} ready={images} width={still.width} height={still.height} />
@@ -103,7 +103,7 @@ const EpisodeRow = memo(function EpisodeRow({
             style={{ position: 'absolute', left: 8, bottom: mark.progress ? 2 * pad + 4 : 8 }}
             testID={`title-ep-${pos}-play`}
           >
-            <Icon name="seal" size={u.stacked ? 16 : u.px(24)} color={media.accent} />
+            <Icon name="seal" size={u.size(16, 24)} color={media.accent} />
           </View>
         </>
       ) : null}
@@ -116,11 +116,7 @@ const EpisodeRow = memo(function EpisodeRow({
   );
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Text
-        variant={u.stacked ? 'body' : 'heading'}
-        tone="ash"
-        style={{ marginRight: u.stacked ? 8 : u.px(16), ...font('600') }}
-      >
+      <Text variant={u.stacked ? 'body' : 'heading'} tone="ash" style={{ marginRight: u.size(8, 16), ...font('600') }}>
         {String(ep.episode)}
       </Text>
       <Text
@@ -131,27 +127,23 @@ const EpisodeRow = memo(function EpisodeRow({
         {ep.name}
       </Text>
       {mark.watched ? (
-        <View
-          style={{ marginLeft: u.stacked ? 6 : u.px(12) }}
-          testID={`title-ep-${pos}-done`}
-          accessibilityLabel={t.watched}
-        >
-          <Icon name="check" size={u.stacked ? 16 : u.px(26)} color={color.bone} />
+        <View style={{ marginLeft: u.size(6, 12) }} testID={`title-ep-${pos}-done`} accessibilityLabel={t.watched}>
+          <Icon name="check" size={u.size(16, 26)} color={color.bone} />
         </View>
       ) : null}
     </View>
   );
   const meta = facts.length ? (
-    <View style={{ flexDirection: 'row', marginTop: u.stacked ? 2 : u.px(4) }}>
+    <View style={{ flexDirection: 'row', marginTop: u.size(2, 4) }}>
       {facts.map((f) => (
-        <Text key={f} variant="caption" tone="ash" style={{ marginRight: u.stacked ? 12 : u.px(24) }}>
+        <Text key={f} variant="caption" tone="ash" style={{ marginRight: u.size(12, 24) }}>
           {f}
         </Text>
       ))}
     </View>
   ) : null;
   const actions = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: u.stacked ? 8 : u.px(24) }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: u.size(8, 24) }}>
       <IconButton
         icon="sources"
         label={t.sources}
@@ -160,7 +152,7 @@ const EpisodeRow = memo(function EpisodeRow({
         onPress={() => onSources(pos)}
         testID={`title-ep-${pos}-sources`}
       />
-      <View style={{ width: u.stacked ? 8 : u.px(16) }} />
+      <View style={{ width: u.size(8, 16) }} />
       <IconButton
         icon="check"
         label={mark.watched ? t.watched : t.markWatched}
@@ -364,7 +356,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
             {seasons.map((s, i) => (
               <View
                 key={s.number}
-                style={{ marginRight: u.stacked ? 8 : u.px(16) }}
+                style={{ marginRight: u.size(8, 16) }}
                 onLayout={(e) => {
                   pillBox.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width };
                 }}
@@ -385,11 +377,11 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
           </ScrollView>
         </FocusGroup>
       ) : null}
-      <View style={{ height: u.stacked ? 8 : u.px(24) }} />
+      <View style={{ height: u.size(8, 24) }} />
       <View>
         {episodes === null ? (
-          <View style={{ paddingHorizontal: u.gutter, paddingBottom: u.stacked ? 16 : u.px(32) }}>
-            <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(20) }}>
+          <View style={{ paddingHorizontal: u.gutter, paddingBottom: u.size(16, 32) }}>
+            <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 20) }}>
               {t.episodesFailed}
             </Text>
             <FocusGroup style={{ flexDirection: 'row' }}>
@@ -402,10 +394,10 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
               <View key={k} style={{ height: rowH, flexDirection: 'row', paddingHorizontal: u.gutter }}>
                 <Skel w={still.width} h={still.height} r={u.radius.poster} />
                 <Skel
-                  w={u.stacked ? 140 : u.px(420)}
-                  h={u.stacked ? 16 : u.px(28)}
+                  w={u.size(140, 420)}
+                  h={u.size(16, 28)}
                   r={u.radius.poster}
-                  style={{ marginLeft: u.stacked ? 12 : u.px(32), marginTop: u.stacked ? 4 : u.px(12) }}
+                  style={{ marginLeft: u.size(12, 32), marginTop: u.size(4, 12) }}
                 />
               </View>
             ))}

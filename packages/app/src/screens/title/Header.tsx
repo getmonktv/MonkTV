@@ -32,10 +32,10 @@ function Streams({ u, detail }: { u: Ui; detail: TitleDetail | undefined }): Rea
   const t = strings[useLang()];
   const list = detail?.streams;
   if (!list?.length) return null;
-  const side = u.stacked ? 32 : u.px(56);
+  const side = u.size(32, 56);
   return (
     <View
-      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 16 : u.px(28) }}
+      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(16, 28) }}
       accessible
       accessibilityLabel={t.streamsOn.replace('{names}', list.map((x) => x.name).join(', '))}
       testID="title-streams"
@@ -49,14 +49,14 @@ function Streams({ u, detail }: { u: Ui; detail: TitleDetail | undefined }): Rea
             borderRadius: u.radius.poster,
             overflow: 'hidden',
             backgroundColor: color.stone,
-            marginRight: u.stacked ? 8 : u.px(14),
+            marginRight: u.size(8, 14),
           }}
           testID={`title-stream-${x.id}`}
         >
           <Img uri={x.logo} width={side} height={side} />
         </View>
       ))}
-      <Text variant="caption" tone="ash" style={{ marginLeft: u.stacked ? 4 : u.px(8) }}>
+      <Text variant="caption" tone="ash" style={{ marginLeft: u.size(4, 8) }}>
         {t.justWatch}
       </Text>
     </View>
@@ -175,11 +175,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     </Text>
   );
   const resumeLine = resume ? (
-    <View
-      style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(20) }}
-      testID="title-resume"
-    >
-      <View style={{ width: u.stacked ? 120 : u.px(260), marginRight: u.stacked ? 10 : u.px(16) }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.size(12, 20) }} testID="title-resume">
+      <View style={{ width: u.size(120, 260), marginRight: u.size(10, 16) }}>
         <Progress value={resume.fraction} />
       </View>
       <Text variant="caption" tone="ash">

@@ -87,19 +87,19 @@ const bars = themed((u: Ui) => ({
   // The track: thin, thicker under the remote's focus or a finger.
   track: u.stacked ? 4 : Math.max(3, u.px(5)),
   trackOn: u.stacked ? 7 : Math.max(6, u.px(10)),
-  knob: u.stacked ? 14 : u.px(20),
-  hit: { height: u.stacked ? 36 : u.px(40), justifyContent: 'center' as const },
+  knob: u.size(14, 20),
+  hit: { height: u.size(36, 40), justifyContent: 'center' as const },
   // The bar's box, inside the focus ring: room at each end for the knob and a gap, so the ring never touches it.
   box: {
     flex: 1,
-    height: u.stacked ? 36 : u.px(40),
+    height: u.size(36, 40),
     justifyContent: 'center' as const,
-    paddingHorizontal: u.stacked ? 14 : u.px(20),
+    paddingHorizontal: u.size(14, 20),
   },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const },
   // At least a short time's room, so the bar keeps its place; longer times ("−1:20:15") widen it, never cut.
-  time: { minWidth: u.stacked ? 56 : u.px(130), flexShrink: 0, fontVariant: ['tabular-nums' as const] },
-  gap: u.stacked ? 10 : u.px(20),
+  time: { minWidth: u.size(56, 130), flexShrink: 0, fontVariant: ['tabular-nums' as const] },
+  gap: u.size(10, 20),
 }));
 
 /** The line of a file's position (docs/design.md › Seek bar): Paper on a line2 track; focused (`on`), the knob, a
@@ -315,7 +315,7 @@ export const HudIcon = memo(function HudIcon({
 }): ReactElement {
   const u = useUi();
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
-  const d = big ? (u.stacked ? 64 : u.px(96)) : u.stacked ? 40 : u.px(60);
+  const d = big ? u.size(64, 96) : u.size(40, 60);
   const lit = focused || pressed;
   const moved = useLift(u, focused, pressed, true);
   return (
@@ -430,8 +430,8 @@ const heading = (u: Ui, text: string, first = false, height?: number): ReactNode
     numberOfLines={height ? 1 : undefined}
     style={
       height
-        ? { height, paddingTop: first ? 0 : u.stacked ? 14 : u.px(32), marginBottom: 0 }
-        : { marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }
+        ? { height, paddingTop: first ? 0 : u.size(14, 32), marginBottom: 0 }
+        : { marginTop: first ? 0 : u.size(16, 36), marginBottom: u.size(8, 14) }
     }
   >
     {text}
@@ -440,9 +440,9 @@ const heading = (u: Ui, text: string, first = false, height?: number): ReactNode
 
 /** Heights of the tracks sheet's rows (a Line with its note, spacing included) and of a heading above one. */
 const trackSizes = (u: Ui) => ({
-  row: u.stacked ? 64 : u.px(112),
-  gap: u.stacked ? 8 : u.px(12),
-  head: u.stacked ? 44 : u.px(80),
+  row: u.size(64, 112),
+  gap: u.size(8, 12),
+  head: u.size(44, 80),
 });
 
 /** The audio and subtitle tracks (docs/design.md › Audio and subtitles): every row names its language, its kind and
@@ -717,7 +717,7 @@ export function EpisodesSheet({
     const x = seasons.find((y) => y.number === n);
     return (x && x.name) || (n === 0 ? tt.specials : tt.season.replace('{n}', String(n)));
   };
-  const gap = u.stacked ? 8 : u.px(16);
+  const gap = u.size(8, 16);
   const rowH = lineStyles(u).line.minHeight;
   const renderCell = useCallback(
     ({ item, focused }: { item: Episode; focused: boolean }) => {
@@ -814,7 +814,7 @@ export function EpisodesSheet({
               </View>
             ) : (
               <View style={{ marginVertical: gap, alignItems: 'center' }}>
-                <Busy size={u.stacked ? 24 : u.px(40)} />
+                <Busy size={u.size(24, 40)} />
               </View>
             )}
           </>
@@ -867,7 +867,7 @@ function Stepper({
         variant="body"
         numberOfLines={1}
         testID={`${id}-value`}
-        style={{ width: u.stacked ? 76 : u.px(140), textAlign: 'center' }}
+        style={{ width: u.size(76, 140), textAlign: 'center' }}
       >
         {text}
       </Text>
@@ -1092,9 +1092,9 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
     };
   }, [countdown]);
 
-  const artW = u.stacked ? 136 : u.px(272);
+  const artW = u.size(136, 272);
   const artH = Math.round((artW * 9) / 16);
-  const gap = u.stacked ? 12 : u.px(24);
+  const gap = u.size(12, 24);
   const code = episodeCode(ep.season, ep.episode);
   return (
     <View
@@ -1103,7 +1103,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
       style={[
         {
           width: u.stacked ? Math.min(u.width - 2 * u.gutter, 440) : u.px(680),
-          padding: u.stacked ? 14 : u.px(28),
+          padding: u.size(14, 28),
           borderRadius: u.radius.panel,
           backgroundColor: media.scrim,
           borderWidth: 1,
@@ -1139,22 +1139,17 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
                 variant="caption"
                 tone="ash"
                 numberOfLines={1}
-                style={{ marginLeft: u.stacked ? 8 : u.px(14) }}
+                style={{ marginLeft: u.size(8, 14) }}
                 testID="player-upnext-countdown"
               >
                 {t.startsIn.replace('{n}', String(left))}
               </Text>
             ) : null}
           </View>
-          <Text
-            variant="heading"
-            numberOfLines={2}
-            style={{ marginTop: u.stacked ? 4 : u.px(8) }}
-            testID="player-upnext-name"
-          >
+          <Text variant="heading" numberOfLines={2} style={{ marginTop: u.size(4, 8) }} testID="player-upnext-name">
             {ep.name ? `${code}   ${ep.name}` : code}
           </Text>
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(2, 6) }}>
             {show}
           </Text>
         </View>
@@ -1166,7 +1161,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
       >
         {/* The primary action on the right of the secondary one (the focus starts on it). */}
         <Button label={t.cancel} focusKey="player-upnext-cancel" testID="player-upnext-cancel" onPress={onCancel} />
-        <View style={{ width: u.stacked ? 10 : u.px(20) }} />
+        <View style={{ width: u.size(10, 20) }} />
         <Button play label={t.playNow} focusKey={UP_NEXT_PLAY} testID={UP_NEXT_PLAY} onPress={onPlay} />
       </FocusGroup>
     </View>
@@ -1218,7 +1213,7 @@ export const LiveLine = memo(function LiveLine({
       <Text
         variant="caption"
         tone="ash"
-        style={{ marginLeft: u.stacked ? 10 : u.px(20), fontVariant: ['tabular-nums'] }}
+        style={{ marginLeft: u.size(10, 20), fontVariant: ['tabular-nums'] }}
         testID="player-programme-time"
       >
         {`${clock(Math.floor(at))} / ${clock(total)}`}
@@ -1233,13 +1228,7 @@ export const LiveFull = memo(function LiveFull(): ReactElement | null {
   const t = useStrings(strings);
   const full = usePlayback((s) => s.live && s.full && s.status === 'paused');
   return full ? (
-    <Text
-      variant="caption"
-      tone="ash"
-      numberOfLines={1}
-      style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-      testID="player-full"
-    >
+    <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(6, 10) }} testID="player-full">
       {t.full}
     </Text>
   ) : null;
@@ -1286,8 +1275,8 @@ export function SkipPill({
           {
             flexDirection: 'row',
             alignItems: 'center',
-            height: u.stacked ? 44 : u.px(68),
-            paddingHorizontal: u.stacked ? 18 : u.px(32),
+            height: u.size(44, 68),
+            paddingHorizontal: u.size(18, 32),
             borderRadius: u.radius.pill,
             backgroundColor: lit ? media.solid : media.scrim,
             borderWidth: 1,
@@ -1296,11 +1285,8 @@ export function SkipPill({
           moved as object,
         ]}
       >
-        <Icon name={icon} size={u.stacked ? 18 : u.px(28)} color={lit ? media.onSolid : media.bone} />
-        <Text
-          variant="button"
-          style={{ marginLeft: u.stacked ? 8 : u.px(14), color: lit ? media.onSolid : media.bone }}
-        >
+        <Icon name={icon} size={u.size(18, 28)} color={lit ? media.onSolid : media.bone} />
+        <Text variant="button" style={{ marginLeft: u.size(8, 14), color: lit ? media.onSolid : media.bone }}>
           {label}
         </Text>
         {!u.tv && left < 1 ? (

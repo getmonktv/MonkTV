@@ -230,7 +230,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
   const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
   const [setting, setSetting] = useState<SourceEntry | undefined>();
-  const note = { marginTop: u.stacked ? -2 : u.px(-6), marginBottom: u.stacked ? 10 : u.px(16) };
+  const note = { marginTop: u.size(-2, -6), marginBottom: u.size(10, 16) };
   const playLine = (e: SourceEntry): RowLine =>
     rowLine(e, t, lang, {
       syncing: syncing === e.id,
@@ -314,17 +314,11 @@ const RowText = memo(function RowText({
         <Icon name="chevron-right" size={st.chevron} color={color.ash} />
       </View>
       {line.sync ? (
-        <View style={{ marginTop: u.stacked ? 2 : u.px(4) }}>
+        <View style={{ marginTop: u.size(2, 4) }}>
           <SyncLine id={entry.id} fallback={line.text} testID={testID} />
         </View>
       ) : (
-        <Text
-          variant="caption"
-          tone={line.tone}
-          numberOfLines={1}
-          style={{ marginTop: u.stacked ? 2 : u.px(4) }}
-          testID={testID}
-        >
+        <Text variant="caption" tone={line.tone} numberOfLines={1} style={{ marginTop: u.size(2, 4) }} testID={testID}>
           {line.text}
         </Text>
       )}
@@ -346,7 +340,7 @@ function RowSwitch({
   onSetUp(e: SourceEntry): void;
 }): ReactElement {
   const u = useUi();
-  const pad = u.stacked ? 16 : u.px(32);
+  const pad = u.size(16, 32);
   // Room for the row's ring and the switch's own, so the row's focus never runs over the switch.
   const gap = 2 * ringRoom(u) + pad / 2;
   if (needsSetUp(entry))
@@ -401,14 +395,14 @@ const ExtraRow = memo(function ExtraRow({
 }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
-  const pad = u.stacked ? 16 : u.px(32);
+  const pad = u.size(16, 32);
   const key = `ext-${pos}`;
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'stretch',
-        minHeight: u.stacked ? 64 : u.px(104),
+        minHeight: u.size(64, 104),
         marginBottom: st.line.marginBottom,
         borderRadius: u.radius.panel,
         ...surface(color),
@@ -503,13 +497,13 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
       ? plural(groups.rows.length, lang, { one: t.groupsOne, other: t.groupsOther }) +
         (hidden ? t.groupsHidden.replace('{h}', String(hidden)) : '')
       : undefined;
-  const gap = u.stacked ? 4 : u.px(8);
+  const gap = u.size(4, 8);
   const close = (): void => setOverlay(undefined);
   const gives = givesText(entry.offers, t, lang);
   const said = guide && guideText(guide, t, lang, entry.kind);
   return (
     <Page header={{ title: entry.name }} testID="src-page">
-      <View style={{ marginBottom: u.stacked ? 16 : u.px(32) }}>
+      <View style={{ marginBottom: u.size(16, 32) }}>
         <Text variant="caption" tone="ash" testID="src-page-kind">
           {builtin ? t.tags.builtin : (t.kinds[entry.kind] ?? entry.kind)}
         </Text>
@@ -528,7 +522,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           </Text>
         ) : null}
         {failed === 'blocked-here' || failed === 'app-only' ? (
-          <View style={{ marginTop: u.stacked ? 12 : u.px(24) }}>
+          <View style={{ marginTop: u.size(12, 24) }}>
             <AppButton testID="src-app" />
           </View>
         ) : null}
@@ -617,12 +611,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           {source?.setGuide ? (
             <>
               {said ? (
-                <Text
-                  variant="body"
-                  tone="bone"
-                  style={{ marginBottom: u.stacked ? 6 : u.px(10) }}
-                  testID="src-guide-status"
-                >
+                <Text variant="body" tone="bone" style={{ marginBottom: u.size(6, 10) }} testID="src-guide-status">
                   {said}
                 </Text>
               ) : null}
@@ -659,7 +648,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               />
             </>
           ) : null}
-          <View style={{ marginTop: u.stacked ? 24 : u.px(48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+          <View style={{ marginTop: u.size(24, 48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
             <Button
               primary
               label={t.removeSource}
@@ -733,7 +722,7 @@ const NO_ENTRIES: readonly SourceEntry[] = [];
 
 /** An empty state inside a scrolling Settings page: centred across, a little below the header (a scroll view has no
  *  height to centre in). */
-const pageEmpty = (u: Ui) => ({ paddingTop: u.stacked ? 40 : u.px(80) });
+const pageEmpty = (u: Ui) => ({ paddingTop: u.size(40, 80) });
 
 /** The source of this page was removed meanwhile. */
 export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
@@ -793,7 +782,7 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
     );
   };
   const tv = platform.isTV;
-  const side = u.stacked ? 160 : u.px(240);
+  const side = u.size(160, 240);
   return (
     <Dialog
       title={t.setUpTitle.replace('{name}', entry.name)}
@@ -802,16 +791,16 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
       onClose={onClose}
       testID="setup-dialog"
     >
-      <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
+      <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
         {tv ? t.setUpBodyTv : t.setUpBody}
       </Text>
       {tv && page ? (
-        <View style={{ alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
+        <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
           <QrCode text={page} side={side} label={t.setUpOpen} testID="setup-qr" />
         </View>
       ) : null}
       {!tv ? (
-        <View style={{ alignItems: u.stacked ? 'stretch' : 'flex-start', marginBottom: u.stacked ? 12 : u.px(24) }}>
+        <View style={{ alignItems: u.stacked ? 'stretch' : 'flex-start', marginBottom: u.size(12, 24) }}>
           <Button
             icon="link"
             label={t.setUpOpen}
@@ -986,9 +975,9 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
   const shown = useMemo(() => filterGroups(groups.rows, q), [groups.rows, q]);
   const filter = groups.rows.length > 12;
   useInitialFocus(entry ? (filter ? 'groups-filter' : 'grp-0') : 'gone-back', groups.state === 'ready');
-  const itemHeight = u.stacked ? 64 : u.px(104);
-  const rowGap = u.stacked ? 8 : u.px(12);
-  const pad = u.stacked ? 16 : u.px(32);
+  const itemHeight = u.size(64, 104);
+  const rowGap = u.size(8, 12);
+  const pad = u.size(16, 32);
 
   const toggle = useCallback(
     (g: GroupRow) => savePrefs(id, toggleHidden(settings.getState().groups[id], g.name)),
@@ -1055,7 +1044,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
     body = (
       <View>
         {line(t.groupsError)}
-        <View style={{ paddingHorizontal: u.gutter, marginTop: u.stacked ? 16 : u.px(32), flexDirection: 'row' }}>
+        <View style={{ paddingHorizontal: u.gutter, marginTop: u.size(16, 32), flexDirection: 'row' }}>
           <Button
             label={t.refresh}
             focusKey="groups-refresh"
@@ -1096,7 +1085,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
       testID="groups-page"
     >
       {filter ? (
-        <View style={{ paddingHorizontal: u.gutter, paddingTop: u.stacked ? 4 : u.px(8) }}>
+        <View style={{ paddingHorizontal: u.gutter, paddingTop: u.size(4, 8) }}>
           <TextField
             label={t.groupsFilter}
             value={q}

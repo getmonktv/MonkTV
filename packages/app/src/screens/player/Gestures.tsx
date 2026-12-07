@@ -467,7 +467,7 @@ export function GestureGuide({ live, seekable }: { live: boolean; seekable: bool
   return (
     <MotionView style={[StyleSheet.absoluteFill, enter as object]}>
       <Pressable
-        style={[StyleSheet.absoluteFill, { backgroundColor: media.scrim, padding: u.stacked ? 16 : u.px(40) }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: media.scrim, padding: u.size(16, 40) }]}
         onPress={seen}
         accessibilityRole="button"
         accessibilityLabel={`${sh.tip}. ${g.ok}`}
