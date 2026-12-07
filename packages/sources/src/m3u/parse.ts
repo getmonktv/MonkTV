@@ -11,7 +11,7 @@ import { fnv1a, parseXtreamPath, ridOf, seal, sealValue, urlHash } from '../core
 import { own, pacer } from '../core/util';
 
 /** Group or channel names that say adult content. */
-export const ADULT_RE =
+const ADULT_RE =
   /(^|[^a-z0-9])(xxx|adults?(?!\s*swim)|adulti|erotic[ao]?s?|porn[oa]?|for adults|18\+|\+18)([^a-z0-9]|$)/i;
 const MAX_LINE = 65536;
 const SE_RE = /\bS(\d{1,3})\s*[._-]?\s*E(\d{1,4})\b|\b(\d{1,2})x(\d{2,3})\b/i;

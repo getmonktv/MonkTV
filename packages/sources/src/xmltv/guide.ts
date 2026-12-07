@@ -12,7 +12,7 @@ import type { Guide, GuideHit, Programme } from '../types';
 
 /** Per XMLTV channel: starts and ends (epoch seconds, sorted, not overlapping), titles; a v1 guide also descriptions
  *  ('' = none). */
-export type GuideBlock = [number[], number[], string[], string[]?];
+type GuideBlock = [number[], number[], string[], string[]?];
 
 export interface GuideData {
   /** 1: descriptions inside the blocks (stored before text pages; read until the next sync replaces it). 2: in text
@@ -79,7 +79,7 @@ export class TextPages {
 }
 
 /** A stored guide's head: GuideData without its blocks, and where its pages start. */
-export interface GuideHead extends Omit<GuideData, 'b'> {
+interface GuideHead extends Omit<GuideData, 'b'> {
   /** The stored row each page starts with (row 0 the head, row k + 1 block k). */
   pr?: number[];
   /** The first programme of each block, counted block by block (for descriptions). */

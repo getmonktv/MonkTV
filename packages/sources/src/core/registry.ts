@@ -29,7 +29,7 @@ export interface Probed {
   save(id: string): Promise<void>;
 }
 
-export interface KindModule {
+interface KindModule {
   /** Checks the claim with API or playlist requests only (never a stream). Throws SourceError. */
   probe(claim: Claim, signal: AbortSignal): Promise<Probed>;
   open(entry: SourceEntry): Source;

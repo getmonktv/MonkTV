@@ -143,9 +143,6 @@ export class Meter {
   }
 }
 
-/** A meter that tells nothing (a sync nobody watches). */
-export const quietMeter = (): Meter => new Meter([], () => undefined);
-
 /**
  * Counts a download's bytes as they arrive and says its length when it can be trusted. Content-Length counts the
  * bytes sent: with a Content-Encoding the body arrives decoded, larger, and a browser hides that header on a

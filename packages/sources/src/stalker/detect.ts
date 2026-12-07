@@ -8,7 +8,7 @@ import { parseQuery, parseUrl, queryValue } from '../core/url';
 const PORTAL_RE = /\/c(\/(index\.html?)?)?$|\/stalker_portal(\/|$)|\/(portal|load)\.php$/i;
 
 /** 00:1A:79:12:34:56, also typed without separators or with dashes; '' when it is not a MAC. */
-export function normalizeMac(v: string | undefined): string {
+function normalizeMac(v: string | undefined): string {
   const hex = (v || '').replace(/[\s:-]/g, '').toUpperCase();
   return /^[0-9A-F]{12}$/.test(hex) ? (hex.match(/../g) as string[]).join(':') : '';
 }

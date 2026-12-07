@@ -223,7 +223,7 @@ export function subtitlesOf(v: unknown): Subtitle[] {
 const extOf = (s: string | undefined): string => (/\.([a-z0-9]{2,4})$/i.exec(s || '') || [])[1] || '';
 
 /** The http(s) streams of one answer, in the add-on's order. */
-export function parseStreams(json: unknown, prefix: string): Found[] {
+function parseStreams(json: unknown, prefix: string): Found[] {
   const list = obj(json).streams;
   const out: Found[] = [];
   const seen = new Map<string, number>();
@@ -266,7 +266,7 @@ export function parseStreams(json: unknown, prefix: string): Found[] {
 }
 
 /** A catalog page's titles that the public catalogs know (IMDb ids), in the add-on's order. */
-export function itemsOf(json: unknown, type: 'movie' | 'series'): CatalogItem[] {
+function itemsOf(json: unknown, type: 'movie' | 'series'): CatalogItem[] {
   const out: CatalogItem[] = [];
   for (const v of Array.isArray(obj(json).metas) ? (obj(json).metas as unknown[]).slice(0, MAX_ITEMS) : []) {
     const o = obj(v);

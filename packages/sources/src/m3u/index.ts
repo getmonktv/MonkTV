@@ -71,7 +71,7 @@ const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
 /** catchup-source placeholders: {utc} {start} {utcend} {end} {lutc} {now} {duration} {offset}, ${...} forms, and
  *  {Y} {m} {d} {H} {M} {S} in UTC. */
-export function expandCatchup(src: string, start: number, duration: number, now: number): string {
+function expandCatchup(src: string, start: number, duration: number, now: number): string {
   const d = new Date(start * 1000);
   const v: Record<string, string> = {
     utc: String(start),

@@ -28,7 +28,7 @@ const FOLD_RE = /[ßẞıİøØæÆœŒđĐðÐłŁþÞ]/g;
 const MARKS_RE = /[̀-ͯ]/g;
 
 /** ß → ss, ø → o, é → e. Case and non-letters are kept. */
-export function foldAscii(s: string): string {
+function foldAscii(s: string): string {
   if (/^[\x00-\x7f]*$/.test(s)) return s;
   return s
     .replace(FOLD_RE, (c) => FOLD_MAP[c] ?? c)
@@ -88,7 +88,7 @@ const CANON_TAG: Record<string, string> = {
 const canonTag = (t: string): string =>
   CANON_TAG[t.toLowerCase().replace(/[\s\-_.]/g, '')] ?? t.toUpperCase().replace(/[\s\-_]+/g, ' ');
 
-export interface CleanTitle {
+interface CleanTitle {
   title: string;
   year?: number;
   /** Release and quality chips found in the name. */

@@ -52,7 +52,7 @@ export interface LiveRow extends Channel {
 }
 
 /** A movie or an episode. `key` is the Candidate key. */
-export interface VodRow {
+interface VodRow {
   key: string;
   name: string;
   format: Format;

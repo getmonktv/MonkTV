@@ -306,7 +306,7 @@ function emptiness(p: Parsed): GuideError | undefined {
 
 /** A guide built by ingestGuide: the data and its text pages, the channels with programmes, the day most of them
  *  reach. Else why there is none. */
-export type Ingested = { guide: GuideData; texts: TextPage[]; matched: number; until: number } | { error: GuideError };
+type Ingested = { guide: GuideData; texts: TextPage[]; matched: number; until: number } | { error: GuideError };
 
 /** Sorted, without duplicates, same-title overlaps, fillers or programmes that end before `from`. Different-title
  *  overlaps keep the first. A missing stop becomes the next start. */

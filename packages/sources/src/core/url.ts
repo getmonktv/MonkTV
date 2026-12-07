@@ -1,7 +1,7 @@
 // URL and credential helpers. Pure string code: URLs are split as typed, so the scheme, port and path the user typed are
 // never rebuilt or normalized away.
 
-export interface UrlParts {
+interface UrlParts {
   /** Lowercased, without ':'. */
   scheme: string;
   /** `user:pass` before '@' (a credential). */
@@ -141,7 +141,7 @@ export function normalizeInputUrl(raw: string): string {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${s}`;
 }
 
-export interface XtreamPath {
+interface XtreamPath {
   /** Undefined for the short live form `/U/P/ID`. */
   kind?: 'live' | 'movie' | 'series';
   /** Origin plus any sub-path before the credentials, as typed. */
@@ -194,7 +194,7 @@ export const isStreamLink = (url: string): boolean => {
 };
 
 /** Query parameters whose values are credentials. */
-export const SECRET_PARAM_RE =
+const SECRET_PARAM_RE =
   /^(user|username|uname|login|pass|password|pwd|token|auth|key|api_key|apikey|sig|signature|session|mac)$/i;
 
 /** Removes userinfo, secret query parameters and the Xtream path pair. Deterministic: it feeds ids. */
