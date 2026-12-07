@@ -25,7 +25,7 @@ import type {
   Source,
   TitleQuery,
 } from '@monktv/sources';
-import { channelKey, titleKey, type UserStore } from '../state/user';
+import { channelKey, titleKey, type LastUsed, type UserStore } from '../state/user';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
 /** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
@@ -84,7 +84,7 @@ export interface PlayState {
   found?: Found;
 }
 
-export interface Found {
+interface Found {
   userKey: string;
   /** The sources asked, in the user's order (a walk may try a preferred one first). */
   sources: Source[];
@@ -93,7 +93,7 @@ export interface Found {
 }
 
 /** The account looked full before anything was opened: the UI asks, then calls `answer`. */
-export interface InUseAsk {
+interface InUseAsk {
   /** What would open (also `PlayState.playing` meanwhile). */
   item: Playing;
   active: number;
@@ -101,9 +101,9 @@ export interface InUseAsk {
   /** A stream of this app from that source played less than 30 s ago: the count is probably that one. */
   recent: boolean;
 }
-export type InUseAnswer = 'retry' | 'open' | 'cancel';
+type InUseAnswer = 'retry' | 'open' | 'cancel';
 
-export interface PlayFailure {
+interface PlayFailure {
   message: PlayMessage;
   detail?: string;
   /** In a browser: what the browser cannot do, which the apps can (the screen offers the app). */
@@ -112,13 +112,13 @@ export interface PlayFailure {
   /** The title (and episode) the user asked for, also when no candidate was found: "Other sources" opens its page. */
   request?: TitleRequest;
 }
-export interface TitleRequest {
+interface TitleRequest {
   title: Title;
   season?: number;
   episode?: number;
 }
 
-export type PlayOutcome = { ok: true } | { ok: false; message: PlayMessage } | { ok: false; superseded: true };
+type PlayOutcome = { ok: true } | { ok: false; message: PlayMessage } | { ok: false; superseded: true };
 
 export interface EpisodeRef {
   season: number;
@@ -238,7 +238,7 @@ const RECENT_MS = 30_000;
 export type Zap = { source: Source; channel: Channel };
 const same = (a: Zap, b: Zap): boolean => a.source.entry.id === b.source.entry.id && a.channel.id === b.channel.id;
 /** The channels CH± walks, read as it walks them (a list of 300 000 channels is not in memory). */
-export interface ZapList {
+interface ZapList {
   readonly length: number;
   /** The channel at `i` when it is in memory now. */
   at(i: number): Zap | undefined;
@@ -246,7 +246,7 @@ export interface ZapList {
   /** Where a source's channel is in the list, −1 when not. */
   indexOf(sourceId: string, channel: Channel): number;
 }
-export type ZapSource = ZapList | ReadonlyArray<Zap>;
+type ZapSource = ZapList | ReadonlyArray<Zap>;
 const zapListOf = (z: ZapSource): ZapList =>
   Array.isArray(z)
     ? {
@@ -295,6 +295,43 @@ const withSubtitles = (s: Stream, extra: Subtitle[], from: string): Stream => {
   if (s.live) return s;
   const own = (s.subtitles ?? []).map((x) => (x.from ? x : { ...x, from }));
   return own.length || extra.length ? { ...s, subtitles: own.concat(extra) } : s;
+};
+
+/** A title's candidate as the item that plays. */
+const titlePlaying = (
+  title: Title,
+  userKey: string,
+  source: Source,
+  candidate: Candidate,
+  season?: number,
+  episode?: number,
+): Extract<Playing, { kind: 'title' }> => ({
+  kind: 'title',
+  title,
+  userKey,
+  sourceId: source.entry.id,
+  sourceName: source.entry.name,
+  candidate,
+  ...(season !== undefined ? { season } : {}),
+  ...(episode !== undefined ? { episode } : {}),
+});
+/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles. */
+const titleStream =
+  (source: Source, key: string, subs: Promise<Subtitle[]>, startAt: number | undefined) =>
+  async (signal: AbortSignal): Promise<Stream> => {
+    const [s, extra] = await Promise.all([source.stream(key, signal), subs]);
+    return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name);
+  };
+/** Remembers the source and candidate that played the title (`userKey`: the title or its episode). */
+const rememberUsed = (user: UserStore, p: Extract<Playing, { kind: 'title' }>): LastUsed => {
+  const c = p.candidate;
+  const last = { sourceId: p.sourceId, key: c.key, ...(c.group ? { group: c.group } : {}) };
+  user.setLastUsed(p.userKey, last, {
+    title: p.title,
+    ...(p.season !== undefined ? { season: p.season } : {}),
+    ...(p.episode !== undefined ? { episode: p.episode } : {}),
+  });
+  return last;
 };
 
 export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): TitleQuery {
@@ -573,36 +610,19 @@ export function createPlayController(d: PlayDeps): PlayController {
         const pin = last && last.sourceId === source.entry.id ? last : undefined;
         const cands = playOrder(r.candidates.filter(pickable), pin, d.support);
         for (const c of cands) {
-          const playing: Playing = {
-            kind: 'title',
-            title,
-            userKey,
-            sourceId: source.entry.id,
-            sourceName: source.entry.name,
-            candidate: c,
-            ...(season !== undefined ? { season } : {}),
-            ...(episode !== undefined ? { episode } : {}),
-          };
+          const playing = titlePlaying(title, userKey, source, c, season, episode);
           const res = await openChecked(
             g,
             source,
             playing,
-            async (signal) => {
-              const [s, extra] = await Promise.all([source.stream(c.key, signal), subs]);
-              return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name);
-            },
+            titleStream(source, c.key, subs, startAt),
             unchecked,
             failed && { from: failed, at: now() },
           );
           if (g !== gen) return superseded(g);
           if (res.ok) {
             store.setState({ working: false, retry: undefined });
-            const lastUsed = { sourceId: source.entry.id, key: c.key, ...(c.group ? { group: c.group } : {}) };
-            d.user.setLastUsed(userKey, lastUsed, {
-              title,
-              ...(season !== undefined ? { season } : {}),
-              ...(episode !== undefined ? { episode } : {}),
-            });
+            const lastUsed = rememberUsed(d.user, playing);
             if (userKey !== title.id) d.user.setLastUsed(title.id, lastUsed, { title });
             return { ok: true };
           }
@@ -802,37 +822,10 @@ export function createPlayController(d: PlayDeps): PlayController {
       const subs = addonSubtitles(title, ep);
       const userKey = titleKey(title, season, episode);
       const startAt = d.user.resumeAt(userKey);
-      const playing: Playing = {
-        kind: 'title',
-        title,
-        userKey,
-        sourceId: source.entry.id,
-        sourceName: source.entry.name,
-        candidate,
-        ...(season !== undefined ? { season } : {}),
-        ...(episode !== undefined ? { episode } : {}),
-      };
-      return single(
-        g,
-        playing,
-        source,
-        async (signal) => {
-          const [s, extra] = await Promise.all([source.stream(candidate.key, signal), subs]);
-          return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name);
-        },
-        () => {
-          const lastUsed = {
-            sourceId: source.entry.id,
-            key: candidate.key,
-            ...(candidate.group ? { group: candidate.group } : {}),
-          };
-          d.user.setLastUsed(userKey, lastUsed, {
-            title,
-            ...(season !== undefined ? { season } : {}),
-            ...(episode !== undefined ? { episode } : {}),
-          });
-        },
-      );
+      const playing = titlePlaying(title, userKey, source, candidate, season, episode);
+      return single(g, playing, source, titleStream(source, candidate.key, subs, startAt), () => {
+        rememberUsed(d.user, playing);
+      });
     },
     playChannel(source: Source, channel: Channel, opt: { zap?: ZapSource; catchup?: Programme } = {}) {
       const st = store.getState();
