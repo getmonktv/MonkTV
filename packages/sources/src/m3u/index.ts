@@ -9,6 +9,7 @@ import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memo, secretGet, secretSet } from '../core/store';
 import { brand, parseUrl, parseXtreamPath, unseal } from '../core/url';
+import { pad } from '../core/util';
 import { SourceError } from '../types';
 import type { Programme, Source, SourceEntry } from '../types';
 import { fetchPlaylist } from './parse';
@@ -66,8 +67,6 @@ const PLAN: readonly Stage[] = [
   ['guide', false, 26],
   ['guide', true, 8],
 ];
-
-const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
 /** catchup-source placeholders: {utc} {start} {utcend} {end} {lutc} {now} {duration} {offset}, ${...} forms, and
  *  {Y} {m} {d} {H} {M} {S} in UTC. */

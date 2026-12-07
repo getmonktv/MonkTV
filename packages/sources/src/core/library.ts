@@ -35,7 +35,7 @@ import {
   PAGE,
   state,
 } from './store';
-import { abortError, childController, isAbort, pacer, raceAbort } from './util';
+import { abortError, bisect, childController, isAbort, pacer, raceAbort } from './util';
 import { guideRows, PagedGuide } from '../xmltv/guide';
 import type { GuideData, GuideRow, TextPage } from '../xmltv/guide';
 
@@ -188,7 +188,7 @@ const SLOT = 1024;
  *  2 million rows, at most. */
 class Lookup {
   private add_: number[] = [];
-  private v = new Float64Array(0);
+  constructor(public v = new Float64Array(0)) {}
   add(n: number, place: number): void {
     if (place < 2 ** 21) this.add_.push(n * 2 ** 21 + place);
   }
@@ -197,26 +197,9 @@ class Lookup {
     this.add_ = [];
     return this;
   }
-  get values(): Float64Array<ArrayBuffer> {
-    return this.v;
-  }
-  static of(v: Float64Array<ArrayBuffer>): Lookup {
-    const l = new Lookup();
-    l.v = v;
-    return l;
-  }
   /** The first value at or after `n`'s. */
   private first(n: number): number {
-    const v = this.v,
-      from = n * 2 ** 21;
-    let lo = 0,
-      hi = v.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (v[mid]! < from) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
+    return bisect(this.v.length, (i) => this.v[i]! < n * 2 ** 21);
   }
   /** Whether a row has `n`. */
   has(n: number): boolean {
@@ -270,7 +253,7 @@ const sealed = (g: number, ix: ReturnType<typeof indexing>): VodIndex => ({
 });
 
 function indexBytes(ix: VodIndex): Uint8Array {
-  const parts = [ix.tmdb.values, ix.titles.values, ix.keys.values];
+  const parts = [ix.tmdb.v, ix.titles.v, ix.keys.v];
   const out = new Float64Array(5 + parts.reduce((n, p) => n + p.length, 0));
   out.set([INDEX_V, ix.g, parts[0]!.length, parts[1]!.length, parts[2]!.length]);
   let at = 5;
@@ -289,9 +272,9 @@ function indexOf(bytes: unknown): VodIndex | undefined {
     b = a + v[3]!;
   return {
     g: v[1]!,
-    tmdb: Lookup.of(v.subarray(5, a)),
-    titles: Lookup.of(v.subarray(a, b)),
-    keys: Lookup.of(v.subarray(b)),
+    tmdb: new Lookup(v.subarray(5, a)),
+    titles: new Lookup(v.subarray(a, b)),
+    keys: new Lookup(v.subarray(b)),
   };
 }
 

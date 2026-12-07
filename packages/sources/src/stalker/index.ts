@@ -15,7 +15,8 @@ import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, memoRecent, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
-import { isAbort, pacer, raceAbort } from '../core/util';
+import { isAbort, obj, pacer, raceAbort } from '../core/util';
+import type { J } from '../core/util';
 import { SourceError } from '../types';
 import type { Programme, Source, SourceEntry } from '../types';
 
@@ -45,7 +46,6 @@ interface Opts {
   force?: boolean;
   once?: boolean;
 }
-type J = Record<string, unknown>;
 type Params = Record<string, string | number>;
 type Answer = { js: unknown } | 'dead' | 'empty' | 'bad';
 
@@ -70,7 +70,6 @@ const PLAN: readonly Stage[] = [
 const LOOPBACK = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\])$/i;
 
 const enc = encodeURIComponent;
-const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
 const str = (v: unknown): string | undefined => {
   const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
   return s && s !== 'null' ? s : undefined;

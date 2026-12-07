@@ -7,7 +7,7 @@
 import { lru } from '@monktv/platform';
 import { IdIndex } from '../core/channels';
 import { pageEnds } from '../core/store';
-import { foldText, pacer, raceAbort } from '../core/util';
+import { bisect, foldText, pacer, raceAbort } from '../core/util';
 import type { Guide, GuideHit, Programme } from '../types';
 
 /** Per XMLTV channel: starts and ends (epoch seconds, sorted, not overlapping), titles; a v1 guide also descriptions
@@ -224,15 +224,7 @@ export class PagedGuide implements Guide {
   }
 
   private pageOf(row: number): number {
-    const pr = this.pr;
-    let lo = 0,
-      hi = pr.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (pr[mid]! <= row) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo - 1;
+    return bisect(this.pr.length, (i) => this.pr[i]! <= row) - 1;
   }
 
   /** The channel's block and shift; null when it has none, undefined while its page is not in memory. */
@@ -312,14 +304,7 @@ export class PagedGuide implements Guide {
     if (!tp || !tp.length || !this.text || this.v === 1) return undefined;
     const n = this.f[x.k]! + i;
     // The last page that starts at or before programme n.
-    let lo = 0,
-      hi = tp.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (tp[mid]! <= n) lo = mid + 1;
-      else hi = mid;
-    }
-    const at = lo - 1;
+    const at = bisect(tp.length, (k) => tp[k]! <= n) - 1;
     let p = this.texts.get(at);
     if (p) this.texts.delete(at);
     else {
@@ -339,14 +324,7 @@ export class PagedGuide implements Guide {
 
   /** Index of the first programme that ends after `t`. */
   private static after(ends: ArrayLike<number>, t: number): number {
-    let lo = 0,
-      hi = ends.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (ends[mid]! <= t) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
+    return bisect(ends.length, (i) => ends[i]! <= t);
   }
 
   nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined] | undefined {
@@ -426,14 +404,11 @@ export class PagedGuide implements Guide {
           rank: r as GuideHit['rank'],
         };
         if (kept.length === limit && order(h, kept[limit - 1]!) >= 0) continue;
-        let lo = 0,
-          hi = kept.length;
-        while (lo < hi) {
-          const mid = (lo + hi) >> 1;
-          if (order(kept[mid]!, h) <= 0) lo = mid + 1;
-          else hi = mid;
-        }
-        kept.splice(lo, 0, h);
+        kept.splice(
+          bisect(kept.length, (k) => order(kept[k]!, h) <= 0),
+          0,
+          h,
+        );
         if (kept.length > limit) kept.pop();
       }
     }

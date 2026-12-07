@@ -11,8 +11,8 @@ import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, kvGet, kvSet, memo, memoRecent, secretGet, secretSet } from '../core/store';
 import { brand, parseUrl } from '../core/url';
-import { isAbort, serverClock, timeshiftStart } from '../core/util';
-import type { ServerClock } from '../core/util';
+import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
+import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
 import type { Account, InUse, Programme, Source, SourceEntry } from '../types';
 
@@ -23,12 +23,10 @@ interface Login {
   m3u?: string;
   epg?: string;
 }
-type J = Record<string, unknown>;
 
 const SERIES_CACHE_MS = 7 * 86_400_000;
 
 const enc = encodeURIComponent;
-const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
 /** Panels send "0", "", null for "absent". */
 const str = (v: unknown): string | undefined => {
   const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';

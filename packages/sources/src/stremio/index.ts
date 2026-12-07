@@ -12,6 +12,8 @@ import { formatOfExt } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memo, memoRecent, secretGet, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
+import { obj } from '../core/util';
+import type { J } from '../core/util';
 import { SourceError } from '../types';
 import type { AddonCatalog, Candidate, CatalogItem, Offers, Source, SourceEntry, TitleQuery } from '../types';
 
@@ -46,7 +48,6 @@ interface Found {
   c: Candidate;
   s: Stream;
 }
-type J = Record<string, unknown>;
 
 /** What an add-on gives: video when its stream resource takes films or series (ARVIO's filter). */
 function offersOf(s: Saved): Offers {
@@ -64,7 +65,6 @@ const MAX_STREAMS = 300;
 const MAX_SUBTITLES = 200;
 const MAX_CATALOGS = 20;
 const MAX_ITEMS = 100;
-const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const strings = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : undefined;

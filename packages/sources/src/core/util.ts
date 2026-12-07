@@ -1,4 +1,27 @@
-// Small shared helpers: abort, yielding to the UI, search folding and the server's clock.
+// Small shared helpers: abort, yielding to the UI, search folding, JSON objects, ids and the server's clock.
+
+export type J = Record<string, unknown>;
+/** `v` when it is a plain object, else an empty one. */
+export const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
+
+/** `prefix` and `n` random base-36 characters. */
+export function randomId(prefix: string, n: number): string {
+  let s = prefix;
+  while (s.length < prefix.length + n) s += Math.floor(Math.random() * 36).toString(36);
+  return s;
+}
+
+/** The first index in [0, n) where `before(i)` is false (it holds for a prefix of the range). */
+export function bisect(n: number, before: (i: number) => boolean): number {
+  let lo = 0,
+    hi = n;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (before(mid)) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 
 export function abortError(): Error {
   const e = new Error('Aborted');
@@ -47,9 +70,7 @@ const PUNCT_RE =
 /** Text as search compares it: lower case, no accents, punctuation as spaces, trimmed; every script is kept
  *  ('IT| Telé-Giornale' → 'it tele giornale'). The query and what it is compared with must both go through it. */
 export function foldText(s: string): string {
-  let x = s.toLowerCase();
-  if (typeof x.normalize === 'function') x = x.normalize('NFD').replace(MARKS_RE, '');
-  return x.replace(PUNCT_RE, ' ').trim();
+  return s.toLowerCase().normalize('NFD').replace(MARKS_RE, '').replace(PUNCT_RE, ' ').trim();
 }
 
 const SLICE_MS = 12;
@@ -117,7 +138,7 @@ function formatterFor(tz: string): Intl.DateTimeFormat | null {
   return f;
 }
 
-const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
+export const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
 
 /** `YYYY-MM-DD:HH-MM` in the server's local time (its IANA zone when the runtime knows it, else the fixed offset). */
 export function timeshiftStart(epochSec: number, clock: ServerClock): string {

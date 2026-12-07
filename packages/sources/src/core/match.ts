@@ -202,19 +202,17 @@ export function tagsOf(name: string): string[] {
   return out;
 }
 
+const FORMATS = new Map<string, Format>([
+  ['m3u8', 'hls'],
+  ['ts', 'ts'],
+  ['mp4', 'mp4'],
+  ['m4v', 'mp4'],
+  ['mov', 'mp4'],
+  ['mkv', 'mkv'],
+]);
+
 /** Container extension (Xtream container_extension, URL suffix) → player format. */
-export function formatOfExt(ext: string | undefined): Format {
-  const e = (ext || '').toLowerCase();
-  return e === 'm3u8'
-    ? 'hls'
-    : e === 'ts'
-      ? 'ts'
-      : e === 'mp4' || e === 'm4v' || e === 'mov'
-        ? 'mp4'
-        : e === 'mkv'
-          ? 'mkv'
-          : 'other';
-}
+export const formatOfExt = (ext: string | undefined): Format => FORMATS.get((ext || '').toLowerCase()) ?? 'other';
 
 const SEP = '\\-=_*#~•●▬━─═';
 const SEP_ONLY_RE = new RegExp(`^[\\s${SEP}|]*$`);

@@ -3,7 +3,7 @@ import { kinds } from './core/registry';
 import type { Claim, Probed } from './core/registry';
 import { GUIDE_SHIFT, kvGet, kvSet, wipe } from './core/store';
 import { normalizeInputUrl, parseUrl, validHost } from './core/url';
-import { abortError, childController, isAbort } from './core/util';
+import { abortError, childController, isAbort, randomId } from './core/util';
 import { SourceError } from './types';
 import type {
   Added,
@@ -25,12 +25,6 @@ export { onChannelsChanged } from './core/library';
 export type { ChannelLabel } from './core/match';
 
 const FIND_TIMEOUT_MS = 8000;
-
-const newId = (): string => {
-  let s = 'src_';
-  while (s.length < 16) s += Math.floor(Math.random() * 36).toString(36);
-  return s;
-};
 
 /** A claim of the kind the user chose. A playlist chosen as such may be a panel's own (get.php with its login): that
  *  panel, with the playlist kept as its fallback. */
@@ -81,7 +75,7 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     }
     // The server answered. Saving is the device's part: its failure (a keychain that refuses) is not the server's and
     // no other kind would fare better, so it is thrown as it is.
-    const id = replaceId ?? newId();
+    const id = replaceId ?? randomId('src_', 12);
     // A new link replaces the data, not the user's choices: the guide shift stays.
     const shift = replaceId ? await kvGet<number>(replaceId, GUIDE_SHIFT) : undefined;
     if (replaceId) await wipe(replaceId, true);

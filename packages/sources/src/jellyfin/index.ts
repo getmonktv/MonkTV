@@ -11,6 +11,8 @@ import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { memo, secretGet, secretSet } from '../core/store';
 import { brand, parseUrl } from '../core/url';
+import { obj, randomId } from '../core/util';
+import type { J } from '../core/util';
 import { SourceError } from '../types';
 import type { Candidate, Source, SourceEntry, TitleQuery } from '../types';
 
@@ -20,12 +22,10 @@ interface Saved {
   userId: string;
   deviceId: string;
 }
-type J = Record<string, unknown>;
 
 const VERSION = '0.1.0';
 const MAX_SERIES = 3;
 const enc = encodeURIComponent;
-const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
 const list = (v: unknown): J[] => (Array.isArray(obj(v).Items) ? (obj(v).Items as unknown[]).map(obj) : []);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const num = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : 0);
@@ -79,9 +79,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   }
   if (!str(info.Id) || (str(info.ProductName) && !/jellyfin/i.test(str(info.ProductName)!)))
     throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
-  let rnd = '';
-  while (rnd.length < 16) rnd += Math.floor(Math.random() * 36).toString(36);
-  const deviceId = `monktv-${rnd}`;
+  const deviceId = randomId('monktv-', 16);
   const j = obj(
     await getJson(`${base}/Users/AuthenticateByName`, {
       signal,
