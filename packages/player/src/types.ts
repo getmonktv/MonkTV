@@ -224,6 +224,15 @@ export interface Volume {
 }
 
 export type Pip = 'system' | PipWindow | false;
+/** Why the system did not float the picture (iPhone, iPad), for the user: 'unsupported' (the device has none),
+ *  'backgroundMode' (the build lacks UIBackgroundModes audio), 'audioSession' (the sound cannot be made the app's own),
+ *  'notShown' (the video is not on screen), 'noPicture' (no frame of the video reached the window), 'notPossible'
+ *  (everything is ready and the system still says no: another app's window, as FaceTime's), 'failed' (it said yes,
+ *  then failed). `detail`: codes for a report, never a link. */
+export interface PipRefusal {
+  why: 'unsupported' | 'backgroundMode' | 'audioSession' | 'notShown' | 'noPicture' | 'notPossible' | 'failed';
+  detail?: string;
+}
 /** The small window (desktop): it has no title bar, so the app moves and sizes it from its own controls. */
 export interface PipWindow {
   /** The window follows the pointer while its button stays down: call it on that press. */
@@ -298,9 +307,9 @@ export interface Playback {
    *  what it already reads. */
   adjust(patch: Partial<Adjustments>): void;
   /** Floats the picture (on) or brings it back. Call it straight from the user's press: a browser refuses it after an
-   *  await. Does nothing while nothing plays or where `pip` is false. Resolves whether the picture floats now (the
-   *  system may refuse); `state().pip` follows every change. */
-  pip(on: boolean): Promise<boolean>;
+   *  await. Does nothing while nothing plays or where `pip` is false. Resolves true when the picture floats now, false
+   *  when it does not, or why the system refused to float it (phones); `state().pip` follows every change. */
+  pip(on: boolean): Promise<boolean | PipRefusal>;
   /** What the system's own "next" and "previous" controls do (a browser's picture-in-picture window, its media keys):
    *  the app's next and previous episode, each only while there is one. Nothing where the system has no such controls. */
   setEpisodes(episodes: Episodes): void;

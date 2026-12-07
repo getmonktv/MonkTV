@@ -25,9 +25,10 @@ public class MpvPlayerModule: Module {
       return false
       #endif
     }
+    // True, false, or why AVKit did not float it ({ why, detail }: Pip.swift).
     AsyncFunction("setPip") { (on: Bool, promise: Promise) in
       #if os(iOS)
-      guard let p = Pip.current else { return promise.resolve(false) }
+      guard let p = Pip.current else { return promise.resolve(on ? ["why": "noPicture", "detail": "no player"] : false) }
       p.set(on) { promise.resolve($0) }
       #else
       promise.resolve(false)

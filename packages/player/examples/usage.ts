@@ -33,5 +33,7 @@ export const stop = (): Promise<void> => playback.close();
 export function togglePip(next?: () => void): void {
   if (!pip) return;
   playback.setEpisodes(next ? { next } : {});
-  void playback.pip(!playback.state().pip).then((on) => console.log(on ? 'floating' : 'in the app'));
+  void playback
+    .pip(!playback.state().pip)
+    .then((on) => console.log(on === true ? 'floating' : on ? `refused: ${on.why}` : 'in the app'));
 }

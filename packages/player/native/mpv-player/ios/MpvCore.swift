@@ -1,3 +1,4 @@
+import CoreVideo
 import Foundation
 import Libmpv
 import QuartzCore
@@ -100,6 +101,42 @@ final class MpvCore {
   func setNow(_ name: String, _ value: String) {
     guard let m = mpv else { return }
     mpv_set_property_string(m, name, value)
+  }
+
+  struct SnapshotFailure: Error { let detail: String }
+
+  /// The picture shown now, without subtitles (mpv's `screenshot-raw video bgra`), scaled to at most `width` pixels wide
+  /// (Pip.swift: AVKit's layer needs a picture before it floats). On mpv's queue, where mpv is never destroyed meanwhile.
+  func snapshot(width: Int, _ done: @escaping (Result<CVPixelBuffer, SnapshotFailure>) -> Void) {
+    queue.async { [self] in
+      guard let m = mpv else { return done(.failure(.init(detail: "no player"))) }
+      let words = ["screenshot-raw", "video", "bgra"]
+      var args: [UnsafePointer<CChar>?] = words.map { UnsafePointer(strdup($0)) }
+      args.append(nil)
+      defer { args.forEach { free(UnsafeMutablePointer(mutating: $0)) } }
+      var node = mpv_node()
+      let r = mpv_command_ret(m, &args, &node)
+      guard r >= 0 else { return done(.failure(.init(detail: "mpv \(String(cString: mpv_error_string(r)))"))) }
+      defer { mpv_free_node_contents(&node) }
+      var w = 0, h = 0, stride = 0
+      var data: UnsafeRawPointer?
+      if node.format == MPV_FORMAT_NODE_MAP, let list = node.u.list?.pointee {
+        for i in 0..<Int(list.num) {
+          guard let key = list.keys?[i], let v = list.values?[i] else { continue }
+          switch String(cString: key) {
+          case "w": w = Int(v.u.int64)
+          case "h": h = Int(v.u.int64)
+          case "stride": stride = Int(v.u.int64)
+          case "data": if v.format == MPV_FORMAT_BYTE_ARRAY { data = UnsafeRawPointer(v.u.ba?.pointee.data) }
+          default: break
+          }
+        }
+      }
+      guard let d = data, let b = Frames.scaled(d, w: w, h: h, stride: stride, width: width) else {
+        return done(.failure(.init(detail: "picture \(w)x\(h)")))
+      }
+      done(.success(b))
+    }
   }
 
   /// A subtitle file on this device, added and selected (mpv's sub-add). Needs a loaded file.

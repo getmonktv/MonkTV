@@ -1,5 +1,5 @@
 import type { Dict } from '../../i18n';
-import type { BrowserLimit } from '@monktv/player/types';
+import type { BrowserLimit, PipRefusal } from '@monktv/player/types';
 import type { PlayMessage } from '../../play';
 
 interface Failure {
@@ -91,10 +91,11 @@ export interface PlayerStrings {
   guide: { slide: string; seek: string; hold: string; scrub: string; zap: string; ok: string };
   lock: string;
   unlock: string;
-  /** Picture in picture: its button, why it did not start, and in the desktop's small window: back to the full window,
-   *  stop. */
+  /** Picture in picture: its button, why it did not start (in general, and as the system said), and in the desktop's
+   *  small window: back to the full window, stop. */
   pip: string;
   pipRefused: string;
+  pipWhy: Record<PipRefusal['why'], string>;
   pipExpand: string;
   pipStop: string;
   /** The live channel list over the picture: its button, and the a11y of its close button. */
@@ -216,6 +217,15 @@ export const strings: Dict<PlayerStrings> = {
     unlock: 'Tap to unlock',
     pip: 'Picture in picture',
     pipRefused: 'Picture in picture is not available for this video',
+    pipWhy: {
+      unsupported: 'This device has no picture in picture',
+      backgroundMode: 'Picture in picture is missing from this build (background audio)',
+      audioSession: 'Picture in picture did not start: the app could not take the sound',
+      notShown: 'Picture in picture did not start: the video is not on screen',
+      noPicture: 'Picture in picture did not start: no frame of the video reached it',
+      notPossible: 'Picture in picture is not possible now: another app may be using it',
+      failed: 'Picture in picture did not start',
+    },
     pipExpand: 'Back to the full window',
     pipStop: 'Stop',
     channels: 'Channels',
@@ -370,6 +380,15 @@ export const strings: Dict<PlayerStrings> = {
     unlock: 'Tocca per sbloccare',
     pip: 'Picture in picture',
     pipRefused: 'Picture in picture non disponibile per questo video',
+    pipWhy: {
+      unsupported: 'Questo dispositivo non ha il picture in picture',
+      backgroundMode: 'Picture in picture assente da questa build (audio in background)',
+      audioSession: "Picture in picture non avviato: l'app non ha potuto prendere l'audio",
+      notShown: 'Picture in picture non avviato: il video non è sullo schermo',
+      noPicture: 'Picture in picture non avviato: nessun fotogramma del video è arrivato',
+      notPossible: "Picture in picture non possibile ora: forse lo usa un'altra app",
+      failed: 'Picture in picture non avviato',
+    },
     pipExpand: 'Torna alla finestra intera',
     pipStop: 'Interrompi',
     channels: 'Canali',

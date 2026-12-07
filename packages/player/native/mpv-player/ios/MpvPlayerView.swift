@@ -298,7 +298,7 @@ final class MpvPlayerView: ExpoView {
     c.load(url)
     onState(["state": "started"])
     #if os(iOS)
-    let p = Pip(core: { [weak self] in self?.core }, paused: { [weak self] in self?.mpvPaused ?? true },
+    let p = Pip(view: self, core: { [weak self] in self?.core }, paused: { [weak self] in self?.mpvPaused ?? true },
                 picture: { [weak self] in self?.picture ?? .zero },
                 position: { [weak self] in (self?.at ?? 0, self?.duration ?? 0, self?.source?.live ?? true) })
     p.onClosedInBackground = { [weak self] in self?.wentToBackground() }

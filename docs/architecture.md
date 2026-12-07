@@ -75,7 +75,7 @@ app is its only caller.
 show the same level); the video stays at its full level. Elsewhere it is the video's own (`videoVolume` in
 `gate.ts`), kept across opens; undefined where none can be set (iOS browsers, Node). TV builds link no
 `system-volume` (`apps/native/app.config.ts`). Trap: a volume library that sets the audio session (Ambient, mixing
-with others) would let the silent switch mute the video: the session is mpv's alone, so the module never touches it.
+with others) would let the silent switch mute the video: the session is mpv's, so the module never touches it (picture in picture only puts mpv's own back, below).
 Where each platform stands: docs/platforms.md (The player's volume).
 
 **Picture in picture** (`playback.pip`, `state().pip`; `pip` says how): a browser's own window, the desktop's window
@@ -93,9 +93,17 @@ float by itself, paused, a title of known length, a next episode) and turns the 
   into a pixel buffer of the window's size (at most 1280 wide, `sw-fast`) and enqueued to display at once; back in the
   app `vo=gpu-next` returns and the render context is freed after it. Same file, same requests: mpv's runtime `vo`
   change seeks to where it is inside what it holds. `didEnterBackground` does not close a floating stream; the window's
-  ✕ in the background closes it natively (JavaScript may be suspended). `UIBackgroundModes` audio (AVKit needs it);
-  the audio session stays mpv's `.playback`. Traps: freeing the render context while mpv uses it disables video;
-  every render call on one queue; the switch back waits for mpv's core (never on the main thread).
+  ✕ in the background closes it natively (JavaScript may be suspended). AVKit calls the window possible only once
+  its layer holds a frame (the likely cause, not yet seen on a device: until Dec 2026 it got none before `willStart`, and the button always said
+  "not available"). So while a stream plays in the app the layer, under the Metal one, gets mpv's picture once a second
+  (`screenshot-raw video bgra`, on mpv's queue, scaled to 960 wide with vImage: about 10 ms of CPU a second at 1080p,
+  an estimate) and at every pause and seek; the button waits for `isPictureInPicturePossible` (KVO) and starts, or after
+  2 s says why not (`PipRefusal`: the device, the build's background mode, the audio session, the view off screen, no
+  frame, the system's no, a failed start with its code), and the player's toast shows it. `UIBackgroundModes` audio
+  (AVKit needs it). The audio session must be `.playback` without `.mixWithOthers`: mpv sets it so, but expo-video
+  (trailers) sets `.mixWithOthers` whenever none of its players is heard, so the button and auto-float set it back to
+  mpv's. Traps: freeing the render context while mpv uses it disables video; every render call on one queue; the switch
+  back waits for mpv's core (never on the main thread); the picture is read only in the foreground (GPU).
 - **Android** (`native/picture-in-picture`, phone builds only): the module owns the activity's parameters (the
   video's shape, `setAutoEnterEnabled` on 12+, `onUserLeaveHint` before, RemoteActions: 10 s back, play/pause, 10 s
   forward, next, the first ones kept when the system shows fewer); react-native-video moves its picture over the

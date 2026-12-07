@@ -9,6 +9,7 @@ import type {
   OpenResult,
   Playback,
   PlaybackState,
+  PipRefusal,
   PlayFailure,
   Preferences,
   Stream,
@@ -59,8 +60,8 @@ export interface Engine {
 /** The picture's small window over other apps. It belongs to the one video, not to an open: a new stream keeps it. */
 export interface EnginePip {
   /** Floats the picture or brings it back. Called straight from the user's press (no await before it). Resolves
-   *  whether it floats now. */
-  set(on: boolean): Promise<boolean>;
+   *  whether it floats now, or why the system refused (phones). */
+  set(on: boolean): Promise<boolean | PipRefusal>;
   /** Whether it floats now: read when the app is hidden (a browser may float it by itself, with no event first). */
   floating(): boolean;
   /** Every change, whoever made it (the user closing the window too, the system floating it by itself). Called once,
@@ -671,7 +672,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       if (!p || (on && !active) || on === wantPip) return Promise.resolve(state.pip);
       wantPip = on;
       return p.set(on).then((now) => {
-        if (wantPip === on) wantPip = now; // refused: the next press asks again
+        if (wantPip === on) wantPip = now === true; // refused: the next press asks again
         return now;
       });
     },

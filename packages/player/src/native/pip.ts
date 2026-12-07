@@ -1,12 +1,13 @@
 // Picture in picture on phones and tablets, over the native module that owns it: iOS's MpvPlayer (AVKit's window fed
 // with mpv's frames), Android's PictureInPicture (the activity's window). Both answer the same calls and events.
 import type { EnginePip, PipCommand, PipNow } from '../gate';
+import type { PipRefusal } from '../types';
 
 export interface PipModule {
   /** Whether the picture floats now (also a window the system opened by itself). Synchronous. */
   floating(): boolean;
-  /** Floats the picture or brings the app back; resolves whether it floats now. */
-  setPip(on: boolean): Promise<boolean>;
+  /** Floats the picture or brings the app back; resolves whether it floats now, or why the system refused (iOS). */
+  setPip(on: boolean): Promise<boolean | PipRefusal>;
   update(now: PipNow): void;
   addListener(event: 'pip', listener: (e: { on: boolean; restored?: boolean }) => void): { remove(): void };
   addListener(event: 'command', listener: (e: { kind: string; by?: number }) => void): { remove(): void };

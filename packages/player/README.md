@@ -74,7 +74,7 @@ From `@monktv/player` (each build's entry):
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
-`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `PipRefusal`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
 `kindOf`, `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
@@ -116,7 +116,9 @@ export const stop = (): Promise<void> => playback.close();
 export function togglePip(next?: () => void): void {
   if (!pip) return;
   playback.setEpisodes(next ? { next } : {});
-  void playback.pip(!playback.state().pip).then((on) => console.log(on ? 'floating' : 'in the app'));
+  void playback
+    .pip(!playback.state().pip)
+    .then((on) => console.log(on === true ? 'floating' : on ? `refused: ${on.why}` : 'in the app'));
 }
 ```
 
