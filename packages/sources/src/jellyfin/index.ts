@@ -6,7 +6,6 @@ import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
 import { getJson } from '../core/http';
-import type { GetOptions } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { memo, saved, secretSet } from '../core/store';
@@ -37,6 +36,13 @@ const authorization = (deviceId: string, token?: string): string =>
 /** The item's own file can be sent as it is: not a disc folder, a virtual item or a placeholder. */
 const playable = (o: J): boolean =>
   o.VideoType !== 'Dvd' && o.VideoType !== 'BluRay' && o.LocationType !== 'Virtual' && o.IsPlaceHolder !== true;
+
+/** `url` with the sign-in: the header where one can be sent, else ApiKey in the query (a simple GET needs no preflight,
+ *  and a stream's requests carry no headers on web). */
+const authorized = (s: Saved, url: string): { url: string; headers?: Record<string, string> } =>
+  platform.webSecurity
+    ? { url: `${url}${url.indexOf('?') < 0 ? '?' : '&'}ApiKey=${enc(s.token)}` }
+    : { url, headers: { Authorization: authorization(s.deviceId, s.token) } };
 
 /** One container name, or FFmpeg's ISO media family ("mov,mp4,m4a,3gp,3g2,mj2"), which players open as MP4. */
 const formatOf = (o: J): Format => {
@@ -102,14 +108,10 @@ export function open(entry: SourceEntry): Source {
   const id = entry.id;
   const signIn = (): Promise<Saved> => saved(id, 'auth', 'This server has no sign-in stored. Add it again.');
 
-  /** Authorised GET: the header where one can be sent, else ApiKey in the query (a simple GET needs no preflight). */
   async function api(path: string, signal: AbortSignal): Promise<unknown> {
     const s = await signIn();
-    let url = s.base + path;
-    const o: GetOptions = { signal, scope: id, timeout: 15_000 };
-    if (platform.webSecurity) url += `${path.indexOf('?') < 0 ? '?' : '&'}ApiKey=${enc(s.token)}`;
-    else o.headers = { Authorization: authorization(s.deviceId, s.token) };
-    return getJson(url, o);
+    const { url, headers } = authorized(s, s.base + path);
+    return getJson(url, { signal, scope: id, timeout: 15_000, headers });
   }
 
   /** Items of this type whose name the server finds for one of the titles, in the libraries that can hold them. */
@@ -154,6 +156,16 @@ export function open(entry: SourceEntry): Source {
     return matchRule(w, { tmdb, title: comparable(str(o.Name) || '').title, year });
   }
 
+  /** Items that match the title (rule), a film only when its own file can be sent. */
+  async function hits(q: TitleQuery, signal: AbortSignal): Promise<Array<{ o: J; sure: boolean }>> {
+    const out: Array<{ o: J; sure: boolean }> = [];
+    for (const o of await search(q, signal)) {
+      const r = rule(q, o);
+      if (r && (q.type === 'series' || playable(o))) out.push({ o, sure: r === 'sure' });
+    }
+    return out;
+  }
+
   const candidate = (o: J, label: string, sure: boolean, group?: string): Candidate => {
     const format = formatOf(o);
     const c: Candidate = { key: `${String(o.Id)}.${format}`, label, format, sure };
@@ -174,19 +186,14 @@ export function open(entry: SourceEntry): Source {
     entry,
     async find(q, signal) {
       if (q.type === 'series' && (typeof q.season !== 'number' || !q.episode)) return [];
-      const hits: Array<{ o: J; sure: boolean }> = [];
-      for (const o of await search(q, signal)) {
-        const r = rule(q, o);
-        if (r && (q.type === 'series' || playable(o))) hits.push({ o, sure: r === 'sure' });
-      }
-      hits.sort((a, b) => Number(b.sure) - Number(a.sure));
+      const found = (await hits(q, signal)).sort((a, b) => Number(b.sure) - Number(a.sure));
       if (q.type === 'movie')
-        return hits.map((h) =>
+        return found.map((h) =>
           candidate(h.o, `${str(h.o.Name)}${num(h.o.ProductionYear) ? ` (${num(h.o.ProductionYear)})` : ''}`, h.sure),
         );
       const s = await signIn();
       const out: Candidate[] = [];
-      for (const h of hits.slice(0, MAX_SERIES)) {
+      for (const h of found.slice(0, MAX_SERIES)) {
         const sid = String(h.o.Id);
         const eps = list(
           await api(
@@ -203,10 +210,7 @@ export function open(entry: SourceEntry): Source {
     },
     /** The server's films or series of those names (items, never a stream). */
     async lookup(q, signal) {
-      return (await search(q, signal)).some((o) => {
-        const r = rule(q, o);
-        return !!r && (q.type === 'series' || playable(o));
-      });
+      return (await hits(q, signal)).length > 0;
     },
     /** One API call (the item, not a stream) for its first media source and that source's subtitle files. */
     async stream(key, signal, catchup) {
@@ -226,12 +230,10 @@ export function open(entry: SourceEntry): Source {
       const first = Array.isArray(info.MediaSources) ? obj(info.MediaSources[0]) : {};
       const msid = str(first.Id) || item;
       const out: Stream = {
-        url: `${s.base}/Videos/${enc(item)}/stream?static=true&mediaSourceId=${enc(msid)}`,
+        ...authorized(s, `${s.base}/Videos/${enc(item)}/stream?static=true&mediaSourceId=${enc(msid)}`),
         format: m[2] as Format,
         live: false,
       };
-      if (platform.webSecurity) out.url += `&ApiKey=${enc(s.token)}`;
-      else out.headers = { Authorization: authorization(s.deviceId, s.token) };
       const subs = subtitlesOf(s, item, msid, first);
       if (subs.length) out.subtitles = subs;
       return out;

@@ -610,29 +610,21 @@ export function open(entry: SourceEntry): Source {
     };
     const movies: MovieRow[] = [],
       series: SeriesRow[] = [];
-    const show = (o: J, key: string): void => {
+    /** Name and the fields find() compares. */
+    const named = (o: J, key: string) => {
       const name = str(o.name) || str(o.o_name) || key;
-      series.push(
-        Object.assign(
-          { key, name },
-          titleFields(name, int((/\d{4}/.exec(str(o.year) || '') || [])[0]), int(o.tmdb_id)),
-        ),
-      );
+      return { name, ...titleFields(name, int((/\d{4}/.exec(str(o.year) || '') || [])[0]), int(o.tmdb_id)) };
+    };
+    const show = (o: J, key: string): void => {
+      series.push({ key, ...named(o, key) });
     };
     m.stage('movies', false);
     await section('vod', (o) => {
       const vid = str(o.id)!;
       // A show filed among the films: its seasons are asked with type=vod.
       if (flag(o.is_series)) return show(o, `v:${vid}`);
-      const name = str(o.name) || str(o.o_name) || vid,
-        cmd = storeCmd(o.cmd, false, l, endpoint, vals);
-      if (!cmd) return;
-      movies.push(
-        Object.assign(
-          { key: `m:${vid}`, name, format: formatOfExt(extOfCmd(cmd)), url: cmd },
-          titleFields(name, int((/\d{4}/.exec(str(o.year) || '') || [])[0]), int(o.tmdb_id)),
-        ),
-      );
+      const cmd = storeCmd(o.cmd, false, l, endpoint, vals);
+      if (cmd) movies.push({ key: `m:${vid}`, format: formatOfExt(extOfCmd(cmd)), url: cmd, ...named(o, vid) });
     });
     await saveTable(vals);
     await save('movies', movies);
@@ -662,9 +654,7 @@ export function open(entry: SourceEntry): Source {
         type === 'vod' ? Object.assign({ season_id: 0, episode_id: 0 }, base) : base,
         new Set(),
         budget,
-        (o) => {
-          seasons.push(o);
-        },
+        (o) => seasons.push(o),
       );
       for (let i = 0; i < seasons.length; i++) {
         const row = seasons[i]!,
@@ -725,9 +715,7 @@ export function open(entry: SourceEntry): Source {
       params,
       new Set(),
       { left: 10 },
-      (o) => {
-        files.push(o);
-      },
+      (o) => files.push(o),
     );
     const file =
       files.filter((o) => str(o.id) === epId && str(o.cmd))[0] ||

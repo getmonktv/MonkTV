@@ -77,9 +77,7 @@ const clockOf = (j: unknown): ServerClock => {
 };
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
-  const login: Login = { base: claim.data.base!, user: claim.data.user!, pass: claim.data.pass! };
-  if (claim.data.m3u) login.m3u = claim.data.m3u;
-  if (claim.data.epg) login.epg = claim.data.epg;
+  const login = { ...claim.data } as unknown as Login;
   const j = await getJson(api(login), { signal, force: true, timeout: 15_000 });
   const ui = account(j);
   const u = parseUrl(login.base);
@@ -242,6 +240,16 @@ export function open(entry: SourceEntry): Source {
   const id = entry.id;
   const login = (): Promise<Login> => saved(id, 'auth', 'This source has no login stored. Add it again.');
 
+  /** player_api's bare answer (an API call, never a stream): checks the account and refreshes the clock and the
+   *  account row. */
+  async function refresh(l: Login, o: GetOptions): Promise<J> {
+    const j = await getJson(api(l), o);
+    const ui = account(j);
+    await kvSet(id, 'account', accountOf(ui));
+    await kvSet(id, 'clock', clockOf(j));
+    return ui;
+  }
+
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const l = await login();
     const o: GetOptions = { signal, scope: id, timeout: 30_000 };
@@ -250,9 +258,7 @@ export function open(entry: SourceEntry): Source {
       : { urls: [`${l.base}/xmltv.php?username=${enc(l.user)}&password=${enc(l.pass)}`], from: 'panel', own: true };
     try {
       m.stage('account', false);
-      const j = await getJson(api(l), o);
-      await kvSet(id, 'account', accountOf(account(j)));
-      await kvSet(id, 'clock', clockOf(j));
+      await refresh(l, o);
       m.stage('live', false);
       await save('live', await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o, m));
       m.stage('movies', false);
@@ -320,16 +326,13 @@ export function open(entry: SourceEntry): Source {
     });
   }
 
-  /** player_api's count of open streams (an API call, never a stream). Also refreshes the clock and the account row. */
+  /** player_api's count of open streams. */
   async function inUse(signal: AbortSignal): Promise<InUse | undefined> {
     const l = await login();
     let ui: J;
     try {
       // The user pressed Play: an earlier refusal during a sync does not stop this one request.
-      const j = await getJson(api(l), { signal, scope: id, force: true, timeout: 10_000 });
-      ui = account(j);
-      await kvSet(id, 'clock', clockOf(j));
-      await kvSet(id, 'account', accountOf(ui));
+      ui = await refresh(l, { signal, scope: id, force: true, timeout: 10_000 });
     } catch (e) {
       if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired'))
         throw new StreamError('refused', e.message);
@@ -344,34 +347,28 @@ export function open(entry: SourceEntry): Source {
     if (!m) throw new StreamError('not-found', 'This item is not in this source.');
     const l = await login();
     const path = `${enc(l.user)}/${enc(l.pass)}`;
-    let s: Stream;
     if (m[1]) {
       const ext = (m[3] || 'mp4').toLowerCase();
-      s = {
+      return {
         url: `${l.base}/${m[1] === 'm' ? 'movie' : 'series'}/${path}/${m[2]}.${ext}`,
         format: formatOfExt(ext),
         live: false,
       };
-    } else {
-      // MPEG-TS where this device plays it: a panel keeps counting an HLS session for seconds after the player stops.
-      const { support } = await import('@monktv/player');
-      const ts = support('ts') === 'yes';
-      const ext = ts ? 'ts' : 'm3u8';
-      if (catchup) {
-        const clock = (await kvGet<ServerClock>(id, 'clock')) ?? { offsetMin: 0, skewMs: 0 };
-        if (catchup.start * 1000 > Date.now() + clock.skewMs)
-          throw new StreamError('not-found', 'This programme has not started yet.');
-        const minutes = Math.max(1, Math.ceil((catchup.end - catchup.start) / 60));
-        s = {
-          url: `${l.base}/timeshift/${path}/${minutes}/${timeshiftStart(catchup.start, clock)}/${m[2]}.${ext}`,
-          format: ts ? 'ts' : 'hls',
-          live: false,
-        };
-      } else {
-        s = { url: `${l.base}/live/${path}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: true };
-      }
     }
-    return s;
+    // MPEG-TS where this device plays it: a panel keeps counting an HLS session for seconds after the player stops.
+    const { support } = await import('@monktv/player');
+    const ts = support('ts') === 'yes';
+    const ext = ts ? 'ts' : 'm3u8';
+    if (!catchup) return { url: `${l.base}/live/${path}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: true };
+    const clock = (await kvGet<ServerClock>(id, 'clock')) ?? { offsetMin: 0, skewMs: 0 };
+    if (catchup.start * 1000 > Date.now() + clock.skewMs)
+      throw new StreamError('not-found', 'This programme has not started yet.');
+    const minutes = Math.max(1, Math.ceil((catchup.end - catchup.start) / 60));
+    return {
+      url: `${l.base}/timeshift/${path}/${minutes}/${timeshiftStart(catchup.start, clock)}/${m[2]}.${ext}`,
+      format: ts ? 'ts' : 'hls',
+      live: false,
+    };
   }
 
   return listSource(entry, {

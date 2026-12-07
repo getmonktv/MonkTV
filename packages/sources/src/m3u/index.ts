@@ -24,9 +24,8 @@ const PROBE_BYTES = 65536;
 const HLS_RE = /#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE|VERSION|PLAYLIST-TYPE|KEY|MAP|INDEPENDENT-SEGMENTS)\b/;
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
-  const saved: Saved = { url: claim.data.url! };
-  if (claim.data.epg) saved.epg = claim.data.epg;
-  const res = await get(saved.url, { signal, force: true, timeout: 15_000 });
+  const link = { ...claim.data } as unknown as Saved;
+  const res = await get(link.url, { signal, force: true, timeout: 15_000 });
   if (!res.ok) throw statusError(res.status);
   // A video after all (the user said it was a playlist): closed at its head, before any of the body is read.
   if (/^(video\/|audio\/(?!(x-)?mpegurl))/i.test(res.header('content-type') || '')) {
@@ -54,8 +53,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (!/^﻿?\s*#EXT(M3U|INF)/i.test(head)) throw new SourceError('not-a-source', 'This link is not an M3U playlist.');
   // The playlist's own name, else its host's brand: never the host, which sits next to the credentials.
   const own = /^#PLAYLIST:[ \t]*([^\r\n]*?)[ \t]*$/im.exec(head)?.[1]?.slice(0, 60).trim();
-  const u = parseUrl(saved.url);
-  return { name: own || (u && brand(u.host)) || 'Playlist', save: (id) => secretSet(id, saved) };
+  const u = parseUrl(link.url);
+  return { name: own || (u && brand(u.host)) || 'Playlist', save: (id) => secretSet(id, link) };
 }
 
 /** Shares of a sync's stages: one download holds every list. */
