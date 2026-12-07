@@ -59,7 +59,7 @@ import {
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
-import { Actions, AppButton, ChoiceSheet, Page, Section, after } from './controls';
+import { Actions, AppButton, ChoiceSheet, Confirm, NameDialog, Page, Section, after } from './controls';
 import {
   ADD_KEY,
   addErrorKey,
@@ -721,7 +721,16 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           </View>
         </>
       )}
-      {overlay === 'rename' ? <RenameDialog t={t} entry={entry} onClose={close} /> : null}
+      {overlay === 'rename' ? (
+        <NameDialog
+          id="rename"
+          title={t.renameTitle}
+          label={t.name}
+          name={entry.name}
+          onSave={(n) => sources.rename(id, n)}
+          onClose={close}
+        />
+      ) : null}
       {overlay === 'guide' && source ? (
         <GuideDialog t={t} source={source} status={guideStatus} onClose={close} />
       ) : null}
@@ -737,7 +746,22 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           onClose={close}
         />
       ) : null}
-      {overlay === 'remove' ? <RemoveDialog t={t} entry={entry} onClose={close} /> : null}
+      {/* The Sources page then gives the focus to the row that took its place, or to Add. */}
+      {overlay === 'remove' ? (
+        <Confirm
+          id="remove"
+          title={t.removeTitle.replace('{name}', entry.name)}
+          body={t.removeBody}
+          confirm={t.removeGo}
+          danger
+          onConfirm={() => {
+            nav.back();
+            void sources.remove(id).catch(() => undefined);
+            toast(t.removed.replace('{name}', entry.name));
+          }}
+          onClose={close}
+        />
+      ) : null}
       {overlay === 'setup' ? <SetUpDialog t={t} entry={entry} onClose={close} /> : null}
       {overlay === 'order' ? (
         <ChoiceSheet
@@ -893,40 +917,6 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
   );
 }
 
-function RenameDialog({
-  t,
-  entry,
-  onClose,
-}: {
-  t: SettingsStrings;
-  entry: SourceEntry;
-  onClose(): void;
-}): ReactElement {
-  const [name, setName] = useState(entry.name);
-  const save = (): void => {
-    sources.rename(entry.id, name);
-    onClose();
-  };
-  return (
-    <Dialog title={t.renameTitle} focusKey="rename-dialog" onClose={onClose} testID="rename-dialog">
-      <TextField
-        label={t.name}
-        value={name}
-        onChangeText={setName}
-        autoFocus
-        returnKeyType="done"
-        focusKey="rename-input"
-        testID="rename-input"
-        onSubmit={save}
-      />
-      <Actions>
-        <Button primary label={t.save} focusKey="rename-save" testID="rename-save" onPress={save} />
-        <Button label={t.cancel} focusKey="rename-cancel" testID="rename-cancel" onPress={onClose} />
-      </Actions>
-    </Dialog>
-  );
-}
-
 /** The source's guide link (a secret: never read back). Saving it, or going back to the source's own, syncs again.
  *  Going back is offered only while the user's link is in use (or before a sync said whose it is); with no guide of
  *  the source's own it removes the link. */
@@ -992,41 +982,6 @@ function GuideDialog({
           />
         ) : null}
         <Button label={t.cancel} focusKey="guide-cancel" testID="guide-cancel" onPress={onClose} />
-      </Actions>
-    </Dialog>
-  );
-}
-
-/** Asks before removing; the Sources page then gives the focus to the row that took its place, or to Add. */
-function RemoveDialog({
-  t,
-  entry,
-  onClose,
-}: {
-  t: SettingsStrings;
-  entry: SourceEntry;
-  onClose(): void;
-}): ReactElement {
-  const confirm = (): void => {
-    onClose();
-    nav.back();
-    void sources.remove(entry.id).catch(() => undefined);
-    toast(t.removed.replace('{name}', entry.name));
-  };
-  return (
-    <Dialog
-      title={t.removeTitle.replace('{name}', entry.name)}
-      focusKey="remove-dialog"
-      initialFocus="remove-cancel"
-      onClose={onClose}
-      testID="remove-dialog"
-    >
-      <Text variant="body" tone="ash">
-        {t.removeBody}
-      </Text>
-      <Actions top>
-        <Button danger label={t.removeGo} focusKey="remove-confirm" testID="remove-confirm" onPress={confirm} />
-        <Button label={t.cancel} focusKey="remove-cancel" testID="remove-cancel" onPress={onClose} />
       </Actions>
     </Dialog>
   );
@@ -1218,30 +1173,14 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
         </Sheet>
       ) : null}
       {reset ? (
-        <Dialog
+        <Confirm
+          id="groups-reset"
           title={t.resetAllTitle.replace('{name}', entry.name)}
-          focusKey="groups-reset-dialog"
-          initialFocus="groups-reset-cancel"
+          body={t.resetAllBody}
+          confirm={t.resetAll}
+          onConfirm={() => settings.forgetSource(id)}
           onClose={() => setReset(false)}
-          testID="groups-reset-dialog"
-        >
-          <Text variant="body" tone="ash">
-            {t.resetAllBody}
-          </Text>
-          <Actions top>
-            <Button
-              primary
-              label={t.resetAll}
-              focusKey="groups-reset-confirm"
-              testID="groups-reset-confirm"
-              onPress={() => {
-                setReset(false);
-                settings.forgetSource(id);
-              }}
-            />
-            <Button label={t.cancel} focusKey="groups-reset-cancel" onPress={() => setReset(false)} />
-          </Actions>
-        </Dialog>
+        />
       ) : null}
     </Page>
   );

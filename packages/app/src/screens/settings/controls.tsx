@@ -1,11 +1,25 @@
-// Settings pieces: a pushed page (header and its scrolling column), a section caption, a choice sheet and a row of
-// actions. Lines, buttons and fields come from ui; everything is a norigin focusable through ui/press.
-import { Children, useEffect, type ReactElement, type ReactNode } from 'react';
+// Settings pieces: a pushed page (header and its scrolling column), a section caption, a choice sheet, a row of
+// actions, a confirmation and a name dialog. Lines, buttons and fields come from ui; everything is a norigin focusable through ui/press.
+import { Children, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { config } from '../../config';
 import { useStrings } from '../../i18n';
-import { Button, Header, Line, ScrollPage, Sheet, Text, lineStyles, setFocus, useUi, type HeaderProps } from '../../ui';
+import {
+  Button,
+  Dialog,
+  Header,
+  Line,
+  ScrollPage,
+  Sheet,
+  Text,
+  TextField,
+  lineStyles,
+  setFocus,
+  useUi,
+  type HeaderProps,
+} from '../../ui';
 import { strings as playerStrings } from '../player/strings';
+import { strings } from './strings';
 import { useFrame } from '../../shell/screen';
 
 /** Runs `f` once the change just made has rendered (two frames): its focus target is mounted by then. */
@@ -171,5 +185,100 @@ export function AppButton({ testID }: { testID: string }): ReactElement | null {
         onPress={() => void Linking.openURL(url).catch(() => undefined)}
       />
     </View>
+  );
+}
+
+/** Asks before a change that cannot be undone; the focus starts on Cancel. Test ids `{id}-dialog`, `-confirm`,
+ *  `-cancel`. */
+export function Confirm({
+  id,
+  title,
+  body,
+  confirm,
+  danger,
+  onConfirm,
+  onClose,
+}: {
+  id: string;
+  title: string;
+  body?: string;
+  confirm: string;
+  danger?: boolean;
+  onConfirm(): void;
+  onClose(): void;
+}): ReactElement {
+  const t = useStrings(strings);
+  return (
+    <Dialog
+      title={title}
+      focusKey={`${id}-dialog`}
+      initialFocus={`${id}-cancel`}
+      onClose={onClose}
+      testID={`${id}-dialog`}
+    >
+      {body ? (
+        <Text variant="body" tone="ash">
+          {body}
+        </Text>
+      ) : null}
+      <Actions top>
+        <Button
+          primary={!danger}
+          danger={danger}
+          label={confirm}
+          focusKey={`${id}-confirm`}
+          testID={`${id}-confirm`}
+          onPress={() => {
+            onClose();
+            onConfirm();
+          }}
+        />
+        <Button label={t.cancel} focusKey={`${id}-cancel`} testID={`${id}-cancel`} onPress={onClose} />
+      </Actions>
+    </Dialog>
+  );
+}
+
+/** A name to type (trimmed; an empty one is not saved). Test ids `{id}-dialog`, `-input`, `-save`, `-cancel`. */
+export function NameDialog({
+  id,
+  title,
+  label,
+  name,
+  onSave,
+  onClose,
+}: {
+  id: string;
+  title: string;
+  label: string;
+  name: string;
+  onSave(name: string): void;
+  onClose(): void;
+}): ReactElement {
+  const t = useStrings(strings);
+  const [value, setValue] = useState(name);
+  const save = (): void => {
+    const v = value.trim();
+    if (!v) return;
+    onSave(v);
+    onClose();
+  };
+  return (
+    <Dialog title={title} focusKey={`${id}-dialog`} onClose={onClose} testID={`${id}-dialog`}>
+      <TextField
+        label={label}
+        value={value}
+        onChangeText={setValue}
+        autoFocus
+        returnKeyType="done"
+        focusKey={`${id}-input`}
+        testID={`${id}-input`}
+        onSubmit={save}
+      />
+      <Actions>
+        <Button primary label={t.save} focusKey={`${id}-save`} testID={`${id}-save`} onPress={save} />
+        <Button label={t.cancel} focusKey={`${id}-cancel`} testID={`${id}-cancel`} onPress={onClose} />
+      </Actions>
+    </Dialog>
   );
 }

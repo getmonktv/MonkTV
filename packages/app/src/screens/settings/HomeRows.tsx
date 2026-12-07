@@ -22,7 +22,6 @@ import { platform } from '../../platform';
 import { MAX_CUSTOM, moveName, settings, useCatalog, useSettings, type CustomRow, type HomePrefs } from '../../state';
 import {
   Button,
-  Dialog,
   Header,
   Line,
   Poster,
@@ -53,7 +52,7 @@ import {
   yearsLabel,
   type Years,
 } from '../home/model';
-import { Actions, ChoiceSheet, Section, after, type ChoiceOption } from './controls';
+import { ChoiceSheet, Confirm, Section, after, type ChoiceOption } from './controls';
 import { useAddonRows } from '../home/addons';
 import { useHintToast } from '../../shell/hints';
 import { ORDER_HINT } from './Sources';
@@ -252,27 +251,13 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
         </Sheet>
       ) : null}
       {removing ? (
-        <Dialog
+        <Confirm
+          id="home-remove"
           title={t.removeRowAsk.replace('{name}', removing.name)}
-          focusKey="home-remove-dialog"
-          initialFocus="home-remove-cancel"
+          confirm={t.removeRow}
+          onConfirm={() => remove(removing)}
           onClose={() => setRemoving(undefined)}
-          testID="home-remove-dialog"
-        >
-          <Actions top>
-            <Button
-              primary
-              label={t.removeRow}
-              focusKey="home-remove-confirm"
-              testID="home-remove-confirm"
-              onPress={() => {
-                setRemoving(undefined);
-                remove(removing);
-              }}
-            />
-            <Button label={t.cancel} focusKey="home-remove-cancel" onPress={() => setRemoving(undefined)} />
-          </Actions>
-        </Dialog>
+        />
       ) : null}
     </View>
   );

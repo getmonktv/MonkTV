@@ -131,12 +131,12 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   const go =
     (section?: CategoryId): Go =>
     (to, from) =>
-      pushFrom(save, { ...(section ? { section } : {}), focus: from }, 'settings', to);
+      pushFrom(save, { section, focus: from }, 'settings', to);
   // Before a change that remounts the screen (a theme): where it is, so the focus comes back to the same line.
   const keep =
     (section?: CategoryId) =>
     (focus: string): void =>
-      save({ ...(section ? { section } : {}), focus });
+      save({ section, focus });
   // A kids profile reaches only Profiles, whatever opened Settings (an empty state's Add a source).
   const kids = useKids();
   const page = kids && params.page !== 'profiles' ? undefined : params.page;
@@ -150,19 +150,19 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
       />
     );
   if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
-  if (page === 'row') return <RowForm t={t} {...(params.id ? { id: params.id } : {})} />;
+  if (page === 'row') return <RowForm t={t} id={params.id} />;
   if (page === 'add')
     return isAddKind(params.kind) ? (
       <SourceForm kind={params.kind} />
     ) : (
       <KindPage
-        {...focusOf(saved)}
+        focus={saved?.focus}
         onPick={(kind, from) => pushFrom(save, { focus: from }, 'settings', { page: 'add', kind })}
       />
     );
   if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
   if (page === 'source' && params.id)
-    return <SourcePage id={params.id} go={go()} {...focusOf({ focus: saved?.focus ?? params.focus })} />;
+    return <SourcePage id={params.id} go={go()} focus={saved?.focus ?? params.focus} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
   if (isCategory(page)) return <CategoryPage id={page} go={go()} keep={keep()} saved={saved} />;
   const shown = kids ? KIDS : categories();
@@ -173,12 +173,16 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   );
 }
 
-const focusOf = (saved: Saved | undefined): { focus?: string } => (saved?.focus ? { focus: saved.focus } : {});
-
-/** The focus to restore on a category: the saved control, else the category's first. */
-function useRestore(id: CategoryId, saved: Saved | undefined, ready = true): string {
+/** The saved focus on the Sources page, or the row that took its place (sourcesFocus). */
+function useSourcesFocus(focus: string | undefined): string {
   const plays = useSources((s) => s.entries.filter(playable).length);
   const extras = useSources((s) => s.builtins.length + s.entries.filter((e) => !playable(e)).length);
+  return sourcesFocus(focus, plays, extras);
+}
+
+/** The focus to restore on a category: the saved control, else the category's first. */
+function useRestore(id: CategoryId, saved: Saved | undefined): void {
+  const sourcesKey = useSourcesFocus(saved?.focus);
   // One profile: no Switch profile, its own line comes first.
   const only = useProfiles((s) => (s.list.length > 1 ? undefined : s.list[0]!.id));
   const first =
@@ -187,9 +191,7 @@ function useRestore(id: CategoryId, saved: Saved | undefined, ready = true): str
       : id === 'accounts'
         ? `settings-account-${getAccounts().getState().available[0]}`
         : FIRST[id];
-  const key = id === 'sources' ? sourcesFocus(saved?.focus, plays, extras) : (saved?.focus ?? first);
-  useInitialFocus(key, ready);
-  return key;
+  useInitialFocus(id === 'sources' ? sourcesKey : (saved?.focus ?? first));
 }
 
 function PhoneRoot({
@@ -222,42 +224,34 @@ function PhoneRoot({
       .join(', '),
   );
   useInitialFocus(saved?.focus ?? `settings-go-${shown[0]}`);
-  const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
-    sources: src,
-    home: {
-      text: (own ? t.homeValueOwn : t.homeValue)
-        .replace('{n}', String(rows.filter((r) => !r.hidden).length))
-        .replace('{k}', String(own)),
-      tone: 'ash',
-    },
-    accounts: { text: linked || t.accountsNone, tone: 'ash' },
+  const values: Record<CategoryId, string | undefined> = {
+    sources: src.text,
+    home: (own ? t.homeValueOwn : t.homeValue)
+      .replace('{n}', String(rows.filter((r) => !r.hidden).length))
+      .replace('{k}', String(own)),
+    accounts: linked || t.accountsNone,
     playback: undefined,
-    languages: { text: endonym(language) ?? t.deviceLanguage, tone: 'ash' },
-    appearance: {
-      text: t.appearanceValue
-        .replace('{theme}', `${t.themes[themeId] ?? t.themes.navy} · ${t.modes[modeId]}`)
-        .replace('{accent}', t.accents[accentId] ?? t.accents.gold),
-      tone: 'ash',
-    },
-    adult: { text: adult ? t.adultShown : t.adultHidden, tone: 'ash' },
-    profiles: { text: profileName(profile, main), tone: 'ash' },
-    about: { text: VERSION, tone: 'ash' },
+    languages: endonym(language) ?? t.deviceLanguage,
+    appearance: t.appearanceValue
+      .replace('{theme}', `${t.themes[themeId] ?? t.themes.navy} · ${t.modes[modeId]}`)
+      .replace('{accent}', t.accents[accentId] ?? t.accents.gold),
+    adult: adult ? t.adultShown : t.adultHidden,
+    profiles: profileName(profile, main),
+    about: VERSION,
   };
-  const lines = shown.map((id) => {
-    const v = values[id];
-    return (
-      <Line
-        key={id}
-        icon={ICONS[id]}
-        label={t.sections[id]}
-        {...(v ? { value: v.text, valueTone: v.tone } : {})}
-        chevron
-        focusKey={`settings-go-${id}`}
-        testID={`settings-go-${id}`}
-        onPress={() => go({ page: id }, `settings-go-${id}`)}
-      />
-    );
-  });
+  const lines = shown.map((id) => (
+    <Line
+      key={id}
+      icon={ICONS[id]}
+      label={t.sections[id]}
+      value={values[id]}
+      valueTone={id === 'sources' ? src.tone : 'ash'}
+      chevron
+      focusKey={`settings-go-${id}`}
+      testID={`settings-go-${id}`}
+      onPress={() => go({ page: id }, `settings-go-${id}`)}
+    />
+  ));
   // Pushed in a section (an iPhone's: Home's gear, a player error's Open settings): a page with Back.
   if (deep)
     return (
@@ -296,11 +290,8 @@ function WideRoot({
   const t = useStrings(strings);
   const [chosen, setSection] = useState<CategoryId>(saved?.section ?? shown[0]!);
   const section = shown.indexOf(chosen) >= 0 ? chosen : shown[0]!;
-  const plays = useSources((s) => s.entries.filter(playable).length);
-  const extras = useSources((s) => s.builtins.length + s.entries.filter((e) => !playable(e)).length);
-  useInitialFocus(
-    saved?.focus ? (section === 'sources' ? sourcesFocus(saved.focus, plays, extras) : saved.focus) : tabKey(section),
-  );
+  const sourcesKey = useSourcesFocus(saved?.focus);
+  useInitialFocus(saved?.focus ? (section === 'sources' ? sourcesKey : saved.focus) : tabKey(section));
 
   // A focused tab opens its pane once the remote rests on it.
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -495,47 +486,38 @@ function CategoryBody({
   }
 }
 
+/** A line that turns a setting on or off. */
+function Toggle({
+  name,
+  label,
+  note,
+  id,
+}: {
+  name: 'autoplayNext' | 'autoSkip' | 'checkInUse' | 'trailers' | 'motion';
+  label: string;
+  note: string;
+  id: string;
+}): ReactElement {
+  const on = useSettings((s) => s[name]);
+  return (
+    <Line
+      label={label}
+      note={note}
+      checked={on}
+      focusKey={id}
+      testID={id}
+      onPress={() => settings.update({ [name]: !settings.getState()[name] })}
+    />
+  );
+}
+
 function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
-  const autoplay = useSettings((s) => s.autoplayNext);
-  const autoSkip = useSettings((s) => s.autoSkip);
-  const check = useSettings((s) => s.checkInUse);
-  const trailerOn = useSettings((s) => s.trailers);
   return (
     <View testID="settings-playback">
-      <Line
-        label={t.autoplay}
-        note={t.autoplayNote}
-        checked={autoplay}
-        focusKey="settings-autoplay"
-        testID="settings-autoplay"
-        onPress={() => settings.update({ autoplayNext: !settings.getState().autoplayNext })}
-      />
-      <Line
-        label={t.autoSkip}
-        note={t.autoSkipNote}
-        checked={autoSkip}
-        focusKey="settings-auto-skip"
-        testID="settings-auto-skip"
-        onPress={() => settings.update({ autoSkip: !settings.getState().autoSkip })}
-      />
-      <Line
-        label={t.checkInUse}
-        note={t.checkInUseNote}
-        checked={check}
-        focusKey="settings-check-in-use"
-        testID="settings-check-in-use"
-        onPress={() => settings.update({ checkInUse: !settings.getState().checkInUse })}
-      />
-      {trailers ? (
-        <Line
-          label={t.trailers}
-          note={t.trailersNote}
-          checked={trailerOn}
-          focusKey="settings-trailers"
-          testID="settings-trailers"
-          onPress={() => settings.update({ trailers: !settings.getState().trailers })}
-        />
-      ) : null}
+      <Toggle name="autoplayNext" label={t.autoplay} note={t.autoplayNote} id="settings-autoplay" />
+      <Toggle name="autoSkip" label={t.autoSkip} note={t.autoSkipNote} id="settings-auto-skip" />
+      <Toggle name="checkInUse" label={t.checkInUse} note={t.checkInUseNote} id="settings-check-in-use" />
+      {trailers ? <Toggle name="trailers" label={t.trailers} note={t.trailersNote} id="settings-trailers" /> : null}
     </View>
   );
 }
@@ -543,7 +525,6 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
 /** The theme, the accent and the layout, drawn (the whole app turns at once; the focus stays on the chosen tile), and the
  *  Animations switch (not on slow devices, which have none). */
 function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
-  const motionOn = useSettings((s) => s.motion);
   return (
     <View testID="settings-appearance">
       <Section label={t.themeSection} />
@@ -558,14 +539,7 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
-          <Line
-            label={t.animations}
-            note={t.animationsNote}
-            checked={motionOn}
-            focusKey="settings-motion"
-            testID="settings-motion"
-            onPress={() => settings.update({ motion: !settings.getState().motion })}
-          />
+          <Toggle name="motion" label={t.animations} note={t.animationsNote} id="settings-motion" />
         </>
       )}
     </View>
@@ -700,7 +674,7 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
       />
       <Line
         label={pin ? t.pinChange : t.pinSet}
-        {...(pin ? {} : { note: t.pinNote })}
+        note={pin ? undefined : t.pinNote}
         focusKey="settings-pin"
         testID="settings-pin"
         onPress={pin ? change : setPin}
@@ -712,7 +686,7 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
         <PinDialog
           key={ask.title + String(ask.check === undefined)}
           title={ask.title}
-          {...(ask.check !== undefined ? { check: ask.check } : {})}
+          check={ask.check}
           onDone={ask.onDone}
           onClose={() => setAsk(undefined)}
         />
@@ -810,7 +784,7 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
         focusKey="tmdb-input"
         testID="tmdb-input"
         note={config.tmdbKey ? t.tmdbNote : t.tmdbNoteNoBundled}
-        {...(error ? { error } : {})}
+        error={error}
         onSubmit={submit}
       />
       <Actions>

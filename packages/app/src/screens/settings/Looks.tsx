@@ -67,7 +67,7 @@ function Tile({
           borderRadius: u.radius.panel,
           borderWidth: u.stacked ? 2 : u.px(3),
           ...(on ? { borderColor: color.accent } : {}),
-          ...(width ? { width } : {}),
+          width,
         },
       ]}
       onPress={onPress}
@@ -218,7 +218,7 @@ export function ModePicker({ t, keep }: { t: SettingsStrings; keep: Keep }): Rea
   const oled = useSettings((s) => s.oled);
   return (
     <>
-      <View style={{ marginBottom: u.stacked ? 8 : u.px(12), ...(u.stacked ? {} : { width: u.px(600) }) }}>
+      <View style={{ marginBottom: u.stacked ? 8 : u.px(12), width: u.stacked ? undefined : u.px(600) }}>
         <Segmented
           focusKey="settings-mode"
           value={mode}
@@ -321,7 +321,7 @@ export function LayoutTiles({ t, keep }: { t: SettingsStrings; keep: Keep }): Re
             id={`settings-layout-${v}`}
             label={t.layouts[v]}
             on={layout === v}
-            {...(u.stacked ? {} : { width: size.w + 2 * u.px(12) + 2 * u.px(3) })}
+            width={u.stacked ? undefined : size.w + 2 * u.px(12) + 2 * u.px(3)}
             onPress={() => {
               keep(`settings-layout-${v}`);
               settings.update({ layout: v });
@@ -370,6 +370,9 @@ function MiniHome({
   const bar = (style: ViewStyle): ReactElement => (
     <View style={[{ borderRadius: r, backgroundColor: strong }, style]} />
   );
+  const posters = cards
+    ? row(phone ? 2.3 : 4.3, Math.round((phone ? 38 : 52) * k))
+    : row(phone ? 3 : 6, Math.round((phone ? 22 : 28) * k));
   return (
     <View
       style={{
@@ -390,12 +393,8 @@ function MiniHome({
         {cards
           ? null
           : block({ height: Math.round((phone ? 36 : 44) * k), backgroundColor: on ? tint(0.7) : veil(0.22) })}
-        {cards
-          ? row(phone ? 2.3 : 4.3, Math.round((phone ? 38 : 52) * k))
-          : row(phone ? 3 : 6, Math.round((phone ? 22 : 28) * k))}
-        {cards
-          ? row(phone ? 2.3 : 4.3, Math.round((phone ? 38 : 52) * k))
-          : row(phone ? 3 : 6, Math.round((phone ? 22 : 28) * k))}
+        {posters}
+        {posters}
       </View>
       {phone ? bar({ height: Math.round(7 * k), marginTop: gap, marginHorizontal: '15%' }) : null}
     </View>

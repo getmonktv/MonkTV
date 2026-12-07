@@ -5,12 +5,12 @@ import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { MAX_PROFILES, profiles, removeProfile, useProfile, useProfiles, type Profile } from '../../state';
-import { Button, Dialog, Focusable, Icon, Line, Text, TextField, color, lineStyles, toast, useUi } from '../../ui';
+import { MAX_PROFILES, profiles, removeProfile, useProfile, useProfiles } from '../../state';
+import { Focusable, Icon, Line, Text, color, lineStyles, toast, useUi } from '../../ui';
 import { Avatar, ProfileDialog } from '../../shell/Avatar';
 import { PinDialog, ProfileMaker, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
-import { Actions, Page, Section } from './controls';
+import { Confirm, NameDialog, Page, Section } from './controls';
 import type { Go } from './Sources';
 import type { SettingsStrings } from './strings';
 
@@ -130,7 +130,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
       />
       <Line
         label={profile.pin ? t.pinChange : t.pinSet}
-        {...(profile.pin ? {} : { note: p.pinNote })}
+        note={profile.pin ? undefined : p.pinNote}
         focusKey="settings-profile-pin"
         testID="settings-profile-pin"
         onPress={() => setAsk('pin')}
@@ -156,10 +156,11 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
       ) : null}
       {ask === 'name' ? (
         <NameDialog
-          t={t}
+          id="profile-name"
           title={p.name}
+          label={p.name}
           name={profile.name}
-          onSave={(n) => profiles.edit(id, { name: n })}
+          onSave={(n) => profiles.edit(id, { name: n.slice(0, 40) })}
           onClose={() => setAsk(undefined)}
         />
       ) : ask === 'avatar' ? (
@@ -186,89 +187,19 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           onClose={() => setAsk(undefined)}
         />
       ) : ask === 'remove' ? (
-        <RemoveDialog t={t} profile={profile} name={name} onClose={() => setAsk(undefined)} />
+        <Confirm
+          id="profile-remove"
+          title={p.removeTitle.replace('{name}', name)}
+          body={p.removeBody}
+          confirm={t.removeGo}
+          danger
+          onConfirm={() => {
+            nav.back();
+            void removeProfile(id);
+          }}
+          onClose={() => setAsk(undefined)}
+        />
       ) : null}
     </Page>
-  );
-}
-
-function NameDialog({
-  t,
-  title,
-  name,
-  onSave,
-  onClose,
-}: {
-  t: SettingsStrings;
-  title: string;
-  name: string;
-  onSave(name: string): void;
-  onClose(): void;
-}): ReactElement {
-  const [value, setValue] = useState(name);
-  const save = (): void => {
-    const v = value.trim();
-    if (!v) return;
-    onSave(v.slice(0, 40));
-    onClose();
-  };
-  return (
-    <Dialog title={title} focusKey="profile-name-dialog" onClose={onClose} testID="profile-name-dialog">
-      <TextField
-        label={t.profiles.name}
-        value={value}
-        onChangeText={setValue}
-        autoFocus
-        returnKeyType="done"
-        focusKey="profile-name-input"
-        testID="profile-name-input"
-        onSubmit={save}
-      />
-      <Actions>
-        <Button primary label={t.save} focusKey="profile-name-save" testID="profile-name-save" onPress={save} />
-        <Button label={t.cancel} focusKey="profile-name-cancel" testID="profile-name-cancel" onPress={onClose} />
-      </Actions>
-    </Dialog>
-  );
-}
-
-function RemoveDialog({
-  t,
-  profile,
-  name,
-  onClose,
-}: {
-  t: SettingsStrings;
-  profile: Profile;
-  name: string;
-  onClose(): void;
-}): ReactElement {
-  const confirm = (): void => {
-    onClose();
-    nav.back();
-    void removeProfile(profile.id);
-  };
-  return (
-    <Dialog
-      title={t.profiles.removeTitle.replace('{name}', name)}
-      focusKey="profile-remove-dialog"
-      initialFocus="profile-remove-cancel"
-      onClose={onClose}
-      testID="profile-remove-dialog"
-    >
-      <Text variant="body" tone="ash">
-        {t.profiles.removeBody}
-      </Text>
-      <Actions top>
-        <Button
-          danger
-          label={t.removeGo}
-          focusKey="profile-remove-confirm"
-          testID="profile-remove-confirm"
-          onPress={confirm}
-        />
-        <Button label={t.cancel} focusKey="profile-remove-cancel" testID="profile-remove-cancel" onPress={onClose} />
-      </Actions>
-    </Dialog>
   );
 }
