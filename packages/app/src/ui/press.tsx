@@ -23,7 +23,7 @@ import {
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { LeavingContext } from '../nav/keys';
-import { focusScrolls, keyRest, useShowFocus } from './keyRest';
+import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
 import { heldTo, useLift } from './motion';
 import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
@@ -361,7 +361,10 @@ export function Focusable({
   // A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md).
   const hover = useCallback(() => {
     onHoverIn?.();
-    if (platform.isTV && keyRest.getState().pointer && press.focusable !== false) void setFocus(focusKey);
+    if (platform.isTV && keyRest.getState().pointer && press.focusable !== false) {
+      noteHover();
+      void setFocus(focusKey);
+    }
   }, [onHoverIn, focusKey, press.focusable]);
   return (
     <MotionPressable

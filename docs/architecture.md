@@ -288,6 +288,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   knows it: Play once the hero is known, else the first row in order once the rows before it answered (`firstRow`).
   Trap: a provisional target (the first row that answered, then Play) moved the focus twice, and the row it scrolled
   stayed above the billboard, where norigin finds nothing below Play: the keys pressed meanwhile were lost.
+  Trap: only a key (or a TV pointer's hover, `ui/keyRest` `userMoves`) moves the focus away from it. The card that
+  opened a page goes with the old page, and norigin gives its focus to the new page's first child (300 ms later): the
+  Back button, which kept a slow person or title page's first focus.
 - **Themes** (per profile): a family (Navy, Graphite, Nord, Ocean, Forest, Ember, Rosé) with a dark and a light palette,
   an accent and a shape (corners, controls, glow, glass); mode Auto / Dark / Light; Pure black. `ui/theme.ts`
   `paletteOf()`; `theme.test.ts` checks contrast for every combination. A change swaps `color` in place and the app tree

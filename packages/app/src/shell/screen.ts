@@ -8,6 +8,7 @@ import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/
 import { createStore } from 'zustand/vanilla';
 import { nav, useTop, type Params } from '../nav';
 import { useSettings } from '../state';
+import { userMoves } from '../ui/keyRest';
 import { tabsBottom, useChrome, useUi, type Ui } from '../ui/theme';
 import { menuOn } from './routes';
 
@@ -83,12 +84,14 @@ export const topBarHeight = (u: Ui): number => u.px(124);
 export const shownFrame = createStore<{ bottom: number }>(() => ({ bottom: 0 }));
 
 /** Focuses `key` once it exists, unless the user moved the focus meanwhile (what had it when the screen opened, such as
- *  the menu item that opened it, does not count). Once: a later key moves the focus only if what has it is gone. So a
- *  screen passes its real first focus, or undefined until it knows it: a provisional one (the first row that answered,
- *  then Play once the hero is known) would move the focus twice, under keys the user already pressed. */
+ *  the menu item that opened it, does not count, nor a focus code moved with no key since: norigin gives the focus of
+ *  the card that opened the page, gone with the old page, to the new page's first child, its Back button). Once: a
+ *  later key moves the focus only if what has it is gone. So a screen passes its real first focus, or undefined until
+ *  it knows it: a provisional one (the first row that answered, then Play once the hero is known) would move the focus
+ *  twice, under keys the user already pressed. */
 export function useInitialFocus(key: string | undefined, ready = true): void {
-  const at = useRef<{ before: string | null; done: boolean } | null>(null);
-  if (!at.current) at.current = { before: getCurrentFocusKey(), done: false };
+  const at = useRef<{ before: string | null; moves: number; done: boolean } | null>(null);
+  if (!at.current) at.current = { before: getCurrentFocusKey(), moves: userMoves(), done: false };
   useEffect(() => {
     const s = at.current!;
     if (!key || !ready) return undefined;
@@ -100,7 +103,7 @@ export function useInitialFocus(key: string | undefined, ready = true): void {
     let raf = 0;
     const tick = (): void => {
       const cur = getCurrentFocusKey();
-      if (cur && cur !== s.before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) {
+      if (userMoves() !== s.moves && cur && cur !== s.before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) {
         s.done = true;
         return;
       }

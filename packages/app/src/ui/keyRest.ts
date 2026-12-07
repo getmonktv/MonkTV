@@ -16,6 +16,13 @@ export const keyRest = createStore<{ resting: boolean; keys: boolean; held: bool
   pointer: false,
 }));
 
+let moves = 0;
+/** How many times the user could have moved the focus (a key, a TV pointer's hover): a focus that changed without one
+ *  was moved by code, such as norigin giving a removed element's focus to the screen's first child. */
+export const userMoves = (): number => moves;
+/** A TV pointer hovered something: it takes the focus there. */
+export const noteHover = (): void => void moves++;
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let due = 0;
 
@@ -33,6 +40,7 @@ function wait(ms: number): void {
 const LATE_MS = 20;
 
 function notePress(): void {
+  moves++;
   // A key hides a TV's pointer (webOS does so itself): the remote's focus model again.
   if (keyRest.getState().pointer) keyRest.setState({ pointer: false });
   const s = keyRest.getState();

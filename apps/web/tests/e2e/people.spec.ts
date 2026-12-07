@@ -1,6 +1,6 @@
 // People, as ARVIO: the director first in the cast, TMDB's recommendations as More like this; a person opens their
 // page (photo, facts, biography, Known for, Filmography), whose titles open their own page; Back returns to the same
-// card. Silent, against the mock (helpers.ts).
+// card; the first focus of a person whose page answers late. Silent, against the mock (helpers.ts).
 import { expect, test } from './fixtures';
 import { focusedTestId, openApp, press, shot } from './helpers';
 
@@ -39,5 +39,36 @@ test.describe('TV', () => {
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('title-cast-2');
     await shot(page, 'P2-back-to-cast-tv');
+  });
+
+  test('P3. keys: a person whose page answers late still takes the focus on Known for; a key pressed at once moves along it', async ({
+    page,
+  }) => {
+    // The person's page answers only when released, as on a slow TV.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    await page.route(/api\.themoviedb\.org\/3\/person\/\d+/, async (route) => {
+      await gate;
+      return route.fallback();
+    });
+    await openApp(page);
+    await press(page, 'ArrowRight');
+    await press(page, 'Enter');
+    await expect.poll(() => focusedTestId(page)).toBe('title-play');
+    await press(page, 'ArrowDown');
+    await expect.poll(() => focusedTestId(page)).toBe('title-cast-0');
+    await press(page, 'Enter');
+    await expect(page.getByTestId('person-loading')).toBeVisible();
+    // The cast card is gone with the title page: norigin hands the focus to the person page's first child, Back. That
+    // is not the user's move, so the page still takes its first focus once its rows come.
+    await expect.poll(() => focusedTestId(page)).toBe('header-back');
+    await shot(page, 'P3-person-loading-tv');
+    release();
+    await expect.poll(() => focusedTestId(page), { intervals: [20] }).toBe('card-person-known-0');
+    await press(page, 'ArrowRight');
+    expect(await focusedTestId(page)).toBe('card-person-known-1');
+    await shot(page, 'P3-person-late-tv');
   });
 });
