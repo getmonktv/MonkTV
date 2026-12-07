@@ -3,10 +3,11 @@
 // page, a Film | Series switch on top), TV and Library, and Search apart at the bar's end (the system's search tab on
 // an iPhone, a round button elsewhere); Settings is Home's gear (as ARVIO leaves it behind the avatar). Each section is
 // a stack of its own (nav): the system's tab bar shows it as it was left, the app's menus start it again. There is one
-// Search: it starts scoped to the page it was opened from (`scope.ts`).
+// Search: its button (the rail's, the bar's, the system's search tab) always starts it on everything; a page pulled
+// down starts it scoped to that page (`pull.tsx`, `scope.ts`).
 import { nav, stackKey, type NavEntry, type Params, type ScreenId } from '../nav';
 import type { IconName } from '../ui/Icon';
-import { scopeHere, scopeParams, type Scope } from './scope';
+import { ALL as EVERYTHING, scopeParams, type Scope } from './scope';
 
 export type SectionId = 'home' | 'browse' | 'movies' | 'series' | 'library' | 'tv' | 'search' | 'settings';
 
@@ -51,8 +52,8 @@ export const SEARCH: Section = sectionOf('search');
 export const phoneTab = (id: SectionId | undefined): SectionId | undefined =>
   id === 'movies' || id === 'series' ? 'browse' : id;
 
-/** Search, starting from `scope` (the page shown's, by default) and a query or none: its own section, from its top. */
-export function openSearch(params: Params = {}, scope: Scope = scopeHere()): void {
+/** Search, starting from `scope` (everything, by default) and a query or none: its own section, from its top. */
+export function openSearch(params: Params = {}, scope: Scope = EVERYTHING): void {
   nav.reset(SEARCH.screen, { ...scopeParams(scope), ...params });
 }
 
@@ -76,7 +77,7 @@ export const markedSection = (gear: boolean, shown: Section | undefined, top: Na
   gear ? shown : (sectionAt(stackKey(top.screen, top.params)) ?? shown);
 
 /** A menu item opens its section at its root, as a TV's rail does (the system's tab bar keeps each tab's pages: App).
- *  Search starts from the page shown; on Search itself it keeps what it has. */
+ *  Search starts on everything, whatever page is shown; on Search itself it keeps what it has. */
 export function openSection(s: Section): void {
   if (s !== SEARCH) nav.reset(s.screen, s.params);
   else if (sectionAt(nav.getState().section) === SEARCH) nav.select(s.screen);

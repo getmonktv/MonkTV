@@ -507,6 +507,21 @@ export async function holdTouch(page: Page, testId: string, ms = 800): Promise<v
   await page.waitForTimeout(ms);
   await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t] });
 }
+/** A finger dragged down the middle of a phone's page from `from` to `to` (y, CSS px), `held` run before it lets go:
+ *  past the threshold from a page's top, the pull-down to Search. */
+export async function pullDown(page: Page, from: number, to: number, held?: () => Promise<void>): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const x = (page.viewportSize()?.width ?? 390) / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
+  for (let i = 1; i <= 8; i++)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: from + ((to - from) * i) / 8 }],
+    });
+  if (held) await held();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
 /** OK held like a remote's: down, `ms`, up. */
 export async function holdOk(page: Page, ms = 800): Promise<void> {
   await page.keyboard.down('Enter');

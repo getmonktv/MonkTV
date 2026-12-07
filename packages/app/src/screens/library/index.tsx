@@ -373,7 +373,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
             icon: 'search',
             focusKey: 'library-find',
             testID: 'library-find',
-            onPress: () => openSearch({}, { kind: 'all' }),
+            onPress: () => openSearch(),
           }}
           testID="library-empty"
         />

@@ -206,9 +206,9 @@ test.describe('TV', () => {
     await expect(page.getByTestId('screen-tv')).toBeVisible();
     await expect(page.getByTestId('live-add')).toHaveCount(0);
     await shot(page, 'P3-kids-live-empty');
-    // A search of the kids profile (from TV it starts on Channels: × searches everything).
+    // A search of the kids profile (everything, from any page).
     await openSection(page, 'search');
-    await page.getByTestId('search-scope').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
     // Kept once it found something (a title of the mock's catalog).
     const found = await aMovieName();
     await page.getByTestId('search-input').fill(found);

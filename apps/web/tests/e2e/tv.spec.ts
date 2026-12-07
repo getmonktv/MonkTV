@@ -13,6 +13,7 @@ import {
   openApp,
   openSection,
   press,
+  pullDown,
   putKv,
   resetStats,
   restartWith,
@@ -74,6 +75,26 @@ test.describe('phone', () => {
     // Above the card: the dimmed page, which closes it.
     await page.mouse.click(195, 40);
     await expect(page.getByTestId('tv-cat-menu')).toHaveCount(0);
+  });
+
+  test("T1c. @phone TV: the bar's Search opens on everything; the categories page pulled down opens it on Channels", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-tv').click();
+    await expect(page.locator('[data-testid^="tv-cat-g:"]').first()).toBeVisible();
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('screen-search')).toBeVisible();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await page.getByTestId('menu-tv').click();
+    await expect(page.getByTestId('tv-tile-all')).toBeVisible();
+    await page.waitForTimeout(800);
+    await pullDown(page, 400, 560);
+    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    await expect(page.getByTestId('search-input')).toHaveAttribute('placeholder', 'Channels, numbers, programmes');
+    await shot(page, 'T1c-phone-search-channels');
+    expect((await stats()).streamOpens).toBe(0);
   });
 
   test('T1. @phone the categories page, a category under the preview: a tap plays; a burst ends on the last; full screen and back keep it', async ({
@@ -195,16 +216,15 @@ async function toRows(page: Page): Promise<void> {
   await press(page, 'ArrowRight', 1, 400);
   await expect.poll(() => focusedTestId(page)).toMatch(/^tv-ch-\d+$/);
 }
-/** From TV, the rail's Search (Channels, in the category open) by keys: `text` typed, its first channel played full
- *  screen. */
+/** From TV, the rail's Search (everything) by keys: `text` typed, its first channel played full screen. */
 async function searchChannel(page: Page, text: string, name: string): Promise<void> {
   await openSection(page, 'search');
-  await expect(page.getByTestId('search-scope')).toHaveText(/^Channels/);
+  await expect(page.getByTestId('search-scope')).toHaveCount(0);
   await press(page, 'Enter', 1, 200);
   await page.keyboard.type(text, { delay: 30 });
   await press(page, 'Escape', 1, 300);
   await expect(page.getByTestId('card-search-row-ch-0')).toContainText(name, { timeout: 20_000 });
-  for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'card-search-row-ch-0'; i++) await press(page, 'ArrowDown');
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'card-search-row-ch-0'; i++) await press(page, 'ArrowDown');
   await press(page, 'Enter', 1, 400);
   await expect(page.getByTestId('screen-player')).toBeVisible();
 }
@@ -453,7 +473,7 @@ test.describe('TV', () => {
     await oneStream();
   });
 
-  test('7b. Search from TV: Channels in the category open (its name on the chip), a typed number first; × searches everything', async ({
+  test("7b. the rail's Search from a TV category: everything, no chip; a typed number finds its channel", async ({
     page,
   }) => {
     await openApp(page);
@@ -462,18 +482,12 @@ test.describe('TV', () => {
     // A group of the panel, opened (Down past Favourites, Recent and All channels).
     for (let i = 0; i < 8 && !/^live-rail-g:/.test((await focusedTestId(page)) ?? ''); i++)
       await press(page, 'ArrowDown');
-    const focused = (await focusedTestId(page))!;
-    const group = (await page.getByTestId(focused).innerText()).split('\n')[0]!.trim();
     await press(page, 'Enter', 1, 600);
     await openSection(page, 'search');
-    await expect(page.getByTestId('search-scope')).toHaveText(`Channels · ${group}`);
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await page.getByTestId('search-input').fill('7');
     await expect(page.getByTestId('card-search-row-ch-0')).toContainText(/^7 /, { timeout: 20_000 });
     await shot(page, '7b-search-channels');
-    // ×: everything, the same query.
-    await page.getByTestId('search-scope').click();
-    await expect(page.getByTestId('search-scope')).toHaveCount(0);
-    await expect(page.getByTestId('card-search-row-ch-0')).toContainText(/^7 /);
     expect((await stats()).streamOpens).toBe(0);
   });
 

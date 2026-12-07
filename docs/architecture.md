@@ -266,11 +266,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (ARVIO's eight tiers, Italian articles too: `rankTitles`), Movies, Series, people, and the sources' channels,
   programmes on now and later, categories (channels first when one is a sure hit). Add-on catalog search is not
   merged: `sources/stremio` keeps only catalogs that need no extra. It is the app's only search: no page has its own.
-- **Search's scope** (`shell/scope.ts`): Search starts from the page it was opened from, as a chip under the field
-  (`scope`, `cat`, `catName` params; never `type`, which names a stack). A page's default is `entryScope` (Library: My
-  library; TV: Channels; Movies / Series / a phone's Browse: the type; anything else everything); a page publishes a
-  finer one with `useSearchScope` (Browse's side, TV's category open), read from `nav.top()` by `openSearch` (the
-  rail's and the bar's Search, a phone's pull-down). Every search runs whatever the scope (catalog, people, channels,
+- **Search's scope** (`shell/scope.ts`): a phone's pull-down starts Search scoped to the page pulled, as a chip under
+  the field (`scope`, `cat`, `catName` params; never `type`, which names a stack); Search's button (the rail's, the
+  bar's, the system's search tab: `openSection`) and `openSearch` by default start it on everything. A page's scope
+  is `entryScope` (Library: My library; TV: Channels; Movies / Series / a phone's Browse: the type; anything else
+  everything); a page publishes a finer one with `useSearchScope` (Browse's side, TV's category open), read from
+  `nav.top()` by `scopeHere` (the pull-down). Every search runs whatever the scope (catalog, people, channels,
   guide, the user's lists), so the scope only orders and filters what shows and "Also in" (`alsoIn`) counts the
   rest; Movies and Series also ask the catalog for that type (`Catalog.search(q, signal, type)`: fuller than the
   mixed answer), Channels from a category ranks a typed number, then the category's channels, then the rest
@@ -348,7 +349,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   TV, Library, Settings). Phones: `phoneTabs` (Home, `BROWSE`, TV, Library; Settings is a gear on Home: `Chrome.gear`,
   `openSettings`) and `SEARCH` apart at the bar's end. iPhone (iOS 26.1+): the system tab bar (react-native-screens
   `Tabs.Host`) keeps each stack, Search its search tab (`role: 'search'`, UISearchTab: apart at the end, the prominent
-  tab on iOS 27); selecting it starts Search from the tab left (`onTab` → `openSection`). Elsewhere the app draws its
+  tab on iOS 27); selecting it starts Search on everything, whatever tab was left (`onTab` → `openSection`). Elsewhere the app draws its
   menu: M3 bar (Android), dock (web, older iPhones): the tabs and a round Search apart; rail or the Cards layout's top
   bar (wide screens, TVs). `phoneTab` marks Browse for a Movies or Series stack (a rotation).
 - **Pull-down to Search** (`shell/pull.tsx` over `platform.usePullDown`, touch builds): a phone section's root

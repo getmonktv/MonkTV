@@ -55,12 +55,10 @@ test.describe('pages', () => {
       expect(groups[0]).toBe(names[last]);
       expect(groups).not.toContain(names[sport]);
       await page.getByTestId('menu-search').click();
-      // From TV, Search starts on Channels: Sport's category and channels (found by "Sport" while it shows) are gone;
-      // and everywhere, the catalog has no such title either.
-      await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+      // Search (everything, from any page): Sport's category and channels (found by "Sport" while it shows) are gone,
+      // and the catalog has no such title either.
+      await expect(page.getByTestId('search-scope')).toHaveCount(0);
       await page.getByTestId('search-input').fill('Sport');
-      await expect(page.getByTestId('search-note')).toHaveText('Nothing in Channels for “Sport”.', { timeout: 20_000 });
-      await page.getByTestId('search-scope').click();
       await expect(page.getByTestId('search-note')).toHaveText('No results for “Sport”.', { timeout: 20_000 });
     };
     await check();

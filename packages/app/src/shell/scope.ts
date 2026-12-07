@@ -1,7 +1,8 @@
-// Where Search starts (its soft scope, docs/design.md "One search"): the section it was opened from, as a chip the user
-// can remove. Movies or Series (Browse's side shown, a Movies or Series page), Channels (TV, with the category open),
-// My library (Library), everything from anywhere else. A screen publishes a scope finer than its default with
-// `useSearchScope` (Browse's side, TV's category); the menus and the pull-down open Search with the shown page's.
+// Where Search starts (its soft scope, docs/design.md "One search"): the section pulled down to open it (a phone's
+// pull-down, `pull.tsx`), as a chip the user can remove; Search's button always starts it on everything. Movies or
+// Series (Browse's side shown, a Movies or Series page), Channels (TV, with the category open), My library (Library),
+// everything from anywhere else. A screen publishes a scope finer than its default with `useSearchScope` (Browse's
+// side, TV's category); the pull-down opens Search with the shown page's (`scopeHere`).
 import { useContext, useEffect } from 'react';
 import { EntryContext, nav, type NavEntry, type Params } from '../nav';
 

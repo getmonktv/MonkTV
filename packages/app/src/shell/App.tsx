@@ -205,7 +205,7 @@ export function App(): ReactElement {
 }
 
 /** The system's tab bar keeps each tab's pages, as the system's own apps do: a tab shows its section as it was left
- *  (the one shown: back to its root). Its search tab starts Search from the page shown, as the app's menus do. */
+ *  (the one shown: back to its root). Its search tab starts Search on everything, as the app's menus do. */
 const onTab = (id: string): void => {
   const s = sectionOf(id as SectionId);
   if (s === SEARCH) openSection(s);
