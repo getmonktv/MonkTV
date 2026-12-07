@@ -152,6 +152,8 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `â
    switch, a segmented choice and a dropped row. No notification kind yet.
 4. Sheets with medium and large detents, a grabber and swipe down to close; form sheets on iPad.
 5. Touch targets of 44 pt or more, text of 17 pt or more with Dynamic Type, Reduce Motion respected, and short springs (about 0.5 s, no bounce).
+   Exception (Ink & seal): body stays 15 pt, today's size and ARVIO's density; Reduce Motion cuts every scale
+   (`docs/motion.md`).
 6. Glass only on bars and controls over video, dimmed; never on cards.
 
 **tvOS**
@@ -161,6 +163,9 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `â
 3. Back goes to the parent and, from the top, leaves the app. Play/Pause, the 10 s skips, Guide and Page Up/Down work as listed above.
 4. The system keyboard (Continuity Keyboard). Resume without asking, and leave the player to the title page.
 5. Context menu actions that do not apply are hidden, and each one is also reachable without a long press.
+6. Ink & seal (`docs/design.md`): text is never under 23 pt (label and caption 23, body 26: under the 29 pt body
+   advice, as ARVIO's density asks); focused cards and posters grow Ã—1.05 with one soft shadow and no ring, buttons
+   keep the fill flip, instead of parallax and glass.
 
 ## Android phones and tablets, Android TV / Google TV, Fire TV / Vega OS
 
@@ -269,6 +274,10 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   - Rewind / Fast-forward, and Left / Right while playing, seek.
 - **Back.** Back goes to the previous page or cancels. Amazon allows an exit confirmation on the main screen, which Google forbids. Vega's `BackHandler` exits when no handler returns true. [BackHandler](https://developer.amazon.com/docs/react-native-vega/0.72/backhandler.html)
 - **Text.** The system keyboard opens when a field gets focus.
+- **Fonts.** Font files in `<app package root>/assets/fonts` are bundled with the app, and `fontFamily` then names
+  them: that is how Vega's `react-native-vector-icons` port finds its fonts
+  ([vega-video-sample](https://github.com/amazonappdev/vega-video-sample) README). Not tried with a text face yet
+  (Fraunces, `docs/design.md`).
 - **Reference patterns.** A left global menu with horizontal rows; wide lists wrap from the end back to the first item; on the details page the actions sit under the description, with related content beside them.
 
 ### MonkTV must

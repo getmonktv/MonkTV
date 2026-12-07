@@ -221,8 +221,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`HomePrefs.hidden`).
 - **The title page** (`screens/title`, as ARVIO's details): the media box fades into the page (`HeroFades`, as Home's
   hero art); on a phone it runs under the status bar with Back over it, a TV has no Back button. The actions are
-  `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills with the accent and shows its
-  name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
+  `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills solid (Seal for what plays) and
+  shows its name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
   label says where it starts ("Resume 46:55", "Play S1 E3").
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
@@ -310,7 +310,8 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   Back button, which kept a slow person or title page's first focus.
 - **Themes** (per profile): a family (Navy, Graphite, Nord, Ocean, Forest, Ember, Rosé) with a dark and a light palette,
   an accent and a shape (corners, controls, glow, glass); mode Auto / Dark / Light; Pure black. `ui/theme.ts`
-  `paletteOf()`; `theme.test.ts` checks contrast for every combination. A change swaps `color` in place and the app tree
+  `paletteOf()`; `theme.test.ts` checks contrast for every combination. Ink & seal (`docs/design.md`) is planned: the Warm
+  ground with Mode and Pure black, one red; the families and accents stay until the owners decide (`docs/handoff.md`). A change swaps `color` in place and the app tree
   remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video surfaces dark.
 - **Motion**: one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity and transform, 300 ms
   or less (a held press's sink lasts its hold, 420 ms); off on `lowEnd` and with Animations off. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
@@ -346,7 +347,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   `getRootNode`, without which react-native-web never measures (no page follows the focus) and Legend List neither
   scrolls nor finds its focus: `platform/src/webos.ts` adds them. Onest by build (`#font`, apps/web `imports`): web
   and desktop load its variable font (Chromium 62+); TVs load `src/onest-tv.css`, static 400–800 in Latin and Latin
-  Extended, woff2 then woff (Chromium 38 skips woff2).
+  Extended, woff2 then woff (Chromium 38 skips woff2). Fraunces 600 and 700 (Ink & seal, not yet built) for display, title
+  and heading: the same static woff2 + woff on TVs, web and desktop (`@fontsource/fraunces`), TTFs through `expo-font`
+  on native (`@expo-google-fonts/fraunces`), Vega pending (`docs/design.md` › Type).
   Tizen and webOS run from `file://` (classic scripts, no `crossorigin`); Tizen loads `$WEBAPIS/webapis/webapis.js`.
   VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. Packages:
   `pnpm --filter @monktv/web package:tizen <out.wgt>` and `package:webos <out.ipk>`.

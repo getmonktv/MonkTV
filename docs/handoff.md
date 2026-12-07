@@ -33,6 +33,16 @@ in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a brows
 in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel holding a paused stream, mpv, Media3 or
 Vega, which pause but report nothing held, so they show no ±10 s and Back to live opens the channel again).
 
+**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: specified, not yet built; nothing of it has run on a
+device. To check once built: One eye open at 29 px and the seal glyph at 8 pt / 12 px from 3 m, with the small
+trying-next pose; the wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 %
+decides `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load
+inside `fontsReady`'s second; Fraunces from `apps/vega/assets/fonts`; the poster mount's fling test on a ≤ 2 GB
+Android phone and grain on a low-end Android; the TV guide (1080p and 720p e2e screenshots) with 22/20 px text in
+its 64 px rows; a focused first and last card in a row and in the grid, ring not clipped; surface, raised and the
+line edge told apart from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the motion perf project
+for TVs above the `lowEnd` cut (Chrome/87, 4× CPU) and `pnpm perf` with the new look; the Chromium 68 probe rerun.
+
 **Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS
@@ -59,11 +69,37 @@ microphone key opens Google's assistant, not the app.
 
 ## Open decisions for the owners
 
+- **Theme families and accents** (Ink & seal). Today: 7 families × dark/light (+ Pure black), 6 accents; a user
+  accent would change what red means. Every option stays on every device either way (Settings › Appearance and the
+  guided setup's look step, TVs included). Until the owners choose, `theme.ts` keeps its families and accents.
+  - **A, "one seal, four grounds"** (recommended). Mode (Auto, Day, Night) and Pure black stay. The 7 families become
+    4 grounds with plain names; text tokens, Seal and shapes are shared. The accent picker goes and saved accents are
+    ignored, without a prompt. Migration: Navy → Indigo; Graphite, Nord → Graphite; Forest, Ocean → Moss; Ember, Rosé
+    → Warm. `theme.test.ts` goes from 7 × 6 × 2 × 2 to 4 × 2 × 2. Defaults: Warm, Auto on phones, web and desktop,
+    Night on TVs. Grounds (Night page / surface / raised; Paper page / surface / raised; lowest text2 ratio): Warm
+    `#0F0D0B` / `#1B1713` / `#2A241F`, `#F2EBDD` / `#FAF6EE` / `#E8E0D0`, 4.50; Indigo `#0C1018` / `#181C24` /
+    `#272B32`, `#E9EDF1` / `#F6F8F9` / `#DFE3E7`, 4.58; Moss `#0D110E` / `#191D19` / `#272B28`, `#E6EBE4` / `#F5F7F4`
+    / `#DEE3DD`, 4.54; Graphite `#0E0E0F` / `#1A1A1B` / `#292929`, `#EDEDEB` / `#F8F8F7` / `#E3E3E1`, 4.60. Derived
+    from the page tones: Night surface 5.3 % and raised 12 % of the way to the Paper page; Paper surface 60 % towards
+    white, raised 4.5 % (Moss 3.5 %) towards Night. Ash on every raised ≥ 5.12; Stone on Indigo's and Moss's raised
+    measures 2.96 and 3.00, so nothing draws a Stone glyph on raised (disabled uses text2).
+  - **B, "grounds + four pigments"**. A, plus a Pigment picker that recolours only the accent role (Play, focus on what
+    plays, pressed, live, NOW): Vermilion `#E0432A` (Night label 4.62), Ochre `#D99A2B` (7.95), Pine `#3E9C74`
+    (5.74), Cobalt `#5B7FD6` (5.04); saved accents map to the nearest (gold → Ochre, green → Pine, blue and violet →
+    Cobalt, rose and orange → Vermilion). The mark, the app icon and the splash stay vermilion. Cost: the app's red no
+    longer matches the logo's, and the test matrix doubles again. A can grow into B later without a migration.
+  - Both retire the per-family corners, glows and glass. The choice goes in `docs/decisions.md`.
+- **One loop on old TVs**: allow exactly one hand-written `-webkit-animation` rotation for the HTML splash's ring on
+  `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
+  measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.
+- **Alternate icon**: the vermilion tile with the monk carved in it, as a supporters' alternate icon.
+- **Trademark**: a look-alike check for ensō marks and red Play squares before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
   needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing (the avatars' MIT licence sits beside
-  them in `packages/app/src/ui/avatars/LICENSE`). TMDB's free API is non-commercial and
-  needs attribution.
+  them in `packages/app/src/ui/avatars/LICENSE`). Fraunces and Onest are OFL-1.1: their `OFL.txt` must ship beside
+  the font files and appear in Settings › About › Licences (`docs/design.md` › Type). TMDB's free API is non-commercial
+  and needs attribution.
 - **Signing**: Android uses the debug key (a release key is needed); desktop needs Developer ID + notarization (Mac)
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.
 - **Google TV Watch Next** shows an app's programs only once Google certifies it.
@@ -107,6 +143,8 @@ microphone key opens Google's assistant, not the app.
   silently: react-native-web skips the measure, Legend List the scroll).
 - Chromium reads a variable font (`woff2-variations`) from 62, and 38 skips woff2: TVs ship Onest's static woff2 and
   woff (`apps/web/src/onest-tv.css`). In the 38, 53 and 68 snapshots every weight draws in Onest; never seen on a TV.
+  Fraunces 600 and 700 (Ink & seal, not yet built) follow the same way: static woff2 + woff from `@fontsource/fraunces`
+  on TVs, web and desktop; TTFs from `@expo-google-fonts/fraunces` through `expo-font` on native; Vega pending.
 - Fire TV ignores the Android TV launcher banner; its store listing sets one.
 
 **Sources and catalogs**

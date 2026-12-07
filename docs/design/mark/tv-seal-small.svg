@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-<title>The wordmark's TV hanko under 40 px (no inner border)</title>
-<g><rect width="100" height="100" rx="6" fill="#E0432A"/><g fill="#F2EBDD"><path d="M12 24H50V38H38V78H24V38H12Z"/><path d="M52 24H66L71 58L76 24H90L78 78H64Z"/></g></g>
+<title>The wordmark's TV hanko under 40 px (no inner border): the letters are cuts</title>
+<path fill="#E0432A" fill-rule="evenodd" d="M6 0H94A6 6 0 0 1 100 6V94A6 6 0 0 1 94 100H6A6 6 0 0 1 0 94V6A6 6 0 0 1 6 0ZM12 24V38H24V78H38V38H50V24ZM52 24L64 78H78L90 24H76L71 58L66 24Z"/>
 </svg>
