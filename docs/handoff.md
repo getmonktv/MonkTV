@@ -72,34 +72,14 @@ after it was deleted and this one installed (no record names them, so the start-
 
 ## Open decisions for the owners
 
-- **Theme families and accents** (Ink & seal). Today: 7 families × dark/light (+ Pure black), 6 accents; a user
-  accent would change what red means. Every option stays on every device either way (Settings › Appearance and the
-  guided setup's look step, TVs included). Until the owners choose, `theme.ts` keeps its families and accents.
-  - **A, "one seal, four grounds"** (recommended). Mode (Auto, Day, Night) and Pure black stay. The 7 families become
-    4 grounds with plain names; text tokens, Seal and shapes are shared. The accent picker goes and saved accents are
-    ignored, without a prompt. Migration: Navy → Indigo; Graphite, Nord → Graphite; Forest, Ocean → Moss; Ember, Rosé
-    → Warm. `theme.test.ts` goes from 7 × 6 × 2 × 2 to 4 × 2 × 2. Defaults: Warm, Auto on phones, web and desktop,
-    Night on TVs. Grounds (Night page / surface / raised; Paper page / surface / raised; lowest text2 ratio): Warm
-    `#0F0D0B` / `#1B1713` / `#2A241F`, `#F2EBDD` / `#FAF6EE` / `#E8E0D0`, 4.50; Indigo `#0C1018` / `#181C24` /
-    `#272B32`, `#E9EDF1` / `#F6F8F9` / `#DFE3E7`, 4.58; Moss `#0D110E` / `#191D19` / `#272B28`, `#E6EBE4` / `#F5F7F4`
-    / `#DEE3DD`, 4.54; Graphite `#0E0E0F` / `#1A1A1B` / `#292929`, `#EDEDEB` / `#F8F8F7` / `#E3E3E1`, 4.60. Derived
-    from the page tones: Night surface 5.3 % and raised 12 % of the way to the Paper page; Paper surface 60 % towards
-    white, raised 4.5 % (Moss 3.5 %) towards Night. Ash on every raised ≥ 5.12; Stone on Indigo's and Moss's raised
-    measures 2.96 and 3.00, so nothing draws a Stone glyph on raised (disabled uses text2).
-  - **B, "grounds + four pigments"**. A, plus a Pigment picker that recolours only the accent role (Play, focus on what
-    plays, pressed, live, NOW): Vermilion `#E0432A` (Night label 4.62), Ochre `#D99A2B` (7.95), Pine `#3E9C74`
-    (5.74), Cobalt `#5B7FD6` (5.04); saved accents map to the nearest (gold → Ochre, green → Pine, blue and violet →
-    Cobalt, rose and orange → Vermilion). The mark, the app icon and the splash stay vermilion. Cost: the app's red no
-    longer matches the logo's, and the test matrix doubles again. A can grow into B later without a migration.
-  - Both retire the per-family corners, glows and glass. The choice goes in `docs/decisions.md`.
 - **One loop on old TVs**: allow exactly one hand-written `-webkit-animation` rotation for the HTML splash's ring on
   `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
   measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.
 - **Display type**: the first board set its titles in Shippori Mincho B1 (600, 800); the app's display, title and
   heading type is Fraunces 600/700 (`docs/design.md` › Type), the wordmark alone is Shippori Mincho. Keep Fraunces, or
   set display type in Shippori Mincho B1 too (Latin subset only, as Fraunces is shipped).
-- **Ink parts the first board never drew**, to confirm or redraw (the open eyes of Awake and One eye open are
-  confirmed): the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
+- **Ink parts the first board never drew**, to confirm or redraw (the open eyes of Awake and One eye open, the
+  Drawing arc and its ⅞ still pose are confirmed): the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
   Stone Play; the carved 16–24 px tile; the stacked splash lockup (the board only lays the mark beside the word); the
   Play glyph on buttons (the mark's Play at 24 grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared
   and not chosen: the first board's closed eyes stay).

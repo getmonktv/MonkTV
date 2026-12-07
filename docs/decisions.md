@@ -36,7 +36,8 @@ applies it, so both owners and their agents share it.
   eyes and plain Play triangle, "Monk" in Shippori Mincho with TV in a solid vermilion box; the later spiral ring,
   square seal, Fraunces wordmark and flat eyes stay only as options in `docs/design/mark/options/` (Dec 2026). Compared side by side, the owners kept the first
   board's closed eyes over the later N1 lids, and confirmed the open eyes drawn in its hand for Awake and One eye open
-  (Dec 2026). The
+  (Dec 2026). Themes: 4 grounds and 4 pigments (Warm and Vermilion by default), not asked in the guided setup, changeable in
+  Settings › Appearance on every device (Dec 2026). The
   board's stamp too (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and
   the Night lockup; Play buttons carry the plain triangle, never a square. The launch keeps its 570 ms wipe instead of
   the board's 1.5 s masked draw, so no mask runs and the splash is Still in about a second (Dec 2026). Open: theme

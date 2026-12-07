@@ -84,8 +84,20 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
   `PageGlow`, `accentFill()`'s gradient (fills are flat) and every accent tint used for selection.
 - **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars.
 - **Pure black** (Settings › Appearance, Night only): the page becomes `#000000`; every other token stays.
-- **Theme families and accents**: an open owners' decision (`docs/handoff.md`). The `theme.ts` change waits for it;
-  until the owners choose A or B (logged in `docs/decisions.md`), the families and the accent picker stay as they are.
+- **Grounds and pigments** (owners' choice, Dec 2026): the 7 families become 4 grounds and the accent picker becomes 4
+  pigments. Mode (Auto, Day, Night) and Pure black stay. Grounds (Night page / surface / raised; Paper page / surface /
+  raised; lowest text2 ratio): Warm `#0F0D0B` / `#1B1713` / `#2A241F`, `#F2EBDD` / `#FAF6EE` / `#E8E0D0`, 4.50; Indigo
+  `#0C1018` / `#181C24` / `#272B32`, `#E9EDF1` / `#F6F8F9` / `#DFE3E7`, 4.58; Moss `#0D110E` / `#191D19` / `#272B28`,
+  `#E6EBE4` / `#F5F7F4` / `#DEE3DD`, 4.54; Graphite `#0E0E0F` / `#1A1A1B` / `#292929`, `#EDEDEB` / `#F8F8F7` /
+  `#E3E3E1`, 4.60. Night surface is 5.3 % and raised 12 % of the way to the Paper page; Paper surface 60 % towards
+  white, raised 4.5 % (Moss 3.5 %) towards Night. Nothing draws a Stone glyph on raised (disabled uses text2).
+  Pigments recolour only the accent role (Play, focus on what plays, pressed, live, NOW): Vermilion `#E0432A` (Night
+  label 4.62), Ochre `#D99A2B` (7.95), Pine `#3E9C74` (5.74), Cobalt `#5B7FD6` (5.04). The mark, the app icon and the
+  splash stay vermilion. Defaults: Warm and Vermilion, Auto on phones, web and desktop, Night on TVs. The guided setup
+  asks nothing about the look; Settings › Appearance changes ground, pigment, mode and Pure black on every device.
+  Saved choices map without a prompt: Navy → Indigo; Graphite, Nord → Graphite; Forest, Ocean → Moss; Ember, Rosé →
+  Warm; gold → Ochre, green → Pine, blue and violet → Cobalt, rose and orange → Vermilion. Per-family corners, glows
+  and glass are retired.
 
 Contrast (WCAG 2): `test/theme.test.ts` is the gate, on every ground. Text ≥ 4.5: text and text2 on page, surface
 and raised; text on wash and washHi over each of them; onAccent on accent; onPressed on pressed; onSolid on solid;
