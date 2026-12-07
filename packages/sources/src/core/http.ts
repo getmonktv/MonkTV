@@ -203,6 +203,16 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     cancel();
     throw new SourceError('blocked-here', 'The server redirects to http://, which an https page cannot reach.');
   }
+  const ok = status >= 200 && status < 300;
+  const count =
+    ok &&
+    o.onBytes &&
+    byteMeter(
+      res.headers.get('content-length'),
+      res.headers.get('content-encoding'),
+      res.type !== 'cors' && res.type !== 'opaque',
+      o.onBytes,
+    );
   if (status === 401 || status === 403) blocks.set(scopeKey, { until: Date.now() + AUTH_COOLDOWN_MS, reason: 'auth' });
   else if (status === 429 || status === 503)
     blocks.set(scopeKey, { until: Date.now() + retryAfter(res.headers.get('retry-after')), reason: 'unreachable' });
@@ -224,7 +234,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
         if (chunk === undefined) {
           ended = true;
           end();
-        }
+        } else if (count) count(chunk);
         return chunk;
       } catch (e) {
         cancel();
@@ -236,24 +246,10 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     },
     cancel,
   };
-  if (status < 200 || status >= 300) cancel();
-  else if (o.onBytes) {
-    const count = byteMeter(
-      res.headers.get('content-length'),
-      res.headers.get('content-encoding'),
-      res.type !== 'cors' && res.type !== 'opaque',
-      o.onBytes,
-    );
-    const read = body.read;
-    body.read = async () => {
-      const c = await read();
-      if (c) count(c);
-      return c;
-    };
-  }
+  if (!ok) cancel();
   return {
     status,
-    ok: status >= 200 && status < 300,
+    ok,
     url: finalUrl,
     header: (n) => res.headers.get(n),
     body: bounded(body),
@@ -303,6 +299,11 @@ export async function readAll(body: Body, max = 32 * 1024 * 1024): Promise<Uint8
       throw new SourceError('not-a-source', 'The answer is far larger than expected.');
     }
   }
+  return concat(parts, n);
+}
+
+/** `parts` in one array of `n` bytes. */
+export function concat(parts: readonly Uint8Array[], n: number): Uint8Array {
   const out = new Uint8Array(n);
   let off = 0;
   for (const p of parts) {

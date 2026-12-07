@@ -79,11 +79,10 @@ export class Meter {
   /** The sync is over: 100 %, said at once, nothing after. */
   end(): void {
     this.done();
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    const emit = this.emit;
+    this.stop();
     this.p.ratio = 1;
-    this.emit({ ...this.p });
-    this.emit = () => undefined;
+    emit({ ...this.p });
   }
 
   /** Stops a pending report (the sync failed or stopped). */
@@ -104,15 +103,7 @@ export class Meter {
     const p = this.p;
     const guess = this.last_[p.list];
     if (!p.saving && !p.size && !p.total && guess) return Math.min(GUESS_MAX, p.count / guess);
-    const within = p.saving
-      ? p.total
-        ? p.count / p.total
-        : 0
-      : p.size
-        ? p.bytes / p.size
-        : p.total
-          ? p.count / p.total
-          : 0;
+    const within = !p.saving && p.size ? p.bytes / p.size : p.total ? p.count / p.total : 0;
     return Math.min(1, (this.parts[0] + Math.min(1, within)) / this.parts[1]);
   }
 

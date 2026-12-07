@@ -3,7 +3,7 @@
 // programmes are skipped while parsing, so memory stays bounded on 100 MB guides; a kept programme is a place in its
 // channel's arrays, and its title and description are copies (own), each text once. Loaded only during a sync.
 import { Parser } from 'htmlparser2';
-import { bounded, get, isTimeout } from '../core/http';
+import { bounded, concat, get, isTimeout } from '../core/http';
 import type { Body } from '../core/http';
 import type { GuideChannels } from '../core/library';
 import type { Meter } from '../core/progress';
@@ -127,12 +127,7 @@ async function peek(body: Body, min: number): Promise<{ head: Uint8Array; body: 
     parts.push(c);
     n += c.length;
   }
-  const head = new Uint8Array(n);
-  let off = 0;
-  for (const p of parts) {
-    head.set(p, off);
-    off += p.length;
-  }
+  const head = concat(parts, n);
   let replayed = false;
   return {
     head,
