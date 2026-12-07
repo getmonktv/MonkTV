@@ -60,6 +60,9 @@ const phoneInput: PhoneInput = {
 const low = chromeAtMost(88);
 const dom = domPlatform({
   phoneInput,
+  // VIDAA's keyboard is a window over the app: it puts the text in the field when it closes and sends the page no keys
+  // (seen on a U06.12 TV), so a Backspace in a field is the remote's Back.
+  keyboardOverlay: true,
   name: 'vidaa',
   isTV: true,
   lowEnd: low,

@@ -157,3 +157,80 @@ test('V4. closing the phone dialog closes the code on the computer', async ({ pa
   });
   expect(r).toEqual({ page: '<p>form</p>', after: 404, answer: 404 });
 });
+
+/** VIDAA's keyboard, as a U06.12 TV does it: a window over the app that takes the page's focus while it is open and
+ *  sends no keys, then gives the focus back to the field with the whole text (`text`; none when cancelled). */
+/** The control with the focus ring: a text field's input (its ring is the input's sibling), else focusedTestId. */
+async function ringOn(page: Page): Promise<string | null> {
+  const field = await page.evaluate(
+    () =>
+      document
+        .querySelector('[data-testid="ring"]')
+        ?.parentElement?.querySelector('input')
+        ?.getAttribute('data-testid') ?? null,
+  );
+  return field ?? focusedTestId(page);
+}
+
+async function systemKeyboard(page: Page, text?: string): Promise<void> {
+  await page.evaluate((t) => {
+    const el = document.activeElement as HTMLInputElement;
+    el.blur();
+    el.focus();
+    if (t) document.execCommand('insertText', false, t);
+  }, text);
+  await page.waitForTimeout(300);
+}
+
+test("V5. VIDAA's keyboard window: its text fills the field, then the remote has it again; Back never deletes", async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await press(page, 'ArrowDown', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-form')).toContainText('Server address');
+  expect(await ringOn(page)).toBe('add-url');
+  // OK opens the keyboard (the field takes the page's focus); its text comes back and the field lets go.
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('add-url')).toBeFocused();
+  await systemKeyboard(page, 'http://example.com');
+  await expect(page.getByTestId('add-url')).toHaveValue('http://example.com');
+  await expect(page.getByTestId('add-url')).not.toBeFocused();
+  // Down moves to the next field, Back (Backspace, 8) never deletes a character.
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await ringOn(page)).toBe('add-user');
+  await press(page, 'Enter', 1, 300);
+  await systemKeyboard(page);
+  // A cancelled keyboard leaves the field focused: Back lets go of it and stays on the form.
+  await expect(page.getByTestId('add-user')).toBeFocused();
+  await remote(page, BACK);
+  await expect(page.getByTestId('add-user')).not.toBeFocused();
+  await expect(page.getByTestId('settings-form')).toBeVisible();
+  expect(await ringOn(page)).toBe('add-user');
+  // A cancelled keyboard, then Up: the remote moves on.
+  await press(page, 'Enter', 1, 300);
+  await systemKeyboard(page);
+  await press(page, 'ArrowUp', 1, 300);
+  expect(await ringOn(page)).toBe('add-url');
+  await expect(page.getByTestId('add-url')).toHaveValue('http://example.com');
+  // A cancelled keyboard, then OK: the keyboard opens again (the field takes the page's focus once more).
+  await press(page, 'Enter', 1, 300);
+  await systemKeyboard(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __blurs: number };
+    w.__blurs = 0;
+    document.querySelector('[data-testid="add-url"]')!.addEventListener('blur', () => w.__blurs++);
+  });
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('add-url')).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { __blurs: number }).__blurs)).toBe(1);
+  await remote(page, BACK);
+  await shot(page, 'V5-form');
+  // Back with no field typing leaves the form.
+  await remote(page, BACK);
+  await expect(page.getByTestId('settings-form')).toHaveCount(0);
+});
