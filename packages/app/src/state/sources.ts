@@ -194,12 +194,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     busy = true;
     again = false;
     try {
-      let last: Record<string, number> = {};
-      try {
-        last = (await kv.get<Record<string, number>>(SYNC_KEY)) ?? {};
-      } catch {
-        /* first run */
-      }
+      const last = (await kv.get<Record<string, number>>(SYNC_KEY).catch(() => undefined)) ?? {};
       for (const entry of store.getState().entries) {
         if (!may()) break;
         const now = Date.now();
@@ -255,36 +250,21 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
 
   return Object.assign(store, {
     async load() {
-      let entries: SourceEntry[] | undefined;
-      try {
-        entries = await kv.get<SourceEntry[]>(KEY);
-      } catch {
-        /* storage blocked */
-      }
-      all = entries ?? [];
+      all = (await kv.get<Entry[]>(KEY).catch(() => undefined)) ?? [];
       // Entries saved before `offers`: said once, saved once.
       if (api.offersOf && all.some((e) => !e.offers)) {
-        const filled = await Promise.all(
+        all = await Promise.all(
           all.map(async (e) =>
             e.offers ? e : { ...e, offers: await api.offersOf!(e).catch(() => ({ video: true })) },
           ),
         );
-        all = filled;
         void kv.set(KEY, all).catch(() => undefined);
       }
-      try {
-        const on = (await kv.get<Record<string, boolean>>(ADDONS_KEY)) ?? {};
-        store.setState({
-          builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)),
-        });
-      } catch {
-        /* storage blocked */
-      }
-      try {
-        orders = (await kv.get<Record<string, string[]>>(ORDER_KEY)) ?? {};
-      } catch {
-        /* storage blocked */
-      }
+      const on = (await kv.get<Record<string, boolean>>(ADDONS_KEY).catch(() => undefined)) ?? {};
+      store.setState({
+        builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)),
+      });
+      orders = (await kv.get<Record<string, string[]>>(ORDER_KEY).catch(() => undefined)) ?? {};
       show();
       store.setState({ loaded: true });
     },

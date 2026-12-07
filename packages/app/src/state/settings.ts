@@ -189,12 +189,8 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
   return Object.assign(store, {
     async open(k: string) {
       key = k;
-      let saved: Partial<Settings> | undefined;
-      try {
-        saved = await kv.get<Partial<Settings>>(k);
-      } catch {
-        /* storage blocked: defaults */
-      }
+      // Storage blocked: the defaults.
+      const saved = await kv.get<Partial<Settings>>(k).catch(() => undefined);
       // Overtaken by another profile's read.
       if (key !== k) return;
       store.setState({

@@ -155,12 +155,8 @@ export function createProfiles(kv: Kv): ProfilesStore {
   };
   const api: ProfilesStore = Object.assign(store, {
     async load(fresh?: () => Promise<boolean>) {
-      let saved: { list?: Profile[]; current?: string } | undefined;
-      try {
-        saved = await kv.get(KEY);
-      } catch {
-        /* storage blocked: the main profile */
-      }
+      // Storage blocked: the main profile.
+      const saved = await kv.get<{ list?: Profile[]; current?: string }>(KEY).catch(() => undefined);
       const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string').map(migrateProfile);
       const isNew = !list.length && !saved && !!fresh && (await fresh());
       if (!list.length) list.push(isNew ? { ...first(), setup: true } : first());

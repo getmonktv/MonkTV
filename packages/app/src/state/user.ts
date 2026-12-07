@@ -238,12 +238,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   /** The open in progress. */
   let opening: Promise<void> | undefined;
   const read = async (g: number): Promise<void> => {
-    let list: UserEntry[] | undefined;
-    try {
-      list = await kv.get<UserEntry[]>(KEY);
-    } catch {
-      /* storage blocked */
-    }
+    const list = await kv.get<UserEntry[]>(KEY).catch(() => undefined);
     if (g !== gen) return;
     const entries: Record<string, UserEntry> = {};
     for (const e of list ?? []) if (e && e.key) entries[e.key] = e;

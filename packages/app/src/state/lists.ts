@@ -93,12 +93,7 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
     if (changed) set(next);
   };
   const read = async (g: number): Promise<void> => {
-    let saved: unknown;
-    try {
-      saved = await kv.get<StoredList[]>(KEY);
-    } catch {
-      /* storage blocked */
-    }
+    const saved = await kv.get<unknown>(KEY).catch(() => undefined);
     if (g !== gen) return;
     const stored = (Array.isArray(saved) ? (saved as StoredList[]) : []).filter(
       (l) => l && typeof l.id === 'string' && Array.isArray(l.items),
