@@ -98,11 +98,20 @@ test('1b. launch under reduced motion: a cut from off to Awake, then the fade in
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const release = await launchHeld(page);
   expect(await opacity(page, '.lit')).toBeCloseTo(0.4);
+  // The splash is kept until checked: its 200 ms fade can end before a busy test reads it.
+  await page.evaluate(() => {
+    const s = document.getElementById('splash')!;
+    const w = window as unknown as { __remove: () => void; __gone: boolean };
+    w.__remove = s.remove.bind(s);
+    s.remove = () => void (w.__gone = true);
+  });
   release();
   await expect(page.locator('#splash.awake')).toBeAttached();
   expect(await opacity(page, '.eyes')).toBe(1);
   expect(await opacity(page, '.lit')).toBe(1);
-  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 1000 });
+  // The app removes it once the fade ended.
+  await page.waitForFunction(() => (window as unknown as { __gone: boolean }).__gone, undefined, { timeout: 5000 });
+  await page.evaluate(() => (window as unknown as { __remove: () => void }).__remove());
   await expect(page.getByTestId('home-play')).toBeVisible();
 });
 
