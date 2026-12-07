@@ -41,8 +41,8 @@ const CELL = 'browse-cell';
 const cellKey = (pos: number): string => `${CELL}-${pos}`;
 
 const layout = themed((u) => ({
-  top: u.stacked ? 12 : u.px(56),
-  bar: u.stacked ? 52 : u.px(96),
+  top: u.size(12, 56),
+  bar: u.size(52, 96),
 }));
 
 /** A poster of a grid: its rank in a ranked list, a tick once watched. */
@@ -125,12 +125,12 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: u.gutter,
-          marginBottom: u.stacked ? 4 : u.px(16),
+          marginBottom: u.size(4, 16),
         }}
       >
         {/* A TV has the remote's Back; touch screens a button. */}
         {u.tv ? null : (
-          <View style={{ marginRight: u.stacked ? 8 : u.px(24) }}>
+          <View style={{ marginRight: u.size(8, 24) }}>
             <BackButton />
           </View>
         )}
@@ -191,16 +191,19 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
   // The grid that replaces the skeleton fades in; a list known at once shows at once.
   const skeleton = useRef(false);
   const moreKey = `${id}-more`;
-  const more = p.more ? (
+  const moreButton = p.more ? (
+    <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
+  ) : undefined;
+  const more = moreButton ? (
     <FocusGroup
       style={{
         flexDirection: 'row',
         paddingLeft: inset,
-        paddingTop: u.stacked ? 8 : u.px(8),
-        paddingBottom: u.stacked ? 24 : u.px(48),
+        paddingTop: u.size(8, 8),
+        paddingBottom: u.size(24, 48),
       }}
     >
-      <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
+      {moreButton}
     </FocusGroup>
   ) : undefined;
   const { onExit } = p;
@@ -247,21 +250,13 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
       );
     } else
       body = (
-        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.stacked ? 8 : u.px(8) }}>
+        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.size(8, 8) }}>
           <Text variant="body" tone="ash" testID={`${id}-empty`}>
             {p.emptyText}
           </Text>
-          {p.more || p.onReset ? (
-            <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
-              {p.more ? (
-                <Button
-                  icon="refresh"
-                  label={p.more.label}
-                  focusKey={moreKey}
-                  testID={moreKey}
-                  onPress={p.more.onPress}
-                />
-              ) : (
+          {moreButton || p.onReset ? (
+            <FocusGroup style={{ flexDirection: 'row', marginTop: u.size(12, 24) }}>
+              {moreButton ?? (
                 <Button icon="restart" label={p.resetLabel} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
               )}
             </FocusGroup>

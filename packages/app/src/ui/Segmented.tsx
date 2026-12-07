@@ -66,7 +66,7 @@ export function Segmented<T extends string>({
   const u = useUi();
   const icons = options.every((o) => !!o.icon);
   const h = u.stacked ? u.button : u.px(56);
-  const pad = u.stacked ? 3 : u.px(4);
+  const pad = u.size(3, 4);
   const track = [
     { flexDirection: 'row' as const, height: h, paddingHorizontal: pad, borderRadius: u.radius.control },
     { borderWidth: 1, borderColor: overArt ? media.hairline : color.hairline },
@@ -98,7 +98,7 @@ export function Segmented<T extends string>({
             testID={o.testID}
             style={[
               { paddingVertical: pad, borderRadius: u.radius.control },
-              icons ? { width: u.stacked ? 52 : u.px(88) } : hug ? null : { flex: 1 },
+              icons ? { width: u.size(52, 88) } : hug ? null : { flex: 1 },
             ]}
           >
             {(focused) => (
@@ -108,7 +108,7 @@ export function Segmented<T extends string>({
                     flex: 1,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    paddingHorizontal: icons ? 0 : u.stacked ? 14 : u.px(28),
+                    paddingHorizontal: icons ? 0 : u.size(14, 28),
                     borderRadius: u.radius.control,
                   }}
                 >
@@ -118,7 +118,7 @@ export function Segmented<T extends string>({
                     <View>
                       <Icon
                         name={o.icon}
-                        size={u.stacked ? 22 : u.px(32)}
+                        size={u.size(22, 32)}
                         color={u.tv && focused ? color.onSolid : on ? color.bone : color.ash}
                       />
                     </View>
