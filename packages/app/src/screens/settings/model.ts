@@ -1,6 +1,6 @@
 // Settings logic without React: the add-source form (each kind's fields, what to send, which sign-in fields to show,
-// error keys), a source
-// row's state, the guide's status and time shift, the Sources value on the root, a source's channel groups and the language choices.
+// error keys), a source row's state, the guide's status and time shift, the Sources value on the root, a source's
+// channel groups and the language choices.
 import {
   foldText,
   type Account,
@@ -71,7 +71,7 @@ export const ADD_GROUP: Readonly<Record<AddKind, AddGroup | undefined>> = {
 };
 export const isAddKind = (v: unknown): v is AddKind => ADD_KINDS.indexOf(v as AddKind) >= 0;
 
-export interface KindForm {
+interface KindForm {
   /** What the link field is (its label). */
   url: 'server' | 'playlist' | 'portal' | 'addon' | 'link';
   /** Fields shown at once, in this order: these, then `optional` ("(optional)"). */
@@ -130,7 +130,7 @@ export function addInput(
 }
 
 /** What a source row says after its kind, the first that applies. */
-export type RowKey = 'off' | 'syncing' | 'failed' | 'expired' | 'expires' | 'none';
+type RowKey = 'off' | 'syncing' | 'failed' | 'expired' | 'expires' | 'none';
 
 export function rowState(
   entry: Pick<SourceEntry, 'enabled'>,
@@ -152,11 +152,7 @@ export function accountLine(
   now: number,
 ): { expires?: number; expired: boolean; connections?: number } | undefined {
   if (!a || (!a.expires && !a.connections)) return undefined;
-  return {
-    ...(a.expires ? { expires: a.expires } : {}),
-    expired: !!a.expires && a.expires * 1000 < now,
-    ...(a.connections ? { connections: a.connections } : {}),
-  };
+  return { expires: a.expires, expired: !!a.expires && a.expires * 1000 < now, connections: a.connections };
 }
 
 /** When the last sync ran, relative to `now`: 'today' or another day. */
@@ -179,7 +175,7 @@ export type GuideLine =
 export function guideLine(s: GuideStatus | undefined, now: number): GuideLine | undefined {
   if (!s) return undefined;
   if (s.from === 'none') return { key: 'none' };
-  if (s.error) return { key: 'failed', from: s.from, error: s.error, ...(s.guide ? { kept: s.guide.at } : {}) };
+  if (s.error) return { key: 'failed', from: s.from, error: s.error, kept: s.guide?.at };
   if (!s.guide) return { key: 'none' };
   const g = s.guide;
   return {

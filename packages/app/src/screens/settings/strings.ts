@@ -20,7 +20,6 @@ export interface ProfilesStrings {
   note: string;
   switchTo: string;
   add: string;
-  newTitle: string;
   inUse: string;
   name: string;
   avatar: string;
@@ -171,11 +170,6 @@ export interface SettingsStrings {
   scopeGlobal: string;
   scopePersonal: string;
   setup: {
-    welcome: string;
-    welcomeBody: string;
-    profileTitle: string;
-    profileBody: string;
-    name: string;
     sourcesTitle: string;
     sourcesBody: string;
     lookTitle: string;
@@ -512,11 +506,6 @@ export const strings: Dict<SettingsStrings> = {
     scopeGlobal: 'All profiles',
     scopePersonal: 'Only {name}',
     setup: {
-      welcome: 'Welcome to MonkTV',
-      welcomeBody: 'A few steps and you are ready to watch.',
-      profileTitle: 'Who is watching?',
-      profileBody: 'Your profile keeps what you watch, your lists and your settings.',
-      name: 'Name',
       sourcesTitle: 'Add your sources',
       sourcesBody: 'Playlists, panels, servers or add-ons. Share one with every profile, or keep it for you.',
       lookTitle: 'Make it yours',
@@ -600,7 +589,6 @@ export const strings: Dict<SettingsStrings> = {
       note: 'Each profile has its own Continue watching, watched titles and Watchlist. Sources and settings are shared by the whole device.',
       switchTo: 'Switch profile',
       add: 'Add a profile',
-      newTitle: 'New profile',
       inUse: 'In use',
       name: 'Name',
       avatar: 'Avatar',
@@ -911,11 +899,6 @@ export const strings: Dict<SettingsStrings> = {
     scopeGlobal: 'Tutti i profili',
     scopePersonal: 'Solo {name}',
     setup: {
-      welcome: 'Benvenuto in MonkTV',
-      welcomeBody: 'Pochi passi e sei pronto a guardare.',
-      profileTitle: 'Chi guarda?',
-      profileBody: 'Il tuo profilo tiene ciò che guardi, le tue liste e le tue impostazioni.',
-      name: 'Nome',
       sourcesTitle: 'Aggiungi le tue sorgenti',
       sourcesBody: 'Playlist, pannelli, server o add-on. Condividine una con tutti i profili, o tienila per te.',
       lookTitle: 'Rendila tua',
@@ -999,7 +982,6 @@ export const strings: Dict<SettingsStrings> = {
       note: 'Ogni profilo ha i suoi Continua a guardare, titoli visti e la lista Da guardare. Fonti e opzioni sono condivise da tutto il dispositivo.',
       switchTo: 'Cambia profilo',
       add: 'Aggiungi un profilo',
-      newTitle: 'Nuovo profilo',
       inUse: 'In uso',
       name: 'Nome',
       avatar: 'Avatar',

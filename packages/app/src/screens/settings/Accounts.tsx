@@ -95,7 +95,7 @@ export function AccountsBody(): ReactElement {
             label={a.name(id)}
             value={value}
             valueTone={acc?.problem ? 'ember' : 'ash'}
-            {...(note ? { note: note.replace('{time}', time(acc!.syncedAt ?? 0)) } : {})}
+            note={note?.replace('{time}', time(acc!.syncedAt ?? 0))}
             chevron
             focusKey={`settings-account-${id}`}
             testID={`settings-account-${id}`}

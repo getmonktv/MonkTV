@@ -62,16 +62,6 @@ export function SetupPage({
   useInitialFocus('setup-next');
   const insets = useSafeAreaInsets();
   const gap = u.stacked ? 16 : u.px(32);
-  const titles: Record<SetupStep, string> = {
-    sources: s.sourcesTitle,
-    look: s.lookTitle,
-    done: s.doneTitle,
-  };
-  const bodies: Record<SetupStep, string> = {
-    sources: s.sourcesBody,
-    look: s.lookBody,
-    done: s.doneBody,
-  };
   const wide = !u.stacked;
   return (
     <View style={{ flex: 1 }} testID={`setup-${at}`}>
@@ -107,10 +97,10 @@ export function SetupPage({
             ))}
           </View>
           <Text variant="display" style={{ textAlign: wide ? 'center' : 'left', marginBottom: wide ? u.px(16) : 8 }}>
-            {titles[at]}
+            {s[`${at}Title`]}
           </Text>
           <Text variant="body" tone="ash" style={{ textAlign: wide ? 'center' : 'left', marginBottom: gap * 1.5 }}>
-            {bodies[at]}
+            {s[`${at}Body`]}
           </Text>
           <View
             style={{
