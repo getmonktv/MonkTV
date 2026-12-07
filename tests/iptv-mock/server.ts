@@ -5,7 +5,7 @@
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
 //   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
-//   Stalker: ep, hop, hint, macq, cookie, login, device, rotate, expire, noall, nosec, repeat, total, link, with on=<type.action>: body, code, to2
+//   Stalker: login=1 (a second sign-in step), link=nothing_to_play|away (create_link's answer)
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 //   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
 // A live TS is the 20 s fixture looped, each pass on the clock of the one before (shiftTs): one endless stream, sent
@@ -877,7 +877,7 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       count(`stalker:${action}`);
       log({ cls: 'stalker', action });
       if (rateLimited('stalker')) return reply429();
-      const x = stalkerExtra(req, res, t, path, url, q, action, fx, prefix || '-');
+      const x = stalkerExtra(req, t, q, action, fx, prefix || '-');
       if (x.done) return x.done(req, res, t);
       const r = fx.stalker(
         q,
@@ -893,15 +893,6 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       return r.text !== undefined
         ? send(req, res, t, { type: 'text/html; charset=utf-8', text: r.text })
         : send(req, res, t, { json, type: 'text/javascript; charset=utf-8' });
-    }
-    // hint=1: the address itself redirects to the install path (the only request that carries no identity).
-    if (path === '/' && t.hint) {
-      log({
-        cls: 'stalker-hint',
-        action: req.headers.cookie || req.headers['x-user-agent'] || req.headers.authorization ? 'identity' : 'clean',
-      });
-      res.writeHead(302, { Location: `${prefix}/install/c/` });
-      return res.end();
     }
     if (path === '/c/' || path === '/stalker_portal/c/' || path === '/c' || path === '/stalker_portal/c') {
       log({ cls: 'portal' });
@@ -1217,118 +1208,35 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
     res.end('not found');
   }
 
-  // ---------- Stalker toggles (see README) ----------
-  // Per toggle prefix: the tokens given so far (`gen`), the calls made with the current one, and whether do_auth passed.
-  const stalkerState = new Map<string, { gen: number; calls: number; loggedIn: boolean }>();
-  const STALKER_LINKS: Partial<Record<string, (u: string) => string>> = {
-    quoted: (u) => `ffmpeg "${u}"`,
-    ffrt: (u) => `ffrt3 ${u}`,
-    auto: (u) => `auto ${u}`,
-    plain: (u) => u,
-    relative: (u) => `ffmpeg ${new URL(u).pathname}`,
-    file: () => 'ffmpeg file:///etc/hosts',
-    rtmp: () => 'ffmpeg rtmp://h.example.test/x',
-    args: (u) => `ffmpeg ${u} -i other`,
-    local: () => 'ffmpeg http://localhost/ch/1_',
-    away: () => `ffmpeg http://cdn.example.test/play/live.php?mac=${STALKER_MAC}&stream=1`,
-    cdn: () => 'ffmpeg http://cdn.example.test/live/1.ts?play_token=synthetic',
-  };
+  // ---------- Stalker toggles ----------
+  /** Per toggle prefix: whether do_auth passed. */
+  const stalkerState = new Map<string, { loggedIn: boolean }>();
   /** `done`: answers the request itself. Otherwise the fixture answers, with this `authorization` and `profile`. */
   function stalkerExtra(
     req: Req,
-    res: Res,
     t: Toggles,
-    path: string,
-    url: URL,
     q: URLSearchParams,
     action: string,
     fx: Fixture,
     key: string,
   ): StalkerExtra {
-    const st = stalkerState.get(key) ?? { gen: 0, calls: 0, loggedIn: false };
+    const st = stalkerState.get(key) ?? { loggedIn: false };
     stalkerState.set(key, st);
     const answer = (js: unknown): StalkerExtra => ({
       done: (rq, rs, tt) => send(rq, rs, tt, { json: { js } }),
     });
-    const text = (body: string | undefined, status = 200): StalkerExtra => ({
-      done: (rq, rs, tt) => send(rq, rs, tt, { status, type: 'text/html; charset=utf-8', text: body }),
-    });
-    const go = (location: string): StalkerExtra => ({
-      done: () => {
-        res.writeHead(302, { Location: location });
-        res.end();
-      },
-    });
-    const on = !t.on || t.on === action;
-    const rest = (p: string): string => `${key === '-' ? '' : key}${p}${url.search}`;
-    if (
-      t.ep &&
-      path !==
-        (
-          {
-            load: '/server/load.php',
-            portal: '/portal.php',
-            stalker: '/stalker_portal/server/load.php',
-            install: '/install/server/load.php',
-          } as Partial<Record<string, string>>
-        )[t.ep]
-    )
-      return text('not found', 404);
-    if (t.hop === 'loop') return go(rest(path));
-    if (t.hop && path === '/server/load.php') return go(rest('/stalker_portal/server/load.php'));
-    if (t.to2 && on) return go(`http://127.0.0.1:${ports.http2}${path}${url.search}`);
-    if (t.code && on) return text('refused', Number(t.code));
-    if (t.body && on)
-      return text(
-        (
-          {
-            html: '<html><body>{"not":"a portal"}</body></html>',
-            empty: '',
-            bad: '{"js":{"data":[',
-            refused: 'Authorization failed.',
-            nojs: '{"result":1}',
-          } as Partial<Record<string, string>>
-        )[t.body],
-      );
-    if (t.macq && /\.(handshake|get_profile|do_auth|create_link)$/.test(action) && q.get('mac') !== STALKER_MAC)
-      return text('');
-    const rotates = t.expire !== undefined || t.cookie || t.rotate; // otherwise one token that never ends
     if (action === 'stb.handshake') {
-      st.gen++;
-      st.calls = 0;
       st.loggedIn = false;
-      if (t.cookie)
-        res.setHeader('Set-Cookie', [
-          `PHPSESSID=s${st.gen}; expires=Wed, 21 Oct 2037 07:28:00 GMT; path=/`,
-          'mac=evil; path=/',
-        ]);
-      return {
-        authorization: undefined,
-        after: (r) => {
-          if (rotates) r.js.token = `${String(r.js.token)}-${st.gen}`;
-        },
-      };
+      return { authorization: undefined };
     }
-    // A rotating token ends with the next handshake, and after `expire` calls (get_profile and do_auth do not count).
-    const m = /^(Bearer [A-Z0-9]+)-(\d+)$/.exec(req.headers.authorization ?? '');
-    let authorization = req.headers.authorization;
-    if (m) {
-      const session = /^stb\./.test(action);
-      if (!session) st.calls++;
-      authorization =
-        Number(m[2]) !== st.gen || (t.expire !== undefined && !session && st.calls > Number(t.expire))
-          ? undefined
-          : m[1];
-    }
-    if (t.cookie && !new RegExp(`PHPSESSID=s${st.gen}(;|$)`).test(req.headers.cookie ?? '')) authorization = undefined;
+    const authorization = req.headers.authorization;
+    // Without a valid identity the fixture answers (and refuses) by itself.
     if (
       !fx.stalker(new URLSearchParams('type=stb&action=get_profile'), { cookie: req.headers.cookie, authorization })
         .json
     )
       return { authorization };
     if (action === 'stb.get_profile') {
-      if (t.device && q.get('device_id') !== 'typed-device')
-        return answer({ status: 1, msg: 'Device conflict - device_id mismatch', block_msg: '' });
       return {
         authorization,
         profile: t.login ? (st.loggedIn && q.get('auth_second_step') === '1' ? '0' : '2') : t.profile,
@@ -1337,37 +1245,6 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
     if (action === 'stb.do_auth') {
       st.loggedIn = q.get('login') === 'stbuser' && q.get('password') === 'stbpass';
       return answer(st.loggedIn);
-    }
-    if (t.noall && action === 'itv.get_all_channels') return answer(false);
-    if (t.nosec && action === 'series.get_categories') return answer(false);
-    if (/\.get_ordered_list$/.test(action) && !q.get('movie_id')) {
-      if (t.repeat) {
-        q.set('p', '1');
-        return {
-          authorization,
-          after: (r) => {
-            r.js.total_items = 9999;
-          },
-        };
-      }
-      if (t.total === 'none')
-        return {
-          authorization,
-          after: (r) => {
-            r.js = r.js.data as Record<string, unknown>;
-          },
-        };
-      // total=<n>: endless pages of synthetic rows.
-      if (t.total)
-        return answer({
-          total_items: Number(t.total),
-          max_page_items: 14,
-          data: Array.from({ length: 14 }, (_, i) => ({
-            id: `${q.get('category') ?? ''}x${(Number(q.get('p')) - 1) * 14 + i}`,
-            name: `Row ${i}`,
-            cmd: '/media/1.mpg',
-          })),
-        });
     }
     if (action === 'vod.get_ordered_list' && q.get('movie_id')) {
       const movie = q.get('movie_id'),
@@ -1420,14 +1297,13 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       });
       if (q.get('type') === 'tv_archive')
         return answer({ cmd: `ffmpeg http://${req.headers.host}/media/catchup.ts?play_token=synthetic`, error: '' });
-      if (t.link === 'none') return answer({ cmd: '', error: '' });
-      if (/^(nothing_to_play|link_fault|other)$/.test(t.link ?? ''))
-        return answer({ cmd: '', error: t.link === 'other' ? `<b>portal text ${STALKER_MAC}</b>` : t.link });
-      if (t.link)
+      if (t.link === 'nothing_to_play') return answer({ cmd: '', error: t.link });
+      // link=away: a link to another host, as some portals give.
+      if (t.link === 'away')
         return {
           authorization,
           after: (r) => {
-            r.js.cmd = STALKER_LINKS[t.link!]!(String(r.js.cmd).replace('ffmpeg ', ''));
+            r.js.cmd = `ffmpeg http://cdn.example.test/play/live.php?mac=${STALKER_MAC}&stream=1`;
           },
         };
     }
