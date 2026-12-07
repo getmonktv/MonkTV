@@ -24,18 +24,16 @@ const route = (load: Loader, opts: Pick<Route, 'video' | 'menu'> = {}): Route =>
   let mod: ScreenModule | undefined;
   let p: Promise<{ default: ScreenModule }> | undefined;
   const once = (): Promise<{ default: ScreenModule }> =>
-    (p =
-      p ||
-      load().then(
-        (m) => {
-          mod = m.default;
-          return m;
-        },
-        (e: unknown) => {
-          p = undefined;
-          throw e;
-        },
-      ));
+    (p ??= load().then(
+      (m) => {
+        mod = m.default;
+        return m;
+      },
+      (e: unknown) => {
+        p = undefined;
+        throw e;
+      },
+    ));
   return { Screen: lazy(once), load: once, loaded: () => mod, ...opts };
 };
 

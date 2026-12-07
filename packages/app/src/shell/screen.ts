@@ -2,7 +2,7 @@
 // that takes ScreenProps. Only the top screen is mounted (edge-swipe devices also keep the one below, hidden, with its
 // effects off); what it needs to come back to (focus, scroll, a selection) it saves in its own nav entry with `save`
 // before it pushes another screen, and gets back as `saved`.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { createStore } from 'zustand/vanilla';
@@ -90,10 +90,8 @@ export const shownFrame = createStore<{ bottom: number }>(() => ({ bottom: 0 }))
  *  it knows it: a provisional one (the first row that answered, then Play once the hero is known) would move the focus
  *  twice, under keys the user already pressed. */
 export function useInitialFocus(key: string | undefined, ready = true): void {
-  const at = useRef<{ before: string | null; moves: number; done: boolean } | null>(null);
-  if (!at.current) at.current = { before: getCurrentFocusKey(), moves: userMoves(), done: false };
+  const [s] = useState(() => ({ before: getCurrentFocusKey(), moves: userMoves(), done: false }));
   useEffect(() => {
-    const s = at.current!;
     if (!key || !ready) return undefined;
     if (s.done) {
       const cur = getCurrentFocusKey();

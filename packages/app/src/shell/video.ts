@@ -22,10 +22,9 @@ export function useVideoBox(box: VideoBox | undefined): void {
   const key = box ? `${box.left},${box.top},${box.width},${box.height}` : '';
   useLayoutEffect(() => {
     if (!box) return undefined;
-    const mine = box;
-    videoBox.setState({ box: mine });
+    videoBox.setState({ box });
     return () => {
-      if (videoBox.getState().box === mine) videoBox.setState({ box: undefined });
+      if (videoBox.getState().box === box) videoBox.setState({ box: undefined });
     };
     // The box by value: a new object with the same numbers changes nothing.
   }, [key]);
