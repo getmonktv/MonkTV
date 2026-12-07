@@ -77,10 +77,10 @@ after it was deleted and this one installed (no record names them, so the start-
   `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
   measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.
 - **Ink parts the first board never drew**, to confirm or redraw (the open eyes of Awake and One eye open, the
-  Drawing arc and its ⅞ still pose are confirmed): the uninked and Stone Play; the carved 16–24 px tile; the stacked
-  splash lockup (the board only lays the mark beside the word); the Play glyph on buttons (the mark's Play at 24
-  grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared and not chosen: the first board's closed
-  eyes stay).
+  Drawing arc and its ⅞ still pose are confirmed): the carved 16–24 px tile; the stacked splash lockup (the board
+  only lays the mark beside the word); the Play glyph on buttons (the mark's Play at 24 grid).
+  `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared and not chosen: the first board's closed eyes
+  stay).
 - **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app

@@ -42,7 +42,11 @@ applies it, so both owners and their agents share it.
   board's stamp too (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and
   the Night lockup; Play buttons carry the plain triangle, never a square. The launch keeps its 570 ms wipe instead of
   the board's 1.5 s masked draw, so no mask runs and the splash is Still in about a second (Dec 2026). All app text in
-  Allo (Dec 2026). Open: one loop on old TVs, the parts the board never drew and the trademark check (`docs/handoff.md` › Open decisions).
+  Allo (Dec 2026). Eyes and Play: eyes closed when the app is calm or working and asks nothing, closed with the ring
+  turning while it works, one eye open when something did not go right, both open when ready, starting or done; the
+  Play is vermilion when you can watch and Stone whenever one eye is open (chosen over an always-red Play and over a
+  third, outline Play, now retired), absent while Drawing; no sources is Still with the red Play (Dec 2026). Open:
+  one loop on old TVs, the parts the board never drew and the trademark check (`docs/handoff.md` › Open decisions).
 
 ## Later (not now: the app comes first)
 

@@ -24,7 +24,7 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
   what plays) and a held reorder number (pressed). Never selection, progress, links, errors or a focus ring. At rest
   the only red on a page is the Play glyph inside Play and a LIVE stamp. System-drawn menus and alerts (UIMenu,
   Android's system dialogs) keep their own destructive style; our own dialogs never use red.
-- **Errors are never red.** The monk's One eye open and plain words carry them.
+- **Errors are never red.** The monk's One eye open, his Play in Stone, and plain words carry them.
 - **Content first.** Posters, backdrops and video take the space. The monk speaks only for the app (launching,
   working, empty, failing, done), never on content, and over a picture only his ring is shown.
 - **One focus language per input** (Components): ink at rest, the fill flips for focus, Seal-deep while held.
@@ -59,7 +59,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 | raised (`card`)       | Raised        | Well        | TV controls at rest, disabled fills, text fields, chips at rest on TV, skeletons                   |
 | text (`bone`)         | Paper         | Ink         | all text, icons in buttons                                                                         |
 | text2 (`ash`)         | Ash           | Stone-deep  | secondary text, never inside a wash or washHi fill                                                 |
-| glyph (new)           | Stone         | Stone       | icons at rest only (the rail)                                                                      |
+| glyph (new)           | Stone         | Stone       | icons at rest only (the rail), the Stone Play                                                      |
 | solid / onSolid (new) | Paper / Night | Ink / Paper | Play at rest on touch, focus fills on TV, inverted rows                                            |
 | accentOnSolid (new)   | Seal-deep     | Seal        | red marks on a solid fill (playing bars on an inverted row): 5.15 / 4.25                           |
 | ring (new)            | Paper         | Ink         | focus rings                                                                                        |
@@ -102,7 +102,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 Contrast (WCAG 2): `test/theme.test.ts` is the gate, on every ground. Text ≥ 4.5: text and text2 on page, surface
 and raised; text on wash and washHi over each of them; onAccent on accent; onPressed on pressed; onSolid on solid;
 Paper on the scrim over a white frame (9.07). Shapes ≥ 3: the ring on page, surface and raised; accent on page and
-raised; accentOnSolid on solid; glyph on page; the switch's off knob (text2) on washHi over surface and raised; a
+raised; accentOnSolid on solid; glyph (the rail's icons, the Stone Play) on page and surface; the switch's off knob (text2) on washHi over surface and raised; a
 progress fill on line2; the seek fill on line2 and on buffered, on the scrim over white; the LIVE frame on Night;
 the numeral on page. Never: Seal text on Ink (4.25) or on Paper (3.54); Ink on Seal-deep (2.92); text2 inside a wash
 or washHi fill; Ash in the player (3.88 on a scrim over a white frame); Stone text under 24 px; Paper on Seal (3.54)
@@ -208,7 +208,7 @@ The first Ink board's mark, as it is: one brush ensō that is a monk's shaved he
 strands; two closed lids; on his forehead a plain vermilion **Play** triangle. Files in `docs/design/mark/`, all in a
 200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper; the Play stays Seal. Every texture is a static shape
 (Texture). The later versions (spiral ring, square seal, serif wordmark, flat N1 lids) are kept for comparison in
-`mark/options/v2-n1/` and are not used.
+`mark/options/v2-n1/` and are not used; the retired outline (uninked) Play is in `mark/options/retired/`.
 
 - **Eyes**: closed, the board's lids: two short brush strokes curving down, 23 units wide, centres (78.5, 120) /
   (120.5, 120); the small master's are heavier, 33 wide at (75, 124.5) / (123, 124.5). Open: the lid kept whole with
@@ -216,25 +216,26 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
 - **Play**: the board's triangle pointing right, centroid (101, 79) (its box's centre is (104.9, 79)), corners
   rounded (radius 3; small master 4.5, centroid (101, 80)); the brush master keeps the board's squarer left corners,
   where its ink bled. Never inside a square, a circle or a border.
-- **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal` (the Play), `seal-uninked`,
-  `arc` and `pose` (Drawing). Origins: Wake, the open eyes' centres (78.5, 119) / (120.5, 119) on the mid and brush
-  masters, (75, 124) / (123, 124) on the small one (the domes sit just above the lids' 120 and 124.5); Stamp, the
-  board's (110, 79), right of the Play's centroid, small (112, 80); the arc turns about (100, 100), on the small master
-  and `ring.svg` about the small ensō's centre (103, 99).
+- **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal` (the Play: Seal, Stone on
+  the One eye open masters), `arc` and `pose` (Drawing). Origins: Wake, the open eyes' centres (78.5, 119) /
+  (120.5, 119) on the mid and brush masters, (75, 124) / (123, 124) on the small one (the domes sit just above the
+  lids' 120 and 124.5); Stamp, the board's (110, 79), right of the Play's centroid, small (112, 80); the arc turns
+  about (100, 100), on the small master and `ring.svg` about the small ensō's centre (103, 99).
 - **Masters by laid-out size** (pt / dp on native, CSS px after `u.px` on wide screens and TVs; never device pixels).
   `ui/Mark.tsx` picks the master from the laid-out size after scaling:
 
-  | Size   | Master                                                                      | Files                                                                                                                                                   |
-  | ------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | ≥ 120  | brush: the board's hero, dry brush and rough edges                          | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-empty`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
-  | 49–119 | mid: the board's mark with smooth edges                                     | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `refused`, `awake`, `empty`                                                          |
-  | 29–48  | small: the board's heavier 29 px ring, heavier lids and eyes, a larger Play | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake`                                                                |
-  | ≤ 28   | no face                                                                     | `ring.svg` (Drawing) or `carved.svg` (icons)                                                                                                            |
+  | Size   | Master                                                                      | Files                                                                                                                                    |
+  | ------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+  | ≥ 120  | brush: the board's hero, dry brush and rough edges                          | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
+  | 49–119 | mid: the board's mark with smooth edges                                     | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `awake`                                                               |
+  | 29–48  | small: the board's heavier 29 px ring, heavier lids and eyes, a larger Play | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake`                                                 |
+  | ≤ 28   | no face                                                                     | `ring.svg` (Drawing) or `carved.svg` (icons)                                                                                             |
 
-- **Play states**: inked (Seal); **uninked** (`empty`: only its outline, 3.4 units, in the ink colour) when there is
-  nothing to play yet; **Stone** (`refused`) when nothing can play; **absent** while Drawing, so the loader is never
-  the logo, and below 49 px while the arc turns (`small-trying-next`), so a ring and a red triangle never read as
-  replay or record. `seal.svg` is the Play alone.
+- **Play states**: **inked** (Seal): you can watch; **Stone** (`#7A7166` on both grounds, 3.56 or more on every page
+  and surface, never on raised or over a picture) every time he has one eye open (`one-eye-open`, `trying-next` and their brush and small masters);
+  **absent** while Drawing, so the loader is never the logo, and below 49 px while the arc turns
+  (`small-trying-next`), so a ring and a triangle never read as replay or record. No outline (uninked) Play.
+  `seal.svg` is the Play alone.
 - **Ring** (Drawing): the ensō at 20 % under its own first third (the board's draw at 34 %), which turns; still frame:
   the ensō 7/8 drawn from the brush start (`drawing-pose`). Over video the same ring sits on its scrim disc.
 - **Wordmark** (`wordmark.svg`, `wordmark-night.svg`): the board's. "Monk" in Shippori Mincho B1 800, tracking
@@ -273,17 +274,29 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
   tile is a candidate alternate icon.
 
 - **Never**: recolour, glow, shadow or outline the mark; rotate it; put the Play in a square, circle or border; draw
-  its texture with a live filter; show eyes at 28 or less; put a Play on the Drawing mood; put the monk on content or
-  over a playing picture; more than one monk per screen.
+  its texture with a live filter; show eyes at 28 or less; put a Play on the Drawing mood, a red Play on One eye open
+  or an outline Play; put the monk on content or over a playing picture; more than one monk per screen.
 
 ### Moods and states
 
-| Mood             | Drawing                                                                   | Means                                                                               |
-| ---------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| **Still**        | lids closed, the Play inked                                               | nothing is asked of you: idle, empty, the app icon                                  |
-| **Drawing**      | the ensō at 20 % under its own first third, turning; lids closed, no Play | the app is working: opening, syncing, searching                                     |
-| **One eye open** | left lid, right eye open, Play                                            | something went wrong. With the ring turning: trying the next one. Static: your turn |
-| **Awake**        | both eyes open (domed drops of ink), Play                                 | ready, playing, done                                                                |
+**Eyes and Play** (owners' rule, Dec 2026; every state below follows it):
+
+- **Eyes**: closed (**Still**): the app is calm or working and asks nothing of you (launch while loading, no sources
+  yet, the exit dialog closing his eyes, About, the app icon). Closed with the ring turning (**Drawing**): working
+  (opening a video, syncing a playlist, searching sources, busy lists). **One eye open**: something did not go right
+  (a source did not play and the next is tried, catalogue failed, account in use, playback error, error toast,
+  crash). Both open (**Awake**): ready, starting, done (end of launch, a video's first frame, success toasts, setup
+  done, profile pick).
+- **Play**: vermilion (inked) means you can watch. It is Stone every time he has one eye open, so whenever something
+  is wrong. It is absent while Drawing (and below 49 px while the ring turns). "No sources" and "Nothing found" are
+  not errors: Still with the red Play (he just sleeps). There is no outline (uninked) Play.
+
+| Mood             | Drawing                                                                   | Means                                                                                     |
+| ---------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Still**        | lids closed, the Play inked                                               | calm or working, nothing is asked of you: idle, no sources yet, the app icon              |
+| **Drawing**      | the ensō at 20 % under its own first third, turning; lids closed, no Play | the app is working: opening, syncing, searching, busy lists                               |
+| **One eye open** | left lid, right eye open, the Play in Stone                               | something did not go right. With the ring turning: trying the next one. Static: your turn |
+| **Awake**        | both eyes open (domed drops of ink), the Play inked                       | ready, starting, done                                                                     |
 
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quoted are unchanged.
@@ -296,37 +309,42 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quot
 - **Guided setup** (`Setup.tsx`): Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
   draw, today's words
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
-  the empty mark 88/176, today's words, [Add a source]
+  Still 88/176 with the red Play (not an error: he just sleeps), today's words, [Add a source]
 - **Syncing** (`SyncLine`, `SyncNote`): the ring 16/24 beside the source's name; text-coloured bar on line2
 - **Opening** (player `working`): 0–400 ms: only the backdrop and scrim. Then the title's clear logo and its pulse, as
   ARVIO; without one, Drawing 64/112, "Opening"
-- **Trying the next source** (player, between candidates (`not-found`, `unsupported`, no answer)): One eye open with
-  the ring turning, 29/48 (no Play under 49), "{source} didn't play this. Trying {next}…" (Italian in `strings.ts`).
-  The next candidate opens at once; the line stays up to 3.5 s and is replaced by the next result. After 3.5 s with
-  the next one still opening: "Opening" and Drawing, the Play hidden at once. Never for `refused`, `busy` or
-  `offline`: the walk stops there. Needs the play store to expose the failed candidate (e.g. `retry?: { from }`)
+- **Trying the next source** (player, between candidates (`not-found`, `unsupported`, no answer)): One eye open with the
+  ring turning, 29/48, always the small master (`small-trying-next`, no Play) whatever the scale, since it sits on
+  the backdrop where a Stone Play would fall under 3, "{source} didn't play this. Trying {next}…" (Italian
+  in `strings.ts`). The next candidate opens at once; the line stays up to 3.5 s and is replaced by the next result.
+  After 3.5 s with the next one still opening: "Opening" and Drawing, the Play hidden at once. Never for `refused`,
+  `busy` or `offline`: the walk stops there. Needs the play store to expose the failed candidate (e.g.
+  `retry?: { from }`)
 - **Searching sources** (title's Sources sheet): the ring 40/64 over "Searching your sources: 2 of 5 done"; a group's
   own ring 14/24
-- **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only, as ARVIO. Sheet: Still 48/72 over
-  today's line. Grid: the line and [Reset], no mark
-- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48 before today's line
+- **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only, as ARVIO. Sheet: Still 48/72 with the
+  red Play (not an error, as No sources) over today's line. Grid: the line and [Reset], no mark
+- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before today's line
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
   tap target kept; after 3 s "Waiting for the stream…" on the scrim
 - **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: the refused line, no mark
 - **Busy lists** (`EpisodesSheet` and every other `ActivityIndicator`): `ring.svg` 24/40, after 400 ms
-- **Playback error** (player failure card): refused mark 64/112; no red; the focused action fills as usual;
-  `refused-shared` and `in-use`: today's words
-- **Account in use** (`InUseDialog`): One eye open 48/72 in its head
+- **Playback error** (player failure card): One eye open 64/112, Stone Play; no red; the focused action fills as
+  usual; `refused-shared` and `in-use`: today's words
+- **Account in use** (`InUseDialog`): One eye open 48/72, Stone Play, in its head
 - **Playing** (first frame): the opening mark (if shown) wakes and the Play stamps as the card fades
 - **Up Next** (`UpNext` card): no mark; Play now is Seal-filled when focused, with the Play glyph
 - **Success toast** ("Source added", "Row added", "PIN saved"): Awake 29/48 (small master) beside the text
-- **Error toast** (Home's Play with no sources, failures): One eye open 29/48; info toasts ("Removed") carry no mark
+- **No-sources toast** (Home's Play with no source that can play, `no-sources`): Still 29/48 with the red Play, not
+  an error
+- **Error toast** (a removed source (`sourceGone`), failures): One eye open 29/48, Stone Play; info toasts
+  ("Removed") carry no mark
 - **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 26/39) above "Who's watching?": small master on phones,
   mid on TV; it wakes on a pick; the ring 24/40 under the avatar after 400 ms
 - **Exit dialog** (Samsung, LG, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
   focused, [Exit]
 - **About** (Settings › About): the lockup 30/44, Still
-- **Crash** (`Crash` boundary): One eye open 88/176 (brush on TV)
+- **Crash** (`Crash` boundary): One eye open 88/176, Stone Play (brush on TV)
 - **No mark** (tips, PIN, the player lock, skeletons, NoGuide, a list's own empty state (Library), cards, rows, the
   guide, the HUD): a list's empty state keeps ARVIO's icon disc: raised fill, line edge, text-coloured icon
 

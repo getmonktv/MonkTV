@@ -65,7 +65,9 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   'wipeOut' | 'lap' | 'linear'`, mapped to CSS `cubic-bezier` strings on the DOM and `Easing.bezier` on native, so
   neither kit imports the other's types. Every duration stays ≤ 320 (`MAX_MS`, the stamp).
 - Per-key timing comes from nesting views, never a per-key API: lids and eyes are separate views (the lids fade in 80
-  linear while the eyes grow in 160 ENTER); the Play's opacity and scale share one 320 STAMP transition.
+  linear while the eyes grow in 160 ENTER); the Play's opacity and scale share one 320 STAMP transition, and the Seal
+  view of the Play has its own 160 linear fade, opacity only, used when he leaves One eye open for a mood with the red
+  Play (Awake or Still).
 - `MotionValues` gains `rotate` (degrees) and `scaleY`, in both kits' `frame()` and `styleOf()`; `transformOrigin` is
   a static style.
 - `useSpin(active, lapMs)`: one shared rotation loop per lap length (native `Animated.loop`; DOM keyframes). It stops
@@ -74,9 +76,11 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - `animation.clips`: whether nested `overflow: hidden` clips rotated children; false on Vega until verified. When
   false, `useWipe` is a 180 ms fade of the full ensō.
 - `usePressed` gains a key path: `onEnterPress` sets pressed and `onEnterRelease` clears it, with no minimum duration.
-- `ui/Mark.tsx` (not `Logo.tsx`, which is the title-logo slot): `<Mark mood size seal? />` picks the master from the
+- `ui/Mark.tsx` (not `Logo.tsx`, which is the title-logo slot): `<Mark mood size />` picks the master from the
   laid-out size and stacks the layers of `docs/design/mark/` as absolutely positioned views in the 200-unit box, with
-  each master's origins in its layer table. Moods change which layers show; the verbs below move them.
+  each master's origins in its layer table. Moods change which layers show; the verbs below move them. The Play
+  follows the mood (`docs/design.md` › Eyes and Play): it is two stacked views of the same triangle, Stone under Seal,
+  and only the Seal view's opacity changes.
 
 ## The verbs
 
@@ -98,7 +102,10 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   The first board's lids give way to their domed eyes. Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1,
   scaleY 0.2 → 1, 160 ENTER, from each eye's centre: (78.5, 119) / (120.5, 119) on the mid and brush masters, (75, 124) / (123, 124) on the small one. Back to Still
   (the exit dialog): a 120 ms crossfade, no scale. One eye open re-opens its eye from 0.2 for each source tried. Off:
-  an instant swap.
+  an instant swap. The Play's colour: going to One eye open, the Seal view hides at once and the Stone Play shows;
+  One eye open going to Awake or Still with a Play shown (49 and up), the Seal view fades back in over the Stone one,
+  opacity 0 → 1, 160 linear with the eyes or lids, no stamp and no filter or colour animation. Where no Play was shown (Drawing, or
+  below 49 while the arc turns) it stamps as usual. Off: an instant swap.
 - **Bleed**: focus on a TV control or a keyboard-focused button (never a touch press). The new fill appears at once at
   scale 0.94 and grows to 1 in 140 MOVE, under the label, so the label never sits on the old fill; the ring appears at
   once, never animated; unfocus is instant. Off: the fill at once.
@@ -124,7 +131,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - **Opening a title**: 0–400 ms only the backdrop and scrim; then Draw while `working` (only when no title logo shows;
   the logo keeps its pulse); a source that did not play: One eye open while the arc keeps turning, its eye re-opening
   per source; first frame: the Play stamps, he wakes and the opening card fades into the picture (fade 180). Refused,
-  busy or offline: the arc stops, the card shows the refused mark (static).
+  busy or offline: the arc stops, the card shows One eye open with the Stone Play (static).
 - **A press** shows only the pressed state (`docs/design.md`): no stamp, no bleed. Haptics follow `docs/platforms.md`
   (none for a plain press).
 - **Success toast**: the toast enters as today (y 12 → 0 + fade, 200) with the mark already Awake: no second animation.
