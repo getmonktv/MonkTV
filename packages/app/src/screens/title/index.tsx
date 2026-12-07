@@ -273,15 +273,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       collection: seen(at('collection')),
       similar: seen(at('similar')),
     };
-    setWin((w) =>
-      w.from === next.from &&
-      w.to === next.to &&
-      w.cast === next.cast &&
-      w.collection === next.collection &&
-      w.similar === next.similar
-        ? w
-        : next,
-    );
+    setWin((w) => ((Object.keys(next) as (keyof typeof next)[]).every((k) => w[k] === next[k]) ? w : next));
     setBoxSeen(y <= box.height / 2);
   }, [rowH, u, box.height]);
   // While the keys rest: at once on touch (photos and posters load while the page still moves), after the key rest on
