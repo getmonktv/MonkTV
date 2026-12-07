@@ -2,7 +2,7 @@
 // block or break one of them, so every access is guarded and the first one that works is kept.
 // Secrets live in their own store. A browser cannot protect them better than the rest of the site's data: anyone with
 // access to the device profile can read them.
-import { decode, encode, memoryKv, memorySecrets } from '../common';
+import { decode, encode, fromBase64, memoryKv, memorySecrets, toBase64 } from '../common';
 import type { Kv, SecretStore } from '../types';
 
 interface Raw {
@@ -60,20 +60,7 @@ function usableLocalStorage(): Storage | undefined {
   }
 }
 
-// localStorage holds text: bytes go as base64 behind 'b', JSON behind 'j'.
-function toBase64(b: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < b.length; i += 0x8000)
-    s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000) as unknown as number[]);
-  return btoa(s);
-}
-function fromBase64(t: string): Uint8Array {
-  const s = atob(t);
-  const b = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-  return b;
-}
-
+/** localStorage holds text: bytes go as base64 behind 'b', JSON behind 'j'. */
 function localStore(ls: Storage, prefix: string): Raw {
   return {
     get: async (k) => {

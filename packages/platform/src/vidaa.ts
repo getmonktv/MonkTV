@@ -3,7 +3,6 @@
 import type { Platform } from './types';
 import { chromeAtMost, domPlatform } from './dom';
 import { VIDAA_KEYS } from './dom/keys-vidaa';
-import { domRoot } from './dom/ui';
 
 const g = (typeof window !== 'undefined' ? window : {}) as unknown as { Hisense_Exit?: () => void };
 
@@ -27,9 +26,6 @@ const dom = domPlatform({
 });
 
 export const platform = dom.platform satisfies Platform;
-export const Root = domRoot({ lowEnd: low, start: dom.start });
-export const animation = dom.animation;
-export { Gradient, Picture, Surface } from './dom/ui';
-export { SelectedTab as Tabs } from './common';
-export { lru } from './lru';
+export const { Root, animation } = dom;
+export { Gradient, lru, Picture, Surface, Tabs } from './dom';
 export type * from './types';

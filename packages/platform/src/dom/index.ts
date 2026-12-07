@@ -4,9 +4,13 @@ import type { Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } fro
 import { toKey, type KeyMap } from './keys';
 import { createAnimation } from './motion';
 import { browserStorage } from './storage';
-import { imageCached, prefetchImages } from './ui';
+import { domRoot, imageCached, prefetchImages } from './ui';
 
-export interface DomTarget {
+export { Gradient, Picture, Surface } from './ui';
+export { SelectedTab as Tabs } from '../common';
+export { lru } from '../lru';
+
+interface DomTarget {
   name: string;
   isTV: boolean;
   lowEnd: boolean;
@@ -271,7 +275,7 @@ export function domPlatform(t: DomTarget) {
     useDragY: t.useDragY,
     usePullDown: t.usePullDown,
   } satisfies Platform;
-  return { platform, start, animation };
+  return { platform, animation, Root: domRoot({ lowEnd: t.lowEnd, start }) };
 }
 
 /** Screen Wake Lock where the browser has it (secure contexts only); the browser drops it when the page is hidden. */

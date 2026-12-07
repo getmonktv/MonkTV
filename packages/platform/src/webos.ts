@@ -2,7 +2,6 @@
 import type { Platform } from './types';
 import { chromeAtMost, domPlatform } from './dom';
 import { WEBOS_KEYS } from './dom/keys-webos';
-import { domRoot } from './dom/ui';
 
 // webOS 3 and 4 (Chromium 38 and 53) lack what react-native-web and Legend List rely on to follow the focus:
 // - Element.scrollTo / scrollBy / scroll with options (Chromium 61): Legend List scrolls only through them, so its
@@ -71,9 +70,6 @@ const dom = domPlatform({
 });
 
 export const platform = dom.platform satisfies Platform;
-export const Root = domRoot({ lowEnd: low, start: dom.start });
-export const animation = dom.animation;
-export { Gradient, Picture, Surface } from './dom/ui';
-export { SelectedTab as Tabs } from './common';
-export { lru } from './lru';
+export const { Root, animation } = dom;
+export { Gradient, lru, Picture, Surface, Tabs } from './dom';
 export type * from './types';

@@ -122,6 +122,7 @@ const speech =
 const ScreenOrientation = touch
   ? (require('expo-screen-orientation') as typeof import('expo-screen-orientation'))
   : undefined;
+const gestures = touch ? (require('../gestures') as typeof import('../gestures')) : undefined;
 const phoneInput: PhoneInput | undefined = tv?.phoneInput;
 
 export const platform = {
@@ -182,10 +183,10 @@ export const platform = {
   rootBack: 'leave',
   prefetchImages,
   imageCached,
-  useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,
-  useDragX: touch ? (require('../gestures') as typeof import('../gestures')).useDragX : undefined,
-  useDragY: touch ? (require('../gestures') as typeof import('../gestures')).useDragY : undefined,
-  usePullDown: touch ? (require('../gestures') as typeof import('../gestures')).usePullDown : undefined,
+  useGestures: gestures?.useGestures,
+  useDragX: gestures?.useDragX,
+  useDragY: gestures?.useDragY,
+  usePullDown: gestures?.usePullDown,
   haptic: touch ? (require('./haptic') as typeof import('./haptic')).haptic : undefined,
   brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
   // Phones and tablets crop in the system's editor; Android TV (tv.android.ts) takes the centre; Apple TV has none.

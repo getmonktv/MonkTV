@@ -6,7 +6,6 @@ import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
 import { pickPhoto } from './dom/photo';
-import { domRoot } from './dom/ui';
 import { useDragX, useDragY, useGestures, usePullDown } from './gestures';
 
 /** Under the dev server and in the e2e build only (a shipped build defines it false): `?look=apple|apple-glass|material`
@@ -64,9 +63,6 @@ const dom = domPlatform({
 });
 
 export const platform = dom.platform satisfies Platform;
-export const Root = domRoot({ lowEnd: false, start: dom.start });
-export const animation = dom.animation;
-export { Gradient, Picture, Surface } from './dom/ui';
-export { SelectedTab as Tabs } from './common';
-export { lru } from './lru';
+export const { Root, animation } = dom;
+export { Gradient, lru, Picture, Surface, Tabs } from './dom';
 export type * from './types';

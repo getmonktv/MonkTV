@@ -2,7 +2,7 @@
 // builds' (native/input.kepler.tsx is Vega's key source); storage, images and the rest are Vega's own.
 import { AppState } from 'react-native';
 import AsyncStorage from '@amazon-devices/react-native-async-storage__async-storage';
-import { decode, encode, PLAIN, SelectedTab, signal } from '../common';
+import { decode, encode, fromBase64, PLAIN, SelectedTab, signal, toBase64 } from '../common';
 import { createAnimation } from '../native/motion';
 import { nativeRoot, onKey, setBackLeaves, watchKeys } from '../native/ui';
 import type { Kv, Platform, SecretStore } from '../types';
@@ -12,18 +12,9 @@ import { imageCached, prefetchImages } from './picture';
 const BYTES = '\u0001';
 function toText(v: unknown): string {
   const e = encode(v);
-  if (typeof e === 'string') return e;
-  let s = '';
-  for (let i = 0; i < e.length; i += 0x8000) s += String.fromCharCode(...e.subarray(i, i + 0x8000));
-  return BYTES + btoa(s);
+  return typeof e === 'string' ? e : BYTES + toBase64(e);
 }
-function fromText(t: string | null): unknown {
-  if (t === null || !t.startsWith(BYTES)) return t;
-  const s = atob(t.slice(1));
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
-}
+const fromText = (t: string | null): unknown => (t === null || !t.startsWith(BYTES) ? t : fromBase64(t.slice(1)));
 
 const KV = 'kv:';
 const kv: Kv = {
@@ -46,12 +37,10 @@ let watching = false;
 function watch(): void {
   if (watching) return;
   watching = true;
-  AppState.addEventListener('change', onState);
-}
-
-function onState(s: string): void {
-  if (s === 'background') visible.emit(false);
-  else if (s === 'active') visible.emit(true);
+  AppState.addEventListener('change', (s) => {
+    if (s === 'background') visible.emit(false);
+    else if (s === 'active') visible.emit(true);
+  });
 }
 
 const noop = (): void => undefined;

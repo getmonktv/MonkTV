@@ -12,11 +12,11 @@ import type {
   TabsComponent,
 } from './types';
 
-/** TVs, the web and Node: the app's own chrome. */
 /** Slow device by its RAM: the 1 and 1.5 GB sticks (Fire TV Stick Lite and 3rd gen, Chromecast HD, Fire TV Stick 4K),
  *  as Android's low-RAM flag that ARVIO reads. The kernel reports a little less than the label. Unknown is not slow. */
 export const lowRam = (bytes: number | null | undefined): boolean => !!bytes && bytes < 1.75 * 2 ** 30;
 
+/** TVs, the web and Node: the app's own chrome. */
 export const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false };
 
 /** A linear gradient's start and end (fractions of the box) by direction, for the native gradient views. */
@@ -162,6 +162,22 @@ export function encode(v: unknown): string | Uint8Array {
 export function decode<T>(v: unknown): T | undefined {
   if (v === undefined || v === null) return undefined;
   return (typeof v === 'string' ? JSON.parse(v) : v) as T;
+}
+
+// Every engine has them (browsers, Hermes, Vega); the native typecheck has no DOM library.
+declare const btoa: (s: string) => string, atob: (s: string) => string;
+/** Bytes as base64 text and back, for stores that keep only text (localStorage, Vega's AsyncStorage). */
+export function toBase64(b: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000)
+    s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000) as unknown as number[]);
+  return btoa(s);
+}
+export function fromBase64(t: string): Uint8Array {
+  const s = atob(t);
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
 }
 
 /** In memory only: tests, and browsers that block every storage. */

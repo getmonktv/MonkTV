@@ -2,7 +2,6 @@
 import type { Platform } from './types';
 import { domPlatform } from './dom';
 import { TIZEN_KEYS, TIZEN_REGISTER } from './dom/keys-tizen';
-import { domRoot } from './dom/ui';
 
 interface TizenGlobal {
   tizen?: {
@@ -71,9 +70,6 @@ const dom = domPlatform({
 });
 
 export const platform = dom.platform satisfies Platform;
-export const Root = domRoot({ lowEnd: low, start: dom.start });
-export const animation = dom.animation;
-export { Gradient, Picture, Surface } from './dom/ui';
-export { SelectedTab as Tabs } from './common';
-export { lru } from './lru';
+export const { Root, animation } = dom;
+export { Gradient, lru, Picture, Surface, Tabs } from './dom';
 export type * from './types';
