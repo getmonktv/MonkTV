@@ -1001,9 +1001,22 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       ) : null}
     </View>
   );
-  const recentChips = recentList.map((q, i) => (
-    <Pill key={q} id={`${RECENT}-${i}`} icon="search" label={q} onPress={() => pickRecent(q)} />
-  ));
+  const recentChips = (
+    <>
+      <RecentLabel label={t.recent} />
+      {recentList.map((q, i) => (
+        <Pill key={q} id={`${RECENT}-${i}`} icon="search" label={q} onPress={() => pickRecent(q)} />
+      ))}
+      <Pill
+        id={`${RECENT}-clear`}
+        label={t.clearRecent}
+        onPress={() => {
+          recent.clear();
+          if (!u.stacked) void setFocus(FIELD);
+        }}
+      />
+    </>
+  );
   const recentRow =
     !query && recentList.length ? (
       u.stacked ? (
@@ -1013,9 +1026,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           testID={RECENT}
           contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: 4, alignItems: 'center' }}
         >
-          <RecentLabel label={t.recent} />
           {recentChips}
-          <Pill id={`${RECENT}-clear`} label={t.clearRecent} onPress={() => recent.clear()} />
         </ScrollView>
       ) : (
         <FocusGroup
@@ -1030,16 +1041,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
             paddingHorizontal: u.gutter,
           }}
         >
-          <RecentLabel label={t.recent} />
           {recentChips}
-          <Pill
-            id={`${RECENT}-clear`}
-            label={t.clearRecent}
-            onPress={() => {
-              recent.clear();
-              void setFocus(FIELD);
-            }}
-          />
         </FocusGroup>
       )
     ) : null;
