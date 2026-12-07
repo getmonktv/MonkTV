@@ -8,7 +8,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElem
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
-import { Card, cardSize, largeSize, openSize, type CardItem, type CardShape } from './Card';
+import { Card, artSize, cardSize, openSize, type CardItem, type CardShape } from './Card';
 import { atRest } from './keyRest';
 import { glides } from './reveal';
 import { Icon } from './Icon';
@@ -30,7 +30,7 @@ const railPad = (u: Ui, shape?: CardShape): number =>
       (u.low ? 0 : Math.ceil((shape === 'card' ? openSize(u, shape) : u.poster).height * 0.025));
 /** The Cards layout's room under a row's cards: a line of facts and two lines of synopsis, for the focused card (none
  *  on a phone, which has no focus: a tap opens the title). */
-export const footerHeight = (u: Ui): number => (u.stacked ? 0 : (u.type.body.lineHeight as number) * 3 + u.px(48));
+const footerHeight = (u: Ui): number => (u.stacked ? 0 : (u.type.body.lineHeight as number) * 3 + u.px(48));
 /** Fixed height of a row, with or without its cards (large posters: and the footer). */
 export const rowHeight = (u: Ui, shape: CardShape): number =>
   headH(u) +
@@ -69,7 +69,7 @@ function Skeleton({
 }) {
   const st = styles(u);
   const card = cardSize(u, shape);
-  const art = shape === 'wide' ? u.wide : shape === 'card' ? largeSize(u) : u.poster;
+  const art = artSize(u, shape);
   const bar = u.type.caption.fontSize as number;
   return (
     <Pulse
@@ -164,7 +164,7 @@ const ViewAll = memo(function ViewAll({
   const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ focusKey, onFocus, onPress });
   const moved = useLift(u, focused, pressed, true);
-  const art = shape === 'wide' ? u.wide : shape === 'card' ? largeSize(u) : u.poster;
+  const art = artSize(u, shape);
   return (
     <Pressable
       ref={ref}
@@ -231,7 +231,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const card = cardSize(u, shape);
   // Posters that open end the rail with room for the widening, so an opened card near the end still fits in view.
   const opens = !!p.opens && (shape === 'card' || (u.tv && shape !== 'wide'));
-  const room = opens ? openSize(u, shape).width - (shape === 'card' ? largeSize(u) : u.poster).width : 0;
+  const room = opens ? openSize(u, shape).width - artSize(u, shape).width : 0;
   const step = card.width + u.gap;
   const visible = Math.max(1, Math.ceil((u.width - inset) / step));
   const scroll = useRef<ScrollViewInstance>(null);
@@ -336,8 +336,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           opens={opens}
           logo={p.logo?.id === item.id ? (p.logo.uri ?? null) : undefined}
           trailer={p.trailer?.id === item.id ? p.trailer.ids : undefined}
-          {...(onLongPressCard ? { onLongPressCard } : {})}
-          {...(onHoverCard ? { onHoverCard } : {})}
+          onLongPressCard={onLongPressCard}
+          onHoverCard={onHoverCard}
         />
       ))}
       {items.length > shown.length ? (
@@ -364,7 +364,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
             numberOfLines={1}
             accessibilityRole="header"
             tone={u.tv && p.active === false ? 'ash' : 'bone'}
-            {...(shape === 'card' ? { style: { fontWeight: '500' } } : {})}
+            style={shape === 'card' ? { fontWeight: '500' } : undefined}
           >
             {title}
           </Text>

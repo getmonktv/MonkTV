@@ -28,7 +28,7 @@ export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
 /** A large card opens after the focus rested on it this long (the keys rest at 120 ms: a held key opens nothing). */
 export const CARD_OPEN_MS = 500;
 /** Its trailer starts this long after the focus came (ARVIO: one second). */
-export const CARD_TRAILER_MS = 1000;
+const CARD_TRAILER_MS = 1000;
 
 /** What a card shows. Keep the object identity stable: cards are memoized on it. */
 export interface CardItem {
@@ -95,7 +95,7 @@ const styles = themed((u) => {
 });
 
 /** A large poster at rest (Cards layout). */
-export const largeSize = (u: Ui): { width: number; height: number } => {
+const largeSize = (u: Ui): { width: number; height: number } => {
   // A phone: two and a bit per screen, so the next one shows and invites the swipe.
   if (u.stacked) {
     const width = Math.round(u.width * 0.42);
@@ -109,6 +109,10 @@ export const openSize = (u: Ui, shape: CardShape = 'poster'): { width: number; h
   return { width: Math.round((h * 16) / 9), height: h };
 };
 
+/** A card's art at rest. */
+export const artSize = (u: Ui, shape: CardShape): { width: number; height: number } =>
+  shape === 'wide' ? u.wide : shape === 'card' ? largeSize(u) : u.poster;
+
 /** Width of one card (with its rank area) and the height of the whole cell (caption included). */
 export function cardSize(u: Ui, shape: CardShape): { width: number; height: number } {
   if (shape === 'card') return largeSize(u);
@@ -121,7 +125,7 @@ export function cardSize(u: Ui, shape: CardShape): { width: number; height: numb
   return u.poster;
 }
 
-export interface CardProps {
+interface CardProps {
   item: CardItem;
   shape: CardShape;
   pos: number;
@@ -164,7 +168,7 @@ export const Card = memo(function Card({
     focusKey,
     onFocus,
     onPress,
-    ...(onLongPress ? { onLongPress } : {}),
+    onLongPress,
   });
   // Held for its actions on iOS, the whole card sinks (its Pressable): the art does not press in as well.
   const moved = useLift(u, focused, pressed && !(SINKS && onLongPress), true);
@@ -198,7 +202,7 @@ export const Card = memo(function Card({
     const t = setTimeout(() => setPlay((x) => (x === 'wait' ? 'go' : x)), CARD_TRAILER_MS - CARD_OPEN_MS);
     return () => clearTimeout(t);
   }, [open]);
-  const size = shape === 'wide' ? u.wide : open ? openSize(u, shape) : large ? largeSize(u) : u.poster;
+  const size = open ? openSize(u, shape) : artSize(u, shape);
   const mark = shape === 'wide' && color.dark ? item.mark : undefined;
   // The caption keeps the title until the logo has painted: a logo that fails or is slow leaves the name, as in Logo.
   const [marked, setMarked] = useState<string | undefined>();
@@ -268,7 +272,7 @@ export const Card = memo(function Card({
     <Pressable
       ref={ref}
       onPress={press}
-      {...(onLongPress ? { onLongPress, delayLongPress: motion.longPressMs } : {})}
+      onLongPress={onLongPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"
@@ -278,8 +282,7 @@ export const Card = memo(function Card({
       testID={`card-${focusKey}`}
       style={[
         {
-          width:
-            cardSize(u, shape).width + (open ? openSize(u, shape).width - (large ? largeSize(u) : u.poster).width : 0),
+          width: cardSize(u, shape).width + (open ? openSize(u, shape).width - artSize(u, shape).width : 0),
           marginRight: u.gap,
         },
         shape === 'top10' ? { flexDirection: 'row', alignItems: 'flex-end' } : null,

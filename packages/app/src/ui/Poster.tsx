@@ -147,7 +147,7 @@ export const TitleNote = memo(function TitleNote({
 /** A title's poster: what a grid of titles prefetches (PosterGrid's `imageOf`). */
 export const posterOf = (t: { poster?: string }): string | undefined => t.poster;
 
-export interface PosterProps {
+interface PosterProps {
   name: string;
   image: string | undefined;
   width: number;
