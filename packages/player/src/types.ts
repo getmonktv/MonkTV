@@ -176,6 +176,12 @@ export interface Controls {
   subtitleBackground: boolean;
 }
 
+/** The episodes around the one that plays, for the system's own controls (Playback.setEpisodes). */
+export interface Episodes {
+  next?(): void;
+  previous?(): void;
+}
+
 /** Picture in picture: the picture plays on in a small window over other apps, from a button of the player (as ARVIO's;
  *  never by itself).
  *  - 'system': the browser's own window, with its own buttons (play/pause, and 10 s back and forward over a title, from
@@ -254,9 +260,9 @@ export interface Playback {
    *  await. Does nothing while nothing plays or where `pip` is false. Resolves whether the picture floats now (the
    *  system may refuse); `state().pip` follows every change. */
   pip(on: boolean): Promise<boolean>;
-  /** What the system's own "next" control does (a browser's picture-in-picture window, its media keys): the app's
-   *  next episode; undefined: none. Nothing where the system has no such control. */
-  setNext(next: (() => void) | undefined): void;
+  /** What the system's own "next" and "previous" controls do (a browser's picture-in-picture window, its media keys):
+   *  the app's next and previous episode, each only while there is one. Nothing where the system has no such controls. */
+  setEpisodes(episodes: Episodes): void;
   state(): PlaybackState;
   subscribe(listener: (state: PlaybackState) => void): () => void;
   /**

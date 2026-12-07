@@ -580,7 +580,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
         return now;
       });
     },
-    setNext: () => undefined, // no system controls here: a build that has them wraps this (web/browser.ts)
+    setEpisodes: () => undefined, // no system controls here: a build that has them wraps this (web/browser.ts)
     state: () => state,
     subscribe(listener) {
       listeners.add(listener);

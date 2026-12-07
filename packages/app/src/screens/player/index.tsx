@@ -749,17 +749,22 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     const p = player.getState().playing;
     if (p && p.kind === 'title' && p.episode !== undefined) void player.playNext();
   }, []);
-  // The system's own "next" (a browser's picture-in-picture window, media keys): the next episode while there is one.
-  useEffect(() => {
-    playback.setNext(nextEp && !card ? playNextNow : undefined);
-    return () => playback.setNext(undefined);
-  }, [nextEp, card, playNextNow]);
   /** The episode before this one in its season (the Previous key). */
   const playPrevious = useCallback(() => {
     const a = player.getState().asked;
     if (a && a.season !== undefined && a.episode !== undefined && a.episode > 1)
       pickEpisode({ season: a.season, episode: a.episode - 1 });
   }, [pickEpisode]);
+  /** The episode asked for (what Previous goes back from, also while it opens) is not its season's first. */
+  const hasPrevious = !!asked && asked.season !== undefined && asked.episode !== undefined && asked.episode > 1;
+  // The system's own "next" and "previous" (a browser's picture-in-picture window, media keys), while there are some.
+  useEffect(() => {
+    playback.setEpisodes({
+      ...(nextEp && !card ? { next: playNextNow } : {}),
+      ...(hasPrevious && !card ? { previous: playPrevious } : {}),
+    });
+    return () => playback.setEpisodes({});
+  }, [nextEp, hasPrevious, card, playNextNow, playPrevious]);
   const pickSource = useCallback((source: Source, candidate: Candidate) => {
     setSheet(undefined);
     const { asked: a, playing: p, working: w } = player.getState();
@@ -1563,7 +1568,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                 ...(canForward ? { forward: () => liveSeek(1) } : {}),
               })}
           {...(pausable ? { togglePause } : {})}
+          name={isTitle ? name : channelLabel(name).name}
+          {...(sub ? { sub } : {})}
           {...(nextEp && !card ? { next: playNextNow } : {})}
+          {...(hasPrevious && !card ? { previous: playPrevious } : {})}
           {...(seekable ? { seek: seekTo, ...(target === undefined ? {} : { target }) } : {})}
           expand={() => void playback.pip(false)}
           stop={() => quit(true)}

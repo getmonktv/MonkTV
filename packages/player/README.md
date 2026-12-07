@@ -53,8 +53,8 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 From `@monktv/player` (each build's entry):
 
-- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setNext` (the system's
-  own "next": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`
+- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setEpisodes` (the
+  system's own "next" and "previous": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
 - `controls`: what this engine can change while a stream plays (speed, delays, subtitle look)
@@ -67,7 +67,7 @@ From `@monktv/player` (each build's entry):
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
-`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
 `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
 
 ## Usage

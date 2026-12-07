@@ -35,9 +35,15 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
   // The panel sends for 3 s, then nothing, and keeps the connection open. At about the stream's own rate (1 Mbps, the
   // fixture is 0.9): with the mock's default 4 Mbps those 3 s would hold ~18 s of picture.
   await addPanel(page, 'click', 'tsstall=3000;drip=1000');
+  // By remote, as a TV user (the focus and its ring, which a mouse never shows, go where the error screen puts them):
+  // Search's field, the name typed, Back out of the field, down to the channel, OK.
   await openSection(page, 'search');
-  await page.getByTestId('search-input').fill('Aurora');
-  await page.getByTestId('card-search-row-ch-0').click();
+  await press(page, 'Enter', 1, 200);
+  await page.keyboard.type('Aurora', { delay: 30 });
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('card-search-row-ch-0')).toBeVisible({ timeout: 20_000 });
+  for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'card-search-row-ch-0'; i++) await press(page, 'ArrowDown');
+  await press(page, 'Enter', 1, 400);
   await expect(page.getByTestId('screen-player')).toBeVisible();
   await expectVideoPlays(page, 1);
   const playing = Date.now();
@@ -150,8 +156,11 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
 
-  // OK on the card plays at once.
-  await page.getByTestId('title-ep-0').click();
+  // OK on the card plays at once (the episode by remote too: a mouse shows no focus ring).
+  await quiet(page);
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown', 1, 400);
+  expect(await focusedTestId(page)).toBe('title-ep-0');
+  await press(page, 'Enter', 1, 0);
   await expectVideoPlays(page, 1);
   await endEpisode(page);
   await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
@@ -164,7 +173,9 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await expect(page.getByTestId('screen-title')).toBeVisible();
 
   // Back cancels: the title page, and nothing plays later.
-  await page.getByTestId('title-ep-0').click();
+  await quiet(page);
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown', 1, 400);
+  await press(page, 'Enter', 1, 0);
   await expectVideoPlays(page, 1);
   await endEpisode(page);
   const shown = Date.now();
@@ -215,7 +226,7 @@ async function backHome(page: Page): Promise<void> {
 // The databases are answered by mockSegments (the 20 s episodes: an intro at 2–14 s, credits at 16–20 s).
 const SEGMENTS = { intro: [2, 14] as [number, number], credits: [16, 20] as [number, number] };
 
-test("the browser's own controls (its picture-in-picture window, media keys): 10 s steps over a title, and the next episode", async ({
+test("the browser's own controls (its picture-in-picture window, media keys): 10 s steps over a title, the next and previous episodes", async ({
   page,
 }) => {
   // What the page gives the browser's media controls, by action.
@@ -234,13 +245,19 @@ test("the browser's own controls (its picture-in-picture window, media keys): 10
   await openApp(page);
   await addPanel(page);
   await playFirstEpisode(page);
+  const run = (a: string) =>
+    page.evaluate((x) => (window as unknown as { __media: Record<string, () => void> }).__media[x]!(), a);
   await expect.poll(() => has('nexttrack')).toBe(true);
+  expect(await has('previoustrack')).toBe(false); // the first episode
   expect(await has('seekforward')).toBe(true);
   expect(await has('pause')).toBe(true);
-  await page.evaluate(() => (window as unknown as { __media: Record<string, () => void> }).__media.nexttrack!());
+  await run('nexttrack');
   await expectEpisode(page, 'S1 E2');
-  // The mock's first series has two episodes: the last one has no next.
+  // The mock's first series has two episodes: the last one has no next, and a previous.
   await expect.poll(() => has('nexttrack')).toBe(false);
+  await expect.poll(() => has('previoustrack')).toBe(true);
+  await run('previoustrack');
+  await expectEpisode(page, 'S1 E1');
 });
 
 test('Settings › Skip intros and recaps: the intro goes by with no press', async ({ page }) => {

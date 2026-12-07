@@ -391,7 +391,10 @@ test('12b. picture in picture: the floating stream plays on while hidden, and cl
   await page.getByTestId('card-search-row-ch-0').click();
   await expect(page.getByTestId('screen-player')).toBeVisible();
   await expectVideoPlays(page, 1);
-  await page.mouse.move(400, 300);
+  // The HUD shows (a tap on the picture, once it has hidden), then its button.
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await page.getByTestId('player-tap').click();
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
   await page.getByTestId('player-pip').click();
   await expect.poll(() => page.evaluate(() => document.pictureInPictureElement?.tagName)).toBe('VIDEO');
   await shot(page, '12b-pip');

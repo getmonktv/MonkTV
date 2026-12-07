@@ -264,6 +264,15 @@ export function domPlatform(t: DomTarget) {
           },
         }
       : {}),
+    ...(!t.isTV && hasDom
+      ? {
+          watchPointerPress(h: () => void): () => void {
+            const press = (): void => h();
+            document.addEventListener('pointerdown', press, { capture: true, passive: true });
+            return () => document.removeEventListener('pointerdown', press, { capture: true });
+          },
+        }
+      : {}),
     ...(t.exit ? { exit: t.exit } : {}),
     prefetchImages,
     imageCached,

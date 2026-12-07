@@ -34,6 +34,7 @@ export interface PlayerStrings {
   more: string;
   /** The Up Next card: its heading, its buttons and its countdown ({n} seconds). */
   next: string;
+  prevEpisode: string;
   playNow: string;
   cancel: string;
   startsIn: string;
@@ -126,6 +127,7 @@ export const strings: Dict<PlayerStrings> = {
     less: 'Less: {name}',
     more: 'More: {name}',
     next: 'Next episode',
+    prevEpisode: 'Previous episode',
     playNow: 'Play now',
     cancel: 'Cancel',
     startsIn: 'Starts in {n} s',
@@ -265,6 +267,7 @@ export const strings: Dict<PlayerStrings> = {
     less: 'Meno: {name}',
     more: 'Più: {name}',
     next: 'Prossimo episodio',
+    prevEpisode: 'Episodio precedente',
     playNow: 'Riproduci ora',
     cancel: 'Annulla',
     startsIn: 'Inizia tra {n} s',

@@ -452,7 +452,8 @@ No official documentation could be read; the store takes only partners' hosted H
 
 ### MonkTV must
 
-1. **Focus and hover**: keyboard focus only through `:focus-visible`. Mouse hover is a light tint or scale, gated by `(hover: hover) and (pointer: fine)`, and never moves focus. Touch never shows hover.
+1. **Focus and hover**: keyboard focus only through `:focus-visible`. Done: a press of the mouse, a finger or a pen hides
+   the ring until the next key (`platform.watchPointerPress`, `ui/keyRest.ts`); the focus stays where it was. Mouse hover is a light tint or scale, gated by `(hover: hover) and (pointer: fine)`, and never moves focus. Touch never shows hover.
 2. **Back is one history**. Browser Back, Alt+Left, Command‑[, the mouse back button and the app's own Back all go back.
    - Esc closes the top dialog, menu, search or full screen first, then acts as Back.
    - Backspace means Back only outside text fields.
