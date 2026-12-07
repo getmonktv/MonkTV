@@ -75,6 +75,48 @@ describe('browser storage', () => {
     expect(await browserStorage('t2').kv.get('k')).toEqual([1]);
   });
 
+  // A source's list page: rows that repeat their shape and much of their text.
+  const page = Array.from({ length: 800 }, (_, i) => ({
+    id: `c${i}`,
+    name: `IT: Canale ${i} HD`,
+    group: 'IT| Generali',
+  }));
+  const bytes = new Uint8Array(20000).map((_, i) => i % 7);
+
+  it('stores big values gzipped, in IndexedDB and in localStorage, and reads them back as they were', async () => {
+    g.indexedDB = new IDBFactory();
+    const st = browserStorage('t4');
+    await st.kv.set('page', page);
+    await st.kv.set('bytes', bytes);
+    await st.kv.set('small', { a: 1 });
+    expect(await st.kv.get('page')).toEqual(page);
+    expect(Array.from((await st.kv.get<Uint8Array>('bytes'))!)).toEqual(Array.from(bytes));
+    expect(await st.kv.get('small')).toEqual({ a: 1 });
+    // What IndexedDB holds: the page gzipped, a small value as it is.
+    const raw = await new Promise<Record<string, unknown>>((ok) => {
+      const r = (g.indexedDB as IDBFactory).open('t4');
+      r.onsuccess = () => {
+        const out: Record<string, unknown> = {};
+        const store = r.result.transaction('kv').objectStore('kv');
+        for (const k of ['page', 'small']) store.get(k).onsuccess = (e) => (out[k] = (e.target as IDBRequest).result);
+        store.transaction.oncomplete = () => ok(out);
+      };
+    });
+    const packed = raw.page as { gz: Uint8Array; text: boolean };
+    expect(packed.text).toBe(true);
+    expect(packed.gz.byteLength).toBeLessThan(JSON.stringify(page).length / 5);
+    expect(raw.small).toBe('{"a":1}');
+
+    g.indexedDB = undefined;
+    const ls = browserStorage('t5');
+    await ls.kv.set('page', page);
+    await ls.kv.set('bytes', bytes);
+    expect(localStorage.getItem('t5.kv.page')!.charAt(0)).toBe('z');
+    expect(localStorage.getItem('t5.kv.bytes')!.charAt(0)).toBe('y');
+    expect(await browserStorage('t5').kv.get('page')).toEqual(page);
+    expect(Array.from((await browserStorage('t5').kv.get<Uint8Array>('bytes'))!)).toEqual(Array.from(bytes));
+  });
+
   describe('when localStorage is blocked too', () => {
     const real = Object.getOwnPropertyDescriptor(window, 'localStorage')!;
     beforeEach(() => {

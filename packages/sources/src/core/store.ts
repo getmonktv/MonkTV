@@ -168,6 +168,8 @@ export function pageEnds<T>(rows: readonly T[], weight: (row: T) => number = () 
 /** Stores a list page by page with yields between; `weight` sizes a row that is bigger than most (one with many
  *  programmes or episodes). The new pages go to the slot not in use and the list switches to them only once all are
  *  written, so a write that is aborted or fails keeps the previous list whole; the list is stored twice until then.
+ *  Where storage is full (a TV engine gives a site a few MB: ~9 on a VIDAA U6) the previous list goes at the first
+ *  refused write, which is then made again: the list is stored once, and none is until this one is complete.
  *  One write of a list at a time: a source has one sync per app. Two tabs syncing the same source at the same moment
  *  are not guarded and could mix their pages. `each` sees every page as it is written. Gives the new generation. */
 export async function kvSetRows<T>(
@@ -184,15 +186,29 @@ export async function kvSetRows<T>(
   const key = pagesKey(id, name);
   const p = (await platform.kv.get<Pages>(key)) ?? { g: 0, o: 0 };
   const g = p.g + 1,
-    n = ends.length,
-    old = p.n ?? 0;
+    n = ends.length;
+  let old = p.n ?? 0;
+  let freed = false;
+  /** A write storage refused for room: the previous list goes, once (any other failure ends the write). */
+  const free = async (e: unknown): Promise<void> => {
+    if (freed || (e as { name?: unknown } | null)?.name !== 'QuotaExceededError') throw e;
+    freed = true;
+    for (let i = 0; i < old; i++) await platform.kv.del(pageKey(id, name, p.g, i));
+    old = 0;
+    // No complete list until this one is; its pages stay counted.
+    await platform.kv.set(key, { g: p.g, o: Math.max(n, p.o) });
+  };
   // Pages are counted before they exist, so a wipe finds every one even if this write stops halfway.
-  if (n > p.o) await platform.kv.set(key, { ...p, o: n });
+  if (n > p.o) await platform.kv.set(key, { ...p, o: n }).catch(free);
   for (let i = 0; i < n; i++) {
     await tick();
     const page = rows.slice(i ? ends[i - 1] : 0, ends[i]);
     each?.(page, i);
-    await platform.kv.set(pageKey(id, name, g, i), page);
+    const at = pageKey(id, name, g, i);
+    await platform.kv.set(at, page).catch(async (e: unknown) => {
+      await free(e);
+      await platform.kv.set(at, page);
+    });
   }
   for (let i = n; i < p.o; i++) await platform.kv.del(pageKey(id, name, g, i));
   await platform.kv.set(key, { g, n, o: old });

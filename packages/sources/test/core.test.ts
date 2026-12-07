@@ -812,6 +812,44 @@ describe('stored lists', () => {
     await removeSource(id);
   });
 
+  it('where storage holds one copy of a list but not two, a new list replaces the old one instead of failing', async () => {
+    const id = 'src_rows_full';
+    await kvSetRows(id, 'l', rows(2500), signal());
+    // Storage as on a VIDAA U6: what is stored now and a little more fits, the next list beside it does not.
+    const sizes = new Map<string, number>();
+    for (let i = 0; i < 3; i++) sizes.set(`src:${id}:l#1.${i}`, JSON.stringify(await page(id, 1, i)).length);
+    const budget = [...sizes.values()].reduce((a, b) => a + b, 0) + 2000;
+    const set = platform.kv.set,
+      del = platform.kv.del;
+    const used = () => [...sizes.values()].reduce((a, b) => a + b, 0);
+    platform.kv.set = async (k, v) => {
+      const size = JSON.stringify(v).length;
+      if (used() - (sizes.get(k) ?? 0) + size > budget) throw new DOMException('full', 'QuotaExceededError');
+      sizes.set(k, size);
+      return set(k, v);
+    };
+    platform.kv.del = async (k) => {
+      sizes.delete(k);
+      return del(k);
+    };
+    try {
+      await kvSetRows(id, 'l', rows(2500, 'b'), signal());
+      expect(await kvGetRows(id, 'l')).toEqual(rows(2500, 'b'));
+      for (let i = 0; i < 3; i++) expect(await page(id, 1, i)).toBeUndefined();
+      // Any other refusal still ends the write and keeps the stored list whole.
+      platform.kv.set = async () => {
+        throw new DOMException('broken', 'UnknownError');
+      };
+      await expect(kvSetRows(id, 'l', rows(10, 'c'), signal())).rejects.toThrow('broken');
+      platform.kv.set = set;
+      expect(await kvGetRows(id, 'l')).toEqual(rows(2500, 'b'));
+    } finally {
+      platform.kv.set = set;
+      platform.kv.del = del;
+    }
+    await removeSource(id);
+  });
+
   it('a shorter list leaves no page of the longer one', async () => {
     const id = 'src_rows_shorter';
     await kvSetRows(id, 'l', rows(2500), signal());

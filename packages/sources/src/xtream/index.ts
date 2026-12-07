@@ -249,8 +249,10 @@ export function open(entry: SourceEntry): Source {
   async function refresh(l: Login, o: GetOptions): Promise<J> {
     const j = await getJson(api(l), o);
     const ui = account(j);
-    await kvSet(id, 'account', accountOf(ui));
-    await kvSet(id, 'clock', clockOf(j));
+    // A copy for the source's page and catch-up: storage that refuses it (full) keeps the last one and stops nothing,
+    // not even a Play's count of streams in use.
+    await kvSet(id, 'account', accountOf(ui)).catch(() => undefined);
+    await kvSet(id, 'clock', clockOf(j)).catch(() => undefined);
     return ui;
   }
 

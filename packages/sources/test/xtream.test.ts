@@ -277,6 +277,19 @@ describe('connections', () => {
     }
   });
 
+  it('counts the streams in use with storage full (a VIDAA U6 TV): the account row is a copy, not a step of Play', async () => {
+    const src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    const set = platform.kv.set;
+    platform.kv.set = async () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    try {
+      expect(await src.inUse!(signal())).toEqual({ active: 0, max: 3 });
+    } finally {
+      platform.kv.set = set;
+    }
+  });
+
   it('counts nothing once the panel let the closed stream go', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/maxcons=1;tslag=300`, user: U, pass: P }));
     (await hold((await src.stream('10001', signal())).url)).abort();
