@@ -110,17 +110,23 @@ except icons and labels of 19 px bold and up.
 
 ### Type
 
-| Variant | TV px (1080p) | Phone pt | Font | Line height TV / phone | Tracking | Notes |
+| Variant | TV px (1080p) | Phone pt | Allo weight | Line height TV / phone | Tracking | Notes |
 |---|---|---|---|---|---|---|
-| display | 64 | 30 | Fraunces 700 | 1.1 / 1.12 | −1.5 % | billboard and title page names |
-| title | 40 | 22 | Fraunces 600 | 1.15 / 1.2 | −1 % | page and dialog titles |
-| heading | 30 | 17 | Fraunces 600 | 1.25 / 1.3 | 0 | row and section headings |
-| button | 24 | 15 | sans 600 | 1.2 / 1.2 | 0 | `Button` and `ActionButton` labels, sentence case |
-| body | 24 | 15 | sans 400 | 1.45 | 0 | |
-| caption | 22 | 13 | sans 500 | 1.35 | 0 | facts, guide cells, notes |
-| label | 20 | 11 | sans 600 | 1.3 | 2 % / 12 % | TV: sentence case. Phone: capitals |
+| display | 64 | 30 | 700 Bold | 1.1 / 1.12 | −1.5 % | billboard and title page names |
+| title | 40 | 22 | 600 SemiBold | 1.15 / 1.2 | −1 % | page and dialog titles |
+| heading | 30 | 17 | 600 SemiBold | 1.25 / 1.3 | 0 | row and section headings |
+| button | 24 | 15 | 600 SemiBold | 1.2 / 1.2 | 0 | `Button` and `ActionButton` labels, sentence case |
+| body | 24 | 15 | 400 Regular | 1.45 | 0 | |
+| caption | 22 | 13 | 500 Medium | 1.35 | 0 | facts, guide cells, notes |
+| label | 20 | 11 | 600 SemiBold | 1.3 | 2 % / 12 % | TV: sentence case. Phone: capitals |
 
-- **Serif by variant** (display, title, heading), whatever the scaled px; every other variant is the sans.
+- **Allo for all text** (Josh Puckett, built on Inter, OFL-1.1), upright, in four weights: 400, 500, 600, 700. Size
+  makes the hierarchy and weight only backs it: display is the one Bold, so a billboard name holds over art; title,
+  heading, button and label share SemiBold, which reads from 3 m without shouting; body stays Regular, as Allo's tall
+  x-height (0.55 em) needs no extra weight at 15 pt or 24 px; caption is Medium, a step heavier than body because it
+  is smaller and in text2, so its strokes survive dark grounds and TV sharpening. No Light or Thin (hairlines shimmer
+  on TV panels and over the grain); 800 and 900 are not shipped: Top 10 numerals, number entry and the IMDb badge use
+  700. The wordmark alone is not Allo (Shippori Mincho as outlines, Mark).
 - **TV text never goes under 20 px**, except the guide's programme cells, which keep title 20/26 and time 18/22 in
   their 64 px row, and its archive badge at 18 px. **tvOS**: no text under 23 pt (label and caption 23, body 26), as
   `docs/platforms.md` asks. Wide screens other than TVs use the TV scale scaled to the viewport: `WIDE` in
@@ -129,26 +135,35 @@ except icons and labels of 19 px bold and up.
   that does not fit is ellipsised, never grows its container.
 - **iOS** keeps its 15 pt body (ARVIO's density, today's size): a deliberate exception to the 17 pt advice, logged
   in `docs/platforms.md`.
-- **The sans** is Onest on web, desktop and TVs (static woff2 + woff per weight on TVs, as today) and the system font
-  on iOS, Android, Apple TV and Vega, as today. `ui/theme.ts` keeps one `fontFamily` per role (`display` for
-  Fraunces, `text` for the sans); the CSS stack is `"Fraunces", <sans>`, so Cyrillic, Greek and Arabic names fall
-  back to the sans.
-- **Fraunces files**, static instances at their default axes (the Google Fonts API instances: no `opsz`, `SOFT` or
-  `WONK` setting), so every build draws the same letters:
-  - Web, desktop and TVs: `@fontsource/fraunces` 5.3.1, woff2 + woff for 600 and 700, Latin and Latin Ext (latin 700:
-    18.2 KB woff2, 22.5 KB woff), loaded on TVs as Onest is (woff for Chromium 38). Never `@fontsource-variable`.
-    `fontsReady` waits for Fraunces 600 and 700 too, within its 1 s.
-  - iOS, Android, Apple TV: `@expo-google-fonts/fraunces` (`600SemiBold/Fraunces_600SemiBold.ttf`,
-    `700Bold/Fraunces_700Bold.ttf`) through the `expo-font` plugin. Android uses the object form
-    `{ fontFamily: 'Fraunces', fontDefinitions: [{ path, weight: 600 }, { path, weight: 700 }] }`; iOS takes the
-    family from the file, so `display` is `'Fraunces'` with the weight (or the PostScript names through
-    `Platform.select`, checked with `getLoadedFonts`).
-  - Vega: the two TTFs in `apps/vega/assets/fonts` (`docs/platforms.md`). Until that is tried on a device: `display`
-    = the system font at 700, `letterSpacing` 0.
-  - Fraunces (Undercase Type) and Onest are OFL-1.1: their `OFL.txt` ships beside the font files
-    (`apps/web/public/licenses/`, the native assets) and is listed in Settings › About › Licences.
-- **Numbers**: tabular figures in the HUD, the guide and sync lines. Top 10 numerals: Fraunces 700, numeral at rest,
-  text when their card is focused.
+- **Faces, not weights**: `ui/theme.ts` takes the face for a weight from `configure` (`font(weight)`), and every
+  `fontWeight` in `packages/app` goes through it. Web builds answer `{ fontFamily: 'Allo', fontWeight }`; native
+  builds answer the face's own name, `Allo-Regular`, `Allo-Medium`, `Allo-SemiBold` or `Allo-Bold`, with no
+  `fontWeight`: that is each file's name and its PostScript name, so one string works on iOS and Android with no
+  `Platform.select`. Allo covers Latin (with Vietnamese) and Cyrillic; Greek and Arabic names fall back to the system
+  font (`"Allo", sans-serif` on the web; the system's own fallback on native).
+- **Nothing leaves the table**: focus and selection change fill and colour, never weight, so a focused name never
+  reflows; the attention value's 600 (Colours) is the one exception. Catalog text (titles, names, synopses) sets
+  `fontVariant: ['no-common-ligatures']`, or Allo draws a typed ` -> `, `<-` or `=>` as an arrow.
+- **Files**: the static fonts of the Allo 1.2.4 release (`Allo-1.2.4.zip` on github.com/joshpuckett/allo, the
+  four upright weights, unchanged), once in `packages/app/fonts/` with its `OFL.txt`. The npm package `allo-font`
+  holds only the variable font and the obliques, so it is not used. `docs/design/fonts/allo/` is a copy for
+  `ink.html` until `packages/app/fonts/` exists; then the page points there and the copy goes.
+  - Web, desktop, Tizen, webOS, VIDAA: one stylesheet for every web build, `Allo-<Weight>.woff2` for 400 to 700
+    (72–84 KB each, 321 KB in all; an engine fetches only the faces it draws), `font-display: swap`. No WOFF, no
+    variable font, no `#font` split by build: in the Chromium 38, 53 and 68 snapshots (`scripts/old-engines.ts`'s
+    engines) the release's WOFF2 and OTF draw all four weights, Italian accents and Cyrillic, where today's
+    fontsource WOFF2 fails in 38 and needs a WOFF. No subset or re-encoding: a changed file must pass the three
+    snapshots again. `fontsReady` waits for the four weights, within its 1 s.
+  - iOS, Android, Apple TV: the four `Allo-<Weight>.otf` through the `expo-font` config plugin's plain `fonts` list,
+    embedded at build (no wait at start). `expo-font` becomes a direct dependency of `apps/native`.
+  - Vega: the same four OTFs and `OFL.txt` in `apps/vega/assets/fonts` (`docs/platforms.md`), copied there by its
+    build. The release's OTFs are CFF; if Vega refuses CFF, the build makes static TTFs from them (the OFL allows it:
+    no Reserved Font Name). Until that is seen on a device, Vega configures no font: the system font at the table's
+    weights, tracking 0.
+  - Licence: Allo is OFL-1.1. Its `OFL.txt` ships beside the files in every build (`licenses/` on the web builds,
+    the native assets, Vega's `assets/fonts`) and is listed in Settings › About › Licences.
+- **Numbers**: tabular figures (Allo's `tnum`) in the HUD, the guide and sync lines. Top 10 numerals: Allo 700,
+  numeral at rest, text when their card is focused.
 - One line of help at most under a title.
 
 ### Texture
@@ -193,7 +208,7 @@ except icons and labels of 19 px bold and up.
 The first Ink board's mark, as it is: one brush ensō that is a monk's shaved head, its tail running dry in nine
 strands; two closed lids; on his forehead a plain vermilion **Play** triangle. Files in `docs/design/mark/`, all in a
 200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper; the Play stays Seal. Every texture is a static shape
-(Texture). The later versions (spiral ring, square seal, Fraunces wordmark, flat N1 lids) are kept for comparison in
+(Texture). The later versions (spiral ring, square seal, serif wordmark, flat N1 lids) are kept for comparison in
 `mark/options/v2-n1/` and are not used.
 
 - **Eyes**: closed, the board's lids: two short brush strokes curving down, 23 units wide, centres (78.5, 120) /
@@ -393,7 +408,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   live**: raised · solid, ring.
 - **SkipPill**: scrim pill, Paper label · solid; countdown fill: the label colour at 24 %.
 - **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Tap to unlock"): scrim pills,
-  Paper text, line2 edges. **Number entry** (`NumberOverlay`): Fraunces 700 at display size, Paper on the scrim.
+  Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
 - **Sheet / dialog**: surface + line edge, radius panel (sheets 24, iOS 26 glass 34), cover behind. **Rail opened to
   labels**: a surface panel over cover.
 - **Toast**: surface pill + line edge; success and error carry the small mark. **Tip**: surface, line2 edge,

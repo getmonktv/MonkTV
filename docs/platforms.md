@@ -277,7 +277,8 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 - **Fonts.** Font files in `<app package root>/assets/fonts` are bundled with the app, and `fontFamily` then names
   them: that is how Vega's `react-native-vector-icons` port finds its fonts
   ([vega-video-sample](https://github.com/amazonappdev/vega-video-sample) README). Not tried with a text face yet
-  (Fraunces, `docs/design.md`).
+  (Allo's OTFs, `docs/design.md` › Type). They are CFF outlines: if Vega refuses CFF, static TTFs made from them
+  are needed (the OFL allows it, as Allo reserves no font name).
 - **Reference patterns.** A left global menu with horizontal rows; wide lists wrap from the end back to the first item; on the details page the actions sit under the description, with related content beside them.
 
 ### MonkTV must

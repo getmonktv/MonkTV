@@ -39,8 +39,9 @@ Vega, which pause but report nothing held, so they show no ±10 s and Back to li
 device. To check once built: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small
 trying-next pose; the wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 %
 decides `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load
-inside `fontsReady`'s second; Fraunces from `apps/vega/assets/fonts`; the poster mount's fling test on a ≤ 2 GB
-Android phone and grain on a low-end Android; the TV guide (1080p and 720p e2e screenshots) with 22/20 px text in
+inside `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3
+set and the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test on a ≤ 2 GB Android phone
+and grain on a low-end Android; the TV guide (1080p and 720p e2e screenshots) with 22/20 px text in
 its 64 px rows; a focused first and last card in a row and in the grid, ring not clipped; surface, raised and the
 line edge told apart from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the motion perf project
 for TVs above the `lowEnd` cut (Chrome/87, 4× CPU) and `pnpm perf` with the new look; the Chromium 68 probe rerun.
@@ -75,21 +76,18 @@ after it was deleted and this one installed (no record names them, so the start-
 - **One loop on old TVs**: allow exactly one hand-written `-webkit-animation` rotation for the HTML splash's ring on
   `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
   measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.
-- **Display type**: the first board set its titles in Shippori Mincho B1 (600, 800); the app's display, title and
-  heading type is Fraunces 600/700 (`docs/design.md` › Type), the wordmark alone is Shippori Mincho. Keep Fraunces, or
-  set display type in Shippori Mincho B1 too (Latin subset only, as Fraunces is shipped).
 - **Ink parts the first board never drew**, to confirm or redraw (the open eyes of Awake and One eye open, the
-  Drawing arc and its ⅞ still pose are confirmed): the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
-  Stone Play; the carved 16–24 px tile; the stacked splash lockup (the board only lays the mark beside the word); the
-  Play glyph on buttons (the mark's Play at 24 grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared
-  and not chosen: the first board's closed eyes stay).
+  Drawing arc and its ⅞ still pose are confirmed): the uninked and Stone Play; the carved 16–24 px tile; the stacked
+  splash lockup (the board only lays the mark beside the word); the Play glyph on buttons (the mark's Play at 24
+  grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared and not chosen: the first board's closed
+  eyes stay).
 - **Alternate icon**: the vermilion tile with the monk carved in it, as a supporters' alternate icon.
 - **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
   needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing (the avatars' MIT licence sits beside
-  them in `packages/app/src/ui/avatars/LICENSE`). Fraunces and Onest are OFL-1.1: their `OFL.txt` must ship beside
-  the font files and appear in Settings › About › Licences (`docs/design.md` › Type). TMDB's free API is non-commercial
+  them in `packages/app/src/ui/avatars/LICENSE`). Allo is OFL-1.1: its `OFL.txt` must ship beside the font files and
+  appear in Settings › About › Licences (`docs/design.md` › Type). TMDB's free API is non-commercial
   and needs attribution.
 - **Signing**: Android uses the debug key (a release key is needed); desktop needs Developer ID + notarization (Mac)
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.
@@ -132,10 +130,11 @@ after it was deleted and this one installed (no record names them, so the start-
 - TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
   syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
   silently: react-native-web skips the measure, Legend List the scroll).
-- Chromium reads a variable font (`woff2-variations`) from 62, and 38 skips woff2: TVs ship Onest's static woff2 and
-  woff (`apps/web/src/onest-tv.css`). In the 38, 53 and 68 snapshots every weight draws in Onest; never seen on a TV.
-  Fraunces 600 and 700 (Ink & seal, not yet built) follow the same way: static woff2 + woff from `@fontsource/fraunces`
-  on TVs, web and desktop; TTFs from `@expo-google-fonts/fraunces` through `expo-font` on native; Vega pending.
+- Chromium reads a variable font (`woff2-variations`) from 62, and the 38 snapshot refuses fontsource's woff2 (today's
+  TV font ships a woff for it, `#font` on TVs). Allo 1.2.4's release WOFF2 and OTF draw in the 38, 53 and 68
+  snapshots (Dec 2026, a test page: the four weights, Italian accents and Cyrillic seen drawn), so Allo (Ink & seal,
+  not yet built) ships WOFF2 only, unchanged. A subset or re-encoded file must pass the three snapshots again. Never
+  seen on a TV.
 - Fire TV ignores the Android TV launcher banner; its store listing sets one.
 
 **Sources and catalogs**

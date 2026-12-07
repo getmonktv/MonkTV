@@ -309,9 +309,11 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   Back button, which kept a slow person or title page's first focus.
 - **Themes** (per profile): a family (Navy, Graphite, Nord, Ocean, Forest, Ember, Rosé) with a dark and a light palette,
   an accent and a shape (corners, controls, glow, glass); mode Auto / Dark / Light; Pure black. `ui/theme.ts`
-  `paletteOf()`; `theme.test.ts` checks contrast for every combination. Ink & seal (`docs/design.md`) is planned: the Warm
-  ground with Mode and Pure black, one red; the families and accents stay until the owners decide (`docs/handoff.md`). A change swaps `color` in place and the app tree
-  remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video surfaces dark.
+  `paletteOf()`; `theme.test.ts` checks contrast for every combination. Ink & seal (`docs/design.md` › Grounds and
+  pigments) is planned: 4 grounds (Warm, Indigo, Moss, Graphite) and 4 pigments (Vermilion, Ochre, Pine, Cobalt),
+  Warm and Vermilion by default, with Mode and Pure black; saved families and accents map to them without a prompt.
+  A change swaps `color` in place and the app tree remounts once under a key (so `ScrollPage keep` restores
+  offsets). The `media` palette keeps video surfaces dark.
 - **Motion**: one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity and transform, 300 ms
   or less (a held press's sink lasts its hold, 420 ms); off on `lowEnd` and with Animations off. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
   overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
@@ -344,11 +346,12 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   http://) lacks Web Locks, Wake Lock, `crypto.subtle`, `randomUUID`, `AbortSignal.any/timeout`: feature-detect.
   webOS 3 and 4 (Chromium 38, 53) also lack `Element.scrollTo`/`scrollBy` with options, `Node.isConnected` and
   `getRootNode`, without which react-native-web never measures (no page follows the focus) and Legend List neither
-  scrolls nor finds its focus: `platform/src/webos.ts` adds them. Onest by build (`#font`, apps/web `imports`): web
-  and desktop load its variable font (Chromium 62+); TVs load `src/onest-tv.css`, static 400–800 in Latin and Latin
-  Extended, woff2 then woff (Chromium 38 skips woff2). Fraunces 600 and 700 (Ink & seal, not yet built) for display, title
-  and heading: the same static woff2 + woff on TVs, web and desktop (`@fontsource/fraunces`), TTFs through `expo-font`
-  on native (`@expo-google-fonts/fraunces`), Vega pending (`docs/design.md` › Type).
+  scrolls nor finds its focus: `platform/src/webos.ts` adds them. The font today is picked by build (`#font`, apps/web
+  `imports`: a variable file on web and desktop, static woff2 then woff on TVs, as Chromium 38 refuses that woff2;
+  native and Vega draw the system font). Ink & seal (not yet built) sets all text in Allo instead: the release's
+  static 400–700 once in `packages/app/fonts/` (WOFF2, OTF, `OFL.txt`); every web build loads the same WOFF2 (Chromium
+  38 reads them: no woff, no `#font`), native embeds the OTFs through `expo-font`, Vega copies them to
+  `assets/fonts`, and `configure`'s `font(weight)` gives `ui/theme.ts` the face (`docs/design.md` › Type).
   Tizen and webOS run from `file://` (classic scripts, no `crossorigin`); Tizen loads `$WEBAPIS/webapis/webapis.js`.
   VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. Packages:
   `pnpm --filter @monktv/web package:tizen <out.wgt>` and `package:webos <out.ipk>`.
