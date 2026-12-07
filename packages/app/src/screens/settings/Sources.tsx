@@ -453,30 +453,6 @@ const useLastSync = (id: string, syncing: boolean): number | undefined =>
     [id, syncing],
   )[0];
 
-type Loaded = { state: 'loading' | 'error' | 'ready'; channels?: ChannelList };
-
-/** A source's channel list (its header: the channels stay in storage): read again after each of its syncs, and on
- *  `retry`. */
-function useChannels(source: Source | undefined, syncing: boolean): Loaded & { retry(): void } {
-  const [st, setSt] = useState<Loaded>({ state: 'loading' });
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (!source?.channels || syncing) return undefined;
-    const c = new AbortController();
-    source.channels(c.signal).then(
-      (channels) => {
-        if (!c.signal.aborted) setSt({ state: 'ready', channels });
-      },
-      () => {
-        if (!c.signal.aborted) setSt({ state: 'error' });
-      },
-    );
-    return () => c.abort();
-  }, [source, syncing, tries]);
-  const retry = useCallback(() => setTries((n) => n + 1), []);
-  return { ...st, retry };
-}
-
 type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | 'order' | 'setup' | undefined;
 
 export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: string }): ReactElement {
@@ -503,19 +479,19 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   useInitialFocus(entry ? (focus ?? 'src-use') : 'gone-back');
   if (!entry) return <GonePage t={t} />;
 
-  const sync = !entry.enabled
-    ? { text: t.useOff, tone: 'ash' as const }
+  const sync: { text: string; tone: 'ash' | 'ember' | 'bone' } | undefined = !entry.enabled
+    ? { text: t.useOff, tone: 'ash' }
     : syncing
-      ? { text: t.syncing, tone: 'ash' as const }
+      ? { text: t.syncing, tone: 'ash' }
       : failed
-        ? { text: t.syncFailed.replace('{why}', t.syncErrors[failed]), tone: 'ember' as const }
+        ? { text: t.syncFailed.replace('{why}', t.syncErrors[failed]), tone: 'ember' }
         : last
           ? {
               text:
                 syncDay(last, Date.now()) === 'today'
                   ? t.syncedToday.replace('{time}', formatTime(last / 1000, lang))
                   : t.synced.replace('{date}', formatDate(last / 1000, lang)),
-              tone: 'bone' as const,
+              tone: 'bone',
             }
           : undefined;
   const update = (): void => {
@@ -989,17 +965,35 @@ function GuideDialog({
 
 // ── Channel groups ──
 
-/** A source's groups as the user arranged them (none for a source without channels). */
+type GroupsState = 'loading' | 'error' | 'ready';
+
+/** A source's groups as the user arranged them, from its channel list's header (the channels stay in storage): read
+ *  again after each of its syncs and on `retry`; none for a source without channels. */
 function useGroupRows(
   source: Source | undefined,
   id: string,
   syncing: boolean,
-): { state: Loaded['state']; rows: GroupRow[]; retry(): void } {
-  const data = useChannels(source, syncing);
+): { state: GroupsState; rows: GroupRow[]; retry(): void } {
+  const [data, setData] = useState<{ state: GroupsState; channels?: ChannelList }>({ state: 'loading' });
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!source?.channels || syncing) return undefined;
+    const c = new AbortController();
+    source.channels(c.signal).then(
+      (channels) => {
+        if (!c.signal.aborted) setData({ state: 'ready', channels });
+      },
+      () => {
+        if (!c.signal.aborted) setData({ state: 'error' });
+      },
+    );
+    return () => c.abort();
+  }, [source, syncing, tries]);
+  const retry = useCallback(() => setTries((n) => n + 1), []);
   const prefs = useSettings((s) => s.groups[id]);
   const adult = useAdultShown();
   const rows = useMemo(() => groupRows(data.channels, prefs, adult), [data.channels, prefs, adult]);
-  return { state: source && !source.channels ? 'ready' : data.state, rows, retry: data.retry };
+  return { state: source && !source.channels ? 'ready' : data.state, rows, retry };
 }
 
 const savePrefs = (id: string, p: GroupPrefs): void =>
