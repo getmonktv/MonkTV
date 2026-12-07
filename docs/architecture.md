@@ -144,8 +144,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   ordering them: the only kind whose order needs a request, made only for the title asked (Play or the Sources sheet),
   never while scrolling; episodes take theirs from the `get_series_info` already fetched (cached with `v: 2`).
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in
-  order (in a source: the last used, then the source's order, a format the device only may play, `support` 'maybe',
-  after the rest):
+  order (`play/pick.ts` `playOrder`, shared with the Sources sheet: in a source, the last used, its release family, then
+  the source's order, a format the device only may play, `support` 'maybe', after the rest), only those within
+  Settings › Playback's automatic-pick limits and not hidden by its quality filters (`withinLimits`, `hiderOf`; none
+  left: `limits`):
   `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation). A list source keeps no film or series

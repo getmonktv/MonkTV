@@ -1,8 +1,9 @@
 // What the title page decides without drawing: the media box, when a trailer may play, the episode Play points at,
 // the time left, and the sources panel's groups. Pure, so it is tested without a renderer.
 import type { Season, Title } from '@monktv/catalog';
-import type { Support } from '@monktv/player/types';
+import type { Format, Support } from '@monktv/player/types';
 import type { Candidate, FindResult, Source, SourceErrorReason } from '@monktv/sources';
+import { hiderOf, playOrder, withinLimits, type PickPrefs } from '../../play/pick';
 import type { Frame } from '../../shell/screen';
 import type { LastUsed, UserEntry } from '../../state/user';
 import type { Ui } from '../../ui';
@@ -143,15 +144,18 @@ export interface Group {
   index: number;
   state: 'pending' | 'error' | 'done';
   error?: SourceErrorReason;
-  /** Playable ones first, in the source's order; the pinned one is left out. */
+  /** In the order Play tries them (play/pick playOrder), those it cannot play last; the pinned one and those the quality
+   *  filters hide are left out. */
   items: Shown[];
-  /** Everything this source found, the pinned one included. */
+  /** Everything this source found and shows, the pinned one included. */
   total: number;
 }
 
 export interface Panel {
   /** The candidate used last time, when this search found it again. */
   pinned?: { source: Source; index: number; item: Shown };
+  /** The candidate Play opens first, once every source before it answered: sure, playable, within the limits. */
+  first?: Candidate;
   groups: Group[];
   answered: number;
   found: number;
@@ -161,40 +165,52 @@ export interface Panel {
   waiting: boolean;
 }
 
-/** Results grouped by source in the user's order; the last used candidate is pinned on top and not repeated. */
+/** Results grouped by source in the user's order, each in Play's order; the last used candidate is pinned on top and
+ *  not repeated; what the quality filters hide is left out. */
 export function panelOf(
   list: readonly Source[],
   results: Readonly<Record<string, FindResult>>,
   last: LastUsed | undefined,
-  support: (c: Candidate) => Support,
+  support: (f: Format) => Support,
+  prefs: PickPrefs,
 ): Panel {
-  let pinned: Panel['pinned'];
+  let pinned: Panel['pinned'], first: Candidate | undefined;
   let answered = 0,
     found = 0,
     failed = 0,
-    waiting = false;
+    waiting = false,
+    open = true;
+  const hidden = hiderOf(prefs.qualityFilters);
+  const supportOf = (c: Candidate): Support => (c.format ? support(c.format) : 'maybe');
   const groups = list.map((source, index): Group => {
     const r = results[source.entry.id];
-    if (!r) return { source, index, state: 'pending', items: [], total: 0 };
+    // Play waits for each source in turn: nothing after one still searching is sure to open first.
+    if (!r) {
+      open = false;
+      return { source, index, state: 'pending', items: [], total: 0 };
+    }
     answered++;
     if ('error' in r) {
       failed++;
       if (r.error.reason === 'not-ready') waiting = true;
       return { source, index, state: 'error', error: r.error.reason, items: [], total: 0 };
     }
-    const ranked = r.candidates
-      .map((candidate, k) => ({ candidate, support: support(candidate), k }))
-      // Chromium 68's sort is not stable: the index breaks ties.
-      .sort((a, b) => (a.support === 'no' ? 1 : 0) - (b.support === 'no' ? 1 : 0) || a.k - b.k);
+    const pin = last && last.sourceId === source.entry.id ? last : undefined;
+    const ordered = playOrder(
+      r.candidates.filter((c) => !hidden(c)),
+      pin,
+      support,
+    );
     const items: Shown[] = [];
-    for (const x of ranked) {
-      const shown = { candidate: x.candidate, support: x.support };
-      if (!pinned && last && last.sourceId === source.entry.id && last.key === x.candidate.key)
-        pinned = { source, index, item: shown };
+    for (const candidate of ordered) {
+      const shown = { candidate, support: supportOf(candidate) };
+      if (open && !first && candidate.sure && shown.support !== 'no' && withinLimits(candidate, prefs))
+        first = candidate;
+      if (!pinned && pin && pin.key === candidate.key) pinned = { source, index, item: shown };
       else items.push(shown);
     }
-    found += r.candidates.length;
-    return { source, index, state: 'done', items, total: r.candidates.length };
+    found += ordered.length;
+    return { source, index, state: 'done', items, total: ordered.length };
   });
-  return { pinned, groups, answered, found, failed, waiting };
+  return { pinned, first, groups, answered, found, failed, waiting };
 }

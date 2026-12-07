@@ -263,6 +263,30 @@ export interface SettingsStrings {
   // Playback: trailers
   trailers: string;
   trailersNote: string;
+  // Playback: the automatic pick (play/pick.ts) and the quality filters
+  autoPick: string;
+  minQuality: string;
+  minQualityNote: string;
+  maxQuality: string;
+  maxQualityNote: string;
+  maxSize: string;
+  maxSizeNote: string;
+  anyQuality: string;
+  noLimit: string;
+  filters: string;
+  filtersNote: string;
+  addFilter: string;
+  editFilter: string;
+  filterName: string;
+  filterPattern: string;
+  filterBad: string;
+  filterOn: string;
+  filterOff: string;
+  turnOn: string;
+  turnOff: string;
+  deleteFilter: string;
+  /** ARVIO's presets, in FILTER_PRESETS order. */
+  presets: [string, string, string];
   // Home rows
   homeValue: string;
   homeValueOwn: string;
@@ -624,6 +648,28 @@ export const strings: Dict<SettingsStrings> = {
     animationsNote: 'Turn them off if the TV is slow',
     trailers: 'Trailers on title pages',
     trailersNote: 'Plays the YouTube trailer without sound after a moment.',
+    autoPick: 'Automatic pick',
+    minQuality: 'Lowest quality',
+    minQualityNote: 'Play skips lower or unknown qualities when it picks a source by itself.',
+    maxQuality: 'Highest quality',
+    maxQualityNote: 'Play skips higher or unknown qualities when it picks a source by itself.',
+    maxSize: 'Largest file',
+    maxSizeNote: 'Play skips larger files, or files of unknown size, when it picks a source by itself.',
+    anyQuality: 'Any',
+    noLimit: 'No limit',
+    filters: 'Quality filters',
+    filtersNote: 'Sources whose name or details match an active filter are hidden on this device.',
+    addFilter: 'Add filter',
+    editFilter: 'Filter',
+    filterName: 'Name',
+    filterPattern: 'Pattern (regular expression)',
+    filterBad: 'This is not a valid regular expression.',
+    filterOn: 'On',
+    filterOff: 'Off',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    deleteFilter: 'Delete',
+    presets: ['1080p and up', '1080p only', '720p and up'],
     homeValue: '{n} rows',
     homeValueOwn: '{n} rows · {k} yours',
     rowsNote:
@@ -1010,6 +1056,29 @@ export const strings: Dict<SettingsStrings> = {
     animationsNote: 'Disattivale se la TV è lenta',
     trailers: 'Trailer nelle schede dei titoli',
     trailersNote: 'Riproduce il trailer da YouTube, senza audio, dopo un attimo.',
+    autoPick: 'Scelta automatica',
+    minQuality: 'Qualità minima',
+    minQualityNote: 'Quando sceglie da sola una fonte, la riproduzione salta qualità inferiori o sconosciute.',
+    maxQuality: 'Qualità massima',
+    maxQualityNote: 'Quando sceglie da sola una fonte, la riproduzione salta qualità superiori o sconosciute.',
+    maxSize: 'File più grande',
+    maxSizeNote: 'Quando sceglie da sola una fonte, la riproduzione salta file più grandi o di dimensione sconosciuta.',
+    anyQuality: 'Qualsiasi',
+    noLimit: 'Nessun limite',
+    filters: 'Filtri di qualità',
+    filtersNote:
+      'Le fonti il cui nome o i cui dettagli corrispondono a un filtro attivo sono nascoste su questo dispositivo.',
+    addFilter: 'Aggiungi filtro',
+    editFilter: 'Filtro',
+    filterName: 'Nome',
+    filterPattern: 'Schema (espressione regolare)',
+    filterBad: 'Non è un’espressione regolare valida.',
+    filterOn: 'Attivo',
+    filterOff: 'Spento',
+    turnOn: 'Attiva',
+    turnOff: 'Disattiva',
+    deleteFilter: 'Elimina',
+    presets: ['1080p e oltre', 'Solo 1080p', '720p e oltre'],
     homeValue: '{n} righe',
     homeValueOwn: '{n} righe · {k} tue',
     rowsNote:

@@ -15,6 +15,8 @@ export const playStrings: Dict<Record<PlayMessage, string>> = {
     'no-sources': 'Add a source in Settings to watch.',
     'nothing-found': 'None of your sources has this title. Add another source or pick one on the title page.',
     unsure: 'Your sources have something that may be a different title. Pick it on the title page if it is this one.',
+    limits:
+      'What your sources have is outside the quality and size set in Settings › Playback. Pick it on the title page, or change the limits.',
     'not-ready': 'A source has not loaded its list of movies and series yet. Try again in a moment.',
     'not-searched': 'Your sources could not be searched. See why on the title page, or try again in a moment.',
     'in-use':
@@ -35,6 +37,8 @@ export const playStrings: Dict<Record<PlayMessage, string>> = {
       'Nessuna delle tue fonti ha questo titolo. Aggiungi un’altra fonte o scegline una nella pagina del titolo.',
     unsure:
       'Le tue fonti hanno qualcosa che potrebbe essere un altro titolo. Sceglilo nella pagina del titolo se è questo.',
+    limits:
+      'Ciò che hanno le tue fonti è fuori dalla qualità e dalle dimensioni impostate in Opzioni › Riproduzione. Sceglilo nella pagina del titolo o cambia i limiti.',
     'not-ready': 'Una fonte non ha ancora caricato il suo elenco di film e serie. Riprova tra poco.',
     'not-searched':
       'Non è stato possibile cercare nelle tue fonti. Vedi perché nella pagina del titolo o riprova tra poco.',

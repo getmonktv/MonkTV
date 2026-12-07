@@ -26,17 +26,20 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { channelKey, titleKey, type UserStore } from '../state/user';
+import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
 /** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
  *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere. 'in-use': the account looked full
  *  before anything was opened, and the user chose Cancel. When a title walk opened nothing: 'unsure', only candidates
  *  that may be another title; 'not-ready', a source has not downloaded its lists yet; 'not-searched', a source could not
- *  search; 'nothing-found', every source searched and found nothing. */
+ *  search; 'limits', what was found is outside Settings › Playback's limits or hidden by its filters; 'nothing-found',
+ *  every source searched and found nothing. */
 export type PlayMessage =
   | FailReason
   | 'no-sources'
   | 'nothing-found'
   | 'unsure'
+  | 'limits'
   | 'not-ready'
   | 'not-searched'
   | 'refused-shared'
@@ -173,6 +176,8 @@ export interface PlayDeps {
   catalog?(): Catalog;
   /** Settings › Playback "Check the account first". Read at every open. Default: true. */
   checkInUse?(): boolean;
+  /** Settings › Playback's limits of the automatic pick and its quality filters. Read at every walk. Default: none. */
+  pick?(): PickPrefs;
   zapRestMs?: number;
   progressMs?: number;
   /** Tests. */
@@ -430,6 +435,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     return d.playback.open(resolve);
   };
   const usable = (c: Candidate): boolean => c.sure && (!c.format || d.support(c.format) !== 'no');
+  const NO_PICK: PickPrefs = { autoMinQuality: 0, autoMaxQuality: 0, autoMaxSizeGb: 0, qualityFilters: [] };
 
   type Checked = OpenResult | { ok: false; cancelled: true };
   /**
@@ -519,7 +525,10 @@ export function createPlayController(d: PlayDeps): PlayController {
     let lastFailure: { reason: FailReason; detail: string; browser?: BrowserLimit } | undefined;
     /** Why nothing opened when no open failed: never "nothing found" for a source that did not search, or found
      *  something it did not play by itself. */
+    const prefs = d.pick?.() ?? NO_PICK;
+    const hidden = hiderOf(prefs.qualityFilters);
     let unsure = false,
+      limited = false,
       unplayable = false,
       notReady = false,
       notSearched = false;
@@ -535,19 +544,14 @@ export function createPlayController(d: PlayDeps): PlayController {
         }
         const source = list[i]!;
         note(source);
+        const pickable = (c: Candidate): boolean => usable(c) && !hidden(c) && withinLimits(c, prefs);
         for (const c of r.candidates)
           if (!c.sure) unsure = true;
           else if (!usable(c)) unplayable = true;
-        // The last used first (its group next), and a format the device only may play (a TV's MKV) after the rest.
+          else if (!pickable(c)) limited = true;
+        // The source's order, the last used first (its group next), a format the device only may play after the rest.
         const pin = last && last.sourceId === source.entry.id ? last : undefined;
-        const rank = (c: Candidate): number =>
-          (pin && 'key' in pin && c.key === pin.key ? 0 : pin?.group && c.group === pin.group ? 2 : 4) +
-          (c.format && d.support(c.format) === 'maybe' ? 1 : 0);
-        const cands = r.candidates
-          .filter(usable)
-          .map((c, k) => ({ c, k }))
-          .sort((a, b) => rank(a.c) - rank(b.c) || a.k - b.k)
-          .map((x) => x.c);
+        const cands = playOrder(r.candidates.filter(pickable), pin, d.support);
         for (const c of cands) {
           const playing: Playing = {
             kind: 'title',
@@ -600,15 +604,17 @@ export function createPlayController(d: PlayDeps): PlayController {
       if (walk === ctl) walk = undefined;
     }
     if (lastFailure) return fail(g, lastFailure.reason, lastFailure.detail, lastFailure.browser);
-    const why = unsure
-      ? 'unsure'
-      : unplayable
-        ? 'unsupported'
-        : notReady
-          ? 'not-ready'
-          : notSearched
-            ? 'not-searched'
-            : 'nothing-found';
+    const why = limited
+      ? 'limits'
+      : unsure
+        ? 'unsure'
+        : unplayable
+          ? 'unsupported'
+          : notReady
+            ? 'not-ready'
+            : notSearched
+              ? 'not-searched'
+              : 'nothing-found';
     // Only formats this browser cannot read were found: the app can.
     return fail(g, why, undefined, why === 'unsupported' && d.browser ? 'format' : undefined);
   }

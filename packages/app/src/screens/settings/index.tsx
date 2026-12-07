@@ -63,6 +63,7 @@ import {
   type MediaLang,
 } from './model';
 import { HomeRowsBody, RowForm, useHomeRows } from './HomeRows';
+import { AutoPick, QualityFilters } from './Playback';
 import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
@@ -489,6 +490,8 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
       <Toggle name="autoSkip" label={t.autoSkip} note={t.autoSkipNote} id="settings-auto-skip" />
       <Toggle name="checkInUse" label={t.checkInUse} note={t.checkInUseNote} id="settings-check-in-use" />
       {trailers ? <Toggle name="trailers" label={t.trailers} note={t.trailersNote} id="settings-trailers" /> : null}
+      <AutoPick t={t} />
+      <QualityFilters t={t} />
     </View>
   );
 }

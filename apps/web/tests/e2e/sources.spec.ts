@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import {
   PASS,
   USER,
+  addPanel,
   addSource,
   expectVideoPlays,
   focusedTestId,
@@ -19,6 +20,7 @@ import {
   press,
   quiet,
   resetStats,
+  saveSettings,
   shot,
   stats,
   waitSynced,
@@ -560,3 +562,66 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await shot(page, 'S17-tv-banner-phone', false);
   expect((await stats()).streamOpens).toBe(0);
 });
+
+/** The billboard's film, its Sources sheet open and answered: by keys (TV) or taps. */
+async function openSourcesSheet(page: Page, keys: boolean): Promise<void> {
+  await page.getByTestId('menu-home').click();
+  if (keys) {
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'home-info'; i++) await press(page, 'ArrowRight');
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('title-play');
+    await press(page, 'ArrowRight');
+    await expect.poll(() => focusedTestId(page)).toBe('title-sources');
+    await press(page, 'Enter');
+  } else {
+    await page.getByTestId('home-info').click();
+    await page.getByTestId('title-sources').click();
+  }
+  await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
+  await expect(page.getByTestId('title-src-progress')).toHaveCount(0, { timeout: 30_000 });
+}
+
+for (const mode of ['light', 'dark'] as const) {
+  for (const device of ['phone', 'tv'] as const) {
+    test(`S18. ${device}, ${mode === 'light' ? 'Day' : 'Night'}: the Sources sheet says what each copy is and marks the one Play opens first; a quality filter hides a copy`, async ({
+      page,
+    }) => {
+      if (device === 'phone') await page.setViewportSize({ width: 390, height: 844 });
+      await openApp(page);
+      // The billboard stays the catalogue's #1 (a film) after the reload.
+      await saveSettings(page, { mode }, ['app:home:heroes']);
+      await expect(page.getByTestId('home-play')).toBeVisible();
+      await addPanel(page);
+      await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+      await resetStats();
+      await openSourcesSheet(page, device === 'tv');
+      // What the panel says of its films (get_vod_info): API calls only, no stream.
+      const s = await stats();
+      expect(s.apiByAction.get_vod_info ?? 0).toBeGreaterThan(0);
+      expect(s.streamOpens).toBe(0);
+      const first = page.getByTestId('title-src-0-0');
+      await expect(page.getByTestId('title-src-0-0-first')).toContainText('Plays first');
+      // Its resolution, codecs and container, from what the panel sends; the chips in their fixed order.
+      await expect(first).toContainText(/4K|1080p|720p|SD/);
+      await expect(first).toContainText(/H264|HEVC/);
+      await expect(first).toContainText(/MP4|MKV|TS|AVI/);
+      if (device === 'tv') expect(await focusedTestId(page)).toBe('title-src-0-0');
+      await shot(page, `S18-sources-${device}-${mode === 'light' ? 'day' : 'night'}`);
+      if (device === 'phone' || mode === 'dark') return;
+      // A quality filter that matches the first copy's name hides it on this device.
+      const label = (await first.getAttribute('aria-label')) ?? '';
+      expect(label).not.toBe('');
+      await press(page, 'Escape');
+      const pattern = `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: |$)`;
+      await saveSettings(page, { qualityFilters: [{ id: 'f1', name: 'This copy', pattern, on: true }] }, [
+        'app:home:heroes',
+      ]);
+      await expect(page.getByTestId('home-play')).toBeVisible();
+      await openSourcesSheet(page, true);
+      await expect(page.getByTestId('title-sources-sheet').getByLabel(label, { exact: true })).toHaveCount(0);
+      expect((await stats()).streamOpens).toBe(0);
+    });
+  }
+}

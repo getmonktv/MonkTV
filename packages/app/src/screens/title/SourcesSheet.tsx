@@ -1,5 +1,7 @@
 // The sources panel: every candidate the user's sources have for this title (or episode), grouped by source in the
-// user's order, the last used one pinned on top. Searching opens no stream; picking one plays it. The search is the
+// user's order, each group in the order Play tries it, the last used one pinned on top and the one Play opens first
+// marked; each row its name and its chips (what the source says of it). Searching opens no stream; picking one plays
+// it, whatever the automatic pick's limits. The search is the
 // play controller's (`found`): the player's Sources panel shows what was found for what plays, pinned as playing,
 // without searching again. Also the sheet that asks for a first source.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -8,7 +10,7 @@ import type { Title, TitleDetail } from '@monktv/catalog';
 import { support as supportOf } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { plural, useLang } from '../../i18n';
-import { sources as sourcesStore, user, titleKey, useSources } from '../../state';
+import { sources as sourcesStore, user, titleKey, useSettings, useSources } from '../../state';
 import {
   Busy,
   Mark,
@@ -38,7 +40,6 @@ const SHEET = 'title-src';
 /** Candidates shown per source before "Show N more". */
 const PAGE = 12;
 
-const supportOfCandidate = (c: Candidate) => (c.format ? supportOf(c.format) : 'maybe');
 const formatName = (c: Candidate): string | undefined =>
   c.format && c.format !== 'other' ? c.format.toUpperCase() : undefined;
 
@@ -46,6 +47,7 @@ const Item = memo(function Item({
   shown,
   focusKey,
   pinned,
+  first,
   onPick,
   t,
   u,
@@ -54,6 +56,8 @@ const Item = memo(function Item({
   focusKey: string;
   /** The chip of the item pinned on top. */
   pinned?: string;
+  /** Play opens it first. */
+  first?: boolean;
   onPick(): void;
   t: TitleStrings;
   u: Ui;
@@ -83,8 +87,9 @@ const Item = memo(function Item({
           <Text variant="body" tone={focused || !no ? 'bone' : 'ash'}>
             {c.label}
           </Text>
-          {pinned || !c.sure || (c.tags && c.tags.length) ? (
+          {first || pinned || !c.sure || (c.tags && c.tags.length) ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {first ? <Chip label={t.playsFirst} tone="strong" style={chip} testID={`${focusKey}-first`} /> : null}
               {pinned ? <Chip label={pinned} tone="strong" style={chip} /> : null}
               {!c.sure ? <Chip label={t.possible} tone="outline" style={chip} /> : null}
               {(c.tags ?? []).map((tag, i) => (
@@ -117,6 +122,7 @@ function Loading({ id, u }: { id: string; u: Ui }): ReactElement | null {
 function GroupView({
   g,
   open,
+  first,
   onMore,
   onPick,
   t,
@@ -124,6 +130,7 @@ function GroupView({
 }: {
   g: Group;
   open: boolean;
+  first?: Candidate;
   onMore(): void;
   onPick(s: Source, c: Candidate): void;
   t: TitleStrings;
@@ -168,6 +175,7 @@ function GroupView({
           key={pos}
           shown={x}
           focusKey={`${SHEET}-${g.index}-${pos}`}
+          first={x.candidate === first}
           onPick={() => onPick(g.source, x.candidate)}
           t={t}
           u={u}
@@ -231,7 +239,17 @@ export function SourcesSheet({
   const list = found?.sources;
   const results = found?.results ?? NO_RESULTS;
   const last = playing ?? user.get(key)?.last ?? user.get(title.id)?.last;
-  const panel = useMemo(() => panelOf(list ?? [], results, last, supportOfCandidate), [list, results, last]);
+  const autoMinQuality = useSettings((s) => s.autoMinQuality);
+  const autoMaxQuality = useSettings((s) => s.autoMaxQuality);
+  const autoMaxSizeGb = useSettings((s) => s.autoMaxSizeGb);
+  const qualityFilters = useSettings((s) => s.qualityFilters);
+  const panel = useMemo(
+    () =>
+      panelOf(list ?? [], results, last, supportOf, { autoMinQuality, autoMaxQuality, autoMaxSizeGb, qualityFilters }),
+    [list, results, last, autoMinQuality, autoMaxQuality, autoMaxSizeGb, qualityFilters],
+  );
+  // In the player, what plays is pinned: nothing is about to open by itself.
+  const opensFirst = playing ? undefined : panel.first;
   const total = list ? list.length : 0;
   const pending = !list || panel.answered < total;
   const empty = !!list && !pending && panel.found === 0 && panel.failed === 0;
@@ -315,6 +333,7 @@ export function SourcesSheet({
               shown={panel.pinned.item}
               focusKey={`${SHEET}-pin`}
               pinned={playing ? t.playingNow : t.lastUsed}
+              first={panel.pinned.item.candidate === opensFirst}
               onPick={() => pick(panel.pinned!.source, panel.pinned!.item.candidate)}
               t={t}
               u={u}
@@ -331,6 +350,7 @@ export function SourcesSheet({
                   key={g.source.entry.id}
                   g={g}
                   open={!!open[g.index]}
+                  first={opensFirst}
                   t={t}
                   u={u}
                   onPick={pick}

@@ -486,6 +486,15 @@ What each component adds to that model (rest · focus · selected; pressed and d
   none of the user's sources has it. Nothing on Continue watching or channels; an opened TV card has it top left. An
   add-on or a server is asked only about the title the user rests on (a TV card focused at rest, a held card, the
   title page): scrolling never sends a request.
+- **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
+  user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
+  then a format the device only may play, then one it cannot). A row is the release name, then `Chip`s: Plays first
+  (strong; the one Play opens by itself, once every source before it answered; not in the player), Last used or
+  Playing (strong), Maybe another title (outline), then the source's details (outline), always in this order:
+  resolution, release, HDR or DV, video codec, audio and channels, languages, subtitles, container, size, bitrate.
+  Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
+  moves row by row). Settings › Playback's Automatic pick (lowest and highest quality, largest file; none by default)
+  only moves Plays first; its quality filters hide matching rows on this device. A row picked by hand always plays.
 
 ## Menu and search
 

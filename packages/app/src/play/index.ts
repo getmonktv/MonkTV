@@ -29,6 +29,7 @@ export const player = createPlayController({
   beforeOpen: () => sources.stopSync(),
   catalog: getCatalog,
   checkInUse: () => settings.getState().checkInUse,
+  pick: () => settings.getState(),
 });
 
 export function usePlay<T>(selector: (s: PlayState) => T): T {

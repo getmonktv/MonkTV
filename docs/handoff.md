@@ -67,6 +67,15 @@ the guide's entry). Also failing on the phase-1 build: `live.spec` (Left over th
 channel list), `loading.spec` (no hero logo request; the phone and TV tests share the HTTPS front's port). To do: the
 held-key image rule on Home and the grid, those two specs, and the 6× run.
 
+**Sources sheet details and order** (Dec 2026, branch `design/ink`): candidates carry what each source says without
+opening a stream and are ordered best first (`docs/architecture.md`); Settings › Playback has ARVIO's automatic-pick
+limits and quality filters. Checked: unit tests (the parser on Jellyfin, ffprobe and add-on fixtures; the Xtream mock:
+4K copy first, get_vod_info asked once per title, no stream), e2e S18 (phone taps and 1920×1080 keys, Day and Night, a
+filter hiding a copy) and the player's source switch. Not checked: a film with several copies in the e2e mock's search
+(its search finds a same-named title), a real Xtream panel's get_vod_info, a real Jellyfin server, a TV build (webOS,
+Tizen, Android TV) and the Settings › Playback rows by eye; ARVIO's "auto-play with a single source" switch is not
+reproduced.
+
 **Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS

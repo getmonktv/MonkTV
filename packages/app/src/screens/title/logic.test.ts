@@ -6,6 +6,7 @@ import type { UserEntry } from '../../state/user';
 import { queryOf } from '../../play/controller';
 import type { Frame } from '../../shell/screen';
 import { uiFor, type Ui } from '../../ui/theme';
+import { FILTER_PRESETS, hiderOf, patternOf, withinLimits, type PickPrefs } from '../../play/pick';
 import { autoplayAllowed, heroBox, initials, orderedSeasons, panelOf, targetOf, trailerMayRun } from './logic';
 
 const show: Title = {
@@ -30,6 +31,8 @@ const resumeOf =
     const e = entries[k];
     return e && !e.watched && e.position && e.position >= 30 ? e.position : undefined;
   };
+
+const NONE: PickPrefs = { autoMinQuality: 0, autoMaxQuality: 0, autoMaxSizeGb: 0, qualityFilters: [] };
 
 describe('title page logic', () => {
   it('orders seasons with the specials last and drops empty ones', () => {
@@ -95,7 +98,7 @@ describe('title page logic', () => {
       c: { error: new SourceError('auth', 'x') },
       d: { candidates: [] },
     };
-    const p = panelOf([a, b, c, d], results, { sourceId: 'a', key: 'a3' }, (x) => (x.format === 'mkv' ? 'no' : 'yes'));
+    const p = panelOf([a, b, c, d], results, { sourceId: 'a', key: 'a3' }, (f) => (f === 'mkv' ? 'no' : 'yes'), NONE);
     expect(p.pinned?.item.candidate.key).toBe('a3');
     expect(p.groups.map((g) => g.state)).toEqual(['done', 'pending', 'error', 'done']);
     expect(p.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a2', 'a1']);
@@ -111,6 +114,7 @@ describe('title page logic', () => {
       { b: { error: new SourceError('not-ready', 'x') }, c: results.c!, d: { candidates: [] } },
       undefined,
       () => 'yes',
+      NONE,
     );
     expect(q).toMatchObject({ answered: 3, found: 0, failed: 2, waiting: true });
     expect(q.groups.map((g) => [g.state, g.error])).toEqual([
@@ -118,6 +122,69 @@ describe('title page logic', () => {
       ['error', 'auth'],
       ['done', undefined],
     ]);
+  });
+});
+
+describe('sources panel and the automatic pick', () => {
+  const src = (id: string): Source => ({ entry: { id, kind: 'xtream', name: id, enabled: true } }) as Source;
+  const c = (key: string, more: Partial<Candidate> = {}): Candidate => ({
+    key,
+    label: key,
+    sure: true,
+    format: 'mp4',
+    ...more,
+  });
+  const a = src('a'),
+    b = src('b');
+  const results: Record<string, FindResult> = {
+    // As the source orders them: best first.
+    a: {
+      candidates: [
+        c('a-4k', { resolution: 2160, sizeBytes: 40e9, tags: ['4K', 'MKV', '40.0 GB'], format: 'mkv' }),
+        c('a-1080', { resolution: 1080, sizeBytes: 4e9, tags: ['1080p', '4.0 GB'] }),
+        c('a-cam', { label: 'Film CAM', resolution: 720, release: 'CAM' }),
+        c('a-maybe', { sure: false, resolution: 2160 }),
+      ],
+    },
+    b: { candidates: [c('b-1')] },
+  };
+  const yes = (): 'yes' => 'yes';
+
+  it('marks what Play opens first, after every source before it answered', () => {
+    expect(panelOf([a, b], results, undefined, yes, NONE).first?.key).toBe('a-4k');
+    expect(panelOf([b, a], { a: results.a! }, undefined, yes, NONE).first).toBeUndefined();
+    // The last used goes first in its source, and stays pinned on top.
+    const p = panelOf([a, b], results, { sourceId: 'a', key: 'a-1080' }, yes, NONE);
+    expect(p.first?.key).toBe('a-1080');
+    expect(p.pinned?.item.candidate.key).toBe('a-1080');
+    // A format the device only may play goes after the ones it plays.
+    const tv = panelOf([a, b], results, undefined, (f) => (f === 'mkv' ? 'maybe' : 'yes'), NONE);
+    expect(tv.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a-1080', 'a-cam', 'a-maybe', 'a-4k']);
+    expect(tv.first?.key).toBe('a-1080');
+  });
+
+  it('keeps the automatic pick within the limits, and the filters hide what matches', () => {
+    const max1080 = { ...NONE, autoMaxQuality: 1080 };
+    expect(panelOf([a, b], results, undefined, yes, max1080).first?.key).toBe('a-1080');
+    // An unknown resolution passes no limit: the next source.
+    expect(
+      panelOf([a, b], results, undefined, yes, { ...NONE, autoMinQuality: 2160, autoMaxSizeGb: 20 }).first?.key,
+    ).toBe(undefined);
+    expect(panelOf([a, b], results, undefined, yes, { ...NONE, autoMaxSizeGb: 5 }).first?.key).toBe('a-1080');
+    const filters = { ...NONE, qualityFilters: [{ id: '1', name: 'No 4K', pattern: '\\b4k\\b', on: true }] };
+    const p = panelOf([a, b], results, undefined, yes, filters);
+    expect(p.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a-1080', 'a-cam', 'a-maybe']);
+    expect(p.first?.key).toBe('a-1080');
+    expect(p.found).toBe(4);
+    const off = { ...NONE, qualityFilters: [{ ...filters.qualityFilters[0]!, on: false }] };
+    expect(panelOf([a, b], results, undefined, yes, off).groups[0]!.items).toHaveLength(4);
+    // ARVIO's presets.
+    const hide = hiderOf(FILTER_PRESETS.map((f, i) => ({ ...f, id: String(i), on: i === 0 })));
+    expect(hide(c('x', { label: 'Film CAM' }))).toBe(true);
+    expect(hide(c('x', { label: 'Film', tags: ['720p'] }))).toBe(true);
+    expect(hide(c('x', { label: 'Film', tags: ['1080p'] }))).toBe(false);
+    expect(patternOf('(')).toBeUndefined();
+    expect(withinLimits(c('x'), NONE)).toBe(true);
   });
 });
 

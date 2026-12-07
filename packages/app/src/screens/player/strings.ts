@@ -226,6 +226,10 @@ export const strings: Dict<PlayerStrings> = {
         title: 'This may be a different title',
         body: 'Your sources have something close, but not surely this. Pick it on the title page if it is.',
       },
+      limits: {
+        title: 'Outside your quality limits',
+        body: 'Your sources have it, outside what Settings › Playback lets play by itself. Pick a source on the title page.',
+      },
       'not-ready': {
         title: 'Your source is still loading',
         body: 'Its list of movies and series has not loaded yet. Try again in a moment.',
@@ -372,6 +376,10 @@ export const strings: Dict<PlayerStrings> = {
       unsure: {
         title: 'Potrebbe essere un altro titolo',
         body: 'Le tue fonti hanno qualcosa di simile, ma non per forza questo. Sceglilo nella pagina del titolo se è lui.',
+      },
+      limits: {
+        title: 'Fuori dai tuoi limiti di qualità',
+        body: 'Le tue fonti lo hanno, fuori da ciò che Opzioni › Riproduzione fa partire da solo. Scegli una fonte nella pagina del titolo.',
       },
       'not-ready': {
         title: 'La fonte sta ancora caricando',

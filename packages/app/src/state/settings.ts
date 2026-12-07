@@ -4,8 +4,10 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { RowDef } from '@monktv/catalog';
 import type { Kv } from '@monktv/platform/types';
 import { DEFAULT_SUBTITLE_STYLE, type Preferences, type SubtitleStyle } from '@monktv/player/types';
+import type { PickPrefs } from '../play/pick';
 
-export interface Settings {
+/** Settings › Playback's limits of Play's automatic pick and its quality filters (play/pick.ts). */
+export interface Settings extends PickPrefs {
   /** 'auto' follows the device. */
   language: 'auto' | 'en' | 'it';
   /** The user's own TMDB key; the bundled one when empty. */
@@ -93,6 +95,11 @@ export const DEFAULT_SETTINGS: Settings = {
   textLanguages: 'off',
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
+  // ARVIO's defaults: no limit, no filter.
+  autoMinQuality: 0,
+  autoMaxQuality: 0,
+  autoMaxSizeGb: 0,
+  qualityFilters: [],
   groups: {},
   theme: 'warm',
   // Phones, tablets, web and desktop follow the system; TVs, which report none, start in Night.
