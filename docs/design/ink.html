@@ -1,0 +1,1532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<title>Ink &amp; seal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- brand tokens ---------- */
+:root{
+  --night:#0F0D0B; --ink:#1B1713; --ink2:#262320; --raisedn:#2A241F; --stone:#7A7166; --ash:#A39A8E;
+  --paper:#F2EBDD; --sheet:#FAF6EE; --well:#E8E0D0; --stoned:#6B6359;
+  --seal:#E0432A; --sealdeep:#B5321B;
+  --serif:'Fraunces',Georgia,serif; --sans:'Onest',system-ui,sans-serif;
+  --enter:cubic-bezier(.05,.7,.1,1); --move:cubic-bezier(.2,0,0,1);
+}
+/* the two grounds, as the app's tokens would swap them */
+.day{ --bg:var(--paper); --surf:var(--sheet); --sunk:var(--well); --raised:var(--well); --fg:var(--ink); --fg2:var(--stoned); --fg3:var(--stone);
+  --line:rgba(27,23,19,.14); --line2:rgba(27,23,19,.26); --ring:var(--ink); --wash:rgba(27,23,19,.045); --washhi:rgba(27,23,19,.09);
+  --solid:var(--ink); --onsolid:var(--paper); --cover:rgba(27,23,19,.38); background:var(--bg); color:var(--fg); }
+.night{ --bg:var(--night); --surf:var(--ink); --sunk:#15120F; --raised:var(--raisedn); --fg:var(--paper); --fg2:var(--ash); --fg3:var(--stone);
+  --line:rgba(242,235,221,.12); --line2:rgba(242,235,221,.24); --ring:var(--paper); --wash:rgba(242,235,221,.06); --washhi:rgba(242,235,221,.12);
+  --solid:var(--paper); --onsolid:var(--night); --cover:rgba(15,13,11,.72); background:var(--bg); color:var(--fg); }
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#E6DECE}
+body{width:1200px;margin:0 auto;font-family:var(--sans);color:var(--ink);background:#E6DECE;-webkit-font-smoothing:antialiased}
+/* rice-paper grain: on the board a live filter; in the app a pre-rendered tile baked into the page background, under content */
+.grain{position:relative}
+.grain::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.45;z-index:0;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .29 0 0 0 0 .2 0 0 0 .09 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+.grain>*{position:relative;z-index:1}
+
+/* ---------- board chrome ---------- */
+.wrap{padding:0 40px}
+.sec{margin:72px 0 0}
+.sh{display:flex;align-items:baseline;gap:18px;margin-bottom:6px}
+.sh .n{font:600 13px var(--sans);letter-spacing:.16em;color:var(--sealdeep)}
+.sh h2{font:700 34px/1.1 var(--serif);letter-spacing:-.01em;font-variation-settings:"opsz" 48}
+.lede{font:400 15px/1.55 var(--sans);color:#4A433B;max-width:880px;margin:6px 0 18px}
+.lede b{color:var(--ink)}
+.rule{display:block;width:100%;height:12px;color:var(--ink);margin:2px 0 14px}
+.cap{font:600 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--stoned)}
+.note{font:400 13px/1.5 var(--sans);color:#4A433B}
+.note b{color:var(--ink);font-weight:600}
+.night .note b,.cardn .note b{color:var(--paper)}
+.cols{display:flex;gap:24px;align-items:flex-start}
+.card{border-radius:14px;padding:24px;background:var(--paper)}
+.cardn{border-radius:14px;padding:24px;background:var(--night);color:var(--paper)}
+.tag{display:inline-block;font:600 10.5px var(--sans);letter-spacing:.14em;text-transform:uppercase;padding:4px 8px;border-radius:4px;border:1px solid rgba(27,23,19,.25);color:var(--stoned)}
+.tag.o{border-color:var(--sealdeep);color:var(--sealdeep)}
+.frame-tag{position:absolute;font:600 13px var(--sans);letter-spacing:.06em;padding:4px 8px;border-radius:4px;background:rgba(15,13,11,.8);color:var(--paper)}
+code{font:500 .92em ui-monospace,Menlo,monospace}
+
+/* ---------- device frames ---------- */
+.tv{width:1120px;height:630px;overflow:hidden;border-radius:10px;position:relative;box-shadow:0 0 0 10px #16120F,0 0 0 11px #2b2520,0 30px 50px -20px rgba(27,23,19,.5)}
+.tv>.s{width:1920px;height:1080px;transform:scale(.583333);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden}
+.tvs{width:548px;height:308px;overflow:hidden;border-radius:8px;position:relative;box-shadow:0 0 0 7px #16120F,0 0 0 8px #2b2520,0 20px 30px -16px rgba(27,23,19,.5);flex:none}
+.tvs>.s{width:1920px;height:1080px;transform:scale(.285417);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden}
+.ph{width:312px;height:675px;overflow:hidden;border-radius:42px;position:relative;box-shadow:0 0 0 8px #1d1916,0 0 0 9px #3a332c,0 24px 40px -18px rgba(27,23,19,.55);flex:none}
+.ph>.s{width:390px;height:844px;transform:scale(.8);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden}
+.dk{width:1120px;height:700px;overflow:hidden;border-radius:10px;position:relative;box-shadow:0 0 0 1px rgba(27,23,19,.2),0 24px 40px -20px rgba(27,23,19,.4)}
+.dk>.s{width:1280px;height:800px;transform:scale(.875);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden}
+.ab{position:absolute}
+.sbar{height:47px;display:flex;justify-content:space-between;align-items:center;padding:0 28px 0 34px;font:600 16px var(--sans)}
+.sbar i{display:inline-block;width:62px;height:12px;border-radius:3px;background:currentColor;opacity:.85;-webkit-mask:linear-gradient(90deg,#000 0 30%,transparent 30% 38%,#000 38% 62%,transparent 62% 70%,#000 70%);mask:linear-gradient(90deg,#000 0 30%,transparent 30% 38%,#000 38% 62%,transparent 62% 70%,#000 70%)}
+
+/* ---------- type tokens (TV 1080p px; phone pt below). TV text never under 20 px, no caps labels on TV ---------- */
+.t-display{font:700 64px/1.1 var(--serif);letter-spacing:-.015em;font-variation-settings:"opsz" 48}
+.t-title{font:600 40px/1.15 var(--serif);letter-spacing:-.01em;font-variation-settings:"opsz" 48}
+.t-heading{font:600 30px/1.25 var(--serif);font-variation-settings:"opsz" 48}
+.t-body{font:400 24px/1.45 var(--sans)}
+.t-caption{font:500 22px/1.35 var(--sans)}
+.t-label{font:600 20px/1.3 var(--sans);letter-spacing:.02em}
+.p-display{font:700 30px/1.12 var(--serif);letter-spacing:-.015em;font-variation-settings:"opsz" 48}
+.p-title{font:600 22px/1.2 var(--serif);font-variation-settings:"opsz" 48}
+.p-heading{font:600 17px/1.3 var(--serif);font-variation-settings:"opsz" 48}
+.p-body{font:400 15px/1.45 var(--sans)}
+.p-caption{font:500 13px/1.35 var(--sans)}
+.p-label{font:600 11px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase}
+.c2{color:var(--fg2)} .c3{color:var(--fg3)}
+
+/* ---------- icons and marks ---------- */
+.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:middle;flex:none}
+.mk{display:block;fill:currentColor;flex:none}
+.sc{fill:var(--seal)}
+.so{fill:none;stroke:currentColor;stroke-width:4}
+.sst{fill:var(--stone)}
+.sg{color:var(--seal)}
+
+/* ---------- posters (stand-in art, painted in ink washes) ---------- */
+.pst{overflow:hidden;flex:none}
+.pst:not(.ab){position:relative}
+.pst svg{position:absolute;inset:0;width:100%;height:100%}
+.pst i{position:absolute;left:8%;right:8%;bottom:7%;font:600 normal 1em/1.05 var(--serif);font-variation-settings:"opsz" 48;color:#F6F0E4;text-align:center;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.p1{background:linear-gradient(#f0b27a,#c4572f 55%,#3a1d18);color:#2a1512}
+.p2{background:linear-gradient(#cfd8d6,#7d9aa0 60%,#2d3e44);color:#1d2a2f}
+.p3{background:linear-gradient(#e9c46a,#a0662a 60%,#33200f);color:#2a1a0c}
+.p4{background:linear-gradient(#1c2b4a,#3f5e8c 55%,#e0a46b);color:#0d1424}
+.p5{background:linear-gradient(#dfe7d2,#8fa98a 55%,#2e3f2c);color:#1c2a1b}
+.p6{background:linear-gradient(#0f1630,#28345e 60%,#5b4a7a);color:#0a0f20}
+.p7{background:linear-gradient(#f0a24a,#8f2b22 55%,#3b0f12);color:#1e0708}
+.p8{background:linear-gradient(#e8dcc0,#c9b48a 60%,#6d5a3a);color:#3d3120}
+.p9{background:linear-gradient(#e8eef3,#a9bccb 55%,#4a5d70);color:#22303d}
+.hero{background:linear-gradient(#f2d7a8,#d49a62 38%,#8a4f37 62%,#2a1c18 88%);color:#24170f}
+.hero2{background:linear-gradient(#20304a,#4b5d7c 40%,#c98f5e 70%,#3a2418);color:#0c1322}
+.sky{background:linear-gradient(#fff3d6,#ffd08a 30%,#f39a52 58%,#7a3a24 86%);color:#4a2214}
+.sunc{fill:#FBEBD0;opacity:.9}
+/* mount: the "print" is a 3 pt Sheet border + 1 px hairline drawn as borders. No shadow anywhere. */
+.mount{border:3px solid var(--sheet);box-shadow:0 0 0 1px var(--line)}
+
+/* ---------- buttons: one focus model per input ----------
+   touch rest  .b-play  solid (Ink by day, Paper by night) + Seal glyph   pressed .press = Seal-deep + Paper label
+   remote rest .tvb     raised fill + hairline (never Paper/Ink-filled at rest on TV)
+   remote focus .tvf    fill flips to solid + 3 px ring at 4 + lift   .tvp (focus on what plays) = Seal + Night label + ring + lift */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45em;border-radius:14px;font-weight:600;white-space:nowrap;position:relative}
+.b-play,.b-solid{background:var(--solid);color:var(--onsolid)}
+.b-sec{background:var(--wash);box-shadow:inset 0 0 0 1px var(--line2);color:var(--fg)}
+.tvb{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg)}
+.tvf{background:var(--solid)!important;color:var(--onsolid)!important;box-shadow:none!important;outline:3px solid var(--ring);outline-offset:4px;transform:scale(1.03)}
+.tvp{background:var(--seal)!important;color:var(--night)!important;box-shadow:none!important;outline:3px solid var(--ring);outline-offset:4px;transform:scale(1.03)}
+.tvf .sg,.tvp .sg,.press .sg{color:inherit}
+.ring{outline:3px solid var(--ring);outline-offset:4px}
+.ringp{outline:2px solid var(--ring);outline-offset:2px}
+.press{background:var(--sealdeep)!important;color:var(--paper)!important;box-shadow:none!important;transform:scale(.97)}
+.dis{background:var(--raised)!important;color:var(--fg2)!important;box-shadow:none!important}
+.dis .sg{color:var(--fg3)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:6px;font-weight:600;white-space:nowrap}
+.sel{box-shadow:inset 0 0 0 1.5px var(--fg);background:var(--washhi);color:var(--fg)}
+.live{background:var(--seal);color:var(--night);font:700 .7em/1 var(--sans);letter-spacing:.1em;padding:.32em .45em .28em;border-radius:2px;display:inline-block;transform:rotate(-2deg)}
+.live.behind{background:rgba(42,36,31,.92);color:var(--paper);box-shadow:inset 0 0 0 .12em var(--seal)}
+.sq{display:inline-block;width:.55em;height:.55em;border-radius:1px;background:var(--seal);transform:rotate(-3deg)}
+.track{position:relative;border-radius:99px;background:rgba(122,113,102,.32)}
+.track>b{position:absolute;left:0;top:0;bottom:0;border-radius:99px 0 0 99px;background:var(--fg)}
+.track>b::after{content:"";position:absolute;right:-10px;top:0;bottom:0;width:12px;background:inherit;clip-path:polygon(0 0,100% 35%,70% 50%,100% 68%,0 100%);opacity:.9}
+.sw{width:52px;height:30px;border-radius:99px;background:var(--solid);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--onsolid)}
+.sw.off{background:var(--washhi);box-shadow:inset 0 0 0 1px var(--line2)}
+.sw.off::after{left:3px;right:auto;background:var(--fg3)}
+table.t{width:100%;border-collapse:collapse;font:500 12px/1.35 var(--sans)}
+table.t td,table.t th{padding:6px 8px 6px 0;vertical-align:top;text-align:left}
+table.t th{font:600 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--stoned);border-bottom:1px solid rgba(27,23,19,.2)}
+table.t tr+tr td{border-top:1px solid rgba(27,23,19,.1)}
+
+/* ---------- motion demos (the board animates; the screenshot shows key frames) ---------- */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes stamp{0%,40%{transform:scale(1.3) rotate(-6deg);opacity:0}46%{opacity:1}52%{transform:scale(.97) rotate(.5deg)}58%,100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes blinkL{0%,45%{opacity:1}48%,90%{opacity:0}93%,100%{opacity:1}}
+@keyframes blinkE{0%,45%{opacity:0;transform:scaleY(.2)}50%,90%{opacity:1;transform:scaleY(1)}92%,100%{opacity:0}}
+@keyframes bleed{0%,30%{transform:scale(.94);opacity:0}40%,100%{transform:scale(1);opacity:1}}
+@keyframes wash{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes half1{0%{transform:rotate(0)}22%,100%{transform:rotate(180deg)}}
+@keyframes half2{0%,22%{transform:rotate(0)}50%,100%{transform:rotate(180deg)}}
+@keyframes stroke{0%{transform:scaleX(1)}100%{transform:scaleX(0)}}
+.spin{transform-origin:100px 100px;transform-box:view-box}
+@media (prefers-reduced-motion:no-preference){
+  .spin{animation:spin 1.4s cubic-bezier(.45,.05,.35,1) infinite}
+  .stampd{animation:stamp 2.4s var(--enter) infinite;transform-origin:100px 79px;transform-box:view-box}
+  .blinkL{animation:blinkL 3s linear infinite}
+  .blinkE{animation:blinkE 3s var(--enter) infinite;transform-origin:center 121px;transform-box:view-box}
+  .bleedd{animation:bleed 2s var(--enter) infinite}
+  .washd{animation:wash 1.4s ease-in-out infinite}
+  .strokd{animation:stroke 8s linear infinite;transform-origin:0 50%}
+}
+/* ---------- 00 live mark ---------- */
+@property --a{syntax:'<angle>';inherits:false;initial-value:360deg}
+.lm{position:relative;width:220px;height:220px;flex:none}
+.lm>svg,.lm>.xrw{position:absolute;inset:0;width:100%;height:100%}
+.lm .xrw svg{width:100%;height:100%;display:block}
+.lm .xrw{-webkit-mask:conic-gradient(from 242deg,#000 var(--a),transparent 0);mask:conic-gradient(from 242deg,#000 var(--a),transparent 0)}
+.lm .xrw.xwipe{animation:wipe 600ms both}
+@keyframes wipe{0%{--a:0deg;animation-timing-function:cubic-bezier(.4,0,1,1)}45%{--a:180deg;animation-timing-function:cubic-bezier(.25,.5,.25,1)}100%{--a:360deg}}
+.lm .xk{transition:opacity 180ms linear}
+.lm .xl{transition:opacity 80ms linear}
+.lm .xe{transition:opacity 160ms var(--enter),transform 160ms var(--enter);transform-box:view-box;transform:scaleY(.2)}
+.lm .xe.xL{transform-origin:76px 120px}.lm .xe.xR{transform-origin:126px 120px}
+.lm .xe.xv{transform:scaleY(1)}
+.lm .xh{opacity:0}
+.lm .xa{transform-box:view-box;transform-origin:100px 100px}
+.lm .xa.xgo{animation:spin 1.4s cubic-bezier(.45,.05,.35,1) infinite}
+.lm .xs{transform-box:view-box;transform-origin:100px 79px}
+.lm .xs.xst{animation:stampL 240ms cubic-bezier(.3,1.5,.5,1) both}
+@keyframes stampL{0%{transform:scale(1.3) rotate(-6deg);opacity:0}42%{opacity:1}100%{transform:none;opacity:1}}
+.lm .xp{display:none}
+.off .lm *{transition:none!important;animation:none!important}
+.off .lm .xa{display:none}.off .lm .xp.xw{display:inline}.off .lm .xr.xwp{opacity:0!important}
+@media (prefers-reduced-motion:reduce){.lm .xa{display:none}.lm .xp.xw{display:inline}.lm .xr.xwp{opacity:0!important}.lm .xe,.lm .xs.xst,.lm .xrw.xwipe{transition:opacity 160ms linear;animation:none;transform:none}}
+#lm-ctl button{font:600 12.5px var(--sans);padding:7px 12px;border-radius:8px;border:0;background:var(--well);color:var(--ink);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(27,23,19,.14)}
+#lm-ctl button:hover{background:#DED5C3}
+#lm-ctl button.on{background:var(--ink);color:var(--paper)}
+#lm-ctl button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:16px;font:500 12.5px var(--sans)}
+.toc a{color:#4A433B;text-decoration:none;border-bottom:1px solid rgba(27,23,19,.25)}
+.toc a:hover{color:var(--ink);border-color:var(--ink)}
+</style>
+</head>
+
+<body>
+
+<!-- ================= shared SVG defs ================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <!-- mid master ensō (49-119 px) -->
+  <path id="m-enso" d="M44.62 129.45C43.11 126.1 41.7 122.73 40.76 119.18C39.82 115.61 39.54 112.05 39.38 108.38C39.16 103.37 39.59 98.46 40.41 93.51C41.54 86.63 43.09 79.66 46.35 73.44C49.59 67.26 54.39 62.06 59.41 57.29C63.42 53.48 67.72 49.88 72.66 47.33C78.86 44.14 85.72 42.97 92.6 42.3C99.38 41.64 106.35 41.2 113.09 42.43C124.21 44.45 137.37 52.65 144.75 61.15C147.04 63.79 148.88 66.690 150.53 69.76C154.73 78.24 158.47 89.79 158.88 99.27C159 102.03 158.85 104.79 158.44 107.53C156.89 117.92 151.11 131.23 144.22 139.19C140.58 143.38 136.22 146.86 131.69 150.03C124.73 154.9 117.22 159.27 108.76 160.78C100.29 162.3 89.16 161.19 80.78 159.28C79.34 158.95 77.93 158.59 76.52 158.15C75.52 157.84 74.57 157.38 73.55 157.15C69.04 156.13 65.9 161.65 69.08 165C69.65 165.6 69.88 165.66 70.59 166.07C73.67 167.5 76.78 168.83 80.04 169.85C91.32 173.41 106.72 174.7 118.3 172.1C125.1 170.58 131.61 167.76 137.79 164.58C146.5 160.1 154.37 154.15 160.49 146.46C164.97 140.84 168.1 134.39 170.87 127.81C172.61 123.68 174.22 119.48 175.39 115.15C178.55 103.49 178.01 91.79 175.27 80.11C172.76 69.43 168.21 59.04 161.28 50.47C157.05 45.24 152.12 41.78 146.72 37.920C142.99 35.25 139.36 32.48 135.55 29.93C133.47 28.68 132.89 28.27 130.71 27.21C122.85 23.4 112.5 21.24 103.79 21.1C100.1 21.04 96.4 21.3 92.73 21.65C82.2 22.64 72.92 24.67 63.55 29.79C56.87 33.43 51.78 38.35 46.15 43.33C41.18 47.72 36.42 51.74 32.74 57.36C31.21 59.7 29.88 62.17 28.64 64.68C26.16 69.7 24.03 74.89 22.89 80.4C22.13 84.04 21.77 87.75 21.37 91.44C20.57 98.82 19.64 106.38 21.55 113.67C21.93 115.1 22.77 117.62 23.26 119.01C24.78 123.35 26.5 127.66 28.76 131.68C29.96 133.83 30.32 134.28 31.66 136.34C32.46 137.57 32.57 137.93 33.67 138.93C38.42 143.23 45.48 140.8 45.73 134.17C45.8 132.43 45.29 131.010 44.62 129.45Z"/>
+  <!-- large brush ensō with dry strands (>=120 px) -->
+  <g id="m-enso-b"><path d="M131.01 159.51C134.45 158.76 137.88 157.93 141.22 156.79C150.22 153.7 159.01 148.32 164.56 140.42C167.33 136.47 169.64 130.82 171.49 126.33C174.07 120.01 176.19 113.54 177.08 106.75C179.57 87.61 172.69 63.17 159.78 48.69C155.64 44.05 150.48 40.64 145.48 37.03C140.47 33.41 135.64 29.5 130.01 26.88C122.67 23.48 113.19 21.43 105.12 21.14C100.47 20.97 95.81 21.32 91.19 21.8C81.62 22.8 73.01 24.82 64.43 29.32C57.9 32.74 53.22 37.02 47.79 41.87C44.33 44.96 40.68 47.9 37.5 51.3C33.19 55.9 30.12 61.4 27.48 67.1C26.17 69.94 24.96 72.84 24.05 75.84C22.45 81.1 21.89 86.55 21.31 91.99C20.97 95.1 20.61 98.2 20.47 101.32C20.33 104.45 20.4 107.62 20.91 110.71C21.41 113.81 22.47 116.8 23.52 119.75C24.82 123.39 26.27 127 28.07 130.43C29.15 132.48 30.39 134.4 31.66 136.34C31.96 136.8 32.22 137.290 32.56 137.73C34.16 139.79 36.66 141.21 39.32 141.1C41.29 141.01 43.11 140.04 44.28 138.46C45.86 136.32 46.08 133.44 45.27 130.97C45.11 130.48 44.03 128.15 43.86 127.76C43.11 126.07 42.42 124.36 41.81 122.61C40.61 119.14 39.79 115.53 39.54 111.86C39.34 108.85 39.19 105.81 39.34 102.8C39.51 99.24 40.02 95.69 40.64 92.18C41.96 84.64 43.88 77.15 47.98 70.6C51.08 65.65 55.14 61.35 59.35 57.34C64.42 52.53 69.95 48.12 76.53 45.6C83.84 42.8 92.57 42.07 100.34 41.75C104.96 41.56 109.61 41.69 114.15 42.64C124.52 44.8 136.63 52.36 143.81 60.1C145.79 62.24 147.54 64.57 149.04 67.07C152.01 72.02 154.05 77.49 155.72 82.99C157.06 87.39 158.19 91.88 158.67 96.46C159.03 99.93 159 103.42 158.54 106.87C157.45 114.93 154.25 122.46 150.68 129.68C149.09 132.89 147.76 136.2 146.08 139.36C142.11 146.83 136.88 153.45 131.01 159.51Z"/><path d="M153.28 123.54C151.05 128.71 148.44 133.74 145.03 138.24C141.32 143.14 136.76 147.3 132 151.15C143.89 144.48 150.66 137.34 156.12 124.8C155.17 124.38 154.23 123.96 153.28 123.54Z"/><path d="M155.72 124.62C153.48 129.72 150.89 134.64 147.43 139.02C142.71 144.99 136.65 149.71 130.3 153.83C125.18 157.15 119.77 160.16 113.89 161.89C109.09 163.3 104.16 163.74 99.19 163.73C104.19 164.04 109.17 163.86 114.07 162.71C119.74 161.37 125.05 158.86 130.1 156.01C137.3 151.95 144.14 147.09 149.45 140.69C153.18 136.19 155.92 131.07 158.27 125.75C157.42 125.37 156.57 125 155.72 124.62Z"/><path d="M157.88 125.58C155.52 130.96 152.77 136.14 149.06 140.72C143.85 147.15 137.17 152.16 130.16 156.46C125.4 159.38 120.41 162 115.05 163.62C111.17 164.8 107.18 165.37 103.14 165.61C107.22 165.64 111.25 165.32 115.23 164.39C120.38 163.18 125.26 161.05 129.93 158.62C138.24 154.29 146.09 148.92 152.04 141.6C155.67 137.12 158.36 132.07 160.68 126.81C159.75 126.4 158.82 125.99 157.88 125.58Z"/><path d="M160.19 126.6C158.57 130.27 156.81 133.88 154.64 137.26C148.96 146.13 140.8 152.8 131.9 158.23C126.94 161.25 121.8 163.92 116.27 165.73C121.97 164.38 127.36 162.11 132.56 159.44C142.57 154.31 151.49 147.6 157.63 138.03C159.71 134.79 161.4 131.34 162.96 127.82C162.04 127.41 161.11 127 160.19 126.6Z"/><path d="M162.44 127.59C160.03 133.02 157.27 138.25 153.56 142.91C147.44 150.57 139.45 156.3 130.92 161.01C126.08 163.68 121.04 166.05 115.68 167.48C111.52 168.6 107.27 169.1 102.98 169.27C107.31 169.37 111.61 169.14 115.86 168.27C121.39 167.14 126.65 165.03 131.72 162.58C140.83 158.19 149.32 152.57 155.85 144.75C159.85 139.96 162.76 134.53 165.3 128.85C164.34 128.43 163.39 128.01 162.44 127.59Z"/><path d="M165.19 128.81C162.79 134.2 160.07 139.41 156.4 144.06C149.84 152.38 141.19 158.46 131.87 163.32C127.42 165.64 122.81 167.71 117.97 169.09C114.32 170.13 110.59 170.71 106.81 171.02C110.62 170.88 114.39 170.46 118.1 169.58C123.04 168.39 127.78 166.48 132.37 164.31C142.17 159.68 151.07 153.77 157.97 145.29C161.82 140.55 164.64 135.21 167.12 129.66C166.48 129.38 165.84 129.09 165.19 128.81Z"/><path d="M167.23 129.71C165.58 133.41 163.82 137.08 161.69 140.53C156.24 149.33 148.58 156.49 139.98 162.15C149.65 157.36 158.28 150.41 164.17 141.28C166.32 137.95 168.06 134.4 169.67 130.79C168.86 130.43 168.04 130.07 167.23 129.71Z"/></g>
+  <!-- small master ring (<=48 px) -->
+  <path id="m-enso-s" d="M44.3 120.27C43.44 115.84 42.91 111.39 43.07 106.86C43.13 104.98 43.39 103.12 43.47 101.23C43.54 99.38 43.55 97.55 43.73 95.69C44.27 90.2 45.59 84.76 47.6 79.62C50.52 72.17 55.06 65.5 60.82 59.95C69.9 51.21 80.79 46.02 93.32 44.59C98.16 44.04 103.07 44.03 107.9 44.67C119.98 46.25 131.52 52.13 140.03 60.83C142.18 63.02 144.06 65.41 145.84 67.9C150.25 74.53 153.56 81.83 155.19 89.65C158.09 103.49 155.28 118.48 147.9 130.52C144.98 135.28 141.31 139.58 137.22 143.38C127.07 152.8 115.07 158.09 101.3 159.38C98.69 159.63 96.08 159.72 93.47 159.65C91.72 159.61 91.26 159.55 89.52 159.42C88.95 159.38 88.38 159.28 87.81 159.29C84.92 159.35 82.18 160.89 80.62 163.34C79.38 165.28 78.96 167.68 79.46 169.93C80.09 172.76 82.13 175.15 84.83 176.2C85.36 176.4 85.93 176.5 86.48 176.66C89.83 177.39 93.17 178 96.58 178.33C110.34 179.63 124.58 177.15 137.04 171.15C181.27 149.86 195.1 92.86 167.3 52.88C158.9 40.79 147.74 32.19 134.69 25.6C131.43 24.09 128.14 22.71 124.71 21.63C104.24 15.16 81.11 17.18 62.15 27.29C56.63 30.23 51.51 33.88 46.76 37.94C34.26 48.62 25.52 62.05 21.3 77.99C19.71 84.01 18.67 90.22 18.4 96.44C18.34 97.68 18.28 100.54 18.36 101.78C18.52 104.45 19.11 107.09 19.73 109.68C21.23 115.93 23.25 121.15 26 126.93C26.86 128.73 26.88 129.16 28.17 130.7C33.61 137.23 43.33 135.34 44.89 126.68C45.32 124.27 44.92 122.57 44.3 120.27Z"/>
+  <g id="m-lids"><path d="M61.17 117.81C61.35 117.93 61.51 118.08 61.71 118.18C62.11 118.38 62.56 118.47 62.98 118.61C63.77 118.89 64.55 119.16 65.34 119.41C72.35 121.62 79.84 122.19 86.85 119.71C88.22 119.23 89.72 118.75 90.83 117.81C90.94 117.94 91.06 118.06 91.17 118.19C90.32 118.91 89.73 119.85 89.01 120.69C88.05 121.81 87 122.86 85.85 123.79C79.37 129.05 71.21 129.03 65.01 123.32C64.05 122.44 63.18 121.46 62.41 120.41C61.85 119.64 61.49 118.88 60.83 118.19C60.94 118.06 61.06 117.94 61.17 117.81Z"/><path d="M111.17 117.81C111.35 117.93 111.51 118.08 111.71 118.18C112.11 118.38 112.56 118.47 112.98 118.61C113.77 118.89 114.55 119.16 115.34 119.41C122.35 121.62 129.84 122.19 136.85 119.71C138.22 119.23 139.72 118.75 140.83 117.81C140.94 117.94 141.06 118.06 141.17 118.19C140.32 118.91 139.73 119.85 139.01 120.69C138.05 121.81 137 122.86 135.85 123.79C129.37 129.05 121.21 129.03 115.01 123.32C114.05 122.44 113.18 121.46 112.41 120.41C111.85 119.64 111.49 118.88 110.83 118.19C110.94 118.06 111.06 117.94 111.17 117.81Z"/></g>
+  <path id="m-lidL" d="M61.17 117.81C61.35 117.93 61.51 118.08 61.71 118.18C62.11 118.38 62.56 118.47 62.98 118.61C63.77 118.89 64.55 119.16 65.34 119.41C72.35 121.62 79.84 122.19 86.85 119.71C88.22 119.23 89.72 118.75 90.83 117.81C90.94 117.94 91.06 118.06 91.17 118.19C90.32 118.91 89.73 119.85 89.01 120.69C88.05 121.81 87 122.86 85.85 123.79C79.37 129.05 71.21 129.03 65.01 123.32C64.05 122.44 63.18 121.46 62.41 120.41C61.85 119.64 61.49 118.88 60.83 118.19C60.94 118.06 61.06 117.94 61.17 117.81Z"/>
+  <path id="m-lidR" d="M111.17 117.81C111.35 117.93 111.51 118.08 111.71 118.18C112.11 118.38 112.56 118.47 112.98 118.61C113.77 118.89 114.55 119.16 115.34 119.41C122.35 121.62 129.84 122.19 136.85 119.71C138.22 119.23 139.72 118.75 140.83 117.81C140.94 117.94 141.06 118.06 141.17 118.19C140.32 118.91 139.73 119.85 139.01 120.69C138.05 121.81 137 122.86 135.85 123.79C129.37 129.05 121.21 129.03 115.01 123.32C114.05 122.44 113.18 121.46 112.41 120.41C111.85 119.64 111.49 118.88 110.83 118.19C110.94 118.06 111.06 117.94 111.17 117.81Z"/>
+  <!-- small master parts -->
+  <!-- Awake eyes, brushed in the same hand as the lids: an almond of ink, pointed at both corners, lifting slightly outward (never round emoji dots) -->
+  <g id="m-eyes"><path transform="translate(76 120) scale(1.22) translate(-76 -120)" d="M66.4 121.2C69.4 114.4 81.4 112.6 86.2 118.4C84.6 126.2 73.2 128.6 66.4 121.2Z"/><path transform="translate(126 120) scale(1.22) translate(-126 -120)" d="M135.6 121.2C132.6 114.4 120.6 112.6 115.8 118.4C117.4 126.2 128.8 128.6 135.6 121.2Z"/></g>
+  <g id="m-eyeR"><path transform="translate(126 120) scale(1.22) translate(-126 -120)" d="M135.6 121.2C132.6 114.4 120.6 112.6 115.8 118.4C117.4 126.2 128.8 128.6 135.6 121.2Z"/></g>
+  <g id="m-eyeL"><path transform="translate(76 120) scale(1.22) translate(-76 -120)" d="M66.4 121.2C69.4 114.4 81.4 112.6 86.2 118.4C84.6 126.2 73.2 128.6 66.4 121.2Z"/></g>
+  <!-- the forehead seal, carved: near-sharp square with chipped edges, Play cut out, -3 deg -->
+  <path id="m-seal" transform="rotate(-3 100 79)" fill-rule="evenodd" d="M84.6 63.3L91.8 62.8L100.4 63.4L108.9 62.9L114.6 63.1L116.2 64.8L115.7 71.6L116.3 79.4L115.8 87.2L116.2 94.6L108.6 95.3L100.2 94.7L92.1 95.2L85.6 94.9L83.8 93.2L84.3 86.4L83.7 78.6L84.2 70.8L83.9 64.1ZM94.13 71.8Q94.13 69 96.57 70.38L109.3 77.62Q111.73 79 109.3 80.38L96.57 87.62Q94.13 89 94.13 86.2Z"/>
+  <!-- the uninked stamp (nothing to play yet): a hanko frame with its carved inner border, no triangle -->
+  <g id="m-seal-o" transform="rotate(-3 100 79)" fill="none" stroke="currentColor"><rect x="84.5" y="63.5" width="31" height="31" rx=".8" stroke-width="3.4"/><rect x="89.6" y="68.6" width="20.8" height="20.8" rx=".5" stroke-width="1.6"/></g>
+  <!-- small master (25-48 px): heavier flat lids, brushed open eyes, square seal -->
+  <g id="m-lids-s" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"><path d="M58 121Q71 130 84 121"/><path d="M116 121Q129 130 142 121"/></g>
+  <g id="m-eyes-s"><path d="M58.5 124C62.5 114.5 79 112 85.5 120C83.5 130.5 67.5 134 58.5 124Z"/><path d="M141.5 124.0C137.5 114.5 121.0 112.0 114.5 120.0C116.5 130.5 132.5 134.0 141.5 124.0Z"/></g>
+  <g id="m-eye1-s"><path d="M58 121Q71 130 84 121" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"/><path d="M141.5 124.0C137.5 114.5 121.0 112.0 114.5 120.0C116.5 130.5 132.5 134.0 141.5 124.0Z"/></g>
+  <path id="m-seal-s" fill-rule="evenodd" d="M80.6 58.2L100.5 57.8L120.2 58.3L121.9 59.9L122.2 80L121.8 100.2L120.1 101.9L100 102.2L80.2 101.8L78.2 100.1L77.9 80.2L78.3 60ZM92.96 71.36Q92.96 68 95.88 69.66L111.16 78.34Q114.08 80 111.16 81.66L95.88 90.34Q92.96 92 92.96 88.64Z"/>
+  <!-- Drawing, still frame (Animations off, old TVs, reduced motion): the ring 7/8 drawn from the brush start, no seal -->
+  <circle id="m-pose" cx="100" cy="100" r="69" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-dasharray="372 500" transform="rotate(160 100 100)"/>
+  <!-- the Drawing arc: one static drawing that only rotates -->
+  <g id="m-arc" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M35.2 123.6A69 69 0 0 1 35.2 76.4" stroke-width="11" opacity=".45"/><path d="M35.2 76.4A69 69 0 0 1 144.35 47.15" stroke-width="24"/></g>
+  <!-- TV hanko -->
+  <g id="tvseal"><rect width="100" height="100" rx="6" fill="#E0432A"/><rect x="7" y="7" width="86" height="86" rx="3" fill="none" stroke="#F2EBDD" stroke-width="3"/><g fill="#F2EBDD"><path d="M17 27H50V39H39.5V75H27.5V39H17Z"/><path d="M52 27H64.5L70 59L75.5 27H88L76 75H64Z"/></g></g>
+  <g id="tvseal-s"><rect width="100" height="100" rx="6" fill="#E0432A"/><g fill="#F2EBDD"><path d="M12 24H50V38H38V78H24V38H12Z"/><path d="M52 24H66L71 58L76 24H90L78 78H64Z"/></g></g>
+  <!-- landscapes, painted with currentColor at stepped opacities -->
+  <g id="ld-a"><path opacity=".35" d="M0 175L28 140L52 158L88 108L118 150L150 122L200 168V300H0Z"/><path opacity=".6" d="M0 205L40 178L70 196L110 165L150 192L200 180V300H0Z"/><path d="M0 238Q50 212 100 232T200 222V300H0Z"/></g>
+  <g id="ld-b"><path opacity=".5" d="M0 210h18v-36h14v22h18v-62h12v62h22v-28h16v40h26v-50h18v54h16v-22h20v20h20V300H0Z"/><path d="M0 240h26v-24h20v18h30v-40h14v40h40v-20h24v28h46V300H0Z"/></g>
+  <g id="ld-c"><path opacity=".4" d="M10 210l14-46 14 46zM40 214l18-62 18 62zM120 212l16-54 16 54zM160 214l14-44 14 44z"/><path opacity=".75" d="M-6 240l22-70 22 70zM34 244l26-86 26 86zM96 242l20-64 20 64zM140 246l28-92 28 92z"/><path d="M0 252Q100 236 200 252V300H0Z"/></g>
+  <g id="ld-d"><path opacity=".45" d="M0 205Q30 196 60 205T120 205T200 202V300H0Z"/><path opacity=".7" d="M0 228Q25 218 50 228T100 228T150 228T200 226V300H0Z"/><path d="M0 252Q25 242 50 252T100 252T150 252T200 250V300H0Z"/><path d="M84 196h34l-6 9H90z"/><path d="M100 196V168l14 22z" opacity=".8"/></g>
+  <g id="wd-a"><path opacity=".28" d="M0 92L30 70L52 82L84 48L112 76L142 58L176 84L206 40L240 74L270 60L320 86V180H0Z"/><path opacity=".5" d="M0 112L36 96L64 108L100 86L136 106L170 94L210 110L250 92L290 104L320 98V180H0Z"/><path opacity=".78" d="M0 136Q60 118 120 132T240 126T320 130V180H0Z"/><path d="M0 156Q80 142 160 154T320 150V180H0Z"/><path d="M226 138l4-10 4 10z" opacity=".9"/></g>
+  <g id="wd-b"><path opacity=".35" d="M0 110h22v-26h12v18h20v-46h10v46h18v-22h14v30h22v-38h14v42h14v-16h18v16h26v-30h12v30h28v-20h18v26h40V180H0Z"/><path opacity=".7" d="M0 136Q80 128 160 136T320 134V180H0Z"/><path d="M0 154Q80 146 160 154T320 152V180H0Z"/></g>
+  <!-- brush rule -->
+  <g id="brush"><path d="M2 6.2C14 2.6 60 3.1 160 3.6S360 4.2 392 4.6C396 4.8 399 5.6 399 6.3C399 7 396 7.6 391 7.8C350 8.3 260 8.6 160 8.5S20 8.8 8 8.6C3 8.5 1 7.4 2 6.2Z"/><path opacity=".5" d="M380 4.4L420 4.9 420 5.3 380 5.2ZM378 6.8L414 7 414 7.4 378 7.4Z"/></g>
+  <!-- icons (24 grid, 2 u round strokes) -->
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.8L12 4.5l8 6.3V19.5h-5.5V14h-5v5.5H4z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M8 4.5v15M16 4.5v15M3.5 12h4.5M16 12h4.5"/></symbol>
+  <symbol id="i-series" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M9 20.5h6"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.6L7 20z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M5.6 18.4l1.7-1.7M16.7 7.3l1.7-1.7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-b10" viewBox="0 0 24 24"><path d="M4.6 9.5A8 8 0 1 1 4.5 14.5"/><path d="M4.2 4.8v4.9h4.9"/><text x="12.6" y="15.4" font-size="7.2" font-weight="700" font-family="Onest,sans-serif" text-anchor="middle" fill="currentColor" stroke="none">10</text></symbol>
+  <symbol id="i-f10" viewBox="0 0 24 24"><path d="M19.4 9.5A8 8 0 1 0 19.5 14.5"/><path d="M19.8 4.8v4.9h-4.9"/><text x="11.4" y="15.4" font-size="7.2" font-weight="700" font-family="Onest,sans-serif" text-anchor="middle" fill="currentColor" stroke="none">10</text></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5.5v13"/><path d="M18.5 5.5v13L9 12z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5.5v13"/><path d="M5.5 5.5v13L15 12z" fill="currentColor"/></symbol>
+  <symbol id="i-tracks" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10.5h3.5M12.5 10.5H17M7 14.5h6"/></symbol>
+  <symbol id="i-episodes" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></symbol>
+  <symbol id="i-sources" viewBox="0 0 24 24"><path d="M12 4l8.5 4.2L12 12.4 3.5 8.2z"/><path d="M3.5 12.2l8.5 4.2 8.5-4.2M3.5 16l8.5 4.2 8.5-4.2"/></symbol>
+  <symbol id="i-trailer" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9v6l5-3z" fill="currentColor"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></symbol>
+  <symbol id="i-staron" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-addon" viewBox="0 0 24 24"><path d="M9 4h6v3a2 2 0 1 0 4 0h1.5v6H17a2 2 0 1 0 0 4h3.5v3H4V4z"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M8 7h.01M8 12h.01M8 17h.01M16 7h.01M16 12h.01M16 17h.01" stroke-width="3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v12M7.5 8L12 3.5 16.5 8M5 13v6.5h14V13"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6.2 13a8.4 8.4 0 0 1 11.6 0M9.4 16.4a3.8 3.8 0 0 1 5.2 0"/><path d="M4 4l16 16"/></symbol>
+  <!-- the Play glyph is the seal: a rounded square with Play cut out -->
+  <symbol id="g-seal" viewBox="0 0 24 24"><path transform="rotate(-3 12 12)" fill="currentColor" stroke="none" fill-rule="evenodd" d="M4.1 3.3L12 3.1L19.9 3.3L20.8 4.1L20.9 12L20.7 19.9L19.9 20.8L12 20.9L4.1 20.7L3.2 19.9L3.1 12L3.3 4.1ZM9.4 7.6v8.8l7-4.4z"/></symbol>
+  <symbol id="g-bars" viewBox="0 0 24 24"><rect x="4" y="9" width="4" height="11" rx="1" fill="currentColor" stroke="none"/><rect x="10" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="16" y="12" width="4" height="8" rx="1" fill="currentColor" stroke="none"/></symbol>
+</defs>
+</svg>
+
+<!-- ================= HEADER ================= -->
+<div class="wrap grain" style="padding-top:48px;padding-bottom:8px">
+  <div class="cols" style="align-items:center;gap:36px">
+    <div style="flex:1">
+      <div class="cap" style="color:var(--sealdeep)">MonkTV · Ink &amp; seal · design system</div>
+      <h1 style="font:700 66px/1 var(--serif);letter-spacing:-.02em;margin:10px 0 14px;font-variation-settings:'opsz' 96">Paper by day,<br>ink by night.</h1>
+      <p class="lede" style="font-size:16px;max-width:600px">Phones, tablets, web and desktop follow the system: <b>Paper</b> by day, <b>Night</b> after dark. TVs start in flat Night and can switch to flat Paper like every other device. One seal, one focus language per input, ARVIO's layouts, sections and behaviour untouched: only the paint, the type, the mark and the motion change. This page is the visual spec of <code>docs/design.md</code> and <code>docs/motion.md</code>; where they differ, the docs win.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span class="tag o">Vermilion = Play, pressed, live</span><span class="tag">TV focus = fill flip + 3 px ring + lift</span><span class="tag">Errors are never red</span><span class="tag">No blur, glow or grain on TV</span><span class="tag">Over video: the ring only</span>
+      </div>
+      <nav class="toc"><a href="#live">00 The mark, live</a><a href="#s01">01 TV Home</a><a href="#s02">02 Phone Home</a><a href="#s03">03 Title page</a><a href="#s04">04 Player</a><a href="#s05">05 TV live</a><a href="#s06">06 Settings</a><a href="#s07">07 States</a><a href="#s08">08 Components</a><a href="#s09">09 Tokens</a><a href="#s10">10 Motion</a><a href="#s11">⚑ Owners' decision</a><a href="#s12">11 Open</a></nav>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;flex:none">
+      <div class="card grain" style="width:440px;padding:22px 28px;display:flex;align-items:center;gap:18px;box-shadow:0 0 0 1px rgba(27,23,19,.1)">
+        <svg class="mk" viewBox="0 0 200 200" width="120" height="120" style="color:var(--ink);margin:-10px -8px -10px -12px"><use href="#m-enso-b"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg>
+        <div style="font:700 54px/1 var(--serif);letter-spacing:-.02em;font-variation-settings:'opsz' 96;white-space:nowrap">Monk<svg viewBox="0 0 100 100" style="width:.62em;height:.62em;margin-left:.12em;transform:rotate(-3deg);vertical-align:-.02em"><use href="#tvseal"/></svg></div>
+      </div>
+      <div class="cardn" style="width:440px;padding:20px 28px;display:flex;align-items:center;gap:18px">
+        <svg class="mk" viewBox="0 0 200 200" width="72" height="72" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg>
+        <div style="font:700 42px/1 var(--serif);letter-spacing:-.02em;font-variation-settings:'opsz' 96;white-space:nowrap">Monk<svg viewBox="0 0 100 100" style="width:.62em;height:.62em;margin-left:.12em;transform:rotate(-3deg);vertical-align:-.02em"><use href="#tvseal"/></svg></div>
+        <div style="margin-left:auto;display:flex;gap:12px;align-items:flex-end">
+          <div style="text-align:center"><svg viewBox="0 0 200 200" width="48" height="48"><rect width="200" height="200" rx="44" fill="#1B1713" stroke="rgba(242,235,221,.18)" stroke-width="3"/><g transform="translate(100 100) scale(.82) translate(-100 -100)" fill="#F2EBDD" color="#F2EBDD"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></g></svg><div style="font:500 10px var(--sans);color:var(--ash);margin-top:3px">48</div></div>
+          <div style="text-align:center"><svg viewBox="0 0 200 200" width="29" height="29"><rect width="200" height="200" rx="44" fill="#1B1713" stroke="rgba(242,235,221,.18)" stroke-width="4"/><g transform="translate(100 100) scale(.86) translate(-100 -100)" fill="#F2EBDD" color="#F2EBDD"><use href="#m-enso-s"/><use href="#m-lids-s"/><use href="#m-seal-s" class="sc"/></g></svg><div style="font:500 10px var(--sans);color:var(--ash);margin-top:3px">29</div></div>
+          <div style="text-align:center"><svg viewBox="0 0 200 200" width="16" height="16"><rect width="200" height="200" rx="34" fill="#E0432A"/><g transform="translate(100 100) scale(.86) translate(-100 -100)" fill="#F2EBDD" color="#F2EBDD"><use href="#m-enso-s"/><g fill="none" stroke="#F2EBDD" stroke-width="20" stroke-linecap="round"><path d="M58 121Q71 130 84 121"/><path d="M116 121Q129 130 142 121"/></g></g></svg><div style="font:500 10px var(--sans);color:var(--ash);margin-top:3px">16</div></div>
+        </div>
+      </div>
+      <div class="note" style="width:440px">Lockup: Fraunces "Monk" + <b>TV carved in a square hanko</b> (−3°, cap height, near-sharp corners, never a pill). The large mark is Awake in marketing; the Still face stays for the app icon. Icons: 29 px uses the small master with the square stamp; 16 px is the monk carved into the seal, no triangle.</div>
+    </div>
+  </div>
+
+  <!-- mood strip -->
+  <div style="margin-top:34px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+    <div class="night" style="border-radius:14px;padding:18px 18px 16px;display:flex;gap:16px;align-items:center">
+      <svg class="mk" viewBox="0 0 200 200" width="84" height="84" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg>
+      <div><div style="font:600 20px var(--serif)">Still</div><div class="note" style="color:var(--ash);font-size:12px">Nothing is asked of you: idle, empty, the app icon.</div></div>
+    </div>
+    <div class="night" style="border-radius:14px;padding:18px 18px 16px;display:flex;gap:16px;align-items:center">
+      <svg class="mk" viewBox="0 0 200 200" width="84" height="84" style="color:var(--paper)"><use href="#m-enso" opacity=".2"/><g class="spin"><use href="#m-arc"/></g><use href="#m-lids"/></svg>
+      <div><div style="font:600 20px var(--serif)">Drawing</div><div class="note" style="color:var(--ash);font-size:12px">The app is working. The ring turns; no seal yet, so the loader is never the logo.</div></div>
+    </div>
+    <div class="night" style="border-radius:14px;padding:18px 18px 16px;display:flex;gap:16px;align-items:center">
+      <svg class="mk" viewBox="0 0 200 200" width="84" height="84" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-lidL"/><use href="#m-eyeR"/><use href="#m-seal" class="sc"/></svg>
+      <div><div style="font:600 20px var(--serif)">One eye open</div><div class="note" style="color:var(--ash);font-size:12px">Something went wrong. With the ring turning: "handling it". Still: "your turn".</div></div>
+    </div>
+    <div class="night" style="border-radius:14px;padding:18px 18px 16px;display:flex;gap:16px;align-items:center">
+      <svg class="mk" viewBox="0 0 200 200" width="84" height="84" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg>
+      <div><div style="font:600 20px var(--serif)">Awake</div><div class="note" style="color:var(--ash);font-size:12px">Ready, playing, done, pressed. Eyes brushed like the lids, never round dots.</div></div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:14px;gap:14px;align-items:stretch">
+    <div class="card grain" style="flex:1;padding:16px 18px;display:flex;gap:18px;align-items:center;box-shadow:0 0 0 1px rgba(27,23,19,.08)">
+      <svg class="mk" viewBox="0 0 200 200" width="96" height="96" style="color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg>
+      <svg viewBox="60 40 80 80" width="132" height="132" style="flex:none"><use href="#m-seal" class="sc"/><rect x="87.3" y="66" width="25.4" height="25.4" rx=".4" fill="none" stroke="#F2EBDD" stroke-width=".9" transform="rotate(-3 100 79)"/></svg>
+      <div class="note" style="font-size:12.5px"><b>The seal, carved.</b> A near-sharp square, chipped like cut stone, tilted −3°, with the Play cut out so the ground shows through. It sits on the forehead axis in every mood; from 40 px of seal (splash, store art) it gains a carved inner border, like a real hanko. 1 : 1 with chipped corners keeps it away from both a bindi dot and a rounded app badge.</div>
+    </div>
+    <div class="card grain" style="flex:1;padding:16px 18px;box-shadow:0 0 0 1px rgba(27,23,19,.08)">
+      <div class="cap" style="margin-bottom:10px">Masters by size</div>
+      <div style="display:flex;gap:18px;align-items:flex-end">
+        <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="88" height="88" style="color:var(--ink)"><use href="#m-enso-b"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg><div class="note" style="font-size:11px">brush · ≥ 120</div></div>
+        <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg><div class="note" style="font-size:11px">mid · 49–119</div></div>
+        <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="36" height="36" style="color:var(--ink)"><use href="#m-enso-s"/><use href="#m-lids-s"/><use href="#m-seal-s" class="sc"/></svg><div class="note" style="font-size:11px">small · 25–48</div></div>
+        <div style="text-align:center"><svg viewBox="0 0 200 200" width="22" height="22"><rect width="200" height="200" rx="30" fill="#E0432A"/><g transform="translate(100 100) scale(.86) translate(-100 -100)" fill="#F2EBDD"><use href="#m-enso-s"/><g fill="none" stroke="#F2EBDD" stroke-width="20" stroke-linecap="round"><path d="M58 121Q71 130 84 121"/><path d="M116 121Q129 130 142 121"/></g></g></svg><div class="note" style="font-size:11px">carved · ≤ 24</div></div>
+        <div class="note" style="font-size:12px;flex:1">Below 48 every use (toasts, banners, the offline line) takes the small master: 12.5 % ring, flat 7.5 % lids, square stamp. The face needs 29 or more; below that, the ring alone or the carved seal.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- ================= 00 THE MARK, LIVE ================= -->
+<section class="sec" id="live">
+  <div class="sh"><span class="n">00</span><h2>The mark, live · his moods are the app's states</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">The same drawing on both grounds, running the real timings of <code>docs/motion.md</code>: the launch draw (wipe 600 ms, lids 160, stamp 240, wake 160), the Drawing arc (1400 ms a lap), the 160 ms wake, the stamp. It cycles on its own; pick a mood to hold it. <b>Animations off</b> shows what slow TVs, reduced motion and the switch in Settings show: the same moods as still frames.</p>
+  <div class="cols" style="gap:16px;align-items:stretch">
+    <div class="night stage" style="flex:1;border-radius:14px;padding:26px 28px;display:flex;gap:26px;align-items:center">
+      <div class="lm" style="color:var(--paper)"></div>
+      <div style="flex:1">
+        <div class="cap" style="color:var(--ash)">Night · Paper ink</div>
+        <div class="lm-name" style="font:600 30px/1.15 var(--serif);margin:8px 0 6px">Still</div>
+        <div class="lm-means note" style="color:var(--ash);font-size:13.5px"></div>
+        <div class="lm-sizes" style="display:flex;gap:16px;align-items:flex-end;margin-top:18px;color:var(--paper)"></div>
+      </div>
+    </div>
+    <div class="day grain stage" style="flex:1;border-radius:14px;padding:26px 28px;display:flex;gap:26px;align-items:center;box-shadow:0 0 0 1px rgba(27,23,19,.1)">
+      <div class="lm" style="color:var(--ink)"></div>
+      <div style="flex:1">
+        <div class="cap">Paper · Ink</div>
+        <div class="lm-name" style="font:600 30px/1.15 var(--serif);margin:8px 0 6px">Still</div>
+        <div class="lm-means note" style="font-size:13.5px"></div>
+        <div class="lm-sizes" style="display:flex;gap:16px;align-items:flex-end;margin-top:18px;color:var(--ink)"></div>
+      </div>
+    </div>
+  </div>
+  <div id="lm-ctl" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center">
+    <button data-m="auto" class="on">Cycle</button>
+    <button data-m="launch">Launch</button>
+    <button data-m="still">Still</button>
+    <button data-m="drawing">Drawing</button>
+    <button data-m="trying">Trying the next</button>
+    <button data-m="refused">Refused</button>
+    <button data-m="awake">Awake</button>
+    <button data-m="empty">Empty</button>
+    <span style="flex:1"></span>
+    <button data-off="1">Animations off</button>
+  </div>
+  <p class="note" style="margin-top:12px">Files: <code>docs/design/mark/</code> — <code>brush-still</code>, <code>brush-awake</code> (≥ 120 px); <code>still</code>, <code>drawing</code>, <code>drawing-pose</code>, <code>trying-next</code>, <code>one-eye-open</code>, <code>refused</code>, <code>awake</code>, <code>empty</code> (49–119 px); <code>small-still</code>, <code>small-one-eye-open</code>, <code>small-awake</code> (29–48 px); <code>ring</code>, <code>carved</code> (≤ 28 px); <code>seal</code>, <code>seal-glyph</code>, <code>tv-seal</code>, <code>tv-seal-small</code>, <code>wordmark</code>, <code>wordmark-night</code>, <code>icon</code>. Sizes beside each stage: 64 mid, 36 small master, 22 the face-less form.</p>
+</section>
+
+<!-- ================= 1 TV HOME ================= -->
+<section class="sec" id="s01">
+  <div class="sh"><span class="n">01</span><h2>TV Home · Night</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">ARVIO's rail, billboard and rows, unchanged. Focus is in the Top 10 row, so the billboard's buttons <b>rest</b>: raised Ink fills with full-contrast Paper labels (no half-opacity step-back), Play told apart only by its vermilion seal glyph. The focused poster opens at rest into its 16:9 card with a <b>3 px Paper ring at 4 px</b> and ×1.05. Top 10 numerals rest at Paper 45 % (4.0 : 1, decoration), the focused one full Paper.</p>
+  <div class="tv"><div class="s night">
+    <!-- hero art -->
+    <div class="ab pst hero" style="right:0;top:0;width:1340px;height:760px">
+      <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="232" cy="48" r="20"/><use href="#wd-a"/></svg>
+    </div>
+    <div class="ab" style="right:0;top:0;width:1346px;height:760px;background:linear-gradient(90deg,var(--night) 0,var(--night) 1%,rgba(15,13,11,.86) 22%,rgba(15,13,11,0) 58%),linear-gradient(0deg,var(--night) 0,rgba(15,13,11,0) 42%)"></div>
+    <!-- rail -->
+    <div class="ab" style="left:0;top:0;bottom:0;width:112px;display:flex;flex-direction:column;align-items:center;padding:56px 0 48px;color:var(--stone);font-size:34px">
+      <svg class="i"><use href="#i-search"/></svg>
+      <div style="margin-top:96px;display:flex;flex-direction:column;gap:44px;align-items:center;position:relative">
+        <span style="color:var(--paper);position:relative"><svg class="i"><use href="#i-home"/></svg><svg viewBox="0 0 12 40" style="position:absolute;left:-30px;top:-3px;width:6px;height:40px;fill:var(--paper)"><path d="M6 0C9 6 9 34 6 40C3 34 3 6 6 0Z"/></svg></span>
+        <svg class="i"><use href="#i-film"/></svg><svg class="i"><use href="#i-series"/></svg><svg class="i"><use href="#i-live"/></svg><svg class="i"><use href="#i-book"/></svg>
+      </div>
+      <svg class="i" style="margin-top:auto"><use href="#i-gear"/></svg>
+    </div>
+    <!-- billboard -->
+    <div class="ab" style="left:176px;top:84px;width:820px">
+      <div class="t-label c2" style="margin-bottom:14px">Series · New season</div>
+      <div class="t-display" style="font-size:76px">The Cartographers</div>
+      <div class="t-caption c2" style="margin:16px 0 14px;display:flex;gap:16px;align-items:center"><span style="background:#F5C518;color:#000;font:800 16px var(--sans);padding:3px 7px;border-radius:4px">IMDb</span><span style="color:var(--paper)">7.9</span><span>2024</span><span>3 seasons</span><span style="border:1.5px solid var(--line2);padding:1px 8px;border-radius:4px">TV-14</span><span>Drama · Mystery</span></div>
+      <div class="t-body" style="color:rgba(242,235,221,.86);max-width:740px">Two surveyors map a coastline that will not stay still. Each morning the tide has moved a village; each night someone redraws the map.</div>
+      <div style="display:flex;gap:20px;margin-top:30px">
+        <span class="btn tvb" style="height:64px;padding:0 34px;font-size:26px"><svg class="i sg" style="font-size:30px"><use href="#g-seal"/></svg>Play</span>
+        <span class="btn tvb" style="height:64px;padding:0 30px;font-size:26px"><svg class="i" style="font-size:28px"><use href="#i-info"/></svg>More info</span>
+      </div>
+    </div>
+    <!-- row 1: Top 10, one card focused and opened at rest -->
+    <div class="ab" style="left:176px;top:560px">
+      <div class="t-heading" style="margin-bottom:16px">Top 10 films today</div>
+      <div style="display:flex;gap:20px;align-items:flex-end">
+        <div style="display:flex;align-items:flex-end"><span style="font:700 150px/0.8 var(--serif);color:rgba(242,235,221,.45);margin-right:-12px;font-variation-settings:'opsz' 144">1</span><div class="pst p3" style="width:200px;height:300px;border-radius:6px;font-size:26px;box-shadow:inset 0 0 0 1px var(--line)"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="140" cy="90" r="24"/><use href="#ld-c"/></svg><i>Ironwood</i></div></div>
+        <div style="display:flex;align-items:flex-end"><span style="font:700 150px/0.8 var(--serif);color:var(--paper);margin-right:6px;font-variation-settings:'opsz' 144">2</span>
+        <div class="ring" style="border-radius:7px;outline-offset:4px;outline-width:3px;transform:scale(1.04);transform-origin:left bottom;margin-right:22px">
+          <div class="pst hero2" style="width:533px;height:300px;border-radius:6px">
+            <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="80" cy="70" r="14"/><use href="#wd-b"/></svg>
+            <div class="ab" style="inset:0;background:linear-gradient(0deg,rgba(15,13,11,.94) 0,rgba(15,13,11,.5) 45%,rgba(15,13,11,0) 70%)"></div>
+            <div class="ab" style="left:24px;right:24px;bottom:20px;color:var(--paper)">
+              <div style="font:600 34px/1.1 var(--serif);font-variation-settings:'opsz' 48">Glass Harbour</div>
+              <div class="t-caption" style="color:var(--ash);margin-top:6px">2025 · 1 h 58 · Thriller</div>
+              <div class="t-caption" style="color:rgba(242,235,221,.86);margin-top:6px;font-weight:400">A harbour pilot finds a ship that left port forty years ago.</div>
+            </div>
+          </div>
+        </div></div>
+        <div style="display:flex;align-items:flex-end"><span style="font:700 150px/0.8 var(--serif);color:rgba(242,235,221,.45);margin-right:-12px;font-variation-settings:'opsz' 144">3</span><div class="pst p5" style="width:200px;height:300px;border-radius:6px;font-size:26px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-c"/></svg><i>Hollow Pines</i></div></div>
+        <div style="display:flex;align-items:flex-end"><span style="font:700 150px/0.8 var(--serif);color:rgba(242,235,221,.45);margin-right:-12px;font-variation-settings:'opsz' 144">4</span><div class="pst p1" style="width:200px;height:300px;border-radius:6px;font-size:26px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="70" cy="110" r="26"/><use href="#ld-a"/></svg><i>Salt &amp; Ember</i></div></div>
+      </div>
+    </div>
+    <!-- row 2 -->
+    <div class="ab" style="left:176px;top:936px">
+      <div class="t-heading" style="margin-bottom:16px">Trending series</div>
+      <div style="display:flex;gap:20px">
+        <div class="pst p6" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="130" cy="80" r="18"/><use href="#ld-d"/></svg></div>
+        <div class="pst p2" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="60" cy="70" r="16"/><use href="#ld-a"/></svg></div>
+        <div class="pst p7" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="150" cy="60" r="20"/><use href="#ld-b"/></svg></div>
+        <div class="pst p8" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-c"/></svg></div>
+        <div class="pst p9" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-a"/></svg></div>
+        <div class="pst p4" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-b"/></svg></div>
+        <div class="pst p3" style="width:200px;height:300px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-c"/></svg></div>
+      </div>
+    </div>
+  </div></div>
+  <div class="cols" style="margin-top:22px">
+    <p class="note" style="flex:1"><b>One TV focus model.</b> Nothing is Paper-filled at rest on a TV. Focus flips the fill to Paper with a Night label, adds the 3 px ring and the lift; focus on what plays (Play, an episode) flips to <b>Seal</b> instead. So focus is fill + ring + size, never colour alone.</p>
+    <p class="note" style="flex:1"><b>Rail.</b> Icons rest in Stone; the current section is Paper with a short vertical brush mark (it replaces the accent bar). Posters keep 6 px corners and a Paper 12 % hairline: no mount, no shadow on TV.</p>
+    <p class="note" style="flex:1"><b>Flat Night.</b> No page glow, grain, blur or gradient except the art's static fades, which end in Night. <code>glowK</code>, <code>glass</code> and grain are 0 in every TV theme, as tokens.</p>
+  </div>
+</section>
+
+<!-- ================= 2 PHONE HOME ================= -->
+<section class="sec" id="s02">
+  <div class="sh"><span class="n">02</span><h2>Phone Home · Paper and Night</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">Same billboard pager, dots, gear, rows and the dock with the round search bubble at its end. <b>Play is ARVIO's solid button</b> (Ink by day, Paper by night) carrying the vermilion seal; it turns Seal-deep only while pressed. By day the art fades into Paper and posters sit in a thin Sheet mount; by night everything is flat ink.</p>
+  <div class="cols" style="gap:40px;align-items:flex-start">
+  <!-- DAY phone -->
+  <div class="ph"><div class="s day grain">
+    <div class="ab pst hero" style="left:0;top:0;width:390px;height:470px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="132" cy="92" r="22"/><use href="#ld-a"/></svg></div>
+    <div class="ab" style="left:0;top:0;width:390px;height:472px;background:linear-gradient(0deg,var(--paper) 0,rgba(242,235,221,.85) 18%,rgba(242,235,221,0) 52%),linear-gradient(180deg,rgba(27,23,19,.35),rgba(27,23,19,0) 18%)"></div>
+    <div class="sbar ab" style="left:0;right:0;top:0;color:var(--paper)"><span>9:41</span><i></i></div>
+    <div class="ab" style="right:16px;top:54px;width:40px;height:40px;border-radius:50%;background:rgba(27,23,19,.32);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:22px"><svg class="i"><use href="#i-gear"/></svg></div>
+    <div class="ab" style="left:16px;right:16px;top:352px">
+      <div class="p-display">The Cartographers</div>
+      <div class="p-caption c2" style="margin-top:6px;display:flex;gap:8px;align-items:center"><span style="background:#F5C518;color:#000;font:800 10px var(--sans);padding:2px 4px;border-radius:3px">IMDb</span><span style="color:var(--ink)">7.9</span>· 2024 · Drama · Mystery</div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <span class="btn b-play" style="flex:1;height:46px;font-size:16px;border-radius:12px"><svg class="i sg" style="font-size:20px"><use href="#g-seal"/></svg>Play</span>
+        <span class="btn b-sec" style="flex:1;height:46px;font-size:16px;border-radius:12px"><svg class="i" style="font-size:19px"><use href="#i-info"/></svg>More info</span>
+      </div>
+      <div style="display:flex;gap:6px;justify-content:center;margin-top:14px"><b style="width:18px;height:5px;border-radius:3px;background:var(--ink)"></b><b style="width:5px;height:5px;border-radius:3px;background:var(--stone);opacity:.5"></b><b style="width:5px;height:5px;border-radius:3px;background:var(--stone);opacity:.5"></b><b style="width:5px;height:5px;border-radius:3px;background:var(--stone);opacity:.5"></b></div>
+    </div>
+    <div class="ab" style="left:16px;top:556px;right:0">
+      <div class="p-heading" style="margin-bottom:10px">Continue watching</div>
+      <div style="display:flex;gap:10px">
+        <div><div class="pst hero2" style="width:220px;height:124px;border-radius:5px;box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--line)"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-b"/></svg><div class="track ab" style="left:10px;right:10px;bottom:9px;height:3px;background:rgba(242,235,221,.35)"><b style="width:62%;background:var(--paper)"></b></div></div><div class="p-caption" style="margin-top:9px">Glass Harbour</div></div>
+        <div><div class="pst p1" style="width:220px;height:124px;border-radius:5px;box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--line)"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-a"/></svg></div></div>
+      </div>
+      <div class="p-heading" style="margin:20px 0 10px">Trending films</div>
+      <div style="display:flex;gap:10px">
+        <div class="pst p3" style="width:108px;height:162px;border-radius:4px;box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--line)"><svg viewBox="0 0 200 300"><use href="#ld-c"/></svg></div>
+        <div class="pst p6" style="width:108px;height:162px;border-radius:4px;box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--line)"><svg viewBox="0 0 200 300"><use href="#ld-d"/></svg></div>
+        <div class="pst p9" style="width:108px;height:162px;border-radius:4px;box-shadow:0 0 0 3px var(--sheet),0 0 0 4px var(--line)"><svg viewBox="0 0 200 300"><use href="#ld-a"/></svg></div>
+      </div>
+    </div>
+    <!-- dock -->
+    <div class="ab" style="left:16px;right:16px;bottom:26px;display:flex;gap:10px;align-items:center">
+      <div style="flex:1;height:62px;border-radius:31px;background:rgba(250,246,238,.97);box-shadow:inset 0 0 0 1px var(--line),0 8px 24px -10px rgba(27,23,19,.35);display:flex;justify-content:space-around;align-items:center;padding:0 6px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:600 10.5px var(--sans);color:var(--ink)"><svg class="i" style="font-size:23px"><use href="#i-home"/></svg>Home<svg viewBox="0 0 40 6" style="width:18px;height:4px;fill:var(--ink);margin-top:-1px"><use href="#brush" transform="scale(.1 .6)"/></svg></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10.5px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:23px"><use href="#i-film"/></svg>Browse<i style="height:3px"></i></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10.5px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:23px"><use href="#i-live"/></svg>TV<i style="height:3px"></i></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10.5px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:23px"><use href="#i-book"/></svg>Library<i style="height:3px"></i></div>
+      </div>
+      <div style="width:62px;height:62px;border-radius:50%;background:rgba(250,246,238,.97);box-shadow:inset 0 0 0 1.5px var(--ink),0 8px 24px -10px rgba(27,23,19,.35);display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--ink)"><svg class="i"><use href="#i-search"/></svg></div>
+    </div>
+  </div></div>
+  <!-- NIGHT phone -->
+  <div class="ph"><div class="s night">
+    <div class="ab pst hero" style="left:0;top:0;width:390px;height:470px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="132" cy="92" r="22"/><use href="#ld-a"/></svg></div>
+    <div class="ab" style="left:0;top:0;width:390px;height:472px;background:linear-gradient(0deg,var(--night) 0,rgba(15,13,11,.8) 20%,rgba(15,13,11,0) 55%),linear-gradient(180deg,rgba(15,13,11,.45),rgba(15,13,11,0) 18%)"></div>
+    <div class="sbar ab" style="left:0;right:0;top:0;color:var(--paper)"><span>9:41</span><i></i></div>
+    <div class="ab" style="right:16px;top:54px;width:40px;height:40px;border-radius:50%;background:rgba(15,13,11,.45);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:22px"><svg class="i"><use href="#i-gear"/></svg></div>
+    <div class="ab" style="left:16px;right:16px;top:352px">
+      <div class="p-display">The Cartographers</div>
+      <div class="p-caption c2" style="margin-top:6px;display:flex;gap:8px;align-items:center"><span style="background:#F5C518;color:#000;font:800 10px var(--sans);padding:2px 4px;border-radius:3px">IMDb</span><span style="color:var(--paper)">7.9</span>· 2024 · Drama · Mystery</div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <span class="btn b-play" style="flex:1;height:46px;font-size:16px;border-radius:12px"><svg class="i sg" style="font-size:20px"><use href="#g-seal"/></svg>Play</span>
+        <span class="btn b-sec" style="flex:1;height:46px;font-size:16px;border-radius:12px"><svg class="i" style="font-size:19px"><use href="#i-info"/></svg>More info</span>
+      </div>
+      <div style="display:flex;gap:6px;justify-content:center;margin-top:14px"><b style="width:18px;height:5px;border-radius:3px;background:var(--paper)"></b><b style="width:5px;height:5px;border-radius:3px;background:var(--stone)"></b><b style="width:5px;height:5px;border-radius:3px;background:var(--stone)"></b><b style="width:5px;height:5px;border-radius:3px;background:var(--stone)"></b></div>
+    </div>
+    <div class="ab" style="left:16px;top:556px;right:0">
+      <div class="p-heading" style="margin-bottom:10px">Continue watching</div>
+      <div style="display:flex;gap:10px">
+        <div><div class="pst hero2" style="width:220px;height:124px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-b"/></svg><div class="track ab" style="left:10px;right:10px;bottom:9px;height:3px;background:rgba(242,235,221,.3)"><b style="width:62%;background:var(--paper)"></b></div></div><div class="p-caption" style="margin-top:9px">Glass Harbour</div></div>
+        <div><div class="pst p1" style="width:220px;height:124px;border-radius:5px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-a"/></svg></div></div>
+      </div>
+      <div class="p-heading" style="margin:20px 0 10px">Trending films</div>
+      <div style="display:flex;gap:10px">
+        <div class="pst p3" style="width:108px;height:162px;border-radius:4px"><svg viewBox="0 0 200 300"><use href="#ld-c"/></svg></div>
+        <div class="pst p6" style="width:108px;height:162px;border-radius:4px"><svg viewBox="0 0 200 300"><use href="#ld-d"/></svg></div>
+        <div class="pst p9" style="width:108px;height:162px;border-radius:4px"><svg viewBox="0 0 200 300"><use href="#ld-a"/></svg></div>
+      </div>
+    </div>
+    <div class="ab" style="left:16px;right:16px;bottom:26px;display:flex;gap:10px;align-items:center">
+      <div style="flex:1;height:62px;border-radius:31px;background:rgba(27,23,19,.97);box-shadow:inset 0 0 0 1px var(--line);display:flex;justify-content:space-around;align-items:center;padding:0 6px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:600 10.5px var(--sans);color:var(--paper)"><svg class="i" style="font-size:23px"><use href="#i-home"/></svg>Home<svg viewBox="0 0 40 6" style="width:18px;height:4px;fill:var(--paper);margin-top:-1px"><use href="#brush" transform="scale(.1 .6)"/></svg></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10.5px var(--sans);color:var(--ash)"><svg class="i" style="font-size:23px"><use href="#i-film"/></svg>Browse<i style="height:3px"></i></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10.5px var(--sans);color:var(--ash)"><svg class="i" style="font-size:23px"><use href="#i-live"/></svg>TV<i style="height:3px"></i></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;font:500 10.5px var(--sans);color:var(--ash)"><svg class="i" style="font-size:23px"><use href="#i-book"/></svg>Library<i style="height:3px"></i></div>
+      </div>
+      <div style="width:62px;height:62px;border-radius:50%;background:rgba(27,23,19,.97);box-shadow:inset 0 0 0 1.5px var(--paper);display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--paper)"><svg class="i"><use href="#i-search"/></svg></div>
+    </div>
+  </div></div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:16px;padding-top:6px">
+    <div class="cap">What changed, what did not</div>
+    <p class="note"><b>Layout: none.</b> Pager art, Dots, gear top right, Continue watching then catalogue rows, the four-tab dock with Search as a round bubble. On iOS 26 the system Liquid Glass bar replaces the dock, tinted Ink, never red.</p>
+    <p class="note"><b>Red stays rare.</b> At rest the only vermilion on Home is the seal inside Play. Pressed: Seal-deep fill, Paper label (5.15 : 1), scale 0.97, 100 ms.</p>
+    <p class="note"><b>Mount, decided up front.</b> A 3 pt Sheet border plus a 1 px Ink 14 % hairline, drawn as borders of the poster's own view: no shadow, no elevation, no extra layer. It stays in virtualised rows and grids; the perf gate (p90 ≤ 50 ms at 1×) runs on a low-end Android build before it ships.</p>
+    <p class="note"><b>Grain, decided up front.</b> One pre-rendered 240 px tile at 3 %, baked into the page background under the content (never an overlay above scrolling content). Off on <code>low</code> devices (&lt; 1.75 GB), on every TV and in Night.</p>
+    <p class="note"><b>Dock selection</b> is Ink (day) / Paper (night) plus a short brush stroke under the label. Selection is never vermilion.</p>
+  </div>
+  </div>
+</section>
+
+<!-- ================= 3 TITLE PAGE ================= -->
+<section class="sec" id="s03">
+  <div class="sh"><span class="n">03</span><h2>Title page · TV, phone, sources</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">Play first, as ARVIO. On a remote the actions are icons alone at rest; the focused one fills and shows its name (ARVIO's filled action). <b>Only the action that plays fills with Seal</b>; Trailer, Sources, Watchlist and the rest flip to Paper. On touch, Play and Sources share a row and the other actions are tiles.</p>
+  <div class="tv"><div class="s night">
+    <div class="ab pst hero2" style="right:0;top:0;width:1400px;height:800px"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="230" cy="52" r="14"/><use href="#wd-b"/></svg></div>
+    <div class="ab" style="right:0;top:0;width:1406px;height:800px;background:linear-gradient(90deg,var(--night) 0,var(--night) 1%,rgba(15,13,11,.88) 24%,rgba(15,13,11,0) 60%),linear-gradient(0deg,var(--night) 0,rgba(15,13,11,0) 40%)"></div>
+    <div class="ab" style="left:112px;top:96px;width:900px">
+      <div class="t-display" style="font-size:80px">The Cartographers</div>
+      <div class="t-caption c2" style="margin:18px 0 14px;display:flex;gap:16px;align-items:center"><span style="background:#F5C518;color:#000;font:800 16px var(--sans);padding:3px 7px;border-radius:4px">IMDb</span><span style="color:var(--paper)">7.9</span><span>2024</span><span>3 seasons</span><span style="border:1.5px solid var(--line2);padding:1px 8px;border-radius:4px">TV-14</span><span>Drama · Mystery</span></div>
+      <div class="t-body" style="color:rgba(242,235,221,.86);max-width:780px">Two surveyors map a coastline that will not stay still. Each morning the tide has moved a village; each night someone redraws the map.</div>
+      <div style="display:flex;gap:18px;margin-top:34px;align-items:center">
+        <span class="btn tvp" style="height:72px;padding:0 30px;font-size:26px;transform-origin:left center;margin-right:16px"><svg class="i sg" style="font-size:32px"><use href="#g-seal"/></svg>Resume S1 E3</span>
+        <span style="width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-sources"/></svg></span>
+        <span style="width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-trailer"/></svg></span>
+        <span style="width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-book"/></svg></span>
+        <span style="width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-check"/></svg></span>
+        <span style="width:72px;height:72px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-dots"/></svg></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;margin-top:22px;width:340px"><div class="track" style="flex:1;height:5px"><b style="width:46%"></b></div><span class="t-caption c2">28 min left</span></div>
+    </div>
+    <div class="ab" style="left:112px;top:640px;right:0">
+      <div style="display:flex;gap:14px;margin-bottom:22px">
+        <span class="btn" style="height:52px;padding:0 24px;font-size:22px;background:var(--washhi);box-shadow:inset 0 0 0 1.5px var(--paper)">Season 1</span>
+        <span class="btn" style="height:52px;padding:0 24px;font-size:22px;color:var(--ash)">Season 2</span>
+        <span class="btn" style="height:52px;padding:0 24px;font-size:22px;color:var(--ash)">Season 3</span>
+      </div>
+      <div style="display:flex;gap:24px">
+        <div><div class="pst p2" style="width:400px;height:225px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-a"/></svg><div class="track ab" style="left:14px;right:14px;bottom:12px;height:5px;background:rgba(242,235,221,.3)"><b style="width:100%;background:var(--paper)"></b></div></div><div class="t-caption" style="margin-top:12px"><span class="c2">1 ·</span> The Survey</div></div>
+        <div><div class="pst p8" style="width:400px;height:225px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-d"/></svg><div class="track ab" style="left:14px;right:14px;bottom:12px;height:5px;background:rgba(242,235,221,.3)"><b style="width:100%;background:var(--paper)"></b></div></div><div class="t-caption" style="margin-top:12px"><span class="c2">2 ·</span> Low Water</div></div>
+        <div><div class="pst p4" style="width:400px;height:225px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-b"/></svg><div class="track ab" style="left:14px;right:14px;bottom:12px;height:5px;background:rgba(242,235,221,.3)"><b style="width:46%;background:var(--paper)"></b></div></div><div class="t-caption" style="margin-top:12px"><span class="c2">3 ·</span> The Salt Road</div></div>
+        <div><div class="pst p5" style="width:400px;height:225px;border-radius:6px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-c"/></svg></div><div class="t-caption" style="margin-top:12px"><span class="c2">4 ·</span> Inland</div></div>
+      </div>
+    </div>
+  </div></div>
+  <!-- separate state frames of the TV action row (same scale as the TV above) -->
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:22px">
+    <div class="night" style="border-radius:12px;padding:16px 22px 14px">
+      <div class="cap" style="color:var(--ash);margin-bottom:14px">Focus on Play</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="btn tvp" style="height:42px;padding:0 16px;font-size:15px;border-radius:9px"><svg class="i sg" style="font-size:18px"><use href="#g-seal"/></svg>Resume S1 E3</span>
+        <span style="width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px"><svg class="i"><use href="#i-sources"/></svg></span>
+        <span style="width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px"><svg class="i"><use href="#i-trailer"/></svg></span>
+        <span style="width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px"><svg class="i"><use href="#i-book"/></svg></span>
+      </div>
+      <div class="note" style="color:var(--ash);font-size:11.5px;margin-top:14px">Seal fill, Night label, ring, ×1.05. The only red on the page.</div>
+    </div>
+    <div class="night" style="border-radius:12px;padding:16px 22px 14px">
+      <div class="cap" style="color:var(--ash);margin-bottom:14px">Focus on Trailer</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="btn tvb" style="height:42px;padding:0 14px;font-size:15px;border-radius:9px"><svg class="i sg" style="font-size:18px"><use href="#g-seal"/></svg>Resume S1 E3</span>
+        <span style="width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:20px"><svg class="i"><use href="#i-sources"/></svg></span>
+        <span class="btn tvf" style="height:42px;padding:0 14px;font-size:15px;border-radius:9px"><svg class="i" style="font-size:19px"><use href="#i-trailer"/></svg>Trailer</span>
+      </div>
+      <div class="note" style="color:var(--ash);font-size:11.5px;margin-top:14px">Paper fill, Night label, ring. Play steps back to a raised fill that keeps its seal glyph.</div>
+    </div>
+    <div class="night" style="border-radius:12px;padding:16px 22px 14px">
+      <div class="cap" style="color:var(--ash);margin-bottom:14px">Focus on an episode</div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div class="ring" style="border-radius:5px;outline-color:var(--paper);transform:scale(1.05);transform-origin:left center">
+          <div class="pst p4" style="width:150px;height:84px;border-radius:5px"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-b"/></svg>
+            <svg class="ab" viewBox="0 0 24 24" style="left:auto;top:auto;right:7px;bottom:7px;width:20px;height:20px;inset:auto 7px 7px auto"><rect x="1" y="1" width="22" height="22" rx="2" fill="#0F0D0B"/><g transform="translate(12 12) scale(.78) translate(-12 -12)" color="#E0432A"><use href="#g-seal"/></g></svg>
+          </div>
+        </div>
+        <div style="margin-left:8px"><div style="font:600 15px var(--serif)">3 · The Salt Road</div><div style="font:500 12px var(--sans);color:var(--ash)">52 min · 28 min left</div></div>
+      </div>
+      <div class="note" style="color:var(--ash);font-size:11.5px;margin-top:14px">OK plays, so the focused still carries a small static seal (Night edge). Never on Home or Browse cards, where OK opens the title page.</div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:36px;gap:40px">
+  <!-- phone title page (day) -->
+  <div class="ph"><div class="s day grain">
+    <div class="ab pst hero2" style="left:0;top:0;width:390px;height:300px"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="230" cy="52" r="14"/><use href="#wd-b"/></svg></div>
+    <div class="ab" style="left:0;top:0;width:390px;height:302px;background:linear-gradient(0deg,var(--paper) 0,rgba(242,235,221,0) 38%),linear-gradient(180deg,rgba(27,23,19,.35),rgba(27,23,19,0) 26%)"></div>
+    <div class="sbar ab" style="left:0;right:0;top:0;color:var(--paper)"><span>9:41</span><i></i></div>
+    <div class="ab" style="left:12px;top:52px;width:40px;height:40px;border-radius:50%;background:rgba(27,23,19,.32);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:24px"><svg class="i"><use href="#i-back"/></svg></div>
+    <div class="ab" style="left:16px;right:16px;top:262px">
+      <div class="p-display">The Cartographers</div>
+      <div class="p-caption c2" style="margin-top:6px">7.9 · 2024 · 3 seasons · TV-14 · Drama</div>
+      <div class="p-body" style="margin-top:8px;color:#3A332B">Two surveyors map a coastline that will not stay still. Each night someone redraws the map.</div>
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <span class="btn b-play" style="flex:1.4;height:52px;font-size:16px;border-radius:12px"><svg class="i sg" style="font-size:20px"><use href="#g-seal"/></svg>Resume S1 E3</span>
+        <span class="btn b-sec" style="flex:1;height:52px;font-size:16px;border-radius:12px;background:var(--sheet)"><svg class="i" style="font-size:19px"><use href="#i-sources"/></svg>Sources<svg class="i" style="font-size:16px;color:var(--stoned)"><use href="#i-chev"/></svg></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><div class="track" style="flex:1;height:3px"><b style="width:46%"></b></div><span class="p-caption c2">28 min left</span></div>
+      <div style="display:flex;justify-content:space-around;margin-top:16px">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px" class="p-caption"><span style="width:44px;height:44px;border-radius:50%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font-size:21px"><svg class="i"><use href="#i-trailer"/></svg></span>Trailer</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px" class="p-caption"><span style="width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:21px"><svg class="i"><use href="#i-book"/></svg></span>Watchlist</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px" class="p-caption"><span style="width:44px;height:44px;border-radius:50%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font-size:21px"><svg class="i"><use href="#i-check"/></svg></span>Watched</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px" class="p-caption"><span style="width:44px;height:44px;border-radius:50%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font-size:21px"><svg class="i"><use href="#i-share"/></svg></span>Share</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:20px">
+        <span class="chip sel" style="height:32px;padding:0 14px;font-size:13px">Season 1</span>
+        <span class="chip" style="height:32px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;color:var(--stoned)">Season 2</span>
+        <span class="chip" style="height:32px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px;color:var(--stoned)">Season 3</span>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:14px;align-items:center">
+        <div class="pst p4" style="width:128px;height:72px;border-radius:4px;box-shadow:0 0 0 2px var(--sheet),0 0 0 3px var(--line)"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-b"/></svg><div class="track ab" style="left:6px;right:6px;bottom:5px;height:3px;background:rgba(242,235,221,.4)"><b style="width:46%;background:var(--paper)"></b></div></div>
+        <div><div class="p-heading" style="font-size:15px">3 · The Salt Road</div><div class="p-caption c2" style="margin-top:2px">52 min · 28 min left</div></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:12px;align-items:center">
+        <div class="pst p5" style="width:128px;height:72px;border-radius:4px;box-shadow:0 0 0 2px var(--sheet),0 0 0 3px var(--line)"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-c"/></svg></div>
+        <div><div class="p-heading" style="font-size:15px">4 · Inland</div><div class="p-caption c2" style="margin-top:2px">49 min</div></div>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:12px;align-items:center">
+        <div class="pst p8" style="width:128px;height:72px;border-radius:4px;box-shadow:0 0 0 2px var(--sheet),0 0 0 3px var(--line)"><svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice"><use href="#ld-d"/></svg></div>
+        <div><div class="p-heading" style="font-size:15px">5 · Ferry Rights</div><div class="p-caption c2" style="margin-top:2px">55 min</div></div>
+      </div>
+    </div>
+  </div></div>
+  <!-- phone sources sheet (day) -->
+  <div class="ph"><div class="s day">
+    <div class="ab pst hero2" style="left:0;top:0;width:390px;height:300px"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-b"/></svg></div>
+    <div class="ab" style="inset:0;background:var(--cover)"></div>
+    <div class="sbar ab" style="left:0;right:0;top:0;color:var(--paper)"><span>9:41</span><i></i></div>
+    <div class="ab grain" style="left:0;right:0;top:150px;bottom:0;background:var(--sheet);border-radius:24px 24px 0 0;padding:10px 16px 0;box-shadow:0 -1px 0 var(--line)">
+      <div style="width:36px;height:5px;border-radius:3px;background:rgba(27,23,19,.22);margin:0 auto 14px"></div>
+      <div style="display:flex;align-items:flex-start">
+        <div style="flex:1"><div class="p-title">Sources</div><div class="p-caption c2" style="margin-top:2px">The Cartographers · S1 E3 · 3 of 4 searched</div></div>
+        <span style="width:32px;height:32px;border-radius:50%;background:var(--wash);display:flex;align-items:center;justify-content:center;font-size:16px"><svg class="i"><use href="#i-close"/></svg></span>
+      </div>
+      <div class="p-label c2" style="margin:18px 0 8px">Living room · Jellyfin</div>
+      <div style="background:var(--paper);border-radius:12px;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--line)">
+        <div style="display:flex;align-items:center;gap:8px"><span class="p-body" style="font-weight:600;flex:1">S01E03 · The Salt Road</span><span class="chip" style="height:22px;padding:0 7px;background:var(--ink);color:var(--paper);font-size:11px">Last used</span></div>
+        <div style="display:flex;gap:6px;margin-top:8px"><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">1080p</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">HEVC</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px;color:var(--stoned)">2.1 GB</span></div>
+      </div>
+      <div class="p-label c2" style="margin:16px 0 8px">Archive · add-on</div>
+      <div style="background:var(--paper);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)">
+        <div style="padding:12px 14px;border-bottom:1px solid var(--line)"><div class="p-body" style="font-weight:600">The.Cartographers.S01E03.2160p</div><div style="display:flex;gap:6px;margin-top:8px"><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">4K</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">HDR</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px;color:var(--stoned)">14.2 GB</span></div></div>
+        <div style="padding:12px 14px"><div class="p-body" style="font-weight:600">The.Cartographers.S01E03.720p</div><div style="display:flex;gap:6px;margin-top:8px"><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">720p</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">H.264</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px;color:var(--stoned)">1.1 GB</span></div></div>
+      </div>
+      <div class="p-label c2" style="margin:16px 0 8px;display:flex;align-items:center;gap:8px">Home playlist · M3U
+        <svg class="mk" viewBox="0 0 200 200" width="16" height="16" style="color:var(--ink)"><use href="#m-enso-s" opacity=".22"/><use href="#m-arc"/></svg></div>
+      <div style="background:var(--paper);border-radius:12px;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--line)">
+        <div class="p-caption">Channels 120,345 / 300,000 · 40%</div>
+        <div class="track" style="height:3px;margin-top:8px"><b style="width:40%"></b></div>
+      </div>
+      <div class="p-label c2" style="margin:16px 0 8px">Provider · Xtream</div>
+      <div style="background:var(--paper);border-radius:12px;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:10px">
+        <div style="flex:1"><div class="p-body" style="font-weight:600">The Cartographers 1x03</div><div style="display:flex;gap:6px;margin-top:8px"><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">1080p</span><span class="chip" style="height:22px;padding:0 7px;box-shadow:inset 0 0 0 1px var(--line2);font-size:11px">MKV</span></div></div>
+      </div>
+      <div class="p-caption c2" style="text-align:center;margin-top:18px">Play tries them in your order: Settings › Sources</div>
+    </div>
+  </div></div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:16px;padding-top:6px">
+    <div class="cap">Title page rules</div>
+    <p class="note"><b>Remote.</b> Focus on Play = Seal fill, Night label (4.62), 3 px Paper ring, ×1.05. Focus on any other action = Paper fill, Night label, same ring and lift. Rest = Paper icon alone. Play is always first.</p>
+    <p class="note"><b>Seasons and chips.</b> Selected = a 1.5 px edge in the text colour with a light wash; focused = the fill flip. Selection is ink, never red.</p>
+    <p class="note"><b>Progress</b> is Ink (day) / Paper (night) on a Stone 32 % track, its head cut like a dry brush leaving the paper (a static cap, no animation).</p>
+    <p class="note"><b>Sources sheet at rest</b> (the frame that matters): grouped by source as today, "Last used" a small Ink chip. A group still answering shows the 16 pt Drawing ring (no face, no seal); a playlist still syncing shows its SyncLine. A press flashes Seal-deep for 100 ms (shown in 08), then the player opens.</p>
+    <p class="note"><b>Wide screens</b> keep the right side panel; on Night the sheet is Ink #1B1713 with a Paper 12 % edge.</p>
+  </div>
+  </div>
+</section>
+
+<!-- ================= 4 PLAYER ================= -->
+<section class="sec" id="s04">
+  <div class="sh"><span class="n">04</span><h2>Player HUD · VOD and live</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">The player always draws with the media palette (dark in every theme). Video stays bare: no mark, no texture. Every line of HUD text sits on a Night scrim of at least 80 % and is Paper, never Ash (Ash on an 80 % scrim over a white frame is 3.9 : 1, Paper is 9.1). Focus is the same fill flip as everywhere on TV; the seek knob becomes <b>a square seal you slide</b>, shown only while the bar is focused.</p>
+  <div class="cap" style="margin-bottom:10px">VOD · focus on the seek bar</div>
+  <div class="tv"><div class="s night">
+    <div class="ab pst hero" style="inset:0"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><circle class="sunc" cx="232" cy="48" r="20"/><use href="#wd-a"/></svg></div>
+    <div class="ab" style="inset:0;background:linear-gradient(180deg,rgba(15,13,11,.88) 0,rgba(15,13,11,.8) 12%,rgba(15,13,11,0) 30%,rgba(15,13,11,0) 52%,rgba(15,13,11,.82) 74%,rgba(15,13,11,.92) 100%)"></div>
+    <div class="ab" style="left:96px;top:64px;right:96px;display:flex;align-items:flex-start">
+      <div style="flex:1"><div class="t-title">The Cartographers</div><div class="t-caption" style="margin-top:8px;color:rgba(242,235,221,.86)">S1 E3 · The Salt Road</div></div>
+      <div class="t-heading" style="font-family:var(--sans);font-weight:500">21:48</div>
+    </div>
+    <span class="ab btn tvb" style="right:96px;bottom:290px;height:60px;padding:0 26px;font-size:24px;background:rgba(42,36,31,.92)">Skip intro<svg class="i" style="font-size:24px"><use href="#i-next"/></svg></span>
+    <div class="ab" style="left:96px;right:96px;bottom:206px">
+      <div class="track" style="height:8px;background:rgba(242,235,221,.24)"><i style="position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:99px;background:rgba(242,235,221,.3)"></i><b style="width:46%;background:var(--paper)"></b>
+        <span style="position:absolute;left:46%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:2px;background:var(--seal);box-shadow:0 0 0 4px var(--paper),0 0 0 7px rgba(15,13,11,.6);transform:rotate(-3deg)"></span>
+        <span style="position:absolute;left:46%;bottom:34px;transform:translateX(-50%);font:600 24px var(--sans);padding:6px 12px;border-radius:6px;background:rgba(15,13,11,.9);font-variant-numeric:tabular-nums">24:13</span>
+      </div>
+      <div class="t-caption" style="display:flex;margin-top:20px;font-variant-numeric:tabular-nums;color:rgba(242,235,221,.86)"><span>24:13</span><span style="margin-left:auto">−28:27 · Ends at 22:41</span></div>
+    </div>
+    <div class="ab" style="left:96px;right:96px;bottom:64px;display:flex;align-items:center">
+      <div style="display:flex;gap:22px;flex:1">
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-tracks"/></svg></span>
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-episodes"/></svg></span>
+      </div>
+      <div style="display:flex;gap:28px;align-items:center">
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:36px"><svg class="i"><use href="#i-b10"/></svg></span>
+        <span style="width:92px;height:92px;border-radius:50%;background:rgba(42,36,31,.9);box-shadow:inset 0 0 0 1.5px rgba(242,235,221,.3);display:flex;align-items:center;justify-content:center;font-size:42px"><svg class="i"><use href="#i-pause"/></svg></span>
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:36px"><svg class="i"><use href="#i-f10"/></svg></span>
+      </div>
+      <div style="display:flex;gap:22px;flex:1;justify-content:flex-end">
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+    </div>
+  </div></div>
+  <div class="cap" style="margin:30px 0 10px">Live · a bright frame · focus on Back to live</div>
+  <div class="tv"><div class="s night">
+    <div class="ab pst sky" style="inset:0"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><circle cx="250" cy="34" r="22" fill="#fffbe9"/><use href="#wd-a" style="color:#5a2a1a"/></svg></div>
+    <div class="ab" style="inset:0;background:linear-gradient(180deg,rgba(15,13,11,.9) 0,rgba(15,13,11,.84) 13%,rgba(15,13,11,0) 30%,rgba(15,13,11,0) 50%,rgba(15,13,11,.84) 72%,rgba(15,13,11,.94) 100%)"></div>
+    <div class="ab" style="left:96px;top:64px;right:96px;display:flex;align-items:center;gap:22px">
+      <span class="t-heading" style="font-family:var(--sans);font-variant-numeric:tabular-nums;color:rgba(242,235,221,.86)">107</span>
+      <span style="width:96px;height:60px;border-radius:8px;background:rgba(242,235,221,.12);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font:700 22px var(--serif)">S1</span>
+      <div style="flex:1"><div class="t-heading">Sport One</div><div class="t-caption" style="margin-top:2px;color:rgba(242,235,221,.86)">Harbour Cup · Final · 21:00 – 22:45</div></div>
+      <div style="text-align:right"><div class="t-heading" style="font-family:var(--sans);font-weight:500">21:48</div><div class="t-caption" style="color:rgba(242,235,221,.86)">Next 22:45 · Late Edition</div></div>
+    </div>
+    <div class="ab" style="left:96px;right:96px;bottom:206px">
+      <div style="display:flex;align-items:center;gap:18px;margin-bottom:24px">
+        <span class="live behind" style="font-size:30px">LIVE</span>
+        <span style="font:600 26px var(--sans);font-variant-numeric:tabular-nums">−0:42</span><span class="t-caption" style="color:rgba(242,235,221,.86)">behind live</span>
+      </div>
+      <div class="track" style="height:8px;background:rgba(242,235,221,.24)"><b style="width:43%;background:var(--paper)"></b><i style="position:absolute;left:43.2%;width:3.2%;top:0;bottom:0;background:rgba(242,235,221,.16)"></i><span style="position:absolute;left:46.4%;top:-9px;bottom:-9px;width:5px;border-radius:1px;background:var(--seal)"></span></div>
+      <div class="t-caption" style="display:flex;margin-top:20px;font-variant-numeric:tabular-nums;color:rgba(242,235,221,.86)"><span>21:00</span><span style="margin-left:auto">22:45</span></div>
+    </div>
+    <div class="ab" style="left:96px;right:96px;bottom:64px;display:flex;align-items:center">
+      <div style="display:flex;gap:22px;flex:1">
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-list"/></svg></span>
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:34px"><svg class="i"><use href="#i-tracks"/></svg></span>
+      </div>
+      <div style="display:flex;gap:24px;align-items:center">
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:32px"><svg class="i"><use href="#i-prev"/></svg></span>
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:36px"><svg class="i"><use href="#i-b10"/></svg></span>
+        <span style="width:92px;height:92px;border-radius:50%;background:rgba(42,36,31,.9);box-shadow:inset 0 0 0 1.5px rgba(242,235,221,.3);display:flex;align-items:center;justify-content:center;font-size:42px"><svg class="i"><use href="#i-pause"/></svg></span>
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:36px"><svg class="i"><use href="#i-f10"/></svg></span>
+        <span style="width:76px;height:76px;border-radius:50%;background:rgba(42,36,31,.9);display:flex;align-items:center;justify-content:center;font-size:32px"><svg class="i"><use href="#i-next"/></svg></span>
+      </div>
+      <div style="display:flex;flex:1;justify-content:flex-end">
+        <span class="btn tvf" style="height:70px;padding:0 28px;font-size:26px;transform-origin:right center"><span class="sq" style="font-size:30px"></span>Back to live</span>
+      </div>
+    </div>
+  </div></div>
+  <div class="cols" style="margin-top:22px">
+    <p class="note" style="flex:1"><b>Seek.</b> Paper fill on Paper 24 %, buffered Paper 30 %, the fill's head a dry-brush cut. Focused: the knob appears as a Seal square with a 4 px Paper edge, −3°, and the time above it. Unfocused, no knob: the picture carries the colour.</p>
+    <p class="note" style="flex:1"><b>Live.</b> At the edge: the solid stamp <span class="live" style="font-size:15px">LIVE</span> (Seal, Night letters, 4.62). Behind: the same stamp in a raised fill with a Seal frame and a Paper label <span class="live behind" style="font-size:15px">LIVE</span> (12.9), plus "−0:42". The live line is Paper with a 5 px Seal tick at now; never a red stroke.</p>
+    <p class="note" style="flex:1"><b>Transport</b> (ARVIO's live row): previous channel, −10 s, play/pause, +10 s, next channel; channel list and tracks on the left; Back to live on the right. Rest = raised disc, focus = Paper fill + ring + lift, press = Seal-deep.</p>
+  </div>
+</section>
+
+<!-- ================= 5 TV LIVE GUIDE ================= -->
+<section class="sec" id="s05">
+  <div class="sh"><span class="n">05</span><h2>TV live · channels and guide</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">The drawer, the programme band with its preview, the ruler and the rows stay as ARVIO's guide. Live becomes one colour: the NOW stamp, the now-line, the playing bars and the LIVE stamp are all Seal (today they mix ember and accent). The focused row is inverted: Paper with Ink text, like a printed slip. Guide text is 22 px at 1080p.</p>
+  <div class="tv"><div class="s night">
+    <!-- rail (collapsed) -->
+    <div class="ab" style="left:0;top:0;bottom:0;width:112px;display:flex;flex-direction:column;align-items:center;padding:56px 0 48px;color:var(--stone);font-size:34px;gap:44px">
+      <svg class="i"><use href="#i-search"/></svg><svg class="i" style="margin-top:52px"><use href="#i-home"/></svg><svg class="i"><use href="#i-film"/></svg><svg class="i"><use href="#i-series"/></svg><span style="color:var(--paper)"><svg class="i"><use href="#i-live"/></svg></span><svg class="i"><use href="#i-book"/></svg>
+    </div>
+    <!-- drawer -->
+    <div class="ab" style="left:112px;top:0;bottom:0;width:300px;background:var(--ink);box-shadow:1px 0 0 var(--line);padding:56px 0 0">
+      <div class="t-label c2" style="padding:0 28px 14px">Channels</div>
+      <div class="t-caption" style="padding:14px 28px;display:flex;gap:12px;align-items:center"><svg class="i" style="font-size:24px"><use href="#i-staron"/></svg>Favourites</div>
+      <div class="t-caption" style="padding:14px 28px;color:var(--ash)">Recent</div>
+      <div class="t-caption" style="padding:14px 28px;color:var(--ash);display:flex">All channels<span style="margin-left:auto">9,214</span></div>
+      <div class="t-label c2" style="padding:20px 28px 8px">Home playlist</div>
+      <div class="t-caption" style="padding:14px 28px;margin:0 14px;border-radius:10px;background:var(--washhi);display:flex;align-items:center"><span>Cinema</span><span class="c2" style="margin-left:auto">212</span></div>
+      <div class="t-caption" style="padding:14px 28px;color:var(--ash)">News</div>
+      <div class="t-caption" style="padding:14px 28px;color:var(--ash)">Sport</div>
+      <div class="t-caption" style="padding:14px 28px;color:var(--ash)">Documentaries</div>
+      <div class="t-caption" style="padding:14px 28px;color:var(--ash)">Kids</div>
+    </div>
+    <!-- band -->
+    <div class="ab" style="left:460px;top:60px;width:820px">
+      <div class="t-caption c2" style="display:flex;gap:14px;align-items:center">104 · Cinema Classic <span class="live" style="font-size:22px">LIVE</span></div>
+      <div class="t-title" style="margin-top:12px;font-size:48px">Ironwood</div>
+      <div class="t-caption c2" style="margin-top:8px">21:00 – 22:45 · Western · 1962</div>
+      <div class="t-body" style="margin-top:14px;color:rgba(242,235,221,.86)">A surveyor and a widow hold a timber claim through one hard winter while the railway creeps closer.</div>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:20px;width:520px"><div class="track" style="flex:1;height:5px"><b style="width:46%"></b></div><span class="t-caption c2">57 min left</span></div>
+    </div>
+    <div class="ab pst hero2" style="right:48px;top:56px;width:480px;height:270px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-b"/></svg><span class="live ab" style="left:16px;top:16px;font-size:20px">LIVE</span></div>
+    <!-- ruler -->
+    <div class="ab" style="left:440px;right:0;top:372px;height:44px">
+      <span class="t-caption c2 ab" style="left:300px">20:30</span><span class="t-caption c2 ab" style="left:592px">21:00</span><span class="t-caption c2 ab" style="left:884px">21:30</span><span class="t-caption c2 ab" style="left:1176px">22:00</span><span class="t-caption c2 ab" style="left:1468px">22:30</span>
+      <span class="ab" style="left:1024px;top:-6px;background:var(--seal);color:var(--night);font:700 22px/1 var(--sans);padding:7px 10px;border-radius:2px;transform:rotate(-2deg)">21:48</span>
+    </div>
+    <!-- rows -->
+    <div class="ab" style="left:440px;right:0;top:424px">
+      <!-- row helper: channel cell 280 + programmes; 9.73 px/min from 20:30 at x=300 -->
+      <div style="display:flex;height:92px;margin-bottom:8px">
+        <div style="width:290px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:8px;background:var(--wash)"><span class="t-caption c2" style="width:40px">101</span><span style="width:60px;height:40px;border-radius:6px;background:rgba(242,235,221,.1);display:flex;align-items:center;justify-content:center;font:700 16px var(--serif)">N24</span><span class="t-caption">News 24</span></div>
+        <div style="display:flex;margin-left:10px;flex:1;gap:6px;overflow:hidden">
+          <div class="t-caption" style="width:286px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ash)">Evening Bulletin</div>
+          <div class="t-caption" style="width:578px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.12)">World Tonight<div class="track" style="height:3px;margin-top:12px;width:60%"><b style="width:76%"></b></div></div>
+          <div class="t-caption" style="width:400px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ash)">Weather</div>
+        </div>
+      </div>
+      <div style="display:flex;height:92px;margin-bottom:8px">
+        <div style="width:290px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:8px;background:var(--paper);color:var(--ink)"><span class="t-caption" style="width:40px;color:var(--stoned)">104</span><span style="width:60px;height:40px;border-radius:6px;background:rgba(27,23,19,.08);display:flex;align-items:center;justify-content:center;font:700 16px var(--serif)">CC</span><span class="t-caption" style="font-weight:600">Cinema Classic</span><svg class="i" style="font-size:22px;margin-left:auto;color:var(--sealdeep)"><use href="#g-bars"/></svg></div>
+        <div style="display:flex;margin-left:10px;flex:1;gap:6px;overflow:hidden">
+          <div class="t-caption" style="width:286px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.12);color:var(--ash)">Shorts</div>
+          <div class="t-caption" style="width:1016px;flex:none;padding:16px 18px;border-radius:8px;background:var(--paper);color:var(--ink);font-weight:600">Ironwood<div class="track" style="height:3px;margin-top:12px;width:40%;background:rgba(27,23,19,.16)"><b style="width:46%;background:var(--ink)"></b></div></div>
+        </div>
+      </div>
+      <div style="display:flex;height:92px;margin-bottom:8px">
+        <div style="width:290px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:8px;background:var(--wash)"><span class="t-caption c2" style="width:40px">105</span><span style="width:60px;height:40px;border-radius:6px;background:rgba(242,235,221,.1);display:flex;align-items:center;justify-content:center;font:700 16px var(--serif)">S1</span><span class="t-caption">Sport One</span><svg class="i" style="font-size:20px;margin-left:auto"><use href="#i-staron"/></svg></div>
+        <div style="display:flex;margin-left:10px;flex:1;gap:6px;overflow:hidden">
+          <div class="t-caption" style="width:772px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.12)">Harbour Cup · Final<div class="track" style="height:3px;margin-top:12px;width:40%"><b style="width:62%"></b></div></div>
+          <div class="t-caption" style="width:496px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ash)">Highlights</div>
+        </div>
+      </div>
+      <div style="display:flex;height:92px;margin-bottom:8px">
+        <div style="width:290px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:8px;background:var(--wash)"><span class="t-caption c2" style="width:40px">106</span><span style="width:60px;height:40px;border-radius:6px;background:rgba(242,235,221,.1);display:flex;align-items:center;justify-content:center;font:700 16px var(--serif)">DX</span><span class="t-caption">Docu X</span></div>
+        <div style="display:flex;margin-left:10px;flex:1;gap:6px;overflow:hidden">
+          <div class="t-caption" style="width:480px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ash)">Deep Tides</div>
+          <div class="t-caption" style="width:584px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.12)">The Paper Makers<div class="track" style="height:3px;margin-top:12px;width:40%"><b style="width:30%"></b></div></div>
+        </div>
+      </div>
+      <div style="display:flex;height:92px">
+        <div style="width:290px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:8px;background:var(--wash)"><span class="t-caption c2" style="width:40px">107</span><span style="width:60px;height:40px;border-radius:6px;background:rgba(242,235,221,.1);display:flex;align-items:center;justify-content:center;font:700 16px var(--serif)">K</span><span class="t-caption">Kids</span></div>
+        <div style="display:flex;margin-left:10px;flex:1;gap:6px;overflow:hidden">
+          <div class="t-caption" style="width:676px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.12)">Lantern Friends<div class="track" style="height:3px;margin-top:12px;width:40%"><b style="width:80%"></b></div></div>
+          <div class="t-caption" style="width:600px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ash)">Goodnight Stories</div>
+        </div>
+      </div>
+      <div style="display:flex;height:92px;margin-top:8px">
+        <div style="width:290px;flex:none;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:8px;background:var(--wash)"><span class="t-caption c2" style="width:40px">108</span><span style="width:60px;height:40px;border-radius:6px;background:rgba(242,235,221,.1);display:flex;align-items:center;justify-content:center;font:700 16px var(--serif)">MB</span><span class="t-caption">Music Box</span></div>
+        <div style="display:flex;margin-left:10px;flex:1;gap:6px;overflow:hidden">
+          <div class="t-caption" style="width:870px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.12)">Night Sessions<div class="track" style="height:3px;margin-top:12px;width:40%"><b style="width:56%"></b></div></div>
+          <div class="t-caption" style="width:400px;flex:none;padding:16px 18px;border-radius:8px;background:rgba(242,235,221,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--ash)">Charts</div>
+        </div>
+      </div>
+    </div>
+    <div class="ab" style="left:1498px;top:410px;height:614px;width:2px;background:var(--seal)"></div>
+  </div></div>
+  <div class="cols" style="margin-top:22px">
+    <p class="note" style="flex:1"><b>One live colour.</b> NOW stamp (Seal, Night numerals, −2°), the 2 px now-line, the LIVE stamp and the playing bars. On the inverted row the bars switch to Seal-deep (5.15 on Paper).</p>
+    <p class="note" style="flex:1"><b>Cells</b>: past and next are Paper 6 % with a 1 px Paper 12 % hairline, so they survive crushed blacks on cheap panels; on air is Paper 12 % with its Paper progress.</p>
+    <p class="note" style="flex:1"><b>Speed.</b> Flat fills only: no per-row shadow, image or grain, so 9k-channel scrolls keep today's budget. The focused row is a colour swap, not a layer; it snaps while a key is held.</p>
+  </div>
+</section>
+
+<!-- ================= 6 SETTINGS > SOURCES ================= -->
+<section class="sec" id="s06">
+  <div class="sh"><span class="n">06</span><h2>Settings › Sources · desktop by day</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">Wide two-pane settings (categories left, page right) on Paper, as on a desktop by day. Lines are Sheet cards with a hairline; switches are Ink, not red. The syncing row keeps ARVIO's counted line with the 16 px Drawing ring beside its name.</p>
+  <div class="dk"><div class="s day grain">
+    <div class="ab" style="left:0;top:0;bottom:0;width:88px;display:flex;flex-direction:column;align-items:center;padding:36px 0 30px;gap:30px;color:var(--stone);font-size:26px">
+      <svg class="i"><use href="#i-search"/></svg><svg class="i" style="margin-top:30px"><use href="#i-home"/></svg><svg class="i"><use href="#i-film"/></svg><svg class="i"><use href="#i-series"/></svg><svg class="i"><use href="#i-live"/></svg><svg class="i"><use href="#i-book"/></svg><span style="margin-top:auto;color:var(--ink)"><svg class="i"><use href="#i-gear"/></svg></span>
+    </div>
+    <div class="ab" style="left:88px;top:0;bottom:0;width:320px;padding:40px 20px;box-shadow:1px 0 0 var(--line)">
+      <div style="font:600 30px/1.1 var(--serif);font-variation-settings:'opsz' 48;padding:0 12px 20px">Settings</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:var(--well);font:600 15px var(--sans)"><svg class="i" style="font-size:20px"><use href="#i-sources"/></svg>Sources</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;font:500 15px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:20px"><use href="#i-play"/></svg>Playback</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;font:500 15px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:20px"><use href="#i-eye"/></svg>Appearance</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;font:500 15px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:20px"><use href="#i-home"/></svg>Home rows</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;font:500 15px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:20px"><use href="#i-lock"/></svg>Profiles</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;font:500 15px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:20px"><use href="#i-info"/></svg>About</div>
+    </div>
+    <div class="ab" style="left:448px;top:40px;width:720px">
+      <div style="display:flex;align-items:flex-end">
+        <div style="flex:1"><div style="font:600 30px/1.1 var(--serif);font-variation-settings:'opsz' 48">Sources</div><div style="font:400 14px var(--sans);color:var(--stoned);margin-top:6px">Play tries them in the order below, one at a time.</div></div>
+        <span class="btn b-solid" style="height:42px;padding:0 18px;font-size:14px;border-radius:10px"><svg class="i" style="font-size:18px"><use href="#i-plus"/></svg>Add a source</span>
+      </div>
+      <div style="margin-top:22px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)"><svg class="i" style="font-size:22px"><use href="#i-list"/></svg><div style="flex:1"><div style="font:600 15px var(--sans)">Home playlist</div><div style="font:400 13px var(--sans);color:var(--stoned);margin-top:2px">M3U · 9,214 channels · guide until Sunday</div></div><span class="sw"></span></div>
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line),0 0 0 2px var(--paper),0 0 0 4px var(--ink)"><svg class="i" style="font-size:22px"><use href="#i-server"/></svg><div style="flex:1"><div style="font:600 15px var(--sans);display:flex;align-items:center;gap:8px">Provider<svg class="mk" viewBox="0 0 200 200" width="16" height="16"><use href="#m-enso-s" opacity=".22"/><use href="#m-arc"/></svg><span style="font:500 13px var(--sans);color:var(--stoned)">Updating</span></div><div style="font:500 13px var(--sans);margin-top:6px;font-variant-numeric:tabular-nums">Channels 120,345 / 300,000 · 40%</div><div class="track" style="height:4px;margin-top:8px;margin-right:12px"><b style="width:40%"></b></div></div><span class="sw"></span></div>
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)"><svg class="i" style="font-size:22px"><use href="#i-series"/></svg><div style="flex:1"><div style="font:600 15px var(--sans)">Living room</div><div style="font:400 13px var(--sans);color:var(--stoned);margin-top:2px">Jellyfin · 1,204 films, 86 series</div></div><span class="sw"></span></div>
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)"><svg class="i" style="font-size:22px;color:var(--stoned)"><use href="#i-addon"/></svg><div style="flex:1"><div style="font:600 15px var(--sans);color:var(--stoned)">Archive</div><div style="font:400 13px var(--sans);color:var(--stoned);margin-top:2px">Add-on · off</div></div><span class="sw off"></span></div>
+      </div>
+      <div style="font:600 11px var(--sans);letter-spacing:.14em;color:var(--stoned);margin:26px 0 10px">PLAY ORDER</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)"><span style="width:28px;height:28px;border-radius:6px;background:var(--wash);box-shadow:inset 0 0 0 1px var(--line2);display:flex;align-items:center;justify-content:center;font:600 13px var(--sans)">1</span><span style="font:500 15px var(--sans);flex:1">Living room</span><svg class="i" style="color:var(--stone);font-size:20px"><use href="#i-grip"/></svg></div>
+        <div style="display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:var(--sheet);box-shadow:0 10px 22px -10px rgba(27,23,19,.45),inset 0 0 0 1px var(--line);transform:translateX(6px) rotate(-.6deg)"><span style="width:28px;height:28px;border-radius:6px;background:var(--seal);color:var(--night);display:flex;align-items:center;justify-content:center;font:700 13px var(--sans);transform:rotate(-3deg)">2</span><span style="font:600 15px var(--sans);flex:1">Provider</span><span style="font:500 12px var(--sans);color:var(--stoned)">held · drag</span></div>
+        <div style="display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:10px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)"><span style="width:28px;height:28px;border-radius:6px;background:var(--wash);box-shadow:inset 0 0 0 1px var(--line2);display:flex;align-items:center;justify-content:center;font:600 13px var(--sans)">3</span><span style="font:500 15px var(--sans);flex:1">Home playlist</span><svg class="i" style="color:var(--stone);font-size:20px"><use href="#i-grip"/></svg></div>
+      </div>
+    </div>
+  </div></div>
+  <div class="cols" style="margin-top:22px">
+    <p class="note" style="flex:1"><b>Keyboard focus</b> (the Provider row) = a 2 px Ink ring at a 2 px gap, only on <code>:focus-visible</code>. Hover with a mouse = Ink 4.5 % wash, never a ring.</p>
+    <p class="note" style="flex:1"><b>Switches</b> on = Ink track + Paper knob; off = Well track + Stone knob. On iOS the system UISwitch is tinted Ink.</p>
+    <p class="note" style="flex:1"><b>Held row</b> (reordering) is the one pressed thing here, so its number becomes a small Seal stamp, tilted −3°, with a select haptic on drop.</p>
+  </div>
+  <div class="cap" style="margin:36px 0 10px">The same page on a TV, in Paper · Settings › Appearance (every option on every device)</div>
+  <div class="tv"><div class="s day">
+    <div class="ab" style="left:0;top:0;bottom:0;width:112px;display:flex;flex-direction:column;align-items:center;padding:56px 0 48px;color:var(--stone);font-size:34px;gap:44px">
+      <svg class="i"><use href="#i-search"/></svg><svg class="i" style="margin-top:52px"><use href="#i-home"/></svg><svg class="i"><use href="#i-film"/></svg><svg class="i"><use href="#i-series"/></svg><svg class="i"><use href="#i-live"/></svg><svg class="i"><use href="#i-book"/></svg><span style="margin-top:auto;color:var(--ink)"><svg class="i"><use href="#i-gear"/></svg></span>
+    </div>
+    <div class="ab" style="left:112px;top:0;bottom:0;width:470px;padding:64px 36px;box-shadow:1px 0 0 var(--line)">
+      <div class="t-title" style="padding:0 18px 28px">Settings</div>
+      <div class="t-body" style="display:flex;align-items:center;gap:18px;padding:16px 18px;color:var(--stoned)"><svg class="i" style="font-size:30px"><use href="#i-sources"/></svg>Sources</div>
+      <div class="t-body" style="display:flex;align-items:center;gap:18px;padding:16px 18px;color:var(--stoned)"><svg class="i" style="font-size:30px"><use href="#i-play"/></svg>Playback</div>
+      <div class="t-body" style="display:flex;align-items:center;gap:18px;padding:16px 18px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--ink);background:var(--washhi);font-weight:600"><svg class="i" style="font-size:30px"><use href="#i-eye"/></svg>Appearance</div>
+      <div class="t-body" style="display:flex;align-items:center;gap:18px;padding:16px 18px;color:var(--stoned)"><svg class="i" style="font-size:30px"><use href="#i-home"/></svg>Home rows</div>
+      <div class="t-body" style="display:flex;align-items:center;gap:18px;padding:16px 18px;color:var(--stoned)"><svg class="i" style="font-size:30px"><use href="#i-lock"/></svg>Profiles</div>
+      <div class="t-body" style="display:flex;align-items:center;gap:18px;padding:16px 18px;color:var(--stoned)"><svg class="i" style="font-size:30px"><use href="#i-info"/></svg>About</div>
+    </div>
+    <div class="ab" style="left:660px;top:64px;width:1150px">
+      <div class="t-title">Appearance</div>
+      <div class="t-caption c2" style="margin-top:8px">Mode</div>
+      <div style="display:flex;margin-top:12px;padding:5px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);width:max-content">
+        <span class="t-body" style="padding:12px 34px;color:var(--stoned)">Auto</span>
+        <span class="t-body" style="padding:12px 34px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 1.5px var(--ink);font-weight:600">Day</span>
+        <span class="t-body" style="padding:12px 34px;color:var(--stoned)">Night</span>
+      </div>
+      <div class="t-caption c2" style="margin-top:34px">Ground</div>
+      <div style="display:flex;gap:28px;margin-top:14px">
+        <div><div style="display:flex;width:200px;height:112px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line),0 0 0 3px var(--paper),0 0 0 6px var(--ink)"><b style="flex:1;background:#F2EBDD;position:relative"><i class="ab" style="left:14px;top:18px;width:40px;height:8px;border-radius:2px;background:#1B1713"></i><i class="ab" style="left:14px;top:34px;width:62px;height:5px;border-radius:2px;background:#6B6359"></i></b><b style="flex:1;background:#0F0D0B;position:relative"><i class="ab" style="left:14px;top:18px;width:40px;height:8px;border-radius:2px;background:#F2EBDD"></i><i class="ab" style="left:14px;bottom:16px;width:24px;height:24px;border-radius:2px;background:#E0432A;transform:rotate(-3deg)"></i></b></div><div class="t-caption" style="margin-top:12px;display:flex;align-items:center;gap:8px;font-weight:600"><svg class="i" style="font-size:22px"><use href="#i-check"/></svg>Warm</div></div>
+        <div style="transform:scale(1.05);transform-origin:center bottom"><div style="display:flex;width:200px;height:112px;border-radius:10px;overflow:hidden;outline:3px solid var(--ink);outline-offset:4px"><b style="flex:1;background:#E9EDF1;position:relative"><i class="ab" style="left:14px;top:18px;width:40px;height:8px;border-radius:2px;background:#1B1713"></i></b><b style="flex:1;background:#0C1018;position:relative"><i class="ab" style="left:14px;top:18px;width:40px;height:8px;border-radius:2px;background:#F2EBDD"></i><i class="ab" style="left:14px;bottom:16px;width:24px;height:24px;border-radius:2px;background:#E0432A;transform:rotate(-3deg)"></i></b></div><div class="t-caption" style="margin-top:14px">Indigo</div></div>
+        <div><div style="display:flex;width:200px;height:112px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)"><b style="flex:1;background:#E6EBE4"></b><b style="flex:1;background:#0D110E;position:relative"><i class="ab" style="left:14px;bottom:16px;width:24px;height:24px;border-radius:2px;background:#E0432A;transform:rotate(-3deg)"></i></b></div><div class="t-caption c2" style="margin-top:12px">Moss</div></div>
+        <div><div style="display:flex;width:200px;height:112px;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)"><b style="flex:1;background:#EDEDEB"></b><b style="flex:1;background:#0E0E0F;position:relative"><i class="ab" style="left:14px;bottom:16px;width:24px;height:24px;border-radius:2px;background:#E0432A;transform:rotate(-3deg)"></i></b></div><div class="t-caption c2" style="margin-top:12px">Graphite</div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:34px;width:1050px">
+        <div style="display:flex;align-items:center;gap:20px;padding:20px 26px;border-radius:14px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)"><div style="flex:1"><div class="t-body" style="font-weight:500">Pure black</div><div class="t-caption c2">Night only: black ground for OLED screens</div></div><span class="sw off" style="transform:scale(1.3)"></span></div>
+        <div style="display:flex;align-items:center;gap:20px;padding:20px 26px;border-radius:14px;background:var(--ink);color:var(--paper);outline:3px solid var(--ink);outline-offset:4px;transform:scale(1.015);transform-origin:left center"><div style="flex:1"><div class="t-body" style="font-weight:500">Animations</div><div class="t-caption" style="color:var(--ash)">Turn them off if the TV is slow</div></div><span style="width:52px;height:30px;border-radius:99px;background:var(--paper);position:relative;transform:scale(1.3)"><i class="ab" style="right:3px;top:3px;width:24px;height:24px;border-radius:50%;background:var(--ink)"></i></span></div>
+        <div style="display:flex;align-items:center;gap:20px;padding:20px 26px;border-radius:14px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)"><div style="flex:1"><div class="t-body" style="font-weight:500">Layout</div><div class="t-caption c2">MonkTV or Cards</div></div><span class="t-body c2">MonkTV</span><svg class="i" style="font-size:26px;color:var(--stone)"><use href="#i-chev"/></svg></div>
+      </div>
+    </div>
+  </div></div>
+  <div class="cols" style="margin-top:22px">
+    <p class="note" style="flex:1"><b>Paper on a TV</b> is flat: no grain, no mount, no glow. The focus model is the night one inverted: rest is a raised Well fill (never Ink-filled), focus flips to Ink with Paper text, a 3 px Ink ring at 4 px and the lift. Night stays the TV default.</p>
+    <p class="note" style="flex:1"><b>Tiles</b> (grounds, layouts) focus like cards: ring + ×1.05, no fill flip on art. The chosen one keeps a check and an inner edge, so chosen and focused never look alike.</p>
+    <p class="note" style="flex:1"><b>Cost.</b> The theme test runs both grounds on every device (text ≥ 4.5, rings ≥ 3); the e2e screenshot set adds Paper only for TV Home, Settings and the player's failure card. The player is always Night.</p>
+  </div>
+
+</section>
+
+<!-- ================= 7 STATES ================= -->
+<section class="sec" id="s07">
+  <div class="sh"><span class="n">07</span><h2>States · the monk speaks for the app</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">He appears only where the app reports its own state (launch, setup, nothing to play, working, failures, success, exit), at most once per screen, never on content and never over a playing picture. Awake shows up on every Play, every success and at the end of launch, so he reads as a player, not a meditation app. Each card states the size and what Animations-off shows.</p>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+    <!-- splash -->
+    <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative">
+      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Splash · Still → Awake</span>
+      <svg class="mk" viewBox="0 0 200 200" width="120" height="120" style="color:var(--paper)"><use href="#m-enso-b"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg>
+      <div style="font:700 32px/1 var(--serif);font-variation-settings:'opsz' 96">Monk<svg viewBox="0 0 100 100" style="width:.62em;height:.62em;margin-left:.12em;transform:rotate(-3deg);vertical-align:-.02em"><use href="#tvseal"/></svg></div>
+      <span class="ab note" style="bottom:14px;left:16px;right:16px;color:var(--ash);font-size:11.5px;text-align:center">OS splash is the Still lockup. He wakes (160 ms) as the first screen fades in, with no wait. Off: a plain cut.</span>
+    </div>
+    <!-- loading -->
+    <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;position:relative;overflow:hidden">
+      <div class="ab pst hero" style="inset:0;opacity:.3"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-a"/></svg></div>
+      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Opening · Drawing</span>
+      <svg class="mk" viewBox="0 0 200 200" width="100" height="100" style="color:var(--paper);position:relative"><use href="#m-enso" opacity=".2"/><g class="spin"><use href="#m-arc"/></g><use href="#m-lids"/></svg>
+      <div class="p-body" style="position:relative">Opening</div>
+      <span class="ab note" style="bottom:14px;left:16px;right:16px;color:var(--ash);font-size:11.5px;text-align:center">Only when no title logo shows. Ring turns (1.4 s lap) after 400 ms; no seal yet. Off: the 7/8 still pose.</span>
+    </div>
+    <!-- empty -->
+    <div class="day grain" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative">
+      <span class="cap ab" style="left:18px;top:16px">Empty · Still</span>
+      <svg class="mk" viewBox="0 0 200 200" width="96" height="96" style="color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal-o" style="color:var(--ink)"/></svg>
+      <div class="p-heading" style="font-size:18px">Nothing to watch yet</div>
+      <div class="p-caption c2" style="text-align:center">Add a playlist, a server or an add-on.</div>
+      <span class="btn b-solid" style="height:38px;padding:0 16px;font-size:13px;border-radius:9px;margin-top:4px">Add a source</span>
+      <span class="ab note" style="bottom:12px;left:16px;right:16px;font-size:11px;text-align:center;color:var(--stoned)">The seal is an uninked hanko: frame and carved border, no Play.</span>
+    </div>
+    <!-- trying next -->
+    <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative;overflow:hidden">
+      <div class="ab pst hero2" style="inset:0;opacity:.28"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-b"/></svg></div>
+      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Not found · trying next</span>
+      <svg class="mk" viewBox="0 0 200 200" width="96" height="96" style="color:var(--paper);position:relative"><use href="#m-enso" opacity=".2"/><g class="spin"><use href="#m-arc"/></g><use href="#m-lidL"/><use href="#m-eyeR"/><use href="#m-seal" class="sc"/></svg>
+      <div class="p-body" style="text-align:center;position:relative;line-height:1.35">Living room didn't play this.<br>Trying Provider · 1080p…</div>
+      <span class="ab note" style="bottom:14px;left:16px;right:16px;color:var(--ash);font-size:11.5px;text-align:center">One eye open + the turning ring, 3.5 s per notice. Only for not found, unsupported, no answer.</span>
+    </div>
+    <!-- refused / error -->
+    <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;position:relative">
+      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Refused · stop and tell</span>
+      <svg class="mk" viewBox="0 0 200 200" width="80" height="80" style="color:var(--paper);margin-top:14px"><use href="#m-enso"/><use href="#m-lidL"/><use href="#m-eyeR"/><use href="#m-seal" class="sst"/></svg>
+      <div class="p-heading" style="font-size:16px;text-align:center">Your provider refused the stream</div>
+      <div class="p-caption" style="text-align:center;font-size:12px;color:var(--ash)">One stream at a time: stop it on the other device, or wait a few seconds, then try again.</div>
+      <div style="display:flex;gap:12px;margin-top:6px"><span class="btn tvb" style="height:34px;padding:0 12px;font-size:12px;border-radius:8px">Other sources</span><span class="btn tvb tvf" style="height:34px;padding:0 12px;font-size:12px;border-radius:8px;outline-width:2px;outline-offset:3px">Try again</span></div>
+    </div>
+    <!-- offline -->
+    <div class="day grain" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:14px;position:relative">
+      <span class="cap ab" style="left:18px;top:16px">Offline · One eye open</span>
+      <div style="display:flex;gap:12px;align-items:center;padding:14px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)">
+        <svg class="mk" viewBox="0 0 200 200" width="40" height="40" style="color:var(--ink)"><use href="#m-enso-s"/><use href="#m-eye1-s"/><use href="#m-seal-s" class="sc"/></svg>
+        <div class="p-caption" style="line-height:1.4">You're offline. Check the connection, then open Home again.</div>
+      </div>
+      <div class="p-caption c2" style="font-size:12px">Small master at 40: heavy ring, flat lid, square stamp. Errors are never red: the face and plain Ink words carry them. Ember is retired.</div>
+    </div>
+    <!-- success -->
+    <div class="day grain" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative">
+      <span class="cap ab" style="left:18px;top:16px">Success · Awake</span>
+      <div style="display:flex;gap:12px;align-items:center;padding:10px 16px 10px 10px;border-radius:14px;background:var(--ink);color:var(--paper)">
+        <svg class="mk" viewBox="0 0 200 200" width="36" height="36" style="color:var(--paper)"><use href="#m-enso-s"/><use href="#m-eyes-s"/><use href="#m-seal-s" class="sc"/></svg>
+        <div class="p-caption">Source added: Home playlist</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:14px;background:var(--ink);color:var(--paper)"><div class="p-caption">Marked as watched</div></div>
+      <div class="p-caption c2" style="font-size:12px;margin-bottom:6px">Success wakes him; info toasts carry no face. Toast enters 12 pt up + fade, 200 ms.</div>
+    </div>
+    <!-- playing awake -->
+    <div class="night" style="border-radius:14px;height:320px;padding:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;position:relative">
+      <span class="cap ab" style="left:18px;top:16px;color:var(--ash)">Play pressed · Awake</span>
+      <svg class="mk" viewBox="0 0 200 200" width="100" height="100" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-eyes"/><g class="stampd"><use href="#m-seal" class="sc"/></g></svg>
+      <span class="btn press" style="height:40px;padding:0 18px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:18px"><use href="#g-seal"/></svg>Play</span>
+      <span class="ab note" style="bottom:14px;left:16px;right:16px;color:var(--ash);font-size:11.5px;text-align:center">On the opening card, never the picture: the seal stamps, he wakes, and the card fades as the first frame arrives.</span>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:16px;gap:16px;align-items:stretch">
+    <div class="night" style="flex:1;border-radius:14px;padding:18px 22px;display:flex;gap:18px;align-items:center;overflow:hidden;position:relative">
+      <div class="ab pst hero" style="inset:0"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-a"/></svg></div>
+      <div class="ab" style="inset:0;background:linear-gradient(90deg,rgba(15,13,11,.1) 0,rgba(15,13,11,.1) 25%,rgba(15,13,11,.85) 42%,rgba(15,13,11,.85) 100%)"></div>
+      <span style="position:relative;width:76px;height:76px;border-radius:50%;background:rgba(15,13,11,.6);display:flex;align-items:center;justify-content:center;flex:none"><svg class="mk" viewBox="0 0 200 200" width="58" height="58" style="color:rgba(242,235,221,.92)"><g class="spin"><use href="#m-arc"/></g></svg></span>
+      <div style="position:relative;margin-left:14px"><div class="cap" style="color:var(--paper)">Buffering · over video</div><div class="p-caption" style="color:var(--paper);margin-top:4px">The ring only, on a Night 60 % disc (4.3 : 1 over white): no face, no seal.</div></div>
+    </div>
+    <div class="night" style="flex:1;border-radius:14px;padding:18px 22px;display:flex;gap:18px;align-items:center">
+      <svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="color:var(--paper)"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg>
+      <div><div class="cap" style="color:var(--ash)">Exit dialog · Awake → Still</div><div class="p-caption" style="margin-top:4px">"Leave Monk TV?" He closes his eyes as it opens (120 ms crossfade). Samsung, LG, Hisense only.</div></div>
+    </div>
+    <div class="night" style="flex:1;border-radius:14px;padding:18px 22px;display:flex;gap:18px;align-items:center">
+      <svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="color:var(--paper)"><use href="#m-pose"/><use href="#m-lids"/></svg>
+      <div><div class="cap" style="color:var(--ash)">Drawing · still frame</div><div class="p-caption" style="margin-top:4px">Animations off, reduced motion and old TVs (webOS 3–6): the ring 7/8 drawn, no seal. A pose, not a frozen spinner.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 8 COMPONENTS ================= -->
+<section class="sec" id="s08">
+  <div class="sh"><span class="n">08</span><h2>Components · touch and mouse, remote</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">The rule in one line: <b>ink at rest, the fill flips for focus, a stamp for press</b>. Nothing is red at rest except the seal glyph inside Play and the LIVE stamp. On touch and mouse, focus is a 2 px ring (keyboard only); on a remote it is the fill flip with a 3 px ring and the lift. Pressed is always Seal-deep with a Paper label (5.15), 100 ms. Disabled stays readable (≥ 3 : 1) and stays focusable (Samsung rule).</p>
+  <div class="cols" style="gap:16px">
+  <!-- day panel -->
+  <div class="day grain" style="flex:1;border-radius:14px;padding:24px">
+    <div class="cap" style="margin-bottom:14px">Paper · touch and mouse (phones, tablets, web, desktop)</div>
+    <div style="display:grid;grid-template-columns:72px repeat(4,1fr);gap:16px 12px;align-items:center;font:500 11px var(--sans);color:var(--stoned)">
+      <span></span><span>Rest</span><span>Keyboard focus</span><span>Pressed</span><span>Disabled</span>
+      <span>Play</span>
+      <span class="btn b-play" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span class="btn b-play ringp" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span class="btn b-play press" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span class="btn b-play dis" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span>Primary</span>
+      <span class="btn b-solid" style="height:40px;font-size:14px;border-radius:9px">Save</span>
+      <span class="btn b-solid ringp" style="height:40px;font-size:14px;border-radius:9px">Save</span>
+      <span class="btn b-solid press" style="height:40px;font-size:14px;border-radius:9px">Save</span>
+      <span class="btn b-solid dis" style="height:40px;font-size:14px;border-radius:9px">Save</span>
+      <span>Secondary</span>
+      <span class="btn b-sec" style="height:40px;font-size:14px;border-radius:9px;background:var(--sheet)">Cancel</span>
+      <span class="btn b-sec ringp" style="height:40px;font-size:14px;border-radius:9px;background:var(--sheet)">Cancel</span>
+      <span class="btn b-sec press" style="height:40px;font-size:14px;border-radius:9px">Cancel</span>
+      <span class="btn b-sec dis" style="height:40px;font-size:14px;border-radius:9px">Cancel</span>
+      <span>Icon</span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--ink)"><svg class="i"><use href="#i-book"/></svg></span>
+      <span class="ringp" style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--ink)"><svg class="i"><use href="#i-book"/></svg></span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--sealdeep);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:20px;transform:scale(.95)"><svg class="i"><use href="#i-book"/></svg></span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--well);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--stoned)"><svg class="i"><use href="#i-book"/></svg></span>
+    </div>
+    <p class="note" style="font-size:11.5px;margin-top:12px">Disabled: Well fill, Stone-deep label (4.50), Stone glyph. Hover (mouse only) = Ink 4.5 % wash. Touch: iOS sink 0.95 + impact haptic, Android ripple Ink 12 %.</p>
+    <div class="cap" style="margin:22px 0 10px">Chips · filters</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <span class="chip sel" style="height:32px;padding:0 12px;font-size:13px">Top rated<svg class="i" style="font-size:15px"><use href="#i-down"/></svg></span>
+      <span class="chip" style="height:32px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px">Genre<svg class="i" style="font-size:15px;color:var(--stoned)"><use href="#i-down"/></svg></span>
+      <span class="chip ringp" style="height:32px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px">Year<svg class="i" style="font-size:15px;color:var(--stoned)"><use href="#i-down"/></svg></span>
+      <span class="chip" style="height:26px;padding:0 8px;background:var(--wash);font-size:12px">4K</span>
+      <span class="live" style="font-size:16px">LIVE</span>
+      <span class="chip" style="height:24px;padding:0 7px;box-shadow:inset 0 0 0 1.5px var(--line2);font-size:11px;color:var(--stoned)">TV-14</span>
+    </div>
+    <div class="cap" style="margin:22px 0 10px">List row · Sources sheet</div>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1;border-radius:10px;padding:10px 12px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line)"><div style="font:600 13px var(--sans)">S01E03.720p</div><div style="font:500 11px var(--sans);color:var(--stoned);margin-top:3px">rest · 720p · 1.1 GB</div></div>
+      <div style="flex:1;border-radius:10px;padding:10px 12px;background:var(--sealdeep);color:var(--paper);transform:scale(.98)"><div style="font:600 13px var(--sans)">S01E03.720p</div><div style="font:500 11px var(--sans);margin-top:3px">pressed · 100 ms</div></div>
+    </div>
+    <div class="cap" style="margin:22px 0 10px">Text fields</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="height:46px;border-radius:10px;background:var(--well);display:flex;align-items:center;gap:10px;padding:0 14px;font:400 15px var(--sans);color:var(--stoned)"><svg class="i" style="font-size:19px"><use href="#i-search"/></svg>Films, series, channels<svg class="i" style="font-size:19px;margin-left:auto"><use href="#i-mic"/></svg></div>
+      <div style="height:46px;border-radius:10px;background:var(--sheet);box-shadow:inset 0 0 0 1.5px var(--ink);display:flex;align-items:center;gap:2px;padding:0 14px;font:400 15px var(--sans)">http://provider.example:8080<span style="width:2px;height:20px;background:var(--ink);margin-left:1px"></span><svg class="i" style="font-size:19px;margin-left:auto;color:var(--stoned)"><use href="#i-eye"/></svg></div>
+    </div>
+    <div class="cap" style="margin:22px 0 10px">Segmented · switch · progress · toast</div>
+    <div style="display:flex;gap:16px;align-items:center">
+      <div style="display:flex;padding:3px;border-radius:10px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)"><span style="padding:7px 16px;border-radius:8px;background:var(--sheet);box-shadow:inset 0 0 0 1.5px var(--ink);font:600 13px var(--sans)">Film</span><span style="padding:7px 16px;font:500 13px var(--sans);color:var(--stoned)">Series</span></div>
+      <span class="sw"></span><span class="sw off"></span>
+      <div class="track" style="flex:1;height:4px"><b style="width:58%"></b></div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;padding:10px 16px 10px 10px;border-radius:14px;background:var(--ink);color:var(--paper);width:max-content;margin-top:14px">
+      <svg class="mk" viewBox="0 0 200 200" width="32" height="32" style="color:var(--paper)"><use href="#m-enso-s"/><use href="#m-eyes-s"/><use href="#m-seal-s" class="sc"/></svg>
+      <span class="p-caption">Row added to Home</span>
+    </div>
+  </div>
+  <!-- night panel -->
+  <div class="night" style="flex:1;border-radius:14px;padding:24px">
+    <div class="cap" style="margin-bottom:14px;color:var(--ash)">Night · remote (TVs; same model inverted on Paper TV)</div>
+    <div style="display:grid;grid-template-columns:72px repeat(4,1fr);gap:16px 12px;align-items:center;font:500 11px var(--sans);color:var(--ash)">
+      <span></span><span>Rest</span><span>Focus</span><span>Pressed</span><span>Disabled</span>
+      <span>Play</span>
+      <span class="btn tvb" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span class="btn tvp" style="height:40px;font-size:14px;border-radius:9px;outline-width:2.5px;outline-offset:3px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span class="btn press" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span class="btn dis" style="height:40px;font-size:14px;border-radius:9px"><svg class="i sg" style="font-size:17px"><use href="#g-seal"/></svg>Play</span>
+      <span>Primary</span>
+      <span class="btn tvb" style="height:40px;font-size:14px;border-radius:9px;box-shadow:inset 0 0 0 1.5px rgba(242,235,221,.42)">Save</span>
+      <span class="btn tvf" style="height:40px;font-size:14px;border-radius:9px;outline-width:2.5px;outline-offset:3px">Save</span>
+      <span class="btn press" style="height:40px;font-size:14px;border-radius:9px">Save</span>
+      <span class="btn dis" style="height:40px;font-size:14px;border-radius:9px">Save</span>
+      <span>Secondary</span>
+      <span class="btn tvb" style="height:40px;font-size:14px;border-radius:9px">Cancel</span>
+      <span class="btn tvf" style="height:40px;font-size:14px;border-radius:9px;outline-width:2.5px;outline-offset:3px">Cancel</span>
+      <span class="btn press" style="height:40px;font-size:14px;border-radius:9px">Cancel</span>
+      <span class="btn dis" style="height:40px;font-size:14px;border-radius:9px">Cancel</span>
+      <span>Icon</span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;font-size:20px"><svg class="i"><use href="#i-book"/></svg></span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--paper);color:var(--night);outline:2.5px solid var(--paper);outline-offset:3px;display:flex;align-items:center;justify-content:center;font-size:20px;transform:scale(1.05)"><svg class="i"><use href="#i-book"/></svg></span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--sealdeep);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:20px;transform:scale(.95)"><svg class="i"><use href="#i-book"/></svg></span>
+      <span style="justify-self:center;width:44px;height:44px;border-radius:50%;background:var(--raised);display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--stone)"><svg class="i"><use href="#i-book"/></svg></span>
+    </div>
+    <p class="note" style="font-size:11.5px;margin-top:12px;color:var(--ash)">Rest is a raised Ink fill (Paper label 12.9); the primary adds a Paper 42 % edge. Focus: Paper fill + Night label + 3 px ring at 4 + ×1.03 (on Play: Seal fill). Disabled: Ash label on raised (5.5).</p>
+    <div class="cap" style="margin:22px 0 10px;color:var(--ash)">Centred dialog · exit (Samsung, LG, Hisense)</div>
+    <div style="position:relative;border-radius:12px;overflow:hidden;height:250px;background:var(--cover)">
+      <div class="ab pst hero" style="inset:0;opacity:.22"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><use href="#wd-a"/></svg></div>
+      <div class="ab" style="left:50%;top:50%;width:330px;margin-left:-165px;transform:translateY(-50%);background:var(--ink);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line);padding:22px;text-align:center">
+        <svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="color:var(--paper);margin:0 auto 10px"><use href="#m-enso"/><use href="#m-lids"/><use href="#m-seal" class="sc"/></svg>
+        <div class="p-title" style="font-size:20px">Leave Monk TV?</div>
+        <div style="display:flex;gap:14px;margin-top:18px;justify-content:center"><span class="btn tvf" style="height:40px;padding:0 20px;font-size:14px;border-radius:9px;outline-width:2.5px;outline-offset:3px">Cancel</span><span class="btn tvb" style="height:40px;padding:0 22px;font-size:14px;border-radius:9px">Exit</span></div>
+      </div>
+    </div>
+    <p class="note" style="font-size:11.5px;margin-top:8px;color:var(--ash)">Focus starts on Cancel. Exit rests raised, so from the sofa only Cancel looks lit.</p>
+    <div class="cap" style="margin:18px 0 10px;color:var(--ash)">Chips · list row · text field</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span class="chip sel" style="height:32px;padding:0 12px;font-size:13px">Top rated<svg class="i" style="font-size:15px"><use href="#i-down"/></svg></span>
+      <span class="chip tvf" style="height:32px;padding:0 12px;font-size:13px;outline-width:2.5px;outline-offset:3px">Genre<svg class="i" style="font-size:15px"><use href="#i-down"/></svg></span>
+      <span class="chip" style="height:32px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line2);font-size:13px">Year</span>
+      <span class="live" style="font-size:16px">LIVE</span>
+      <span class="live behind" style="font-size:16px">LIVE</span>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:12px">
+      <div style="flex:1;border-radius:10px;padding:10px 12px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)"><div style="font:600 13px var(--sans)">104 · Cinema Classic</div><div style="font:500 11px var(--sans);color:var(--ash);margin-top:3px">rest</div></div>
+      <div style="flex:1;border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--night)"><div style="font:600 13px var(--sans)">104 · Cinema Classic</div><div style="font:500 11px var(--sans);color:var(--stoned);margin-top:3px">focused · inverted, snaps when held</div></div>
+    </div>
+    <div style="height:46px;margin-top:12px;border-radius:10px;background:var(--raised);outline:2.5px solid var(--paper);outline-offset:3px;display:flex;align-items:center;gap:10px;padding:0 14px;font:400 15px var(--sans)"><svg class="i" style="font-size:19px"><use href="#i-search"/></svg>salt ro<span style="width:2px;height:20px;background:var(--paper)"></span><span style="margin-left:auto;font:500 12px var(--sans);color:var(--ash)">keyboard open</span></div>
+  </div>
+  </div>
+</section>
+
+<!-- ================= 9 TOKENS ================= -->
+<section class="sec" id="s09">
+  <div class="sh"><span class="n">09</span><h2>Token sheet</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">Roles as <code>docs/design.md</code> names them, with the <code>ui/theme.ts</code> field in brackets. Every pair carries its measured WCAG 2 ratio; <code>theme.test.ts</code> keeps gating text ≥ 4.5 and rings, progress and UI shapes ≥ 3, for both grounds on every device. A lint rule refuses Stone on any text under 24 px.</p>
+  <div class="cols" style="gap:16px;align-items:stretch">
+    <div class="card grain" style="flex:1;padding:22px">
+      <div class="cap" style="margin-bottom:12px">Paper (day)</div>
+      <table style="width:100%;border-collapse:collapse;font:500 12px var(--sans);table-layout:fixed"><col style="width:36px"><col style="width:30%"><col style="width:31%"><col>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#F2EBDD;box-shadow:inset 0 0 0 1px rgba(27,23,19,.2);vertical-align:middle"></b></td><td><b>page</b> (ink)</td><td>#F2EBDD Paper</td><td style="color:var(--stoned)">ground</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#FAF6EE;box-shadow:inset 0 0 0 1px rgba(27,23,19,.2);vertical-align:middle"></b></td><td><b>surface</b> (stone)</td><td>#FAF6EE Sheet</td><td style="color:var(--stoned)">sheets, dock, rows</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#E8E0D0;vertical-align:middle"></b></td><td><b>raised</b> (card)</td><td>#E8E0D0 Well</td><td style="color:var(--stoned)">fields, skeletons, TV rest</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#1B1713;vertical-align:middle"></b></td><td><b>text</b> (bone)</td><td>#1B1713 Ink</td><td>15.0 · 13.6 on Well</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#6B6359;vertical-align:middle"></b></td><td><b>text2</b> (ash)</td><td>#6B6359 Stone-deep</td><td>4.98 · 5.48 Sheet · 4.50 Well</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#7A7166;vertical-align:middle"></b></td><td><b>glyph</b> (new)</td><td>#7A7166 Stone</td><td>4.04 · icons, ≥ 24 px only</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#E0432A;vertical-align:middle"></b></td><td><b>accent</b> Seal</td><td>#E0432A</td><td>3.54 shape · Night label 4.62</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#B5321B;vertical-align:middle"></b></td><td><b>pressed</b> (accentHi)</td><td>#B5321B Seal-deep</td><td>Paper label 5.15</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:transparent;box-shadow:inset 0 0 0 1px rgba(27,23,19,.14);vertical-align:middle"></b></td><td><b>line</b> · ring</td><td>Ink 14 % · Ink</td><td>ring 15.0</td></tr>
+      </table>
+    </div>
+    <div class="cardn" style="flex:1;padding:22px">
+      <div class="cap" style="margin-bottom:12px;color:var(--ash)">Night (dark, TV default)</div>
+      <table style="width:100%;border-collapse:collapse;font:500 12px var(--sans);table-layout:fixed"><col style="width:36px"><col style="width:30%"><col style="width:31%"><col>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#0F0D0B;box-shadow:inset 0 0 0 1px rgba(242,235,221,.2);vertical-align:middle"></b></td><td><b>page</b> (ink)</td><td>#0F0D0B Night</td><td style="color:var(--ash)">Pure black: #000</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#1B1713;box-shadow:inset 0 0 0 1px rgba(242,235,221,.2);vertical-align:middle"></b></td><td><b>surface</b> (stone)</td><td>#1B1713 Ink</td><td style="color:var(--ash)">sheets, toasts, drawer</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#2A241F;vertical-align:middle"></b></td><td><b>raised</b> (card)</td><td>#2A241F Raised</td><td>TV rest · Paper 12.9</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#F2EBDD;vertical-align:middle"></b></td><td><b>text</b> (bone)</td><td>#F2EBDD Paper</td><td>16.4 · 15.0 on Ink</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#A39A8E;vertical-align:middle"></b></td><td><b>text2</b> (ash)</td><td>#A39A8E Ash</td><td>6.99 · 6.42 Ink · 5.52 raised</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#7A7166;vertical-align:middle"></b></td><td><b>glyph</b> (new)</td><td>#7A7166 Stone</td><td>4.05 · icons, ≥ 24 px only</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#E0432A;vertical-align:middle"></b></td><td><b>accent</b> Seal</td><td>#E0432A</td><td>4.62 · glyph on raised 3.65</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:#B5321B;vertical-align:middle"></b></td><td><b>pressed</b> (accentHi)</td><td>#B5321B Seal-deep</td><td>Paper label 5.15</td></tr>
+        <tr><td style="padding:5px 0"><b style="display:inline-block;width:26px;height:26px;border-radius:5px;background:transparent;box-shadow:inset 0 0 0 1px rgba(242,235,221,.24);vertical-align:middle"></b></td><td><b>line</b> · ring</td><td>Paper 12 % · Paper</td><td>ring 16.4</td></tr>
+      </table>
+    </div>
+    <div class="card" style="width:270px;padding:22px;background:#F7F2E8">
+      <div class="cap" style="margin-bottom:12px">Retired · media · over video</div>
+      <p class="note" style="font-size:12.5px"><b>ember / emberFill</b> go: live = Seal; errors = One eye open + plain words; Delete = solid Ink/Paper behind a confirm dialog.<br><br><b>glowRgb, glowK, glass</b> = 0 in every theme; grain only as a baked tile on day phones. iOS 26 glass stays on system bars only.<br><br><b>media</b> stays Night in every theme. HUD text = Paper on a Night scrim ≥ 80 % (9.1 over white).<br><br><b>Brand tokens kept:</b> IMDb #F5C518 on black, QR black on white.</p>
+    </div>
+  </div>
+
+  <div class="cols" style="gap:16px;margin-top:16px;align-items:stretch">
+    <div class="card grain" style="flex:1.45;padding:22px">
+      <div class="cap" style="margin-bottom:12px">Type · Fraunces for names, Onest for everything you read</div>
+      <div style="display:grid;grid-template-columns:78px 1fr 122px;gap:8px 14px;align-items:baseline">
+        <span class="cap">display</span><span style="font:700 40px/1.1 var(--serif);font-variation-settings:'opsz' 48;letter-spacing:-.015em">The Cartographers</span><span class="note" style="font-size:11.5px">64 / 30 · Fraunces 700</span>
+        <span class="cap">title</span><span style="font:600 28px/1.15 var(--serif);font-variation-settings:'opsz' 48">Leave Monk TV?</span><span class="note" style="font-size:11.5px">40 / 22 · Fraunces 600</span>
+        <span class="cap">heading</span><span style="font:600 21px/1.25 var(--serif);font-variation-settings:'opsz' 48">Continue watching</span><span class="note" style="font-size:11.5px">30 / 17 · Fraunces 600</span>
+        <span class="cap">body</span><span style="font:400 17px/1.45 var(--sans)">Two surveyors map a coastline that will not stay still.</span><span class="note" style="font-size:11.5px">24 / 15 · Onest 400</span>
+        <span class="cap">caption</span><span style="font:500 15px/1.35 var(--sans)">2024 · 3 seasons · Drama · 28 min left</span><span class="note" style="font-size:11.5px">22 / 13 · Onest 500</span>
+        <span class="cap">label</span><span style="font:600 14px/1.3 var(--sans)">Living room · Jellyfin <span style="font:600 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--stoned);margin-left:10px">LIVING ROOM · JELLYFIN</span></span><span class="note" style="font-size:11.5px">20 TV sentence case / 11 caps</span>
+      </div>
+      <p class="note" style="margin-top:14px;font-size:12.5px">TV px at 1080p / phone pt. <b>TV text never goes under 20 px</b>: body 24, caption and guide 22, label 20 without caps (from 22 / 18 / 16); the boxes keep their size, so row heights are measured in the perf run. <b>Onest stays</b> for UI text: no migration, the static woff2 + woff per weight already ship to TVs. <b>Fraunces 600 and 700</b> are the only additions: <code>@fontsource/fraunces</code> 5.3.1 ships static woff2 and woff per weight (latin 700: 18.2 KB woff2, 22.5 KB woff; plus latin-ext), loaded like Onest on TVs; native bundles the two TTFs with expo-font. The serif appears only at ≥ 28 px on TV (≥ 17 pt on phones), where it holds at 3 m on a 720p webOS panel.</p>
+    </div>
+    <div class="card grain" style="flex:1;padding:22px">
+      <div class="cap" style="margin-bottom:12px">Radii · spacing · borders</div>
+      <div style="display:flex;gap:14px;align-items:flex-end;margin-bottom:6px">
+        <div style="text-align:center"><b style="display:block;width:40px;height:56px;border-radius:5px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><span class="note" style="font-size:11px">print 6/4</span></div>
+        <div style="text-align:center"><b style="display:block;width:64px;height:30px;border-radius:7px;background:var(--ink)"></b><span class="note" style="font-size:11px">control .22h</span></div>
+        <div style="text-align:center"><b style="display:block;width:30px;height:30px;border-radius:1px;background:var(--seal);transform:rotate(-3deg)"></b><span class="note" style="font-size:11px">stamp 1–2</span></div>
+        <div style="text-align:center"><b style="display:block;width:56px;height:40px;border-radius:14px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line2)"></b><span class="note" style="font-size:11px">panel 16/12</span></div>
+      </div>
+      <p class="note" style="font-size:12px;margin:8px 0">One shape for the brand: the per-family corners go. Chips 6, sheets 24 (iOS glass 34 kept), stamps near-sharp and −2°/−3°.</p>
+      <div style="display:flex;gap:6px;align-items:flex-end;margin:10px 0 4px">
+        <b style="width:4px;height:4px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:8px;height:8px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:12px;height:12px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:16px;height:16px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:24px;height:24px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:32px;height:32px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:48px;height:48px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b><b style="width:64px;height:64px;border-radius:2px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line2)"></b>
+      </div>
+      <p class="note" style="font-size:12px">4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 (gutter 64 TV / 16 phone, unchanged).</p>
+      <svg viewBox="0 0 420 12" preserveAspectRatio="none" style="width:100%;height:10px;fill:var(--ink);margin:12px 0 4px"><use href="#brush"/></svg>
+      <p class="note" style="font-size:12px">Hairline = 1 px Ink 14 % / Paper 12 %. Section rules may use this static brush stroke (an image) on phones and desktop; on TV a 1 px hairline.</p>
+    </div>
+  </div>
+
+  <div class="card grain" style="margin-top:16px;padding:22px">
+    <div class="cap" style="margin-bottom:10px">Focus, by input</div>
+    <table class="t">
+      <tr><th style="width:150px">Input</th><th>Rest</th><th>Focus</th><th>Pressed</th><th style="width:300px">Ring</th></tr>
+      <tr><td><b>Remote</b> (every TV)</td><td>raised fill, hairline; never Paper or Ink filled</td><td>fill flips to Paper (Ink on a Paper TV), Night label; Seal on what plays; ×1.03 controls, ×1.05 cards; rows invert</td><td>Seal-deep, Paper label, 100 ms</td><td>3 px, gap 4, Paper by night / Ink by day; cards ring + lift, no flip</td></tr>
+      <tr><td><b>Keyboard</b> (web, desktop)</td><td>as touch</td><td>ring only, on <code>:focus-visible</code></td><td>Seal-deep</td><td>2 px, gap 2, Ink / Paper</td></tr>
+      <tr><td><b>Touch</b> (phones, tablets)</td><td>solid Ink / Paper, Play with the seal glyph</td><td>none</td><td>Seal-deep + 0.97 (iOS sink 0.95 + haptic; Android ripple)</td><td>none</td></tr>
+      <tr><td><b>Pointer on a TV</b> (webOS, Tizen, VIDAA)</td><td>as remote</td><td>hover moves focus; no ring while the pointer shows, the fill flip stays</td><td>Seal-deep</td><td>hidden while the pointer shows</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ================= 10 MOTION ================= -->
+<section class="sec" id="s10">
+  <div class="sh"><span class="n">10</span><h2>Motion storyboard · six verbs</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">The whole identity moves with six verbs: <b>wipe, draw, stamp, wake, bleed, stroke</b>. Every moving part is a View holding a static drawing; only opacity, scale, rotate and translate move, on the native driver and in CSS. No SVG property is ever animated. Each verb has a still frame, so with Animations off, reduced motion or an old TV the state still reads. Nothing ever waits for an animation. Opened with motion allowed, the demos below loop.</p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <mask id="w1"><circle cx="100" cy="100" r="70" fill="none" stroke="#fff" stroke-width="46" pathLength="100" stroke-dasharray="22 100" transform="rotate(150 100 100)"/></mask>
+    <mask id="w2"><circle cx="100" cy="100" r="70" fill="none" stroke="#fff" stroke-width="46" pathLength="100" stroke-dasharray="50 100" transform="rotate(150 100 100)"/></mask>
+    <mask id="w3"><circle cx="100" cy="100" r="70" fill="none" stroke="#fff" stroke-width="46" pathLength="100" stroke-dasharray="78 100" transform="rotate(150 100 100)"/></mask>
+  </defs></svg>
+  <div class="card grain" style="padding:24px">
+    <!-- the six verbs -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px 26px">
+      <div style="display:flex;gap:14px;align-items:center">
+        <div style="display:flex;gap:4px;flex:none"><svg class="mk" viewBox="0 0 200 200" width="40" height="40" style="color:var(--ink)"><use href="#m-enso" mask="url(#w1)"/></svg><svg class="mk" viewBox="0 0 200 200" width="40" height="40" style="color:var(--ink)"><use href="#m-enso" mask="url(#w2)"/></svg><svg class="mk" viewBox="0 0 200 200" width="40" height="40" style="color:var(--ink)"><use href="#m-enso" mask="url(#w3)"/></svg></div>
+        <div><div class="p-heading" style="font-size:16px">Wipe · 600 ms</div><div class="note" style="font-size:11.5px">The brush draws the ensō once: splash and empty states only. Two half-disc covers rotate (clip + rotate, no mask): 270 ms <code>(.4,0,1,1)</code> then 330 ms <code>(.25,.5,.25,1)</code>, the brush lifting slowly. The one named exception to the 300 ms cap. Still: the full ensō.</div></div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <svg class="mk" viewBox="0 0 200 200" width="72" height="72" style="color:var(--ink)"><use href="#m-enso" opacity=".2"/><g class="spin"><use href="#m-arc"/></g><use href="#m-lids"/></svg>
+        <div><div class="p-heading" style="font-size:16px">Draw · 1400 ms lap</div><div class="note" style="font-size:11.5px">A tapered arc rotates over a faint ensō, <code>(.45,.05,.35,1)</code> per lap. Shows only if work runs past 400 ms; gone at once when it ends. No seal. Still: the 7/8 pose.</div></div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <svg class="mk" viewBox="0 0 200 200" width="72" height="72" style="color:var(--ink)"><use href="#m-enso"/><use href="#m-eyes"/><g class="stampd"><use href="#m-seal" class="sc"/></g></svg>
+        <div><div class="p-heading" style="font-size:16px">Stamp · 240 ms</div><div class="note" style="font-size:11.5px">Seal 1.3→1 and −6°→0 with a slight overshoot <code>(.3,1.5,.5,1)</code>, fade-in 100 ms. A Play press stamps the button itself: 1.12→1, 140 ms. Still: the seal shown.</div></div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <svg class="mk" viewBox="0 0 200 200" width="72" height="72" style="color:var(--ink)"><use href="#m-enso"/><g class="blinkL"><use href="#m-lids"/></g><g class="blinkE" style="opacity:0"><use href="#m-eyes"/></g><use href="#m-seal" class="sc"/></svg>
+        <div><div class="p-heading" style="font-size:16px">Wake · 160 ms</div><div class="note" style="font-size:11.5px">Lids out in 80 ms; the brushed eyes scaleY .2→1 + fade, 160 ms. Back to Still: a 120 ms crossfade. One eye open re-opens the right eye per source tried. Still: an instant swap.</div></div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div style="position:relative;width:84px;height:46px;flex:none;border-radius:10px;background:var(--well)"><b class="bleedd" style="position:absolute;inset:0;border-radius:10px;background:var(--ink)"></b><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 14px var(--sans);color:var(--paper)">Trailer</span></div>
+        <div><div class="p-heading" style="font-size:16px">Bleed · 140 ms</div><div class="note" style="font-size:11.5px">The focus fill grows 0.94→1 while fading in (MOVE). The ring itself never animates; unfocus is instant; a held key snaps it. Only the focused element moves.</div></div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div style="width:84px;flex:none"><div class="track" style="height:4px"><b class="strokd" style="width:100%"></b></div><div class="note" style="font-size:10.5px;margin-top:6px;text-align:center">Starts in 8 s</div></div>
+        <div><div class="p-heading" style="font-size:16px">Stroke · static head</div><div class="note" style="font-size:11.5px">Progress, sync and Up Next bars end in a dry-brush cut: a static cap image, never an animated path. The Up Next bar shrinks once a second, as now.</div></div>
+      </div>
+    </div>
+    <svg viewBox="0 0 420 12" preserveAspectRatio="none" style="width:100%;height:8px;fill:var(--ink);opacity:.25;margin:20px 0 16px"><use href="#brush"/></svg>
+    <!-- splash storyboard -->
+    <div style="display:grid;grid-template-columns:170px repeat(5,1fr);gap:14px;align-items:center">
+      <div><div class="p-heading" style="font-size:16px">Launch, web and TVs</div><div class="note" style="font-size:11.5px">only while the app is still loading; native splashes are the static Still lockup</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso" mask="url(#w2)"/></svg><div class="note" style="font-size:11px">0–270 ms<br>wipe, first half</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/></svg><div class="note" style="font-size:11px">270–600 ms<br>second half, brush lifts</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/></svg><div class="note" style="font-size:11px">+160 ms<br>lids fade in</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/><use href="#m-lids"/><g transform="rotate(-6 100 79) translate(100 79) scale(1.3) translate(-100 -79)" opacity=".75"><use href="#m-seal" class="sc"/></g></svg><div class="note" style="font-size:11px">+240 ms stamp<br>1.3→1, −6°→0</div></div>
+      <div style="text-align:center"><svg class="mk" viewBox="0 0 200 200" width="64" height="64" style="margin:0 auto;color:var(--ink)"><use href="#m-enso"/><use href="#m-eyes"/><use href="#m-seal" class="sc"/></svg><div class="note" style="font-size:11px">first screen ready<br>wake 160 ms + fade 200</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:170px 1fr;gap:14px;margin-top:12px;align-items:center">
+      <span class="note" style="font-size:11px;color:var(--stoned)">timeline (ms)</span>
+      <div style="position:relative;height:30px">
+        <div style="position:absolute;left:0;right:0;top:9px;height:2px;background:var(--line2)"></div>
+        <div style="position:absolute;left:0;width:23%;top:6px;height:8px;border-radius:2px;background:var(--ink);opacity:.55"></div>
+        <div style="position:absolute;left:23%;width:28%;top:6px;height:8px;border-radius:2px;background:var(--ink)"></div>
+        <div style="position:absolute;left:51%;width:14%;top:6px;height:8px;border-radius:2px;background:var(--stone)"></div>
+        <div style="position:absolute;left:65%;width:20%;top:6px;height:8px;border-radius:2px;background:var(--seal)"></div>
+        <div style="position:absolute;left:85%;width:14%;top:6px;height:8px;border-radius:2px;background:var(--ink);opacity:.8"></div>
+        <span class="note" style="position:absolute;left:0;top:16px;font-size:10.5px">0</span><span class="note" style="position:absolute;left:23%;top:16px;font-size:10.5px">270</span><span class="note" style="position:absolute;left:51%;top:16px;font-size:10.5px">600</span><span class="note" style="position:absolute;left:65%;top:16px;font-size:10.5px">760</span><span class="note" style="position:absolute;left:85%;top:16px;font-size:10.5px">1000 · ready → wake</span>
+      </div>
+    </div>
+    <p class="note" style="font-size:11.5px;margin-top:10px">If the app is ready earlier, the sequence jumps to Awake and the first screen shows: no fixed wait. Other durations, unchanged from the kit: press 100 · fade 180 · dialog panel y 12→0 + fade 220 (backdrop 180) · toast 200 · page fades and pushes as today · skeleton wash 1→.6→1 over 1400 ms, one per group. Close is always instant.</p>
+  </div>
+
+  <div class="card grain" style="margin-top:16px;padding:22px">
+    <div class="cap" style="margin-bottom:10px">Tiers</div>
+    <table class="t">
+      <tr><th style="width:230px">Device</th><th>Wipe</th><th>Draw</th><th>Stamp · wake</th><th>Bleed</th><th>Skeleton wash</th></tr>
+      <tr><td><b>Phones, tablets, web, desktop</b></td><td>splash, empty</td><td>loop</td><td>yes</td><td>press, keyboard focus</td><td>yes</td></tr>
+      <tr><td><b>TVs with motion</b> (Apple TV, Android TV, Fire TV, Tizen ≥ 6.5, webOS 22+, VIDAA U7+)</td><td>splash, empty</td><td>loop</td><td>yes</td><td>focused element only</td><td>yes</td></tr>
+      <tr><td><b>Reduced motion</b> (system setting)</td><td>none: ensō shown</td><td>7/8 still pose</td><td>fades ≤ 200 ms</td><td>fade only</td><td>none</td></tr>
+      <tr><td><b>Animations off · old TVs</b> (webOS 3–6, Tizen &lt; 6.5, VIDAA ≤ U6, phones &lt; 1.75 GB)</td><td>none</td><td>7/8 still pose</td><td>instant swap</td><td>fill at once</td><td>none</td></tr>
+    </table>
+    <div class="cols" style="margin-top:14px;gap:22px">
+      <p class="note" style="flex:1;font-size:12px"><b>Budget on TV:</b> at most 3 moving layers (lift + bleed + one loop); no stagger. While a key is held, bleed, mood changes and the guide's row flip snap; a running Draw loop continues (one layer).</p>
+      <p class="note" style="flex:1;font-size:12px"><b>During playback</b> nothing loops behind the HUD; over video only the bare Draw ring. In the background every loop stops. At 32 px or less only the ring turns: no eyes, no stamp.</p>
+      <p class="note" style="flex:1;font-size:12px"><b>Old TVs, corrected:</b> react-native-web never writes <code>-webkit-animation</code>, and the kit is off there anyway, so in the app Draw is the still pose. Owners' call: one hand-written <code>-webkit-</code> rotation for the HTML splash only (it runs in the Chromium 38 build), after a test on a webOS 3 set.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DECISION ================= -->
+<section class="sec" id="s11">
+  <div class="sh"><span class="n">⚑</span><h2>Owners' decision · theme families and accent</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <p class="lede">Today: 7 families × dark/light (+ Pure black), 6 accents, two layouts, an Animations switch, on every device. Ink makes vermilion mean "play, pressed, live", and a user accent would change that meaning. Both paths keep every option on every device (Settings › Appearance and the guided setup's look step, TVs included, as in 06), and the mark's own seal is vermilion in both.</p>
+  <div class="cols" style="gap:16px;align-items:stretch">
+    <div class="card grain" style="flex:1;padding:24px;box-shadow:inset 0 0 0 2px var(--ink)">
+      <div style="display:flex;align-items:baseline;gap:10px"><span class="tag o">Recommended</span><span class="p-title">A · One seal, four grounds</span></div>
+      <p class="note" style="margin:10px 0 14px"><b>Mode</b> stays (Auto · Day · Night) with <b>Pure black</b>. The 7 families become 4 <b>grounds</b> with plain names, each with a day and a night tone and the same shape. Seal stays vermilion; the accent picker goes and saved accents are dropped without a prompt. Defaults: Auto on phones, web and desktop; Night on TVs, with Day one click away.</p>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+        <div><div style="display:flex;height:54px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(27,23,19,.15)"><b style="flex:1;background:#F2EBDD"></b><b style="flex:1;background:#0F0D0B"></b></div><div class="note" style="font-size:12px;margin-top:6px"><b>Warm</b> · default</div></div>
+        <div><div style="display:flex;height:54px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(27,23,19,.15)"><b style="flex:1;background:#E9EDF1"></b><b style="flex:1;background:#0C1018"></b></div><div class="note" style="font-size:12px;margin-top:6px"><b>Indigo</b> · today's Navy</div></div>
+        <div><div style="display:flex;height:54px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(27,23,19,.15)"><b style="flex:1;background:#E6EBE4"></b><b style="flex:1;background:#0D110E"></b></div><div class="note" style="font-size:12px;margin-top:6px"><b>Moss</b> · green-grey</div></div>
+        <div><div style="display:flex;height:54px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(27,23,19,.15)"><b style="flex:1;background:#EDEDEB"></b><b style="flex:1;background:#0E0E0F"></b></div><div class="note" style="font-size:12px;margin-top:6px"><b>Graphite</b> · neutral</div></div>
+      </div>
+      <table class="t" style="margin-top:14px">
+        <tr><th>Today</th><th>Becomes</th></tr>
+        <tr><td>Navy</td><td>Indigo</td></tr>
+        <tr><td>Graphite, Nord</td><td>Graphite</td></tr>
+        <tr><td>Forest, Ocean</td><td>Moss</td></tr>
+        <tr><td>Ember, Rosé</td><td>Warm</td></tr>
+        <tr><td>any accent</td><td>ignored (Seal)</td></tr>
+      </table>
+      <p class="note" style="margin-top:10px;font-size:12.5px">Text on every ground ≥ 14.7; Seal on the darkest night tone 4.54. The <code>theme.test.ts</code> matrix shrinks from 7 × 6 × 2 × 2 to 4 × 2 × 2.</p>
+    </div>
+    <div class="card grain" style="flex:1;padding:24px">
+      <div style="display:flex;align-items:baseline;gap:10px"><span class="tag">Alternative</span><span class="p-title">B · Grounds + four pigments</span></div>
+      <p class="note" style="margin:10px 0 14px">As A, plus a <b>Pigment</b> picker that recolours only the accent role (focus on Play, pressed, live, NOW). Each keeps Night labels ≥ 4.5. The logo's seal, the app icon and the splash stay vermilion. A can grow into B later with no migration.</p>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+        <div><span class="btn" style="width:100%;height:42px;border-radius:9px;background:#E0432A;color:#0F0D0B;font-size:13px"><svg class="i" style="font-size:16px"><use href="#g-seal"/></svg>Play</span><div class="note" style="font-size:12px;margin-top:6px"><b>Vermilion</b> 4.62</div></div>
+        <div><span class="btn" style="width:100%;height:42px;border-radius:9px;background:#D99A2B;color:#0F0D0B;font-size:13px"><svg class="i" style="font-size:16px"><use href="#g-seal"/></svg>Play</span><div class="note" style="font-size:12px;margin-top:6px"><b>Ochre</b> 7.95</div></div>
+        <div><span class="btn" style="width:100%;height:42px;border-radius:9px;background:#3E9C74;color:#0F0D0B;font-size:13px"><svg class="i" style="font-size:16px"><use href="#g-seal"/></svg>Play</span><div class="note" style="font-size:12px;margin-top:6px"><b>Pine</b> 5.74</div></div>
+        <div><span class="btn" style="width:100%;height:42px;border-radius:9px;background:#5B7FD6;color:#0F0D0B;font-size:13px"><svg class="i" style="font-size:16px"><use href="#g-seal"/></svg>Play</span><div class="note" style="font-size:12px;margin-top:6px"><b>Cobalt</b> 5.04</div></div>
+      </div>
+      <p class="note" style="margin-top:14px;font-size:12.5px">The cost: the app's red no longer matches the logo's red, a support screenshot can show any of four "live" colours, and the theme matrix doubles again. Saved accents would map to the nearest pigment (gold → Ochre, green → Pine, blue and violet → Cobalt, rose and orange → Vermilion).</p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:16px">Both paths keep, on every device: Mode, Pure black, Ground, Layout (MonkTV / Cards), Animations, Trailers. Both retire the per-family shapes, glows and glass sliders. In the same commit as the rework: <code>docs/design.md</code> (Look: "deep navy", "one accent (the user's choice)", "soft glows", focus "thin accent border"), <code>docs/decisions.md</code> (this choice), <code>docs/architecture.md</code> (themes, Fraunces on TVs and native), <code>docs/handoff.md</code>.</p>
+</section>
+
+<!-- ================= OPEN ================= -->
+<section class="sec" id="s12" style="margin-bottom:64px">
+  <div class="sh"><span class="n">11</span><h2>Open · decisions and checks on devices</h2></div>
+  <svg class="rule" viewBox="0 0 420 12" preserveAspectRatio="none"><use href="#brush"/></svg>
+  <div class="cols" style="gap:16px;align-items:stretch">
+    <div class="card grain" style="flex:1.2;padding:22px">
+      <div class="cap" style="margin-bottom:8px">Owners' decisions</div>
+      <table class="t">
+        <tr><td style="width:34%"><b>Theme families and accent</b></td><td>A, one seal and four grounds (recommended), or B, grounds plus four pigments (⚑ above). Until then the Warm ground is built, with Mode and Pure black.</td></tr>
+        <tr><td><b>One loop on old TVs</b></td><td>A hand-written <code>-webkit-</code> rotation of the HTML splash's ring on Chromium 38, so a slow webOS 3 start does not look hung. Recommended once measured on a webOS 3 set; the app stays still there.</td></tr>
+        <tr><td><b>Alternate icon</b></td><td>The vermilion tile with the monk carved in it, the brightest version, as a supporters' alternate icon (<code>docs/decisions.md</code>, Later).</td></tr>
+        <tr><td><b>Trademark</b></td><td>A look-alike check for ensō marks and red Play squares before release.</td></tr>
+      </table>
+    </div>
+    <div class="card grain" style="flex:1;padding:22px">
+      <div class="cap" style="margin-bottom:8px">Not yet seen on a device</div>
+      <table class="t">
+        <tr><td style="width:40%"><b>Small faces</b></td><td>One eye open at 29 px and the 8 pt / 12 px live square, from 3 m.</td></tr>
+        <tr><td><b>Wipe and Draw</b></td><td>On a Fire TV (Vega, nested clips + rotate) and an Android TV (clipping of rotated children).</td></tr>
+        <tr><td><b>Mount and grain</b></td><td><code>pnpm perf</code> on a low-end Android build before they ship.</td></tr>
+        <tr><td><b>TV type</b></td><td>24 / 22 px text in the guide's rows at 1080p and on a 720p webOS panel.</td></tr>
+        <tr><td><b>Splash on webOS 3</b></td><td>The still lockup and the font load inside <code>fontsReady</code>'s second.</td></tr>
+      </table>
+      <p class="note" style="margin-top:12px;font-size:12px">Nothing on this page has run on a device: it is drawn in a browser.</p>
+    </div>
+  </div>
+</section>
+
+
+</div>
+<script>
+(function () {
+  var MOODS = {
+    still: ['Still', 'Nothing is asked of you: idle, empty lists at rest, the app icon, the exit dialog.'],
+    drawing: ['Drawing', 'The app is working: opening, syncing, searching. The ring turns after 400 ms; no seal yet, so the loader is never the logo.'],
+    trying: ['One eye open · ring turning', 'A source did not play: "{source} didn’t play this. Trying {next}…" Each new source re-opens the eye.'],
+    refused: ['One eye open · Stone seal', 'Nothing can play: refused, busy, offline. The walk stops; the card says why and what to do. Never red.'],
+    awake: ['Awake', 'Ready, playing, done: every Play, every success, the end of launch. The eyes open in 160 ms, the seal stamps in 240.'],
+    empty: ['Still · uninked stamp', 'Nothing to play yet: no sources. The seal is a frame with its carved border, no Play.'],
+    launch: ['Launch', 'Web and TV splash: wipe 600 ms, lids 160, stamp 240, Still at 1000 ms; when the app is ready he wakes as the splash fades.']
+  };
+  var NS = 'http://www.w3.org/2000/svg';
+  function face() {
+    return '<div class="xrw"><svg class="mk" viewBox="0 0 200 200"><g class="xk xr"><use href="#m-enso"/></g></svg></div>' +
+      '<svg class="mk" viewBox="0 0 200 200">' +
+      '<g class="xp"><use href="#m-pose"/></g>' +
+      '<g class="xa xh"><use href="#m-arc"/></g>' +
+      '<g class="xl xL"><use href="#m-lidL"/></g><g class="xl xR"><use href="#m-lidR"/></g>' +
+      '<g class="xe xL xh"><use href="#m-eyeL"/></g><g class="xe xR xh"><use href="#m-eyeR"/></g>' +
+      '<g class="xs xi"><use href="#m-seal" class="sc"/></g>' +
+      '<g class="xs xg xh"><use href="#m-seal" class="sst"/></g>' +
+      '<g class="xs xo xh"><use href="#m-seal-o"/></g></svg>';
+  }
+  function small(m, size) {
+    var u = function (h, x) { return '<use href="#' + h + '"' + (x || '') + '/>'; };
+    var b = '';
+    if (size === 64) {
+      if (m === 'drawing' || m === 'trying') b = u('m-enso', ' opacity=".2"') + u('m-arc');
+      else b = u('m-enso');
+      b += (m === 'awake' || m === 'launch') ? u('m-eyeL') + u('m-eyeR') : (m === 'trying' || m === 'refused') ? u('m-lidL') + u('m-eyeR') : u('m-lidL') + u('m-lidR');
+      if (m === 'refused') b += u('m-seal', ' class="sst"'); else if (m === 'empty') b += u('m-seal-o'); else if (m !== 'drawing') b += u('m-seal', ' class="sc"');
+    } else if (size === 36) {
+      if (m === 'drawing') b = u('m-enso-s', ' opacity=".22"') + u('m-arc');
+      else {
+        b = m === 'trying' ? u('m-enso-s', ' opacity=".22"') + u('m-arc') : u('m-enso-s');
+        b += (m === 'awake' || m === 'launch') ? u('m-eyes-s') : (m === 'trying' || m === 'refused') ? u('m-eye1-s') : u('m-lids-s');
+        b += m === 'refused' ? u('m-seal-s', ' class="sst"') : u('m-seal-s', ' class="sc"');
+      }
+    } else {
+      if (m === 'drawing' || m === 'trying') b = u('m-enso-s', ' opacity=".22"') + u('m-arc');
+      else return '<svg viewBox="0 0 200 200" width="22" height="22"><rect width="200" height="200" rx="34" fill="#E0432A"/><g transform="translate(100 100) scale(.86) translate(-100 -100)" fill="#F2EBDD"><use href="#m-enso-s"/><g fill="none" stroke="#F2EBDD" stroke-width="20" stroke-linecap="round"><path d="M58 121Q71 130 84 121"/><path d="M116 121Q129 130 142 121"/></g></g></svg>';
+    }
+    return '<svg class="mk" viewBox="0 0 200 200" width="' + size + '" height="' + size + '">' + b + '</svg>';
+  }
+  function sizes(m) { return [64, 36, 22].map(function (z) { return '<div style="text-align:center">' + small(m, z) + '<div style="font:500 10px var(--sans);opacity:.6;margin-top:3px">' + z + '</div></div>'; }).join(''); }
+  var stages = [].slice.call(document.querySelectorAll('#live .stage'));
+  stages.forEach(function (s) { s.querySelector('.lm').innerHTML = face(); });
+  var off = false, cur = '', timers = [];
+  function q(s, c) { return [].slice.call(s.querySelectorAll(c)); }
+  function vis(el, on) { el.classList.toggle('xh', !on); }
+  function draw(m, stamp) {
+    stages.forEach(function (s) {
+      var L = s.querySelector('.lm');
+      var spin = m === 'drawing' || m === 'trying';
+      vis(L.querySelector('.xr'), true);
+      L.querySelector('.xr').style.opacity = spin ? .2 : 1;
+      L.querySelector('.xr').classList.toggle('xwp', spin);
+      L.querySelector('.xp').classList.toggle('xw', spin);
+      var arc = L.querySelector('.xa'); vis(arc, spin); arc.classList.toggle('xgo', spin);
+      var awake = m === 'awake', one = m === 'trying' || m === 'refused';
+      vis(L.querySelector('.xl.xL'), !awake); vis(L.querySelector('.xl.xR'), !awake && !one);
+      q(L, '.xe').forEach(function (e) { var on = e.classList.contains('xR') ? (awake || one) : awake; vis(e, on); e.classList.toggle('xv', on); });
+      var ink = L.querySelector('.xs.xi'), wasInk = !ink.classList.contains('xh');
+      var showInk = m === 'still' || m === 'awake' || m === 'trying';
+      vis(ink, showInk); if (!showInk) ink.classList.remove("xst"); vis(L.querySelector('.xs.xg'), m === 'refused'); vis(L.querySelector('.xs.xo'), m === 'empty');
+      if (showInk && (stamp || !wasInk)) { ink.classList.remove('xst'); void ink.getBoundingClientRect(); ink.classList.add('xst'); }
+      s.querySelector('.lm-name').textContent = MOODS[m][0];
+      s.querySelector('.lm-means').textContent = MOODS[m][1];
+      s.querySelector('.lm-sizes').innerHTML = sizes(m);
+    });
+    cur = m;
+  }
+  function clear() { timers.forEach(clearTimeout); timers = []; }
+  function at(ms, f) { timers.push(setTimeout(f, ms)); }
+  function launch(then) {
+    var reduce = off || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { draw('still'); at(1400, function () { draw('awake'); }); if (then) at(2600, then); return; }
+    stages.forEach(function (s) {
+      var L = s.querySelector('.lm');
+      q(L, '.xl,.xe,.xs,.xa').forEach(function (e) { vis(e, false); e.classList.remove('xv', 'xgo', 'xst'); });
+      L.querySelector('.xr').style.opacity = 1; L.querySelector('.xp').classList.remove('xw');
+      var rw = L.querySelector('.xrw'); rw.classList.remove('xwipe'); void rw.getBoundingClientRect(); rw.classList.add('xwipe');
+      s.querySelector('.lm-name').textContent = MOODS.launch[0]; s.querySelector('.lm-means').textContent = MOODS.launch[1];
+      s.querySelector('.lm-sizes').innerHTML = sizes('still');
+    });
+    at(600, function () { stages.forEach(function (s) { q(s, '.lm .xl').forEach(function (e) { vis(e, true); }); }); });
+    at(760, function () { stages.forEach(function (s) { var k = s.querySelector('.lm .xs.xi'); vis(k, true); k.classList.add('xst'); }); });
+    at(1000, function () { draw('still'); stages.forEach(function (s) { s.querySelector('.lm-name').textContent = 'Launch · Still'; }); });
+    at(1700, function () { draw('awake'); stages.forEach(function (s) { s.querySelector('.lm-name').textContent = 'Launch · ready, Awake'; }); });
+    if (then) at(3000, then);
+  }
+  var CYCLE = [['drawing', 3000], ['trying', 3200], ['awake', 2200], ['still', 2000], ['refused', 2400], ['empty', 2400]];
+  function cycle() {
+    clear();
+    launch(function step0() {
+      var t = 0;
+      CYCLE.forEach(function (c) { at(t, function () { draw(c[0]); }); t += c[1]; });
+      at(t, cycle);
+    });
+  }
+  var ctl = document.getElementById('lm-ctl');
+  ctl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.off) { off = !off; b.classList.toggle('on', off); document.getElementById('live').classList.toggle('off', off); draw(cur || 'still'); return; }
+    q(ctl, 'button[data-m]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    clear();
+    var m = b.dataset.m;
+    if (m === 'auto') cycle(); else if (m === 'launch') launch(); else draw(m, m === 'awake');
+  });
+  draw('still'); cycle();
+})();
+</script>
+</body>
+</html>
