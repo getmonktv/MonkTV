@@ -5,20 +5,20 @@ import { platform } from '../platform';
 import { settings } from '../state/app';
 
 export type Lang = 'en' | 'it';
-export const LANGS: readonly Lang[] = ['en', 'it'];
 
 /** Every language has every key: a missing translation is a type error. */
 export type Dict<T> = { readonly [L in Lang]: T };
 
-export function langOf(locale: string | undefined): Lang {
+function langOf(locale: string | undefined): Lang {
   const l = (locale || '').toLowerCase().split(/[-_]/)[0];
   return l === 'it' ? 'it' : 'en';
 }
+/** A language setting: 'auto' is the device's. */
+const resolve = (l: Lang | 'auto'): Lang => (l === 'auto' ? langOf(platform.locale) : l);
 
 /** The app language now (outside React). */
 export function currentLang(): Lang {
-  const l = settings.getState().language;
-  return l === 'auto' ? langOf(platform.locale) : l;
+  return resolve(settings.getState().language);
 }
 
 /** BCP 47 for Intl and the catalog: the device locale when it matches the language (keeps the region), else the language. */
@@ -28,8 +28,7 @@ export function currentLocale(): string {
 }
 
 export function useLang(): Lang {
-  const l = useStore(settings, (s) => s.language);
-  return l === 'auto' ? langOf(platform.locale) : l;
+  return resolve(useStore(settings, (s) => s.language));
 }
 
 export function useStrings<T>(dict: Dict<T>): T {
@@ -111,20 +110,24 @@ function dateParts(d: Date, lang: Lang, key: string, opts: Intl.DateTimeFormatOp
     .join(' ');
 }
 
+/** A date (an ISO string or epoch seconds) with its day, month and year. */
+const fullDate = (iso: string | number, lang: Lang, month: 'long' | 'short'): string =>
+  dateParts(
+    typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso),
+    lang,
+    `d${month}`,
+    { day: 'numeric', month, year: 'numeric' },
+    ['day', 'month', 'year'],
+  );
+
 /** "1° aprile 2027" / "1 April 2027". */
-export function formatDate(iso: string | number, lang: Lang): string {
-  const d = typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso);
-  return dateParts(d, lang, 'd', { day: 'numeric', month: 'long', year: 'numeric' }, ['day', 'month', 'year']);
-}
+export const formatDate = (iso: string | number, lang: Lang): string => fullDate(iso, lang, 'long');
 
 /** "21 ago 2027" / "21 Aug 2027". */
-export function formatShortDate(iso: string | number, lang: Lang): string {
-  const d = typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso);
-  return dateParts(d, lang, 'sd', { day: 'numeric', month: 'short', year: 'numeric' }, ['day', 'month', 'year']);
-}
+export const formatShortDate = (iso: string | number, lang: Lang): string => fullDate(iso, lang, 'short');
 
 /** The device's calendar day now, 'YYYY-MM-DD'. */
-export function today(now: Date = new Date()): string {
+function today(now: Date = new Date()): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
@@ -168,7 +171,6 @@ export function clock(seconds: number): string {
   const h = Math.floor(s / 3600),
     m = Math.floor((s % 3600) / 60),
     r = s % 60;
-  const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
   return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }
 
