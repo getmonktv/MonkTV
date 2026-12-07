@@ -111,7 +111,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
   Pine `#2B6D51`, Cobalt `#445FA1`; accentOnSolid is the pressed tone by night and the day tone by day. On every
   ground text is the other mode's page (Night) or surface (Paper), text2 stays Ash / Stone-deep. Mode reads Auto, Day,
   Night in Settings. The mark, the app icon and the splash stay vermilion. Defaults: Warm and Vermilion, Auto on phones, web and desktop, Night on TVs. The guided setup
-  asks nothing about the look; Settings › Appearance changes ground, pigment, mode and Pure black on every device.
+  asks nothing about the look; Settings › Appearance changes ground (Background), pigment (Colour), Mode and Pure black on every device.
   Saved choices map without a prompt: Navy → Indigo; Graphite, Nord → Graphite; Forest, Ocean → Moss; Ember, Rosé →
   Warm; gold → Ochre, green → Pine, blue and violet → Cobalt, rose and orange → Vermilion. Per-family corners, glows
   and glass are retired.
@@ -583,7 +583,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   the turning ring beside the source's name (`ui/SyncProgress.tsx`).
 - **The guide says where it comes from.** A source's page says, in one line, whose guide it uses (the provider's, the
   playlist's, the user's link), how many channels have programmes and until when, or that it has none, or why the
-  link failed, with one line on what a guide is. Adding a source never asks for a guide link: the source's own comes
+  link failed. Adding a source never asks for a guide link: the source's own comes
   by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
   its guide link.
 - **Picture in picture** (as ARVIO's): a button beside Playback (a phone's header, a wide screen's icon row) where the
@@ -603,3 +603,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
 - A visual rework keeps today's strings; a new state brings its line in both languages.
+- **Settings read like settings** (as ARVIO's): a row's title is the thing it sets, in 1–3 words, never a sentence
+  ("Max quality", "Subtitle language", "Background"); the value sits on the right ("No limit", "Italiano", "Warm") or
+  a switch, and a choice opens a dialog. A subtitle only where the title alone is ambiguous, at most 6 words, no full
+  stop, never how it works ("Plays by itself", "For OLED screens"). No paragraphs, notes or tutorials on a Settings
+  page; a dialog keeps one line only where its action deletes something or is truly not obvious ("Its lists and
+  sign-in are deleted from this device."). Section names as short as ARVIO's, buttons one or two words ("Save",
+  "Remove"). Italian is written as Italian ("Qualità massima", "Lingua sottotitoli", "Sfondo"), not translated.
