@@ -195,8 +195,7 @@ const soft = (value: number, budget: number, what: string): void => {
 };
 
 test.describe('phone', () => {
-  // By night: by day a title shows its name, never its logo (ui/Logo.tsx), and the 404 step needs a logo.
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' });
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('loading on a phone', async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
@@ -259,7 +258,8 @@ test.describe('phone', () => {
       const name = await card.getAttribute('aria-label');
       await card.tap();
       await page.waitForFunction(() => window.__load.titleAt >= 0, undefined, { timeout: 30_000, polling: 20 });
-      await expect(page.getByTestId('title-name')).toHaveText(name ?? '');
+      // The page names it from the detail, in the app's language: the mock's English translation is "English <name>".
+      await expect(page.getByTestId('title-name')).toContainText(name ?? '');
       const P = await load(page);
       // A resource entry shows once its load ends.
       const backdrop = await page
@@ -288,6 +288,8 @@ test.describe('phone', () => {
     });
 
     await test.step('a logo that 404s is asked once', async () => {
+      // By night (the system's, which the app follows): by day a title shows its name, never its logo (ui/Logo.tsx).
+      await page.emulateMedia({ colorScheme: 'dark' });
       await page.getByTestId('home-info').tap();
       await expect(page.getByTestId('title-name')).toBeVisible();
       await page.waitForTimeout(800);
