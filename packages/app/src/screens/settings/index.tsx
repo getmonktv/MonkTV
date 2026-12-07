@@ -27,6 +27,7 @@ import {
 import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
+  groundOf,
   Inverted,
   PageTitle,
   Lockup,
@@ -95,7 +96,7 @@ const FIRST: Record<CategoryId, string> = {
   home: 'settings-home-add',
   playback: 'settings-autoplay',
   languages: 'settings-lang',
-  appearance: 'settings-theme-blue',
+  appearance: '',
   adult: 'settings-adult',
   profiles: 'settings-profile-switch',
   about: 'settings-tmdb',
@@ -170,7 +171,14 @@ function useRestore(id: CategoryId, saved: Saved | undefined): void {
   const sourcesKey = useSourcesFocus(saved?.focus);
   // One profile: no Switch profile, its own line comes first.
   const only = useProfiles((s) => (s.list.length > 1 ? undefined : s.list[0]!.id));
-  const first = id === 'profiles' && only ? `settings-profile-${only}` : FIRST[id];
+  // Appearance starts on the chosen ground.
+  const ground = useSettings((s) => groundOf(s.theme));
+  const first =
+    id === 'profiles' && only
+      ? `settings-profile-${only}`
+      : id === 'appearance'
+        ? `settings-theme-${ground}`
+        : FIRST[id];
   useInitialFocus(id === 'sources' ? sourcesKey : (saved?.focus ?? first));
 }
 

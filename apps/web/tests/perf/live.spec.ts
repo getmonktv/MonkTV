@@ -60,6 +60,8 @@ function probe(): void {
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {
+      // Only a ring that is drawn: a page kept in the stack but hidden keeps its last one.
+      if (!all[i]!.getClientRects().length) continue;
       let e = all[i]!.parentElement;
       while (e && !e.getAttribute('data-testid')) e = e.parentElement;
       return e ? e.getAttribute('data-testid') : '?';

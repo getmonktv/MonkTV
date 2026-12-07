@@ -6,7 +6,7 @@
 // - a key held at 20 Hz: no image request may start until 120 ms after the last key;
 // - warm start: navigation to the first focus ring and to the first card (no TMDB list request before it: hard), then
 //   Down to the first focused card.
-// - a mode switch by keys (Navy Dark → Light → Dark): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
+// - a mode switch by keys (Warm: Night → Day → Night): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
 // - the slow TV animates nothing: no animation while a key is held on Home;
 // - a TV poster opens into its wide card only at rest: none opens within 120 ms of a key, and the focused one is open
 //   after the held key's rest.
@@ -109,6 +109,8 @@ function probe(): void {
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {
+      // Only a ring that is drawn: a page kept in the stack but hidden keeps its last one.
+      if (!all[i]!.getClientRects().length) continue;
       let e = all[i]!.parentElement;
       while (e && !e.getAttribute('data-testid')) e = e.parentElement;
       return e ? e.getAttribute('data-testid') : '?';
@@ -358,17 +360,17 @@ async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   // The pane follows the tab after the rail rest (200 ms).
   await settle(page, 600);
   await step(page, 'ArrowRight');
-  await waitOwner(page, /^settings-theme-navy$/);
-  // Down to the mode (Auto, Dark, Light side by side), then to Light.
+  await waitOwner(page, /^settings-theme-warm$/);
+  // Down to the mode (Auto, Day, Night side by side), then to Day.
   await step(page, 'ArrowDown');
   await waitOwner(page, /^settings-mode-/);
   for (let i = 0; i < 6 && (await owner(page)) !== 'settings-mode-light'; i++) await step(page, 'ArrowRight');
   const out: ThemeSwitch[] = [];
   for (const [line, bg] of [
-    ['settings-mode-light', 'rgb(243, 245, 249)'],
-    ['settings-mode-dark', 'rgb(10, 16, 32)'],
+    ['settings-mode-light', 'rgb(242, 235, 221)'],
+    ['settings-mode-dark', 'rgb(15, 13, 11)'],
   ] as const) {
-    if (line === 'settings-mode-dark') while ((await owner(page)) !== line && (await step(page, 'ArrowLeft')));
+    if (line === 'settings-mode-dark') while ((await owner(page)) !== line && (await step(page, 'ArrowRight')));
     // A slow TV drops a key within 100 ms of the last one (norigin's throttle): OK comes after a rest.
     await settle(page, 800);
     expect(await owner(page)).toBe(line);
@@ -458,7 +460,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   });
   r.warm.downToCardMs = Math.round(await page.evaluate(() => window.__perf.presses[0]!.ms));
   expect(await owner(page)).toMatch(/^card-home-/);
-  // A TV draws the focused row's heading in bone and the others in ash (Blue here).
+  // A TV draws the focused row's heading in the text colour and the others in text2 (Warm by night: Paper, Ash).
   const focusedRow = (await owner(page))!.replace(/^card-home-(.+)-\d+$/, 'row-$1');
   const headings = await page.evaluate(() =>
     Array.from(document.querySelectorAll('[data-testid^="row-"]'), (row) => [
@@ -468,7 +470,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   );
   expect(headings.length).toBeGreaterThan(1);
   for (const [row, c] of headings)
-    expect(c, `${row} heading`).toBe(row === focusedRow ? 'rgb(241, 244, 249)' : 'rgb(154, 167, 190)');
+    expect(c, `${row} heading`).toBe(row === focusedRow ? 'rgb(242, 235, 221)' : 'rgb(163, 154, 142)');
 
   // ── Home: Down through the rows, then Right along one ──
   await settle(page, 1000);
@@ -477,7 +479,9 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   r.held.homeDown = await held(page, r.runs.homeDown.nextKey, 12);
   await page.screenshot({ path: join(OUT, `home-down-${rate}x.png`) });
   // The trending row: long enough to go Right 60 times.
-  while (!/^card-home-trending-/.test((await owner(page)) || '')) if (!(await step(page, 'ArrowUp'))) break;
+  // The bounce may end on the billboard's Play, above the rows: Down from there, Up from a row below.
+  while (!/^card-home-trending-/.test((await owner(page)) || ''))
+    if (!(await step(page, (await owner(page)) === 'home-play' ? 'ArrowDown' : 'ArrowUp'))) break;
   expect(await owner(page)).toMatch(/^card-home-trending-/);
   await settle(page, 800);
   r.runs.homeRight = await keyRun(page, bounce('ArrowRight', 'ArrowLeft'));
@@ -510,8 +514,12 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
 
   // ── TV: the channel column ──
   await openSection(page, 'tv');
-  await waitOwner(page, /^live-rail-/, 120_000);
-  await page.keyboard.press('ArrowRight');
+  // TV opens on the drawer, or on the guide's rows when it has a channel to show; the channel column is right of the
+  // drawer and left of the programmes. The rows come once the channels are read.
+  await waitOwner(page, /^(live-rail-|tv-ch-|tv-epg-|tv-cell-)/, 120_000);
+  await settle(page, 1500);
+  for (let i = 0; i < 6 && !/^tv-ch-/.test((await owner(page)) || ''); i++)
+    await step(page, /^live-rail-/.test((await owner(page)) || '') ? 'ArrowRight' : 'ArrowLeft');
   await waitOwner(page, /^tv-ch-/, 120_000);
   await settle(page, 1500);
   r.runs.live = await keyRun(page, bounce('ArrowDown', 'ArrowUp'));
