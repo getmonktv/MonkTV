@@ -13,7 +13,6 @@ import {
   type Source,
 } from '@monktv/sources';
 import { groupHidden, groupShut, orderNames, type GroupPrefs, type OpenGroups } from '../../state/settings';
-import type { ProgrammeResult } from '../search/model';
 
 /** One source's channels and guide, as loaded for Live, the Guide and Search. */
 export interface SourceLive {
@@ -36,7 +35,7 @@ export interface LiveRow {
 }
 
 /** 'search' is Live's own entry on wide screens (channels and the guide), never in `buildRail`. */
-export type RailKind = 'search' | 'fav' | 'recent' | 'all' | 'group';
+type RailKind = 'search' | 'fav' | 'recent' | 'all' | 'group';
 
 export interface RailEntry {
   /** 'search', 'fav', 'recent', 'all:<source>', 'g:<source>:<group>'. Stable across reloads. */
@@ -565,34 +564,6 @@ export function matchGroups(entries: readonly RailEntry[], query: string): RailE
     if (m >= 0) (m ? then : first).push(e);
   }
   return first.concat(then);
-}
-
-// ── Live's search: channels and the guide ──
-
-/** What Live's list shows while it searches: a channel, a programme of the guide, or "Search … everywhere". */
-export type LiveItem = LiveRow | { hit: ProgrammeResult } | { everywhere: string };
-export const isRow = (x: LiveItem): x is LiveRow => 'key' in x;
-/** The channel an item is about (none for "everywhere"). */
-export const rowOf = (x: LiveItem | undefined): LiveRow | undefined =>
-  !x ? undefined : 'key' in x ? x : 'hit' in x ? x.hit.row : undefined;
-/** At most this many channels; programmes keep Search's caps. */
-export const LIVE_CHANNELS = 50;
-const LIVE_PROGRAMMES = 40;
-
-/** Channels, then programmes on now, then later ones, then "everywhere" (when there is a query). */
-export function liveSearchItems(
-  channels: readonly ChannelMatch[],
-  progs: { onNow: readonly ProgrammeResult[]; later: readonly ProgrammeResult[] } | undefined,
-  q: string,
-): LiveItem[] {
-  const out: LiveItem[] = channels.slice(0, LIVE_CHANNELS).map((m) => m.row);
-  if (progs) {
-    for (const hit of progs.onNow.slice(0, LIVE_PROGRAMMES)) out.push({ hit });
-    for (const hit of progs.later.slice(0, LIVE_PROGRAMMES)) out.push({ hit });
-  }
-  const query = q.trim();
-  if (query) out.push({ everywhere: query });
-  return out;
 }
 
 // ── Number entry ──

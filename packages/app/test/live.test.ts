@@ -9,23 +9,17 @@ import {
   createNumberEntry,
   EPG_BATCH_MS,
   findByNumber,
-  isRow,
   known,
-  LIVE_CHANNELS,
   liveIndex,
   liveKey,
   liveRow,
-  liveSearchItems,
   matchGroups,
   monogram,
   NO_ROWS,
   nowNextOf,
-  rowOf,
   rowsFor,
   searchChannels,
   shows,
-  type ChannelMatch,
-  type LiveRow,
   type RailEntry,
   type Rows,
   type SourceLive,
@@ -45,7 +39,6 @@ import {
   shiftStart,
   windowSec,
 } from '../src/screens/live/grid';
-import type { ProgrammeResult } from '../src/screens/search/model';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
 
@@ -253,8 +246,6 @@ describe('live rail and rows', () => {
 
 describe('names and matching', () => {
   const s = source('a');
-  const rowsOf = (chs: Channel[]): LiveRow[] => chs.map((c, i) => liveRow(s, { ...c, pos: i }));
-  const matched = (rows: LiveRow[]): ChannelMatch[] => rows.map((row) => ({ row, rank: 1 }));
 
   it('finds the provider tag every name has', () => {
     expect(commonTag(['IT| Uno', 'IT: Due'])).toBe('IT');
@@ -296,35 +287,6 @@ describe('names and matching', () => {
     expect(matchGroups(entries, 'fav').map((x) => x.id)).toEqual(['fav']);
     expect(matchGroups(entries, 'zzz')).toEqual([]);
     expect(matchGroups(entries, ' ')).toHaveLength(entries.length);
-  });
-
-  it("lists Live's search: channels, programmes on now, later ones, then everywhere; each capped", () => {
-    const rows = rowsOf(Array.from({ length: 60 }, (_x, i) => ch(String(i), { name: `Aurora ${i}` })));
-    const hit = (i: number, start: number): ProgrammeResult => ({
-      row: rows[i]!,
-      programme: { start, end: start + 1800, title: `Show ${i}` },
-      also: 0,
-      rank: 0,
-      onAir: start <= 1000,
-    });
-    const items = liveSearchItems(matched(rows.slice(0, 2)), { onNow: [hit(3, 900)], later: [hit(4, 2000)] }, ' aur ');
-    expect(items.map((x) => (isRow(x) ? x.channel.id : 'hit' in x ? `hit:${x.hit.row.channel.id}` : x))).toEqual([
-      '0',
-      '1',
-      'hit:3',
-      'hit:4',
-      { everywhere: 'aur' },
-    ]);
-    expect(items.map((x) => rowOf(x)?.channel.id)).toEqual(['0', '1', '3', '4', undefined]);
-    // The guide still searching: the channels at once, then "everywhere".
-    expect(liveSearchItems(matched(rows.slice(0, 5)), undefined, 'aurora 1')).toHaveLength(6);
-    // Caps: LIVE_CHANNELS channels, 40 programmes on now and 40 later.
-    const many = Array.from({ length: 50 }, (_x, i) => hit(i, 900));
-    const capped = liveSearchItems(matched(rows), { onNow: many, later: many }, 'aurora');
-    expect(capped.filter(isRow)).toHaveLength(LIVE_CHANNELS);
-    expect(capped.filter((x) => 'hit' in x)).toHaveLength(80);
-    // Nothing typed: nothing to list.
-    expect(liveSearchItems([], undefined, ' ')).toEqual([]);
   });
 });
 

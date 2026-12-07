@@ -6,7 +6,7 @@ import type { Channel, Programme } from '@monktv/sources';
 
 export const SNAP_SEC = 30 * 60;
 /** How far the window moves from now, either way. */
-export const RANGE_SEC = 7 * 86400;
+const RANGE_SEC = 7 * 86400;
 
 export const snap = (t: number): number => Math.floor(t / SNAP_SEC) * SNAP_SEC;
 const snapUp = (t: number): number => Math.ceil(t / SNAP_SEC) * SNAP_SEC;

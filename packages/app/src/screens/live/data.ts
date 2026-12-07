@@ -49,7 +49,7 @@ export interface LiveData {
   kept: number;
 }
 
-export const liveData = createStore<LiveData>(() => ({ sources: [], loaded: false, kept: 0 }));
+const liveData = createStore<LiveData>(() => ({ sources: [], loaded: false, kept: 0 }));
 
 /** Finds where the channels the user keeps (Favourites, Recent) are in their lists, those not found yet; nothing when
  *  another load (`g`) replaced the lists meanwhile. */
@@ -202,7 +202,7 @@ export function useLiveData(): LiveData {
 
 const RECENT_MAX = 30;
 /** Channel keys that opened, newest first. */
-export function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
+function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
   return Object.keys(entries)
     .map((k) => entries[k]!)
     .filter((e) => e.channel && e.last)
@@ -211,7 +211,7 @@ export function recentKeys(entries: Readonly<Record<string, UserEntry>>): string
     .map((e) => e.key);
 }
 /** Favourite channel keys in the order they were added. */
-export function favouriteKeys(): string[] {
+function favouriteKeys(): string[] {
   return user.favouriteChannels().map((e) => e.key);
 }
 

@@ -6,7 +6,7 @@ import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
-import { formatNumber, formatTime, useLang, useStrings, type Lang } from '../../i18n';
+import { formatNumber, formatTime, useLang, useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import {
   messageTone,
@@ -72,8 +72,7 @@ import {
   type RailEntry,
   type Rows,
 } from './model';
-import type { ProgrammeResult } from '../search/model';
-import { strings, type LiveStrings } from './strings';
+import { strings } from './strings';
 
 /** Created styles: react-native-web applies pointerEvents only from StyleSheet.create, not from inline styles. */
 export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
@@ -188,75 +187,6 @@ export const ChannelName = memo(function ChannelName({
 
 /** A phone's header line's height. */
 export const BAR_H = 52;
-
-/** "21:00" today, "Tomorrow 00:30" past midnight (the guide is searched 24 h ahead). */
-export function laterAt(start: number, now: number, t: LiveStrings, lang: Lang): string {
-  const day = (s: number): string => new Date(s * 1000).toDateString();
-  const time = formatTime(start, lang);
-  return day(start) === day(now) ? time : t.tomorrowAt.replace('{time}', time);
-}
-
-/** A programme found in the guide, as a Live row: its channel's logo, the title, then the channel and "On now" with
- *  its progress, or when it starts. */
-export const HitCell = memo(function HitCell({
-  hit,
-  pos,
-  focused,
-}: {
-  hit: ProgrammeResult;
-  pos: number;
-  focused: boolean;
-}): ReactElement {
-  const u = useUi();
-  const sz = sizes(u);
-  const t = useStrings(strings);
-  const lang = useLang();
-  const now = useNow();
-  const p = hit.programme;
-  const onAir = p.start <= now && p.end > now;
-  const channel = channelLabel(hit.row.channel).name;
-  const moved = useLift(u, focused, false) as object;
-  return (
-    <MotionView
-      style={[
-        {
-          height: sz.row,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: sz.pad,
-          borderRadius: sz.radius,
-          backgroundColor: focused ? color.solid : 'transparent',
-        },
-        moved,
-      ]}
-      testID={`live-hit-${pos}`}
-    >
-      <Inverted.Provider value={focused}>
-        <View style={{ width: sz.num }} />
-        <LogoPlate uri={hit.row.channel.logo} name={hit.row.channel.name} {...sz.logo} />
-        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
-          <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={font('700')}>
-            {p.title}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 2 : u.px(4) }}>
-            <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {onAir ? channel : `${channel} · ${laterAt(p.start, now, t, lang)}`}
-            </Text>
-            {onAir ? (
-              <>
-                <Chip label={t.onNowBadge} tone="live" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} />
-                <View style={{ width: u.stacked ? 48 : u.px(120), marginLeft: u.stacked ? 8 : u.px(14) }}>
-                  <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
-                </View>
-              </>
-            ) : null}
-          </View>
-        </View>
-      </Inverted.Provider>
-      <Ring u={u} radius={sz.radius} on={focused} />
-    </MotionView>
-  );
-});
 
 /** A favourite's star: filled in bone when on. */
 export function Star({ size, on }: { size: number; on: boolean }): ReactElement {
@@ -379,7 +309,7 @@ export function RowCell(p: Omit<ChannelCellProps, 'row'> & { rows: Rows; pos: nu
 }
 
 /** One channel: number, logo, name, the programme on air with its progress and the next one. Fixed height. */
-export const ChannelCell = memo(function ChannelCell({
+const ChannelCell = memo(function ChannelCell({
   row,
   pos,
   focused,

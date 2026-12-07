@@ -1,13 +1,6 @@
 import type { Dict } from '../../i18n';
 
 export interface LiveStrings {
-  /** The search field's placeholder and label: channels and the guide. */
-  searchLive: string;
-  /** The rail's search entry (TV). */
-  railSearch: string;
-  onNowBadge: string;
-  tomorrowAt: string;
-  noLiveMatch: string;
   categoryA11y: string;
   title: string;
   favourites: string;
@@ -23,7 +16,6 @@ export interface LiveStrings {
   noGuide: string;
   noGuideShort: string;
   guideLoading: string;
-  upNext: string;
   minLeft: string;
   watch: string;
   full: string;
@@ -38,7 +30,6 @@ export interface LiveStrings {
   live: string;
   viewChannels: string;
   search: string;
-  closeSearch: string;
   everywhere: string;
   lastChannel: string;
   categories: string;
@@ -80,7 +71,6 @@ export const strings: Dict<LiveStrings> = {
     noGuide: 'No guide for this channel',
     noGuideShort: 'No guide',
     guideLoading: 'Loading the guide',
-    upNext: 'Up next at {time}',
     minLeft: '{n} min left',
     watch: 'Watch',
     full: 'Full screen',
@@ -95,7 +85,6 @@ export const strings: Dict<LiveStrings> = {
     live: 'Live',
     viewChannels: 'Channels',
     search: 'Search channels and programmes',
-    closeSearch: 'Close the search',
     everywhere: 'Search everywhere for “{q}”',
     lastChannel: 'Last channel',
     categories: 'Categories',
@@ -119,11 +108,6 @@ export const strings: Dict<LiveStrings> = {
       now: 'Now',
       nowAt: 'now {time}',
     },
-    searchLive: 'Channels and programmes',
-    railSearch: 'Search',
-    onNowBadge: 'On now',
-    tomorrowAt: 'Tomorrow {time}',
-    noLiveMatch: 'No channel or programme matches “{q}”.',
     categoryA11y: '{category}, {count}',
   },
   it: {
@@ -141,7 +125,6 @@ export const strings: Dict<LiveStrings> = {
     noGuide: 'Nessuna guida per questo canale',
     noGuideShort: 'Nessuna guida',
     guideLoading: 'Guida in caricamento',
-    upNext: 'Dopo, alle {time}',
     minLeft: 'Mancano {n} min',
     watch: 'Guarda',
     full: 'Schermo intero',
@@ -156,7 +139,6 @@ export const strings: Dict<LiveStrings> = {
     live: 'Diretta',
     viewChannels: 'Canali',
     search: 'Cerca canali e programmi',
-    closeSearch: 'Chiudi la ricerca',
     everywhere: 'Cerca «{q}» ovunque',
     lastChannel: 'Ultimo canale',
     categories: 'Categorie',
@@ -180,11 +162,6 @@ export const strings: Dict<LiveStrings> = {
       now: 'Adesso',
       nowAt: 'ora {time}',
     },
-    searchLive: 'Canali e programmi',
-    railSearch: 'Cerca',
-    onNowBadge: 'In onda',
-    tomorrowAt: 'Domani {time}',
-    noLiveMatch: 'Nessun canale o programma corrisponde a «{q}».',
     categoryA11y: '{category}, {count}',
   },
 };
