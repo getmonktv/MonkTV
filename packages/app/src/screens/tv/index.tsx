@@ -1445,12 +1445,9 @@ function PhoneTv(p: {
   );
   const mini = <MiniPlayer preview={p.preview} onFull={p.onFull} testID="tv-mini" />;
   if (!p.page) {
-    const tiles = p.rail.filter(
-      (e) => e.kind !== 'group' && (e.kind !== 'all' || e === p.rail.find((x) => x.kind === 'all')),
-    );
-    const cats = p.rail.filter(
-      (e) => e.kind === 'group' || (e.kind === 'all' && p.rail.filter((x) => x.kind === 'all').length > 1),
-    );
+    const alls = p.rail.filter((x) => x.kind === 'all');
+    const tiles = p.rail.filter((e) => e.kind !== 'group' && (e.kind !== 'all' || e === alls[0]));
+    const cats = p.rail.filter((e) => e.kind === 'group' || (e.kind === 'all' && alls.length > 1));
     return (
       <View style={{ flex: 1 }} testID="screen-tv">
         {head}
