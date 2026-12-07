@@ -47,7 +47,7 @@ import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { usePullSearch } from '../../shell/pull';
 import { openSearch } from '../../shell/sections';
-import { gridFit } from '../browse/model';
+import { gridFit, posterGrid } from '../browse/model';
 import { SORTS, isDefault, viewTitles, type LibraryKind, type LibrarySort, type LibraryView } from './model';
 import { strings } from './strings';
 
@@ -111,14 +111,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const shownLists = mine;
 
   // ── Sizes ──
-  const area = u.stacked ? u.width - u.gutter * 2 : u.width - frame.rail - u.gutter * 2;
-  const posters = useMemo(() => gridFit(area, u.stacked ? u.poster.width : u.px(180), u.gap), [area, u]);
-  const posterH = Math.round(posters.cell * 1.5);
-  const pad = u.ring + u.ringGap + u.lift;
-  const posterRow = pad + posterH + (u.stacked ? u.gap : u.px(28));
+  const area = u.width - frame.rail - u.gutter * 2;
+  const posters = posterGrid(u, frame.rail);
   const boxes = useMemo(() => gridFit(area, u.stacked ? area : u.px(440), u.gap), [area, u]);
   const coverH = Math.round(boxes.cell / 2.2);
-  const coverRow = pad + coverH + (u.stacked ? u.gap : u.px(28));
+  const coverRow = u.ring + u.ringGap + u.lift + coverH + (u.stacked ? u.gap : u.px(28));
   const spotH = u.px(330);
 
   // ── Focus ──
@@ -301,12 +298,12 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         image={item.poster}
         focused={focused}
         width={posters.cell}
-        height={posterH}
+        height={posters.posterH}
         watched={item.type === 'movie' && !!entries[item.id]?.watched}
         of={item}
       />
     ),
-    [posters.cell, posterH, entries],
+    [posters.cell, posters.posterH, entries],
   );
   const renderCover = useCallback(
     ({ item, focused }: GridCellArgs<Cover>) => (
@@ -391,7 +388,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           items={items}
           cols={posters.cols}
           cellWidth={posters.cell}
-          rowHeight={posterRow}
+          rowHeight={posters.rowH}
           focus={focus}
           renderCell={renderPoster}
           onPress={press}

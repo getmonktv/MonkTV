@@ -63,7 +63,7 @@ import {
   filtersSet,
   forKind,
   genreType,
-  gridFit,
+  posterGrid,
   type Filters,
   type Kind,
 } from '../browse/model';
@@ -926,9 +926,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── The grid (a filter set) ──
-  const area = u.width - frame.rail - u.gutter * 2;
-  const fit = useMemo(() => gridFit(area, u.stacked ? u.poster.width : u.px(180), u.gap), [area, u]);
-  const posterH = Math.round(fit.cell * 1.5);
+  const fit = posterGrid(u, frame.rail);
+  const posterH = fit.posterH;
   const capGap = u.stacked ? 6 : u.px(12);
   const rowH =
     u.ring +

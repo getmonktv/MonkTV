@@ -1,6 +1,7 @@
 // Pure parts of Movies / Series: the first screen's rows, the grid's filters and their TMDB query, how many posters fit
 // a row, and how a loaded page joins a list.
 import type { MediaType, RowDef, Title } from '@monktv/catalog';
+import type { Ui } from '../../ui';
 
 /** Pages a list may load (20 titles each): TMDB serves no discover page past 500. */
 export const MAX_PAGES = 500;
@@ -22,6 +23,14 @@ export interface ListData {
 export function gridFit(area: number, min: number, gap: number): { cols: number; cell: number } {
   const cols = Math.max(1, Math.floor((area + gap) / (min + gap)));
   return { cols, cell: Math.floor((area - gap * (cols - 1)) / cols) };
+}
+
+/** A poster grid across the screen after the rail (Movies / Series, Library, Search): its columns, their width, the
+ *  poster's height and a row's (the ring's room, the poster, the space under it). */
+export function posterGrid(u: Ui, rail: number) {
+  const fit = gridFit(u.width - rail - u.gutter * 2, u.stacked ? u.poster.width : u.px(180), u.gap);
+  const posterH = Math.round(fit.cell * 1.5);
+  return { ...fit, posterH, rowH: u.ring + u.ringGap + u.lift + posterH + (u.stacked ? u.gap : u.px(28)) };
 }
 
 /** `old` with page `page` added. Titles already in the list are skipped; a page with nothing new ends it. A ranked list

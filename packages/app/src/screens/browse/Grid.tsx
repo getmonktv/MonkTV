@@ -31,7 +31,7 @@ import { shellStrings } from '../../shell/strings';
 import { FadeIn } from '../live/parts';
 import { discoverRow, rowById, useGenres, useGridList, useLists, useWatched } from './data';
 import { FilterChips } from './Filters';
-import { NO_FILTERS, filtersOf, filtersSet, gridFit, type Filters } from './model';
+import { NO_FILTERS, filtersOf, filtersSet, posterGrid, type Filters } from './model';
 import { strings } from './strings';
 
 export interface GridSaved {
@@ -80,13 +80,9 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
 
   // ── Grid ──
   const focus = useMemo(() => createListFocus(CELL), []);
-  const area = u.width - frame.rail - u.gutter * 2;
-  const { cols, cell } = useMemo(() => gridFit(area, u.stacked ? u.poster.width : u.px(180), u.gap), [area, u]);
+  const { cols, cell, posterH, rowH } = posterGrid(u, frame.rail);
   const items = missing ? [] : grid.titles;
   const failed = missing || grid.failed;
-  const posterH = Math.round(cell * 1.5);
-  const pad = u.ring + u.ringGap + u.lift;
-  const rowH = pad + posterH + (u.stacked ? u.gap : u.px(28));
   const ranked = row?.style === 'top10';
   const renderCell = useCallback(
     ({ item, pos, focused }: GridCellArgs<Title>) => (
