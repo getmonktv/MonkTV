@@ -1,7 +1,9 @@
-// Settings pieces: a pushed page (header and its scrolling column), a section caption, a choice sheet, a row of
+// Settings pieces: a pushed page (header and its scrolling column), a full-screen form, a section caption, a choice sheet, a row of
 // actions, a confirmation and a name dialog. Lines, buttons and fields come from ui; everything is a norigin focusable through ui/press.
 import { Children, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { platform } from '../../platform';
 import { config } from '../../config';
 import { useStrings } from '../../i18n';
 import {
@@ -13,9 +15,11 @@ import {
   Sheet,
   Text,
   TextField,
+  color,
   lineStyles,
   setFocus,
   useUi,
+  veil,
   type HeaderProps,
 } from '../../ui';
 import { strings as playerStrings } from '../player/strings';
@@ -66,6 +70,56 @@ export function Page({
           </ScrollPage>
         )}
       </View>
+    </View>
+  );
+}
+
+/** A full-screen form without the menu (a source, a Home row): the header, then its column. On a phone `bar`, its main
+ *  action, sits on the keyboard (KeyboardAvoidingView pads the page by it); the bar keeps clear of the home indicator,
+ *  which the keyboard covers too, so the padding leaves it out. */
+export function FormPage({
+  header,
+  bar,
+  testID,
+  children,
+}: {
+  header: HeaderProps;
+  bar?: ReactNode;
+  testID: string;
+  children: ReactNode;
+}): ReactElement {
+  const u = useUi();
+  const insets = useSafeAreaInsets();
+  const gap = u.stacked ? 12 : u.px(24);
+  const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
+  return (
+    <View style={{ flex: 1 }} testID="screen-settings">
+      <KeyboardAvoidingView
+        enabled={!platform.keyboardOverlay}
+        behavior="padding"
+        keyboardVerticalOffset={-insets.bottom}
+        style={{ flex: 1 }}
+        testID={testID}
+      >
+        <View style={column}>
+          <Header {...header} />
+        </View>
+        <ScrollPage contentStyle={[column, { paddingTop: gap, paddingBottom: gap * 2 }]}>{children}</ScrollPage>
+        {u.stacked && bar ? (
+          <View
+            style={{
+              paddingHorizontal: u.gutter,
+              paddingTop: 12,
+              paddingBottom: 12 + insets.bottom,
+              backgroundColor: color.ink,
+              borderTopWidth: 1,
+              borderTopColor: veil(0.08),
+            }}
+          >
+            {bar}
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
     </View>
   );
 }

@@ -2,34 +2,29 @@
 // menu, so Back steps from the form to the chooser. A kind's form shows its fields at once and tries only that kind;
 // "Paste any link" is the one field of old: the sign-in fields appear only while the link is the one the source asked
 // them for, and a link that does not look like a playlist is asked about before anything is fetched. Changing a
-// source's link (`id`) goes straight to its kind's form. On a phone the main action sits on the keyboard
-// (KeyboardAvoidingView pads the page by the keyboard); elsewhere it follows the fields.
+// source's link (`id`) goes straight to its kind's form. On a phone the main action sits on the keyboard (FormPage);
+// elsewhere it follows the fields.
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
-import { KeyboardAvoidingView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { platform } from '../../platform';
 import { plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { playable, profiles, sources, useSources } from '../../state';
 import {
   Button,
-  Header,
   Line,
   PhoneInput,
-  ScrollPage,
   Segmented,
   Text,
   TextField,
-  color,
   doesFocusableExist,
   setFocus,
   toast,
   useUi,
-  veil,
 } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
-import { Actions, AppButton, Page, Section, after } from './controls';
+import { Actions, AppButton, FormPage, Page, Section, after } from './controls';
 import { GonePage, givesText } from './Sources';
 import {
   ADD_GROUP,
@@ -127,7 +122,6 @@ export function KindPage({
 /** A kind's form (`kind`), or the form that changes the link and sign-in of source `id` (its own kind's). */
 export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): ReactElement {
   const u = useUi();
-  const insets = useSafeAreaInsets();
   const t = useStrings(strings);
   const lang = useLang();
   const entry = useSources((s) => (id === undefined ? undefined : s.entries.find((e) => e.id === id)));
@@ -321,150 +315,121 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
       focusKey="add-phone"
     />
   ) : null;
-  const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   return (
-    <View style={{ flex: 1 }} testID="screen-settings">
-      {/* The bar below keeps clear of the home indicator, which the keyboard covers too: the padding leaves it out. */}
-      <KeyboardAvoidingView
-        enabled={!platform.keyboardOverlay}
-        behavior="padding"
-        keyboardVerticalOffset={-insets.bottom}
-        style={{ flex: 1 }}
-        testID="settings-form"
-      >
-        <View style={column}>
-          <Header close title={title} onBack={close} />
-        </View>
-        <ScrollPage contentStyle={[column, { paddingTop: u.stacked ? 12 : u.px(24), paddingBottom: gap * 2 }]}>
-          {/* Above the link: the remote starts on the link, Up reaches it; Down from the link is still the button. */}
-          {entry ? null : (
-            <View testID="add-scope" style={{ marginBottom: gap }}>
-              <Text variant="label" tone="ash" style={{ marginBottom: 8 }}>
-                {t.scopeLabel}
-              </Text>
-              <Segmented
-                focusKey="add-scope"
-                value={scope}
-                onChange={(v) => setScope(v === 'me' ? 'me' : 'all')}
-                options={[
-                  { id: 'all', label: t.scopeAll, testID: 'add-scope-all' },
-                  { id: 'me', label: t.scopeMe, testID: 'add-scope-me' },
-                ]}
-              />
-              <Text variant="caption" tone="ash" style={{ marginTop: 8 }}>
-                {scope === 'all' ? t.scopeAllNote : t.scopeMeNote}
-              </Text>
-            </View>
-          )}
-          <TextField
-            ref={refs.url}
-            label={urlLabel}
-            value={form.url}
-            onChangeText={set('url')}
-            keyboard="url"
-            placeholder={spec.placeholder}
-            autoFocus={!entry}
-            returnKeyType={nextOf('url') ? 'next' : 'go'}
-            nextFocus={nextOf('url')}
-            focusKey="add-url"
-            testID="add-url"
-            note={entry ? t.editNote : link ? t.linkNote : undefined}
-            error={error === 'empty' ? t.errors.empty : undefined}
-            onSubmit={() => submit()}
+    <FormPage header={{ close: true, title, onBack: close }} bar={ask ? undefined : go} testID="settings-form">
+      {/* Above the link: the remote starts on the link, Up reaches it; Down from the link is still the button. */}
+      {entry ? null : (
+        <View testID="add-scope" style={{ marginBottom: gap }}>
+          <Text variant="label" tone="ash" style={{ marginBottom: 8 }}>
+            {t.scopeLabel}
+          </Text>
+          <Segmented
+            focusKey="add-scope"
+            value={scope}
+            onChange={(v) => setScope(v === 'me' ? 'me' : 'all')}
+            options={[
+              { id: 'all', label: t.scopeAll, testID: 'add-scope-all' },
+              { id: 'me', label: t.scopeMe, testID: 'add-scope-me' },
+            ]}
           />
-          {message ? (
-            <Text variant="body" tone="ember" testID="add-error" style={{ marginBottom: gap }}>
-              {message}
-            </Text>
-          ) : null}
-          {error === 'blocked-here' || error === 'app-only' ? (
-            <View style={{ marginBottom: gap }}>
-              <AppButton testID="add-app" />
-            </View>
-          ) : null}
-          {link && needs.length ? (
-            <Text variant="caption" tone="ash" style={{ marginBottom: gap }}>
-              {t.needsNote}
-            </Text>
-          ) : null}
-          {shown.map((n) => (
-            <TextField
-              key={n}
-              ref={refs[n]}
-              label={label(n)}
-              value={form[n]}
-              onChangeText={set(n)}
-              secret={n === 'pass'}
-              returnKeyType={nextOf(n) ? 'next' : 'go'}
-              nextFocus={nextOf(n)}
-              focusKey={`add-${n}`}
-              testID={`add-${n}`}
-              placeholder={n === 'mac' ? '00:1A:79:00:00:00' : undefined}
-              error={missing === n ? t.errors.missing : undefined}
-              onSubmit={() => submit()}
+          <Text variant="caption" tone="ash" style={{ marginTop: 8 }}>
+            {scope === 'all' ? t.scopeAllNote : t.scopeMeNote}
+          </Text>
+        </View>
+      )}
+      <TextField
+        ref={refs.url}
+        label={urlLabel}
+        value={form.url}
+        onChangeText={set('url')}
+        keyboard="url"
+        placeholder={spec.placeholder}
+        autoFocus={!entry}
+        returnKeyType={nextOf('url') ? 'next' : 'go'}
+        nextFocus={nextOf('url')}
+        focusKey="add-url"
+        testID="add-url"
+        note={entry ? t.editNote : link ? t.linkNote : undefined}
+        error={error === 'empty' ? t.errors.empty : undefined}
+        onSubmit={() => submit()}
+      />
+      {message ? (
+        <Text variant="body" tone="ember" testID="add-error" style={{ marginBottom: gap }}>
+          {message}
+        </Text>
+      ) : null}
+      {error === 'blocked-here' || error === 'app-only' ? (
+        <View style={{ marginBottom: gap }}>
+          <AppButton testID="add-app" />
+        </View>
+      ) : null}
+      {link && needs.length ? (
+        <Text variant="caption" tone="ash" style={{ marginBottom: gap }}>
+          {t.needsNote}
+        </Text>
+      ) : null}
+      {shown.map((n) => (
+        <TextField
+          key={n}
+          ref={refs[n]}
+          label={label(n)}
+          value={form[n]}
+          onChangeText={set(n)}
+          secret={n === 'pass'}
+          returnKeyType={nextOf(n) ? 'next' : 'go'}
+          nextFocus={nextOf(n)}
+          focusKey={`add-${n}`}
+          testID={`add-${n}`}
+          placeholder={n === 'mac' ? '00:1A:79:00:00:00' : undefined}
+          error={missing === n ? t.errors.missing : undefined}
+          onSubmit={() => submit()}
+        />
+      ))}
+      {guides ? (
+        <TextField
+          ref={refs.epg}
+          label={t.guide}
+          value={form.epg}
+          onChangeText={set('epg')}
+          keyboard="url"
+          placeholder="http://"
+          returnKeyType="go"
+          focusKey="add-epg"
+          testID="add-epg"
+          note={entry ? t.guideEditNote : t.guideNote}
+          onSubmit={() => submit()}
+        />
+      ) : null}
+      {ask ? (
+        <View testID="add-playlist-ask" style={{ marginTop: gap }}>
+          <Text variant="body" style={{ marginBottom: gap }}>
+            {t.playlistAsk}
+          </Text>
+          <Actions stack={u.stacked}>
+            <Button
+              primary
+              label={t.playlistYes}
+              focusKey="add-playlist-yes"
+              testID="add-playlist-yes"
+              onPress={() => submit(true)}
             />
-          ))}
-          {guides ? (
-            <TextField
-              ref={refs.epg}
-              label={t.guide}
-              value={form.epg}
-              onChangeText={set('epg')}
-              keyboard="url"
-              placeholder="http://"
-              returnKeyType="go"
-              focusKey="add-epg"
-              testID="add-epg"
-              note={entry ? t.guideEditNote : t.guideNote}
-              onSubmit={() => submit()}
+            <Button
+              label={t.playlistNo}
+              focusKey="add-playlist-no"
+              testID="add-playlist-no"
+              onPress={() => submit(false)}
             />
-          ) : null}
-          {ask ? (
-            <View testID="add-playlist-ask" style={{ marginTop: gap }}>
-              <Text variant="body" style={{ marginBottom: gap }}>
-                {t.playlistAsk}
-              </Text>
-              <Actions stack={u.stacked}>
-                <Button
-                  primary
-                  label={t.playlistYes}
-                  focusKey="add-playlist-yes"
-                  testID="add-playlist-yes"
-                  onPress={() => submit(true)}
-                />
-                <Button
-                  label={t.playlistNo}
-                  focusKey="add-playlist-no"
-                  testID="add-playlist-no"
-                  onPress={() => submit(false)}
-                />
-              </Actions>
-            </View>
-          ) : u.stacked ? null : (
-            <View style={{ marginTop: gap }}>
-              <Actions>
-                {go}
-                {phone}
-              </Actions>
-            </View>
-          )}
-          {guideAdd}
-        </ScrollPage>
-        {u.stacked && !ask ? (
-          <View
-            style={{
-              paddingHorizontal: u.gutter,
-              paddingTop: 12,
-              paddingBottom: 12 + insets.bottom,
-              backgroundColor: color.ink,
-              borderTopWidth: 1,
-              borderTopColor: veil(0.08),
-            }}
-          >
+          </Actions>
+        </View>
+      ) : u.stacked ? null : (
+        <View style={{ marginTop: gap }}>
+          <Actions>
             {go}
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
-    </View>
+            {phone}
+          </Actions>
+        </View>
+      )}
+      {guideAdd}
+    </FormPage>
   );
 }

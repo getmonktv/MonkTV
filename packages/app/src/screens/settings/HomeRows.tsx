@@ -3,8 +3,7 @@
 // page or an MDBList list, read with the app's own TMDB key: never a key of the user's), checked by a preview that must
 // show a title before the row is saved. Previews and choices are catalog (metadata) requests, never a stream.
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { KeyboardAvoidingView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import {
   CatalogError,
   listLink,
@@ -18,29 +17,24 @@ import {
 import { useLang } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav } from '../../nav';
-import { platform } from '../../platform';
 import { MAX_CUSTOM, moveName, settings, useCatalog, useSettings, type CustomRow, type HomePrefs } from '../../state';
 import {
   Button,
-  Header,
   Line,
   Poster,
   Pulse,
   ReorderList,
   carried,
-  ScrollPage,
   Segmented,
   Sheet,
   Skel,
   Text,
   TextField,
-  color,
   setFocus,
   toast,
   useUi,
-  veil,
 } from '../../ui';
-import { useFrame, useInitialFocus } from '../../shell/screen';
+import { useInitialFocus } from '../../shell/screen';
 import { strings as homeStrings } from '../home/strings';
 import {
   SERVICES_ROW,
@@ -52,11 +46,10 @@ import {
   yearsLabel,
   type Years,
 } from '../home/model';
-import { ChoiceSheet, Confirm, Section, after, type ChoiceOption } from './controls';
+import { ChoiceSheet, Confirm, FormPage, Section, after, type ChoiceOption } from './controls';
 import { useAddonRows } from '../home/addons';
 import { useHintToast } from '../../shell/hints';
-import { ORDER_HINT } from './Sources';
-import type { Go } from './Sources';
+import { ORDER_HINT, type Go } from './Sources';
 import type { RowLang, SettingsStrings } from './strings';
 
 interface HomeRow {
@@ -153,8 +146,8 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
     const home = settings.getState().home;
     saveHome({
       custom: (home.custom ?? []).filter((c) => c.id !== r.id),
-      ...(home.order ? { order: home.order.filter((x) => x !== r.id) } : {}),
-      ...(home.hidden ? { hidden: home.hidden.filter((x) => x !== r.id) } : {}),
+      order: home.order?.filter((x) => x !== r.id),
+      hidden: home.hidden?.filter((x) => x !== r.id),
     });
     after(() => void setFocus('settings-home-add'));
   };
@@ -166,12 +159,10 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
       <Line
         icon="plus"
         label={t.addRow}
-        {...(can
-          ? {}
-          : {
-              note: catalog.supports('discover') ? t.rowsMax.replace('{n}', String(MAX_CUSTOM)) : t.rowsNeedTmdb,
-              dim: true,
-            })}
+        note={
+          can ? undefined : catalog.supports('discover') ? t.rowsMax.replace('{n}', String(MAX_CUSTOM)) : t.rowsNeedTmdb
+        }
+        dim={!can}
         chevron
         focusKey="settings-home-add"
         testID="settings-home-add"
@@ -317,9 +308,7 @@ function discoverDef(f: Filters, region: string | undefined): RowDef {
 
 /** The page that makes a row (`id`: edits that custom row). Full screen, without the menu. */
 export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactElement {
-  const frame = useFrame();
-  const u = frame.u;
-  const insets = useSafeAreaInsets();
+  const u = useUi();
   const lang = useLang();
   const catalog = useCatalog();
   const editing = useMemo(
@@ -334,10 +323,10 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
           type: old.type,
           // The form offers no Oldest (only Movies' and Series' filters do).
           sort: old.sort === 'oldest' ? 'popular' : old.sort,
-          ...(old.genre !== undefined ? { genre: old.genre } : {}),
-          ...(old.years ? { years: old.years } : {}),
-          ...(old.language ? { language: old.language } : {}),
-          ...(old.provider ? { provider: old.provider.id } : {}),
+          genre: old.genre,
+          years: old.years,
+          language: old.language,
+          provider: old.provider?.id,
         }
       : { type: 'movie', sort: 'popular' },
   );
@@ -389,8 +378,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
     const timer = setTimeout(() => {
       catalog.preview(d, c.signal).then(
         (r) => {
-          if (!c.signal.aborted)
-            setPreview({ state: 'ready', key: k, titles: r.titles, ...(r.name ? { name: r.name } : {}) });
+          if (!c.signal.aborted) setPreview({ state: 'ready', key: k, titles: r.titles, name: r.name });
         },
         (e: unknown) => {
           if (!c.signal.aborted)
@@ -436,11 +424,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
   const fallback = def
     ? defaultRowName(
         def,
-        {
-          ...(genreName ? { genre: genreName } : {}),
-          ...(providerName ? { provider: providerName } : {}),
-          ...(shown && shown.state === 'ready' && shown.name ? { list: shown.name } : {}),
-        },
+        { genre: genreName, provider: providerName, list: shown?.state === 'ready' ? shown.name : undefined },
         lang,
       )
     : '';
@@ -459,7 +443,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
     if (editing && list.some((c) => c.id === editing.id)) {
       saveHome({
         custom: list.map((c) => (c.id === editing.id ? row : c)),
-        ...(home.order ? { order: home.order.map((x) => (x === editing.id ? row.id : x)) } : {}),
+        order: home.order?.map((x) => (x === editing.id ? row.id : x)),
       });
     } else {
       const ids = homeOrder(builtInRows(catalog), list, home.order).map((e) => e.id);
@@ -526,123 +510,95 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
       onPress={save}
     />
   );
-  const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   const show = kind === 'discover' || !!checked;
   return (
-    <View style={{ flex: 1 }} testID="screen-settings">
-      <KeyboardAvoidingView
-        enabled={!platform.keyboardOverlay}
-        behavior="padding"
-        keyboardVerticalOffset={-insets.bottom}
-        style={{ flex: 1 }}
-        testID="settings-row-form"
-      >
-        <View style={column}>
-          <Header close title={editing ? t.editRowTitle : t.newRow} />
-        </View>
-        <ScrollPage contentStyle={[column, { paddingTop: u.stacked ? 12 : u.px(24), paddingBottom: gap * 2 }]}>
-          <View style={{ marginBottom: gap }}>
-            <Segmented
-              focusKey="row-kind"
-              value={kind}
-              onChange={(k) => setKind(k)}
-              options={[
-                { id: 'discover', label: t.rowFilters, testID: 'row-kind-discover' },
-                { id: 'link', label: t.rowLink, testID: 'row-kind-link' },
-              ]}
-            />
-          </View>
-          {kind === 'discover' ? (
-            <>
-              <Section label={t.rowType} />
-              <Segmented
-                focusKey="row-type"
-                value={filters.type}
-                onChange={(type) => setFilters((f) => ({ ...f, type }))}
-                options={[
-                  { id: 'movie', label: t.movies, testID: 'row-type-movie' },
-                  { id: 'series', label: t.series, testID: 'row-type-series' },
-                ]}
-              />
-              <View style={{ height: gap }} />
-              {line('genre', t.genre, genreName ?? t.any)}
-              {line('years', t.years, filters.years ? yearsLabel(filters.years, lang) : t.any)}
-              {line(
-                'language',
-                t.language,
-                filters.language ? (t.langNames[filters.language as RowLang] ?? filters.language) : t.any,
-              )}
-              {catalog.region ? line('service', t.service, providerName ?? t.any) : null}
-              {line('order', t.order, sortName(t, filters.sort))}
-            </>
-          ) : (
-            <TextField
-              label={t.listLink}
-              value={link}
-              onChangeText={(v) => {
-                setLink(v);
-                setLinkError(undefined);
-                setChecked(undefined);
-              }}
-              keyboard="url"
-              placeholder="https://www.themoviedb.org/…"
-              returnKeyType="go"
-              focusKey="row-link"
-              testID="row-link"
-              note={catalog.supports('mdblist') ? t.listNote : t.listNoteWeb}
-              {...(linkError ? { error: linkError } : {})}
-              onSubmit={read}
-            />
+    <FormPage header={{ close: true, title: editing ? t.editRowTitle : t.newRow }} bar={go} testID="settings-row-form">
+      <View style={{ marginBottom: gap }}>
+        <Segmented
+          focusKey="row-kind"
+          value={kind}
+          onChange={(k) => setKind(k)}
+          options={[
+            { id: 'discover', label: t.rowFilters, testID: 'row-kind-discover' },
+            { id: 'link', label: t.rowLink, testID: 'row-kind-link' },
+          ]}
+        />
+      </View>
+      {kind === 'discover' ? (
+        <>
+          <Section label={t.rowType} />
+          <Segmented
+            focusKey="row-type"
+            value={filters.type}
+            onChange={(type) => setFilters((f) => ({ ...f, type }))}
+            options={[
+              { id: 'movie', label: t.movies, testID: 'row-type-movie' },
+              { id: 'series', label: t.series, testID: 'row-type-series' },
+            ]}
+          />
+          <View style={{ height: gap }} />
+          {line('genre', t.genre, genreName ?? t.any)}
+          {line('years', t.years, filters.years ? yearsLabel(filters.years, lang) : t.any)}
+          {line(
+            'language',
+            t.language,
+            filters.language ? (t.langNames[filters.language as RowLang] ?? filters.language) : t.any,
           )}
-          {show ? (
-            <>
-              <Section label={t.cards} />
-              <Segmented
-                focusKey="row-style"
-                value={style}
-                onChange={(s) => setStyle(s)}
-                options={[
-                  { id: 'poster', label: t.posters, testID: 'row-style-poster' },
-                  { id: 'wide', label: t.wide, testID: 'row-style-wide' },
-                ]}
-              />
-              <View style={{ height: gap }} />
-              <TextField
-                label={t.rowName}
-                value={rowName}
-                onChangeText={(v) => {
-                  setName(v);
-                  setNamed(!!v);
-                }}
-                returnKeyType="done"
-                focusKey="row-name"
-                testID="row-name"
-              />
-              <Section label={t.preview} />
-              <PreviewStrip
-                preview={shown}
-                t={t}
-                width={(u.stacked ? u.width : u.px(1000) + 2 * u.gutter) - 2 * u.gutter}
-              />
-            </>
-          ) : null}
-          {u.stacked ? null : <View style={{ marginTop: gap * 2, flexDirection: 'row' }}>{go}</View>}
-        </ScrollPage>
-        {u.stacked ? (
-          <View
-            style={{
-              paddingHorizontal: u.gutter,
-              paddingTop: 12,
-              paddingBottom: 12 + insets.bottom,
-              backgroundColor: color.ink,
-              borderTopWidth: 1,
-              borderTopColor: veil(0.08),
+          {catalog.region ? line('service', t.service, providerName ?? t.any) : null}
+          {line('order', t.order, sortName(t, filters.sort))}
+        </>
+      ) : (
+        <TextField
+          label={t.listLink}
+          value={link}
+          onChangeText={(v) => {
+            setLink(v);
+            setLinkError(undefined);
+            setChecked(undefined);
+          }}
+          keyboard="url"
+          placeholder="https://www.themoviedb.org/…"
+          returnKeyType="go"
+          focusKey="row-link"
+          testID="row-link"
+          note={catalog.supports('mdblist') ? t.listNote : t.listNoteWeb}
+          error={linkError}
+          onSubmit={read}
+        />
+      )}
+      {show ? (
+        <>
+          <Section label={t.cards} />
+          <Segmented
+            focusKey="row-style"
+            value={style}
+            onChange={(s) => setStyle(s)}
+            options={[
+              { id: 'poster', label: t.posters, testID: 'row-style-poster' },
+              { id: 'wide', label: t.wide, testID: 'row-style-wide' },
+            ]}
+          />
+          <View style={{ height: gap }} />
+          <TextField
+            label={t.rowName}
+            value={rowName}
+            onChangeText={(v) => {
+              setName(v);
+              setNamed(!!v);
             }}
-          >
-            {go}
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
+            returnKeyType="done"
+            focusKey="row-name"
+            testID="row-name"
+          />
+          <Section label={t.preview} />
+          <PreviewStrip
+            preview={shown}
+            t={t}
+            width={(u.stacked ? u.width : u.px(1000) + 2 * u.gutter) - 2 * u.gutter}
+          />
+        </>
+      ) : null}
+      {u.stacked ? null : <View style={{ marginTop: gap * 2, flexDirection: 'row' }}>{go}</View>}
       {open ? (
         <ChoiceSheet
           title={open.title}
@@ -652,7 +608,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
           onClose={() => setChoice(undefined)}
         />
       ) : null}
-    </View>
+    </FormPage>
   );
 }
 
