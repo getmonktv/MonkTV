@@ -44,10 +44,9 @@ screens) is not built: page titles' brush rule, grain and the poster mount, Home
 the HUD's accent bar and the guide's on-air progress in the text colour, the mark in the player's opening, trying-next,
 buffering, failure and Up Next, `InUseDialog`, `Crash`, the exit dialog, the profile picker's lockup, the reorder
 number's Seal box, tvOS's 23 pt text floor. Built but unchecked: the Tizen `config.xml` declares no CSP, so the
-splash's inline script should run (check on a set); Apple TV's icon is its three layers drawn as one image
-(`@react-native-tvos/config-tv` takes one image per size; a layered image stack is still to do); iOS's icon variants
-are `light` = `icon-light`, `dark` = `icon` and `tinted` = `mono-white` at .82 (confirm the default appearance shows
-the Paper tile, as the doc lists it); the web has no PWA manifest yet for `icon.svg` and the maskable icon. To check
+splash's inline script should run (check on a set); Apple TV's icon is three layers per size (`iconLayers`; never
+prebuilt or seen on an Apple TV); iOS's Any appearance and Dark icons are the Night tile, tinted `mono-white` at .82
+(never seen on an iPhone); the web target's manifest makes it installable (never installed). To check
 on devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small
 trying-next pose; the wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 %
 decides `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load

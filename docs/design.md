@@ -265,8 +265,9 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
   and launchers get the square tile and apply their own mask.
 
   - **iOS**: `icon.svg`, the board's dark icon: Night tile with a soft light at its top left (radial `#2A241E` →
-    `#0F0D0B` from (60, 40), radius 180 of 200), the small master in Paper at 64/76 with its Seal Play; light
-    `icon-light.svg` (Paper tile, Ink monk); tinted `mono.svg` at .82
+    `#0F0D0B` from (60, 40), radius 180 of 200), the small master in Paper at 64/76 with its Seal Play: the Any
+    appearance icon (the App Store's) and the Dark one; tinted `mono-white.svg` at .82 (owners, Dec 2026). The light
+    `icon-light.svg` (Paper tile, Ink monk) stays a master for store art only
   - **Android**: adaptive: `adaptive.svg` (the small master at .7 about its ensō's centre, inside the 66 dp circle) on
     `icon.svg`'s tile; monochrome `mono.svg` at .74; legacy and Play store `icon.svg`
   - **Small tiles**: 29–48: `icon-small.svg` (dark) and `icon-light-small.svg` (light), the board's 29 px icons
@@ -276,14 +277,16 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
     one colour with its Play solid in that colour
   - **Splash**: iOS and the HTML `#splash`: the Paper lockup on Night, today's sizes. Android 12+: the mark alone
     inside the 192 dp circle (no wordmark)
-  - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play) (drawn as one image
-    for now: `docs/handoff.md`); Top Shelf: the lockup centred on the TV tile's ground
+  - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play), one image per layer
+    at each size (`@react-native-tvos/config-tv`'s `iconLayers`), so the focused icon moves in parallax; Top Shelf:
+    the lockup centred on the TV tile's ground
   - **Android TV**: banner 320 × 180: the board's 16:9 TV tile, the lockup (brush mark) centred on Night with its soft
     light (radial `#221D18` → `#0F0D0B`, 120 % × 90 % at 30 % / 20 %), the same light as the board's Night lockup card
     in store art
   - **webOS, Tizen, VIDAA, Vega**: `icon.svg` at each manifest's sizes; webOS `largeIcon` the same, `splash.png` the
     lockup on Night, `splashBackground` `#0F0D0B`
-  - **Web**: favicon `carved.svg`, PWA icons `icon.svg`, maskable `adaptive.svg` on `icon.svg`'s tile
+  - **Web**: favicon `carved.svg`; the web target's `manifest.webmanifest` (installable): `icon.svg` at 512, maskable
+    `adaptive.svg` on `icon.svg`'s tile at 512, Night background and theme colour
 
   These three are the identity's only gradients (Principles); screens and splashes stay flat. The vermilion carved
   tile is a candidate alternate icon. `scripts/icons.ts` writes every build's images from the masters; the web and TV

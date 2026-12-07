@@ -62,14 +62,21 @@ const withAppleTVExcludes: ConfigPlugin = (config) => {
   });
 };
 
-// The Apple TV icon (its three layers drawn as one) and Top Shelf (the lockup on the TV tile), written by
-// scripts/icons.ts from docs/design/mark.
-const APPLE_TV_IMAGES = Object.fromEntries(
-  ['icon', 'iconSmall', 'iconSmall2x', 'topShelf', 'topShelf2x', 'topShelfWide', 'topShelfWide2x'].map((n) => [
-    n,
-    `./assets/tvos/${n}.png`,
-  ]),
-);
+// The Apple TV icon (its three layers at each size, which tvOS moves apart under the focus) and Top Shelf (the lockup
+// on the TV tile), written by scripts/icons.ts from docs/design/mark.
+const layers = (n: string) => ({
+  back: `./assets/tvos/${n}-back.png`,
+  middle: `./assets/tvos/${n}-middle.png`,
+  front: `./assets/tvos/${n}-front.png`,
+});
+const APPLE_TV_IMAGES = {
+  iconLayers: layers('icon'),
+  iconSmallLayers: layers('iconSmall'),
+  iconSmall2xLayers: layers('iconSmall2x'),
+  ...Object.fromEntries(
+    ['topShelf', 'topShelf2x', 'topShelfWide', 'topShelfWide2x'].map((n) => [n, `./assets/tvos/${n}.png`]),
+  ),
+};
 
 // react-native-svg's podspec finds React Native by the folder above `require.resolve('react-native/package.json')`:
 // under pnpm that is the store's react-native-tvos, whose node_modules has no `react-native`, and `pod install` stops
@@ -125,8 +132,9 @@ export default (): AppConfig => ({
     ].map((p) => `android.permission.${p}`),
   },
   ios: {
-    // iOS 18+: the board's dark icon, the light one and the tinted one (docs/design.md › App icon and assets).
-    icon: { dark: './assets/icon.png', light: './assets/icon-light.png', tinted: './assets/icon-tinted.png' },
+    // iOS 18+: the board's dark icon (the Night tile) for Any appearance, the App Store's, and for Dark; tinted the
+    // one-colour mark (docs/design.md › App icon and assets).
+    icon: { dark: './assets/icon.png', light: './assets/icon.png', tinted: './assets/icon-tinted.png' },
     bundleIdentifier: 'tv.monk.app',
     supportsTablet: true,
     infoPlist: {

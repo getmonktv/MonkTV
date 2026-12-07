@@ -128,6 +128,14 @@ const splash = (target: string): Plugin => {
   };
 };
 
+/** The web target is an installable web app: its manifest (targets/web/manifest.webmanifest). */
+const webManifest = (): Plugin => ({
+  name: 'monktv-manifest',
+  transformIndexHtml: () => [
+    { tag: 'link', attrs: { rel: 'manifest', href: './manifest.webmanifest' }, injectTo: 'head' },
+  ],
+});
+
 /** Tizen's TV APIs (screensaver control) come from the device. */
 const tizenWebapis = (): Plugin => ({
   name: 'monktv-tizen-webapis',
@@ -213,6 +221,7 @@ export default defineConfig(({ mode, command }) => {
         ? [legacy({ targets: ['chrome 68'], renderModernChunks: false }), noCrossorigin(), lowerToEs2017()]
         : []),
       ...(target === 'tizen' ? [tizenWebapis()] : []),
+      ...(target === 'web' ? [webManifest()] : []),
     ],
     build: {
       outDir: `dist/${target}`,
