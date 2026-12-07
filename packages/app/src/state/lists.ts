@@ -5,7 +5,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
-import { snap, type UserStore } from './user';
+import { refreshed, snap, type UserStore } from './user';
 
 export const WATCHLIST = 'watchlist';
 export const FAVOURITES = 'favourites';
@@ -59,7 +59,6 @@ export interface ListsStore extends StoreApi<ListsState> {
   refreshTitle(t: Title): void;
 }
 
-const FRESH = ['name', 'overview', 'poster', 'backdrop', 'genres', 'logo'] as const;
 const fixedList = (): StoredList => ({ id: FAVOURITES, name: '', items: [] });
 const clean = (name: string): string => name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
 
@@ -166,21 +165,15 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
       edit(id, () => undefined);
     },
     refreshTitle(t: Title): void {
-      const fresh = snap(t);
-      const lists = store.getState().lists;
       let changed = false;
-      const next = lists.map((l) => {
-        if (!l.items.some((x) => x.title.id === t.id)) return l;
+      const next = store.getState().lists.map((l) => {
         const items = l.items.map((x) => {
-          if (x.title.id !== t.id) return x;
-          const title: Title = { ...x.title };
-          for (const f of FRESH)
-            if (fresh[f] !== undefined) (title as unknown as Record<string, unknown>)[f] = fresh[f];
-          if (JSON.stringify(title) === JSON.stringify(x.title)) return x;
-          changed = true;
-          return { ...x, title };
+          const title = x.title.id === t.id ? refreshed(x.title, t) : undefined;
+          return title ? { ...x, title } : x;
         });
-        return changed ? { ...l, items } : l;
+        if (items.every((x, i) => x === l.items[i])) return l;
+        changed = true;
+        return { ...l, items };
       });
       if (changed) set(next);
     },

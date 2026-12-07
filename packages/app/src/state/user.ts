@@ -111,6 +111,14 @@ export function snap(t: Title): Title {
 /** The snapshot fields the catalog may give again in another language or with newer art. */
 const FRESH = ['name', 'overview', 'poster', 'backdrop', 'genres', 'logo'] as const;
 
+/** A snapshot with those fields of the catalog's newest answer `t`; undefined when nothing changed. */
+export function refreshed(old: Title, t: Title): Title | undefined {
+  const fresh = snap(t);
+  const title: Title = { ...old };
+  for (const f of FRESH) if (fresh[f] !== undefined) (title as unknown as Record<string, unknown>)[f] = fresh[f];
+  return JSON.stringify(title) === JSON.stringify(old) ? undefined : title;
+}
+
 export interface UserStore extends StoreApi<UserState> {
   load(): Promise<void>;
   /** Another profile's data (its kv key): what is pending for the one in use is written first. */
@@ -423,11 +431,9 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         .sort((a, b) => (b.favAt ?? b.at) - (a.favAt ?? a.at));
     },
     refreshTitle(t: Title) {
-      const fresh = snap(t);
       eachOf(t.id, (e) => {
-        const title: Title = { ...e.title! };
-        for (const f of FRESH) if (fresh[f] !== undefined) (title as unknown as Record<string, unknown>)[f] = fresh[f];
-        return JSON.stringify(title) === JSON.stringify(e.title) ? undefined : { ...e, title };
+        const title = refreshed(e.title!, t);
+        return title && { ...e, title };
       });
     },
     mergeAll(changes: AccountChange[]) {
