@@ -101,8 +101,8 @@ after it was deleted and this one installed (no record names them, so the start-
 - **Ink parts the first board never drew**, to confirm or redraw: the open eyes (Awake, One eye open) on every master;
   the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
   Stone Play; the carved 16–24 px tile; the stacked splash lockup (the board only lays the mark beside the word); the
-  Play glyph on buttons (the mark's Play at 24 grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes to
-  compare.
+  Play glyph on buttons (the mark's Play at 24 grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared
+  and not chosen: the first board's closed eyes stay).
 - **Alternate icon**: the vermilion tile with the monk carved in it, as a supporters' alternate icon.
 - **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
