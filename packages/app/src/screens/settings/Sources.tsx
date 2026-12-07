@@ -140,19 +140,12 @@ const readAccount = (s: Source): Promise<Account | undefined> | undefined => s.a
 /** What each source's last sync found of its guide. */
 const readGuide = (s: Source): Promise<GuideStatus | undefined> | undefined => s.guideStatus?.();
 
-/** A source's guide status in words: the guide in use, none, or why its link gave none; ember when it needs the
- *  user. */
-function guideText(
-  g: GuideLine,
-  t: SettingsStrings,
-  lang: Lang,
-  kind: SourceEntry['kind'],
-): { text: string; tone: 'bone' } {
-  if (g.key === 'none') return { text: t.guideNone[kind === 'm3u' ? 'playlist' : 'other'], tone: 'bone' };
+/** A source's guide status in words: the guide in use, none, or why its link gave none. */
+function guideText(g: GuideLine, t: SettingsStrings, lang: Lang, kind: SourceEntry['kind']): string {
+  if (g.key === 'none') return t.guideNone[kind === 'm3u' ? 'playlist' : 'other'];
   if (g.key === 'failed') {
-    const why = `${t.guideWho[g.from]}: ${t.guideWhy[g.error]}`;
     const kept = g.kept ? ` · ${t.guideKept.replace('{date}', formatDay(g.kept / 1000, lang, 'short'))}` : '';
-    return { text: why + kept, tone: 'bone' };
+    return `${t.guideWho[g.from]}: ${t.guideWhy[g.error]}${kept}`;
   }
   const total = formatNumber(g.channels, lang);
   const cover =
@@ -160,7 +153,7 @@ function guideText(
       ? t.guideCoverAll.replace('{total}', total)
       : plural(g.matched, lang, { one: t.guideCoverOne, other: t.guideCoverOther }).replace('{total}', total);
   const until = t.guideUntil.replace('{day}', formatDay(g.until, lang, 'short'));
-  return { text: [t.guideFrom[g.from], cover, until].join(' · '), tone: g.late ? 'bone' : 'bone' };
+  return [t.guideFrom[g.from], cover, until].join(' · ');
 }
 
 /** The root's Sources value: "None", how many play, or "{n} to check" in ember. */
@@ -250,20 +243,18 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
       <Line icon="plus" label={t.add} chevron focusKey={ADD_KEY} testID={ADD_KEY} onPress={add} />
       <Section label={t.playOrder} testID="src-play" />
       {plays.length ? (
-        <>
-          <ReorderList
-            items={plays}
-            prefix="src"
-            words={words}
-            label={(e) => `${e.name}, ${playLine(e).text}`}
-            dim={(e) => !e.enabled}
-            renderBody={(e, pos) => <RowText entry={e} line={playLine(e)} testID={`src-${pos}-status`} />}
-            renderAside={(e, pos) => <RowSwitch entry={e} t={t} focusKey={`src-${pos}-on`} onSetUp={setSetting} />}
-            onPress={(e, pos) => go({ page: 'source', id: e.id }, `src-${pos}`)}
-            onMove={(e, to) => sources.move(e.id, to)}
-            testID="src-list"
-          />
-        </>
+        <ReorderList
+          items={plays}
+          prefix="src"
+          words={words}
+          label={(e) => `${e.name}, ${playLine(e).text}`}
+          dim={(e) => !e.enabled}
+          renderBody={(e, pos) => <RowText entry={e} line={playLine(e)} testID={`src-${pos}-status`} />}
+          renderAside={(e, pos) => <RowSwitch entry={e} t={t} focusKey={`src-${pos}-on`} onSetUp={setSetting} />}
+          onPress={(e, pos) => go({ page: 'source', id: e.id }, `src-${pos}`)}
+          onMove={(e, to) => sources.move(e.id, to)}
+          testID="src-list"
+        />
       ) : (
         <Text variant="body" tone="ash" style={note} testID="src-play-empty">
           {t.playEmpty}
@@ -465,7 +456,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const one = useMemo(() => (entry ? [entry] : NO_ENTRIES), [entry]);
   const account = accountLine(usePerSource(one, readAccount)[id], Date.now());
   const guideStatus = usePerSource(one, readGuide)[id];
-  const guide = guideLine(guideStatus, Date.now());
+  const guide = guideLine(guideStatus);
   const [shift = 0, setShift] = useLoaded(() => source?.guideShift?.(), [source]);
   const groups = useGroupRows(source, id, syncing);
   const [overlay, setOverlay] = useState<SourceOverlay>();
@@ -628,11 +619,11 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               {said ? (
                 <Text
                   variant="body"
-                  tone={said.tone}
+                  tone="bone"
                   style={{ marginBottom: u.stacked ? 6 : u.px(10) }}
                   testID="src-guide-status"
                 >
-                  {said.text}
+                  {said}
                 </Text>
               ) : null}
               <Line

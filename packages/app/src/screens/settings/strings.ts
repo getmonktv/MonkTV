@@ -7,7 +7,7 @@ import type { GroundId, PigmentId } from '../../ui/theme';
 export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'profiles' | 'about';
 
 /** Settings › Profiles. `removeTitle` takes {name}. */
-export interface ProfilesStrings {
+interface ProfilesStrings {
   switchTo: string;
   add: string;
   inUse: string;

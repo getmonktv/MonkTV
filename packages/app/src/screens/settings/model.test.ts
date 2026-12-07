@@ -30,24 +30,22 @@ import {
 describe('settings model', () => {
   it("says a source's guide: in use, none, or why its link failed with the guide kept", () => {
     const guide = { matched: 1240, channels: 1500, until: 2_000_000, at: 5 };
-    expect(guideLine(undefined, 0)).toBeUndefined();
-    expect(guideLine({ from: 'panel', own: true, guide }, 1_000_000_000)).toEqual({
+    expect(guideLine(undefined)).toBeUndefined();
+    expect(guideLine({ from: 'panel', own: true, guide })).toEqual({
       key: 'ok',
       from: 'panel',
       matched: 1240,
       channels: 1500,
       until: 2_000_000,
-      late: false,
     });
-    expect(guideLine({ from: 'playlist', own: true, guide }, 3_000_000_000)).toMatchObject({ late: true });
-    expect(guideLine({ from: 'none', own: false }, 0)).toEqual({ key: 'none' });
-    expect(guideLine({ from: 'user', own: true, error: 'timeout', guide }, 0)).toEqual({
+    expect(guideLine({ from: 'none', own: false })).toEqual({ key: 'none' });
+    expect(guideLine({ from: 'user', own: true, error: 'timeout', guide })).toEqual({
       key: 'failed',
       from: 'user',
       error: 'timeout',
       kept: 5,
     });
-    expect(guideLine({ from: 'user', own: false, error: 'not-found' }, 0)).toEqual({
+    expect(guideLine({ from: 'user', own: false, error: 'not-found' })).toEqual({
       key: 'failed',
       from: 'user',
       error: 'not-found',

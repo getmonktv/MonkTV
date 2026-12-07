@@ -165,27 +165,20 @@ export function syncDay(at: number, now: number): 'today' | 'before' {
 }
 
 /** What a source's Guide section says from its last sync: the guide in use (where it came from, its channels with
- *  programmes, the day most of them reach, `late` once that day has passed), no guide at all, or why its links gave
- *  none (`kept`: when the guide still in use was stored). Undefined before a sync said. */
+ *  programmes, the day most of them reach), no guide at all, or why its links gave none (`kept`: when the guide still
+ *  in use was stored). Undefined before a sync said. */
 export type GuideLine =
-  | { key: 'ok'; from: Exclude<GuideFrom, 'none'>; matched: number; channels: number; until: number; late: boolean }
+  | { key: 'ok'; from: Exclude<GuideFrom, 'none'>; matched: number; channels: number; until: number }
   | { key: 'none' }
   | { key: 'failed'; from: Exclude<GuideFrom, 'none'>; error: GuideError; kept?: number };
 
-export function guideLine(s: GuideStatus | undefined, now: number): GuideLine | undefined {
+export function guideLine(s: GuideStatus | undefined): GuideLine | undefined {
   if (!s) return undefined;
   if (s.from === 'none') return { key: 'none' };
   if (s.error) return { key: 'failed', from: s.from, error: s.error, kept: s.guide?.at };
   if (!s.guide) return { key: 'none' };
-  const g = s.guide;
-  return {
-    key: 'ok',
-    from: s.from,
-    matched: g.matched,
-    channels: g.channels,
-    until: g.until,
-    late: g.until * 1000 < now,
-  };
+  const { matched, channels, until } = s.guide;
+  return { key: 'ok', from: s.from, matched, channels, until };
 }
 
 /** Whose guide link a source uses: the user's, the source's own, or none (unknown before a sync said). */
