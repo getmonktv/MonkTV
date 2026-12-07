@@ -71,7 +71,8 @@ export const Mark = memo(function Mark({
   // One loop for every ring turning: undefined when motion is off, reduced or the app hidden (the pose shows).
   const spin = useSpin(working);
   const paths = MARK_PATHS[master === 'ring' ? 'small' : master];
-  const centre = master === 'small' || master === 'ring' ? at(103, 99) : at(100, 100);
+  // Every master is cut from the brush in the same box: one centre, one set of origins.
+  const centre = at(100, 100);
   const body = working ? (
     spin ? (
       <>
@@ -83,8 +84,8 @@ export const Mark = memo(function Mark({
         </MotionView>
       </>
     ) : (
-      // The still frame: the ensō 7/8 drawn from the brush start (the mid pose stands in for the small master).
-      <Shape d={(master === 'brush' ? MARK_PATHS.brush : MARK_PATHS.mid).pose} fill={fill} size={size} />
+      // The still frame: the ensō 7/8 drawn from the brush start.
+      <Shape d={paths.pose} fill={fill} size={size} />
     )
   ) : (
     <Wiped play={!!wipe && master !== 'ring'} size={size}>
@@ -120,13 +121,10 @@ function Face({
 }): ReactElement {
   const paths = MARK_PATHS[master];
   const one = mood === 'one-eye-open' || mood === 'trying-next';
-  const smallMaster = master === 'small';
-  const eyesAt = smallMaster ? at(99, 124) : at(99.5, 119);
-  const eyeAt = smallMaster ? at(123, 124) : at(120.5, 119);
   // The Play: Seal when you can watch, Stone with one eye open, absent while Drawing (and on the small master while
   // the ring turns).
   const play: 'seal' | 'stone' | 'none' =
-    mood === 'drawing' || (mood === 'trying-next' && smallMaster) ? 'none' : one ? 'stone' : 'seal';
+    mood === 'drawing' || (mood === 'trying-next' && master === 'small') ? 'none' : one ? 'stone' : 'seal';
   return (
     <>
       <Lid show={mood === 'still' || mood === 'drawing'}>
@@ -135,13 +133,13 @@ function Face({
       <Lid show={one}>
         <Shape d={paths.lidLeft} fill={fill} size={size} />
       </Lid>
-      <Eye show={mood === 'awake'} origin={eyesAt} blink={0}>
+      <Eye show={mood === 'awake'} origin={at(99.5, 119)} blink={0}>
         <Shape d={paths.eyes} fill={fill} size={size} />
       </Eye>
-      <Eye show={one} origin={eyeAt} blink={blink}>
+      <Eye show={one} origin={at(120.5, 119)} blink={blink}>
         <Shape d={paths.eyeRight} fill={fill} size={size} />
       </Eye>
-      <Play play={play} d={paths.seal} size={size} origin={smallMaster ? at(112, 80) : at(110, 79)} />
+      <Play play={play} d={paths.seal} size={size} origin={at(110, 79)} />
     </>
   );
 }

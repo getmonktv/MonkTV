@@ -6,7 +6,7 @@ const dir = new URL('../docs/design/mark/', import.meta.url);
 const MASTERS = {
   brush: ['brush-still', 'brush-awake', 'brush-one-eye-open', 'brush-drawing', 'brush-drawing-pose'],
   mid: ['still', 'awake', 'one-eye-open', 'drawing', 'drawing-pose'],
-  small: ['small-still', 'small-awake', 'small-one-eye-open', 'small-drawing'],
+  small: ['small-still', 'small-awake', 'small-one-eye-open', 'small-drawing', 'small-drawing-pose'],
 };
 const NAMES: Record<string, string> = { 'lid-left': 'lidLeft', 'eye-right': 'eyeRight' };
 
