@@ -57,7 +57,7 @@ export function carried<T>(items: readonly T[], from: number, to: number): T[] {
 }
 
 /** The position a dragged row's centre at `y` (px from the list's top) falls in, by the rows' boxes. */
-export function slotAt(boxes: ReadonlyArray<{ y: number; h: number } | undefined>, y: number): number {
+function slotAt(boxes: ReadonlyArray<{ y: number; h: number } | undefined>, y: number): number {
   let best = 0;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
@@ -84,7 +84,6 @@ interface Ctl {
   /** Touch drag: from the row at `pos` (a grip) or the carried one. */
   dragStart(pos: number): void;
   dragMove(dy: number, y: number): void;
-  dragEnd(): void;
   boxes: Array<{ y: number; h: number } | undefined>;
 }
 
@@ -152,9 +151,6 @@ export function ReorderList<T>(p: ReorderListProps<T>): ReactElement {
           }, 16);
         else if (!edge) stopEdge();
       },
-      dragEnd() {
-        c.drop();
-      },
     };
     function set(k: Carry | undefined): void {
       c.carry = k;
@@ -206,18 +202,13 @@ function ReorderRowImpl<T>({
   const key = `${p.prefix}-${pos}`;
   const pad = u.stacked ? 12 : u.px(24);
   const badge = u.stacked ? 28 : u.px(48);
-  const row = useDragY({
-    armed: () => ctl.carry?.at === pos,
+  const drag = {
     onStart: () => ctl.dragStart(pos),
-    onMove: (dy, y) => ctl.dragMove(dy, y),
-    onEnd: () => ctl.dragEnd(),
-  });
-  const grip = useDragY({
-    armed: () => count > 1,
-    onStart: () => ctl.dragStart(pos),
-    onMove: (dy, y) => ctl.dragMove(dy, y),
-    onEnd: () => ctl.dragEnd(),
-  });
+    onMove: (dy: number, y: number) => ctl.dragMove(dy, y),
+    onEnd: () => ctl.drop(),
+  };
+  const row = useDragY({ ...drag, armed: () => ctl.carry?.at === pos });
+  const grip = useDragY({ ...drag, armed: () => count > 1 });
   const lift = useTo({ scale: lifted && !u.tv ? 1.02 : 1 }, motion.fastMs) as ViewStyle;
   const onLayout = useCallback(
     (e: LayoutChangeEvent) => {
@@ -257,7 +248,7 @@ function ReorderRowImpl<T>({
         ringRadius={u.radius.panel}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingLeft: pad }}
         onPress={() => (ctl.carry ? ctl.drop() : p.onPress(item, pos))}
-        {...(count > 1 ? { onLongPress: () => ctl.lift(pos) } : {})}
+        onLongPress={count > 1 ? () => ctl.lift(pos) : undefined}
         onArrow={(dir) => {
           if (!ctl.carry) return true;
           if (dir === 'up' || dir === 'down') ctl.step(dir === 'up' ? -1 : 1);

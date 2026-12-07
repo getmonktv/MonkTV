@@ -115,7 +115,7 @@ const RIPPLE = platform.look.idiom === 'material' && !platform.isTV;
 /** iPhone and iPad: what a finger holds for its options sinks first, as under iOS's context menus (heldTo). */
 export const SINKS = platform.look.idiom === 'apple' && !platform.isTV;
 
-export interface AppPressableProps extends PressableProps {
+interface AppPressableProps extends PressableProps {
   ref?: unknown;
   /** Where the device has one, the system's ripple: inside the box, or a circle around it (icons, tabs). With
    *  `onLongPress`, bounded unless set. */
@@ -433,7 +433,7 @@ export function Focusable({
 
 /** Picks the child that an arrow goes to from `from` (a child's focus key), by order rather than by geometry: undefined
  *  passes the arrow on to the parent. */
-export type NextChild = (direction: string, from: string) => string | undefined;
+type NextChild = (direction: string, from: string) => string | undefined;
 
 /** norigin options for a container whose children navigate by `next` (the latest one): they are never measured. */
 export function useNextChild(

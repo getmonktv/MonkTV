@@ -133,7 +133,7 @@ export const ActionButton = memo(function ActionButton({
       style={[st.key, open ? st.keyOpen : null, grow as object, off ? { opacity: 0.4 } : null]}
     >
       <MotionView
-        {...(focused ? { testID: 'ring' } : {})}
+        testID={focused ? 'ring' : undefined}
         style={[st.keyFill, accentFill(p), { pointerEvents: 'none' }, fill as object]}
       />
       {/* A view of its own: a bare svg paints under the fill on the DOM. */}

@@ -2,7 +2,7 @@
 import type { SyncList, SyncProgress } from '@monktv/sources';
 import { formatNumber, type Dict, type Lang } from '../i18n';
 
-export interface SyncWords {
+interface SyncWords {
   /** The list at work while it downloads. */
   lists: Record<SyncList, string>;
   /** …and while it is stored. */
@@ -59,7 +59,7 @@ export const syncWords: Dict<SyncWords> = {
 };
 
 /** Bytes as the user reads them: "820 KB", "4.2 MB", "45 MB". */
-export function sizeText(bytes: number, w: SyncWords, lang: Lang): string {
+function sizeText(bytes: number, w: SyncWords, lang: Lang): string {
   const mb = bytes / 1048576;
   if (mb < 1) return w.kb.replace('{n}', formatNumber(Math.max(1, Math.round(bytes / 1024)), lang));
   return w.mb.replace('{n}', formatNumber(mb, lang, mb < 10 ? 1 : 0));

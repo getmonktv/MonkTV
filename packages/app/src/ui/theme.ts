@@ -17,7 +17,7 @@ export type AccentId = 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
 export const ACCENTS: readonly AccentId[] = ['gold', 'blue', 'violet', 'green', 'rose', 'orange'];
 
 /** What a family changes beyond its colours, all through tokens (Ui.radius, surface(), glow(), PageGlow). */
-export interface Shape {
+interface Shape {
   /** Corners of art and panels, × the base (sharp 0.45 … round 1.7). */
   round: number;
   /** Buttons, chips and choice tracks: pills, or rectangles with the family's corners. */
@@ -285,7 +285,7 @@ export const OnMedia = createContext(false);
 export const Inverted = createContext(false);
 const inverted = new Map<string, Palette>();
 /** `p` for the inverted card (per palette and accent: the palettes change in place with the theme). */
-export function invert(p: Palette): Palette {
+function invert(p: Palette): Palette {
   const k = `${p === media ? 'm' : 'c'}:${p.id}:${p.accentId}`;
   let out = inverted.get(k);
   if (!out) inverted.set(k, (out = { ...p, bone: p.ink, ink: p.bone, ash: `rgba(${p.pageRgb},0.62)` }));

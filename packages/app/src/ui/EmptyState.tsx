@@ -10,7 +10,7 @@ import { FocusGroup } from './press';
 import { color, surface, useUi } from './theme';
 import { Text } from './Text';
 
-export interface EmptyStateAction {
+interface EmptyStateAction {
   label: string;
   icon?: IconName;
   focusKey: string;
