@@ -464,6 +464,37 @@ test('12. hidden closes the stream and nothing opens while hidden', async ({ pag
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 });
 
+test('12a. back from hidden, the channel that played opens again: one stream, after the old one closed', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addPanel(page);
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
+  await quiet(page);
+  await press(page, 'ArrowRight', 1, 400);
+  await press(page, 'Enter', 1, 300);
+  await expectVideoPlays(page, 1);
+  const opens = (await stats()).streamOpens;
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
+  await expect.poll(async () => (await stats()).inFlight.streams, { timeout: 10_000 }).toBe(0);
+  // The panel counts a closed stream for 4 s more (the account check would ask): back once it forgot it.
+  await expect.poll(async () => (await stats()).streams.filter((x) => x.t1 === null).length).toBe(0);
+  expect((await stats()).streamOpens).toBe(opens);
+  await setHidden(false);
+  await expectVideoPlays(page, 1);
+  const s = await stats();
+  expect(s.streamOpens).toBe(opens + 1);
+  expect(s.maxStreams).toBeLessThanOrEqual(1);
+  await shot(page, '12a-back-from-hidden');
+});
+
 test('12b. picture in picture: the floating stream plays on while hidden, and closes with its window', async ({
   page,
 }) => {
