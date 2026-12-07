@@ -902,6 +902,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               count={rows.length}
               row={sz.row}
               renderRow={renderRow}
+              onAhead={rows.prefetch}
               initialPos={store.getState().pos}
               // Room for the first and the last row's ring, which the list would clip.
               pad={ringRoom(u)}
@@ -1574,6 +1575,7 @@ function PhoneTv(p: {
               <FocusList
                 key={p.catId}
                 rows={rows.length}
+                onAhead={rows.prefetch}
                 itemHeight={liveSizes(u).row + cellPad(u)}
                 focus={p.listFocus}
                 initialIndex={p.pos}

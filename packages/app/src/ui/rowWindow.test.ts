@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cover, holds, offsetOf, poolOf, spanOf } from './rowWindow';
+import { aheadOf, cover, holds, offsetOf, poolOf, spanOf } from './rowWindow';
 
 const N = 300_000;
 const ROW = 70;
@@ -56,5 +56,15 @@ describe('a list of same-height rows draws only what is near the view', () => {
     expect(cover({ from: 50, to: 80 }, need, true, 64)).toEqual(need);
     // Never more than the pool.
     expect(cover({ from: 990, to: 2000 }, need, true, 64)).toEqual({ from: 1000, to: 1064 });
+  });
+
+  it('reads ahead of a scroll by its speed, at most 200 rows, nothing at rest', () => {
+    expect(aheadOf(N, ROW, 0, view(1000 * ROW))).toBe(-1);
+    // Down at 1.4 points/ms: 20 rows past the bottom row (1010).
+    expect(aheadOf(N, ROW, 0, view(1000 * ROW, 1.4))).toBe(1030);
+    // Up, a fast fling: 200 rows above the top.
+    expect(aheadOf(N, ROW, 0, view(1000 * ROW, -50))).toBe(800);
+    expect(aheadOf(N, ROW, 0, view(10 * ROW, -50))).toBe(0);
+    expect(aheadOf(1020, ROW, 0, view(1000 * ROW, 50))).toBe(1019);
   });
 });

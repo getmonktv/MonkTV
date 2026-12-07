@@ -39,8 +39,8 @@ interface BaseProps<T> {
 export type FocusListProps<T> = BaseProps<T> &
   (
     | { items: readonly T[]; rows?: undefined }
-    /** Positions 0..rows-1 (each cell's item is its position). */
-    | { rows: number; items?: undefined }
+    /** Positions 0..rows-1 (each cell's item is its position); `onAhead` as RowList's. */
+    | { rows: number; items?: undefined; onAhead?(pos: number): void }
   );
 
 interface Ctx<T> {
@@ -190,6 +190,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           pad={ringRoom(u)}
           style={{ flex: 1 }}
           scrollProps={platform.listScroll}
+          {...(p.onAhead ? { onAhead: p.onAhead } : null)}
         />
       ) : (
         <LegendList

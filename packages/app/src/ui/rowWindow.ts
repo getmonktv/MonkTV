@@ -17,6 +17,10 @@ export const BLOCK = 8;
 export const GLIDE_ROWS = 3;
 /** How far ahead of a fling rows are drawn: what it covers in this time at its speed, at most a viewport. */
 export const AHEAD_MS = 150;
+/** How far ahead of a scroll a list read by pages reads the next one (RowList's `onAhead`): what it covers in this
+ *  time, at most READ_AHEAD_ROWS (far less than a page of 1000, so it never pushes out the page in view). */
+export const READ_AHEAD_MS = 1000;
+export const READ_AHEAD_ROWS = 200;
 
 export interface View {
   /** Scroll offset and viewport height, in points. */
@@ -42,6 +46,15 @@ export function spanOf(count: number, row: number, pad: number, view: View, focu
   from = Math.max(0, Math.min(count, from));
   to = Math.max(from, Math.min(count, to));
   return { from, to };
+}
+
+/** The row a scroll heads for: past the edge of the view it moves to by what it covers in READ_AHEAD_MS, at most
+ *  READ_AHEAD_ROWS; -1 at rest. */
+export function aheadOf(count: number, row: number, pad: number, view: View): number {
+  if (count <= 0 || row <= 0 || !view.speed) return -1;
+  const ahead = Math.max(-READ_AHEAD_ROWS, Math.min(READ_AHEAD_ROWS, (view.speed * READ_AHEAD_MS) / row));
+  const edge = (view.y - pad + (view.speed > 0 ? view.height : 0)) / row;
+  return Math.max(0, Math.min(count - 1, Math.floor(edge + ahead)));
 }
 
 /** The offset that puts row `pos` at `at` (0 top, 1 bottom) of the view, kept in the list's range. */

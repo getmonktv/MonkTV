@@ -255,6 +255,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
     <FocusList
       key={railId}
       rows={rows.length}
+      onAhead={rows.prefetch}
       itemHeight={sz.row + cellPad(u)}
       focus={listFocus}
       inset={u.stacked ? 8 : u.px(16)}

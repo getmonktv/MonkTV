@@ -28,7 +28,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { glides, offsetToShow } from './reveal';
-import { GLIDE_ROWS, cover, holds, offsetOf, poolOf, spanOf, type Span } from './rowWindow';
+import { GLIDE_ROWS, aheadOf, cover, holds, offsetOf, poolOf, spanOf, type Span } from './rowWindow';
 import { useUi } from './theme';
 
 export interface RowListRef {
@@ -47,6 +47,9 @@ export interface RowListProps {
   pad?: number;
   style?: StyleProp<ViewStyle>;
   scrollEnabled?: boolean;
+  /** During a scroll, the row it heads for (rowWindow's aheadOf: up to a second ahead, at most 200 rows): a list read
+   *  by pages reads that row's page before the view reaches it, as ARVIO asks for its next channels near the edge. */
+  onAhead?(pos: number): void;
   /** Platform scroll props (`platform.listScroll`). */
   scrollProps?: object;
   testID?: string;
@@ -82,8 +85,8 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     /** A reveal asked before the first layout. */
     pending: undefined as { pos: number; first: boolean } | undefined,
   });
-  const latest = useRef({ count, row, pad });
-  latest.current = { count, row, pad };
+  const latest = useRef({ count, row, pad, onAhead: p.onAhead });
+  latest.current = { count, row, pad, onAhead: p.onAhead };
   const [span, setSpan] = useState<Span>(() =>
     spanOf(count, row, pad, { y: view.current.y, height: u.height, speed: 0 }, view.current.focus),
   );
@@ -179,6 +182,9 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
       v.y = y;
       v.t = t;
       v.height = e.nativeEvent.layoutMeasurement.height || v.height;
+      const { count: n, row: h, pad: top, onAhead } = latest.current;
+      const ahead = onAhead ? aheadOf(n, h, top, v) : -1;
+      if (ahead >= 0) onAhead!(ahead);
       follow();
     },
     [follow],

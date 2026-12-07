@@ -113,7 +113,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   pages of 1000 kept, and the last 256 channels read one by one, as ARVIO's 240 of a big list and 256 favourites:
   Favourites and Recent stay readable without their pages). Live builds its rail, counts, hidden, locked and adult rules from the header, and a list of rows (`Rows`
   in `live/model.ts`: runs of positions, or the positions of Favourites and Recent found by id) reads the rows it shows;
-  virtual lists get positions and each cell reads its row (blank until read). Number entry and CH± use the same runs.
+  virtual lists get positions and each cell reads its row (blank until read); during a scroll the list reads ahead the
+  page of the row it heads for (`Rows.prefetch` on RowList's `onAhead`: its speed × 1 s past the view, at most 200 rows,
+  so never two pages away), as ARVIO asks for its next channel window 30 rows before its edge. Number entry and CH± use the same runs.
   Channel search scans folded names kept until a minute after the last search. A list stored before headers gets one
   built from its pages once. The guide is read the same way (`PagedGuide`: its channels' index in memory, 2 pages of
   programmes kept and the schedules of the last 128 channels read (twice the rows a list draws; ARVIO keeps 512

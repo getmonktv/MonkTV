@@ -103,6 +103,8 @@ export interface Rows {
   indexAt(sourceId: string, pos: number): number;
   /** Where a source's channel is in this list (by its position), −1 when not. */
   indexOf(sourceId: string, channel: Channel): number;
+  /** Reads the page of the row at `i` when it is not in memory (RowList's onAhead: before the view reaches it). */
+  prefetch(i: number): void;
   /** The provider tag every row has ("IT" on an all-Italian list): then no row shows it. */
   readonly tag: string | undefined;
   /** A row keeps catch-up. */
@@ -120,6 +122,10 @@ abstract class BaseRows implements Rows {
     const c = w ? w.d.list.peek(w.pos) : undefined;
     return c && w ? liveRow(w.d.source, c) : undefined;
   }
+  readonly prefetch = (i: number): void => {
+    const w = this.where(i);
+    if (w && !w.d.list.peek(w.pos)) void w.d.list.read(w.pos);
+  };
   async get(i: number): Promise<LiveRow | undefined> {
     const w = this.where(i);
     const c = w ? await w.d.list.read(w.pos) : undefined;
