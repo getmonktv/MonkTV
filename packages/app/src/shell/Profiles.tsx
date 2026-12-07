@@ -272,11 +272,10 @@ export function PinDialog({
         secret
         keyboard="numeric"
         autoFocus
-        returnKeyType="done"
         focusKey="pin-input"
         testID="pin-input"
+        then="pin-ok"
         {...(error ? { error } : {})}
-        onSubmit={submit}
       />
       <View style={{ flexDirection: 'row', marginTop: gap }}>
         <View style={{ marginRight: gap }}>

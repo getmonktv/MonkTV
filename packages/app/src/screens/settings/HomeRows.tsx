@@ -403,7 +403,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
     // `def` is `key`'s value.
   }, [key, kind, catalog]);
 
-  // A link is read once it rests (at once on Return): its kind comes from the link itself.
+  // A link is read once it rests: its kind comes from the link itself.
   const read = (): void => {
     const { def: d, error } = readLink(link, t, catalog.supports);
     setLinkError(error);
@@ -559,12 +559,11 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
           }}
           keyboard="url"
           placeholder="https://www.themoviedb.org/…"
-          returnKeyType="go"
           focusKey="row-link"
           testID="row-link"
+          then="row-go"
           note={catalog.supports('mdblist') ? t.listNote : t.listNoteWeb}
           error={linkError}
-          onSubmit={read}
         />
       )}
       {show ? (
@@ -587,8 +586,8 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
               setName(v);
               setNamed(!!v);
             }}
-            returnKeyType="done"
             focusKey="row-name"
+            then="row-go"
             testID="row-name"
           />
           <Section label={t.preview} />

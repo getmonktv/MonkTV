@@ -451,6 +451,9 @@ export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggl
     await expect(page.getByTestId('settings-form')).toBeVisible();
     await page.getByTestId('add-url').fill(panelLink(toggles));
     await press(page, 'ArrowDown');
+    // Return is Done: the keyboard closes and the focus goes to Add, which OK presses.
+    await press(page, 'Enter', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toBe('add-go');
     await press(page, 'Enter');
   }
   await waitSynced(page);

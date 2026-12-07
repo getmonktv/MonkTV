@@ -320,10 +320,9 @@ export function NameDialog({
         value={value}
         onChangeText={setValue}
         autoFocus
-        returnKeyType="done"
         focusKey={`${id}-input`}
         testID={`${id}-input`}
-        onSubmit={save}
+        then={`${id}-save`}
       />
       <Actions>
         <Button primary label={t.save} focusKey={`${id}-save`} testID={`${id}-save`} onPress={save} />

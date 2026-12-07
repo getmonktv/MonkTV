@@ -862,11 +862,10 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
         }}
         keyboard="url"
         placeholder="https://…/manifest.json"
-        returnKeyType="go"
         focusKey="setup-link"
         testID="setup-link"
+        then="setup-save"
         error={error}
-        onSubmit={() => save()}
       />
       <Actions stack={u.stacked}>
         <Button
@@ -941,12 +940,11 @@ function GuideDialog({
         keyboard="url"
         placeholder="http://"
         autoFocus
-        returnKeyType="go"
         focusKey="guide-input"
         testID="guide-input"
+        then="guide-save"
         note={t.guideDialogNote}
         error={bad ? t.guideBad : undefined}
-        onSubmit={save}
       />
       <Actions stack={u.stacked}>
         <Button primary label={t.save} focusKey="guide-save" testID="guide-save" onPress={save} />
@@ -1132,7 +1130,6 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
             label={t.groupsFilter}
             value={q}
             onChangeText={setQ}
-            returnKeyType="done"
             focusKey="groups-filter"
             testID="groups-filter"
           />

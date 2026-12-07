@@ -55,8 +55,10 @@ per input. Screens only compose them.
   (`scrim()`, `fade()`, `veil()`) stays inside the kit: screens use the roles and `Fade`
 - `Button` (`play`, `primary`, secondary, `selected`, `disabled`, `stays`), `IconButton`, `ActionButton` /
   `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`, `note`) and `FilterChip` (a
-  chip row's), `Segmented` (`hug` in a chip row), `Line` and `Switch`, `TextField`, `Card` / `Poster` (`CardFocus`:
-  the ring, tvOS's shadow), `Row`, `Sheet` / `Dialog` (`mark`: the monk in its head), `Toast` (`info`, `success`,
+  chip row's), `Segmented` (`hug` in a chip row), `Line` and `Switch`, `TextField` (`next`: Return reads Next; `then`:
+  the last field's Done gives the remote's focus to the main button; `onSearch`; Return never submits; a `url` field
+  cleans and wraps a link), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `Row`, `Sheet` / `Dialog`
+  (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard), `Toast` (`info`, `success`,
   `error`, `still`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
   video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `Focusable` and `Ring`;

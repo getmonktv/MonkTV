@@ -131,10 +131,9 @@ export function ListNameDialog({
         value={value}
         onChangeText={setValue}
         autoFocus
-        returnKeyType="done"
         focusKey="list-name-input"
         testID="list-name-input"
-        onSubmit={save}
+        then="list-name-save"
       />
       <Button
         primary

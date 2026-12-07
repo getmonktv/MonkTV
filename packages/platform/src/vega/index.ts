@@ -60,6 +60,7 @@ export const platform = {
   webSecurity: false,
   listScroll: {},
   keyboardOverlay: true,
+  fieldsOneLine: true,
   fetch: ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)) as typeof fetch,
   kv,
   secrets,

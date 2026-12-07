@@ -323,11 +323,10 @@ export function ProfileDialog({
         setName(v);
         setError(undefined);
       }}
-      returnKeyType="done"
       focusKey={`${testID}-name`}
       testID={`${testID}-name`}
+      then={`${testID}-ok`}
       {...(error ? { error } : {})}
-      onSubmit={done}
     />
   ) : null;
   const buttons = (
@@ -355,6 +354,8 @@ export function ProfileDialog({
       onClose={onClose}
       testID={testID}
       wide
+      // A phone: Create stays above the keyboard while the name is typed (Return only closes the keyboard).
+      {...(u.stacked ? { actions: buttons } : {})}
     >
       {u.stacked ? (
         <View>
@@ -364,7 +365,6 @@ export function ProfileDialog({
           </View>
           {nameField}
           {rows}
-          <View style={{ marginTop: gap }}>{buttons}</View>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>

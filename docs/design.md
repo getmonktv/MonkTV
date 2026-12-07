@@ -445,7 +445,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
   system switch tinted Ink / Paper; Android: M3 in the same colours · ring.
 - **Stepper and Choice** (`PlaybackSheet`): as Segmented.
-- **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge.
+- **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge. A link field wraps a
+  long link over up to four lines (the box grows; one line on tvOS and Vega, which cannot) and drops every space and
+  line break as it is typed or pasted. Return never submits (Interaction › Forms).
 - **Progress** (resume, sync, Up Next): text-coloured fill with `cap.svg` on line2.
 - **Seek bar**: on the bottom scrim; Paper on line2, buffered Paper 35 % · the knob (focused only): a round Seal disc,
   4 px Paper edge, no tilt, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to
@@ -508,6 +510,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Filters are chips** (as ARVIO's Discover): one row, a set chip selected and showing its value ("Top rated", not
   "Sort"); a chip with a chevron opens its choices in a centred dialog (a sheet on phones) that stays open, every
   choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
+- **Forms**: Return never submits. Each field's key says what it does: **Next** to the next field, **Done** on the
+  last, which closes the keyboard and gives the remote's focus (or a hardware keyboard's) to the main button; only a
+  search field's key reads **Search** and runs it. The main button (Add, Save, Create) is what submits, and on a phone
+  it stays in view above the keyboard: a form page's bar on the keyboard (`FormPage`), a dialog's `actions` under its
+  scroll. A paste never needs Return.
 - **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
   or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
   Left/Right). The player's transport is the exception, as ARVIO's: a live channel's row has the previous and next

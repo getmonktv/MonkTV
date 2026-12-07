@@ -388,6 +388,9 @@ test.describe('TV', () => {
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('pin-dialog')).toBeVisible();
     await page.keyboard.type('2468');
+    // Done, then OK (the focus is on it).
+    await press(page, 'Enter', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toBe('pin-ok');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('pin-dialog')).toHaveCount(0);
     // Still listed, with its lock; its channels are gone from All channels.
@@ -399,10 +402,13 @@ test.describe('TV', () => {
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('pin-dialog')).toBeVisible();
     await page.keyboard.type('1111');
+    // Done, then OK.
+    await press(page, 'Enter', 1, 300);
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
     await shot(page, 'T16-pin');
     await page.getByTestId('pin-input').fill('2468');
+    await press(page, 'Enter', 1, 300);
     await press(page, 'Enter', 1, 600);
     await expect(page.getByTestId('pin-dialog')).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toBe('tv-ch-0');

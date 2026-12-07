@@ -162,8 +162,10 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
     void setFocus(`add-${f}`);
     if (type && !u.tv) refs[f].current?.focus();
   };
-  // Return goes down the fields in order; the last one submits.
+  // Return goes down the fields in order; on the last one it closes the keyboard and the remote goes to the main
+  // button (Add, or Yes to the playlist question), which is what submits.
   const order: Field[] = ['url', ...shown, ...(guides ? (['epg'] as const) : [])];
+  const main = ask ? 'add-playlist-yes' : 'add-go';
   const nextOf = (f: Field): (() => void) | undefined => {
     const n = order[order.indexOf(f) + 1];
     return n ? () => focusField(n, true) : undefined;
@@ -345,13 +347,12 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         keyboard="url"
         placeholder={spec.placeholder}
         autoFocus={!entry}
-        returnKeyType={nextOf('url') ? 'next' : 'go'}
-        nextFocus={nextOf('url')}
+        next={nextOf('url')}
+        then={main}
         focusKey="add-url"
         testID="add-url"
         note={entry ? t.editNote : link ? t.linkNote : undefined}
         error={error === 'empty' ? t.errors.empty : undefined}
-        onSubmit={() => submit()}
       />
       {message ? (
         <Text variant="body" testID="add-error" style={{ marginBottom: gap }}>
@@ -376,13 +377,12 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
           value={form[n]}
           onChangeText={set(n)}
           secret={n === 'pass'}
-          returnKeyType={nextOf(n) ? 'next' : 'go'}
-          nextFocus={nextOf(n)}
+          next={nextOf(n)}
+          then={main}
           focusKey={`add-${n}`}
           testID={`add-${n}`}
           placeholder={n === 'mac' ? '00:1A:79:00:00:00' : undefined}
           error={missing === n ? t.errors.missing : undefined}
-          onSubmit={() => submit()}
         />
       ))}
       {guides ? (
@@ -393,11 +393,10 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
           onChangeText={set('epg')}
           keyboard="url"
           placeholder="http://"
-          returnKeyType="go"
+          then={main}
           focusKey="add-epg"
           testID="add-epg"
           note={entry ? t.guideEditNote : t.guideNote}
-          onSubmit={() => submit()}
         />
       ) : null}
       {ask ? (

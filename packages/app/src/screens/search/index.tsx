@@ -971,7 +971,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       placeholder={scope.kind === 'all' ? t.placeholder : t.placeholders[scope.kind]}
       focusKey={FIELD}
       testID="search-input"
-      onSubmit={onSubmit}
+      onSearch={onSubmit}
       onVoice={searchNow}
     />
   );
