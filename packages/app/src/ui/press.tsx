@@ -93,7 +93,6 @@ export interface Measurable {
     onFail?: () => void,
   ): void;
 }
-/** A scrolling page that brings the node the remote focuses into view (ScrollPage provides it). */
 /** Brings a focused node into view; `at`: where its middle goes, as a share of the view's height (default the middle;
  *  a TV's text field goes higher, above the on-screen keyboard). */
 export const RevealContext = createContext<((node: Measurable, at?: number) => void) | undefined>(undefined);
@@ -253,28 +252,7 @@ export function usePress(o: PressOptions) {
   latest.current = o;
   // With a long press, OK down only starts the hold: its release presses, or the hold ends as a long press. A release
   // without a down here (OK held from the screen before) does nothing.
-  const hold = useRef<Hold>(undefined);
-  useEffect(
-    () => () => {
-      unhold(hold);
-    },
-    [],
-  );
-  const enter = useCallback((_p: object, d: KeyPressDetails) => {
-    if ((d?.pressedKeys?.enter ?? 1) > 1) return;
-    if (!latest.current.onLongPress) {
-      latest.current.onPress?.();
-      return;
-    }
-    unhold(hold);
-    hold.current = setTimeout(() => {
-      hold.current = undefined;
-      latest.current.onLongPress?.();
-    }, motion.longPressMs);
-  }, []);
-  const release = useCallback(() => {
-    if (unhold(hold)) latest.current.onPress?.();
-  }, []);
+  const ok = useHeldOk(() => latest.current.onPress?.(), o.onLongPress && (() => latest.current.onLongPress?.()));
   const host = useRef<{ current: unknown } | null>(null);
   const focus = useCallback(() => {
     // First: it may scroll an inner list, and the page measures after that.
@@ -282,16 +260,17 @@ export function usePress(o: PressOptions) {
     const node = host.current?.current as Measurable | null | undefined;
     if (reveal && node && focusScrolls()) reveal(node);
   }, [reveal]);
+  const { cancel } = ok;
   const blur = useCallback(() => {
-    unhold(hold);
+    cancel();
     latest.current.onBlur?.();
-  }, []);
+  }, [cancel]);
   const arrow = useCallback((dir: string) => (latest.current.onArrow ? latest.current.onArrow(dir) : true), []);
   const leaving = useContext(LeavingContext);
   const cfg: UseFocusableConfig = {
     focusable: o.focusable !== false && !leaving,
-    onEnterPress: enter,
-    onEnterRelease: release,
+    onEnterPress: ok.onEnterPress,
+    onEnterRelease: ok.onEnterRelease,
     onFocus: focus,
     onBlur: blur,
     onArrowPress: arrow,
@@ -427,27 +406,22 @@ export function Focusable({
       onPressOut={onPressOut}
       sink={false}
       // A held touch is the held OK's twin; a sunk view comes back as it fires.
-      {...(long
-        ? {
-            onLongPress: () => {
-              onPressOut();
-              long();
-            },
-          }
-        : {})}
+      onLongPress={
+        long &&
+        (() => {
+          onPressOut();
+          long();
+        })
+      }
       onHoverIn={hover}
       accessibilityRole={role}
       accessibilityLabel={label}
       testID={testID}
-      {...(ripple ? { ripple } : {})}
-      {...(checked !== undefined ? { 'aria-checked': checked } : {})}
-      {...(selected !== undefined ? { 'aria-selected': selected } : {})}
-      {...(actions
-        ? {
-            accessibilityActions: actions.slice(),
-            onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => onAction?.(e.nativeEvent.actionName),
-          }
-        : {})}
+      ripple={ripple}
+      aria-checked={checked}
+      aria-selected={selected}
+      accessibilityActions={actions?.slice()}
+      onAccessibilityAction={actions && ((e) => onAction?.(e.nativeEvent.actionName))}
       // The lift first: a caller's opacity (a dimmed line) wins over the pressed one.
       style={[moved, style, focused ? focusStyle : null]}
     >
