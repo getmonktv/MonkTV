@@ -1,0 +1,51 @@
+// Which rows a list of same-height rows draws (ui/RowList.tsx): the rows in view, a margin around them, the focused
+// row, and more on the side a fling is heading to. Positions are arithmetic (row i at pad + i × height), so nothing is
+// kept per row: memory is the rows drawn, wherever the list is.
+
+export interface Span {
+  /** The first row drawn. */
+  readonly from: number;
+  /** One past the last. */
+  readonly to: number;
+}
+
+/** Rows drawn beyond the view on each side. */
+export const MARGIN = 2;
+/** The drawn span moves by blocks of rows, so a scroll re-renders the list once per block, not per frame. */
+export const BLOCK = 8;
+/** A reveal glides at most this many rows (reveal.ts); farther, it jumps. */
+export const GLIDE_ROWS = 3;
+/** How far ahead of a fling rows are drawn: what it covers in this time at its speed, at most a viewport. */
+export const AHEAD_MS = 150;
+
+export interface View {
+  /** Scroll offset and viewport height, in points. */
+  readonly y: number;
+  readonly height: number;
+  /** Speed in points per ms (positive: down). */
+  readonly speed: number;
+}
+
+/** The rows to draw for `view` and the row with the focus (-1: none). */
+export function spanOf(count: number, row: number, pad: number, view: View, focus: number): Span {
+  if (count <= 0 || row <= 0) return { from: 0, to: 0 };
+  const ahead = Math.max(-view.height, Math.min(view.height, view.speed * AHEAD_MS));
+  const top = view.y - pad + Math.min(0, ahead);
+  const bottom = view.y - pad + view.height + Math.max(0, ahead);
+  let from = Math.floor(Math.floor(top / row - MARGIN) / BLOCK) * BLOCK;
+  let to = Math.ceil(Math.ceil(bottom / row + MARGIN) / BLOCK) * BLOCK;
+  // The focused row and its neighbours (the next key's row), when the view is near it (a glide on its way).
+  if (focus >= from - BLOCK && focus < to + BLOCK) {
+    from = Math.min(from, focus - 1);
+    to = Math.max(to, focus + 2);
+  }
+  from = Math.max(0, Math.min(count, from));
+  to = Math.max(from, Math.min(count, to));
+  return { from, to };
+}
+
+/** The offset that puts row `pos` at `at` (0 top, 1 bottom) of the view, kept in the list's range. */
+export function offsetOf(count: number, row: number, pad: number, height: number, pos: number, at: number): number {
+  const max = Math.max(0, count * row + 2 * pad - height);
+  return Math.max(0, Math.min(max, pad + pos * row - (height - row) * at));
+}

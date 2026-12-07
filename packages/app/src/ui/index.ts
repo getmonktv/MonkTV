@@ -41,6 +41,7 @@ export {
 export { MotionView, useTo, useFrom, useLift, Pulse, Skel, Appear, useSettled, enterOf } from './motion';
 export { atRest, focusScrolls, keyRest, startKeyRest, useShowFocus } from './keyRest';
 export { glides, offsetToShow, revealIndex } from './reveal';
+export { RowList, type RowListRef } from './RowList';
 export {
   FocusContext,
   FocusGroup,
