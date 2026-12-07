@@ -719,8 +719,8 @@ export function createAccounts(d: AccountsDeps): Accounts {
   }
 
   return Object.assign(store, {
-    name: (id: TrackerId) => byId.get(id)?.name ?? id,
-    async open(profile: string) {
+    name: (id) => byId.get(id)?.name ?? id,
+    async open(profile) {
       if (opened === scopeOf(profile)) return;
       opened = scopeOf(profile);
       loginCtl?.abort();
@@ -741,13 +741,13 @@ export function createAccounts(d: AccountsDeps): Accounts {
         later(2000, STALE);
       }
     },
-    async forget(profile: string) {
+    async forget(profile) {
       const p = session(profile);
       if (p.scope === cur.scope) return;
       for (const id of ALL) await drop(p, id);
       await d.kv.del(KV + p.scope).catch(() => undefined);
     },
-    connect(id: TrackerId) {
+    connect(id) {
       loginCtl?.abort();
       if (!byId.has(id)) return;
       const ctl = new AbortController();
@@ -760,7 +760,7 @@ export function createAccounts(d: AccountsDeps): Accounts {
       loginCtl = undefined;
       store.setState({ login: undefined });
     },
-    async disconnect(id: TrackerId) {
+    async disconnect(id) {
       const p = cur;
       const { [id]: _, ...rest } = p.saved;
       p.saved = rest;
@@ -769,7 +769,7 @@ export function createAccounts(d: AccountsDeps): Accounts {
     },
     sync,
     later,
-    scrobble(action: ScrobbleAction, w: Watching, progress: number) {
+    scrobble(action, w, progress) {
       const ref = refFor(w.title, w.season, w.episode);
       if (!ref || (ref.kind === 'show' && ref.season === undefined)) return;
       // The profile in use's accounts; one queued before a switch still goes out with its own profile's token.
@@ -785,7 +785,7 @@ export function createAccounts(d: AccountsDeps): Accounts {
       // What ended here reaches the accounts' lists once it is watched (or not) on both sides.
       if (action !== 'start') later();
     },
-  });
+  } satisfies Omit<Accounts, keyof StoreApi<AccountsState>>);
 }
 
 /** The account after this sync's writes, as the service now holds it (its next activities say so too). */
