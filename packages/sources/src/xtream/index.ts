@@ -7,6 +7,7 @@ import type { GetOptions } from '../core/http';
 import { listSource, titleFields } from '../core/library';
 import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
+import { described, fromProbe } from '../core/media';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
@@ -14,7 +15,7 @@ import { brand, parseUrl } from '../core/url';
 import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
-import type { Account, InUse, Programme, Source, SourceEntry } from '../types';
+import type { Account, Candidate, InUse, MediaInfo, Programme, Source, SourceEntry } from '../types';
 
 interface Login {
   base: string;
@@ -25,6 +26,9 @@ interface Login {
 }
 
 const SERIES_CACHE_MS = 7 * 86_400_000;
+/** Films of one title whose get_vod_info is asked, at most, and how long find() waits for it. */
+const MAX_INFO = 6;
+const INFO_TIMEOUT_MS = 4000;
 
 const enc = encodeURIComponent;
 /** Panels send "0", "", null for "absent". */
@@ -293,8 +297,14 @@ export function open(entry: SourceEntry): Source {
   function episodes(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]> {
     const sid = row.key.slice(2);
     return memoRecent(id, `si:${sid}`, async () => {
-      const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[] }>(id, `si:${sid}`);
-      if (cached && cached.stamp === row.stamp && (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS))
+      const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[]; v?: number }>(id, `si:${sid}`);
+      // v 2: the episodes carry their info.
+      if (
+        cached &&
+        cached.v === 2 &&
+        cached.stamp === row.stamp &&
+        (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)
+      )
         return cached.eps;
       const l = await login();
       const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
@@ -310,20 +320,49 @@ export function open(entry: SourceEntry): Source {
           if (!eid) continue;
           const s = int(o.season) || int(season) || 0,
             e = int(o.episode_num) || 0;
-          eps.push({
+          const ep: EpisodeRow = {
             key: `e:${eid}.${ext}`,
             name: str(o.title) || `${row.name} S${s}E${e}`,
             format: formatOfExt(ext),
             season: s,
             episode: e,
-          });
+          };
+          const info = fromProbe(o.info);
+          if (Object.keys(info).length) ep.info = info;
+          eps.push(ep);
         }
       }
-      const value: { stamp?: string; at: number; eps: EpisodeRow[] } = { at: Date.now(), eps };
+      const value: { stamp?: string; at: number; eps: EpisodeRow[]; v: number } = { at: Date.now(), eps, v: 2 };
       if (row.stamp) value.stamp = row.stamp;
       await kvSet(id, `si:${sid}`, value);
       return eps;
     });
+  }
+
+  /** get_vod_info of the films found (metadata, never a stream), kept for the last titles: resolution, codecs, HDR,
+   *  audio and bitrate as the panel's ffprobe saw them. A film that does not answer in time keeps what its name says. */
+  async function describe(films: Candidate[], signal: AbortSignal): Promise<void> {
+    const ids = films
+      .slice(0, MAX_INFO)
+      .map((c) => /^m:(\d+)/.exec(c.key)?.[1])
+      .filter((x): x is string => !!x);
+    if (!ids.length) return;
+    const l = await login();
+    const infos = await memoRecent(id, `vi:${ids.join(',')}`, () =>
+      Promise.all(
+        ids.map((vid) =>
+          getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), { signal, scope: id, timeout: INFO_TIMEOUT_MS }).then(
+            (j): [string, MediaInfo] => [vid, fromProbe(obj(j).info)],
+            (e): [string, MediaInfo] => {
+              if (isAbort(e)) throw e;
+              return [vid, {}];
+            },
+          ),
+        ),
+      ),
+    );
+    const by = new Map(infos);
+    for (const c of films) described(c, by.get(/^m:(\d+)/.exec(c.key)?.[1] ?? ''));
   }
 
   /** player_api's count of open streams. */
@@ -376,6 +415,7 @@ export function open(entry: SourceEntry): Source {
     lists,
     stream,
     episodes,
+    describe,
     setGuide: async (url) => setEpg(id, await login(), url),
     account: () => kvGet<Account>(id, 'account'),
     inUse,

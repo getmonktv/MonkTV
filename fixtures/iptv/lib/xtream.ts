@@ -221,6 +221,11 @@ export function vodInfo(cat: Catalog, vodId: string | number | null) {
       duration_secs: secs,
       duration: hms(secs),
       bitrate: row.container_extension === 'mkv' && row.name.includes('4K') ? 19200 : 4400,
+      // ffprobe's view of the file, as panels send it: a 4K name is a 4K HEVC file with 5.1 audio.
+      video: row.name.includes('4K')
+        ? { ...ffVideo(h, false), codec_name: 'hevc', width: 3840, height: 2160, color_transfer: 'smpte2084' }
+        : ffVideo(h, false),
+      audio: row.name.includes('4K') ? { ...ffAudio(h), codec_name: 'eac3', channels: 6 } : ffAudio(h),
       rating: row.rating,
       runtime: String(Math.round(secs / 60)),
       status: 'Released',

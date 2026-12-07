@@ -31,7 +31,16 @@ From `@monktv/sources`:
 A `Source` has `entry`, `find`, `stream` and, by kind, `sync`, `channels`, `guide`, `has`, `lookup`, `inUse`,
 `subtitles`, `catalogs`, `account`, the guide's link and shift, `update` and `configure`: an absent method means the
 kind has no such thing. Types: `SourceEntry`, `SourceInput`, `Added`, `Offers`, `TitleQuery`, `Candidate`, `Channel`,
-`ChannelList`, `Guide`, `Programme`, `GuideStatus`, `SyncProgress`, `InUse`, `Account`, `FindResult`.
+`ChannelList`, `Guide`, `Programme`, `GuideStatus`, `SyncProgress`, `InUse`, `Account`, `FindResult`, `MediaInfo`.
+
+`find` gives a source's candidates best first: sure ones, then resolution (4K, 1440p, 1080p, 720p, SD, unknown),
+release (REMUX, BluRay, WEB-DL, WEBRip, HDTV, unknown, CAM), size, then the provider's order; an aggregator add-on
+(AIOStreams) keeps the order its server chose. Each `Candidate` carries `MediaInfo`, what is known without opening a
+stream: `resolution` (lines), `release`, `videoCodec`, `hdr`, `audio` and `channels`, `languages`, `subtitles`,
+`sizeBytes`, `bitrate` (kbit/s), `container`; `tags` are their chips in that fixed order (`src/core/media.ts`). It
+comes from the name and the add-on's lines (all kinds), the container extension (Xtream), the link's extension (M3U,
+add-ons), `get_vod_info` for the films found and the episode info of `get_series_info` (Xtream: API calls, at most 6
+films, kept for the last titles), and the first media source's streams (Jellyfin). No link or credential is in them.
 
 ## Usage
 
@@ -62,6 +71,7 @@ Find a film, then play a candidate with one connection:
 export async function find(sources: Source[], signal: AbortSignal): Promise<Map<Source, Candidate[]>> {
   const found = new Map<Source, Candidate[]>();
   await findAll(sources, { type: 'movie', tmdb: 603, titles: ['The Matrix'], year: 1999 }, signal, (source, r) => {
+    // Best first; each says what it is without opening it: c.resolution, c.hdr, c.audio, c.container, c.sizeBytes…
     if ('candidates' in r) found.set(source, r.candidates);
     else console.log(source.entry.name, r.error.reason); // 'not-ready', 'unreachable', 'auth'…
   });

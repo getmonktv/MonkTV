@@ -137,8 +137,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   every item it was ever given (300k channels held ~45 MB; ARVIO's growing prefix and a trimmed window still grow,
   since its size caches keep every key). The content is count × height tall (as LegendList's was): Chromium caps an
   element near 33.5M px, about 520k rows of the guide and 300k of the player's list at 1080p.
+- **Candidate order and info** (`sources/src/core/media.ts`): each kind's `find` returns its candidates `best` first
+  (sure, resolution, release, size, provider order; ARVIO's order inside an add-on; an aggregator add-on keeps its
+  own) and `described` with `MediaInfo` read from the name and the source's metadata, its `tags` the chips in one fixed
+  order. Xtream asks `get_vod_info` for the films `find` matched (at most 6, 4 s each, `memoRecent` per title) before
+  ordering them: the only kind whose order needs a request, made only for the title asked (Play or the Sources sheet),
+  never while scrolling; episodes take theirs from the `get_series_info` already fetched (cached with `v: 2`).
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in
-  order (in a source: the last used, then a format the device only may play, `support` 'maybe', after the rest):
+  order (in a source: the last used, then the source's order, a format the device only may play, `support` 'maybe',
+  after the rest):
   `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation). A list source keeps no film or series

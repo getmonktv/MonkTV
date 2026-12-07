@@ -124,6 +124,44 @@ describe('a synced panel', () => {
     expect(await src.find({ type: 'movie', titles: ['No Such Film Anywhere'], year: 1990 }, signal())).toEqual([]);
   });
 
+  it("orders a film's copies by what get_vod_info says, best first, and asks it once", async () => {
+    const cat = m.fixture().catalog;
+    // A film with a 4K copy and another copy of the same title and year.
+    let pair: Array<Record<string, unknown>> | undefined;
+    const seen = new Map<string, Record<string, unknown>>();
+    for (let j = 0; j < cat.vod.unique && !pair; j++) {
+      const r = cat.vodRow!(j, 0);
+      const k = `${r.title}|${r.year}|${r.tmdb}`;
+      const o = seen.get(k);
+      if (o && String(o.name).endsWith(' 4K') !== String(r.name).endsWith(' 4K')) pair = [o, r];
+      else seen.set(k, r);
+    }
+    const [a] = pair!;
+    const q = { type: 'movie' as const, titles: [String(a!.title)], year: Number(a!.year), tmdb: Number(a!.tmdb) || 0 };
+    const before = m.stats().requests.length;
+    const found = await src.find(q, signal());
+    expect(found.length).toBeGreaterThan(1);
+    const top = found[0]!;
+    expect(top.label).toMatch(/ 4K$/);
+    expect(top).toMatchObject({ resolution: 2160, videoCodec: 'HEVC', hdr: 'HDR10', audio: 'EAC3', channels: 6 });
+    expect(top.tags!.slice(0, 4)).toEqual(['4K', 'HDR10', 'HEVC', 'EAC3 5.1']);
+    expect(found[1]!.resolution).toBeLessThan(2160);
+    const asked = m
+      .stats()
+      .requests.slice(before)
+      .filter((r) => r.action === 'get_vod_info').length;
+    expect(asked).toBe(Math.min(found.length, 6));
+    expect(m.stats().streamOpens).toBe(0);
+    await src.find(q, signal());
+    expect(
+      m
+        .stats()
+        .requests.slice(before)
+        .filter((r) => r.action === 'get_vod_info').length,
+    ).toBe(asked);
+    expect(JSON.stringify(found)).not.toMatch(/http|password|player_api/);
+  });
+
   it('says whether it has a film or a series from the stored index alone', async () => {
     const cat = m.fixture().catalog;
     let j = 0;

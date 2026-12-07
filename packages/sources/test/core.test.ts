@@ -6,7 +6,7 @@ import { gzipSync } from 'fflate';
 import { readFileSync, readdirSync } from 'node:fs';
 import { guideStatus, rowByKey, titleFields } from '../src/core/library';
 import type { GuideChannels, ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
-import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
+import { cleanTitle, matchRule, wanted } from '../src/core/match';
 import {
   brand,
   maskSecrets,
@@ -286,7 +286,6 @@ describe('match', () => {
       lang: 'IT',
     });
     expect(cleanTitle('DE: Amélie FHD').title).toBe('amelie');
-    expect(tagsOf('IT| Dune Part Two (2024) 2160p HDR HEVC')).toEqual(['4K', 'HDR', 'HEVC', 'IT']);
   });
 
   it('is sure only with an id, or an exact title and year', () => {

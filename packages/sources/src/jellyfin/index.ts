@@ -7,6 +7,7 @@ import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
 import { getJson } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
+import { best, described, fromMediaSource, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
 import { memo, saved, secretSet } from '../core/store';
 import { brand, parseUrl } from '../core/url';
@@ -166,20 +167,13 @@ export function open(entry: SourceEntry): Source {
     return out;
   }
 
+  /** The item's first media source (the one stream() sends) says what it is; its file name fills the gaps. */
   const candidate = (o: J, label: string, sure: boolean, group?: string): Candidate => {
     const format = formatOf(o);
     const c: Candidate = { key: `${String(o.Id)}.${format}`, label, format, sure };
-    const ms = Array.isArray(o.MediaSources) ? obj(o.MediaSources[0]) : {};
-    const v = (Array.isArray(ms.MediaStreams) ? ms.MediaStreams : []).map(obj).filter((x) => x.Type === 'Video')[0];
-    const tags: string[] = [];
-    const h = v ? num(v.Height) : 0;
-    if (h) tags.push(h >= 1600 ? '4K' : h >= 900 ? '1080p' : h >= 600 ? '720p' : 'SD');
-    if (v && /HDR|DOVI/i.test(String(v.VideoRangeType || v.VideoRange || ''))) tags.push('HDR');
-    if (v && str(v.Codec)) tags.push(str(v.Codec)!.toUpperCase());
-    if (num(ms.Size)) tags.push(`${(num(ms.Size) / 1e9).toFixed(1)} GB`);
-    if (tags.length) c.tags = tags;
     if (group) c.group = group;
-    return c;
+    const ms = Array.isArray(o.MediaSources) ? obj(o.MediaSources[0]) : {};
+    return described(c, fromText(str(ms.Name) || str(ms.Path)?.split(/[\\/]/).pop() || ''), fromMediaSource(ms));
   };
 
   return {
@@ -188,8 +182,10 @@ export function open(entry: SourceEntry): Source {
       if (q.type === 'series' && (typeof q.season !== 'number' || !q.episode)) return [];
       const found = (await hits(q, signal)).sort((a, b) => Number(b.sure) - Number(a.sure));
       if (q.type === 'movie')
-        return found.map((h) =>
-          candidate(h.o, `${str(h.o.Name)}${num(h.o.ProductionYear) ? ` (${num(h.o.ProductionYear)})` : ''}`, h.sure),
+        return best(
+          found.map((h) =>
+            candidate(h.o, `${str(h.o.Name)}${num(h.o.ProductionYear) ? ` (${num(h.o.ProductionYear)})` : ''}`, h.sure),
+          ),
         );
       const s = await signIn();
       const out: Candidate[] = [];
@@ -206,7 +202,7 @@ export function open(entry: SourceEntry): Source {
           out.push(candidate(e, `${str(h.o.Name)} S${q.season}E${q.episode}`, h.sure, sid));
         }
       }
-      return out;
+      return best(out);
     },
     /** The server's films or series of those names (items, never a stream). */
     async lookup(q, signal) {

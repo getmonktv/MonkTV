@@ -24,6 +24,7 @@ export async function sync(entry: SourceEntry, signal: AbortSignal): Promise<Sou
 export async function find(sources: Source[], signal: AbortSignal): Promise<Map<Source, Candidate[]>> {
   const found = new Map<Source, Candidate[]>();
   await findAll(sources, { type: 'movie', tmdb: 603, titles: ['The Matrix'], year: 1999 }, signal, (source, r) => {
+    // Best first; each says what it is without opening it: c.resolution, c.hdr, c.audio, c.container, c.sizeBytes…
     if ('candidates' in r) found.set(source, r.candidates);
     else console.log(source.entry.name, r.error.reason); // 'not-ready', 'unreachable', 'auth'…
   });

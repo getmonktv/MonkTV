@@ -193,15 +193,6 @@ export function matchRule(
   return gap === 0 ? 'sure' : 'possible';
 }
 
-/** Display chips of a release name, quality first, language last. */
-export function tagsOf(name: string): string[] {
-  const c = cleanTitle(name);
-  const out: string[] = [];
-  for (const t of c.tags) if (out.indexOf(t) < 0 && t.length <= 12) out.push(t);
-  if (c.lang && out.indexOf(c.lang) < 0) out.push(c.lang);
-  return out;
-}
-
 const FORMATS = new Map<string, Format>([
   ['m3u8', 'hls'],
   ['ts', 'ts'],

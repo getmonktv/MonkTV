@@ -9,6 +9,7 @@ import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
+import { best, containerOfName, described, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memoRecent, saved, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
@@ -147,45 +148,6 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
 }
 
 // Display chips: one per group, languages all, size last.
-const CHIPS: Array<[RegExp, string, string]> = [
-  [/\b(2160p|4k|uhd)\b/i, '4K', 'q'],
-  [/\b1080p\b/i, '1080p', 'q'],
-  [/\b720p\b/i, '720p', 'q'],
-  [/\b480p\b/i, '480p', 'q'],
-  [/\b(dolby ?vision|dovi|dv)\b/i, 'DV', 'dv'],
-  [/\bhdr10(\+|plus)/i, 'HDR10+', 'hdr'],
-  [/\bhdr(10)?\b/i, 'HDR', 'hdr'],
-  [/\b(hevc|[hx]\.?265)\b/i, 'HEVC', 'v'],
-  [/\b(avc|[hx]\.?264)\b/i, 'H264', 'v'],
-  [/\bav1\b/i, 'AV1', 'v'],
-  [/\batmos\b/i, 'ATMOS', 'a'],
-  [/\btrue-?hd\b/i, 'TRUEHD', 'a'],
-  [/\bdts/i, 'DTS', 'a'],
-  [/\b(e-?ac-?3|ddp|dd\+)/i, 'EAC3', 'a'],
-  [/\b(ac-?3|dd5\.?1)\b/i, 'AC3', 'a'],
-  [/\baac\b/i, 'AAC', 'a'],
-  [/\b(ita|italian)\b|🇮🇹/i, 'ITA', ''],
-  [/\b(eng|english)\b|🇬🇧|🇺🇸/i, 'ENG', ''],
-  [/\b(fre|french|vff)\b|🇫🇷/i, 'FRE', ''],
-  [/\b(ger|german)\b|🇩🇪/i, 'GER', ''],
-  [/\b(spa|spanish)\b|🇪🇸/i, 'SPA', ''],
-  [/\bmulti\b/i, 'MULTI', ''],
-];
-
-export function chips(all: string, bytes?: number): string[] {
-  const out: string[] = [],
-    groups: string[] = [];
-  for (const [re, tag, g] of CHIPS) {
-    if ((g && groups.indexOf(g) >= 0) || !re.test(all)) continue;
-    if (g) groups.push(g);
-    out.push(tag);
-  }
-  const m = /(\d+(?:[.,]\d+)?)\s?(GB|GiB|MB|MiB)\b/i.exec(all);
-  if (bytes) out.push(bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
-  else if (m) out.push(`${m[1]!.replace(',', '.')} ${m[2]!.charAt(0).toUpperCase()}B`);
-  return out;
-}
-
 /** Request headers an add-on asks for (proxyHeaders.request); false when one cannot be sent as it is. */
 function headersOf(v: unknown): Record<string, string> | undefined | false {
   const o = obj(v),
@@ -222,6 +184,9 @@ export function subtitlesOf(v: unknown): Subtitle[] {
 
 const extOf = (s: string | undefined): string => (/\.([a-z0-9]{2,4})$/i.exec(s || '') || [])[1] || '';
 
+/** Add-ons that sort their streams as their user configured them. */
+const AGGREGATOR_RE = /aiostreams/i;
+
 /** The http(s) streams of one answer, in the add-on's order. */
 function parseStreams(json: unknown, prefix: string): Found[] {
   const list = obj(json).streams;
@@ -251,11 +216,16 @@ function parseStreams(json: unknown, prefix: string): Found[] {
       format,
       sure: true,
     };
-    const size = typeof h.videoSize === 'number' && h.videoSize > 0 ? h.videoSize : undefined;
-    const tags = chips(`${name || ''} ${desc || ''} ${file || ''}`, size);
-    if (tags.length) c.tags = tags;
     const group = text(h.bingeGroup);
     if (group) c.group = group;
+    // The add-on's lines (name, description, file name) as ARVIO's presentSource reads them; its byte count and the
+    // file's or the link's extension over them.
+    const size = typeof h.videoSize === 'number' && h.videoSize > 0 ? h.videoSize : undefined;
+    const container = containerOfName(file) ?? containerOfName(url);
+    described(c, fromText(`${name || ''}\n${desc || ''}\n${file || ''}`), {
+      ...(size ? { sizeBytes: size } : {}),
+      ...(container ? { container } : {}),
+    });
     const s: Stream = { url, format, live: false };
     if (headers) s.headers = headers;
     const subs = subtitlesOf(o.subtitles);
@@ -296,9 +266,12 @@ export function open(entry: SourceEntry): Source {
   }
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
-    const vid = videoId(q, await addon());
+    const s = await addon();
+    const vid = videoId(q, s);
     if (!vid) return [];
-    return (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
+    const list = (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
+    // An aggregator sorts on its server as its user set it up (ARVIO's keepsOwnStreamOrder): its order is kept.
+    return AGGREGATOR_RE.test(`${entry.name} ${s.url}`) ? list : best(list);
   }
 
   return {

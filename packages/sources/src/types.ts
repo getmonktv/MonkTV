@@ -101,12 +101,37 @@ export interface TitleQuery {
   episode?: number;
 }
 
-export interface Candidate {
+/** What is known of a candidate's video without opening it: read from its name and from the metadata its source sends
+ *  (Xtream get_vod_info and episode info, Jellyfin MediaSources, an add-on's lines). Never a link or a credential. */
+export interface MediaInfo {
+  /** Lines, at a usual step: 2160 (4K), 1440, 1080, 720 or 480 (SD). */
+  resolution?: number;
+  release?: 'REMUX' | 'BluRay' | 'WEB-DL' | 'WEBRip' | 'HDTV' | 'CAM';
+  /** 'HEVC', 'H264', 'AV1', 'VP9', 'MPEG2'. */
+  videoCodec?: string;
+  hdr?: 'DV' | 'HDR10+' | 'HDR10' | 'HLG' | 'HDR';
+  /** The main audio track: 'Atmos', 'TrueHD', 'DTS-HD MA', 'DTS', 'EAC3', 'AC3', 'AAC'… */
+  audio?: string;
+  /** Its channels (6 for 5.1). */
+  channels?: number;
+  /** Audio languages, upper-case codes as named ('ITA', 'ENG', 'MULTI'). */
+  languages?: string[];
+  /** Subtitle languages. */
+  subtitles?: string[];
+  sizeBytes?: number;
+  /** kbit/s. */
+  bitrate?: number;
+  /** File type: 'MKV', 'MP4', 'TS', 'AVI', 'HLS'. */
+  container?: string;
+}
+
+export interface Candidate extends MediaInfo {
   /** Opaque and stable across syncs for the same release (never built from a URL). Never contains a credential. */
   key: string;
   /** Full release or stream name. */
   label: string;
-  /** Display chips in reading order, e.g. ['4K', 'HDR', 'EAC3', 'ITA', '12.3 GB']. */
+  /** Display chips of the fields above in a fixed order (core/media chipsOf), e.g. ['4K', 'HDR10', 'HEVC', 'EAC3 5.1',
+   *  'ITA', 'MKV', '12.3 GB']. */
   tags?: string[];
   format?: Format;
   /** Same release family for the next episode (Stremio bingeGroup, provider series id). */
@@ -229,7 +254,8 @@ export interface Source {
   readonly entry: SourceEntry;
   /** The account allows a fixed number of streams at once (IPTV): a refusal may mean it is in use elsewhere. */
   readonly limited?: boolean;
-  /** Candidates for a movie or an episode, best first. Opens no stream. Throws SourceError 'not-ready' at once while a
+  /** Candidates for a movie or an episode, best first (core/media best: sure, resolution, release, size, the provider's
+   *  order; an aggregator add-on's own order). Opens no stream. Throws SourceError 'not-ready' at once while a
    *  source that keeps lists has none stored yet. */
   find(query: TitleQuery, signal: AbortSignal): Promise<Candidate[]>;
   /** Whether it holds the film or series (no episode), from what is stored on the device: its lists' index by TMDB id

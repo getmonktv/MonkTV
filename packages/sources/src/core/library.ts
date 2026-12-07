@@ -5,6 +5,7 @@ import { SourceError } from '../types';
 import type {
   Account,
   Candidate,
+  MediaInfo,
   Channel,
   Guide,
   GuideFrom,
@@ -19,7 +20,8 @@ import type {
 import { HeadBuilder, openList, saveHead } from './channels';
 import { Meter } from './progress';
 import type { Counts, Stage } from './progress';
-import { comparable, matchRule, tagsOf, wanted } from './match';
+import { comparable, matchRule, wanted } from './match';
+import { best, containerOfName, described, fromText } from './media';
 import type { Wanted } from './match';
 import {
   forget,
@@ -56,6 +58,8 @@ interface VodRow {
   key: string;
   name: string;
   format: Format;
+  /** What the provider's metadata says of the video (Xtream episode info). */
+  info?: MediaInfo;
   url?: string;
   headers?: Record<string, string>;
 }
@@ -118,6 +122,8 @@ export interface ListKind {
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
   /** Episodes of a series whose row carries none. */
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
+  /** Adds what the provider's metadata says to the films found (API calls only, never a stream; find() waits). */
+  describe?(films: Candidate[], signal: AbortSignal): Promise<void>;
   setGuide?(url: string): Promise<void>;
   account?(): Promise<Account | undefined>;
   inUse?(signal: AbortSignal): Promise<InUse | undefined>;
@@ -367,10 +373,10 @@ async function matches<R extends { title: string; tmdb?: number; year?: number }
 
 const candidate = (r: VodRow, sure: boolean, group?: string): Candidate => {
   const c: Candidate = { key: r.key, label: r.name, format: r.format, sure };
-  const tags = tagsOf(r.name);
-  if (tags.length) c.tags = tags;
   if (group) c.group = group;
-  return c;
+  // The key's extension (Xtream's container_extension), else the format the link's extension gave.
+  const container = containerOfName(r.key) ?? (r.format === 'other' ? undefined : r.format.toUpperCase());
+  return described(c, fromText(r.name), container ? { container } : undefined, r.info);
 };
 
 /** Series looked at per episode query: a common title can match many provider series. */
@@ -393,7 +399,11 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
     const w = wanted(q);
-    if (q.type === 'movie') return (await matches<MovieRow>(id, 'movies', w)).map((m) => candidate(m.row, m.sure));
+    if (q.type === 'movie') {
+      const films = (await matches<MovieRow>(id, 'movies', w)).map((m) => candidate(m.row, m.sure));
+      if (kind.describe && films.length) await kind.describe(films, signal);
+      return best(films);
+    }
     if (!q.season || !q.episode) return [];
     const out: Candidate[] = [];
     for (const m of (await matches<SeriesRow>(id, 'series', w)).slice(0, MAX_SERIES)) {
@@ -401,7 +411,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
       for (const e of eps)
         if (e.season === q.season && e.episode === q.episode) out.push(candidate(e, m.sure, m.row.key));
     }
-    return out;
+    return best(out);
   }
 
   /** The index alone, no page: find()'s rows all have the query's TMDB id or one of its names (matchRule), so none

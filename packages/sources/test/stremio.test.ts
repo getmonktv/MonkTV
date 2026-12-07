@@ -5,7 +5,6 @@ import { StreamError } from '@monktv/player/types';
 import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
-import { chips } from '../src/stremio/index';
 import { start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
 
@@ -97,7 +96,9 @@ describe('a saved add-on', () => {
         label: expect.stringMatching(/^Mock answer \d+$/),
         format: 'mp4',
         group: 'simple-360p',
-        tags: ['1 MB'],
+        container: 'MP4',
+        sizeBytes: 123456,
+        tags: ['MP4', '1 MB'],
         sure: true,
       },
     ]);
@@ -171,19 +172,6 @@ describe('a saved add-on', () => {
     expect(m.stats().media).toBe(0);
     expect(await (await openSource(await add({ url: m.manifest('adult') }))).adult!()).toBe(true);
     expect(await subs.adult!()).toBe(false);
-  });
-
-  it('reads display chips from names', () => {
-    expect(chips('Torrentio 4k HDR DV\nThe.Film.2160p.HEVC.DDP5.1.Atmos.ITA.ENG 💾 12,3 GB')).toEqual([
-      '4K',
-      'DV',
-      'HDR',
-      'HEVC',
-      'ATMOS',
-      'ITA',
-      'ENG',
-      '12.3 GB',
-    ]);
   });
 });
 
