@@ -354,7 +354,8 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quot
   stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
   screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced
   motion, Animations off and old TVs: a cut from off to Awake, then the fade
-- **Guided setup** (`Setup.tsx`): Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
+- **Guided setup** (`Setup.tsx`): a header row as every page's: the ‹ (touch only) and the step bars beside it, centred
+  between it and a space as wide. Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
   draw, today's words
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
   Still 88/176 with the red Play (not an error: he just sleeps), today's words, [Add a source]

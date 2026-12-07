@@ -10,7 +10,7 @@ import { useStrings } from '../../i18n';
 import { nav, useBack } from '../../nav';
 import { finishSetup, profiles, useProfile, useSources } from '../../state';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton, Button, Line, Mark, ScrollPage, Text, color, surface, useUi } from '../../ui';
+import { BackButton, Button, Line, Mark, ScrollPage, Text, color, surface, useChrome, useUi } from '../../ui';
 import { pushFrom, useInitialFocus } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { profileName } from '../../shell/Profiles';
@@ -59,10 +59,54 @@ export function SetupPage({
   useBack(() => back());
   useInitialFocus('setup-next');
   const insets = useSafeAreaInsets();
+  const c = useChrome();
   const gap = u.stacked ? 16 : u.px(32);
   const wide = !u.stacked;
+  const column = { width: '100%' as const, maxWidth: wide ? u.px(1040) : undefined };
+  // The steps: one bar each, the ones done and this one in the text colour.
+  const bars = (
+    <View
+      style={{ flex: 1, flexDirection: 'row' }}
+      accessibilityLabel={s.step.replace('{n}', String(i + 1)).replace('{of}', String(steps.length))}
+      testID="setup-steps"
+    >
+      {steps.map((x, j) => (
+        <View
+          key={x}
+          style={{
+            flex: 1,
+            height: wide ? u.px(6) : 4,
+            borderRadius: 99,
+            marginRight: j < steps.length - 1 ? (wide ? u.px(12) : 8) : 0,
+            backgroundColor: j <= i ? color.bone : color.line2,
+          }}
+        />
+      ))}
+    </View>
+  );
+  // As a page's header (Header): the way back on touch (a TV has its remote's Back), the bars beside it, centred
+  // between it and a space as wide; it stays while a long list of sources scrolls under it.
+  const top = (
+    <View style={{ alignItems: 'center', paddingHorizontal: u.gutter, paddingTop: insets.top }}>
+      <View
+        style={[
+          column,
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: u.tv ? u.px(120) : u.stacked ? (c.idiom === 'material' ? 64 : 56) : u.px(96),
+          },
+        ]}
+      >
+        {u.tv ? null : <BackButton onPress={back} testID="setup-back" />}
+        <View style={{ flex: 1, marginHorizontal: u.tv ? 0 : gap }}>{bars}</View>
+        {u.tv ? null : <View style={{ width: c.backSize }} />}
+      </View>
+    </View>
+  );
   return (
     <View style={{ flex: 1 }} testID={`setup-${at}`}>
+      {top}
       {/* One page per step: each starts at its top, and keeps its place when a theme switch remounts it. */}
       <ScrollPage
         key={at}
@@ -70,31 +114,12 @@ export function SetupPage({
         contentStyle={{
           alignItems: 'center',
           paddingHorizontal: u.gutter,
-          // Below the status bar and the notch on phones.
-          paddingTop: (wide ? u.px(96) : 32) + insets.top,
+          paddingTop: wide ? u.px(48) : gap,
           paddingBottom: gap * 2 + insets.bottom,
         }}
       >
-        <View style={{ width: '100%', maxWidth: wide ? u.px(1040) : undefined }}>
-          {/* The steps: one bar each, the ones done and this one in the text colour. */}
-          <View
-            style={{ flexDirection: 'row', marginBottom: gap }}
-            accessibilityLabel={s.step.replace('{n}', String(i + 1)).replace('{of}', String(steps.length))}
-          >
-            {steps.map((x, j) => (
-              <View
-                key={x}
-                style={{
-                  flex: 1,
-                  height: wide ? u.px(6) : 4,
-                  borderRadius: 99,
-                  marginRight: j < steps.length - 1 ? (wide ? u.px(12) : 8) : 0,
-                  backgroundColor: j <= i ? color.bone : color.line2,
-                }}
-              />
-            ))}
-          </View>
-          <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: gap }}>
+        <View style={column}>
+          <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: gap }} testID="setup-mark">
             {at === 'done' ? (
               <Mark mood="awake" size={wide ? u.px(160) : 96} wipe />
             ) : (
@@ -150,12 +175,6 @@ export function SetupPage({
           </View>
         </View>
       </ScrollPage>
-      {/* On touch, the way back as on every page (a TV has its remote's Back). */}
-      {u.tv ? null : (
-        <View style={{ position: 'absolute', top: insets.top + 8, left: u.gutter }}>
-          <BackButton onPress={back} testID="setup-back" />
-        </View>
-      )}
     </View>
   );
 }
