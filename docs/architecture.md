@@ -278,9 +278,11 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   merged: `sources/stremio` keeps only catalogs that need no extra. It is the app's only search: no page has its own.
 - **Search's scope** (`shell/scope.ts`): a phone's pull-down starts Search scoped to the page pulled, as a chip under
   the field (`scope`, `cat`, `catName` params; never `type`, which names a stack); Search's button (the rail's, the
-  bar's, the system's search tab: `openSection`) and `openSearch` by default start it on everything. A page's scope
-  is `entryScope` (Library: My library; TV: Channels; Movies / Series / a phone's Browse: the type; anything else
-  everything); a page publishes a finer one with `useSearchScope` (Browse's side, TV's category open), read from
+  bar's, the system's search tab: `openSection`) and `openSearch` by default start it on everything; pressed on a
+  scoped Search the button drops the scope and keeps the query (`unscopeSearch`, which Search registers with
+  `useUnscope`). A page's scope is `entryScope` (Library: My library; TV: Channels; Movies / Series / a phone's
+  Browse: the type; anything else everything); a page publishes a finer one with `useSearchScope` (Browse's side, a
+  phone's TV category page), read from
   `nav.top()` by `scopeHere` (the pull-down). Every search runs whatever the scope (catalog, people, channels,
   guide, the user's lists), so the scope only orders and filters what shows and "Also in" (`alsoIn`) counts the
   rest; Movies and Series also ask the catalog for that type (`Catalog.search(q, signal, type)`: fuller than the
@@ -363,7 +365,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   menu: M3 bar (Android), dock (web, older iPhones): the tabs and a round Search apart; rail or the Cards layout's top
   bar (wide screens, TVs). `phoneTab` marks Browse for a Movies or Series stack (a rotation).
 - **Pull-down to Search** (`shell/pull.tsx` over `platform.usePullDown`, touch builds): a phone section's root
-  (Home, Browse's sides, Library's grid, TV's categories) pulled down from its top opens Search scoped to it. iOS
+  (Home, Browse's sides, every Library tab and its lists, TV's categories and a category's list or guide) pulled down
+  from its top opens Search scoped to it; what has no scroll view (an empty state) gets one of its size (`area`), and
+  a list that tracks its own scroll calls the pull's `onScroll` after its own (`RowList.scrollProps`). iOS
   reads the rubber band's negative offset (−72 pt arms it: a selection haptic and a magnifier cue; letting go there
   opens); Android's stretch reports no offset and its scroll view takes the touch from React at its slop, so a drag
   counts that began at the top going down (the moves React saw first), ended at the top and lasted 250 ms (no cue,

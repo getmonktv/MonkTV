@@ -4,8 +4,8 @@
 // grid under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote
 // starts on the first poster; Up from the grid goes to the sections (or the open list's way back). Back closes an open
 // list, then leaves; the section, the list and the poster come back with the nav entry. A held cover (or Menu) renames
-// or deletes its list. Searching is Search's, scoped to My library (shell/scope.ts); a phone's grid pulled down from
-// its top opens it.
+// or deletes its list. Searching is Search's: a phone's page pulled down from its top (any section, empty or not, the
+// lists too) opens it scoped to My library (shell/scope.ts, shell/pull.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title } from '@monktv/catalog';
@@ -351,18 +351,21 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           onLongPress={onLongPressCover}
           onExit={onExit}
           inset={u.gutter}
+          scroll={pull.handlers}
           testID="library-covers"
         />
       </FocusGroup>
     ) : (
-      <EmptyState icon="list" title={t.noLists} body={t.noListsBody} action={newAction} testID="library-empty" />
+      pull.area(
+        <EmptyState icon="list" title={t.noLists} body={t.noListsBody} action={newAction} testID="library-empty" />,
+      )
     );
   } else if (!items) {
-    body = <View style={{ flex: 1 }} testID="library-loading" />;
+    body = pull.area(<View style={{ flex: 1 }} testID="library-loading" />);
   } else if (!items.length && raw && raw.length) {
-    body = noMatch;
+    body = pull.area(noMatch);
   } else if (!items.length) {
-    body =
+    body = pull.area(
       section === 'watchlist' ? (
         <EmptyState
           icon="bookmark"
@@ -381,7 +384,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         <EmptyState icon="star" title={t.emptyFav} body={t.emptyFavBody} testID="library-empty" />
       ) : (
         <EmptyState icon="list" title={t.listEmpty} body={t.listEmptyBody} testID="library-empty" />
-      );
+      ),
+    );
   } else {
     body = (
       <FocusGroup key="grid" focusKey="library-grid" preferred={`${CELL}-0`} style={{ flex: 1 }}>

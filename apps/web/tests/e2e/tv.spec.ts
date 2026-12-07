@@ -77,7 +77,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('tv-cat-menu')).toHaveCount(0);
   });
 
-  test("T1c. @phone TV: the bar's Search opens on everything; the categories page pulled down opens it on Channels", async ({
+  test("T1c. @phone TV: the bar's Search opens on everything; the categories page pulled down opens it on Channels, a category's on that category", async ({
     page,
   }) => {
     await openApp(page);
@@ -94,6 +94,20 @@ test.describe('phone', () => {
     await expect(page.getByTestId('search-scope')).toHaveText('Channels');
     await expect(page.getByTestId('search-input')).toHaveAttribute('placeholder', 'Channels, numbers, programmes');
     await shot(page, 'T1c-phone-search-channels');
+    // A category's page pulled down: "Channels · Calcio Arena", a typed number's channel first.
+    await page.getByTestId('menu-tv').click();
+    await page.locator('[data-testid^="tv-cat-g:"]', { hasText: 'Calcio Arena' }).click();
+    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    await pullDown(page, 420, 600);
+    await expect(page.getByTestId('search-scope')).toHaveText(/^Channels · .*Calcio Arena$/);
+    await page.getByTestId('search-input').fill('7');
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText(/^7 /, { timeout: 20_000 });
+    await shot(page, 'T1c-phone-search-category');
+    // Search's button there: everything, the query kept.
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await expect(page.getByTestId('search-input')).toHaveValue('7');
     expect((await stats()).streamOpens).toBe(0);
   });
 

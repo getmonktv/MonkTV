@@ -101,7 +101,7 @@ import {
   recentSuffix,
   scopeChannels,
   scopeOf,
-  useSearchScope,
+  useUnscope,
   type Scope,
   type ScopeKind,
 } from '../../shell/scope';
@@ -254,7 +254,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 
   // ── Scope: where Search was opened from, until the chip goes ──
   const [scope, setScope] = useState<Scope>(() => saved?.scope ?? scopeOf(params));
-  useSearchScope(scope);
   const scopeNow = useRef(scope);
   scopeNow.current = scope;
   const recent = recents[scope.kind];
@@ -360,6 +359,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       }
     },
     [kind, gridFocus],
+  );
+  // Search's button pressed here: everything, the same query.
+  useUnscope(
+    useCallback(() => {
+      if (scopeNow.current.kind !== 'all') changeScope(ALL);
+    }, [changeScope]),
   );
 
   // ── Live: channels, categories and the guides, once a query needs them ──

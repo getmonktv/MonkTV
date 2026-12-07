@@ -36,6 +36,8 @@ interface BaseProps<T> {
   initialIndex?: number;
   /** Horizontal padding. */
   inset?: number;
+  /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
+  scroll?: object;
   testID?: string;
 }
 export type FocusListProps<T> = BaseProps<T> &
@@ -198,7 +200,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           initialPos={start}
           pad={ringRoom(u)}
           style={{ flex: 1 }}
-          scrollProps={platform.listScroll}
+          scrollProps={p.scroll ? { ...platform.listScroll, ...p.scroll } : platform.listScroll}
           {...(p.onAhead ? { onAhead: p.onAhead } : null)}
         />
       ) : (
@@ -218,6 +220,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           ListFooterComponent={RingSpace}
           // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
           {...platform.listScroll}
+          {...p.scroll}
           {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})}
         />
       )}

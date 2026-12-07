@@ -4,7 +4,7 @@
 // section's root on a phone, never a pushed page, the player, a sheet or a dialog. Told once (docs/design.md "Told
 // once"), after the held card's hint.
 import { useCallback, useState, type ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { PullDownOptions } from '@monktv/platform/types';
 import { useStrings } from '../i18n';
 import { usePushed } from '../nav';
@@ -22,19 +22,20 @@ import { shellStrings } from './strings';
 const noPull = (o: PullDownOptions): object => (o.onScroll ? { onScroll: o.onScroll } : {});
 const usePullDown = platform.usePullDown ?? noPull;
 /** react-native-web applies pointerEvents from created styles. */
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
+const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, fill: { flexGrow: 1 } });
 
 /** The page's pull-down to Search. `top`: the page is the top of the section shown (ScreenProps.top). `onScroll`: the
  *  page's own. `leave`: what the page saves before another section shows (its focus, its place). Gives the `handlers`
- *  to spread on the page's vertical scroll view in place of its onScroll, and the `cue` to draw over the page (the
- *  magnifier that shows past the threshold). */
+ *  to spread on the page's vertical scroll view in place of its onScroll, `area` for what has no scroll view (an empty
+ *  state: it pulls too, in one of its size), and the `cue` to draw over the page (the magnifier that shows past the
+ *  threshold). */
 export function usePullSearch(o: {
   top: boolean;
   onScroll?(e: { nativeEvent: { contentOffset: { y: number } } }): void;
   leave?(): void;
   /** What covers the page's top (Browse's words): the cue shows under it. Default: the status bar. */
   below?: number | undefined;
-}): { handlers: object; cue: ReactElement | null } {
+}): { handlers: object; area(el: ReactElement): ReactElement; cue: ReactElement | null } {
   const { u, top: inset } = useFrame();
   const t = useStrings(shellStrings);
   const pushed = usePushed();
@@ -79,5 +80,16 @@ export function usePullSearch(o: {
         <Icon name="search" size={22} color={color.bone} />
       </View>
     ) : null;
-  return { handlers, cue };
+  const area = useCallback(
+    (el: ReactElement): ReactElement =>
+      on ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={pe.fill} {...handlers}>
+          {el}
+        </ScrollView>
+      ) : (
+        el
+      ),
+    [on, handlers],
+  );
+  return { handlers, area, cue };
 }

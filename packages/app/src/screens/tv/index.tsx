@@ -9,7 +9,8 @@
 // it goes full screen with the same stream. OK on a past programme the channel keeps plays its catch-up full screen; on
 // any other one it shows the channel's schedule at it. A held OK or Menu opens the channel's menu (ChannelContextMenu);
 // on a category, the category's. Digits pick a channel by number, FF and RW move the time, Info shows the schedule.
-// Searching is Search's, scoped to Channels and the category open (shell/scope.ts: the rail's Search, a phone's bar).
+// Searching is Search's: its button searches everything; a phone's page pulled down searches Channels, from a
+// category's page that category, its channels first (shell/scope.ts, shell/pull.tsx).
 // Phones (ARVIO's touch layout): the categories page (LiveTvGroupHome: the last channel, All, Favourites,
 // Recent, then every category), and a category's page under the preview (its channels, or their guide: a finger drags
 // the time). Focus, scrolling, the drawer, the menus and typing never open a stream: only OK or a tap on a channel.
@@ -200,8 +201,9 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // ── Layout: the drawer pushes the screen; the timeline keeps its scale and shows less time ──
   const [drawer, setDrawer] = useState(() => wide && (saved?.drawer ?? !asked));
   const [page, setPage] = useState(() => !!saved?.page || !!asked);
-  // Search from here: Channels, in the category open (on a phone: once one is open).
-  useSearchScope({ kind: 'channels', ...(entry && (wide || page) ? { cat: entry.id, catName: entry.label } : {}) });
+  // A phone's page pulled down: Search in Channels, from a category's page in that category ("Channels · Sport").
+  useSearchScope(entry && page ? { kind: 'channels', cat: entry.id, catName: entry.label } : undefined);
+  const pull = usePullSearch({ top });
   const [asGuide, setAsGuide] = useState(() => !!saved?.guide);
   const left = wide ? frame.rail + (drawer ? sz.drawer : 0) + sz.side : 0;
   const timeline = u.width - left - (wide ? sz.side : 0) - sz.name - 1 - sz.edge;
@@ -904,6 +906,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               // Room for the first and the last row's ring, which the list would clip.
               pad={ringRoom(u)}
               style={[{ flex: 1 }, drag.scrollStyle]}
+              scrollProps={pull.handlers}
               {...(drag.scrollEnabled === undefined ? null : { scrollEnabled: drag.scrollEnabled })}
             />
           ) : (
@@ -934,6 +937,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         preview={preview}
         epg={epg}
         grid={grid}
+        pull={pull}
         banner={banner}
         t={t}
         lt={lt}
@@ -1356,6 +1360,8 @@ function PhoneTv(p: {
   preview: Preview;
   epg: ReturnType<typeof useGuides>['epg'];
   grid: ReactElement;
+  /** Pulled down from its top (either page), Search: `usePullSearch`. */
+  pull: ReturnType<typeof usePullSearch>;
   banner: ReactElement | null;
   t: TvStrings;
   lt: LiveStrings;
@@ -1373,8 +1379,7 @@ function PhoneTv(p: {
   const tag = !p.rows.tag;
   const rows = p.rows;
   const recentRow = useKeptRow(p.recentKey, p.all);
-  // The categories page pulled down from its top: Search, in Channels.
-  const pull = usePullSearch({ top: !p.page });
+  const pull = p.pull;
   const renderRow = useCallback(
     ({ pos, focused }: { pos: number; focused: boolean }) => (
       <RowCell rows={rows} pos={pos} focused={focused} epg={p.epg} tag={tag} />
@@ -1556,16 +1561,20 @@ function PhoneTv(p: {
                 renderAside={renderStar}
                 onPress={pressRow}
                 onLongPress={holdRow}
+                scroll={pull.handlers}
                 testID="tv-list"
               />
             ) : (
-              <Text variant="body" tone="ash" style={{ padding: 16 }}>
-                {p.t.noChannels}
-              </Text>
+              pull.area(
+                <Text variant="body" tone="ash" style={{ padding: 16 }}>
+                  {p.t.noChannels}
+                </Text>,
+              )
             )}
           </View>
         )}
       </View>
+      {pull.cue}
       {p.numbers}
       {p.overlays}
     </View>

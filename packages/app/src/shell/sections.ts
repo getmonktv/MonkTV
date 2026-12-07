@@ -7,7 +7,7 @@
 // down starts it scoped to that page (`pull.tsx`, `scope.ts`).
 import { nav, stackKey, type NavEntry, type Params, type ScreenId } from '../nav';
 import type { IconName } from '../ui/Icon';
-import { ALL as EVERYTHING, scopeParams, type Scope } from './scope';
+import { ALL as EVERYTHING, scopeParams, unscopeSearch, type Scope } from './scope';
 
 export type SectionId = 'home' | 'browse' | 'movies' | 'series' | 'library' | 'tv' | 'search' | 'settings';
 
@@ -77,11 +77,14 @@ export const markedSection = (gear: boolean, shown: Section | undefined, top: Na
   gear ? shown : (sectionAt(stackKey(top.screen, top.params)) ?? shown);
 
 /** A menu item opens its section at its root, as a TV's rail does (the system's tab bar keeps each tab's pages: App).
- *  Search starts on everything, whatever page is shown; on Search itself it keeps what it has. */
+ *  Search starts on everything, whatever page is shown; on Search itself it keeps its query and its results, on
+ *  everything (a scope a pull-down gave it goes). */
 export function openSection(s: Section): void {
   if (s !== SEARCH) nav.reset(s.screen, s.params);
-  else if (sectionAt(nav.getState().section) === SEARCH) nav.select(s.screen);
-  else openSearch();
+  else if (sectionAt(nav.getState().section) === SEARCH) {
+    nav.select(s.screen);
+    unscopeSearch();
+  } else openSearch();
 }
 
 export const menuKey = (id: SectionId): string => `menu-${id}`;

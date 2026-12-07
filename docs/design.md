@@ -558,13 +558,16 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Wide screens and TVs**: the rail (or the Cards layout's top bar) unchanged: Search, Home, Movies, Series, TV,
   Library, Settings.
 - **One search.** No page has a search of its own. Search's button (the rail's, the phone bar's, the system's search
-  tab, desktop's and the web's) always opens it on everything, whatever page is shown, with everything's recent
-  searches. A scope is a chip under the field that × takes away: Movies or Series (Browse's side), Channels (TV;
-  "Channels · Sport" in a category, a typed number first), My library (Library). The scope's results come first, then
-  one row "Also in: Series 3 · Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
-- **Pull down to search** (phones): a section's page pulled down from its top opens Search scoped to it (the only way
-  in that scopes it), with the device's own overscroll (iOS's rubber band and a tick at the threshold, Android's
-  stretch). Never in the player, a sheet or a dialog, and no search field or button at the top of pages. Told once.
+  tab, desktop's and the web's) always searches everything, whatever page is shown, with everything's recent
+  searches; pressed on a scoped Search it takes the scope away and keeps the query. A scope is a chip under the field
+  that × takes away: Movies or Series (Browse's side), Channels (TV's categories; "Channels · Sport" from a category's
+  page, a typed number first), My library (Library). The scope's results come first, then one row "Also in: Series 3 ·
+  Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
+- **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
+  scopes it): every page of a section's root, empty or not (an empty Library tab, My lists, a TV category's channels
+  or guide), with the device's own overscroll (iOS's rubber band and a tick at the threshold, Android's stretch).
+  Never in a pushed page, the player, a sheet or a dialog, and no search field or button at the top of pages. TVs and
+  wide screens have no pull-down: their Search is everything's. Told once.
 
 ## Interaction
 

@@ -23,6 +23,7 @@ import {
   type ScrollViewInstance,
   type LayoutChangeEvent,
   type NativeScrollEvent,
+  type ScrollViewProps,
   type NativeSyntheticEvent,
   type StyleProp,
   type ViewStyle,
@@ -50,8 +51,9 @@ export interface RowListProps {
   /** During a scroll, the row it heads for (rowWindow's aheadOf: up to a second ahead, at most 200 rows): a list read
    *  by pages reads that row's page before the view reaches it, as ARVIO asks for its next channels near the edge. */
   onAhead?(pos: number): void;
-  /** Platform scroll props (`platform.listScroll`). */
-  scrollProps?: object;
+  /** Platform scroll props (`platform.listScroll`) and a page's own (a phone page's pull-down to Search,
+   *  `usePullSearch`): an `onScroll` among them is called after the list's. */
+  scrollProps?: ScrollViewProps;
   testID?: string;
 }
 
@@ -85,8 +87,8 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     /** A reveal asked before the first layout. */
     pending: undefined as { pos: number; first: boolean } | undefined,
   });
-  const latest = useRef({ count, row, pad, onAhead: p.onAhead });
-  latest.current = { count, row, pad, onAhead: p.onAhead };
+  const latest = useRef({ count, row, pad, onAhead: p.onAhead, also: p.scrollProps?.onScroll });
+  latest.current = { count, row, pad, onAhead: p.onAhead, also: p.scrollProps?.onScroll };
   const [span, setSpan] = useState<Span>(() =>
     spanOf(count, row, pad, { y: view.current.y, height: u.height, speed: 0 }, view.current.focus),
   );
@@ -182,10 +184,11 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
       v.y = y;
       v.t = t;
       v.height = e.nativeEvent.layoutMeasurement.height || v.height;
-      const { count: n, row: h, pad: top, onAhead } = latest.current;
+      const { count: n, row: h, pad: top, onAhead, also } = latest.current;
       const ahead = onAhead ? aheadOf(n, h, top, v) : -1;
       if (ahead >= 0) onAhead!(ahead);
       follow();
+      also?.(e);
     },
     [follow],
   );
@@ -198,12 +201,12 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
       ref={scroll}
       style={[p.style, shown ? null : { opacity: 0 }]}
       contentContainerStyle={{ height: count * row + 2 * pad }}
-      onScroll={onScroll}
       scrollEventThrottle={16}
       onLayout={onLayout}
       testID={p.testID}
       {...(p.scrollEnabled === undefined ? null : { scrollEnabled: p.scrollEnabled })}
       {...p.scrollProps}
+      onScroll={onScroll}
     >
       {slots}
     </ScrollView>

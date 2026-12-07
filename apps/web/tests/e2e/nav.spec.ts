@@ -284,7 +284,18 @@ test.describe('phone', () => {
     await expect(page.getByTestId('card-search-row-movies-0')).toHaveCount(0);
     await expect(page.getByTestId('card-search-row-top-0')).toHaveCount(0);
     await shot(page, 'N2-phone-search-series');
-    // ×: everything, with everything's recent searches.
+    // Search's button on a scoped Search: everything, the same query.
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await expect(page.getByTestId('search-input')).toHaveValue(word);
+    await expect(page.getByTestId('card-search-row-top-0')).toBeVisible();
+    await shot(page, 'N2-phone-search-button-unscopes');
+    // Pulled down again, then ×: everything, with everything's recent searches.
+    await page.getByTestId('menu-browse').click();
+    await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await page.waitForTimeout(800);
+    await pullDown(page, 400, 560);
+    await expect(page.getByTestId('search-scope')).toHaveText('Series');
     await page.getByTestId('search-scope').click();
     await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await page.getByTestId('search-input').fill('');
@@ -326,6 +337,20 @@ test.describe('phone', () => {
     await expect(page.getByTestId('search-scope')).toHaveText('Movies');
     await expect(page.getByTestId('card-search-row-movies-0')).toBeVisible();
     await expect(page.getByTestId('search-also-library')).toBeVisible();
+    // An empty section and the lists' covers pull down too: My library.
+    await page.getByTestId('menu-library').click();
+    await page.getByTestId('library-favourites').click();
+    await expect(page.getByTestId('library-empty')).toBeVisible();
+    await shot(page, 'N17-phone-library-empty');
+    await pullDown(page, 400, 560);
+    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await shot(page, 'N17-phone-search-from-empty');
+    await page.getByTestId('menu-library').click();
+    await page.getByTestId('library-lists').click();
+    await expect(page.getByTestId('library-list-0')).toBeVisible();
+    await page.waitForTimeout(800);
+    await pullDown(page, 400, 560);
+    await expect(page.getByTestId('search-scope')).toHaveText('My library');
   });
 
   test('N3. a phone page pulled down from its top opens Search, scoped to it; told once', async ({ page }) => {

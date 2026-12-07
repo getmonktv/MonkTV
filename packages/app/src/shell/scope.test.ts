@@ -24,9 +24,8 @@ describe('search scope', () => {
     expect(entryScope(at('browse', { type: 'movie', grid: 'all' }))).toEqual({ kind: 'movie' });
     // A phone's Browse publishes its side; Movies until it does.
     expect(entryScope(at('browse'))).toEqual({ kind: 'movie' });
-    for (const s of ['home', 'title', 'person', 'settings', 'service'] as const) expect(entryScope(at(s))).toEqual(ALL);
-    // Search keeps its own (the rail's Search pressed again).
-    expect(entryScope(at('search', { scope: 'channels' }))).toEqual({ kind: 'channels' });
+    for (const s of ['home', 'title', 'person', 'settings', 'service', 'search'] as const)
+      expect(entryScope(at(s))).toEqual(ALL);
   });
 
   it('goes through Search params and back, never as `type` (which names a stack)', () => {

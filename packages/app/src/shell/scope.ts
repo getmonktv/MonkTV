@@ -1,5 +1,6 @@
 // Where Search starts (its soft scope, docs/design.md "One search"): the section pulled down to open it (a phone's
-// pull-down, `pull.tsx`), as a chip the user can remove; Search's button always starts it on everything. Movies or
+// pull-down, `pull.tsx`), as a chip the user can remove; Search's button always searches everything (on a scoped
+// Search too: the scope goes, `unscopeSearch`). Movies or
 // Series (Browse's side shown, a Movies or Series page), Channels (TV, with the category open), My library (Library),
 // everything from anywhere else. A screen publishes a scope finer than its default with `useSearchScope` (Browse's
 // side, TV's category); the pull-down opens Search with the shown page's (`scopeHere`).
@@ -36,7 +37,7 @@ export function scopeOf(p: Params): Scope {
 }
 
 /** The scope of a page that published none: Library its titles, TV its channels, Movies and Series (the rail's
- *  sections, their grids, a phone's Browse) their type; Search keeps its own; any other page everything. */
+ *  sections, their grids, a phone's Browse) their type; any other page everything. */
 export function entryScope(e: NavEntry): Scope {
   switch (e.screen) {
     case 'library':
@@ -45,8 +46,6 @@ export function entryScope(e: NavEntry): Scope {
       return { kind: 'channels' };
     case 'browse':
       return { kind: e.params.type === 'series' ? 'series' : 'movie' };
-    case 'search':
-      return scopeOf(e.params);
     default:
       return ALL;
   }
@@ -70,6 +69,20 @@ export function useSearchScope(scope: Scope | undefined): void {
     };
   }, [key, kind, cat, catName]);
 }
+
+/** Search's own way back to everything, while it is shown (`useUnscope`). */
+let unscope: (() => void) | undefined;
+/** Search registers how its scope goes (the chip's ×), for its button pressed on Search itself (`unscopeSearch`). */
+export function useUnscope(f: () => void): void {
+  useEffect(() => {
+    unscope = f;
+    return () => {
+      if (unscope === f) unscope = undefined;
+    };
+  }, [f]);
+}
+/** Search's button on Search: a scope goes, the query stays (the button always searches everything). */
+export const unscopeSearch = (): void => unscope?.();
 
 /** The scope of the page shown: the one it published, else its default. */
 export function scopeHere(): Scope {
