@@ -94,8 +94,10 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
   await page.getByTestId('player-tracks').click();
-  await expect(page.getByTestId('player-tracks-sheet')).toContainText('English [CC]');
-  await page.getByTestId('player-tracks-sheet').getByText('English [CC]').click();
+  // Its own file of the stream, named by its language, from the add-on, for the deaf and hard of hearing ("[CC]").
+  await expect(page.getByTestId('player-track-1')).toContainText('English');
+  await expect(page.getByTestId('player-track-1')).toContainText('Mock subtitles · SDH');
+  await page.getByTestId('player-track-1').click();
   // The file is fetched on selection, turned into cues, and drawn by the browser over the video.
   await expect
     .poll(
@@ -159,10 +161,10 @@ test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-i
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
   await page.getByTestId('player-tracks').click();
-  // The device's language (English) only: the German and Brazilian files are left out.
+  // The device's language (English) first, from the add-on that gave it; the others follow (S19).
   const sheet = page.getByTestId('player-tracks-sheet');
   await expect(sheet).toContainText('English');
-  await expect(sheet).not.toContainText(/Deutsch|German|Portugu/);
+  await expect(sheet).toContainText('OpenSubtitles v3');
   await shot(page, 'S9-builtin-subtitles');
   for (let i = 0; i < 4 && (await page.getByTestId('screen-player').count()); i++) await press(page, 'Escape', 1, 400);
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
@@ -622,6 +624,75 @@ for (const mode of ['light', 'dark'] as const) {
       await openSourcesSheet(page, true);
       await expect(page.getByTestId('title-sources-sheet').getByLabel(label, { exact: true })).toHaveCount(0);
       expect((await stats()).streamOpens).toBe(0);
+    });
+  }
+}
+
+for (const mode of ['light', 'dark'] as const) {
+  for (const device of ['phone', 'tv'] as const) {
+    test(`S19. ${device}, ${mode === 'light' ? 'Day' : 'Night'}: the audio and subtitle sheet names each language, says where each file comes from, lists every language the add-ons answered and collapses a long one`, async ({
+      page,
+    }) => {
+      if (device === 'phone') await page.setViewportSize({ width: 390, height: 844 });
+      await openApp(page);
+      await saveSettings(page, { mode });
+      // The built-in add-on's host answers from the mock's subtitles-only add-on: 5 English files, 8 other languages.
+      await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
+        const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/opensubs/`);
+        await r.fulfill({ response: await r.fetch({ url }) });
+      });
+      await addSource(page, `${stremio()}/simple/manifest.json`);
+      await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+      await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+      await playFromSources(page);
+      await expectVideoPlays(page, 1);
+      await page.evaluate(() => document.querySelector('video')!.pause());
+      if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+        await press(page, 'i', 1, 400);
+      await page.getByTestId('player-tracks').click();
+      // A remote's first key shows the focus where the sheet put it.
+      if (device === 'tv') await press(page, 'ArrowUp');
+      const sheet = page.getByTestId('player-tracks-sheet');
+      // Off first, chosen; then the device's language, its first three files and "Show all".
+      await expect(page.getByTestId('player-track-0')).toContainText('Off');
+      await expect(page.getByTestId('player-track-1')).toContainText('English');
+      await expect(page.getByTestId('player-track-1')).toContainText('OpenSubtitles v3 · File 1');
+      await expect(page.getByTestId('player-track-4')).toContainText('Show all (5)');
+      await expect(sheet).toContainText('Other languages');
+      if (device === 'tv') await expect.poll(() => focusedTestId(page)).toBe('player-track-0');
+      await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}`);
+      // Show all: the five English files, numbered; the focus stays where it was.
+      if (device === 'tv') {
+        await press(page, 'ArrowDown', 4);
+        await expect.poll(() => focusedTestId(page)).toBe('player-track-4');
+        await press(page, 'Enter', 1, 400);
+        await expect.poll(() => focusedTestId(page)).toBe('player-track-4');
+      } else await page.getByTestId('player-track-4').click();
+      await expect(page.getByTestId('player-track-5')).toContainText('OpenSubtitles v3 · File 5');
+      await expect(sheet).not.toContainText('Show all');
+      // Every other language, by name: none is left out (the list mounts what is in view: scroll to the end).
+      const others = ['Arabic', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Spanish'];
+      const names: string[] = [];
+      if (device === 'tv') {
+        await press(page, 'ArrowDown');
+        await expect.poll(() => focusedTestId(page)).toBe('player-track-5');
+      }
+      for (let pos = 6; pos < 6 + others.length + 1; pos++) {
+        if (device === 'tv') {
+          await press(page, 'ArrowDown');
+          await expect.poll(() => focusedTestId(page)).toBe(`player-track-${pos}`);
+        } else
+          await page
+            .getByTestId('player-tracks-list')
+            .locator('div')
+            .evaluateAll((els) => els.forEach((e) => e.scrollHeight > e.clientHeight + 4 && (e.scrollTop += 64)));
+        const row = page.getByTestId(`player-track-${pos}`);
+        await expect(row).toBeVisible();
+        names.push(((await row.innerText()).split('\n')[0] ?? '').trim());
+      }
+      expect(names.filter((n, i) => names.indexOf(n) === i)).toEqual(others);
+      await expect(sheet).toContainText('Other languages');
+      await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}-others`);
     });
   }
 }

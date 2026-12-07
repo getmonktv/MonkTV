@@ -58,6 +58,17 @@ export interface PlayerStrings {
   rewind: string;
   forward: string;
   track: string;
+  /** The tracks sheet's notes: where a track comes from, its kind, the sound's channels, an add-on's nth file of a
+   *  language ({n}); Other languages, and a long language's last row ({n} files). */
+  inFile: string;
+  forced: string;
+  sdh: string;
+  commentary: string;
+  mono: string;
+  stereo: string;
+  file: string;
+  otherLanguages: string;
+  showAll: string;
   controls: string;
   retry: string;
   other: string;
@@ -149,6 +160,15 @@ export const strings: Dict<PlayerStrings> = {
     rewind: 'Back 10 seconds',
     forward: 'Forward 10 seconds',
     track: 'Track {n}',
+    inFile: 'In the file',
+    forced: 'Forced',
+    sdh: 'SDH',
+    commentary: 'Commentary',
+    mono: 'Mono',
+    stereo: 'Stereo',
+    file: 'File {n}',
+    otherLanguages: 'Other languages',
+    showAll: 'Show all ({n})',
     controls: 'Show or hide the controls',
     retry: 'Try again',
     useApp: 'Use the MonkTV app',
@@ -294,6 +314,15 @@ export const strings: Dict<PlayerStrings> = {
     rewind: 'Indietro di 10 secondi',
     forward: 'Avanti di 10 secondi',
     track: 'Traccia {n}',
+    inFile: 'Nel file',
+    forced: 'Forzati',
+    sdh: 'Non udenti',
+    commentary: 'Commento',
+    mono: 'Mono',
+    stereo: 'Stereo',
+    file: 'File {n}',
+    otherLanguages: 'Altre lingue',
+    showAll: 'Mostra tutti ({n})',
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
     useApp: 'Usa l’app MonkTV',
