@@ -1,6 +1,6 @@
 // Node (tests and tools): no video. Every open fails as 'unsupported' and nothing runs at import.
 import { platform } from '@monktv/platform';
-import { createPlayback, type Engine } from './gate';
+import { createPlayback, type Engine, NO_CONTROLS } from './gate';
 import { StreamError } from './types';
 import type { Controls, Format, Pip, Playback, Support, TrailerProps, VideoSurfaceProps } from './types';
 
@@ -14,15 +14,7 @@ const none: Engine = {
   resume: () => undefined,
   selectAudio: () => undefined,
   selectText: () => undefined,
-  controls: {
-    speed: false,
-    textDelay: false,
-    audioDelay: false,
-    subtitleSize: false,
-    subtitlePosition: false,
-    subtitleColor: false,
-    subtitleBackground: false,
-  },
+  controls: NO_CONTROLS,
   adjust: () => undefined,
   style: () => undefined,
 };

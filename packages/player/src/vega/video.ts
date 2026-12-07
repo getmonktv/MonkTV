@@ -5,6 +5,7 @@ import { KeplerCaptionsView, KeplerVideoSurfaceView, VideoPlayer } from '@amazon
 import { createElement, Fragment, useLayoutEffect, useState } from 'react';
 import { type Fit, StreamError, type Track, kindOf } from '../types';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
+import { NO_CONTROLS } from '../gate';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */
 const open = new Set<() => Promise<boolean>>();
@@ -179,13 +180,5 @@ export const video: NativeVideo = {
   // URL mode: MPEG-TS and MP4 (played in the Vega Virtual Device), MKV (Amazon's list, not played here), HLS (a live TS
   // playlist played; Amazon does not guarantee adaptive streams without Shaka).
   support: (format) => (format === 'ts' || format === 'mp4' ? 'yes' : 'maybe'),
-  controls: {
-    speed: false,
-    textDelay: false,
-    audioDelay: false,
-    subtitleSize: false,
-    subtitlePosition: false,
-    subtitleColor: false,
-    subtitleBackground: false,
-  },
+  controls: NO_CONTROLS,
 };

@@ -101,6 +101,17 @@ export interface Slot {
 /** What the gate needs from the platform. `visible` is read when an open starts (events do not repeat it). */
 export type PlatformEvents = Pick<Platform, 'onVisibility' | 'onNetwork' | 'online' | 'visible'>;
 
+/** An engine that can change nothing while a stream plays. */
+export const NO_CONTROLS: Controls = {
+  speed: false,
+  textDelay: false,
+  audioDelay: false,
+  subtitleSize: false,
+  subtitlePosition: false,
+  subtitleColor: false,
+  subtitleBackground: false,
+};
+
 const SUPERSEDED: OpenResult = { ok: false, superseded: true };
 const BUSY: PlayFailure = { reason: 'busy', detail: 'Another window of the app is playing and did not stop' };
 const OFFLINE: PlayFailure = { reason: 'offline', detail: 'The device is offline' };

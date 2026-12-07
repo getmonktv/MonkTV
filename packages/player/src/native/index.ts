@@ -28,13 +28,10 @@ const volume =
     : deviceVolume(requireNativeModule<SystemVolumeModule>('SystemVolume'));
 // No tab slot: one app instance per device.
 export const playback: Playback = createPlayback({ ...engine, volume }, platform);
-/** The trailer in the device's player (direct.ts: the stream from youtube.ts, no YouTube marks); when that has no
- *  stream, the art stays (docs/design.md: bare video or the still image; YouTube's player in a WebView drew its own
- *  pause button over the picture). Store builds have only the WebView (embed.ts); TV
- *  builds only the device's player (they link no WebView, and install on phones too, where `isTV` is false), so a
- *  store TV build has no trailers. A phone build on a TV never uses its WebView (it can take the remote's focus). The
- *  production bundle drops the imports a build has not (the switches stay inline: Metro folds them before it collects
- *  the imports). Evaluated on the first render only (it looks up native modules). */
+/** The trailer in the device's player (direct.ts: youtube.ts's stream, no YouTube marks over the picture), else the
+ *  art stays. Store builds have only the WebView (embed.ts), never used on a TV; TV builds only the device's player, so
+ *  a store TV build has none. Metro folds the switches before it collects the imports, so a build carries only its
+ *  own. Evaluated on the first render (it looks up native modules). */
 const NativeTrailer =
   process.env.EXPO_PUBLIC_TV === '1' && process.env.EXPO_PUBLIC_TRAILER_EMBED === '1'
     ? undefined
