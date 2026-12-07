@@ -1,4 +1,5 @@
-// The Watchlist (a title's `fav` in the user's data): one toggle for every place that changes it, with the toast that says what happened.
+// The Watchlist (a title's `fav` in the user's data): one toggle for every place that changes it, with the toast that
+// says what happened.
 import { useCallback } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';

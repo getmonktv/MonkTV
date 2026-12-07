@@ -1,6 +1,6 @@
-// Each test worker has its own IPTV, Stremio and Jellyfin mocks on free ports, so workers run in
-// parallel and a mock's counters (streams opened, requests) only ever see one test at a time. Their URLs reach the
-// helpers through process.env. Specs import `test` from here.
+// Each test worker has its own IPTV, Stremio and Jellyfin mocks on free ports, so workers run in parallel and a mock's
+// counters (streams opened, requests) only ever see one test at a time. Their URLs reach the helpers through
+// process.env. Specs import `test` from here.
 import { join } from 'node:path';
 import { test as base } from '@playwright/test';
 import { startMock } from '../../../../tests/iptv-mock/server.ts';

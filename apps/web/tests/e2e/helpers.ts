@@ -186,8 +186,8 @@ async function forward(r: Route, url: string): Promise<void> {
     await r.abort().catch(() => undefined);
   }
 }
-/** No real network: TMDB and Cinemeta go to the mock, images are drawn locally (logos fail,
- *  so names show), anything else off this machine is refused. */
+/** No real network: TMDB and Cinemeta go to the mock, images are drawn locally (logos fail, so names show), anything
+ *  else off this machine is refused. */
 export async function offline(page: Page): Promise<void> {
   const ctx = page.context();
   await ctx.route(/^https:\/\/api\.themoviedb\.org\/3\//, (r) =>

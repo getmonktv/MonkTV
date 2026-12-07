@@ -65,7 +65,7 @@ Window {
         }
         onWindowCloseRequested: Qt.quit()
         onContextMenuRequested: (request) => { request.accepted = true; }
-        // Only the app's own page; a link it opens (an account's sign-in page) goes to the system's browser.
+        // Only the app's own page; a link it opens (an add-on's Set up page) goes to the system's browser.
         onNavigationRequested: (request) => {
             const own = (u) => u.toString().split("#")[0].split("?")[0];
             if (own(request.url) !== own(page)) request.reject();

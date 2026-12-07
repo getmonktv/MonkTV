@@ -121,8 +121,9 @@ export const recentKey = (id: string): string => (id === MAIN ? 'app:search:rece
 
 /** Earlier builds linked a profile to accounts elsewhere: kv 'app:accounts<scope>' named each one, its token was in the
  *  secret store ('account<scope>:<name>') and its last sync in kv ('app:accounts<scope>:<name>'); the scope is '' for
- *  the main profile, ':<id>' for another. The app no longer owns these keys: each profile's go at start, the record
- *  last, so a start cut short finds them again. The names come from the record (the secret store cannot list). */
+ *  the main profile, ':<id>' for another. The app no longer owns these keys: at start every profile's are deleted, its
+ *  record last, so a start cut short finds them again. The names come from the record (the secret store cannot list its
+ *  keys). */
 export async function dropOldAccounts(kv: Kv, secrets: SecretStore, ids: readonly string[]): Promise<void> {
   const quiet = (p: Promise<void>): Promise<void> => p.catch(() => undefined);
   await Promise.all(
