@@ -324,6 +324,12 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
           { id: 'b', url: `${origin}/media/subs.srt`, lang: 'eng' },
           { id: 'c', url: `${origin}/media/subs.srt?x`, lang: 'deu' },
           { id: 'd', url: `${origin}/media/subs.srt?for=${encodeURIComponent(vid)}`, lang: 'pob' },
+          // As OpenSubtitles answers: several files of a language, many languages.
+          ...['eng', 'eng', 'eng', 'eng', 'fre', 'spa', 'spa', 'jpn', 'ara'].map((lang, i) => ({
+            id: `e${i}`,
+            url: `${origin}/media/subs.srt?n=${i}`,
+            lang,
+          })),
         ],
       });
       return;

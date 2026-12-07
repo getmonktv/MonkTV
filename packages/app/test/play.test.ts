@@ -13,7 +13,7 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { SourceError } from '@monktv/sources';
-import { createPlayController, pickSubtitles, type PlayDeps } from '../src/play/controller';
+import { createPlayController, orderSubtitles, type PlayDeps } from '../src/play/controller';
 import { createUser } from '../src/state/user';
 import { testKv } from './kv';
 
@@ -208,7 +208,7 @@ describe('play controller: title walk', () => {
       {
         subtitles: async (q) => {
           asked.push(q);
-          return pickSubtitles(vtt('deu', 2).concat(vtt('ita', 5), vtt('eng')), ['it-IT', 'en']);
+          return orderSubtitles(vtt('deu', 2).concat(vtt('ita', 5), vtt('eng'), vtt('ita', 1)), ['it-IT', 'en']);
         },
       },
     );
@@ -217,11 +217,16 @@ describe('play controller: title walk', () => {
     find.release('a');
     await done;
     expect(asked).toHaveLength(1);
+    // Every language kept, each file once: the profile's first, in its order, then the rest as the add-ons gave them.
     expect(playback.opened[0]!.subtitles!.map((s) => s.url)).toEqual([
       'https://subs/ita/0',
       'https://subs/ita/1',
       'https://subs/ita/2',
+      'https://subs/ita/3',
+      'https://subs/ita/4',
       'https://subs/eng/0',
+      'https://subs/deu/0',
+      'https://subs/deu/1',
     ]);
     // An add-on that does not answer: the video opens 4 s after it was asked, with none of its subtitles.
     vi.useFakeTimers();

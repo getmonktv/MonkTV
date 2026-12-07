@@ -6,10 +6,17 @@ import { browser, controls, pip, playback, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
 import { getCatalog, settings, sources, user } from '../state/app';
-import { createPlayController, pickSubtitles, type PlayMessage, type PlayState } from './controller';
+import { createPlayController, orderSubtitles, type PlayMessage, type PlayState } from './controller';
 
 export * from './controller';
 export { playStrings } from './strings';
+
+/** The profile's subtitle languages in order of preference: the subtitle ones chosen, the audio ones, the device's,
+ *  then English. */
+export const subtitleLanguages = (s: {
+  textLanguages: readonly string[] | 'off';
+  audioLanguages: readonly string[];
+}): string[] => (s.textLanguages === 'off' ? [] : s.textLanguages).concat(s.audioLanguages, [platform.locale, 'en']);
 
 export const player = createPlayController({
   playback,
@@ -19,11 +26,15 @@ export const player = createPlayController({
   findAll,
   subtitles: async (q: TitleQuery, signal: AbortSignal) => {
     const list = await sources.withAddons();
-    const all = await Promise.all(list.map((s) => s.subtitles?.(q, signal).catch(() => []) ?? []));
-    // The subtitle languages chosen, the audio ones, the device's, then English.
-    const s = settings.getState();
-    const langs = (s.textLanguages === 'off' ? [] : s.textLanguages).concat(s.audioLanguages, [platform.locale, 'en']);
-    return pickSubtitles(([] as Parameters<typeof pickSubtitles>[0]).concat(...all), langs);
+    const all = await Promise.all(
+      list.map((s) =>
+        (s.subtitles?.(q, signal) ?? Promise.resolve([])).then(
+          (l) => l.map((x) => ({ ...x, from: s.entry.name })),
+          () => [],
+        ),
+      ),
+    );
+    return orderSubtitles(all.flat(), subtitleLanguages(settings.getState()));
   },
   user,
   beforeOpen: () => sources.stopSync(),

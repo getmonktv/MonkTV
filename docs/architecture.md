@@ -49,7 +49,10 @@ offline → online change, a live stream buffering for 20 s ends as 'network'. `
 - A film sends only its first request to its URL; later ones (index, seeks, resume) go to where it redirected, because
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live
   (iOS `HttpSource.swift`, Android `StreamConnections.kt`; Chromium's `<video>` does it by itself).
-- Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams.
+- Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
+  list them after the video's own tracks with `Track.from` (who gives them); the video's own tracks carry what the
+  engine knows (`forced`, `sdh`, `commentary`, `channels`, `codec`: mpv's track-list, HLS renditions, `kind` of
+  `<video>` and Vega tracks, Media3's MIME type), and a title only when the file has one: the app names languages.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
 - **Live controls** (as ARVIO's full-screen HUD): Restart is the programme on air through catch-up, else
@@ -183,7 +186,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its
   cards (Home, Library; Search and the grids also tick a started series).
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
-  in. Subtitles of every add-on that has them are asked as a title starts, in the user's languages. One that needs a
+  in. Subtitles of every add-on that has them are asked as a title starts; every file is kept, each says the add-on
+  that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the sheet groups the rest,
+  `screens/player/tracks.ts`). One that needs a
   configuration is added off; its row has Set up (its configure page: opened on touch, a QR code on TV), and the link
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,
