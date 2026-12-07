@@ -473,7 +473,9 @@ file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles
   one test, for its logic.
   `MONKTV_E2E_THEME=<family>[-light][-oled]` runs a spec in a theme. Helpers seed a set-up profile with hints seen.
 - `pnpm e2e:player` (one-stream tests of the web engines), `pnpm e2e:vidaa`, `pnpm perf` (webOS build at CPU throttle
-  1×/6×/20×: key → frame budgets, sync longest task, cold and warm start). Not part of `pnpm check`.
+  1×/6×/20×: key → frame budgets, frame lengths, the JS heap, sync longest task, cold and warm start), one test at a
+  time: timings under other tests are not the app's. Its routes turn the HTTP cache off, so a held key's check counts
+  only art the page never showed (art seen before shows at once on purpose). Not part of `pnpm check`.
 - `node scripts/old-engines.ts <38|53|68>`: the webOS build in those Chromium snapshots (Docker, linux/amd64, Xvfb),
   offline on the mock, driven by the remote's keys and the pointer over the DevTools protocol; it prints where the focus
   is (`OFF SCREEN` when outside the window) and saves a screenshot per key to look at.

@@ -63,12 +63,19 @@ wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe sc
 `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3 set and
 the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test and grain on a low-end Android; the
 TV guide with 22/20 px text in its 64 px rows on a 720p webOS panel; surface, raised and the line edge told apart
-from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the Chromium 68 probe rerun. `pnpm perf` after phase 2 (Dec 2026, this Mac): the slow-TV scrolling run reached its
-budgets once at 1× with p90 within 50 ms and failed only "no image while a key is held" (Home down 10, the grid 8),
-which the phase-1 build fails too (Home down 10); other runs stopped on a key the throttled page dropped (Mode at 6×,
-the guide's entry). Also failing on the phase-1 build: `live.spec` (Left over the live player's HUD does not open the
-channel list), `loading.spec` (no hero logo request; the phone and TV tests share the HTTPS front's port). To do: the
-held-key image rule on Home and the grid, those two specs, and the 6× run.
+from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the Chromium 68 probe rerun.
+`pnpm perf` against the last commit before Ink (cb609ad1), same Mac, one test at a time (Dec 2026, host load 3–11):
+slow-TV key → second frame p90 29–34 ms at 1× and 32–37 ms at 6× on Home, the grid and the channels (before: 31–33 /
+33–35), frames p90 16.7 ms, no animation while a key is held, the JS heap 11–14 MB after each run (before: 11–14); the
+guide, its overlay and Search within budget; the phone's flings (6×) 0–2 frames over 33 ms and no blank channel row (as
+before); the web player with its HUD hidden 1.3 % CPU, nothing per frame (no rAF, style, layout or DOM change). It
+passes except the soft warm start (first card 486 ms at 1×, 849 at 6×, budgets 450 and 750; the old build 403 and 1114).
+The earlier failures were the harness: 8 parallel workers, Playwright's routes refetching art already shown (perf.spec
+counts only art the page never showed), and specs older than the HUD, the Day logo rule and the Mode row's order. Costs
+Ink added: the main chunk +228 KB (avatars' paths 152 KB, the mark's 68 KB; web 650 → 878 KB, webOS legacy 1979 → 2246
+KB, Android's Hermes bundle 4.77 → 5.03 MB), Allo's four faces (321 KB, the first screen waits for them up to 1 s;
+before one Onest face, 15–34 KB) and the splash's sequence (the first screen fully shown 620 ms after ready, 200 ms on
+lowEnd TVs where it went at once).
 
 **Sources sheet details and order** (Dec 2026, branch `design/ink`): candidates carry what each source says without
 opening a stream and are ordered best first (`docs/architecture.md`); Settings › Playback has ARVIO's automatic-pick
