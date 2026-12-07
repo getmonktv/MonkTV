@@ -1,6 +1,6 @@
 // The device's profiles, kept in kv 'app:profiles' (only on the device). Everything is per profile (progress, watched,
-// favourites, Continue watching, recent searches, settings, Home's rows, the theme, accounts, personal sources) under its
-// own kv keys; only global sources are shared. A device that had no profiles has one, 'main', whose data is the single
+// favourites, Continue watching, recent searches, settings, Home's rows, the theme, personal sources) under its own kv
+// keys; only global sources are shared. A device that had no profiles has one, 'main', whose data is the single
 // user's as it was: nothing is copied. A new device starts with the guided setup (`setup`) instead of the sections.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';

@@ -1,6 +1,5 @@
 // The user's own lists, per profile, kept on the device (as ARVIO's personal lists): two fixed ones, the Watchlist (a
-// title's `fav` in the user data, synced with Trakt and SIMKL) and Favourites, then the lists the user makes, renames
-// and deletes. Only to keep titles in order: none of them is a Home row. A list holds title snapshots, newest first.
+// title's `fav` in the user data) and Favourites, then the lists the user makes, renames and deletes. Only to keep titles in order: none of them is a Home row. A list holds title snapshots, newest first.
 // Every change is written at once to the profile's kv key ('app:lists' for the first).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';

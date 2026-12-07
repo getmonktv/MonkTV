@@ -8,7 +8,6 @@ export function setUp(tmdbKey: string): void {
   configure({
     version: '0.1.0',
     tmdbKey, // '' or undefined: Cinemeta. Never logged.
-    // trakt: { clientId, clientSecret }, simklClientId: Settings › Accounts only with them
   });
 }
 

@@ -16,9 +16,9 @@ From `@monktv/app`:
 
 - `App`: the app, as a component with no props
 - `configure(config)`: what the shell knows at build time; call it before the first render
-- `AppConfig`: `version`, `tmdbKey`, `trakt`, `simklClientId`, `appLink` (browsers), `fontFamily`, `fontsReady`
+- `AppConfig`: `version`, `tmdbKey`, `appLink` (browsers), `fontFamily`, `fontsReady`
 
-A key left out turns its feature off: no TMDB key means Cinemeta, no Trakt or SIMKL keys means no Accounts.
+A key left out turns its feature off: no TMDB key means Cinemeta.
 
 ## Usage
 
@@ -28,7 +28,6 @@ export function setUp(tmdbKey: string): void {
   configure({
     version: '0.1.0',
     tmdbKey, // '' or undefined: Cinemeta. Never logged.
-    // trakt: { clientId, clientSecret }, simklClientId: Settings › Accounts only with them
   });
 }
 

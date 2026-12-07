@@ -31,8 +31,7 @@ bundle holds only its own engine. `MONKTV_TRAILER_EMBED=1` makes a store build (
 ## Environment
 
 The repo-root `.env.local` of the machine that bundles (never committed, never printed): `MONKTV_TMDB_KEY`, else Metro
-stops; `NO_TMDB=1` builds on Cinemeta on purpose. `MONKTV_TRAKT_CLIENT_ID` / `_SECRET` and `MONKTV_SIMKL_CLIENT_ID` turn
-on Accounts. [metro.config.ts](metro.config.ts) inlines them as `EXPO_PUBLIC_*`.
+stops; `NO_TMDB=1` builds on Cinemeta on purpose. [metro.config.ts](metro.config.ts) inlines it as `EXPO_PUBLIC_TMDB_KEY`.
 
 ## Docs
 

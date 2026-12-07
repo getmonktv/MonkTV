@@ -4,16 +4,7 @@ import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddGroup, AddKind, MediaLang } from './model';
 import type { FamilyId } from '../../ui/theme';
 
-export type CategoryId =
-  | 'sources'
-  | 'home'
-  | 'accounts'
-  | 'playback'
-  | 'languages'
-  | 'appearance'
-  | 'adult'
-  | 'profiles'
-  | 'about';
+export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'profiles' | 'about';
 
 /** Settings › Profiles. `removeTitle` takes {name}. */
 export interface ProfilesStrings {
@@ -40,7 +31,6 @@ export interface SettingsStrings {
   // Root values
   sourcesNone: string;
   sourcesCheck: string;
-  accountsNone: string;
   adultHidden: string;
   adultShown: string;
   // Sources
@@ -340,7 +330,6 @@ export const strings: Dict<SettingsStrings> = {
     sections: {
       sources: 'Sources & add-ons',
       home: 'Home',
-      accounts: 'Accounts',
       playback: 'Playback',
       languages: 'Languages',
       appearance: 'Appearance',
@@ -350,7 +339,6 @@ export const strings: Dict<SettingsStrings> = {
     },
     sourcesNone: 'None',
     sourcesCheck: '{n} to check',
-    accountsNone: 'Not connected',
     adultHidden: 'Hidden',
     adultShown: 'Shown',
     add: 'Add a source or add-on',
@@ -735,7 +723,6 @@ export const strings: Dict<SettingsStrings> = {
     sections: {
       sources: 'Fonti e add-on',
       home: 'Home',
-      accounts: 'Account',
       playback: 'Riproduzione',
       languages: 'Lingue',
       appearance: 'Aspetto',
@@ -745,7 +732,6 @@ export const strings: Dict<SettingsStrings> = {
     },
     sourcesNone: 'Nessuna',
     sourcesCheck: '{n} da controllare',
-    accountsNone: 'Non collegati',
     adultHidden: 'Nascosti',
     adultShown: 'Visibili',
     add: 'Aggiungi una fonte o un add-on',

@@ -13,9 +13,6 @@ import { createSettings, orderNames, type OpenGroups } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
-import { createAccounts, STALE, type Accounts } from './accounts';
-import { simkl, trakt, type Tracker } from './trackers';
-import { episodeAfter } from '../play/controller';
 
 export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
 export const profiles = createProfiles(platform.kv);
@@ -46,35 +43,6 @@ export const sources = createSources(
     removed: (id) => settings.forgetSource(id),
   },
 );
-
-/** The accounts this build has keys for (config.ts): none, and Settings shows no Accounts. */
-function trackers(): Tracker[] {
-  const out: Tracker[] = [];
-  const f = platform.fetch;
-  if (config.trakt?.clientId && config.trakt.clientSecret)
-    out.push(trakt(config.trakt.clientId, config.trakt.clientSecret, { fetch: f }));
-  if (config.simklClientId) out.push(simkl(config.simklClientId, config.version ?? '', { fetch: f }));
-  return out;
-}
-/** Made at the first use: the shell configures the keys before the app mounts, after this module loads. */
-let accountsMade: Accounts | undefined;
-let playingNow: () => boolean = () => false;
-export function getAccounts(): Accounts {
-  accountsMade ??= createAccounts({
-    trackers: trackers(),
-    kv: platform.kv,
-    secrets: platform.secrets,
-    user,
-    catalog: () => getCatalog(),
-    nextOf: (id, ep) => episodeAfter(getCatalog(), id, ep),
-    playing: () => playingNow(),
-  });
-  return accountsMade;
-}
-/** The player says whether a title plays (play/index.ts). */
-export function setPlaying(f: () => boolean): void {
-  playingNow = f;
-}
 
 function localeFor(language: 'auto' | 'en' | 'it'): string {
   if (language === 'auto') return platform.locale || 'en';
@@ -159,22 +127,15 @@ export function startApp(): Promise<void> {
       Promise.all([profiles.load(freshDevice), sources.load()]).then(() => {
         const id = profiles.getState().current;
         sources.setProfile(id);
-        return Promise.all([
-          settings.open(settingsKey(id)),
-          getAccounts().open(id),
-          user.open(userKey(id)),
-          lists.open(listsKey(id)),
-        ]);
+        return Promise.all([settings.open(settingsKey(id)), user.open(userKey(id)), lists.open(listsKey(id))]);
       }),
       loadHeroes(),
     ]);
     const catalog = getCatalog();
     await catalog.ready();
     warmHome(catalog);
-    // Trakt and SIMKL once the profile's data is read and when shown again (at most every STALE).
     platform.onVisibility((v) => {
       if (!v) void user.flush();
-      else getAccounts().later(2000, STALE);
     });
     if (platform.launcher) syncLauncher(user, platform.launcher, (h) => platform.onVisibility(h));
     sources.startSync();
@@ -207,24 +168,16 @@ export async function switchProfile(id: string, restart?: () => void): Promise<v
     if (settings.getState().pin && settings.getState().showAdult) settings.update({ showAdult: false });
     openGroups.setState(() => ({}), true);
   }
-  // The accounts first: a sync of the old profile's stops before its data leaves the store.
-  await Promise.all([
-    getAccounts().open(id),
-    user.open(userKey(id)),
-    settings.open(settingsKey(id)),
-    lists.open(listsKey(id)),
-  ]);
+  await Promise.all([user.open(userKey(id)), settings.open(settingsKey(id)), lists.open(listsKey(id))]);
   sources.setProfile(id);
   restart?.();
   profiles.use(id);
 }
 
-/** Removes a profile and all its data: progress, searches, settings, its own sources and its Trakt and SIMKL accounts
- *  (never the one in use). */
+/** Removes a profile and all its data: progress, searches, settings and its own sources (never the one in use). */
 export async function removeProfile(id: string): Promise<void> {
   await profiles.remove(id);
-  if (!profiles.getState().list.some((p) => p.id === id))
-    await Promise.all([getAccounts().forget(id), sources.removeOwned(id)]);
+  if (!profiles.getState().list.some((p) => p.id === id)) await sources.removeOwned(id);
 }
 
 /** The guided setup of the profile in use is done: the sections show. */

@@ -1,11 +1,6 @@
 /** Inlined at build time (babel.config.ts). */
 declare const process: {
-  env: {
-    MONKTV_TMDB_KEY?: string;
-    MONKTV_TRAKT_CLIENT_ID?: string;
-    MONKTV_TRAKT_CLIENT_SECRET?: string;
-    MONKTV_SIMKL_CLIENT_ID?: string;
-  };
+  env: { MONKTV_TMDB_KEY?: string };
 };
 declare module '@sinonjs/text-encoding' {
   export const TextDecoder: typeof globalThis.TextDecoder;

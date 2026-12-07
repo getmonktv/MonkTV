@@ -64,13 +64,6 @@ export interface About {
   channel?: ChannelSnap;
 }
 
-export interface AccountChange {
-  key: string;
-  patch: { watched?: boolean; position?: number; duration?: number; fav?: boolean; next?: NextRef };
-  about: About;
-  at?: number;
-}
-
 export interface UserState {
   entries: Readonly<Record<string, UserEntry>>;
   loaded: boolean;
@@ -156,10 +149,6 @@ export interface UserStore extends StoreApi<UserState> {
   /** The catalog's newest answer for a title (another language, new art): every snapshot of it follows. Changes no
    *  time; nothing when they are equal. */
   refreshTitle(t: Title): void;
-  /** Changes made on an account (Trakt, SIMKL), in one update: the fields as they are there, at their own time
-   *  (`at`, epoch ms; absent: now for a new entry, else its own; a favourite's goes to `favAt`). `watched: false` also
-   *  drops the next episode. */
-  mergeAll(changes: AccountChange[]): void;
   /** Writes now (the app is hidden). */
   flush(): Promise<void>;
 }
@@ -192,8 +181,8 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       void write();
     }, writeMs);
   };
-  /** Drops entries beyond the cap, never a favourite: first the oldest that only say watched or not (history brought
-   *  in from an account, for one), then the oldest of the others (progress, a source, a next episode). */
+  /** Drops entries beyond the cap, never a favourite: first the oldest that only say watched or not, then the oldest
+   *  of the others (progress, a source, a next episode). */
   const trim = (entries: Record<string, UserEntry>): Record<string, UserEntry> => {
     const keys = Object.keys(entries);
     if (keys.length <= cap) return entries;
@@ -421,35 +410,6 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         const title = refreshed(e.title!, t);
         return title && { ...e, title };
       });
-    },
-    mergeAll(changes) {
-      if (!changes.length) return;
-      const entries = { ...store.getState().entries };
-      for (const { key, patch, about, at } of changes) {
-        const old = entries[key];
-        const e: UserEntry = old ? { ...old } : { key, at: at ?? Date.now() };
-        // A favourite keeps its time in favAt; watching moves the entry's own.
-        if (at !== undefined && (patch.watched !== undefined || patch.position !== undefined)) e.at = at;
-        if (about.title) e.title = old?.title ?? snap(about.title);
-        if (about.season !== undefined) e.season = about.season;
-        if (about.episode !== undefined) e.episode = about.episode;
-        if (patch.watched !== undefined) {
-          e.watched = patch.watched;
-          if (!patch.watched) delete e.next;
-          if (patch.watched) delete e.position;
-        }
-        if (patch.position !== undefined) e.position = patch.position;
-        if (patch.duration !== undefined) e.duration = patch.duration;
-        if (patch.next && e.watched) e.next = patch.next;
-        if (patch.fav !== undefined) {
-          e.fav = patch.fav;
-          if (patch.fav) e.favAt = at ?? Date.now();
-          else delete e.favAt;
-        }
-        entries[key] = e;
-      }
-      store.setState({ entries: trim(entries) });
-      later();
     },
     flush: write,
   } satisfies Omit<UserStore, keyof StoreApi<UserState>>);

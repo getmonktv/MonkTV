@@ -3,13 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { lru } from '../platform';
-import { getAccounts, getCatalog, lists, openGroups, profiles, settings, sources, user } from './app';
+import { getCatalog, lists, openGroups, profiles, settings, sources, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
 import type { OpenGroups, Settings } from './settings';
 import type { SourcesState } from './sources';
 import type { UserState } from './user';
 import type { ListsState } from './lists';
-import type { AccountsState } from './accounts';
 
 export {
   settings,
@@ -32,11 +31,7 @@ export {
   recentHeroes,
   rememberHero,
   finishSetup,
-  getAccounts,
-  setPlaying,
 } from './app';
-export { scrobbler, type Account, type Accounts, type TrackerId } from './accounts';
-export type { DeviceCode } from './trackers';
 export {
   MAX_CUSTOM,
   groupHidden,
@@ -100,10 +95,6 @@ export function useAdultShown(): boolean {
 /** The locked live groups opened this session, by source id. */
 export function useOpenGroups(): OpenGroups {
   return useStore(openGroups);
-}
-/** The Trakt and SIMKL accounts (none: the build has no keys for them). */
-export function useAccounts<T>(selector: (s: AccountsState) => T): T {
-  return useStore(getAccounts(), selector);
 }
 
 /** IMDb scores of the last titles asked for, by title id (null: IMDb has none). */

@@ -23,9 +23,8 @@ Virtual Device reaches the Mac at `10.0.2.2`.
 
 ## Environment
 
-The repo-root `.env.local` (never committed, never printed): `MONKTV_TMDB_KEY` (without it: Cinemeta),
-`MONKTV_TRAKT_CLIENT_ID` / `_SECRET`, `MONKTV_SIMKL_CLIENT_ID`. [babel.config.ts](babel.config.ts) inlines these and
-nothing else from the environment.
+The repo-root `.env.local` (never committed, never printed): `MONKTV_TMDB_KEY` (without it: Cinemeta).
+[babel.config.ts](babel.config.ts) inlines it and nothing else from the environment.
 
 ## Docs
 
