@@ -83,6 +83,10 @@ export default defineConfig({
   ...base,
   projects,
   testDir: '.',
+  // One test at a time: timings taken while other tests load the CPU are not the app's, and loading.spec's phone and
+  // TV tests share the HTTPS front's port.
+  fullyParallel: false,
+  workers: 1,
   globalSetup: '../e2e/global-setup.ts',
   timeout: 60 * 60_000,
   outputDir: '../../../../test-results/perf/out',
