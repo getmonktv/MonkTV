@@ -17,7 +17,7 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
 
 - **Ink on paper.** Two grounds: **Paper** by day, **Night** after dark. Phones, tablets, web and desktop follow the
   system (Auto); TVs start in Night and can switch like any device. Flat colour only: no glow, glass, blur or
-  gradient, except a picture's own fades (which end in the page colour), the player's scrims and the focused episode
+  gradient drawn by the app (iOS 26's system glass stays: iOS keeps Liquid Glass, below), except a picture's own fades (which end in the page colour), the player's scrims and the focused episode
   still's, tvOS's focus shadow (Components) and the first board's soft light on its brand art (the dark app icon, the
   TV tile, the Night lockup in store art: The mark).
 - **One red.** Seal vermilion means three things: **Play, pressed, live**. That covers the focused seek knob (you move
@@ -31,6 +31,18 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
 - **Full-strength text.** Text is Paper or Ink; secondary text is Ash or Stone-deep. Stone never sets text under 24 px.
 - **Every state has a still frame.** With motion off, on an old TV or with reduced motion, each mood still reads.
 - **Tokens only** (`ui/theme.ts`): no colour, alpha, radius or spacing written in a screen.
+- **Deterministic components** (owners' rule, Dec 2026). Every piece of UI is a reusable component of `ui/` that
+  follows this system and renders only from its props, the theme tokens and the platform: no hidden state that
+  changes the look, no randomness (brush textures are fixed shapes), so the same props give the same pixels. Screens
+  only compose components: no colour, size, radius, font or spacing written in a screen. One component per pattern
+  (one `Button` with variants, one `Mark` with mood and size, one `Toast`, one `EmptyState`, one `Chip`, one
+  `Card`/`Poster`, one `Sheet`/`Dialog`, …), each with its states (rest, focus, pressed, selected, disabled) per input
+  as Components says. The kit is listed in `packages/app/README.md`.
+- **iOS keeps Liquid Glass** (owners' rule, Dec 2026). On iOS and iPadOS 26 and later every element the system draws
+  in glass stays native glass: the system tab bar with its search tab, navigation bars, system sheets, menus and
+  alerts where the app uses them, and the controls over video (platform `Surface`). Ink tints them (text colour for
+  the selection and glyphs, the surface role as the glass's tint); it colours the content inside and never replaces
+  the system's glass with a flat fill. On older iOS and on every other platform the app draws the flat Ink surfaces.
 
 ### Colour
 
@@ -381,8 +393,12 @@ Focus by input:
   today's `ring + ringGap + lift + 2` also gives (13.5 today); `lift` unchanged. Phones and keyboard: ring 2, gap 2,
   `ringRoom` unchanged. Rows that need `ringRoom`: ScrollPage's
   `RingSpace`, `RowList`, `FocusList`, `PosterGrid`, and the title page's action row (ring + ×1.05).
-- **Surfaces without blur**: page, surface, raised, the cover and the scrims are flat fills. iOS 26 Liquid Glass stays
-  only on the system bars and on controls over video (platform `Surface`), tinted Ink.
+- **Surfaces without blur**: page, surface, raised, the cover and the scrims are flat fills that the app draws. The
+  exception is iOS and iPadOS 26+ (Principles › iOS keeps Liquid Glass): the system tab bar and its search tab,
+  navigation bars, system sheets, menus and alerts, and the controls over video (platform `Surface`) stay the
+  system's glass, tinted with the surface role (Ink by night, Sheet by day), with text-coloured glyphs and selection.
+  Our own sheets and dialogs on iOS 26 are glass through the same `Surface` (radius 34); before iOS 26, and on every
+  other platform, they are the flat surface with its line edge.
 
 What each component adds to that model (rest · focus · selected; pressed and disabled as above unless said):
 
@@ -432,8 +448,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Toast**: surface pill + line edge; success and error carry the small mark. **Tip**: surface, line2 edge,
   text-coloured bulb, label and a draining line: text on line2.
 - **Rail**: icons in glyph · the item fills solid, ring · current: text colour + `rail.svg`.
-- **Dock and Android M3 bar** (app-drawn): surface pill + line edge · current: text colour + `tab.svg`; M3's indicator
-  washHi. **iOS 26 system tab bar**: the system's selection, tinted Ink / Paper, no stroke.
+- **Dock and Android M3 bar** (app-drawn: Android, the web, desktop, iOS before 26): surface pill + line edge ·
+  current: text colour + `tab.svg`; M3's indicator washHi. **iOS 26+ system tab bar** (Liquid Glass, with its search
+  tab): native glass, never replaced by the dock; the system draws the selection, tinted with the text colour (Ink by
+  day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current, line2 others.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
