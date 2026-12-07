@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPlayback } from '../src/gate';
 import { createNativeEngine, type NativeEvent, type NativeVideo, type VideoProps } from '../src/native/engine';
 import { failure as androidFailure, subtitleStyle as androidSubs } from '../src/native/video.android';
-import { failure as iosFailure, video as ios } from '../src/native/video.ios';
+import { failure as iosFailure } from '../src/mpv';
+import { video as ios } from '../src/native/video.ios';
 import { DEFAULT_SUBTITLE_STYLE, type Stream, StreamError } from '../src/types';
 
 /** The iOS native view: its last props, and its ref methods as mocks. */

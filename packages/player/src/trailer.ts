@@ -26,8 +26,8 @@ export interface Driver {
 export type MakeDriver = (on: (e: DriverEvent) => void) => Driver;
 
 /** Failure limits, not waits: YouTube unreachable, a browser too old for its player, a video that never starts. */
-export const READY_MS = 15_000;
-export const PLAY_MS = 15_000;
+const READY_MS = 15_000;
+const PLAY_MS = 15_000;
 /** YouTube's minimum player viewport (Required Minimum Functionality): its player's frame, never smaller than the box. */
 const MIN = 200;
 /** YouTube's player shows its creator's end screen (cards of other videos) over the picture in a video's last 20 s:
@@ -51,6 +51,22 @@ export function embedFrame(w: number, h: number): { left: number; top: number; w
     height: Math.round(vh) + 2 * pad,
   };
 }
+/** YouTube's player with none of its controls, cards, captions or keys, cued: `hl` names its labels' language, `origin`
+ *  the page's (none from file://). */
+export const playerVars = (muted: boolean, hl: string, origin?: string): Record<string, string | number> => ({
+  autoplay: 0,
+  mute: muted ? 1 : 0,
+  controls: 0,
+  playsinline: 1,
+  rel: 0,
+  iv_load_policy: 3,
+  fs: 0,
+  disablekb: 1,
+  cc_load_policy: 0,
+  hl,
+  enablejsapi: 1,
+  ...(origin ? { origin } : {}),
+});
 /** The top chrome (title, channel, its gradient) is at most about a fifth of a large player's height (YouTube's big
  *  mode), 48 px plus its gradient in a small one. */
 const CHROME = 0.25;

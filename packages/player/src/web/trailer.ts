@@ -4,7 +4,7 @@
 // it, so the Tizen and webOS bundles never carry it.
 import type { Platform } from '@monktv/platform/types';
 import { type ComponentType, createElement, useEffect, useRef } from 'react';
-import { type Driver, type DriverEvent, END_SCREEN_S, embedFrame, type Run, runTrailer } from '../trailer';
+import { type Driver, type DriverEvent, END_SCREEN_S, embedFrame, playerVars, type Run, runTrailer } from '../trailer';
 import type { Playback, TrailerProps } from '../types';
 
 /** The part of YouTube's API this uses (https://developers.google.com/youtube/iframe_api_reference). */
@@ -100,20 +100,7 @@ function domDriver(
             videoId: id,
             width: '100%',
             height: '100%',
-            playerVars: {
-              autoplay: 0,
-              mute: quiet ? 1 : 0,
-              controls: 0,
-              playsinline: 1,
-              rel: 0,
-              iv_load_policy: 3,
-              fs: 0,
-              disablekb: 1,
-              cc_load_policy: 0,
-              hl: language,
-              enablejsapi: 1,
-              ...(location.origin !== 'null' ? { origin: location.origin } : {}),
-            },
+            playerVars: playerVars(quiet, language, location.origin !== 'null' ? location.origin : undefined),
             events: {
               onReady() {
                 if (gone || !player) return;

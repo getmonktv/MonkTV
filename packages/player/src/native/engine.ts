@@ -1,7 +1,7 @@
 // The native engine: one source per native view. A view never changes its source; the next one is mounted only after
 // the previous one confirmed natively that its requests are closed (video.android.ts / video.ios.ts).
 import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
-import { type Engine, type EngineEvent } from '../gate';
+import type { Engine, EngineEvent } from '../gate';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, StreamError } from '../types';
 import type {
   Adjustments,
@@ -24,7 +24,7 @@ export type NativeEvent =
   | { type: 'ended' }
   | { type: 'error'; error: StreamError };
 
-export interface VideoHandle {
+interface VideoHandle {
   seek(seconds: number): void;
   pause(): void;
   resume(): void;

@@ -5,5 +5,4 @@ import { requireNativeView } from 'expo';
 import type { ComponentType } from 'react';
 import { mpvVideo, type MpvProps } from '../mpv';
 
-export { failure, tuning } from '../mpv';
 export const video = mpvVideo(requireNativeView('MpvPlayer') as ComponentType<MpvProps>);

@@ -7,26 +7,12 @@
 import * as Application from 'expo-application';
 import { createElement, type Ref } from 'react';
 import { WebView } from 'react-native-webview';
-import { END_SCREEN_S, embedFrame } from '../trailer';
+import { END_SCREEN_S, embedFrame, playerVars } from '../trailer';
 
 const ORIGIN = `https://${(Application.applicationId ?? 'tv.monk.app').toLowerCase()}`;
 
 /** The page: one player, commands in through cmd(), events out as JSON messages. */
 export function page(id: string, muted: boolean, language: string, width: number, height: number): string {
-  const vars = {
-    autoplay: 0,
-    mute: muted ? 1 : 0,
-    controls: 0,
-    playsinline: 1,
-    rel: 0,
-    iv_load_policy: 3,
-    fs: 0,
-    disablekb: 1,
-    cc_load_policy: 0,
-    hl: language,
-    enablejsapi: 1,
-    origin: ORIGIN,
-  };
   const f = embedFrame(width, height);
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -51,7 +37,7 @@ function cmd(c, a) {
 function onYouTubeIframeAPIReady() {
   p = new YT.Player('p', {
     host: 'https://www.youtube-nocookie.com', videoId: ${JSON.stringify(id)}, width: '100%', height: '100%',
-    playerVars: ${JSON.stringify(vars)},
+    playerVars: ${JSON.stringify(playerVars(muted, language, ORIGIN))},
     events: {
       onReady: function () { post({ t: 'ready' }); },
       onStateChange: function (e) {

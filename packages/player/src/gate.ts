@@ -1,7 +1,6 @@
 // The one platform-neutral implementation of the Playback rules (see types.ts). Engines only open, close and report.
 import type { Platform } from '@monktv/platform/types';
-import { StreamError } from './types';
-import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, languageKey } from './types';
+import { DEFAULT_SUBTITLE_STYLE, languageKey, NO_ADJUSTMENTS, StreamError } from './types';
 import type {
   Adjustments,
   Controls,
@@ -74,7 +73,7 @@ const SUPERSEDED: OpenResult = { ok: false, superseded: true };
 const BUSY: PlayFailure = { reason: 'busy', detail: 'Another window of the app is playing and did not stop' };
 const OFFLINE: PlayFailure = { reason: 'offline', detail: 'The device is offline' };
 
-export function toFailure(e: unknown): PlayFailure {
+function toFailure(e: unknown): PlayFailure {
   if (e instanceof StreamError)
     return {
       reason: e.reason,
@@ -119,10 +118,9 @@ export function notMedia(format: Format, contentType: string | null, head?: Uint
   return undefined;
 }
 
-const lang = languageKey;
 const pick = (tracks: Track[], langs: string[]) => {
   for (const l of langs) {
-    const t = tracks.find((x) => !!x.language && lang(x.language) === lang(l));
+    const t = tracks.find((x) => !!x.language && languageKey(x.language) === languageKey(l));
     if (t) return t;
   }
   return undefined;
@@ -153,12 +151,7 @@ const clamp = (v: number | undefined, min: number, max: number, was: number): nu
   typeof v === 'number' && isFinite(v) ? Math.round(Math.min(max, Math.max(min, v)) * 1000) / 1000 : was;
 
 /** Only what the engine can do moves away from NO_ADJUSTMENTS. */
-export function adjusted(
-  was: Adjustments,
-  patch: Partial<Adjustments>,
-  can: Controls,
-  fixedSpeed: boolean,
-): Adjustments {
+function adjusted(was: Adjustments, patch: Partial<Adjustments>, can: Controls, fixedSpeed: boolean): Adjustments {
   return {
     speed: can.speed && !fixedSpeed ? clamp(patch.speed, 0.5, 2, was.speed) : 1,
     textDelay: can.textDelay ? clamp(patch.textDelay, -30, 30, was.textDelay) : 0,
