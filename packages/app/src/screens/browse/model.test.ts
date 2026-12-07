@@ -106,7 +106,7 @@ describe('browse model', () => {
 
   it('remaps genres when the type changes, dropping those without a counterpart; age ratings only for films', () => {
     const f = { ...NO_FILTERS, genres: [28, 12, 878, 10402, 35], cert: 'PG' };
-    expect(forKind(f, 'series')).toEqual({ sort: 'popular', genres: [10759, 10765, 35] });
+    expect(forKind(f, 'series')).toEqual({ genres: [10759, 10765, 35] });
     expect(forKind({ ...NO_FILTERS, genres: [10759, 10762, 10768] }, 'movie').genres).toEqual([28, 10751, 10752]);
     expect(forKind({ ...NO_FILTERS, genres: [10759, 10751] }, 'anime').genres).toEqual([28]);
   });
@@ -116,6 +116,10 @@ describe('browse model', () => {
     expect(withMax({ ...NO_FILTERS, min: 7 }, 5)).toMatchObject({ min: 5, max: 5 });
     expect(filtersSet(NO_FILTERS)).toBe(false);
     expect(filtersSet({ ...NO_FILTERS, sort: 'rated' })).toBe(true);
+    // Popular picked by hand is a choice too: the grid, not the rows (and the same pages as no sort).
+    expect(filtersSet({ ...NO_FILTERS, sort: 'popular' })).toBe(true);
+    expect(filterId('movie', { ...NO_FILTERS, sort: 'popular' })).toBe(filterId('movie', NO_FILTERS));
+    expect(filterDef('movie', NO_FILTERS).sort).toBe('popular');
     expect(filtersSet({ ...NO_FILTERS, hide: true })).toBe(true);
   });
 

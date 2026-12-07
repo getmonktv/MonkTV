@@ -1,8 +1,10 @@
-// Movies and Series (params.type), as ARVIO's service pages: a featured title of the type (the billboard: Play and More
-// info; phones swipe through a few; on a TV it follows the focused title at rest, as Home), then a finite set of rows
-// (Trending, Popular, New releases or Airing, Top rated, six genres; Cinemeta: its lists and six genres), one page
-// each, ending with View all, which opens the grid of that row (Grid.tsx). The header has Filters (TMDB), which opens
-// the grid page; searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to the same card.
+// Movies and Series (params.type). With no filter set, as ARVIO's service pages: a featured title of the type (the
+// billboard: Play and More info; phones swipe through a few; on a TV it follows the focused title at rest, as Home),
+// then a finite set of rows (Trending, Popular, New releases or Airing, Top rated, six genres; Cinemeta: its lists and
+// six genres), one page each, ending with View all, which opens the grid of that row (Grid.tsx). The filter chips (TMDB,
+// Filters.tsx) sit under the name: once any filter or sort is chosen the page is one endless grid of what matches, and
+// Clear brings the rows back. Searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to
+// the same card.
 // A phone's Browse (no `type`): both pages side by side, a Film | Series switch in their header, a sideways swipe from
 // one to the other; each keeps its place. Pulled down from its top, a phone's page opens Search.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -17,14 +19,13 @@ import {
   Text,
   PageTitle,
   Notice,
-  Button,
-  ChromeButton,
   FocusGroup,
   Row,
   Segmented,
+  createListFocus,
   getCurrentFocusKey,
   rowHeight,
-  useChrome,
+  setFocus,
   type CardItem,
   type SegmentedOption,
 } from '../../ui';
@@ -36,9 +37,10 @@ import { Billboard, BillboardArt } from '../home/Billboard';
 import { firstRow, heroPages, heroPool, pickHero, shortOverview } from '../home/model';
 import { useHero, useRowWindow, useStartTitle } from '../home/page';
 import { strings as homeStrings } from '../home/strings';
-import { pageRows, useGenres, useLists, type PageRow } from './data';
-import Grid, { type GridSaved } from './Grid';
-import { type ListData } from './model';
+import { discoverRow, pageRows, useGenres, useGridList, useLists, useWatched, type PageRow } from './data';
+import { FilterChips, FilterDialog, type FilterId } from './Filters';
+import Grid, { GridArea, usePosterCell, type GridSaved } from './Grid';
+import { NO_FILTERS, filtersSet, posterGrid, type Filters, type ListData } from './model';
 import { strings } from './strings';
 
 export default function Browse(props: ScreenProps<Params, unknown>): ReactElement {
@@ -158,14 +160,15 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
               save={saves[s]}
               top={top && side === s}
               register={registers[s]}
-              head={
+              head={(overArt) => (
                 <Segmented
                   options={options.map((o) => ({ ...o, testID: `browse-${s}-to-${o.id}` }))}
                   value={s}
                   onChange={go}
                   focusKey={`browse-${s}-side`}
+                  overArt={overArt}
                 />
-              }
+              )}
             />
           ) : null}
         </View>
@@ -179,8 +182,10 @@ const SERIES: Params = { type: 'series' };
 interface RowsSaved {
   focus?: string;
   row?: string;
+  /** The card in `row`, or (filters set) the grid's poster. */
   pos?: number;
   hero?: Title;
+  filters?: Filters;
 }
 
 interface Block {
@@ -227,17 +232,16 @@ function Rows({
   head,
   register,
 }: ScreenProps<Params, RowsSaved> & {
-  /** A phone's Browse: the Film | Series switch in place of the page's name. */
-  head?: ReactElement;
+  /** A phone's Browse: the Film | Series switch in place of the page's name (over the billboard's art, or not). */
+  head?(overArt: boolean): ReactElement;
   /** A phone's Browse: how to read this side's place when the other side leaves. */
   register?(snapshot: () => RowsSaved): void;
 }): ReactElement {
   const type: MediaType = params.type === 'series' ? 'series' : 'movie';
   const pre = prefixOf(type, !!head);
-  const FILTERS = `${pre}-filters`;
+  const CHIPS = `${pre}-filters`;
   const frame = useFrame();
   const { u } = frame;
-  const c = useChrome();
   const t = useStrings(strings);
   const ht = useStrings(homeStrings);
   const shell = useStrings(shellStrings);
@@ -247,10 +251,33 @@ function Rows({
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
 
+  // ── Filters: none set, the rows; any filter or sort chosen, one endless grid of what matches ──
+  const [filters, setFilters] = useState<Filters>(saved?.filters ?? NO_FILTERS);
+  // The open filter's dialog: kept here, as the chips move between the rows and the grid.
+  const [dialog, setDialog] = useState<FilterId | undefined>();
+  const filtered = discover && filtersSet(filters);
+  const lists = useLists(catalog);
+  const watched = useWatched();
+  const gridRow = useMemo(
+    () => (filtered ? discoverRow(catalog, type, filters) : undefined),
+    [filtered, catalog, type, filters],
+  );
+  const grid = useGridList(lists, gridRow, !!filters.hide, watched);
+  const gridFocus = useMemo(() => createListFocus(`${pre}-cell`), [pre]);
+  const fit = posterGrid(u, frame.rail);
+  const renderCell = usePosterCell(fit.cell, fit.posterH, false, watched);
+  const onFilters = useCallback(
+    (f: Filters) => {
+      // A new list: the focus starts again from its first poster, the scroll from the top.
+      gridFocus.setState({ focused: -1 });
+      setFilters(f);
+    },
+    [gridFocus],
+  );
+
   // ── Rows ──
   const genres = useGenres(catalog, type);
   const rows = useMemo(() => pageRows(catalog, type, genres), [catalog, type, genres]);
-  const lists = useLists(catalog);
   const named = useCallback(
     (r: PageRow): string | undefined => {
       if (r.genre) return genres?.names?.find((g) => g.id === r.genre)?.name;
@@ -300,6 +327,7 @@ function Rows({
   // The hero's row loads wherever it is; the others when mounted, and the next two below the rested view ahead.
   const { load } = lists;
   useEffect(() => {
+    if (filtered) return;
     const want = (i: number): void => {
       const b = blocks[i];
       if (b && !b.items) load(b.page.row, false);
@@ -307,7 +335,7 @@ function Rows({
     mounted.forEach(want);
     for (let i = rested.to + 1; i <= rested.to + 2; i++) want(i);
     if (rows[0]) load(rows[0].row, false);
-  }, [mounted, rested, blocks, rows, load]);
+  }, [filtered, mounted, rested, blocks, rows, load]);
 
   const leaveNow = useRef<() => void>(() => undefined);
   const pull = usePullSearch({ top, onScroll, leave: () => leaveNow.current() });
@@ -342,8 +370,15 @@ function Rows({
   const latest = useRef({ blocks, cont });
   latest.current = { blocks, cont };
   const place = useRef<{ row?: string; pos?: number }>({});
+  const filtersNow = useRef(filters);
+  filtersNow.current = filters;
   const snapshot = useCallback(
-    (focus?: string): RowsSaved => ({ focus: focus || undefined, ...place.current, hero: heroNow.current }),
+    (focus?: string): RowsSaved => ({
+      focus: focus || undefined,
+      ...place.current,
+      hero: heroNow.current,
+      filters: filtersNow.current,
+    }),
     [],
   );
   const leave = useCallback(() => save(snapshot(getCurrentFocusKey())), [save, snapshot]);
@@ -420,14 +455,43 @@ function Rows({
     openTitle(h);
     nav.push('title', { id: h.id });
   }, [leave]);
-  const onFilters = useCallback(() => openGrid({ grid: 'all', open: true }), [openGrid]);
+  const onPressCell = useCallback(
+    (x: Title, pos: number) => {
+      place.current = { pos };
+      leave();
+      openTitle(x);
+      nav.push('title', { id: x.id });
+    },
+    [leave],
+  );
+  const onExitGrid = useCallback(
+    (dir: 'up' | 'down' | 'left' | 'right') => {
+      // Up from the first line: the filters. Left leaves for the menu; the other edges stay.
+      if (dir === 'up' && !u.stacked) void setFocus(CHIPS);
+      return dir !== 'left';
+    },
+    [u.stacked, CHIPS],
+  );
 
-  // ── Focus: the saved one (Back), else Play once the hero is known, else (no hero comes) the first row ──
+  // ── Focus: opened on a grid, its saved poster (Back) or its first; else the saved one, else Play once the hero is
+  //    known, else (no hero comes) the first row ──
+  const onGrid = useRef(filtered).current;
+  const [gridFirst, setGridFirst] = useState<string | undefined>();
+  const gridArrived = useRef(!onGrid);
+  const items = filtered ? grid.titles : undefined;
+  useEffect(() => {
+    if (gridArrived.current || !items || !items.length) return;
+    gridArrived.current = true;
+    if (saved?.pos !== undefined && !saved.row) gridFocus.want(Math.min(saved.pos, items.length - 1));
+    else setGridFirst(`${pre}-cell-0`);
+  }, [items, saved, gridFocus, pre]);
   const settled = !rows[0] || (!!firstList && (firstList.done || !!firstList.failed || firstList.titles.length > 0));
   const firstAt = hero || (hasHero && !settled) ? -1 : firstRow(blocks.length, (i) => blocks[i]!.items, mounted);
   useInitialFocus(
-    saved?.focus ?? (hero ? `${pre}-play` : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined),
-    !!hero || firstAt >= 0,
+    onGrid
+      ? gridFirst
+      : (saved?.focus ?? (hero ? `${pre}-play` : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined)),
+    onGrid ? !!gridFirst : !!hero || firstAt >= 0,
   );
   const [inRows, setInRows] = useState(false);
 
@@ -488,94 +552,136 @@ function Rows({
     />
   );
 
-  // Phones: the title (Browse: the Film | Series switch) and Filters' round button, over the hero's art. Wide: the
-  // name, then Filters, where ARVIO's service page has its header.
+  // The billboard only above the rows: a grid of filtered titles has none.
+  const showHero = hasHero && !filtered;
+  const chips = discover ? (
+    <FilterChips prefix={pre} kind={type} filters={filters} onChange={onFilters} onOpen={setDialog} start />
+  ) : null;
+  const dialogView =
+    dialog && discover ? (
+      <FilterDialog
+        id={dialog}
+        prefix={pre}
+        kind={type}
+        filters={filters}
+        onChange={onFilters}
+        onClose={() => setDialog(undefined)}
+      />
+    ) : null;
+
+  // Phones: the name (Browse: the Film | Series switch), over the hero's art or above the grid; the chips under the
+  // billboard, or under the name above the grid. Wide: the name and the chips on one line, where ARVIO's service page
+  // has its header.
   const header = u.stacked ? (
     <View
       style={[
         { flexDirection: 'row', alignItems: 'center' },
-        hasHero
+        showHero
           ? { position: 'absolute', top: frame.top + 6, left: u.gutter, right: u.gutter }
           : { paddingTop: frame.top + 6, paddingHorizontal: u.gutter, paddingBottom: 8 },
       ]}
     >
-      {head ? (
-        <View style={{ flex: 1, alignItems: 'flex-start' }}>
-          <View style={{ width: 220 }}>{head}</View>
-        </View>
-      ) : (
-        <PageTitle title={title} style={{ flex: 1 }} />
-      )}
-      {discover ? (
-        <View style={{ marginLeft: 8 }}>
-          <ChromeButton
-            c={c}
-            icon="list"
-            label={t.filters}
-            onPress={onFilters}
-            testID={FILTERS}
-            overArt={hasHero}
-            glyph={22}
-          />
-        </View>
-      ) : null}
+      {head ? <View style={{ width: 220 }}>{head(showHero)}</View> : <PageTitle title={title} style={{ flex: 1 }} />}
     </View>
   ) : (
     <View
       style={[
         { flexDirection: 'row', alignItems: 'center' },
-        hasHero
+        showHero
           ? { position: 'absolute', top: u.px(40), left: u.gutter, right: u.gutter }
-          : { height: headH, paddingHorizontal: u.gutter },
+          : { minHeight: headH, paddingVertical: u.px(24), paddingHorizontal: u.gutter },
       ]}
     >
-      <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ marginRight: u.px(40) }}>
+      <Text
+        variant="title"
+        numberOfLines={1}
+        accessibilityRole="header"
+        style={{ marginRight: u.px(40), flexShrink: 0 }}
+      >
         {title}
       </Text>
-      {discover ? (
-        <FocusGroup focusKey={`${pre}-head`} style={{ flexDirection: 'row' }}>
-          <Button icon="list" label={t.filters} focusKey={FILTERS} testID={FILTERS} onPress={onFilters} />
-        </FocusGroup>
-      ) : null}
+      <View style={{ flex: 1 }}>{chips}</View>
     </View>
   );
+  const phoneChips = u.stacked && chips ? <View style={{ paddingVertical: 4 }}>{chips}</View> : null;
+
+  const gridView = filtered ? (
+    <GridArea
+      key={gridRow?.id ?? ''}
+      id={pre}
+      u={u}
+      items={grid.titles}
+      cols={fit.cols}
+      cell={fit.cell}
+      posterH={fit.posterH}
+      rowH={fit.rowH}
+      inset={u.gutter}
+      focus={gridFocus}
+      renderCell={renderCell}
+      onPress={onPressCell}
+      onExit={onExitGrid}
+      onEndReached={grid.onEndReached}
+      emptyText={grid.failed ? t.failed : t.noMatch}
+      onReset={() => onFilters(NO_FILTERS)}
+      resetLabel={t.clear}
+      more={grid.more && { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore }}
+      header={
+        u.stacked ? (
+          <View>
+            {header}
+            {phoneChips}
+          </View>
+        ) : undefined
+      }
+    />
+  ) : null;
 
   if (u.stacked) {
     // Phones: the page scrolls as one, the header with it (as Home's gear).
     return (
-      <View style={{ flex: 1 }} testID={head ? `${pre}-page` : 'screen-browse'}>
-        <ScrollView
-          ref={scroll}
-          style={{ flex: 1 }}
-          scrollEventThrottle={64}
-          {...pull.handlers}
-          testID={head ? `${pre}-scroll` : undefined}
-          showsVerticalScrollIndicator={false}
-        >
-          <View onLayout={onLead}>
-            {hasHero ? billboard : null}
-            {header}
-          </View>
-          {rowsView}
-        </ScrollView>
-        {pull.cue}
+      <View
+        style={{ flex: 1, paddingBottom: filtered ? frame.bottom : 0 }}
+        testID={head ? `${pre}-page` : 'screen-browse'}
+      >
+        {gridView ?? (
+          <ScrollView
+            ref={scroll}
+            style={{ flex: 1 }}
+            scrollEventThrottle={64}
+            {...pull.handlers}
+            testID={head ? `${pre}-scroll` : undefined}
+            showsVerticalScrollIndicator={false}
+          >
+            <View onLayout={onLead}>
+              {showHero ? billboard : null}
+              {header}
+              {phoneChips}
+            </View>
+            {rowsView}
+          </ScrollView>
+        )}
+        {filtered ? null : pull.cue}
+        {dialogView}
       </View>
     );
   }
   return (
     <View style={{ flex: 1 }} testID={head ? `${pre}-page` : 'screen-browse'}>
-      {hasHero ? <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} /> : null}
-      {hasHero ? billboard : header}
-      <ScrollView
-        ref={scroll}
-        style={{ flex: 1 }}
-        scrollEventThrottle={64}
-        onScroll={onScroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {rowsView}
-      </ScrollView>
-      {hasHero ? header : null}
+      {showHero ? <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} /> : null}
+      {showHero ? billboard : header}
+      {gridView ?? (
+        <ScrollView
+          ref={scroll}
+          style={{ flex: 1 }}
+          scrollEventThrottle={64}
+          onScroll={onScroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {rowsView}
+        </ScrollView>
+      )}
+      {showHero ? header : null}
+      {dialogView}
     </View>
   );
 }

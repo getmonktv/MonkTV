@@ -1,7 +1,6 @@
-// Movies' and Series' grid (params.grid), as ARVIO's Discover: a poster grid of the type, loaded a page at a time, of
-// either a row's whole list (View all; `row`: a catalog row) or the shared Discover filters (Filters.tsx: chips over the
-// grid, each choice applies at once). The Filters entry of the first screen opens it on the chips. Back from a title
-// shows the same grid, filters and poster; Back leaves the page.
+// A row's whole list (params.grid, a row's View all), as ARVIO's: a poster grid of the type under the row's name,
+// loaded a page at a time, of a catalog row (`row`) or the filters of a filtered row (`sort`, `genre`). Filtering is
+// the Movies / Series page's own (index.tsx). Back from a title shows the same poster; Back leaves the page.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { MediaType, Title } from '@monktv/catalog';
@@ -31,61 +30,24 @@ import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../she
 import { shellStrings } from '../../shell/strings';
 import { FadeIn } from '../live/parts';
 import { discoverRow, rowById, useGenres, useGridList, useLists, useWatched } from './data';
-import { FilterChips } from './Filters';
-import { NO_FILTERS, filtersOf, filtersSet, posterGrid, type Filters } from './model';
+import { filtersOf, posterGrid } from './model';
 import { strings } from './strings';
 
 export interface GridSaved {
-  /** The row shown, until a filter replaces it. */
-  row?: string;
-  filters: Filters;
   pos: number;
 }
 
 const CELL = 'browse-cell';
-const FILTERS = 'browse-filters';
-const FIRST_CHIP = 'browse-f-genre';
 const cellKey = (pos: number): string => `${CELL}-${pos}`;
 
 const layout = themed((u) => ({
-  top: u.size(12, 56),
-  bar: u.size(52, 96),
+  top: u.stacked ? 12 : u.px(56),
+  bar: u.stacked ? 52 : u.px(96),
 }));
 
-export default function Grid({ params, saved, save }: ScreenProps<Params, GridSaved>): ReactElement {
-  const type: MediaType = params.type === 'series' ? 'series' : 'movie';
-  const frame = useFrame();
-  const { u } = frame;
-  const L = layout(u);
-  const t = useStrings(strings);
-  const shell = useStrings(shellStrings);
-  const lang = useLang();
-  const catalog = useCatalog();
-  const discover = catalog.supports('discover');
-  const genres = useGenres(catalog, type);
-  const lists = useLists(catalog);
-
-  // ── The list: a catalog row, else the filters ──
-  const [filters, setFilters] = useState<Filters>(() => saved?.filters ?? filtersOf(params));
-  const [rowId, setRowId] = useState<string | undefined>(() =>
-    saved ? saved.row : typeof params.row === 'string' ? params.row : undefined,
-  );
-  const row = useMemo(
-    () => (rowId ? rowById(catalog, type, genres, rowId) : discoverRow(catalog, type, filters)),
-    [rowId, catalog, type, genres, filters],
-  );
-  // A row that is not there (once the genres answered): the page says so.
-  const missing = !row && (!rowId || genres !== undefined);
-  const watched = useWatched();
-  const grid = useGridList(lists, row, !rowId && !!filters.hide, watched);
-
-  // ── Grid ──
-  const focus = useMemo(() => createListFocus(CELL), []);
-  const { cols, cell, posterH, rowH } = posterGrid(u, frame.rail);
-  const items = missing ? [] : grid.titles;
-  const failed = missing || grid.failed;
-  const ranked = row?.style === 'top10';
-  const renderCell = useCallback(
+/** A poster of a grid: its rank in a ranked list, a tick once watched. */
+export function usePosterCell(cell: number, posterH: number, ranked: boolean, watched: ReadonlySet<string>) {
+  return useCallback(
     ({ item, pos, focused }: GridCellArgs<Title>) => (
       <Poster
         name={item.name}
@@ -100,66 +62,58 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
     ),
     [ranked, cell, posterH, watched],
   );
-  const state = useRef({ rowId, filters });
-  state.current = { rowId, filters };
+}
+
+/** A grid's edges on a remote: Left leaves for the menu, the others stay put. */
+const stay = (dir: 'up' | 'down' | 'left' | 'right'): boolean => dir !== 'left';
+
+export default function Grid({ params, saved, save }: ScreenProps<Params, GridSaved>): ReactElement {
+  const type: MediaType = params.type === 'series' ? 'series' : 'movie';
+  const frame = useFrame();
+  const { u } = frame;
+  const L = layout(u);
+  const t = useStrings(strings);
+  const shell = useStrings(shellStrings);
+  const lang = useLang();
+  const catalog = useCatalog();
+  const genres = useGenres(catalog, type);
+  const lists = useLists(catalog);
+
+  // ── The list: a catalog row, else a filtered row's filters ──
+  const rowId = typeof params.row === 'string' ? params.row : undefined;
+  const row = useMemo(
+    () => (rowId ? rowById(catalog, type, genres, rowId) : discoverRow(catalog, type, filtersOf(params))),
+    [rowId, catalog, type, genres, params],
+  );
+  // A row that is not there (once the genres answered): the page says so.
+  const missing = !row && (!rowId || genres !== undefined);
+  const watched = useWatched();
+  const grid = useGridList(lists, row, false, watched);
+
+  const focus = useMemo(() => createListFocus(CELL), []);
+  const { cols, cell, posterH, rowH } = posterGrid(u, frame.rail);
+  const items = missing ? [] : grid.titles;
+  const renderCell = usePosterCell(cell, posterH, row?.style === 'top10', watched);
   const onPress = useCallback(
     (x: Title, pos: number) => {
       openTitle(x);
-      const { rowId: r, filters: f } = state.current;
-      pushFrom<GridSaved>(save, { filters: f, pos, row: r }, 'title', { id: x.id });
+      pushFrom<GridSaved>(save, { pos }, 'title', { id: x.id });
     },
     [save],
   );
-  const onExit = useCallback(
-    (dir: 'up' | 'down' | 'left' | 'right') => {
-      // Up from the first row: the filters.
-      if (dir === 'up' && !u.stacked && doesFocusableExist(FILTERS)) void setFocus(FILTERS);
-      // Left leaves for the menu; the other edges stay put.
-      return dir !== 'left';
-    },
-    [u.stacked],
-  );
-
-  // ── Filters: each choice applies at once and shows the grid from its top ──
-  const apply = useCallback(
-    (f: Filters) => {
-      focus.setState({ focused: -1 });
-      setRowId(undefined);
-      setFilters(f);
-    },
-    [focus],
-  );
-  // From the first screen's Filters entry: the focus on the chips.
-  const arrived = useRef(false);
-  const openOnArrival = !!params.open && !saved && discover;
-  useEffect(() => {
-    if (!openOnArrival) return;
-    arrived.current = true;
-    void setFocus(FIRST_CHIP);
-  }, [openOnArrival]);
 
   // ── Focus on arrival: the saved poster (Back), else the first poster ──
   const [first, setFirst] = useState<string | undefined>();
+  const arrived = useRef(false);
   useEffect(() => {
-    if (arrived.current || !items) return;
+    if (arrived.current || !items || !items.length) return;
     arrived.current = true;
-    if (saved && items.length) focus.want(Math.min(saved.pos, items.length - 1));
-    else setFirst(items.length ? cellKey(0) : discover ? FIRST_CHIP : undefined);
-  }, [items, saved, focus, discover]);
+    if (saved) focus.want(Math.min(saved.pos, items.length - 1));
+    else setFirst(cellKey(0));
+  }, [items, saved, focus]);
   useInitialFocus(first, !!first);
 
-  // ── What the page says ──
-  const sectionName = type === 'movie' ? shell.sections.movies : shell.sections.series;
-  const heading = rowId && row ? rowTitle(row, lang) : sectionName;
-  const emptyText = failed ? t.failed : rowId ? t.empty : filtersSet(filters) ? t.noMatch : t.empty;
-
-  const chips = discover ? (
-    <View style={{ marginBottom: u.size(4, 8) }}>
-      <FilterChips prefix="browse" kind={type} filters={rowId ? NO_FILTERS : filters} onChange={apply} />
-    </View>
-  ) : null;
-  const titleText = <PageTitle title={heading} testID="browse-heading" style={{ flex: 1 }} />;
-
+  const heading = rowId && row ? rowTitle(row, lang) : type === 'movie' ? shell.sections.movies : shell.sections.series;
   return (
     <View
       style={{ flex: 1, paddingTop: (u.stacked ? frame.top : 0) + L.top, paddingBottom: frame.bottom }}
@@ -171,20 +125,18 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: u.gutter,
-          marginBottom: u.size(4, 16),
+          marginBottom: u.stacked ? 4 : u.px(16),
         }}
       >
         {/* A TV has the remote's Back; touch screens a button. */}
         {u.tv ? null : (
-          <View style={{ marginRight: u.size(8, 24) }}>
+          <View style={{ marginRight: u.stacked ? 8 : u.px(24) }}>
             <BackButton />
           </View>
         )}
-        {titleText}
+        <PageTitle title={heading} testID="browse-heading" style={{ flex: 1 }} />
       </View>
-      {chips}
       <GridArea
-        key={row?.id ?? ''}
         id="browse"
         u={u}
         items={items}
@@ -196,11 +148,10 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         focus={focus}
         renderCell={renderCell}
         onPress={onPress}
-        onExit={onExit}
+        onExit={stay}
         onEndReached={grid.onEndReached}
-        emptyText={emptyText}
+        emptyText={missing || grid.failed ? t.failed : t.empty}
         more={grid.more && { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore }}
-        onReset={!rowId && filtersSet(filters) ? () => apply(NO_FILTERS) : undefined}
         resetLabel={t.clear}
       />
     </View>
@@ -240,19 +191,16 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
   // The grid that replaces the skeleton fades in; a list known at once shows at once.
   const skeleton = useRef(false);
   const moreKey = `${id}-more`;
-  const moreButton = p.more ? (
-    <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
-  ) : undefined;
-  const more = moreButton ? (
+  const more = p.more ? (
     <FocusGroup
       style={{
         flexDirection: 'row',
         paddingLeft: inset,
-        paddingTop: u.size(8, 8),
-        paddingBottom: u.size(24, 48),
+        paddingTop: u.stacked ? 8 : u.px(8),
+        paddingBottom: u.stacked ? 24 : u.px(48),
       }}
     >
-      {moreButton}
+      <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
     </FocusGroup>
   ) : undefined;
   const { onExit } = p;
@@ -299,13 +247,21 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
       );
     } else
       body = (
-        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.size(8, 8) }}>
+        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.stacked ? 8 : u.px(8) }}>
           <Text variant="body" tone="ash" testID={`${id}-empty`}>
             {p.emptyText}
           </Text>
-          {moreButton || p.onReset ? (
-            <FocusGroup style={{ flexDirection: 'row', marginTop: u.size(12, 24) }}>
-              {moreButton ?? (
+          {p.more || p.onReset ? (
+            <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
+              {p.more ? (
+                <Button
+                  icon="refresh"
+                  label={p.more.label}
+                  focusKey={moreKey}
+                  testID={moreKey}
+                  onPress={p.more.onPress}
+                />
+              ) : (
                 <Button icon="restart" label={p.resetLabel} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
               )}
             </FocusGroup>

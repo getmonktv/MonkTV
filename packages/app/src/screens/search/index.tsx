@@ -1,8 +1,9 @@
 // Search, as ARVIO's: the field on top (centred on wide screens), then, while it is empty, the recent searches as one
 // row of chips and Discover's filter chips (browse/Filters.tsx) over five Discover rows of the chosen type (Trending,
 // Popular this year, Top rated, New releases, Hidden gems), which give way to an endless filtered grid once a filter
-// is set. A typed query (260 ms of rest, from one letter) shows rows: Top results (ARVIO's ranking), Movies, Series,
-// up to three people (one asked for by `person` when TMDB names none of their titles), and what the user's sources
+// or sort is chosen (as Browse; Clear filters brings them back). A typed query (260 ms of rest, from one letter)
+// hides the chips, kept for an empty field again, and shows rows: Top results (ARVIO's ranking), Movies, Series, up to
+// three people (one asked for by `person` when TMDB names none of their titles), and what the user's sources
 // have: channels, programmes on now and later, categories (channels first when one is a sure hit). OK or a tap on a
 // channel or a programme on now plays it full screen; one to come shows its channel's schedule; a category opens TV on
 // it; a title opens its page. A query is kept in the recent searches once it found something, on submit or when a

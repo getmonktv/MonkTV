@@ -1,9 +1,9 @@
-// Discover's filters (as ARVIO's DiscoverFilterRow and panels), shared by Search and the Movies / Series grid: one row
-// of chips (Type, Genre, Sort, Rating, Year, Age rating, Language, Hide watched, then Clear filters once one is set). A
+// Discover's filters (as ARVIO's DiscoverFilterRow and panels), shared by Search and the Movies / Series page: one row
+// of chips (Type, then Clear filters × once one is set, Genre, Sort, Rating, Year, Age rating, Language, Hide watched). A
 // set chip is filled and shows its value instead of its name. A chip with a chevron opens its choices in a centred
-// dialog (a sheet on phones) that stays open: every choice applies at once. Wide screens wrap the chips, centred;
-// phones scroll them sideways.
-import { useState, type ReactElement } from 'react';
+// dialog (a sheet on phones) that stays open: every choice applies at once. Wide screens wrap the chips (centred, or
+// after a page's name); phones scroll them sideways.
+import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
@@ -49,13 +49,15 @@ interface FilterChipsProps {
   /** Focus keys and test ids: `<prefix>-f-<chip>`, `<prefix>-type-<kind>`, the choices `<prefix>-<filter>-<value>`. */
   prefix: string;
   kind: Kind;
-  /** Search's Type switch (Movies, Series, Anime). The Movies / Series grid keeps its section's kind. */
+  /** Search's Type switch (Movies, Series, Anime). The Movies / Series page keeps its section's kind. */
   onKind?(k: Kind): void;
   filters: Filters;
   onChange(f: Filters): void;
-  /** Opens a filter's dialog where the screen keeps it (Search: the chips move between the rows and the grid on a
-   *  phone, and the dialog must stay open meanwhile). Without it the row keeps its own. */
-  onOpen?(id: FilterId): void;
+  /** Opens a filter's dialog (`FilterDialog`), which the screen keeps: the chips move between the rows and the grid,
+   *  and the dialog stays open meanwhile. */
+  onOpen(id: FilterId): void;
+  /** Wide screens: the chips from the start of their line (after a page's name), not centred. */
+  start?: boolean;
 }
 
 const without = (f: Filters, ...keys: (keyof Filters)[]): Filters => {
@@ -96,10 +98,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const { kind, filters: f, onChange, prefix } = p;
   const { genres, certs } = useChoices(kind);
   const year = new Date().getFullYear();
-  const [own, setOwn] = useState<FilterId | undefined>();
-  const open = p.onOpen ? undefined : own;
-  const setOpen = p.onOpen ?? setOwn;
-  const gap = u.size(8, 10);
+  const gap = u.stacked ? 8 : u.px(10);
   const any = t.any;
 
   // A chip opens its filter's dialog (a chevron; nothing when dimmed), unless it does `press` itself.
@@ -121,7 +120,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       on={on}
       chevron={!press}
       dim={dim}
-      onPress={press ?? (() => (dim ? undefined : setOpen(id as FilterId)))}
+      onPress={press ?? (() => (dim ? undefined : p.onOpen(id as FilterId)))}
     />
   );
 
@@ -139,7 +138,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
         .join(', '),
       f.genres.length > 0,
     ),
-    chip('sort', 'list', t.sort, t.sorts[f.sort], f.sort !== 'popular'),
+    chip('sort', 'list', t.sort, f.sort && t.sorts[f.sort], !!f.sort),
     chip('rating', 'star', t.rating, ratingValue, !!rating),
     chip(
       'year',
@@ -154,13 +153,20 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       onChange(f.hide ? without(f, 'hide') : { ...f, hide: true }),
     ),
   ];
+  // Clear first, where a phone's row shows it without a swipe: the one way back to no filter (Browse's rows).
   if (set)
-    chips.push(
-      chip('clear', 'restart', t.clear, undefined, false, () => {
-        // The chip goes with what it cleared: the focus steps one chip left.
-        if (!u.stacked) void setFocus(`${prefix}-f-hide`);
-        onChange(NO_FILTERS);
-      }),
+    chips.unshift(
+      <FilterChip
+        key="clear"
+        id={`${prefix}-f-clear`}
+        label={t.clear}
+        close
+        onPress={() => {
+          // The chip goes with what it cleared: the focus moves to the next one.
+          if (!u.stacked) void setFocus(`${prefix}-f-genre`);
+          onChange(NO_FILTERS);
+        }}
+      />,
     );
 
   // Search's Type: a segmented switch in the row (Left / Right and OK on a remote, a tap on touch).
@@ -176,17 +182,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     />
   ) : null;
 
-  const dialog = open ? (
-    <FilterDialog
-      id={open}
-      prefix={prefix}
-      kind={kind}
-      filters={f}
-      onChange={onChange}
-      onClose={() => setOwn(undefined)}
-    />
-  ) : null;
-
   if (u.stacked)
     return (
       <View testID={`${prefix}-filters`}>
@@ -198,7 +193,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
           {type}
           {chips}
         </ScrollView>
-        {dialog}
       </View>
     );
   return (
@@ -206,11 +200,15 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       focusKey={`${prefix}-filters`}
       testID={`${prefix}-filters`}
       next={rowNext((p.onKind ? [`${prefix}-type`] : []).concat(chips.map((c) => `${prefix}-f-${String(c.key)}`)))}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: u.gutter }}
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: p.start ? 'flex-start' : 'center',
+        paddingHorizontal: p.start ? 0 : u.gutter,
+      }}
     >
       {type}
       {chips}
-      {dialog}
     </FocusGroup>
   );
 }
@@ -241,7 +239,7 @@ export function FilterDialog({
     const fk = `${prefix}-${id}-${key}`;
     if (selected && !first) first = fk;
     return (
-      <View key={key} style={{ marginRight: u.size(8, 16), marginBottom: u.size(8, 16) }}>
+      <View key={key} style={{ marginRight: u.stacked ? 8 : u.px(16), marginBottom: u.stacked ? 8 : u.px(16) }}>
         <Button label={label} selected={selected} focusKey={fk} testID={fk} onPress={() => onChange(next)} />
       </View>
     );
@@ -351,7 +349,7 @@ export function FilterDialog({
       testID={`${prefix}-dialog`}
     >
       {body}
-      <Text variant="caption" tone="ash" style={{ marginTop: u.size(8, 12) }}>
+      <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 8 : u.px(12) }}>
         {hint}
       </Text>
     </Overlay>

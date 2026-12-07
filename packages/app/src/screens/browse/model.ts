@@ -66,7 +66,8 @@ export type Sort = 'popular' | 'rated' | 'newest';
 export const SORTS: readonly Sort[] = ['popular', 'rated', 'newest'];
 
 export interface Filters {
-  sort: Sort;
+  /** Unset: TMDB's popularity, and the chip reads "Sort". An explicit choice (Popular too) is a filter. */
+  sort?: Sort;
   /** TMDB genre ids in the kind's numbering (anime: the films', as ARVIO). */
   genres: readonly number[];
   /** Titles with at least one of the genres (OR), instead of every one (AND). */
@@ -86,13 +87,12 @@ export interface Filters {
   /** Titles the user watched (films) or started (series) are left out, after loading. */
   hide?: boolean;
 }
-export const NO_FILTERS: Filters = { sort: 'popular', genres: [] };
+export const NO_FILTERS: Filters = { genres: [] };
 
-/** Whether any filter narrows the list (the kind is always set: it is not one). Search shows its grid then. */
+/** Whether any filter or sort is chosen (the kind is always set: it is not one). Browse and Search show their
+ *  endless grid then, and their rows only when none is. */
 export const filtersSet = (f: Filters): boolean =>
-  f.sort !== 'popular' ||
-  f.genres.length > 0 ||
-  !!(f.min || f.max || f.votes || f.decade || f.year || f.cert || f.lang || f.hide);
+  !!f.sort || f.genres.length > 0 || !!(f.min || f.max || f.votes || f.decade || f.year || f.cert || f.lang || f.hide);
 
 /** The genres offered per kind, in ARVIO's order (their names come from the catalog). */
 export const GENRES: Readonly<Record<Kind, readonly number[]>> = {
@@ -175,7 +175,7 @@ export function filterDef(kind: Kind, f: Filters, region?: string): Extract<RowD
   const def: Extract<RowDef, { kind: 'discover' }> = {
     kind: 'discover',
     type: genreType(kind),
-    sort: f.sort,
+    sort: f.sort ?? 'popular',
     released: true,
   };
   const genres = kind === 'anime' ? f.genres.map((g) => remapGenre(g, 'series')) : f.genres.slice();
@@ -198,14 +198,17 @@ export function filterDef(kind: Kind, f: Filters, region?: string): Extract<RowD
 export const filterId = (kind: Kind, f: Filters): string => {
   const x: Filters = { ...f };
   delete x.hide;
+  // Popular chosen asks for the same pages as no sort.
+  if (x.sort === 'popular') delete x.sort;
   return `browse-${kind}-${JSON.stringify(x)}`;
 };
 
 /** Filters read back from a nav entry's params (a row's View all: its sort and genre); anything unknown is left out. */
 export function filtersOf(p: Readonly<Record<string, unknown>>): Filters {
-  const sort = SORTS.indexOf(p.sort as Sort) >= 0 ? (p.sort as Sort) : 'popular';
   const g = typeof p.genre === 'number' && p.genre > 0 ? p.genre : 0;
-  return { sort, genres: g ? [g] : [] };
+  const out: Filters = { genres: g ? [g] : [] };
+  if (SORTS.indexOf(p.sort as Sort) >= 0) out.sort = p.sort as Sort;
+  return out;
 }
 
 /** Search's Discover rows while no filter is set (as ARVIO): sort, vote floor, how recent; Hidden gems is page 2. */
@@ -246,7 +249,7 @@ export function rowSpecs(type: MediaType): RowSpec[] {
     { key: 'rated', filters: { sort: 'rated', genres: [] } },
     ...GENRE_ROWS[type].map((genre): RowSpec => ({
       key: `genre-${genre}`,
-      filters: { sort: 'popular', genres: [genre] },
+      filters: { genres: [genre] },
     })),
   ];
 }

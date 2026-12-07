@@ -8,7 +8,6 @@ export const strings: Dict<{
   airing: string;
   rated: string;
   viewAll: string;
-  filters: string;
   kinds: Record<Kind, string>;
   sort: string;
   sorts: Record<Sort, string>;
@@ -55,7 +54,6 @@ export const strings: Dict<{
     airing: 'Airing now',
     rated: 'Top rated',
     viewAll: 'View all',
-    filters: 'Filters',
     kinds: { movie: 'Movies', series: 'Series', anime: 'Anime' },
     sort: 'Sort',
     sorts: { popular: 'Popular', rated: 'Top rated', newest: 'Newest' },
@@ -106,7 +104,6 @@ export const strings: Dict<{
     airing: 'In onda ora',
     rated: 'I più votati',
     viewAll: 'Vedi tutti',
-    filters: 'Filtri',
     kinds: { movie: 'Film', series: 'Serie', anime: 'Anime' },
     sort: 'Ordina',
     sorts: { popular: 'Popolari', rated: 'Più votati', newest: 'Più recenti' },

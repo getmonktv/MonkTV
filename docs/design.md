@@ -543,7 +543,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Phones**: a bar of four sections, Home, Browse, TV and Library, and Search apart at its end as a round button
   (iOS 26's search tab: the system's own bar on an iPhone; Material 3 on Android; the dock elsewhere). Settings is
   Home's gear. Browse is Movies and Series on one page: a Film | Series switch in its header, a sideways swipe between
-  them, each side kept where it was left.
+  them, each side kept where it was left (its filters too).
+- **Browse and Search follow one rule**: with no filter set, rows (Browse: the billboard, then its rows; Search: its
+  Discover rows); once any filter or sort is chosen (Popular picked by hand too), one endless grid of what matches, no
+  billboard. Clear filters × (the first chip once one is set) brings the rows back. The filter chips are the only
+  way in: no Filters button. A typed query hides the chips and shows its results; the filters come back with them.
 - **Wide screens and TVs**: the rail (or the Cards layout's top bar) unchanged: Search, Home, Movies, Series, TV,
   Library, Settings.
 - **One search.** No page has a search of its own. Search starts where it was opened, as a chip under the field that ×
@@ -556,9 +560,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 ## Interaction
 
-- **Filters are chips** (as ARVIO's Discover): one row, a set chip selected and showing its value ("Top rated", not
-  "Sort"); a chip with a chevron opens its choices in a centred dialog (a sheet on phones) that stays open, every
-  choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
+- **Filters are chips** (as ARVIO's Discover): one row, a set chip selected and showing its value ("Top rated"; unset,
+  its name: "Sort"); a chip with a chevron opens its choices in a centred dialog (a sheet on phones) that stays open,
+  every choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
 - **Forms**: Return never submits. Each field's key says what it does: **Next** to the next field, **Done** on the
   last, which closes the keyboard and gives the remote's focus (or a hardware keyboard's) to the main button; only a
   search field's key reads **Search** and runs it. The main button (Add, Save, Create) is what submits, and on a phone

@@ -101,8 +101,113 @@ test.describe('phone', () => {
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('browse-side-series').getByTestId('card-browse-series-trending-1')).toBeInViewport();
-    // No per-page search: Browse's header has the switch and Filters only.
+    // No per-page search: Browse's header has the switch only, the filter chips under the billboard.
     await expect(page.locator('[data-testid="browse-search"], [data-testid="browse-q"]')).toHaveCount(0);
+  });
+
+  test('N15. @phone Browse: the rows with no filter, one grid once any filter or sort is chosen (Popular too), the rows again after Clear; each side its own; the switch legible over the art', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByTestId('menu-browse').click();
+    const movies = page.getByTestId('browse-side-movie');
+    const series = page.getByTestId('browse-side-series');
+    await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeVisible();
+    // No round Filters button: the chips are the filters, the Sort chip unset.
+    await expect(page.getByTestId('browse-movie-filters')).toBeVisible();
+    await expect(movies.getByTestId('browse-movie-f-sort')).toHaveText('Sort');
+    await expect(movies.getByTestId('browse-movie-play')).toBeVisible();
+    // The switch over the art: each label holds against its own fill at 4.5:1 or more, the art (worst case white)
+    // under the track's scrim.
+    const contrast = await movies.getByTestId('browse-movie-to-movie').evaluate((chosen) => {
+      const rgb = (c: string): number[] => (c.match(/[\d.]+/g) ?? []).map(Number);
+      const over = (top: string, under: number[]): number[] => {
+        const [r, g, b, a = 1] = rgb(top);
+        return [r!, g!, b!].map((v, i) => v * a + under[i]! * (1 - a));
+      };
+      const lum = (c: number[]): number => {
+        const l = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * l[0]! + 0.7152 * l[1]! + 0.0722 * l[2]!;
+      };
+      const ratio = (a: number[], b: number[]): number => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x! + 0.05) / (y! + 0.05);
+      };
+      const tabs = chosen.parentElement!;
+      let track = tabs.parentElement!;
+      while (getComputedStyle(track).backgroundColor === 'rgba(0, 0, 0, 0)') track = track.parentElement!;
+      const behind = over(getComputedStyle(track).backgroundColor, [255, 255, 255]);
+      return Array.from(tabs.querySelectorAll('[role="tab"]')).map((tab) => {
+        const text = Array.from(tab.querySelectorAll('div')).find((d) => d.textContent && !d.children.length)!;
+        const on = tab.getAttribute('aria-checked') === 'true';
+        // The chosen option's own pill, else the track.
+        const pill = Array.from(tab.querySelectorAll('div')).find(
+          (d) =>
+            getComputedStyle(d).position === 'absolute' && getComputedStyle(d).backgroundColor !== 'rgba(0, 0, 0, 0)',
+        );
+        const fill = on && pill ? over(getComputedStyle(pill).backgroundColor, behind) : behind;
+        return ratio(over(getComputedStyle(text).color, fill), fill);
+      });
+    });
+    expect(contrast).toHaveLength(2);
+    for (const c of contrast) expect(c).toBeGreaterThanOrEqual(4.5);
+    await shot(page, 'N15-phone-browse-rows');
+
+    // Sort: Top rated. The page is one grid of it: no billboard, no rows.
+    await movies.getByTestId('browse-movie-f-sort').click();
+    await page.getByTestId('browse-movie-sort-rated').click();
+    await expect(movies.getByTestId('browse-movie-cell-0')).toBeVisible();
+    await expect(movies.getByTestId('browse-movie-play')).toHaveCount(0);
+    await expect(movies.getByTestId('card-browse-movie-trending-0')).toHaveCount(0);
+    await shot(page, 'N15-phone-browse-sheet', false);
+    // Popular, picked by hand, is a choice too: still the grid.
+    await page.getByTestId('browse-movie-sort-popular').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('browse-movie-dialog')).toHaveCount(0);
+    await expect(movies.getByTestId('browse-movie-f-sort')).toHaveText('Popular');
+    await expect(movies.getByTestId('browse-movie-cell-0')).toBeVisible();
+    await expect(movies.getByTestId('card-browse-movie-trending-0')).toHaveCount(0);
+    await shot(page, 'N15-phone-browse-grid');
+    // Series keeps its own: no filter, its rows.
+    await movies.getByTestId('browse-movie-to-series').click();
+    await expect(series.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await expect(series.getByTestId('browse-series-f-sort')).toHaveText('Sort');
+    await series.getByTestId('browse-series-to-movie').click();
+    // Clear: the rows and the billboard again, the Sort chip unset.
+    await movies.getByTestId('browse-movie-f-clear').click();
+    await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeVisible();
+    await expect(movies.getByTestId('browse-movie-play')).toBeVisible();
+    await expect(movies.getByTestId('browse-movie-f-sort')).toHaveText('Sort');
+    await expect(movies.getByTestId('browse-movie-cell-0')).toHaveCount(0);
+  });
+
+  test('N16. @phone Search on Series: the rows with no filter; Top rated, then Popular picked by hand: one grid; Clear: the rows again', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByTestId('menu-search').click();
+    await page.getByTestId('search-type-series').click();
+    await expect(page.getByTestId('card-search-row-trending-0')).toBeVisible();
+    await expect(page.getByTestId('search-f-sort')).toHaveText('Sort');
+    await expect(page.getByTestId('search-f-clear')).toHaveCount(0);
+    await page.getByTestId('search-f-sort').click();
+    await page.getByTestId('search-sort-rated').click();
+    await expect(page.getByTestId('search-t-0')).toBeVisible();
+    await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
+    await page.getByTestId('search-sort-popular').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('search-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('search-f-sort')).toHaveText('Popular');
+    await expect(page.getByTestId('search-t-0')).toBeVisible();
+    await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
+    // Clear is in view without a swipe: the first chip after the type.
+    await expect(page.getByTestId('search-f-clear')).toBeInViewport();
+    await shot(page, 'N16-phone-search-grid');
+    await page.getByTestId('search-f-clear').click();
+    await expect(page.getByTestId('card-search-row-trending-0')).toBeVisible();
+    await expect(page.getByTestId('search-t-0')).toHaveCount(0);
+    await expect(page.getByTestId('search-f-sort')).toHaveText('Sort');
+    await shot(page, 'N16-phone-search-rows');
   });
 
   test('N2. @phone Search starts where it was opened: a chip per section, "Also in" switches it, × searches everything; recents per scope', async ({
@@ -228,7 +333,7 @@ test.describe('TV', () => {
     await expect.poll(() => focusedTestId(page)).not.toBeNull();
   });
 
-  test('N11. keys: Movies › Filters › a genre and a sort › the grid of that type › a title › Back keeps them', async ({
+  test('N11. keys: Movies › its chips › a genre and a sort: one grid on the page › a title › Back keeps them › Clear: the rows again', async ({
     page,
   }) => {
     const asked: string[] = [];
@@ -239,13 +344,14 @@ test.describe('TV', () => {
     await openApp(page);
     await openSection(page, 'movies');
     await expect.poll(() => focusedTestId(page)).toBe('browse-play');
-    // The header: Search, then Filters, which opens the grid on its filter chips.
+    // The header: the name and the chips, no Filters button; the Sort chip unset.
+    await expect(page.getByTestId('browse-f-sort')).toHaveText('Sort');
+    await shot(page, 'N11-tv-rows');
     await press(page, 'ArrowUp', 1, 300);
-    await press(page, 'ArrowRight', 1, 300);
-    expect(await focusedTestId(page)).toBe('browse-filters');
-    await press(page, 'Enter', 1, 600);
-    await expect.poll(() => focusedTestId(page)).toBe('browse-f-genre');
-    // Genre: the dialog on AND, Down to the genres, Right to Action (the mock's 28, "Azione"); it applies at once.
+    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'browse-f-genre'; i++) await press(page, 'ArrowLeft');
+    expect(await focusedTestId(page)).toBe('browse-f-genre');
+    // Genre: the dialog on AND, Down to the genres, Right to Action (the mock's 28, "Azione"); it applies at once and
+    // the page turns into the grid behind the dialog.
     await press(page, 'Enter', 1, 500);
     await expect(page.getByTestId('browse-dialog')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('browse-genre-all');
@@ -253,6 +359,7 @@ test.describe('TV', () => {
     for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'browse-genre-28'; i++) await press(page, 'ArrowRight');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('browse-genre-28')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('browse-play')).toHaveCount(0);
     await shot(page, 'N11-tv-filters');
     // Back closes the dialog, on its chip, which shows the genre; then Sort: Top rated.
     await press(page, 'Escape', 1, 400);
@@ -261,7 +368,7 @@ test.describe('TV', () => {
     await expect(page.getByTestId('browse-f-genre')).toHaveText('Azione');
     await press(page, 'ArrowRight', 1, 300);
     await press(page, 'Enter', 1, 500);
-    await press(page, 'ArrowRight', 1, 250);
+    for (let i = 0; i < 3 && (await focusedTestId(page)) !== 'browse-sort-rated'; i++) await press(page, 'ArrowRight');
     expect(await focusedTestId(page)).toBe('browse-sort-rated');
     await press(page, 'Enter', 1, 300);
     await press(page, 'Escape', 1, 400);
@@ -279,10 +386,15 @@ test.describe('TV', () => {
     await press(page, 'Escape', 1, 600);
     await expect.poll(() => focusedTestId(page)).toBe('browse-cell-1');
     await expect(page.getByTestId('browse-f-genre')).toHaveText('Azione');
-    // Back leaves the grid for the first screen, on Filters.
-    await press(page, 'Escape', 1, 600);
-    await expect(page.getByTestId('browse-heading')).toHaveCount(0);
-    await expect.poll(() => focusedTestId(page)).toBe('browse-filters');
+    // Up to the chips, to Clear (first once a filter is set), OK: the rows and the billboard again.
+    await press(page, 'ArrowUp', 1, 300);
+    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'browse-f-clear'; i++) await press(page, 'ArrowLeft');
+    expect(await focusedTestId(page)).toBe('browse-f-clear');
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('browse-play')).toBeVisible();
+    await expect(page.getByTestId('browse-cell-0')).toHaveCount(0);
+    await expect(page.getByTestId('browse-f-sort')).toHaveText('Sort');
+    await expect.poll(() => focusedTestId(page)).toBe('browse-f-genre');
   });
 
   test("N4. keys: the rail's Search starts from the section shown (Movies, Library); OK on its chip searches everything", async ({
@@ -310,7 +422,7 @@ test.describe('TV', () => {
     await shot(page, 'N4-tv-search-library');
   });
 
-  test('N12. keys: Search › Series › Sort: Top rated › the filtered grid; Up to the filters, Back to the field; a query ranks', async ({
+  test('N12. keys: Search › Series › Sort: Top rated › the filtered grid; Up to the filters, Back to the field; Popular keeps the grid, Clear brings the rows; a query ranks', async ({
     page,
   }) => {
     const asked: string[] = [];
@@ -352,6 +464,23 @@ test.describe('TV', () => {
     // Down from the field: the chips, on the one last used.
     await press(page, 'ArrowDown', 1, 300);
     expect(await focusedTestId(page)).toBe('search-f-sort');
+    // Popular picked by hand is a choice too: still the grid (the rows are only for no filter at all).
+    await press(page, 'Enter', 1, 500);
+    await press(page, 'ArrowLeft', 1, 250);
+    expect(await focusedTestId(page)).toBe('search-sort-popular');
+    await press(page, 'Enter', 1, 300);
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('search-f-sort')).toHaveText('Popular');
+    await expect(page.getByTestId('search-t-0')).toBeVisible();
+    await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
+    // Clear (the first chip once a filter is set): the rows again, Sort unset.
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'search-f-clear'; i++) await press(page, 'ArrowLeft');
+    expect(await focusedTestId(page)).toBe('search-f-clear');
+    await press(page, 'Enter', 1, 500);
+    await expect(page.getByTestId('card-search-row-trending-0')).toBeVisible();
+    await expect(page.getByTestId('search-t-0')).toHaveCount(0);
+    await expect(page.getByTestId('search-f-sort')).toHaveText('Sort');
+    await expect.poll(() => focusedTestId(page)).toBe('search-f-genre');
     await press(page, 'ArrowUp', 1, 300);
     // A query: rows of results, the best match first.
     const word = await aWord('movie');
