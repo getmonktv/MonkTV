@@ -1095,7 +1095,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text variant="label" style={{ color: media.accent }} numberOfLines={1}>
+            <Text variant="label" style={{ color: media.bone }} numberOfLines={1}>
               {t.next}
             </Text>
             {countdown ? (
@@ -1211,7 +1211,7 @@ export const LiveFull = memo(function LiveFull(): ReactElement | null {
 
 // ── Skip ──
 
-/** Skip intro, recap or credits (and Back to live): a glass pill, the accent under the remote's focus. On touch, a line
+/** Skip intro, recap or credits (and Back to live): a scrim pill, solid under the remote's focus. On touch, a line
  *  under it runs out with the segment. */
 export function SkipPill({
   seg,

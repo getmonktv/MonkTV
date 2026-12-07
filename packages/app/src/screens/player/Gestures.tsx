@@ -451,9 +451,9 @@ export function GestureGuide({ live, seekable }: { live: boolean; seekable: bool
         testID="player-guide"
       >
         <View style={{ alignItems: 'center' }}>
-          <View style={[guide.pill, { borderRadius: u.radius.pill, borderColor: media.accent }]}>
-            <Icon name="tip" size={16} color={media.accent} />
-            <Text variant="label" style={{ color: media.accent, marginLeft: 6 }}>
+          <View style={[guide.pill, { borderRadius: u.radius.pill, borderColor: media.line2 }]}>
+            <Icon name="tip" size={16} color={media.bone} />
+            <Text variant="label" style={{ color: media.bone, marginLeft: 6 }}>
               {sh.tip}
             </Text>
           </View>

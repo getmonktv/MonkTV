@@ -1056,7 +1056,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [t]);
 
   // ── Look ──
-  // Wide screens (TV, desktop): the title at the top left (an accent line, the logo or the name, the episode, the tags;
+  // Wide screens (TV, desktop): the title at the top left (the logo or the name, the episode, the tags;
   // paused, the synopsis), the clock and when it ends at the top right; at the bottom a row of icons (the focused one
   // says what it is) over the bar. Phones: back, lock and Playback at the top, play/pause in the middle, the title, its
   // icons, the bar and what plays (audio, subtitles, speed: a tap opens them) at the bottom.
@@ -1112,7 +1112,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     shown && shown.kind === 'channel' ? (
       <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="player-name">
         {number !== undefined ? (
-          <Text variant="title" style={{ marginRight: sp(24, 10), color: media.accent }}>
+          <Text variant="title" style={{ marginRight: sp(24, 10), color: media.bone }}>
             {String(number)}
           </Text>
         ) : null}
@@ -1130,18 +1130,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       </Text>
     ) : null;
 
-  // Wide: the title block, behind a thin accent line (brighter while paused).
+  // Wide: the title block, Paper on the scrim (red only for Play, pressed and live).
   const titleWide = (
     <View style={{ flexDirection: 'row', flex: 1 }}>
-      <View
-        style={{
-          width: Math.max(2, u.px(4)),
-          borderRadius: 2,
-          marginRight: u.px(24),
-          backgroundColor: media.accent,
-          opacity: paused ? 0.85 : 0.5,
-        }}
-      />
       <View style={{ flex: 1, maxWidth: u.px(paused ? 1240 : 1040) }}>
         {isTitle && logoUri ? (
           <Logo uri={logoUri} width={u.px(560)} height={u.px(120)} logoWidth={u.px(520)}>

@@ -475,7 +475,7 @@ export const RailCell = memo(function RailCell({
           paddingLeft: sz.pad + (entry.indent ? (u.stacked ? 16 : u.px(24)) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
-          // The focus is the inverted card (as ARVIO's category sidebar); the chosen one keeps its accent.
+          // The focus is the inverted card (as ARVIO's category sidebar); the chosen one keeps its mark in the text colour.
           backgroundColor: focused ? color.solid : selected ? color.cardFocus : 'transparent',
         },
         moved,
@@ -492,7 +492,7 @@ export const RailCell = memo(function RailCell({
             bottom: sz.railRow * 0.25,
             width: Math.max(3, u.px(4)),
             borderRadius: 4,
-            backgroundColor: color.accent,
+            backgroundColor: color.bone,
           }}
         />
       ) : null}
@@ -501,7 +501,7 @@ export const RailCell = memo(function RailCell({
           <Icon
             name="search"
             size={u.stacked ? 18 : u.px(28)}
-            color={focused ? color.ink : selected ? color.accent : color.ash}
+            color={focused ? color.ink : selected ? color.bone : color.ash}
           />
         </View>
       ) : null}

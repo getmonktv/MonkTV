@@ -510,7 +510,7 @@ const Cell = memo(function Cell({
             }}
           >
             <View
-              style={{ width: `${progress * 100}%`, height: '100%', borderRadius: 2, backgroundColor: color.accent }}
+              style={{ width: `${progress * 100}%`, height: '100%', borderRadius: 2, backgroundColor: color.bone }}
             />
           </View>
         ) : null}

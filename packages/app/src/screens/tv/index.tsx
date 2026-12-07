@@ -1484,7 +1484,7 @@ function PhoneTv(p: {
                         <Icon
                           name={e.kind === 'fav' ? 'star-on' : e.kind === 'recent' ? 'recall' : 'live'}
                           size={20}
-                          color={color.accent}
+                          color={color.bone}
                         />
                         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                           <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('600') }}>
