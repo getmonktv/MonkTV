@@ -530,6 +530,8 @@ export interface Platform {
   /** An image already loaded or prefetched in this session (the device's memory has it): it may show while a key is
    *  held, as it starts no request. */
   imageCached(uri: string): boolean;
+  /** A prefetch of it failed lately (a logo that 404s): not asked again for 10 minutes. */
+  imageFailed(uri: string): boolean;
   /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
    *  theme. Re-applied after immersive(false). */
   setAppearance(a: Appearance): void;

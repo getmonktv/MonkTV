@@ -36,6 +36,7 @@ export const platform = {
   rootBack: 'stay',
   prefetchImages: () => undefined,
   imageCached: () => false,
+  imageFailed: () => false,
   setAppearance: () => undefined,
   ready: () => undefined,
 } satisfies Platform;

@@ -13,6 +13,8 @@ const FAILED_MS = 10 * 60_000; // as ARVIO: a failed URL (a logo that 404s, a de
 const failed = new Map<string, number>();
 /** A URL that failed lately: not asked again. */
 export function failedLately(uri: string): boolean {
+  // A prefetch that failed (the title the user rested on: its logo) counts too.
+  if (platform.imageFailed(uri)) return true;
   const at = failed.get(uri);
   if (at === undefined) return false;
   if (Date.now() - at < FAILED_MS) return true;

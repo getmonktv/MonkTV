@@ -1,5 +1,5 @@
 // The platform of the DOM targets (web, Tizen, webOS). They differ only in what `DomTarget` holds.
-import { PLAIN, keyHub, signal } from '../common';
+import { PLAIN, imageFailed, keyHub, signal } from '../common';
 import type { Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } from '../types';
 import { toKey, type KeyMap } from './keys';
 import { createAnimation } from './motion';
@@ -290,6 +290,7 @@ export function domPlatform(t: DomTarget) {
     ...(t.exit ? { exit: t.exit } : {}),
     prefetchImages,
     imageCached,
+    imageFailed,
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
     ...(t.isTV ? {} : { systemScheme: systemScheme() }),
     ...(t.speech ? { speech: t.speech } : {}),

@@ -2,7 +2,7 @@
 // builds' (native/input.kepler.tsx is Vega's key source); storage, images and the rest are Vega's own.
 import { AppState } from 'react-native';
 import AsyncStorage from '@amazon-devices/react-native-async-storage__async-storage';
-import { decode, encode, fromBase64, PLAIN, SelectedTab, signal, toBase64 } from '../common';
+import { decode, encode, fromBase64, imageFailed, PLAIN, SelectedTab, signal, toBase64 } from '../common';
 import { createAnimation } from '../native/motion';
 import { nativeRoot, onKey, setBackLeaves, watchKeys } from '../native/ui';
 import type { Kv, Platform, SecretStore } from '../types';
@@ -83,6 +83,7 @@ export const platform = {
   rootBack: 'leave',
   prefetchImages,
   imageCached,
+  imageFailed,
   setAppearance: noop,
   ready: noop,
 } satisfies Platform;

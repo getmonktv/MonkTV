@@ -258,3 +258,19 @@ export function squareCrop(
     out: Math.max(1, Math.min(Math.round(side), size)),
   };
 }
+
+const FAILED_MS = 10 * 60_000;
+const failedImages = new Map<string, number>();
+/** A prefetch of this image failed: a Picture does not ask for it again for 10 minutes (as ARVIO's failed URLs). */
+export function noteImageFailed(u: string): void {
+  if (failedImages.size > 500) failedImages.clear();
+  failedImages.set(u, Date.now());
+}
+/** A prefetch of this image failed in the last 10 minutes. */
+export function imageFailed(u: string): boolean {
+  const at = failedImages.get(u);
+  if (at === undefined) return false;
+  if (Date.now() - at < FAILED_MS) return true;
+  failedImages.delete(u);
+  return false;
+}

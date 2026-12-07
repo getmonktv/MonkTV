@@ -12,6 +12,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
+import { noteImageFailed } from '../common';
 
 let focusReady = false;
 
@@ -183,6 +184,7 @@ export function prefetchImages(urls: readonly string[]): void {
     };
     img.onerror = () => {
       asked.delete(u);
+      noteImageFailed(u);
     };
     img.src = u;
   }

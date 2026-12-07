@@ -11,7 +11,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-import { LINEAR_ENDS } from '../common';
+import { LINEAR_ENDS, noteImageFailed } from '../common';
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // React Native draws CSS radial gradients itself (backgroundImage); expo-linear-gradient has no radial one.
@@ -83,10 +83,12 @@ export function prefetchImages(urls: readonly string[]): void {
   if (!fresh.length) return;
   if (asked.size > 1000) asked.clear();
   for (const u of fresh) asked.add(u);
-  Image.prefetch(fresh, 'memory-disk').then(
-    (ok) => ok && fresh.forEach(see),
-    () => undefined,
-  );
+  // One by one: a URL that fails (a logo that 404s) is known, and not asked again by a Picture.
+  for (const u of fresh)
+    Image.prefetch(u, 'memory-disk').then(
+      (ok) => (ok ? see(u) : noteImageFailed(u)),
+      () => noteImageFailed(u),
+    );
 }
 
 declare const process: { env: { EXPO_PUBLIC_TV?: string } };

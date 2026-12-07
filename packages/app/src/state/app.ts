@@ -203,8 +203,7 @@ export function openTitle(t: Title): void {
   opened.delete(t.id);
   opened.set(t.id, t);
   if (opened.size > 100) opened.delete(opened.keys().next().value as string);
-  warmTitle(t);
-  if (warm) warm.opened = true;
+  warmUp(t, true);
 }
 
 let warm: { id: string; ctl: AbortController; opened: boolean } | undefined;
@@ -213,17 +212,25 @@ let warm: { id: string; ctl: AbortController; opened: boolean } | undefined;
  *  the title page's sizes, into the device's image cache, so the page opens with them. One title at a time: the next
  *  one gives the last up unless it was opened. Never a stream, never a source. */
 export function warmTitle(t: Title): void {
-  if (warm?.id === t.id) return;
+  warmUp(t, false);
+}
+function warmUp(t: Title, open: boolean): void {
+  if (warm?.id === t.id) {
+    if (open) warm.opened = true;
+    return;
+  }
   if (warm && !warm.opened) warm.ctl.abort();
-  const w = (warm = { id: t.id, ctl: new AbortController(), opened: false });
+  const w = (warm = { id: t.id, ctl: new AbortController(), opened: open });
   const catalog = getCatalog();
   const known = catalog.knownTitle(t.id);
   // The title page's art (the list's backdrop is the detail's URL): at once when the card knows it.
   if (!known && t.backdrop) platform.prefetchImages([t.backdrop]);
   const images = (d: TitleDetail): void => {
     if (w.ctl.signal.aborted) return;
-    // A logo shows only by night (ui/Logo.tsx).
-    const urls = [d.backdrop ?? d.poster, color.dark ? d.logo : undefined].filter((u): u is string => !!u);
+    // A logo shows only by night (ui/Logo.tsx). Once the title is opened its page asks for the logo itself: asked twice
+    // at once, a logo that fails would be requested twice.
+    const logo = color.dark && !w.opened ? d.logo : undefined;
+    const urls = [d.backdrop ?? d.poster, logo].filter((u): u is string => !!u);
     if (urls.length) platform.prefetchImages(urls);
   };
   if (known) images(known);

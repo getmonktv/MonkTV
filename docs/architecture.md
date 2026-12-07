@@ -305,6 +305,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`coolTitle`) unless it was opened. The page then takes the known detail in its first frame; `ui/Logo.tsx` decides
   on a logo the device has in memory at once, with no fade; the backdrop is the card's until the detail answers
   (never a poster swapped for a backdrop); a series' season bar and episodes are skeletons until the detail.
+  A prefetch that fails (a logo that 404s) is not asked again for 10 minutes (`platform.imageFailed`, read by
+  `ui/Image.tsx` `failedLately`); an opened title's page asks for its logo itself, so a failing logo is asked once.
   `loading.spec.ts` measures tap / OK → the page complete and what moved or came late.
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
