@@ -3,7 +3,7 @@
 // view's stop() deinitializes it, which releases the system's player and its network, before the next one exists.
 import { KeplerCaptionsView, KeplerVideoSurfaceView, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
 import { createElement, Fragment, useLayoutEffect, useState } from 'react';
-import { type Fit, StreamError, type Track } from '../types';
+import { type Fit, StreamError, type Track, kindOf } from '../types';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */
@@ -19,12 +19,14 @@ interface MediaTrack {
   language: string;
   enabled?: boolean;
   mode?: string;
+  kind?: string;
 }
 const each = <T>(l: ListLike<T> | undefined): T[] => Array.from({ length: l?.length ?? 0 }, (_, i) => l![i]!);
 const tracks = (l: ListLike<MediaTrack> | undefined): Track[] =>
   each(l).map((t, i) => ({
     id: String(i),
-    label: t.label || t.language || `Track ${i + 1}`,
+    label: t.label || '',
+    ...kindOf(t),
     ...(t.language ? { language: t.language } : {}),
   }));
 

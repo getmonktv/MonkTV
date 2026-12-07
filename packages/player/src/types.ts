@@ -29,10 +29,12 @@ export type Format = 'hls' | 'ts' | 'mp4' | 'mkv' | 'other';
  *  stream. */
 export interface Subtitle {
   url: string;
-  /** '' when the source gives none: the app names the language. */
+  /** The file's own name (a release, "English [CC]"); '' when the source gives none: the app names the language. */
   label: string;
   language?: string;
   format: 'srt' | 'vtt';
+  /** Who gives it: the add-on's or the server's name, shown beside it. */
+  from?: string;
 }
 
 export interface Stream {
@@ -97,10 +99,25 @@ export type OpenResult = { ok: true } | { ok: false; failure: PlayFailure } | { 
 
 export type Status = 'idle' | 'opening' | 'playing' | 'paused' | 'buffering' | 'ended' | 'failed';
 
+/** An audio or text track. Engines fill what they know; the app names the language and says the rest. */
 export interface Track {
   id: string;
+  /** Its own title ('' when none): the file's ("FORCED", "Commentary"), the stream's rendition, a release name. */
   label: string;
   language?: string;
+  /** Text: shown only where the dialogue is in another language. */
+  forced?: boolean;
+  /** Text: for the deaf and hard of hearing (SDH, captions): sounds are written too. */
+  sdh?: boolean;
+  /** Audio: a commentary or an audio description. */
+  commentary?: boolean;
+  /** Audio: channels (2 stereo, 6 is 5.1, 8 is 7.1). */
+  channels?: number;
+  /** Audio: the codec as the engine names it ('eac3', 'mp4a.40.2', 'truehd'). */
+  codec?: string;
+  /** Text: a file next to the video (Stream.subtitles), and who gives it (Subtitle.from, '' when unknown). Absent on the
+   *  video's own tracks. */
+  from?: string;
 }
 
 export interface PlaybackState {
@@ -349,10 +366,40 @@ const ALIAS: Record<string, string> = {
   ind: 'id',
   may: 'ms',
   msa: 'ms',
+  ben: 'bn',
+  lit: 'lt',
+  lav: 'lv',
+  bos: 'bs',
+  mal: 'ml',
+  mac: 'mk',
+  mkd: 'mk',
+  baq: 'eu',
+  eus: 'eu',
+  geo: 'ka',
+  kat: 'ka',
+  arm: 'hy',
+  hye: 'hy',
+  fil: 'tl',
+  tgl: 'tl',
+  zht: 'zh',
+  zhe: 'zh',
+  ze: 'zh',
+  spn: 'es',
+  ea: 'es',
+  pom: 'pt',
+  pb: 'pt',
 };
 /** A language's two-letter key, whether it is written 'it', 'it-IT', 'ita' or 'deu': two are the same language when
  *  their keys are. */
 export function languageKey(l: string | undefined): string {
   const p = (l ?? '').toLowerCase().split(/[-_]/)[0]!;
   return ALIAS[p] ?? p.slice(0, 2);
+}
+
+/** What an HTML media track's `kind` says: captions are for the deaf and hard of hearing; a commentary or a described
+ *  audio is not the film's own sound. */
+export function kindOf(t: { kind?: string }): Pick<Track, 'sdh' | 'commentary'> {
+  if (t.kind === 'captions') return { sdh: true };
+  if (t.kind === 'commentary' || t.kind === 'descriptions' || t.kind === 'main-desc') return { commentary: true };
+  return {};
 }

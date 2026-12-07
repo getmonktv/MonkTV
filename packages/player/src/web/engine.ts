@@ -5,7 +5,7 @@ import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, type EnginePip, httpError, notMedia } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
-import { LIVE_BUFFER_S, StreamError, SUBTITLE_RGB } from '../types';
+import { kindOf, LIVE_BUFFER_S, StreamError, SUBTITLE_RGB } from '../types';
 import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
 
 type Emit = (e: EngineEvent) => void;
@@ -15,6 +15,25 @@ interface Running {
   pause?(): void;
   audio(id: string): void;
   text(id: string | null): void;
+}
+
+/** What an HLS rendition says of itself: FORCED=YES, the accessibility CHARACTERISTICS (SDH, described video),
+ *  CHANNELS="6" and its codec. */
+function renditionOf(t: {
+  forced?: boolean;
+  characteristics?: string;
+  channels?: string;
+  audioCodec?: string;
+}): Partial<Track> {
+  const c = t.characteristics ?? '';
+  const ch = parseInt(t.channels ?? '', 10);
+  return {
+    ...(t.forced ? { forced: true } : {}),
+    ...(/transcribes-spoken-dialog|describes-music-and-sound/.test(c) ? { sdh: true } : {}),
+    ...(/describes-video/.test(c) ? { commentary: true } : {}),
+    ...(ch > 0 ? { channels: ch } : {}),
+    ...(t.audioCodec ? { codec: t.audioCodec } : {}),
+  };
 }
 
 const MP4_AVC = 'video/mp4; codecs="avc1.42E01E,mp4a.40.2"';
@@ -610,14 +629,16 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
           state({
             audio: hls.audioTracks.map((t, i): Track => ({
               id: String(i),
-              label: t.name || t.lang || `Audio ${i + 1}`,
+              label: t.name || '',
               ...(t.lang ? { language: t.lang } : {}),
+              ...renditionOf(t),
             })),
             text: hls.subtitleTracks
               .map((t, i): Track => ({
                 id: String(i),
-                label: t.name || t.lang || `Subtitles ${i + 1}`,
+                label: t.name || '',
                 ...(t.lang ? { language: t.lang } : {}),
+                ...renditionOf(t),
               }))
               .concat(side.list),
             audioId: String(hls.audioTrack),
@@ -732,7 +753,8 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         p.load();
       } else {
         const vt = v as HTMLVideoElement & {
-          audioTracks?: ArrayLike<{ id: string; label: string; language: string; enabled: boolean }> & EventTarget;
+          audioTracks?: ArrayLike<{ id: string; label: string; language: string; kind: string; enabled: boolean }> &
+            EventTarget;
         };
         const tracks = () => {
           const audio: Track[] = [],
@@ -745,8 +767,9 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
               const t = at[i]!;
               audio.push({
                 id: String(i),
-                label: t.label || t.language || `Audio ${i + 1}`,
+                label: t.label || '',
                 ...(t.language ? { language: t.language } : {}),
+                ...kindOf(t),
               });
               if (t.enabled) audioId = String(i);
             }
@@ -755,8 +778,9 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
             if (side.owns(t)) continue;
             text.push({
               id: String(i),
-              label: t.label || t.language || `Subtitles ${i + 1}`,
+              label: t.label || '',
               ...(t.language ? { language: t.language } : {}),
+              ...kindOf(t),
             });
             if (t.mode === 'showing') textId = String(i);
           }

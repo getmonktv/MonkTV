@@ -17,10 +17,15 @@ afterEach(() => {
 });
 
 describe('subtitle files', () => {
-  it('are listed as x0…xN with their language', () => {
-    expect(sidecarTracks([sub, { url: 'u', label: '', format: 'vtt' }])).toEqual([
-      { id: 'x0', label: 'Italiano', language: 'it' },
-      { id: 'x1', label: '' },
+  it('are listed as x0…xN with their language and who gives them', () => {
+    expect(
+      sidecarTracks([
+        { ...sub, from: 'OpenSubtitles v3' },
+        { url: 'u', label: '', format: 'vtt' },
+      ]),
+    ).toEqual([
+      { id: 'x0', label: 'Italiano', language: 'it', from: 'OpenSubtitles v3' },
+      { id: 'x1', label: '', from: '' },
     ]);
     expect(sidecarTracks()).toEqual([]);
   });

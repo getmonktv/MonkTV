@@ -68,7 +68,12 @@ From `@monktv/player` (each build's entry):
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
 `Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
-`LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
+`kindOf`, `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
+
+A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
+app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
+`codec`. A subtitle file of `Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from`
+that names who gives it (`''` when unknown); the video's own tracks have no `from`.
 
 ## Usage
 

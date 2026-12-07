@@ -47,6 +47,11 @@ interface MpvTrack {
   title?: string;
   lang?: string;
   selected?: boolean;
+  forced?: boolean;
+  'hearing-impaired'?: boolean;
+  'visual-impaired'?: boolean;
+  codec?: string;
+  'demux-channel-count'?: number;
   /** A file added with sub-add, and its path (mpv's track-list/N/external-filename). */
   external?: boolean;
   'external-filename'?: string;
@@ -227,8 +232,13 @@ function Video(p: VideoProps & { MpvView: ComponentType<MpvProps> }) {
           .filter((t) => t.type === type && !own(t))
           .map((t) => ({
             id: String(t.id),
-            label: t.title || t.lang || `Track ${t.id}`,
+            label: t.title || '',
             ...(t.lang ? { language: t.lang } : {}),
+            ...(t.forced ? { forced: true } : {}),
+            ...(t['hearing-impaired'] ? { sdh: true } : {}),
+            ...(t['visual-impaired'] ? { commentary: true } : {}),
+            ...(type === 'audio' && t.codec ? { codec: t.codec } : {}),
+            ...(type === 'audio' && t['demux-channel-count'] ? { channels: t['demux-channel-count'] } : {}),
           }));
       for (const t of all) if (own(t)) side.ids.set(OWN.exec(t['external-filename']!)![1]!, String(t.id));
       now.audio = of('audio');
