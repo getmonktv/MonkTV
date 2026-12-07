@@ -156,13 +156,14 @@ interface MpegtsPlayer {
 }
 const NOT_MEDIA = 'not-media:';
 
-/** The end of the buffered range the picture is in, or the picture's time. */
-function bufferedEnd(v: HTMLVideoElement): number {
+/** The buffered range the picture is in (half a second either side counts), or undefined. */
+function around(v: HTMLVideoElement): [number, number] | undefined {
   const b = v.buffered,
     t = v.currentTime;
-  for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.5 && t <= b.end(i) + 0.5) return b.end(i);
-  return t;
+  for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.5 && t <= b.end(i) + 0.5) return [b.start(i), b.end(i)];
+  return undefined;
 }
+const bufferedEnd = (v: HTMLVideoElement): number => around(v)?.[1] ?? v.currentTime;
 
 /** mpegts.js's own copy of its config, which its live sync reads at every timeupdate (1.8.2: MSEPlayer's engine on the
  *  main thread). Undefined if an update moved it; a unit test fails then. */
@@ -659,12 +660,9 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         );
         // What it holds around the picture: the buffered range the picture is in, a little short of each end.
         range = () => {
-          const b = v.buffered,
+          const r = around(v),
             t = v.currentTime;
-          for (let i = 0; i < b.length; i++)
-            if (t >= b.start(i) - 0.5 && t <= b.end(i) + 0.5)
-              return { back: t - b.start(i) - 0.5, ahead: b.end(i) - t - 1 };
-          return { back: 0, ahead: 0 };
+          return r ? { back: t - r[0] - 0.5, ahead: r[1] - t - 1 } : { back: 0, ahead: 0 };
         };
         // mpegts.js plays faster until it reaches the end of what it holds (liveSync). Once the user paused or went back,
         // the stream plays on from there at its own speed; a seek to the end of the buffer catches up again.
