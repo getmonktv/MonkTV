@@ -15,7 +15,7 @@ export const DEFAULT_VIEW: LibraryView = { sort: 'added', kind: 'all' };
 export const isDefault = (v: LibraryView): boolean => v.sort === 'added' && v.kind === 'all';
 
 /** Lower case, without accents: "Amélie" matches "amelie". */
-export const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** Whether a name matches what was typed (every word, anywhere). */
 export function matches(names: ReadonlyArray<string | undefined>, q: string): boolean {

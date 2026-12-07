@@ -32,7 +32,6 @@ export const strings: Dict<{
   later: string;
   until: string;
   nowLine: string;
-  searchingGuide: string;
   channelCount: { one: string; other: string };
   noResults: string;
   catalogDown: string;
@@ -74,7 +73,6 @@ export const strings: Dict<{
     later: 'Later',
     until: 'until {time}',
     nowLine: 'Now: {title}',
-    searchingGuide: 'Searching the guide…',
     channelCount: { one: '{n} channel', other: '{n} channels' },
     noResults: 'No results for “{q}”.',
     catalogDown: 'Movies and series did not load. Check the connection.',
@@ -116,7 +114,6 @@ export const strings: Dict<{
     later: 'Più tardi',
     until: 'fino alle {time}',
     nowLine: 'Ora: {title}',
-    searchingGuide: 'Ricerca nella guida…',
     channelCount: { one: '{n} canale', other: '{n} canali' },
     noResults: 'Nessun risultato per «{q}».',
     catalogDown: 'Film e serie non caricati. Controlla la connessione.',

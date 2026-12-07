@@ -104,7 +104,7 @@ export const GENRES: Readonly<Record<Kind, readonly number[]>> = {
 export const genreType = (k: Kind): MediaType => (k === 'movie' ? 'movie' : 'series');
 
 /** A genre id in the numbering of `kind`: films and series name some genres differently (Action → Action & Adventure). */
-export function remapGenre(id: number, kind: Kind): number {
+function remapGenre(id: number, kind: Kind): number {
   const tv: Record<number, number> = { 28: 10759, 12: 10759, 14: 10765, 878: 10765, 10752: 10768 };
   const film: Record<number, number> = { 10759: 28, 10765: 878, 10768: 10752, 10762: 10751 };
   return (kind === 'series' ? tv[id] : film[id]) ?? id;
@@ -229,13 +229,13 @@ export function discoverRowDef(kind: Kind, r: (typeof DISCOVER_ROWS)[number]): E
 
 /** TMDB genres of the genre rows: ARVIO's service page's first six (action, comedy, crime, drama, sci-fi, thriller;
  *  series have their own ids, and mystery for thriller). */
-export const GENRE_ROWS: Readonly<Record<MediaType, readonly number[]>> = {
+const GENRE_ROWS: Readonly<Record<MediaType, readonly number[]>> = {
   movie: [28, 35, 80, 18, 878, 53],
   series: [10759, 35, 80, 18, 10765, 9648],
 };
 
 /** A row of the first screen: a catalog row (`row`: its id in `Catalog.rows`) or a discover filter. */
-export type RowSpec = { key: string; row: string } | { key: string; filters: Filters };
+type RowSpec = { key: string; row: string } | { key: string; filters: Filters };
 
 /** The first screen's rows on TMDB: Trending, Popular, New releases (series: Airing), Top rated, six genres. */
 export function rowSpecs(type: MediaType): RowSpec[] {

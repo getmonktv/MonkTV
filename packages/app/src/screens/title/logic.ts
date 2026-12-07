@@ -36,7 +36,7 @@ export function heroBox(u: Ui, frame: Frame): HeroBox {
 }
 
 /** What the muted preview in the media box needs to go on. */
-export interface TrailerGate {
+interface TrailerGate {
   /** The page is the top entry (not the page an edge-swipe device keeps below). */
   top: boolean;
   /** A sheet or dialog is open. */
@@ -51,7 +51,7 @@ export function trailerMayRun(g: TrailerGate): boolean {
 }
 
 /** What it also needs to start (by itself, after REST_MS). */
-export interface AutoplayGate extends TrailerGate {
+interface AutoplayGate extends TrailerGate {
   /** The device shows trailers (the player's `trailers`). */
   device: boolean;
   /** Settings › Playback › Trailers. */
@@ -81,7 +81,7 @@ export interface EpisodeRef {
 }
 
 /** What the primary action plays. `resume` when it continues where the user stopped. */
-export interface Target {
+interface Target {
   ep?: EpisodeRef;
   resume?: { position: number; duration?: number };
 }

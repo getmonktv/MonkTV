@@ -32,7 +32,7 @@ import type { Frame } from '../../shell/screen';
 import { shortOverview } from './model';
 import { strings } from './strings';
 
-export interface BillboardProps {
+interface BillboardProps {
   /** Prefix of its focus keys and test ids ('home': home-play, home-info…). */
   id?: string;
   title: Title | undefined;

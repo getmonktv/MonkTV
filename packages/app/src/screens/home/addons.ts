@@ -7,10 +7,10 @@ import type { AddonCatalog, CatalogItem, Source } from '@monktv/sources';
 import { sources, useAdultShown, useSources } from '../../state';
 
 /** A row id of an add-on's list. */
-export const addonRowId = (sourceId: string, key: string): string => `addon:${sourceId}:${key}`;
+const addonRowId = (sourceId: string, key: string): string => `addon:${sourceId}:${key}`;
 
 /** The app's title for an add-on's item. */
-export function titleOf(i: CatalogItem): Title {
+function titleOf(i: CatalogItem): Title {
   const t: Title = { id: `imdb:${i.imdb}`, type: i.type, imdb: i.imdb, name: i.name };
   if (i.poster) t.poster = i.poster;
   if (i.year) t.year = i.year;
@@ -21,7 +21,7 @@ export function titleOf(i: CatalogItem): Title {
 const made = new Map<string, Row>();
 
 /** One list's row. Pages follow the add-on's own `skip` (the titles it already gave). */
-export function addonRow(source: Source, c: AddonCatalog): Row {
+function addonRow(source: Source, c: AddonCatalog): Row {
   const id = addonRowId(source.entry.id, c.key);
   const title = `${c.name} · ${source.entry.name}`;
   const key = `${id}\n${title}`;

@@ -48,7 +48,7 @@ import { strings } from './strings';
 export type FilterId = 'genre' | 'sort' | 'rating' | 'year' | 'cert' | 'lang';
 type Strings = (typeof strings)['en'];
 
-export interface FilterChipsProps {
+interface FilterChipsProps {
   /** Focus keys and test ids: `<prefix>-f-<chip>`, `<prefix>-type-<kind>`, the choices `<prefix>-<filter>-<value>`. */
   prefix: string;
   kind: Kind;
@@ -68,7 +68,7 @@ const without = (f: Filters, ...keys: (keyof Filters)[]): Filters => {
 };
 
 /** "2010s", "90s", or the years before the decades offered. */
-export function decadeName(t: Strings, d: number, year: number): string {
+function decadeName(t: Strings, d: number, year: number): string {
   if (d === OLDEST) return `${OLDEST}–${decadeYears(d, year).to}`;
   return t.decade.replace('{n}', d >= 2000 ? String(d) : String(d % 100).padStart(2, '0'));
 }

@@ -13,7 +13,7 @@ export const RECENT_MAX = 8;
 
 export type Outcome<T> = { value: T } | { failed: true };
 
-export interface SearchRunner {
+interface SearchRunner {
   /** What the user typed: the previous request is aborted now, the new one starts after DEBOUNCE_MS of rest. */
   input(text: string): void;
   /** Runs at once (a recent search was picked, the screen came back). */

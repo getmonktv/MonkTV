@@ -19,10 +19,6 @@ export const strings: Dict<{
   nextEpisode: string;
   minLeft: string;
   heroPage: string;
-  startTitle: string;
-  startBody: string;
-  startAdd: string;
-  startLater: string;
   /** The one-time hint for the held card, by touch and by remote. */
   /** A custom row's name when nothing narrows it. */
   rowName: Record<MediaType, Record<Sort, string>>;
@@ -43,10 +39,6 @@ export const strings: Dict<{
     nextEpisode: 'Next episode',
     minLeft: '{n} min left',
     heroPage: 'Title {n} of {total}',
-    startTitle: 'Get started',
-    startBody: 'Add a playlist, a panel, a server or an add-on to play what you see here.',
-    startAdd: 'Add a source',
-    startLater: 'Not now',
     rowName: {
       movie: {
         popular: 'Most popular movies',
@@ -78,10 +70,6 @@ export const strings: Dict<{
     nextEpisode: 'Prossimo episodio',
     minLeft: 'ancora {n} min',
     heroPage: 'Titolo {n} di {total}',
-    startTitle: 'Inizia',
-    startBody: 'Aggiungi una playlist, un pannello, un server o un add-on per guardare quello che vedi qui.',
-    startAdd: 'Aggiungi una fonte',
-    startLater: 'Non ora',
     rowName: {
       movie: {
         popular: 'Film più popolari',

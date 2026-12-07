@@ -212,7 +212,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
 
 // ── The grid area: skeletons, the grid, or what to do (also Search's filtered grid) ──
 
-export interface GridAreaProps<T> {
+interface GridAreaProps<T> {
   /** Test ids `<id>-grid`, `-loading`, `-empty`, `-more`; the grid's focus group `<id>-grid`. */
   id: string;
   u: Ui;

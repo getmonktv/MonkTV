@@ -19,7 +19,7 @@ export function builtInRows(catalog: Catalog): string[] {
   return [...OWN_ROWS, ...rows.slice(0, 3), ...(catalog.region ? [SERVICES_ROW] : []), ...rows.slice(3)];
 }
 
-export interface HomeEntry {
+interface HomeEntry {
   id: string;
   custom?: CustomRow;
 }

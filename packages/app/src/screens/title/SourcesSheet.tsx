@@ -180,7 +180,7 @@ function GroupView({
   );
 }
 
-export interface SourcesSheetProps {
+interface SourcesSheetProps {
   title: Title | TitleDetail;
   ep?: EpisodeRef;
   /** "S1 E3 Name" for an episode. */

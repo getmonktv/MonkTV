@@ -229,7 +229,7 @@ const EpisodeRow = memo(function EpisodeRow({
   );
 });
 
-export interface EpisodesProps {
+interface EpisodesProps {
   u: Ui;
   seasons: readonly Season[];
   /** Selected season number. */
