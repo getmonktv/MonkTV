@@ -1,4 +1,4 @@
-// "Type on your phone" for a TV form (Platform.phoneInput: Android TV only; nothing is drawn elsewhere). The button
+// "Type on your phone" for a TV form (Platform.phoneInput: Android TV and VIDAA; nothing is drawn elsewhere). The button
 // opens a dialog with a QR code; the page's server runs only while the dialog is open, and the dialog closes when the
 // phone has sent the fields (they fill the form, the user still confirms on the TV), after 10 minutes, when the app is
 // hidden, or on Back.

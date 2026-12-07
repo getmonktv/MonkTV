@@ -370,9 +370,9 @@ export interface PhoneSession {
 }
 
 /**
- * A form filled from a phone on the same network. A server of the device answers only on its local network address, at
- * a random one-time path, only while the session is open; it serves the page and takes one answer, then stops. The
- * values are never logged.
+ * A form filled from a phone on the same network. A server of the device (on VIDAA: the computer serving the app on the
+ * owner's network) answers at a random one-time path, only while the session is open; it serves the page and takes one
+ * answer, then stops. The values are never logged.
  */
 export interface PhoneInput {
   /** Starts the page (closing any other); undefined when the device has no local network address or no free port.
@@ -422,7 +422,7 @@ export type Haptic = 'impact' | 'select';
 export interface Platform {
   /** Where the system's launcher has a Continue watching row of its own (Android TV builds). */
   readonly launcher?: Launcher;
-  /** Typing a form on a phone: Android TV builds on a TV only, where typing with a remote is slow. */
+  /** Typing a form on a phone: Android TV builds on a TV, and VIDAA (where typing with a remote is slow). */
   readonly phoneInput?: PhoneInput;
   /** For display and diagnostics only. Never branch on it. */
   readonly name: string;

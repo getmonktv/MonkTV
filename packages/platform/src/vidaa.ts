@@ -1,14 +1,65 @@
 // Hisense VIDAA TVs: the app is a page the TV opens by its URL (no packaged apps). No public screensaver API for web
 // apps: playing video keeps the screen on. `Hisense_Exit` is the TV's own global.
-import type { Platform } from './types';
+import type { Platform, PhoneInput } from './types';
 import { chromeAtMost, domPlatform } from './dom';
 import { VIDAA_KEYS } from './dom/keys-vidaa';
+import { phonePage, phoneValues } from './phone-page';
 
 const g = (typeof window !== 'undefined' ? window : {}) as unknown as { Hisense_Exit?: () => void };
+
+/**
+ * Typing a form on a phone: the computer that serves this build on the owner's network (apps/web's `serve:vidaa`)
+ * carries the page to the phone and its answer back (`/phone` on the app's own address, apps/web/vite.config.ts). The
+ * TV waits for the answer with one held request at a time; any failure closes the form (the phone's page then says so).
+ */
+let current: (() => void) | undefined;
+const phoneInput: PhoneInput = {
+  async open(form, onValues) {
+    current?.();
+    const ctl = new AbortController();
+    let path: string | undefined;
+    let open = true;
+    const close = (): void => {
+      if (!open) return;
+      open = false;
+      ctl.abort();
+      if (current === close) current = undefined;
+      if (path) fetch(path, { method: 'DELETE' }).catch(() => undefined);
+    };
+    current = close;
+    try {
+      const r = await fetch('/phone', { method: 'POST', body: phonePage(form), signal: ctl.signal });
+      path = r.ok ? ((await r.json()) as { path?: string }).path : undefined;
+    } catch (_e) {
+      /* no relay: the form is typed on the TV */
+    }
+    if (!open || !path) {
+      // Closed while it opened: the relay's form goes too.
+      if (!open && path) fetch(path, { method: 'DELETE' }).catch(() => undefined);
+      close();
+      return undefined;
+    }
+    const wait = async (): Promise<void> => {
+      while (open) {
+        const r = await fetch(`${path}/answer`, { signal: ctl.signal, cache: 'no-store' });
+        if (r.status === 204) continue;
+        const body = r.status === 200 ? await r.text() : undefined;
+        if (!open) return;
+        open = false;
+        if (current === close) current = undefined;
+        if (body !== undefined) onValues(phoneValues(form, body) ?? {});
+        return;
+      }
+    };
+    wait().catch(close);
+    return { url: `${location.origin}${path}`, close };
+  },
+};
 
 /** VIDAA U6 and older run Chromium 88 or older (VIDAA 9 has 111). */
 const low = chromeAtMost(88);
 const dom = domPlatform({
+  phoneInput,
   name: 'vidaa',
   isTV: true,
   lowEnd: low,

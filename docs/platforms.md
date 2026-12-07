@@ -355,7 +355,7 @@ No official documentation could be read; the store takes only partners' hosted H
 - **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96.
 - **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
 - **Input modes.** The built-in browser shows a mouse cursor; a home-screen tile gets D-pad focus. Support both.
-- **On-screen keyboard.** It drops input on some firmware: search after a pause or on OK.
+- **On-screen keyboard.** It drops input on some firmware: search after a pause or on OK. Long links go through "Type on your phone" (the computer serving the app relays the page).
 - **Keys.** Back is Backspace 8 (some remotes send Escape 27); CH± is 427/428. These codes are in `packages/platform/src/dom/keys-vidaa.ts`, taken from community ports and never checked on a TV.
 
 ### MonkTV must

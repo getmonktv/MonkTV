@@ -10,7 +10,7 @@ What is verified where, how to build, what the owners must decide, and the traps
 - **iPhone, iPad.** The owners build and use it (Dec 2026). Never run: most features below on a device; see the list.
 - **Android phone, Android TV.** `apk.sh` builds the TV APK (Gradle passes; its last check no longer takes `react-native-webview` for `react-native-web`, not rerun since). Never run: any Android device; no phone APK built.
 - **Apple TV.** `tvos.sh` builds the unsigned IPA; Simulator driven with the Siri Remote: Home, focus, live and films play under mpv, one stream. Never run: a real Apple TV (signing, 4K/HDR, audio), subtitles, the Playback sheet.
-- **VIDAA.** `pnpm e2e:vidaa` (VIDAA user agent, remote key codes); boots in Chromium 88. Key codes come from community ports. Never run: a VIDAA TV.
+- **VIDAA.** `pnpm e2e:vidaa` (VIDAA user agent, remote key codes); boots in Chromium 88. Key codes come from community ports. "Type on your phone" through `serve:vidaa` (Dec 2026): a phone context fills Xtream through the real relay. Never run: a VIDAA TV.
 - **Desktop.** `app.sh` builds `MonkTV.app` (macOS arm64), driven like a user: live, zaps, films behind redirects, HEVC + AC3 MKV, one stream. Picture in picture (Dec 2026):
   built, never looked at on screen (the small window on top, moving and sizing it, other apps' full-screen Spaces, the
   window's visibility while its flags change). Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.

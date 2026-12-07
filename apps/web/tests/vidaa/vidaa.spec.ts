@@ -6,12 +6,15 @@ import {
   addSource,
   expectVideoPlays,
   focusedTestId,
+  mock,
   openApp,
   openSection,
+  PASS,
   press,
   resetStats,
   shot,
   stats,
+  USER,
 } from '../e2e/helpers';
 
 /** A remote key by its code, as the TV sends it (Playwright's names have no 427/428). */
@@ -87,4 +90,70 @@ test('V2. a VIDAA remote: an add-on to set up shows its page as a QR code, and t
   await page.getByTestId('setup-link').fill(`${stremio}/config/c0nf/manifest.json`);
   await page.getByTestId('setup-save').click();
   await expect(page.getByTestId('src-0-on')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('V3. a VIDAA remote: Xtream typed on a phone through the computer serving the app fills the form; one answer', async ({
+  page,
+  browser,
+}) => {
+  await openApp(page, '/');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
+  await press(page, 'ArrowDown', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-form')).toContainText('Server address');
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'add-go'; i++) await press(page, 'ArrowDown', 1, 250);
+  for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'phone-input'; i++) await press(page, 'ArrowRight', 1, 250);
+  expect(await focusedTestId(page)).toBe('phone-input');
+  const opened = page.waitForResponse((r) => new URL(r.url()).pathname === '/phone' && r.request().method() === 'POST');
+  await press(page, 'Enter', 1, 600);
+  const { path } = (await (await opened).json()) as { path: string };
+  await expect(page.getByTestId('phone-qr')).toBeVisible();
+  const url = new URL(page.url());
+  await expect(page.getByTestId('phone-url')).toHaveText(url.host);
+  await shot(page, 'V3-tv-qr');
+
+  // The phone opens the code's address: the TV's page, served by the computer, with empty fields.
+  const code = `${url.origin}${path}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(code);
+  await expect(p.getByRole('heading')).toHaveText('Xtream panel');
+  for (const l of ['Server address', 'Username', 'Password']) await expect(p.getByLabel(l)).toHaveValue('');
+  await p.getByLabel('Server address').fill(mock());
+  await p.getByLabel('Username').fill(USER);
+  await p.getByLabel('Password').fill(PASS);
+  await p.getByRole('button', { name: 'Send to the TV' }).tap();
+  await expect(p.getByRole('status')).toHaveText('Sent. Check the TV.');
+  await shot(p, 'V3-phone-sent');
+
+  await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('add-url')).toHaveValue(mock());
+  await expect(page.getByTestId('add-user')).toHaveValue(USER);
+  await expect(page.getByTestId('add-pass')).toHaveValue(PASS);
+  await expect.poll(() => focusedTestId(page)).toBe('add-go');
+  await shot(page, 'V3-tv-filled');
+
+  // The code is gone from the computer: neither the page nor a second answer.
+  expect((await p.request.get(code)).status()).toBe(404);
+  expect((await p.request.post(code, { data: '{"values":{}}' })).status()).toBe(404);
+  await ctx.close();
+
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
+});
+
+test('V4. closing the phone dialog closes the code on the computer', async ({ page }) => {
+  await openApp(page, '/');
+  const r = await page.evaluate(async () => {
+    const open = await fetch('/phone', { method: 'POST', body: '<p>form</p>' });
+    const { path } = (await open.json()) as { path: string };
+    const page = await (await fetch(path)).text();
+    await fetch(path, { method: 'DELETE' });
+    return { page, after: (await fetch(path)).status, answer: (await fetch(`${path}/answer`)).status };
+  });
+  expect(r).toEqual({ page: '<p>form</p>', after: 404, answer: 404 });
 });

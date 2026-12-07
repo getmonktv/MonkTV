@@ -18,7 +18,8 @@ font (`#font` in [package.json](package.json)).
 
 ```sh
 pnpm dev                                  # the web build on the Vite dev server
-pnpm --filter @monktv/web serve:vidaa     # the built VIDAA files on the network (after build:vidaa)
+pnpm --filter @monktv/web serve:vidaa     # the built VIDAA files on the network (after build:vidaa), and the
+                                          # relay of VIDAA's "Type on your phone" (vite.config.ts)
 ```
 
 Under the dev server only: `?look=apple|apple-glass|material` draws a phone's chrome, `?phone=1` stands in for Android
