@@ -34,7 +34,7 @@ in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel hold
 Vega, which pause but report nothing held, so they show no ±10 s and Back to live opens the channel again).
 
 **Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: specified, not yet built; nothing of it has run on a
-device. To check once built: One eye open at 29 px and the seal glyph at 8 pt / 12 px from 3 m, with the small
+device. To check once built: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small
 trying-next pose; the wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 %
 decides `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load
 inside `fontsReady`'s second; Fraunces from `apps/vega/assets/fonts`; the poster mount's fling test on a ≤ 2 GB
@@ -92,8 +92,16 @@ microphone key opens Google's assistant, not the app.
 - **One loop on old TVs**: allow exactly one hand-written `-webkit-animation` rotation for the HTML splash's ring on
   `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
   measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.
+- **Display type**: the first board set its titles in Shippori Mincho B1 (600, 800); the app's display, title and
+  heading type is Fraunces 600/700 (`docs/design.md` › Type), the wordmark alone is Shippori Mincho. Keep Fraunces, or
+  set display type in Shippori Mincho B1 too (Latin subset only, as Fraunces is shipped).
+- **Ink parts the first board never drew**, to confirm or redraw: the open eyes (Awake, One eye open) on every master;
+  the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
+  Stone Play; the carved 16–24 px tile; the stacked splash lockup (the board only lays the mark beside the word); the
+  Play glyph on buttons (the mark's Play at 24 grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes to
+  compare.
 - **Alternate icon**: the vermilion tile with the monk carved in it, as a supporters' alternate icon.
-- **Trademark**: a look-alike check for ensō marks and red Play squares before release.
+- **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
   needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing (the avatars' MIT licence sits beside

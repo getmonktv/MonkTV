@@ -17,11 +17,12 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
 
 - **Ink on paper.** Two grounds: **Paper** by day, **Night** after dark. Phones, tablets, web and desktop follow the
   system (Auto); TVs start in Night and can switch like any device. Flat colour only: no glow, glass, blur or
-  gradient, except a picture's own fades (which end in the page colour), the player's scrims and tvOS's focus shadow
-  (Components).
+  gradient, except a picture's own fades (which end in the page colour), the player's scrims and the focused episode
+  still's, tvOS's focus shadow (Components) and the first board's soft light on its brand art (the dark app icon, the
+  TV tile, the Night lockup in store art: The mark).
 - **One red.** Seal vermilion means three things: **Play, pressed, live**. That covers the focused seek knob (you move
   what plays) and a held reorder number (pressed). Never selection, progress, links, errors or a focus ring. At rest
-  the only red on a page is the seal glyph inside Play and a LIVE stamp. System-drawn menus and alerts (UIMenu,
+  the only red on a page is the Play glyph inside Play and a LIVE stamp. System-drawn menus and alerts (UIMenu,
   Android's system dialogs) keep their own destructive style; our own dialogs never use red.
 - **Errors are never red.** The monk's One eye open and plain words carry them.
 - **Content first.** Posters, backdrops and video take the space. The monk speaks only for the app (launching,
@@ -46,7 +47,7 @@ Brand colours:
 | Paper | `#F2EBDD` | Paper page; text, the mark and the focus ring on Night |
 | Sheet | `#FAF6EE` | Paper's surfaces |
 | Well | `#E8E0D0` | Paper's raised fill: TV controls at rest, disabled, fields, skeletons |
-| Seal | `#E0432A` | the accent: Play, live, focus on what plays, the mark's seal |
+| Seal | `#E0432A` | the accent: Play, live, focus on what plays, the mark's Play and the wordmark's TV box |
 | Seal-deep | `#B5321B` | pressed fills |
 
 Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
@@ -159,83 +160,103 @@ except icons and labels of 19 px bold and up.
   on phones and desktop (column wide, 12 pt / 10 px tall; a 1 px line on TV), `cap.svg` at the end of progress fills
   (bar height, 3 × as wide, the fill's colour), `tab.svg` under the current dock and Android bar tab (18 × 4 pt),
   `rail.svg` beside the current rail icon (6 × 40 px at 1080p, through `u.px`). No animated path, mask or filter.
+- **The mark's dry brush is drawn, never filtered**: the first board drew its hero through a turbulence filter; the
+  brush master bakes that bleed into static shapes (traced from the board at 3200 px), so every build draws the same
+  rough edges and dry tail and no build runs an SVG filter, mask or stroke animation.
 
 ### Icons
 
 - Today's set (`ui/Icon.tsx`, 24 grid, 2-unit round strokes, fills for transport and `-on` states) stays. Icons take
   the text colour of what holds them; on the rail they rest in glyph and the current section is text.
-- **The seal glyph** (`mark/seal-glyph.svg`): a near-square stamp (−3°) with the Play cut out. It is the icon of every
-  action that starts watching (Play, Resume, Play now, an episode's play) in Seal; on a Seal fill it takes onAccent,
-  on Seal-deep onPressed. The transport's play/pause toggle keeps the plain triangle and bars.
-- **Live**: the playing bars and the live square (a seal glyph without the Play, 8 pt / 12 px) are Seal.
+- **The Play glyph** (`mark/seal-glyph.svg`): the mark's Play alone on the 24 grid, the first board's plain triangle
+  with softly rounded corners, no square, no tilt. It is the icon of every action that starts watching (Play, Resume,
+  Play now, an episode's play) in Seal; on a Seal fill it takes onAccent, on Seal-deep onPressed. The transport's
+  play/pause toggle keeps today's triangle and bars.
+- **Live**: the playing bars (also the icon of Back to live) and the LIVE and NOW stamps are Seal; on a solid fill the
+  bars take accentOnSolid. No live square.
 - No other coloured icon. Watched is a check in a solid disc (text colour), never red.
 
 ### The mark
 
-One brush ensō that is a monk's shaved head; two quiet closed lids; on the forehead a carved vermilion seal with the
-Play cut out. Files in `docs/design/mark/`, all in a 200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper;
-the seal stays Seal. Carved lines (the Play, the seal's inner border, the TV hanko's border and letters) are cuts: the
-ground shows through, on every ground. Every Play cut-out winds against its square, so it holds under `nonzero` and
-`evenodd`.
+The first Ink board's mark, as it is: one brush ensō that is a monk's shaved head, its tail running dry in nine
+strands; two closed lids; on his forehead a plain vermilion **Play** triangle. Files in `docs/design/mark/`, all in a
+200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper; the Play stays Seal. Every texture is a static shape
+(Texture). The later versions (spiral ring, square seal, Fraunces wordmark, flat N1 lids) are kept for comparison in
+`mark/options/v2-n1/` and are not used.
 
-- **Eyes**: closed, a nearly flat tapered brush line with only a whisper of arch (neither sad nor smiling), heavy at
-  the inner corner, fine at the outer one: 29 units long, at most 5 thick, centres (75, 110) / (126, 110); small
-  master a flatter line at most 9 thick, carved at most 12. The brush master's lids keep that outline and run dry: past
-  the middle they part into three bands that give out one after the other, like the ensō's tail. Open: a domed drop
-  of ink, highest near the inner corner, pointed at the outer one, never a round dot.
-- **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal`, `arc` (Drawing).
-  Origins for Wake and Stamp: mid and brush masters, eyes (75, 113.5) / (126, 113.5), seal (100, 79) rotated −3°;
-  small master, eyes (72, 120) / (128, 120), seal an unrotated square at (100, 80) for pixel crispness.
+- **Eyes**: closed, the board's lids: two short brush strokes curving down, 23 units wide, centres (78.5, 120) /
+  (120.5, 120); the small master's are heavier, 33 wide at (75, 124.5) / (123, 124.5). Open: the lid kept whole with
+  the hollow above it filled by a low dome, a drop of ink about 23 × 14 (small 33 × 18), never a round dot.
+- **Play**: the board's triangle pointing right, centroid (101, 79) (its box's centre is (104.9, 79)), corners
+  rounded (radius 3; small master 4.5, centroid (101, 80)); the brush master keeps the board's squarer left corners,
+  where its ink bled. Never inside a square, a circle or a border.
+- **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal` (the Play), `seal-uninked`,
+  `arc` and `pose` (Drawing). Origins: Wake, the open eyes' centres (78.5, 119) / (120.5, 119) on the mid and brush
+  masters, (75, 124) / (123, 124) on the small one (the domes sit just above the lids' 120 and 124.5); Stamp, the
+  board's (110, 79), right of the Play's centroid, small (112, 80); the arc turns about (100, 100), on the small master
+  and `ring.svg` about the small ensō's centre (103, 99).
 - **Masters by laid-out size** (pt / dp on native, CSS px after `u.px` on wide screens and TVs; never device pixels).
   `ui/Mark.tsx` picks the master from the laid-out size after scaling:
 
   | Size | Master | Files |
   |---|---|---|
-  | ≥ 120 | brush | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-empty` (splash, store art, banners, big empty states) |
-  | 49–119 | mid | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `refused`, `awake`, `empty` |
-  | 29–48 | small: ring 12.5 %, heavier lids and eyes, square stamp | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake` |
+  | ≥ 120 | brush: the board's hero, dry brush and rough edges | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-empty`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
+  | 49–119 | mid: the board's mark with smooth edges | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `refused`, `awake`, `empty` |
+  | 29–48 | small: the board's heavier 29 px ring, heavier lids and eyes, a larger Play | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake` |
   | ≤ 28 | no face | `ring.svg` (Drawing) or `carved.svg` (icons) |
 
-- **Seal states**: inked (Seal); **uninked** (`empty`: frame and carved border, no Play) when there is nothing to
-  play yet; **Stone** (`refused`) when nothing can play; **absent** while Drawing, so the loader is never the logo,
-  and below 49 px while the ring turns (`small-trying-next`), so a ring and a red triangle never read as
-  replay or record. The seal is always a near-square stamp, never a dot or a circle, and gains its carved inner
-  border only when the seal itself is 40 px or larger (`seal.svg`).
-- **Ring**: the ensō at 20 % under the arc at every master. Over video the same ring sits on its scrim disc.
-- **Wordmark** (`wordmark.svg`, `wordmark-night.svg`): "Monk" in Fraunces 700, outlined from the variable font at
-  opsz 96, SOFT 0, WONK 0 (a logo; app text uses the static instance), and **TV cut into a square hanko**: side
-  0.62 em, 0.12 em after the k, bottom on the baseline, −3°; `tv-seal-small.svg` (no inner border) when the hanko is
-  under 40 px. Below a 20 px font size, the mark alone. Lockup: the mark 1.67 em tall, 0.33 em before the word; a
-  lockup's height is the mark's height. The product is spelt MonkTV in words.
-- **App icon and assets** (all grounds and splash colours `#0F0D0B`, replacing NAVY `#182E5A` and INK `#0A1020` in
-  `app.config.ts`, `index.html` and `theme-color`):
+- **Play states**: inked (Seal); **uninked** (`empty`: only its outline, 3.4 units, in the ink colour) when there is
+  nothing to play yet; **Stone** (`refused`) when nothing can play; **absent** while Drawing, so the loader is never
+  the logo, and below 49 px while the arc turns (`small-trying-next`), so a ring and a red triangle never read as
+  replay or record. `seal.svg` is the Play alone.
+- **Ring** (Drawing): the ensō at 20 % under its own first third (the board's draw at 34 %), which turns; still frame:
+  the ensō 7/8 drawn from the brush start (`drawing-pose`). Over video the same ring sits on its scrim disc.
+- **Wordmark** (`wordmark.svg`, `wordmark-night.svg`): the board's. "Monk" in Shippori Mincho B1 800, tracking
+  −1.5 %; **TV** in Zen Kaku Gothic New 700 at 0.4 em, tracking 8 %, Paper letters on a **solid Seal box** (radius
+  0.18 of the TV size, padding .3 / .26 / .26 / .34 of it, 0.064 em after the k, raised 0.048 em, −3°), on both
+  grounds; only "Monk" changes colour. All outlined (units are px at a 100 px font size): no font file ships for it.
+  `tv-seal.svg` is the TV box alone, one drawing at every size. A logo, so the text contrast rules do not apply to
+  Paper on Seal there. Below a 20 px font size, the mark alone. Lockup: the mid or brush mark, Still, 1.83 em tall, 0.3
+  em before the word; a lockup's height is the mark's height. The product is spelt MonkTV in words.
+- **App icon and assets** (the board's tiles; grounds and splash colours `#0F0D0B`, replacing NAVY `#182E5A` and INK
+  `#0A1020` in `app.config.ts`, `index.html` and `theme-color`). The tiles' rounded corners are for previews: stores
+  and launchers get the square tile and apply their own mask.
 
-  - **iOS**: dark `icon.svg` (Ink tile, Paper monk at .82); light `icon-light.svg`; tinted `mono.svg` at .82
-  - **Android**: adaptive: `adaptive.svg` (monk at .74 of the 108 dp canvas, inside the 66 dp circle) on an Ink
-    `#1B1713` background; monochrome `mono.svg` at .74; legacy and Play store `icon.svg`
-  - **Small tiles**: 29–48: `icon-small.svg`; 16 and 24 (favicon): `carved.svg`, the vermilion tile with the monk
-    carved in it (a tile, not the forehead seal)
+  - **iOS**: `icon.svg`, the board's dark icon: Night tile with a soft light at its top left (radial `#2A241E` →
+    `#0F0D0B` from (60, 40), radius 180 of 200), the small master in Paper at 64/76 with its Seal Play; light
+    `icon-light.svg` (Paper tile, Ink monk); tinted `mono.svg` at .82
+  - **Android**: adaptive: `adaptive.svg` (the small master at .7 about its ensō's centre, inside the 66 dp circle) on
+    `icon.svg`'s tile; monochrome `mono.svg` at .74; legacy and Play store `icon.svg`
+  - **Small tiles**: 29–48: `icon-small.svg` (dark) and `icon-light-small.svg` (light), the board's 29 px icons
+    (glyph 25/29, radius 7/29); 16 and 24 (favicon): `carved.svg`, the small ensō and lids
+    in Paper on a Seal tile, no Play
+  - **Monochrome**: `mono.svg` (black), `mono-white.svg`, `mono-seal.svg` (Paper ink, Ink Play, on Seal): the mark in
+    one colour with its Play solid in that colour
   - **Splash**: iOS and the HTML `#splash`: the Paper lockup on Night, today's sizes. Android 12+: the mark alone
     inside the 192 dp circle (no wordmark)
-  - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, seal); Top Shelf: the lockup
-    centred on Night
-  - **Android TV**: banner 320 × 180: the lockup on Night
+  - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play); Top Shelf: the lockup
+    centred on the TV tile's ground
+  - **Android TV**: banner 320 × 180: the board's 16:9 TV tile, the lockup (brush mark) centred on Night with its soft
+    light (radial `#221D18` → `#0F0D0B`, 120 % × 90 % at 30 % / 20 %), the same light as the board's Night lockup card
+    in store art
   - **webOS, Tizen, VIDAA, Vega**: `icon.svg` at each manifest's sizes; webOS `largeIcon` the same, `splash.png` the
     lockup on Night, `splashBackground` `#0F0D0B`
-  - **Web**: favicon `carved.svg`, PWA icons `icon.svg`, maskable `adaptive.svg` on Ink
+  - **Web**: favicon `carved.svg`, PWA icons `icon.svg`, maskable `adaptive.svg` on `icon.svg`'s tile
 
-  The vermilion carved tile is a candidate alternate icon.
-- **Never**: recolour, glow, shadow or outline the mark; rotate it; round the seal; show eyes at 28 or less; put a seal
-  on the Drawing mood; put the monk on content or over a playing picture; more than one monk per screen.
+  These three are the identity's only gradients (Principles); screens and splashes stay flat. The vermilion carved
+  tile is a candidate alternate icon.
+- **Never**: recolour, glow, shadow or outline the mark; rotate it; put the Play in a square, circle or border; draw
+  its texture with a live filter; show eyes at 28 or less; put a Play on the Drawing mood; put the monk on content or
+  over a playing picture; more than one monk per screen.
 
 ### Moods and states
 
 | Mood | Drawing | Means |
 |---|---|---|
-| **Still** | lids closed, seal stamped | nothing is asked of you: idle, empty, the app icon |
-| **Drawing** | ring at 20 % with a turning arc, lids closed, no seal | the app is working: opening, syncing, searching |
-| **One eye open** | left lid, right eye open, seal | something went wrong. With the ring turning: trying the next one. Static: your turn |
-| **Awake** | both eyes open (domed drops of ink), seal | ready, playing, done |
+| **Still** | lids closed, the Play inked | nothing is asked of you: idle, empty, the app icon |
+| **Drawing** | the ensō at 20 % under its own first third, turning; lids closed, no Play | the app is working: opening, syncing, searching |
+| **One eye open** | left lid, right eye open, Play | something went wrong. With the ring turning: trying the next one. Static: your turn |
+| **Awake** | both eyes open (domed drops of ink), Play | ready, playing, done |
 
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quoted are unchanged.
@@ -253,9 +274,9 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quot
 - **Opening** (player `working`): 0–400 ms: only the backdrop and scrim. Then the title's clear logo and its pulse, as
   ARVIO; without one, Drawing 64/112, "Opening"
 - **Trying the next source** (player, between candidates (`not-found`, `unsupported`, no answer)): One eye open with
-  the ring turning, 29/48 (no seal under 49), "{source} didn't play this. Trying {next}…" (Italian in `strings.ts`).
+  the ring turning, 29/48 (no Play under 49), "{source} didn't play this. Trying {next}…" (Italian in `strings.ts`).
   The next candidate opens at once; the line stays up to 3.5 s and is replaced by the next result. After 3.5 s with
-  the next one still opening: "Opening" and Drawing, the seal hidden at once. Never for `refused`, `busy` or
+  the next one still opening: "Opening" and Drawing, the Play hidden at once. Never for `refused`, `busy` or
   `offline`: the walk stops there. Needs the play store to expose the failed candidate (e.g. `retry?: { from }`)
 - **Searching sources** (title's Sources sheet): the ring 40/64 over "Searching your sources: 2 of 5 done"; a group's
   own ring 14/24
@@ -269,11 +290,11 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quot
 - **Playback error** (player failure card): refused mark 64/112; no red; the focused action fills as usual;
   `refused-shared` and `in-use`: today's words
 - **Account in use** (`InUseDialog`): One eye open 48/72 in its head
-- **Playing** (first frame): the opening mark (if shown) wakes and the seal stamps as the card fades
-- **Up Next** (`UpNext` card): no mark; Play now is Seal-filled when focused, with the seal glyph
+- **Playing** (first frame): the opening mark (if shown) wakes and the Play stamps as the card fades
+- **Up Next** (`UpNext` card): no mark; Play now is Seal-filled when focused, with the Play glyph
 - **Success toast** ("Source added", "Row added", "PIN saved"): Awake 29/48 (small master) beside the text
 - **Error toast** (Home's Play with no sources, failures): One eye open 29/48; info toasts ("Removed") carry no mark
-- **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 29/43) above "Who's watching?": small master on phones,
+- **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 26/39) above "Who's watching?": small master on phones,
   mid on TV; it wakes on a pick; the ring 24/40 under the avatar after 400 ms
 - **Exit dialog** (Samsung, LG, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
   focused, [Exit]
@@ -295,7 +316,7 @@ Focus by input:
   buttons as remote. Pressed: as remote. Ring: buttons only.
 - **Keyboard (web, desktop)**. Rest: as touch. Focus: ring only, on `:focus-visible`. Pressed: as remote. Ring: 2 px
   at a 2 px gap.
-- **Touch, iOS**. Rest: solid Play with the seal glyph; others as below. Focus: none. Pressed: after `pressDelay` (80
+- **Touch, iOS**. Rest: solid Play with the Play glyph; others as below. Focus: none. Pressed: after `pressDelay` (80
   ms) while held: buttons Seal-deep, other pressables wash; ×0.97; a hold sinks 0.95 + impact haptic. A quick tap
   shows nothing. Ring: none.
 - **Touch, Android**. Rest: as iOS. Focus: none. Pressed: a bounded ripple (washHi) on every press; buttons Seal-deep
@@ -320,8 +341,8 @@ Focus by input:
 
 What each component adds to that model (rest · focus · selected; pressed and disabled as above unless said):
 
-- **Play** (`Button` primary with the seal glyph, `ActionPill` Play): touch solid, seal glyph Seal; TV raised, line
-  edge, text label, seal glyph Seal · Seal fill, onAccent label and glyph, ring, ×1.03.
+- **Play** (`Button` primary with the Play glyph, `ActionPill` Play): touch solid, Play glyph Seal; TV raised, line
+  edge, text label, Play glyph Seal · Seal fill, onAccent label and glyph, ring, ×1.03.
 - **Primary / Secondary** (`Button`): touch solid / surface + line2 edge; TV raised + line2 / line edge · solid,
   ring, ×1.03 · selected (the title page's season pills): as a selected chip.
 - **Danger** (`Confirm`): its action is a primary, never red; its words say what is lost.
@@ -340,8 +361,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   as today · watched: check disc. **Title note** ("12 mar", "No source"): scrim pill, Paper caption, bottom left.
 - **Avatar and Add tiles**, the Avatar dialog's avatars: card rules (ring + ×1.05); the Add tile has a line2 edge;
   the chosen avatar a 1.5 px text edge.
-- **Episode row**: still + title · ring + ×1.05 and the seal glyph 24 px / 16 pt at the still's bottom left, 8 inset
-  (OK plays) · progress.
+- **Episode row**: still + title · ring + ×1.05 and the Play glyph 24 px / 16 pt at the still's bottom left, 8 inset,
+  on the still's bottom scrim (Night 0 → 80 %, its lower 40 %) (OK plays) · progress.
 - **Row end tile** ("View all"): raised + line edge, text label · solid, ring, ×1.05.
 - **Line** (settings row): surface + line edge, radius panel · solid fill, onSolid text, ring, no lift · check in text
   colour; Switch. **Wide Settings category list**: selected washHi + text.
@@ -355,9 +376,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Stepper and Choice** (`PlaybackSheet`): as Segmented.
 - **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge.
 - **Progress** (resume, sync, Up Next): text-coloured fill with `cap.svg` on line2.
-- **Seek bar**: on the bottom scrim; Paper on line2, buffered Paper 35 % · the knob: a Seal square, 4 px Paper edge,
-  −3°, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to live**: raised · solid,
-  ring.
+- **Seek bar**: on the bottom scrim; Paper on line2, buffered Paper 35 % · the knob (focused only): a round Seal disc,
+  4 px Paper edge, no tilt, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to
+  live**: raised · solid, ring.
 - **SkipPill**: scrim pill, Paper label · solid; countdown fill: the label colour at 24 %.
 - **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Tap to unlock"): scrim pills,
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Fraunces 700 at display size, Paper on the scrim.
@@ -371,8 +392,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current, line2 others.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
-- **Reorder row**: surface, number in a raised square · held: the number becomes a small Seal stamp (−3°), 'select'
-  haptic on drop.
+- **Reorder row**: surface, number in a raised square · held: the number becomes a small Seal box (−3°, like the
+  wordmark's TV box, the number onAccent), 'select' haptic on drop.
 - **Library Spotlight and CoverCard**: card rules. **Looks tiles** (ThemePage, LayoutTiles): card rules; chosen: a
   1.5 px text edge.
 - **Skeleton**: raised boxes, one pulse per group.

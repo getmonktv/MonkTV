@@ -10,10 +10,11 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
 - **Six verbs**: wipe, draw, stamp, wake, bleed, stroke. Anything else moves as today (press, lift, fades, sheets).
 - **Only opacity and transform** (translate, scale, scaleY, rotate). Every moving part is a `View` holding a static
   drawing; no SVG attribute is ever animated (no `d`, `strokeDashoffset`, mask or filter), so the native driver runs it
-  and any svg port (Vega's included) draws it.
+  and any svg port (Vega's included) draws it. No filter is drawn at all: the first board's bleed is baked into the
+  brush master's shapes (`docs/design.md` › Texture).
 - **A mood is a drawing.** Motion only joins two drawings; with motion off they swap at once and still say the same.
-- **Short and enter-only.** Every transition is 300 ms or less (the wipe is two of them back to back, 570 ms); loops
-  aside. Closing, popping and unmounting are instant.
+- **Short and enter-only.** Every transition is 300 ms or less, except the first board's 320 ms stamp (the wipe is two
+  of them back to back, 570 ms); loops aside. Closing, popping and unmounting are instant.
 - **Nothing waits for an animation.** No fixed waits: when the state changes mid-motion, the new state shows at once.
 - **One loop on screen**, plus one skeleton group. `useSpin` shares one loop per lap length (one `Animated.Value` on
   native; on the DOM one keyframe style, all rings in phase), so any number of rings counts as one loop. On TVs at
@@ -25,20 +26,34 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
 
 ## Tokens (`theme.motion`)
 
-| Name | ms | Name | Curve |
-|---|---|---|---|
-| lids | 80 | linear | the lids' fade, the stamp's fade-in |
-| press | 100 | MOVE | `cubic-bezier(0.2, 0, 0, 1)`: state changes (focus, press, bleed) |
-| fast (focus lift, bleed) | 140 | ENTER | `cubic-bezier(0.05, 0.7, 0.1, 1)`: what arrives (eyes, dialogs, toasts) |
-| eyes | 160 | WIPE_IN | `cubic-bezier(0.4, 0, 1, 1)`: the wipe's first half |
-| fade | 180 | WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)`: the wipe's second half, the brush lifting |
-| enter (dialogs, sheets, rows) | 220 | STAMP | `cubic-bezier(0.3, 1.5, 0.5, 1)`: lands with a slight overshoot |
-| stamp | 240 | LAP | `cubic-bezier(0.45, 0.05, 0.35, 1)`: each lap of the Drawing arc |
-| open (TV card opening) | 280 | | |
-| hero (billboard crossfade) | 300 | | |
-| wipe | 570 (270 + 300) | | |
-| lap | 1400 | | |
-| wash (skeleton pulse) | 1400 | | |
+Durations (ms):
+
+| Name | ms |
+|---|---|
+| lids (the lids' fade) | 80 |
+| press | 100 |
+| fast (focus lift, bleed) | 140 |
+| eyes | 160 |
+| fade | 180 |
+| enter (dialogs, sheets, rows) | 220 |
+| open (TV card opening) | 280 |
+| hero (billboard crossfade) | 300 |
+| stamp (the first board's) | 320 |
+| wipe | 570 (270 + 300) |
+| lap | 1400 |
+| wash (skeleton pulse) | 1400 |
+
+Curves:
+
+| Name | Curve | For |
+|---|---|---|
+| linear | `linear` | the lids' fade |
+| MOVE | `cubic-bezier(0.2, 0, 0, 1)` | state changes (focus, press, bleed) |
+| ENTER | `cubic-bezier(0.05, 0.7, 0.1, 1)` | what arrives (eyes, dialogs, toasts) |
+| WIPE_IN | `cubic-bezier(0.4, 0, 1, 1)` | the wipe's first half |
+| WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)` | the wipe's second half, the brush lifting |
+| STAMP | `cubic-bezier(0.3, 1.6, 0.5, 1)` | the stamp, the first board's: lands with an overshoot |
+| LAP | `cubic-bezier(0.45, 0.05, 0.35, 1)` | each lap of the Drawing arc |
 
 `pressDelay` 80, `longPress` 500 and the key-rest timings stay as today.
 
@@ -48,9 +63,9 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 
 - `useFrom(from, ms, delay?, curve?)` and `useTo` take a curve by name: `'enter' | 'move' | 'stamp' | 'wipeIn' |
   'wipeOut' | 'lap' | 'linear'`, mapped to CSS `cubic-bezier` strings on the DOM and `Easing.bezier` on native, so
-  neither kit imports the other's types. Every duration stays ≤ 300 (`MAX_MS`).
-- Per-key timing comes from nesting views, never a per-key API: the seal's outer view fades in (100 ms
-  linear) while an inner view scales and rotates (240 STAMP); lids and eyes are separate views.
+  neither kit imports the other's types. Every duration stays ≤ 320 (`MAX_MS`, the stamp).
+- Per-key timing comes from nesting views, never a per-key API: lids and eyes are separate views (the lids fade in 80
+  linear while the eyes grow in 160 ENTER); the Play's opacity and scale share one 320 STAMP transition.
 - `MotionValues` gains `rotate` (degrees) and `scaleY`, in both kits' `frame()` and `styleOf()`; `transformOrigin` is
   a static style.
 - `useSpin(active, lapMs)`: one shared rotation loop per lap length (native `Animated.loop`; DOM keyframes). It stops
@@ -65,21 +80,24 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 
 ## The verbs
 
-- **Wipe**: the web and TV launch splash; the guided setup's Done; an empty state the first time it mounts in a
-  session. The ensō is revealed clockwise from its brush start, 250° clockwise from 12 o'clock (the arc's start,
-  (35.2, 123.6)): two half-disc clips, each a rotor turning 0 → 180° with the ensō counter-rotated inside it. Half 1
-  270 WIPE_IN, half 2 300 WIPE_OUT after it. Nested `overflow: hidden` views + rotate (native: one value, two clamped
-  interpolations; DOM: two CSS animations). Off: the full ensō.
+- **Wipe**: the web and TV launch splash; the guided setup's Done; an empty state the first time it mounts in a session.
+  The ensō is revealed clockwise from its brush start, 293° clockwise from 12 o'clock (where the first board's ink first
+  touches, (38.4, 73.3)): two half-disc clips, each a rotor turning 0 → 180° with the ensō counter-rotated inside it.
+  Half 1 270 WIPE_IN, half 2 300 WIPE_OUT after it. Nested `overflow: hidden` views + rotate (native: one value, two
+  clamped interpolations; DOM: two CSS animations). Off: the full ensō.
 - **Draw**: Drawing, work running for more than 400 ms (opening, sync, search, buffering, the profile switch). The
-  arc turns 0 → 360° over a static ensō at 20 % (over video too, on its scrim disc), 1400 per lap, LAP, infinite;
-  hidden at once when the work ends, never finishing its lap. `useSpin`: one rotating view. Off: the pose
-  (`drawing-pose.svg`: ring ⅞ drawn from the brush start, lids, no seal).
-- **Stamp**: the seal lands at the end of the launch draw and on the first frame after Opening. Outer view: opacity
-  0 → 1, 100 linear; inner view: scale 1.3 → 1, rotate −6° → 0, 240 STAMP. Origin (100, 79) on the mid and brush
-  masters, (100, 80) on the small one. Off: the seal shown.
+  arc (the ensō's own first third, as the board's draw left it at 34 %) turns 0 → 360° about (100, 100) ((103, 99) on
+  the small master and `ring.svg`) over the static ensō at 20 % (over video too, on its scrim disc), 1400 per lap,
+  LAP, infinite; hidden at once when the work ends, never finishing its lap. `useSpin`: one rotating view. Off: the
+  pose (`drawing-pose.svg`: the ensō ⅞ drawn from the brush start, lids, no Play).
+- **Stamp**: the Play is inked at the end of the launch draw and on the first frame after Opening, as the first board
+  stamps it: opacity 0 → 1 and scale 1.7 → 1 together, 320 STAMP (opacity clamps at 1 through the overshoot), no turn.
+  Origin the board's (110, 79), right of the Play's centroid, on the mid and brush masters; (112, 80) on the small one.
+  Off: the Play shown.
 - **Wake**: to Awake or One eye open (the first frame, the end of launch, the boot hand-off, each new source tried).
-  Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1, scaleY 0.2 → 1, 160 ENTER, from each eye's centre:
-  (75, 113.5) / (126, 113.5) on the mid and brush masters, (72, 120) / (128, 120) on the small one. Back to Still
+  The first board's lids give way to their domed eyes. Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1,
+  scaleY 0.2 → 1, 160 ENTER, from each eye's centre: (78.5, 119) / (120.5, 119) on the mid and brush masters, (75,
+  124) / (123, 124) on the small one. Back to Still
   (the exit dialog): a 120 ms crossfade, no scale. One eye open re-opens its eye from 0.2 for each source tried. Off:
   an instant swap.
 - **Bleed**: focus on a TV control or a keyboard-focused button (never a touch press). The new fill appears at once at
@@ -91,20 +109,22 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 ## Sequences
 
 - **Launch, web and TVs** (`#splash` in `apps/web/index.html`, plain CSS with `-webkit-` keyframes, outside React):
-  0–270 wipe half 1, 270–570 half 2, lids fade in 570–730, at 730 the seal stamps (240), Still at 970. The lockup then
-  holds Still. When the app is ready (at any moment) the mark wakes (160) while the splash fades over the first screen
-  (200), at the same time, with no wait. The animation rules sit under `.go #splash …` inside
-  `@media (prefers-reduced-motion: no-preference)`; a 6-line ES5 inline script in `<head>`, before the splash, adds
-  `go` to `<html>` only above the `lowEnd` cut: `/Chrome\/(\d+)/` > 79 on webOS and > 88 on VIDAA;
-  `tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')` (synchronous) ≥ 6.5 on Tizen; always
-  on web and desktop. The same cuts as `platform/src/{webos,tizen,vidaa}.ts`, which stay the source; check the Tizen
+  0–270 wipe half 1, 270–570 half 2, lids fade in 570–730, at 730 the Play stamps (320), Still at 1050. The lockup then
+  holds Still. The first board drew the ensō with a 1.5 s stroke mask, faded the lids in over 0.5 s and stamped at
+  2.05 s; the app keeps its stamp and its brush start but draws with the 570 ms wipe, so no mask runs and the splash is
+  Still in about a second (`docs/decisions.md`). When the app is ready (at any moment) the mark wakes (160) while the splash
+  fades over the first screen (200), at the same time, with no wait. The animation rules sit under `.go #splash …`
+  inside `@media (prefers-reduced-motion: no-preference)`; a 6-line ES5 inline script in `<head>`, before the splash,
+  adds `go` to `<html>` only above the `lowEnd` cut: `/Chrome\/(\d+)/` > 79 on webOS and > 88 on VIDAA;
+  `tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')` (synchronous) ≥ 6.5 on Tizen; always on
+  web and desktop. The same cuts as `platform/src/{webos,tizen,vidaa}.ts`, which stay the source; check the Tizen
   `config.xml` CSP (it may need `'unsafe-inline'` or the script's hash). Old TVs and reduced motion: the static Still
   lockup, then a cut.
 - **Launch, native**: the OS splash is the static Still lockup on Night (it cannot animate). The first screen mounts an
   in-app copy of it, hides the OS splash, then the copy wakes (160) and fades (200). Motion off: a cut.
 - **Opening a title**: 0–400 ms only the backdrop and scrim; then Draw while `working` (only when no title logo shows;
   the logo keeps its pulse); a source that did not play: One eye open while the arc keeps turning, its eye re-opening
-  per source; first frame: the seal stamps, he wakes and the opening card fades into the picture (fade 180). Refused,
+  per source; first frame: the Play stamps, he wakes and the opening card fades into the picture (fade 180). Refused,
   busy or offline: the arc stops, the card shows the refused mark (static).
 - **A press** shows only the pressed state (`docs/design.md`): no stamp, no bleed. Haptics follow `docs/platforms.md`
   (none for a plain press).

@@ -25,12 +25,17 @@ applies it, so both owners and their agents share it.
   library; everything from anywhere else), "Also in" for the rest; no page keeps its own search. On phones a page pulled
   down from its top opens it; no search field or button at the top of pages (Dec 2026).
 
-- **Identity: Ink & seal.** A brush ensō that is a monk's head with closed eyes and a vermilion Play seal on his
+- **Identity: Ink & seal.** A brush ensō that is a monk's head with closed eyes and a vermilion Play triangle on his
   forehead; his moods (Still, Drawing, One eye open, Awake) are the app's states. Paper by day, Night after dark,
-  vermilion only for Play, pressed and live. ARVIO's layouts, sections and behaviour do not change
-  (`docs/design.md`, `docs/motion.md`) (Dec 2026). His eyes are quiet: nearly flat closed lids, neither the first
-  drooping (sad) ones nor arched (smiling) ones, and domed open eyes (Dec 2026). Open: theme families and accents, one
-  loop on old TVs, the alternate icon and the trademark check (`docs/handoff.md` › Open decisions).
+  vermilion only for Play, pressed and live. ARVIO's layouts, sections and behaviour do not change (`docs/design.md`,
+  `docs/motion.md`) (Dec 2026). The mark and wordmark are the first Ink board's, exactly: its dry-brush ensō, closed
+  eyes and plain Play triangle, "Monk" in Shippori Mincho with TV in a solid vermilion box; the later spiral ring,
+  square seal, Fraunces wordmark and flat eyes stay only as options in `docs/design/mark/options/` (Dec 2026). The
+  board's stamp too (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and
+  the Night lockup; Play buttons carry the plain triangle, never a square. The launch keeps its 570 ms wipe instead of
+  the board's 1.5 s masked draw, so no mask runs and the splash is Still in about a second (Dec 2026). Open: theme
+  families and accents, one loop on old TVs, display type, the parts the board never drew, the alternate icon and the
+  trademark check (`docs/handoff.md` › Open decisions).
 
 ## Later (not now: the app comes first)
 
