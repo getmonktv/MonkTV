@@ -211,14 +211,10 @@ export class PagedGuide implements Guide {
 
   /** A guide held in memory (tests, and a guide stored whole before guides were paged): one page, read already. */
   static of(data: GuideData, extra = 0, text?: (page: number) => Promise<TextPage | undefined>): PagedGuide {
-    const { b, ...rest } = data;
-    const f: number[] = [];
-    for (let k = 0, n = 0; k < b.length; k++) {
-      f.push(n);
-      n += b[k]![0].length;
-    }
-    const rows = ([{ ...rest, pr: [0], f }] as GuideRow[]).concat(b);
-    const g = new PagedGuide(rows[0] as GuideHead, async (i) => (i ? undefined : rows), extra, text);
+    const { rows } = guideRows(data);
+    const head = rows[0] as GuideHead;
+    head.pr = [0];
+    const g = new PagedGuide(head, async (i) => (i ? undefined : rows), extra, text);
     g.loaded.set(0, rows);
     return g;
   }
