@@ -9,7 +9,7 @@ import { getJson } from '../core/http';
 import type { GetOptions } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { memo, secretGet, secretSet } from '../core/store';
+import { memo, saved, secretSet } from '../core/store';
 import { brand, parseUrl } from '../core/url';
 import { obj, randomId } from '../core/util';
 import type { J } from '../core/util';
@@ -100,15 +100,11 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const saved = async (): Promise<Saved> => {
-    const s = await memo(id, 'saved', () => secretGet<Saved>(id));
-    if (!s) throw new SourceError('auth', 'This server has no sign-in stored. Add it again.');
-    return s;
-  };
+  const signIn = (): Promise<Saved> => saved(id, 'auth', 'This server has no sign-in stored. Add it again.');
 
   /** Authorised GET: the header where one can be sent, else ApiKey in the query (a simple GET needs no preflight). */
   async function api(path: string, signal: AbortSignal): Promise<unknown> {
-    const s = await saved();
+    const s = await signIn();
     let url = s.base + path;
     const o: GetOptions = { signal, scope: id, timeout: 15_000 };
     if (platform.webSecurity) url += `${path.indexOf('?') < 0 ? '?' : '&'}ApiKey=${enc(s.token)}`;
@@ -118,7 +114,7 @@ export function open(entry: SourceEntry): Source {
 
   /** Items of this type whose name the server finds for one of the titles, in the libraries that can hold them. */
   async function search(q: TitleQuery, signal: AbortSignal): Promise<J[]> {
-    const s = await saved();
+    const s = await signIn();
     const views = await memo(id, 'views', async () => list(await api(`/UserViews?userId=${enc(s.userId)}`, signal)));
     const want = q.type === 'movie' ? 'movies' : 'tvshows';
     const libs = views.filter((v) => {
@@ -188,7 +184,7 @@ export function open(entry: SourceEntry): Source {
         return hits.map((h) =>
           candidate(h.o, `${str(h.o.Name)}${num(h.o.ProductionYear) ? ` (${num(h.o.ProductionYear)})` : ''}`, h.sure),
         );
-      const s = await saved();
+      const s = await signIn();
       const out: Candidate[] = [];
       for (const h of hits.slice(0, MAX_SERIES)) {
         const sid = String(h.o.Id);
@@ -216,7 +212,7 @@ export function open(entry: SourceEntry): Source {
     async stream(key, signal, catchup) {
       const m = /^([A-Za-z0-9-]{1,64})\.(hls|ts|mp4|mkv|other)$/.exec(key);
       if (!m || catchup) throw new StreamError('not-found', 'This item is not on this server.');
-      const s = await saved();
+      const s = await signIn();
       const item = m[1]!;
       let info: J;
       try {

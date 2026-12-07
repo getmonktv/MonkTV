@@ -12,7 +12,7 @@ import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from 
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
-import { kvGet, kvSet, memo, memoRecent, secretGet, secretSet, state } from '../core/store';
+import { kvGet, kvSet, memo, memoRecent, saved, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
 import { isAbort, obj, pacer, raceAbort } from '../core/util';
@@ -529,11 +529,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const login = async (): Promise<Login> => {
-    const l = await memo(id, 'login', () => secretGet<Login>(id));
-    if (!l) throw new SourceError('auth', 'This portal has no login stored. Add it again.');
-    return l;
-  };
+  const login = (): Promise<Login> => saved(id, 'auth', 'This portal has no login stored. Add it again.');
   /** Credentials taken out of stored commands; a reference is its index. */
   const table = (): Promise<Map<string, number>> =>
     memo(id, 'vals', async () => {

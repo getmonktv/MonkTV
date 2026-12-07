@@ -4,6 +4,8 @@
 // running sync).
 import { lru, platform } from '@monktv/platform';
 import type { Lru } from '@monktv/platform/types';
+import { SourceError } from '../types';
+import type { SourceErrorReason } from '../types';
 import { unblock } from './http';
 import { abortError, pacer } from './util';
 
@@ -230,6 +232,22 @@ export async function secretGet<T>(id: string, name = ''): Promise<T | undefined
 export async function secretSet(id: string, value: unknown, name = ''): Promise<void> {
   await record(id, `#${name}`);
   await platform.secrets.set(secretKey(id, name), JSON.stringify(value));
+}
+
+/** The source's main secret (its login or link), read once; a SourceError (`reason`, `missing`) when none is stored. */
+export async function saved<T>(id: string, reason: SourceErrorReason, missing: string): Promise<T> {
+  const v = await memo(id, 'saved', () => secretGet<T>(id));
+  if (!v) throw new SourceError(reason, missing);
+  return v;
+}
+
+/** Stores the user's guide link in the source's main secret (`url` '' removes it): the next sync reads it. */
+export async function setEpg(id: string, s: { epg?: string }, url: string): Promise<void> {
+  const next = { ...s };
+  if (url) next.epg = url;
+  else delete next.epg;
+  await secretSet(id, next);
+  forget(id, 'saved');
 }
 
 /** Stops the running sync, then deletes every stored value of a source and forgets its in-memory state. With `reuse`

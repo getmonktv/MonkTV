@@ -10,7 +10,7 @@ import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { forget, memo, memoRecent, secretGet, secretSet } from '../core/store';
+import { forget, memoRecent, saved, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
 import { obj } from '../core/util';
 import type { J } from '../core/util';
@@ -285,21 +285,18 @@ function itemsOf(json: unknown, type: 'movie' | 'series'): CatalogItem[] {
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const saved = async (): Promise<Saved> => {
-    const s = BUILTIN[id] ?? (await memo(id, 'saved', () => secretGet<Saved>(id)));
-    if (!s) throw new SourceError('not-a-source', 'This add-on has no link stored. Add it again.');
-    return s;
-  };
+  const addon = async (): Promise<Saved> =>
+    BUILTIN[id] ?? saved(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
 
   /** One fresh /stream request. */
   async function ask(type: string, vid: string, signal: AbortSignal): Promise<Found[]> {
-    const s = await saved();
+    const s = await addon();
     const url = at(s.url, `stream/${type}/${encodeURIComponent(vid)}.json`);
     return parseStreams(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 }), `${type}/${vid}`);
   }
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
-    const vid = videoId(q, await saved());
+    const vid = videoId(q, await addon());
     if (!vid) return [];
     return (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
   }
@@ -307,13 +304,13 @@ export function open(entry: SourceEntry): Source {
   return {
     entry,
     async adult() {
-      return (await saved()).adult === true;
+      return (await addon()).adult === true;
     },
     async offers() {
-      return offersOf(await saved());
+      return offersOf(await addon());
     },
     async update(signal: AbortSignal) {
-      const s = await saved();
+      const s = await addon();
       if (BUILTIN[id]) return offersOf(s);
       const p = await probe({ kind: 'stremio', score: 0, data: { url: s.url } }, signal);
       await p.save(id);
@@ -321,7 +318,7 @@ export function open(entry: SourceEntry): Source {
       return p.offers!;
     },
     async configure() {
-      const s = await saved();
+      const s = await addon();
       // Stremio's convention: the configure page sits next to the manifest (its query kept).
       return s.setup || s.configurable ? at(s.url, 'configure') : undefined;
     },
@@ -334,7 +331,7 @@ export function open(entry: SourceEntry): Source {
       return q.type === 'movie' ? false : undefined;
     },
     async subtitles(q: TitleQuery, signal: AbortSignal) {
-      const s = await saved();
+      const s = await addon();
       const vid = videoId(q, s.subs);
       if (!vid) return [];
       const url = at(s.url, `subtitles/${q.type}/${encodeURIComponent(vid)}.json`);
@@ -343,10 +340,10 @@ export function open(entry: SourceEntry): Source {
       );
     },
     async catalogs(): Promise<AddonCatalog[]> {
-      return ((await saved()).catalogs ?? []).map((c) => ({ key: `${c.type}/${c.id}`, name: c.name, type: c.type }));
+      return ((await addon()).catalogs ?? []).map((c) => ({ key: `${c.type}/${c.id}`, name: c.name, type: c.type }));
     },
     async catalog(key: string, skip: number, signal: AbortSignal): Promise<CatalogItem[]> {
-      const s = await saved();
+      const s = await addon();
       const c = (s.catalogs ?? []).find((x) => `${x.type}/${x.id}` === key);
       if (!c) return [];
       const page = skip > 0 ? `/skip=${skip}` : '';

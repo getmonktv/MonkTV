@@ -9,7 +9,7 @@ import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from 
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
-import { forget, kvGet, kvSet, memo, memoRecent, secretGet, secretSet } from '../core/store';
+import { kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
 import { brand, parseUrl } from '../core/url';
 import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
@@ -240,11 +240,7 @@ const XT_ID = /^(?:[me]:)?\d+(?:#\d+)?(?:\.[a-z0-9]+)?$/i;
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const login = async (): Promise<Login> => {
-    const l = await memo(id, 'login', () => secretGet<Login>(id));
-    if (!l) throw new SourceError('auth', 'This source has no login stored. Add it again.');
-    return l;
-  };
+  const login = (): Promise<Login> => saved(id, 'auth', 'This source has no login stored. Add it again.');
 
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const l = await login();
@@ -378,20 +374,12 @@ export function open(entry: SourceEntry): Source {
     return s;
   }
 
-  async function setGuide(url: string): Promise<void> {
-    const l = Object.assign({}, await login());
-    if (url) l.epg = url;
-    else delete l.epg;
-    await secretSet(id, l);
-    forget(id, 'login');
-  }
-
   return listSource(entry, {
     plan: PLAN,
     lists,
     stream,
     episodes,
-    setGuide,
+    setGuide: async (url) => setEpg(id, await login(), url),
     account: () => kvGet<Account>(id, 'account'),
     inUse,
     limited: true,
