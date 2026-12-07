@@ -87,7 +87,7 @@ export interface HeaderProps {
   /** The trailer, full screen with sound. */
   onTrailer(): void;
   /** The remote's focus entered or left the actions. */
-  onActions?(inside: boolean): void;
+  onActions(inside: boolean): void;
 }
 
 export const Header = memo(function Header(p: HeaderProps): ReactElement {
@@ -102,7 +102,6 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const imdb = useImdbRating(d ?? (title.imdb ? title : undefined), 0);
   const logo = d?.logo;
   const overview = d?.overview || title.overview;
-  const groupProps = p.onActions ? { onInside: p.onActions } : {};
   // As ARVIO's: Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state.
   const play: ActionProps = {
     icon: 'play',
@@ -150,7 +149,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     { icon: 'list-add', label: t.addToList, onPress: p.onLists, focusKey: 'title-lists', testID: 'title-lists' },
   ];
   const actions = touch ? (
-    <FocusGroup focusKey="title-actions" {...groupProps}>
+    <FocusGroup focusKey="title-actions" onInside={p.onActions}>
       <ActionRows
         pills={[<ActionPill key="play" primary {...play} />, <ActionPill key="sources" {...sources} />]}
         tiles={more.map((a) => (
@@ -159,7 +158,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       />
     </FocusGroup>
   ) : (
-    <FocusGroup focusKey="title-actions" style={{ flexDirection: 'row', marginTop: u.px(24) }} {...groupProps}>
+    <FocusGroup focusKey="title-actions" style={{ flexDirection: 'row', marginTop: u.px(24) }} onInside={p.onActions}>
       {[play, sources, ...more].map((a) => (
         <ActionButton key={a.testID} {...a} />
       ))}

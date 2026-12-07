@@ -38,9 +38,10 @@ export function seasonBarHeight(u: Ui, seasons: number): number {
   return pills + (u.stacked ? 8 : u.px(24));
 }
 
-/** Content that replaced its skeleton fades in once (180 ms); content that was there at once does not. */
-export const seasonKey = (i: number): string => `title-season-${i}`;
-export const episodeKey = (pos: number): string => `title-ep-${pos}`;
+const seasonKey = (i: number): string => `title-season-${i}`;
+const episodeKey = (pos: number): string => `title-ep-${pos}`;
+/** An episode's still. */
+const stillSize = (u: Ui) => (u.stacked ? { width: 128, height: 72 } : { width: u.px(320), height: u.px(180) });
 
 export interface EpisodeMark {
   watched: boolean;
@@ -79,7 +80,7 @@ const EpisodeRow = memo(function EpisodeRow({
     onFocus: focus,
   });
   const moved = useLift(u, focused, pressed) as object;
-  const still = u.stacked ? { width: 128, height: 72 } : { width: u.px(320), height: u.px(180) };
+  const still = stillSize(u);
   const future = ep.airDate && new Date(ep.airDate).getTime() > Date.now();
   const facts = [
     ep.runtime ? formatRuntime(ep.runtime) : '',
@@ -323,7 +324,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   const count = episodes ? episodes.length : 0;
   const shown = episodes ? episodes.slice(0, mountLimit) : [];
   const skeletons = Math.min(6, seasons.find((s) => s.number === season)?.episodeCount ?? 4);
-  const still = u.stacked ? { width: 128, height: 72 } : { width: u.px(320), height: u.px(180) };
+  const still = stillSize(u);
   return (
     <View testID="title-episodes">
       {seasons.length ? (

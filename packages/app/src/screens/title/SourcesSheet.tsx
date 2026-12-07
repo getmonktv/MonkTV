@@ -237,14 +237,8 @@ export function SourcesSheet({
   const pick = useCallback((s: Source, c: Candidate) => onPick(s, c, ep), [onPick, ep]);
 
   // The focus waits inside the sheet until there is something to focus, then goes to the first item.
-  const first = panel.pinned
-    ? `${SHEET}-pin`
-    : empty
-      ? `${SHEET}-add`
-      : (() => {
-          const g = panel.groups.find((x) => x.items.length);
-          return g ? `${SHEET}-${g.index}-0` : undefined;
-        })();
+  const firstGroup = panel.groups.find((x) => x.items.length);
+  const first = panel.pinned ? `${SHEET}-pin` : empty ? `${SHEET}-add` : firstGroup && `${SHEET}-${firstGroup.index}-0`;
   useEffect(() => {
     if (!first) return;
     const cur = getCurrentFocusKey();

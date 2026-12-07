@@ -107,8 +107,7 @@ export function targetOf(
 ): Target {
   if (title.type === 'movie') {
     const at = resumeAt(title.id);
-    const e = entries[title.id];
-    return at !== undefined ? { resume: { position: at, ...(e?.duration ? { duration: e.duration } : {}) } } : {};
+    return at !== undefined ? { resume: { position: at, duration: entries[title.id]?.duration } } : {};
   }
   const regular = seasons.filter((s) => s.number > 0);
   const first: EpisodeRef = { season: regular[0]?.number ?? seasons[0]?.number ?? 1, episode: 1 };
@@ -123,8 +122,7 @@ export function targetOf(
   if (!latest) return { ep: first };
   const ep: EpisodeRef = { season: latest.season!, episode: latest.episode! };
   const at = resumeAt(latest.key);
-  if (at !== undefined)
-    return { ep, resume: { position: at, ...(latest.duration ? { duration: latest.duration } : {}) } };
+  if (at !== undefined) return { ep, resume: { position: at, duration: latest.duration } };
   if (!latest.watched) return { ep };
   const cur = seasons.find((s) => s.number === ep.season);
   if (cur && ep.episode < cur.episodeCount) return { ep: { season: ep.season, episode: ep.episode + 1 } };
@@ -198,5 +196,5 @@ export function panelOf(
     found += r.candidates.length;
     return { source, index, state: 'done', items, total: r.candidates.length };
   });
-  return { ...(pinned ? { pinned } : {}), groups, answered, found, failed, waiting };
+  return { pinned, groups, answered, found, failed, waiting };
 }

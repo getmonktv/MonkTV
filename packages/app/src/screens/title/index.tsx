@@ -117,15 +117,10 @@ function posIn(focus: string | undefined, prefix: string): number | undefined {
 type Section = 'header' | 'retry' | 'episodes' | 'cast' | 'collection' | 'similar';
 const SECTIONS: readonly Section[] = ['header', 'retry', 'episodes', 'cast', 'collection', 'similar'];
 const gapAbove = (u: Ui, s: Section): number =>
-  s === 'episodes'
-    ? u.stacked
-      ? 20
-      : 0
-    : s === 'cast' || s === 'collection' || s === 'similar'
-      ? u.stacked
-        ? 16
-        : u.px(40)
-      : 0;
+  s === 'episodes' ? (u.stacked ? 20 : 0) : s === 'header' || s === 'retry' ? 0 : u.stacked ? 16 : u.px(40);
+/** Poster cards of the saga and More like this. */
+const posterCards = (titles: readonly Title[] | undefined): CardItem[] =>
+  (titles ?? []).map((x) => ({ id: x.id, title: x.name, of: x, image: x.poster }));
 
 export default function TitleScreen({ params, saved, save, top }: ScreenProps<Params, TitleSaved>): ReactElement {
   const frame = useFrame();
@@ -399,7 +394,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     setRun(undefined);
     const cur = getCurrentFocusKey();
     const focus = cur && cur.indexOf('title-src') !== 0 && cur.indexOf('title-add') !== 0 ? cur : opener.current;
-    save({ ...(focus ? { focus } : {}), ...(seasonNow.current !== undefined ? { season: seasonNow.current } : {}) });
+    save({ focus: focus || undefined, season: seasonNow.current });
   }, [save]);
   useInitialFocus(saved?.focus ?? 'title-play', !!base);
 
@@ -423,18 +418,16 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     },
     [leave],
   );
-  const openSources = useCallback(
-    (ep?: EpisodeRef, name?: string) => {
-      setRun(undefined);
-      if (noSource()) return;
-      opener.current = getCurrentFocusKey();
-      setSheet({
-        kind: 'sources',
-        ...(ep ? { ep, subtitle: `${episodeCode(ep.season, ep.episode)}${name ? `  ${name}` : ''}` } : {}),
-      });
-    },
-    [t],
-  );
+  const openSources = useCallback((ep?: EpisodeRef, name?: string) => {
+    setRun(undefined);
+    if (noSource()) return;
+    opener.current = getCurrentFocusKey();
+    setSheet({
+      kind: 'sources',
+      ep,
+      subtitle: ep ? `${episodeCode(ep.season, ep.episode)}${name ? `  ${name}` : ''}` : undefined,
+    });
+  }, []);
   const pick = useCallback(
     (source: Source, candidate: Candidate, ep?: EpisodeRef) => {
       const b = latest.current.base;
@@ -488,7 +481,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [toggleWatchlist]);
   const [picking, setPicking] = useState(false);
   const onLists = useCallback(() => setPicking(true), []);
-  const onEpisodePlay = useCallback((ep: EpisodeRef) => play(ep), [play]);
   const onEpisodeWatched = useCallback((ep: EpisodeRef) => {
     const b = latest.current.base;
     if (!b) return;
@@ -502,7 +494,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       });
   }, []);
   const onFocusRow = useCallback((pos: number) => setLimit((l) => Math.max(l, pos + 8)), []);
-  const onSeason = useCallback((n: number) => setPicked(n), []);
   const onRetryEpisodes = useCallback(() => setEpTries((n) => n + 1), []);
 
   // ── The film's saga (as ARVIO): its films in release order, asked once the detail names it ──
@@ -526,18 +517,14 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     return () => ctl.abort();
   }, [catalog, sagaId]);
   const sagaTitles = saga && saga.id === sagaId ? saga.titles : undefined;
-  const sagaItems = useMemo(
-    (): CardItem[] =>
-      (sagaTitles ?? []).map((x) =>
-        x.poster ? { id: x.id, title: x.name, of: x, image: x.poster } : { id: x.id, title: x.name, of: x },
-      ),
-    [sagaTitles],
-  );
-  const sagaNow = useRef(sagaTitles);
-  sagaNow.current = sagaTitles;
-  const onPressSaga = useCallback(
-    (_row: string, pos: number) => {
-      const next = sagaNow.current?.[pos];
+  const sagaItems = useMemo(() => posterCards(sagaTitles), [sagaTitles]);
+  const similar = useMemo(() => posterCards(detail?.similar), [detail]);
+  // A card of the saga or More like this (row ids 'collection', 'similar') opens its title.
+  const rowTitles = useRef<Record<string, readonly Title[] | undefined>>({});
+  rowTitles.current = { collection: sagaTitles, similar: detail?.similar };
+  const onPressTitle = useCallback(
+    (row: string, pos: number) => {
+      const next = rowTitles.current[row]?.[pos];
       if (next && next.id !== id) {
         leave();
         openTitle(next);
@@ -546,33 +533,12 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     },
     [leave, id],
   );
-
-  // ── More like this ──
-  const similar = useMemo(
-    (): CardItem[] =>
-      (detail?.similar ?? []).map((x) =>
-        x.poster ? { id: x.id, title: x.name, of: x, image: x.poster } : { id: x.id, title: x.name, of: x },
-      ),
-    [detail],
-  );
-  const onPressSimilar = useCallback(
-    (_row: string, pos: number) => {
-      const next = latest.current.base && (latest.current.base as TitleDetail).similar?.[pos];
-      if (next) {
-        leave();
-        openTitle(next);
-        nav.push('title', { id: next.id });
-      }
-    },
-    [leave],
-  );
-  const noop = useCallback(() => undefined, []);
   const onPerson = useCallback(
     (pos: number) => {
       const p = (latest.current.base as TitleDetail | undefined)?.cast?.[pos];
       if (!p?.id) return;
       leave();
-      nav.push('person', { id: p.id, name: p.name, ...(p.photo ? { photo: p.photo } : {}) });
+      nav.push('person', { id: p.id, name: p.name, photo: p.photo });
     },
     [leave],
   );
@@ -658,24 +624,20 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const castLoading = !detail && !failed;
   // A cast that replaced its skeleton fades in.
   if (castLoading) castWaited.current = true;
-  const sections = SECTIONS.filter((s) =>
-    s === 'retry'
-      ? failed && !detail
-      : s === 'episodes'
-        ? series && season !== undefined
-        : s === 'cast'
-          ? cast.length > 0 || castLoading
-          : s === 'collection'
-            ? sagaItems.length > 1
-            : s === 'similar'
-              ? similar.length > 0
-              : true,
-  );
+  const on: Record<Section, boolean> = {
+    header: true,
+    retry: failed && !detail,
+    episodes: series && season !== undefined,
+    cast: cast.length > 0 || castLoading,
+    collection: sagaItems.length > 1,
+    similar: similar.length > 0,
+  };
+  const sections = SECTIONS.filter((s) => on[s]);
   shown.current = sections;
   seasonCount.current = seasons.length;
   const section = (s: Section, node: ReactElement, testID?: string): ReactElement | null =>
     sections.indexOf(s) < 0 ? null : (
-      <View key={s} onLayout={onLayout[s]} style={{ paddingTop: gapAbove(u, s) }} {...(testID ? { testID } : {})}>
+      <View key={s} onLayout={onLayout[s]} style={{ paddingTop: gapAbove(u, s) }} testID={testID}>
         {node}
       </View>
     );
@@ -707,8 +669,9 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   frame={frame}
                   box={box}
                   playLabel={playLabel}
-                  {...(resumeShown ? { resume: resumeShown } : {})}
-                  {...(series ? {} : { watched, onWatched })}
+                  resume={resumeShown}
+                  watched={watched}
+                  onWatched={series ? undefined : onWatched}
                   fav={fav}
                   trailer={!!ids?.length}
                   onTrailer={onTrailer}
@@ -764,14 +727,14 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                     u={u}
                     seasons={seasons}
                     season={season}
-                    onSeason={onSeason}
+                    onSeason={setPicked}
                     episodes={episodes}
                     marks={marks}
                     mountLimit={limit}
                     imagesFrom={win.from}
                     imagesTo={win.to}
                     onRetry={onRetryEpisodes}
-                    onPlay={onEpisodePlay}
+                    onPlay={play}
                     onSources={openSources}
                     onWatched={onEpisodeWatched}
                     onFocusRow={onFocusRow}
@@ -803,11 +766,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                     inset={u.gutter}
                     mounted
                     images={win.collection}
-                    {...(posIn(saved?.focus, 'title-collection-')
-                      ? { minMount: posIn(saved?.focus, 'title-collection-') }
-                      : {})}
-                    onFocusItem={noop}
-                    onPressItem={onPressSaga}
+                    minMount={posIn(saved?.focus, 'title-collection-')}
+                    onPressItem={onPressTitle}
                   />,
                 )
               : null}
@@ -822,9 +782,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                 inset={u.gutter}
                 mounted
                 images={win.similar}
-                {...(posIn(saved?.focus, 'title-similar-') ? { minMount: posIn(saved?.focus, 'title-similar-') } : {})}
-                onFocusItem={noop}
-                onPressItem={onPressSimilar}
+                minMount={posIn(saved?.focus, 'title-similar-')}
+                onPressItem={onPressTitle}
               />,
             )}
           </View>
@@ -834,8 +793,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       {sheet?.kind === 'sources' ? (
         <SourcesSheet
           title={base}
-          {...(sheet.ep ? { ep: sheet.ep } : {})}
-          {...(sheet.subtitle ? { subtitle: sheet.subtitle } : {})}
+          ep={sheet.ep}
+          subtitle={sheet.subtitle}
           onClose={closeSheet}
           onPick={pick}
           onAddSource={addSource}
