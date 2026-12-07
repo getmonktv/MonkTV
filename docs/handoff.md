@@ -98,8 +98,8 @@ after it was deleted and this one installed (no record names them, so the start-
 - **Display type**: the first board set its titles in Shippori Mincho B1 (600, 800); the app's display, title and
   heading type is Fraunces 600/700 (`docs/design.md` › Type), the wordmark alone is Shippori Mincho. Keep Fraunces, or
   set display type in Shippori Mincho B1 too (Latin subset only, as Fraunces is shipped).
-- **Ink parts the first board never drew**, to confirm or redraw: the open eyes (Awake, One eye open) on every master;
-  the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
+- **Ink parts the first board never drew**, to confirm or redraw (the open eyes of Awake and One eye open are
+  confirmed): the Drawing arc and its ⅞ pose (`drawing`, `drawing-pose`, `brush-drawing`, `brush-drawing-pose`); the uninked and
   Stone Play; the carved 16–24 px tile; the stacked splash lockup (the board only lays the mark beside the word); the
   Play glyph on buttons (the mark's Play at 24 grid). `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared
   and not chosen: the first board's closed eyes stay).
