@@ -243,8 +243,8 @@ function Shell(): ReactElement {
         .concat([SEARCH])
         .map((s) => ({
           id: s.id,
-          title: t.tabs[s.id],
-          label: s === SEARCH ? t.searchEverything : t.sections[s.id],
+          title: t.sections[s.id],
+          label: t.sections[s.id],
           symbol: s.symbol,
           search: s === SEARCH,
           testID: menuKey(s.id),

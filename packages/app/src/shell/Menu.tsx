@@ -60,7 +60,7 @@ function TopBar({ active }: { active: SectionId | undefined }): ReactElement {
     <BarItem
       key={sec.id}
       section={sec}
-      label={sec.place === 'search' ? t.barSearch : t.tabs[sec.id]}
+      label={t.sections[sec.id]}
       active={sec.id === active}
       iconOnly={sec.place === 'end'}
     />
@@ -220,7 +220,7 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
     <RailItem
       key={sec.id}
       section={sec}
-      label={sec.place === 'search' ? t.searchEverything : t.sections[sec.id]}
+      label={t.sections[sec.id]}
       active={sec.id === active}
       open={open}
       height={itemH}
@@ -372,29 +372,19 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
  *    page colour. */
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
-  const insets = useSafeAreaInsets();
-  const tab = phoneTab(active);
-  const shown = phoneTabs(c).map((s) => ({ tab: s.id, s }));
-  if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
-  return <DockTabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
+  const p: BarProps = { c, tab: phoneTab(active), shown: phoneTabs(c), inset: useSafeAreaInsets().bottom };
+  return c.tabs === 'm3' ? <M3Tabs {...p} /> : <DockTabs {...p} />;
 }
 
-type Shown = ReadonlyArray<{ tab: SectionId; s: Section }>;
+interface BarProps {
+  c: Chrome;
+  tab: SectionId | undefined;
+  shown: readonly Section[];
+  inset: number;
+}
 
 /** One tab: its icon and its short name. The bars give it its size and what marks the chosen one. */
-function TabButton({
-  tab,
-  s,
-  on,
-  style,
-  children,
-}: {
-  tab: SectionId;
-  s: Section;
-  on: boolean;
-  style: object;
-  children: ReactNode;
-}): ReactElement {
+function TabButton({ s, on, style, children }: { s: Section; on: boolean; style: object; children: ReactNode }) {
   const t = useStrings(shellStrings);
   return (
     <Pressable
@@ -402,7 +392,7 @@ function TabButton({
       accessibilityRole="tab"
       accessibilityLabel={t.sections[s.id]}
       aria-selected={on}
-      testID={menuKey(tab)}
+      testID={menuKey(s.id)}
       ripple="borderless"
       style={style}
     >
@@ -425,7 +415,7 @@ function TabLabel({ s, on, size }: { s: Section; on: boolean; size: number }): R
         fontWeight: on ? '700' : '500',
       }}
     >
-      {t.tabs[s.id]}
+      {t.sections[s.id]}
     </Text>
   );
 }
@@ -437,7 +427,7 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
     <Pressable
       onPress={() => openSection(SEARCH)}
       accessibilityRole="tab"
-      accessibilityLabel={t.searchEverything}
+      accessibilityLabel={t.sections.search}
       aria-selected={on}
       testID={menuKey(SEARCH.id)}
       ripple="borderless"
@@ -460,17 +450,7 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
 }
 
 /** Android: the Material 3 navigation bar, 64 dp over the gesture area, in the chrome colour. */
-function M3Tabs({
-  c,
-  tab,
-  shown,
-  inset,
-}: {
-  c: Chrome;
-  tab: SectionId | undefined;
-  shown: Shown;
-  inset: number;
-}): ReactElement {
+function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
   return (
     <View
       style={{
@@ -488,12 +468,11 @@ function M3Tabs({
       }}
       testID="tabs"
     >
-      {shown.map(({ tab: id, s }) => {
-        const on = id === tab;
+      {shown.map((s) => {
+        const on = s.id === tab;
         return (
           <TabButton
-            key={id}
-            tab={id}
+            key={s.id}
             s={s}
             on={on}
             style={{ flex: 1, height: c.tabHeight, alignItems: 'center', justifyContent: 'center' }}
@@ -524,17 +503,7 @@ function M3Tabs({
 
 /** The web and iPhones before iOS 26.1: a pill of the tabs and the search circle, on the page colour above the home
  *  indicator. */
-function DockTabs({
-  c,
-  tab,
-  shown,
-  inset,
-}: {
-  c: Chrome;
-  tab: SectionId | undefined;
-  shown: Shown;
-  inset: number;
-}): ReactElement {
+function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
   const h = c.tabHeight;
   return (
     <View
@@ -563,16 +532,10 @@ function DockTabs({
           marginRight: 12,
         }}
       >
-        {shown.map(({ tab: id, s }) => {
-          const on = id === tab;
+        {shown.map((s) => {
+          const on = s.id === tab;
           return (
-            <TabButton
-              key={id}
-              tab={id}
-              s={s}
-              on={on}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-            >
+            <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={s.icon} size={22} color={on ? color.accent : color.ash} />
               <View style={{ marginTop: 3 }}>
                 <TabLabel s={s} on={on} size={11} />
