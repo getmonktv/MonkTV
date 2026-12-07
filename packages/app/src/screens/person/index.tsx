@@ -27,10 +27,6 @@ import {
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { strings } from './strings';
 
-interface PersonSaved {
-  focus?: string;
-}
-
 // The last people opened, per catalog: Back to a person shows them at once.
 const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
 
@@ -39,20 +35,22 @@ const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, l
 
 /** A credit's card: the 16:9 art (a poster when it has none), the year and the role under the title. */
 function cards(list: readonly Credit[], director: string): CardItem[] {
-  return list.map((c) => {
-    const sub = [c.year ? String(c.year) : '', c.director ? director : c.role || ''].filter(Boolean).join(' · ');
-    const image = c.backdrop ?? c.poster;
-    return { id: c.id, title: c.name, of: c, ...(image ? { image } : {}), ...(sub ? { sub } : {}) };
-  });
+  return list.map((c) => ({
+    id: c.id,
+    title: c.name,
+    of: c,
+    image: c.backdrop ?? c.poster,
+    sub: [c.year, c.director ? director : c.role].filter(Boolean).join(' · ') || undefined,
+  }));
 }
 
-export default function PersonScreen({ params, saved, save }: ScreenProps<Params, PersonSaved>): ReactElement {
+export default function PersonScreen({ params, saved, save }: ScreenProps<Params, { focus?: string }>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
   const lang = useLang();
   const t = useStrings(strings);
   const catalog = useCatalog();
-  const id = typeof params.id === 'number' ? params.id : Number(params.id) || 0;
+  const id = Number(params.id) || 0;
   const [person, setPerson] = useState<PersonDetail | undefined>(() => keptOf(catalog).get(id));
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
@@ -82,8 +80,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
 
   const onPress = useCallback(
     (row: string, pos: number) => {
-      const p = person;
-      const c = p && (row === 'person-known' ? p.knownFor : p.credits)[pos];
+      const c = person && (row === 'person-known' ? person.knownFor : person.credits)[pos];
       if (!c) return;
       const focus = getCurrentFocusKey();
       save(focus ? { focus } : {});
@@ -92,7 +89,6 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     },
     [person, save],
   );
-  const noop = useCallback(() => undefined, []);
 
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
@@ -206,7 +202,6 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
           inset={u.gutter}
           mounted
           images
-          onFocusItem={noop}
           onPressItem={onPress}
         />
       </View>

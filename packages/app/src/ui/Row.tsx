@@ -121,7 +121,7 @@ export interface RowProps {
   inset: number;
   /** Mount at least this many cards (a restored focus further right). */
   minMount?: number;
-  onFocusItem(rowId: string, pos: number): void;
+  onFocusItem?(rowId: string, pos: number): void;
   onPressItem(rowId: string, pos: number): void;
   /** A held touch or OK on a card: its actions. Without it OK presses at once. */
   onLongPressItem?(rowId: string, pos: number): void;
@@ -261,7 +261,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       }
       at(pos);
       if (onEndReached && pos >= count - visible) onEndReached(id);
-      onFocusItem(id, pos);
+      onFocusItem?.(id, pos);
     },
     [at, id, onFocusItem, onEndReached, step, count, visible],
   );
