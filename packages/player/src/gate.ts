@@ -13,6 +13,7 @@ import type {
   Stream,
   SubtitleStyle,
   Track,
+  Volume,
 } from './types';
 
 export type EngineEvent =
@@ -41,9 +42,8 @@ export interface Engine {
   resume(): void;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
-  /** Kept for every later open too. */
-  setVolume(volume: number): void;
-  readonly volumeControl: boolean;
+  /** The level the player's slide sets (Playback.volume); undefined where none can be set. */
+  readonly volume?: Volume;
   /** What it can change while a stream plays (the build's `controls`). */
   readonly controls: Controls;
   /** The open stream's adjustments, all of them (only those `controls` allows differ from NO_ADJUSTMENTS). A new
@@ -189,6 +189,25 @@ export function behindLive(
 ): { behind: number; anchor: { wall: number; position: number } } {
   const b = (wall - anchor.wall) / 1000 - (position - anchor.position);
   return b > 0 ? { behind: Math.round(b * 10) / 10, anchor } : { behind: 0, anchor: { wall, position } };
+}
+
+const clamped = (v: Volume): Volume => ({ ...v, set: (x) => v.set(Math.min(1, Math.max(0, x || 0))) });
+
+/** The video's own volume (kind 'video'), kept across opens: `apply` sets it on the picture. */
+export function videoVolume(apply: (level: number) => void): Volume & { readonly level: number } {
+  let level = 1;
+  return {
+    kind: 'video',
+    get level() {
+      return level;
+    },
+    get: () => Promise.resolve(level),
+    set(x) {
+      level = x;
+      apply(x);
+    },
+    watch: () => () => undefined,
+  };
 }
 
 export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
@@ -546,8 +565,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       seekTo = t;
       if (!seeking) runSeek();
     },
-    setVolume: (v) => engine.setVolume(Math.min(1, Math.max(0, v))),
-    volumeControl: engine.volumeControl,
+    volume: engine.volume && clamped(engine.volume),
     selectAudio(id) {
       if (!active) return;
       manual.audio = true;

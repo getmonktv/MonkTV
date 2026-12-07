@@ -3,7 +3,8 @@
 // on, and each quick tap after it 10 s more, on the same stream (the engine's seek: nothing reopens); in the middle it
 // pauses or plays. A held finger plays a file at 2× until it lifts; slid up while held, 2× stays (a tap on its pill or a
 // slide down ends it). A vertical slide on the left half sets the screen's brightness (native only), on the right half
-// the video's volume (where the platform allows: not in iOS browsers). A horizontal drag scrubs a file (the width is
+// the volume: the device's own on phones and tablets (as its buttons; their changes show the same level, as ARVIO's),
+// the video's in browsers (not in iOS browsers, where it is read-only). A horizontal drag scrubs a file (the width is
 // 2 min, 3 min from an hour, at most the file), shows where it goes and seeks once, when the finger lifts; over a live
 // channel a swipe zaps (left: the next channel). Locked, or over the Up Next card or an error, only the tap remains.
 // A screen reader activates the picture as one tap.
@@ -30,9 +31,6 @@ const LOCK_PX = 56;
 const HOLD_RATE = 2;
 /** The ripple and the level stay this long after the last tap or the finger lifts. */
 const LINGER_MS = 700;
-
-/** The video's volume this session (the app is the only one to set it). */
-let volume = 1;
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
 /** "+1:05", "−0:40". */
@@ -95,6 +93,8 @@ export function Gestures({
   const timers = useRef<{ ripple?: ReturnType<typeof setTimeout>; level?: ReturnType<typeof setTimeout> }>({});
   const slide = useRef<{ side: 'left' | 'right'; base: number } | undefined>(undefined);
   const bright = useRef<number | undefined>(undefined);
+  /** The volume now: the device's follows its buttons too. */
+  const sound = useRef<number | undefined>(undefined);
   const changedBrightness = useRef(false);
   /** While scrubbing: where it started, the file's length and where it would land. */
   const scrub = useRef<{ from: number; duration: number; to: number } | undefined>(undefined);
@@ -114,9 +114,25 @@ export function Gestures({
       if (v) platform.brightness?.set(bright.current);
       else platform.brightness?.restore();
     });
+    const vol = playback.volume;
+    void vol?.get().then(
+      (v) => {
+        if (sound.current === undefined) sound.current = v;
+      },
+      () => undefined,
+    );
+    // The buttons (and Control Centre, the shade): the level shows what they set; iOS draws no indicator of its own
+    // while this listens. A slide's own changes come back here too: the finger's level stays on screen.
+    const offVol = vol?.watch((v) => {
+      sound.current = v;
+      if (slide.current) return;
+      setLevel({ side: 'right', value: v });
+      linger('level', () => setLevel(undefined));
+    });
     const tm = timers.current;
     return () => {
       offVis();
+      offVol?.();
       if (tm.ripple !== undefined) clearTimeout(tm.ripple);
       if (tm.level !== undefined) clearTimeout(tm.level);
       if (held.current !== undefined) playback.adjust({ speed: held.current });
@@ -189,9 +205,8 @@ export function Gestures({
     },
     onSlideStart(side) {
       if (!active) return false;
-      const b = platform.brightness;
-      if (side === 'left' ? !b || bright.current === undefined : !playback.volumeControl) return false;
-      const base = side === 'left' ? bright.current! : volume;
+      const base = side === 'left' ? platform.brightness && bright.current : playback.volume && sound.current;
+      if (base === undefined) return false;
       slide.current = { side, base };
       if (timers.current.level !== undefined) clearTimeout(timers.current.level);
       setLevel({ side, value: base });
@@ -206,8 +221,8 @@ export function Gestures({
         changedBrightness.current = true;
         platform.brightness?.set(v);
       } else {
-        volume = v;
-        playback.setVolume(v);
+        sound.current = v;
+        playback.volume?.set(v);
       }
       setLevel({ side: s.side, value: v });
     },
@@ -475,7 +490,7 @@ export function GestureGuide({ live, seekable }: { live: boolean; seekable: bool
               </Text>
             ))}
           </View>
-          {side('sound', t.volume, playback.volumeControl)}
+          {side('sound', t.volume, !!playback.volume)}
         </View>
         <View style={{ alignItems: 'center' }}>
           <Text variant="label">{g.ok}</Text>

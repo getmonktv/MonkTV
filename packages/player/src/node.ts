@@ -14,8 +14,6 @@ const none: Engine = {
   resume: () => undefined,
   selectAudio: () => undefined,
   selectText: () => undefined,
-  setVolume: () => undefined,
-  volumeControl: false,
   controls: {
     speed: false,
     textDelay: false,

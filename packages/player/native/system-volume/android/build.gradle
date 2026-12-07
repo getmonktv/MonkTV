@@ -1,0 +1,17 @@
+// The device's media volume for the player's slide (src/native/volume.ts): phone and tablet builds only
+// (apps/native/app.config.ts).
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tv.monk'
+version = '0.1.0'
+
+android {
+  namespace "tv.monk.volume"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}

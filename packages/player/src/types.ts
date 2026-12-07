@@ -206,6 +206,21 @@ export interface Episodes {
  *  - PipWindow: the app's own window becomes that small window, always on top (desktop); the app draws its few
  *    controls in it.
  *  - false: not on this build (TVs, phones for now, Node). */
+/** A volume, 0–1. `'device'`: the phone's or tablet's media volume, the one its buttons set (iPhone, iPad, Android):
+ *  the video plays at its full level under it, so the level shown is the device's. `'video'`: the video's own, under
+ *  the system's, where an app cannot set the system's (browsers, TVs, desktop), kept across opens. */
+export interface Volume {
+  readonly kind: 'device' | 'video';
+  /** Now. */
+  get(): Promise<number>;
+  /** Clamped to 0–1. The device's own volume indicator does not show for it. */
+  set(level: number): void;
+  /** Every change made elsewhere (the hardware buttons, Control Centre, the notification shade): `'device'` only.
+   *  While a handler is subscribed iOS shows no volume indicator of its own, so the app draws the level. Returns the
+   *  unsubscribe. */
+  watch(handler: (level: number) => void): () => void;
+}
+
 export type Pip = 'system' | PipWindow | false;
 /** The small window (desktop): it has no title bar, so the app moves and sizes it from its own controls. */
 export interface PipWindow {
@@ -262,10 +277,9 @@ export interface Playback {
   /** Absolute position in seconds. A live stream seeks only inside what it holds (`back` and `ahead` of where it plays):
    *  never a new request; elsewhere nothing happens. */
   seek(seconds: number): void;
-  /** The video's own volume, 0–1 (not the system's), kept across opens. Does nothing where `volumeControl` is false. */
-  setVolume(volume: number): void;
-  /** Whether setVolume works here: not on iOS browsers (WebKit's volume is read-only), not in Node. */
-  readonly volumeControl: boolean;
+  /** The volume the player's slide sets: the device's own on phones and tablets, the video's elsewhere. Undefined
+   *  where nothing can be set: iOS browsers (WebKit's volume is read-only), Node. */
+  readonly volume?: Volume;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
   setPreferences(preferences: Preferences): void;

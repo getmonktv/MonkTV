@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { behindLive, createPlayback, type Engine, type EngineEvent, notMedia } from '../src/gate';
+import { behindLive, createPlayback, type Engine, type EngineEvent, notMedia, videoVolume } from '../src/gate';
+import { deviceVolume } from '../src/native/volume';
 import { type Channel, createSlot, fallbackHolder, type Holder, idbHolder } from '../src/web/slot';
 import {
   type Adjustments,
@@ -57,10 +58,14 @@ function fakeEngine(log: string[], name = '') {
     selectText(id: string | null) {
       log.push(`${name}text:${id}`);
     },
-    setVolume(v: number) {
-      log.push(`${name}volume:${v}`);
+    volume: {
+      kind: 'device' as const,
+      get: () => Promise.resolve(0.5),
+      set(v: number) {
+        log.push(`${name}volume:${v}`);
+      },
+      watch: () => () => undefined,
     },
-    volumeControl: true,
     /** Nothing to change unless a test says so. */
     controls: {
       speed: false,
@@ -420,9 +425,47 @@ describe('gate', () => {
   it('clamps the volume and sends it to the engine', () => {
     const log: string[] = [];
     const pb = createPlayback(fakeEngine(log), fakePlatform());
-    pb.setVolume(1.4);
-    pb.setVolume(-1);
-    expect(log.filter((l) => l.startsWith('volume'))).toEqual(['volume:1', 'volume:0']);
+    pb.volume!.set(1.4);
+    pb.volume!.set(-1);
+    pb.volume!.set(Number.NaN);
+    expect(log.filter((l) => l.startsWith('volume'))).toEqual(['volume:1', 'volume:0', 'volume:0']);
+    expect(pb.volume!.kind).toBe('device');
+  });
+
+  it("keeps the video's own volume across opens where the engine has no device volume", async () => {
+    const applied: number[] = [];
+    const v = videoVolume((x) => applied.push(x));
+    v.set(0.4);
+    expect(await v.get()).toBe(0.4);
+    expect(v.level).toBe(0.4);
+    expect(v.kind).toBe('video');
+    expect(applied).toEqual([0.4]);
+  });
+
+  it("phones' device volume: the native module's level, set as given, followed until unwatched", async () => {
+    let level = 0.3;
+    const handlers = new Set<(e: { level: number }) => void>();
+    const v = deviceVolume({
+      get: () => level,
+      set: (x) => {
+        level = x;
+      },
+      addListener: (_e, h) => {
+        handlers.add(h);
+        return { remove: () => handlers.delete(h) };
+      },
+    });
+    const pb = createPlayback({ ...fakeEngine([]), volume: v }, fakePlatform());
+    expect(pb.volume!.kind).toBe('device');
+    expect(await pb.volume!.get()).toBe(0.3);
+    pb.volume!.set(0.8);
+    expect(level).toBe(0.8);
+    const heard: number[] = [];
+    const off = pb.volume!.watch((x) => heard.push(x));
+    handlers.forEach((h) => h({ level: 0.5 })); // a hardware button
+    off();
+    expect(handlers.size).toBe(0);
+    expect(heard).toEqual([0.5]);
   });
 
   it('sends no seek for a live stream or one of unknown length', async () => {

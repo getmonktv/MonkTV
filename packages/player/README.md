@@ -54,7 +54,10 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 From `@monktv/player` (each build's entry):
 
 - `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setEpisodes` (the
-  system's own "next" and "previous": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`
+  system's own "next" and "previous": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`,
+  `volume` (a `Volume`, or undefined where none can be set: iOS browsers, Node): `kind` `'device'` on phones and
+  tablets (the device's own media volume, its buttons' level; `watch` follows their changes, and while it does iOS
+  draws no indicator of its own) or `'video'` elsewhere (the video's own, kept across opens); `get`, `set`, `watch`
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
 - `controls`: what this engine can change while a stream plays (speed, delays, subtitle look)
@@ -67,7 +70,7 @@ From `@monktv/player` (each build's entry):
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
-`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
 `kindOf`, `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
@@ -113,7 +116,8 @@ With its imports: [examples/usage.ts](examples/usage.ts). A source's stream come
 Picked by export conditions in [package.json](package.json): `tizen` and `webos` → `src/web/index.ts` (no trailers),
 `web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
 WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
-modules in [native/](native)), `default` → `src/node.ts` (Node: every open fails as `'unsupported'`). All share
+modules in [native/](native): `mpv-player` on iOS and Apple TV, `stream-connections` on Android, `system-volume` on
+phones and tablets), `default` → `src/node.ts` (Node: every open fails as `'unsupported'`). All share
 `src/gate.ts`, which keeps the rules.
 
 ## Tests

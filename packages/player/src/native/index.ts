@@ -1,22 +1,30 @@
 import { platform } from '@monktv/platform';
+import { requireNativeModule } from 'expo';
 import { createElement, lazy, Suspense } from 'react';
 import { createPlayback } from '../gate';
 import type { Pip, Playback, TrailerProps } from '../types';
 import { createNativeEngine } from './engine';
 import { video } from './video';
+import { deviceVolume, type SystemVolumeModule } from './volume';
 
 export * from '../types';
+
+/** Inlined by Metro (apps/native/metro.config.ts): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
+ *  '1' in TV builds (EXPO_TV=1). */
+declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
 
 const { engine, VideoSurface } = createNativeEngine(video);
 export { VideoSurface };
 export const support = video.support;
 export const controls = video.controls;
+/** Phones and tablets: the device's own volume (the video stays at its full level under it). TV builds link no
+ *  system-volume module (apps/native/app.config.ts) and have no slide to set it: the remote sets the TV's. */
+const volume =
+  process.env.EXPO_PUBLIC_TV === '1'
+    ? engine.volume
+    : deviceVolume(requireNativeModule<SystemVolumeModule>('SystemVolume'));
 // No tab slot: one app instance per device.
-export const playback: Playback = createPlayback(engine, platform);
-
-/** Inlined by Metro (apps/native/metro.config.ts): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
- *  '1' in TV builds (EXPO_TV=1). */
-declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
+export const playback: Playback = createPlayback({ ...engine, volume }, platform);
 /** The trailer in the device's player (direct.ts: the stream from youtube.ts, no YouTube marks); when that has no
  *  stream, the art stays (docs/design.md: bare video or the still image; YouTube's player in a WebView drew its own
  *  pause button over the picture). Store builds have only the WebView (embed.ts); TV

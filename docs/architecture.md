@@ -66,6 +66,15 @@ offline → online change, a live stream buffering for 20 s ends as 'network'. `
   buffer, 60 s back; native engines 0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
   the user pauses or goes back, through its private config (`liveConfig`, a unit test checks the seam).
 
+**Volume** (`playback.volume`, the player's slide): on phones and tablets it is the device's media volume
+(`native/volume.ts` over the `system-volume` module in `packages/player/native`: MPVolumeView's slider on iOS,
+`AudioManager` `STREAM_MUSIC` on Android, as ARVIO's), followed while the player watches it (the hardware buttons
+show the same level); the video stays at its full level. Elsewhere it is the video's own (`videoVolume` in
+`gate.ts`), kept across opens; undefined where none can be set (iOS browsers, Node). TV builds link no
+`system-volume` (`apps/native/app.config.ts`). Trap: a volume library that sets the audio session (Ambient, mixing
+with others) would let the silent switch mute the video: the session is mpv's alone, so the module never touches it.
+Where each platform stands: docs/platforms.md (The player's volume).
+
 **Trailers** come from the catalog as YouTube ids. On the title page (as ARVIO) the Trailer action plays one full screen
 with sound over the page, and Back closes it with the focus still on Trailer; with Settings › Trailers on, a muted
 preview plays in the media box after 2 s of rest. One `<Trailer>` at a time. Only the bare picture shows, never

@@ -1,7 +1,7 @@
 // The native engine: one source per native view. A view never changes its source; the next one is mounted only after
 // the previous one confirmed natively that its requests are closed (video.android.ts / video.ios.ts).
 import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
-import type { Engine, EngineEvent } from '../gate';
+import { type Engine, type EngineEvent, videoVolume } from '../gate';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, StreamError } from '../types';
 import type {
   Adjustments,
@@ -70,7 +70,8 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls }
   let cur: Current | null = null;
   let look = DEFAULT_SUBTITLE_STYLE;
   let keys = 0;
-  let volume = 1;
+  /** The video's own (Vega, desktop, TV builds); phones and tablets set the device's instead (index.ts). */
+  const volume = videoVolume((v) => update({ volume: v }));
   let surfaces = 0;
   let mounted: Array<() => void> = [];
   const listeners = new Set<() => void>();
@@ -100,7 +101,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls }
           props: {
             stream,
             paused: false,
-            volume,
+            volume: volume.level,
             textId: null,
             adjustments: NO_ADJUSTMENTS,
             subtitles: look,
@@ -179,11 +180,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls }
     },
     selectAudio: (id) => update({ audioId: id }),
     selectText: (id) => update({ textId: id }),
-    setVolume(v) {
-      volume = v;
-      update({ volume: v });
-    },
-    volumeControl: true,
+    volume,
     controls,
     adjust: (a) => update({ adjustments: a }),
     style(s) {

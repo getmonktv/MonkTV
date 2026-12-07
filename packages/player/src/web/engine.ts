@@ -3,7 +3,7 @@
 import { platform } from '@monktv/platform';
 import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
-import { type Engine, type EngineEvent, type EnginePip, httpError, notMedia } from '../gate';
+import { type Engine, type EngineEvent, type EnginePip, httpError, notMedia, videoVolume } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
 import { kindOf, LIVE_BUFFER_S, StreamError, SUBTITLE_RGB } from '../types';
 import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
@@ -469,7 +469,10 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
   let cur: Running | undefined;
   let cues: ReturnType<typeof cueTimer> | undefined;
 
-  let volume = 1;
+  /** The video's own: a page cannot set the system's. */
+  const volume = videoVolume((x) => {
+    if (video) video.volume = x;
+  });
   let onPip: ((on: boolean) => void) | undefined;
   const pipChanged = () => onPip?.(floats(video));
   const attach = (v: HTMLVideoElement | null) => {
@@ -477,7 +480,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     video = v;
     PIP_EVENTS.forEach((e) => v?.addEventListener(e, pipChanged));
     if (v) {
-      v.volume = volume;
+      v.volume = volume.level;
       const m = mounted;
       mounted = [];
       m.forEach((f) => f());
@@ -872,11 +875,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       cur?.text(id);
       cues?.apply();
     },
-    setVolume: (x) => {
-      volume = x;
-      if (video) video.volume = x;
-    },
-    volumeControl,
+    volume: volumeControl ? volume : undefined,
     controls,
     adjust(a: Adjustments) {
       if (!cur || !video) return;

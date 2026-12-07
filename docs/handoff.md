@@ -18,7 +18,8 @@ What is verified where, how to build, what the owners must decide, and the traps
 
 **Not verified on any device** (built and tested only in browsers or simulators): trailers from the extracted stream
 (expo-video on iOS, react-native-video on Android), player gestures (brightness, volume, 2×, PanResponder under real
-fingers), the Playback sheet's native options (mpv `sub-*`, Media3 `subtitleStyle`), skip segments (IntroDB is native
+fingers), the device volume (`system-volume`: iOS's hidden MPVolumeView slider and its indicator kept away, the
+buttons' level in the pill, Android's STREAM_MUSIC and its broadcast; the iOS module builds, Dec 2026), the Playback sheet's native options (mpv `sub-*`, Media3 `subtitleStyle`), skip segments (IntroDB is native
 only), Up Next and the next episode in mpv and Media3, the Episodes / Sources / channel panels with a remote, Android
 TV's Watch Next row and "Type on your phone", haptics (expo-haptics: iOS generators, Android view feedback) and the
 held press's sink on iOS (seen only in a browser with `?look=apple`), reordering by drag on native (PanResponder inside a ScrollView), an add-on's Set up QR code scanned from a real TV, Liquid Glass and the system tab bar (its four tabs and its search tab: `role: 'search'` set apart, iOS 27's prominent tab, and Search started from the tab left), the phones' pull-down to Search (iOS's rubber band offset and haptic, Android's drag heuristic under its stretch: only the DOM's touches in Chromium), Browse's pager under a real finger (its rows and hero swipe inside it), the edge swipe, sheet drag, Android

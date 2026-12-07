@@ -36,6 +36,19 @@ web). The key reads what it does and never submits a form; the main button does:
 - **Android TV**: the IME's action key, as on Android phones; the phone form (`PhoneInput`) fills the fields and
   leaves Add to the user.
 
+**The player's volume** (the right half's vertical slide, `playback.volume`). It is the device's own media volume
+wherever an app can set it, so the slide and the hardware buttons move one level (as ARVIO's player):
+
+- **iPhone, iPad**: the system volume, through a hidden `MPVolumeView`'s slider (Apple's only way). While the player
+  shows, that view is in the window, so iOS draws no volume indicator of its own, for the slide or the buttons: the app
+  draws its level pill for both. The video stays at its full level.
+- **Android phones, tablets**: `AudioManager` `STREAM_MUSIC`, set without the system's panel (flag 0); the buttons'
+  changes (`VOLUME_CHANGED_ACTION`) show the same pill, and Android still shows its own panel for them, as with ARVIO.
+- **Browsers** on touch screens: a page cannot set the system volume, so the slide sets the video's own, under the
+  system's. iOS browsers have none (WebKit's video volume is read-only): no volume side there.
+- **TVs (all), desktop**: no slide (no touch gestures); the remote's or the system's volume keys set the device's.
+  The desktop page's player keeps mpv's own volume.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS

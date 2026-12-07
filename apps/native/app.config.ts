@@ -22,12 +22,12 @@ const NIGHT = '#0F0D0B';
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.ts cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
-// TV builds have no player gestures, no portrait lock and no haptics, so no expo-brightness, expo-screen-orientation or
-// expo-haptics.
+// TV builds have no player gestures, no portrait lock and no haptics, so no expo-brightness, system-volume (the player's
+// device volume, packages/player/native), expo-screen-orientation or expo-haptics.
 const withAndroidExcludes: ConfigPlugin = (config) => {
   const out = [
     'expo-video',
-    ...(tv ? ['expo-brightness', 'expo-screen-orientation', 'expo-haptics'] : ['@monktv/platform']),
+    ...(tv ? ['expo-brightness', 'system-volume', 'expo-screen-orientation', 'expo-haptics'] : ['@monktv/platform']),
   ]
     .map((m) => `'${m}'`)
     .join(', ');
@@ -39,12 +39,13 @@ const withAndroidExcludes: ConfigPlugin = (config) => {
   });
 };
 
-// Apple TV links no Liquid Glass (TV builds show none), nor what tvOS lacks: brightness, screen orientation, the Speech
-// framework, haptics, a photo library (autolinking would skip these with a warning; the image manipulator only serves
-// the picker). It plays trailers in expo-video, as iPhones do.
+// Apple TV links no Liquid Glass (TV builds show none), nor what tvOS lacks: brightness, the system volume
+// (MPVolumeView), screen orientation, the Speech framework, haptics, a photo library (autolinking would skip these with
+// a warning; the image manipulator only serves the picker). It plays trailers in expo-video, as iPhones do.
 const APPLE_TV_EXCLUDES = [
   'expo-glass-effect',
   'expo-brightness',
+  'system-volume',
   'expo-screen-orientation',
   'expo-speech-recognition',
   'expo-haptics',
