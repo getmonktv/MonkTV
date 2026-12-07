@@ -1,7 +1,7 @@
 import { platform } from '@monktv/platform';
 import { createElement, lazy, Suspense } from 'react';
 import { createPlayback } from '../gate';
-import type { Playback, TrailerProps } from '../types';
+import type { Pip, Playback, TrailerProps } from '../types';
 import { createNativeEngine } from './engine';
 import { video } from './video';
 
@@ -42,6 +42,8 @@ export function Trailer(p: TrailerProps) {
   return NativeTrailer ? createElement(Suspense, { fallback: null }, createElement(NativeTrailer, p)) : null;
 }
 export const underPage: boolean = false;
+/** Not yet: Android's (its activity's window) and iOS's (mpv into AVKit's window) are open decisions (docs/decisions.md). */
+export const pip: Pip = false;
 /** Not on slow devices; and not on a TV whose build can only use the WebView (a store phone build on a TV). */
 export const trailers: boolean =
   !!NativeTrailer && !platform.lowEnd && !(process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' && platform.isTV);

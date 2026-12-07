@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
-import { browser, controls, playback, support } from '@monktv/player';
+import { browser, controls, pip, playback, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
 import { getAccounts, getCatalog, setPlaying, settings, sources, user } from '../state/app';
@@ -63,7 +63,7 @@ export function usePlay<T>(selector: (s: PlayState) => T): T {
 }
 
 /** The player's own state (status, position, tracks), for the player screen. */
-export { controls, playback };
+export { controls, pip, playback };
 
 const subscribe = (cb: () => void): (() => void) => playback.subscribe(() => cb());
 

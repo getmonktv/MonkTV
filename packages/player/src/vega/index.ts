@@ -2,7 +2,7 @@
 import { platform } from '@monktv/platform';
 import { createPlayback } from '../gate';
 import { createNativeEngine } from '../native/engine';
-import type { Playback, TrailerProps } from '../types';
+import type { Pip, Playback, TrailerProps } from '../types';
 import { video } from './video';
 
 export * from '../types';
@@ -18,5 +18,7 @@ export const playback: Playback = createPlayback(engine, platform);
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;
+/** A TV floats nothing. */
+export const pip: Pip = false;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

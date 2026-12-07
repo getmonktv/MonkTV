@@ -226,6 +226,106 @@ describe('gate', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
+  /** An engine with a picture-in-picture window the test opens and closes (as the user or the system does). */
+  function floatingEngine(log: string[]) {
+    let floats = false;
+    let watcher: ((on: boolean) => void) | undefined;
+    const change = (on: boolean) => {
+      floats = on;
+      log.push(on ? 'float' : 'land');
+      watcher?.(on);
+    };
+    const eng = Object.assign(fakeEngine(log), {
+      pip: {
+        set: (on: boolean) => {
+          change(on);
+          return Promise.resolve(on);
+        },
+        floating: () => floats,
+        watch: (h: (on: boolean) => void) => {
+          watcher = h;
+        },
+      },
+    });
+    return { eng, change };
+  }
+
+  it('picture in picture: hidden, the floating stream plays on; it closes when its window closes', async () => {
+    const log: string[] = [];
+    const p = fakePlatform();
+    const { eng, change } = floatingEngine(log);
+    const pb = createPlayback(eng, p);
+    expect(await pb.pip(true)).toBe(false); // nothing plays: nothing floats
+    await pb.open(resolveTo(live));
+    expect(await pb.pip(true)).toBe(true);
+    expect(pb.state().pip).toBe(true);
+    const before = log.length; // the open's own close of what came before
+    p.show(false);
+    await tick();
+    expect(pb.state().status).not.toBe('idle');
+    expect(log.slice(before)).not.toContain('close');
+    change(false); // the user closes the small window while the app stays hidden
+    await tick();
+    expect(pb.state()).toMatchObject({ status: 'idle', pip: false });
+    expect(log.slice(-2)).toEqual(['close', 'closed']);
+    // Back to the app (a browser's "back to tab" closes the window first): it opens again, as ARVIO's does.
+    p.show(true);
+    await vi.waitFor(() => expect(eng.opens.length).toBe(2));
+  });
+
+  it('picture in picture: a title closed with its window while hidden opens again where it was', async () => {
+    const p = fakePlatform();
+    const { eng, change } = floatingEngine([]);
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 42 } });
+    await pb.pip(true);
+    p.show(false);
+    change(false);
+    await tick();
+    expect(pb.state().status).toBe('idle');
+    p.show(true);
+    await vi.waitFor(() => expect(eng.opens[1]).toMatchObject({ url: vod.url, startAt: 42 }));
+  });
+
+  it('picture in picture: a request the system refuses can be asked again', async () => {
+    const { eng } = floatingEngine([]);
+    let refuse = true;
+    const set = eng.pip.set;
+    eng.pip.set = (on: boolean) => (refuse ? Promise.resolve(false) : set(on));
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(live));
+    expect(await pb.pip(true)).toBe(false);
+    refuse = false;
+    expect(await pb.pip(true)).toBe(true);
+  });
+
+  it('picture in picture: a browser that floats by itself (no event before hidden) keeps the stream too', async () => {
+    const log: string[] = [];
+    const p = fakePlatform();
+    const { eng } = floatingEngine(log);
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo(live));
+    eng.pip.floating = () => true;
+    p.show(false);
+    await tick();
+    expect(pb.state().status).not.toBe('idle');
+  });
+
+  it('picture in picture: close() brings the picture back first; a new open keeps it floating', async () => {
+    const log: string[] = [];
+    const { eng } = floatingEngine(log);
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(live));
+    await pb.pip(true);
+    await pb.open(resolveTo(live)); // a zap from the small window
+    expect(pb.state().pip).toBe(true);
+    expect(log.filter((l) => l === 'land')).toEqual([]);
+    await pb.close();
+    expect(log.slice(-3)).toEqual(['land', 'close', 'closed']);
+    expect(pb.state().pip).toBe(false);
+  });
+
   it('an app that starts hidden does not play until shown', async () => {
     const p = fakePlatform();
     p.visible = false;

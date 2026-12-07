@@ -5,13 +5,15 @@ What is verified where, how to build, what the owners must decide, and the traps
 
 ## State per platform
 
-- **Web.** `pnpm e2e` (Chromium keys and taps) and `pnpm e2e:iphone` (WebKit) cover every screen and source kind but Stalker; `pnpm e2e:player`: one stream in Chromium and WebKit. Never run: Firefox, Safari proper, real IPTV panels.
+- **Web.** `pnpm e2e` (Chromium keys and taps) and `pnpm e2e:iphone` (WebKit) cover every screen and source kind but Stalker; `pnpm e2e:player`: one stream in Chromium and WebKit. Picture in picture: `pnpm e2e` 12b floats the video in Chromium, keeps the one stream while hidden and closes it with the window. Never run: Firefox, Safari proper (its PiP and Media Session buttons), real IPTV panels.
 - **Tizen, webOS.** Builds contain only their code and pass es-check. `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels) within budget at 1× and 6×. `scripts/old-engines.ts` (Dec 2026): in Chromium 38, 53 and 68 the remote's focus stays on screen through Home, the title page, Movies' rows and grid, Search, Library, TV's channels and guide, Settings, and the pointer then the arrows. MKV: TV engines answer nothing to `canPlayType('video/x-matroska')` (an LG said "cannot play MKV"), so TV builds try it after a source's other files, and a failure before any data counts as `unsupported` (the next candidate). Never run: a TV (LG's engine has its own fonts and media pipeline; MKV on a real LG, Samsung or Hisense), video in those Chromium builds (no H.264), `wgt.sh` / `ipk.sh` (no CLI or Samsung certificate here).
 - **iPhone, iPad.** The owners build and use it (Dec 2026). Never run: most features below on a device; see the list.
 - **Android phone, Android TV.** `apk.sh` builds the TV APK (Gradle passes; its last check no longer takes `react-native-webview` for `react-native-web`, not rerun since). Never run: any Android device; no phone APK built.
 - **Apple TV.** `tvos.sh` builds the unsigned IPA; Simulator driven with the Siri Remote: Home, focus, live and films play under mpv, one stream. Never run: a real Apple TV (signing, 4K/HDR, audio), subtitles, the Playback sheet.
 - **VIDAA.** `pnpm e2e:vidaa` (VIDAA user agent, remote key codes); boots in Chromium 88. Key codes come from community ports. Never run: a VIDAA TV.
-- **Desktop.** `app.sh` builds `MonkTV.app` (macOS arm64), driven like a user: live, zaps, films behind redirects, HEVC + AC3 MKV, one stream. Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.
+- **Desktop.** `app.sh` builds `MonkTV.app` (macOS arm64), driven like a user: live, zaps, films behind redirects, HEVC + AC3 MKV, one stream. Picture in picture (Dec 2026):
+  built, never looked at on screen (the small window on top, moving and sizing it, other apps' full-screen Spaces, the
+  window's visibility while its flags change). Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.
 - **Vega OS.** Vega Virtual Device: Home, remote, M3U added, live TS/HLS and MP4 play, one stream. Never run: a real Fire TV, every source kind but M3U, MKV, tracks, performance.
 
 **Not verified on any device** (built and tested only in browsers or simulators): trailers from the extracted stream

@@ -1,7 +1,7 @@
 import { platform } from '@monktv/platform';
 import { createElement, useCallback } from 'react';
 import { createPlayback } from '../gate';
-import type { Playback, TrailerProps, VideoSurfaceProps } from '../types';
+import type { Pip, Playback, TrailerProps, VideoSurfaceProps } from '../types';
 import { controls, createWebEngine, support } from './engine';
 import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from './slot';
 
@@ -30,6 +30,8 @@ export const playback: Playback = createPlayback(engine, platform, slot);
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;
+/** Not on Tizen and webOS (no API in their engines; a TV floats nothing). The web and VIDAA entry has its own. */
+export const pip: Pip = false;
 
 /** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
 const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unknown> => {

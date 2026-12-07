@@ -53,17 +53,20 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 From `@monktv/player` (each build's entry):
 
-- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `state`, `subscribe`, `lend`
+- `playback`: `open(resolve)`, `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `state`, `subscribe`, `lend`
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
 - `controls`: what this engine can change while a stream plays (speed, delays, subtitle look)
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop)
+- `pip`: picture in picture: `'system'` (the browser's own small window, its buttons from the Media Session), a
+  `PipWindow` (desktop: the app's window turns small and stays on top; `move()` and `resize()` from the app's own
+  controls) or `false` (TVs, phones for now). `playback.pip(on)` straight from the press; `state().pip` follows it
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
-`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
 `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
 
 ## Usage

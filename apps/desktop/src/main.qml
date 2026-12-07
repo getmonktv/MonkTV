@@ -1,5 +1,6 @@
 // The window: mpv's picture under the page, in the box the page names; the page fills the window, transparent where the
-// picture shows (packages/player/src/desktop paints the app's ink around it).
+// picture shows (packages/player/src/desktop paints the app's ink around it). Its size, full screen and picture in
+// picture are `frame`'s (Frame.h).
 import QtQuick
 import QtQuick.Window
 import QtWebChannel
@@ -10,9 +11,6 @@ Window {
     id: win
     width: 1280
     height: 720
-    // The app's wide layout (rail, lists, preview) needs this much.
-    minimumWidth: 960
-    minimumHeight: 540
     visible: true
     title: "MonkTV"
     color: "#0a1326"
@@ -30,7 +28,7 @@ Window {
 
     WebChannel {
         id: channel
-        Component.onCompleted: channel.registerObjects({ mpv: shell })
+        Component.onCompleted: channel.registerObjects({ mpv: shell, frame: frame })
     }
 
     WebEngineView {
@@ -55,7 +53,7 @@ Window {
             lib.worldId = WebEngineScript.MainWorld;
             const boot = WebEngine.script();
             boot.name = "monktv-shell";
-            boot.sourceCode = "window.__monktvShell = new Promise(function (r) { new QWebChannel(qt.webChannelTransport, function (c) { r(c.objects.mpv); }); });";
+            boot.sourceCode = "window.__monktvShell = new Promise(function (r) { new QWebChannel(qt.webChannelTransport, function (c) { r(c.objects); }); });";
             boot.injectionPoint = WebEngineScript.DocumentCreation;
             boot.worldId = WebEngineScript.MainWorld;
             web.userScripts.collection = [lib, boot];
@@ -63,7 +61,7 @@ Window {
         }
         onFullScreenRequested: (request) => {
             request.accept();
-            win.visibility = request.toggleOn ? Window.FullScreen : Window.Windowed;
+            frame.setFull(request.toggleOn);
         }
         onWindowCloseRequested: Qt.quit()
         onContextMenuRequested: (request) => { request.accepted = true; }

@@ -25,7 +25,7 @@ import { channelLabel, type Candidate, type Guide, type Programme, type Source }
 import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, type Params } from '../../nav';
-import { player, usePlay, usePlayback, useWaiting, playback, type NextEpisode, type Playing } from '../../play';
+import { pip, player, usePlay, usePlayback, useWaiting, playback, type NextEpisode, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
@@ -60,6 +60,7 @@ import {
 import { SourcesSheet } from '../title/SourcesSheet';
 import { Channels } from './Channels';
 import { GestureGuide, Gestures } from './Gestures';
+import { PipWindow } from './PipWindow';
 import { useHintToast } from '../../shell/hints';
 import {
   EndsAt,
@@ -118,6 +119,7 @@ const EPISODES = 'player-episodes';
 const SOURCES = 'player-sources';
 const CHANNELS = 'player-channels';
 const PLAYBACK = 'player-playback';
+const PIP = 'player-pip';
 const RESTART = 'player-restart';
 const TO_LIVE = 'player-tolive';
 const PREV_CH = 'player-prev-ch';
@@ -250,6 +252,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const shown = playing ?? last.current;
   const status = usePlayback((s) => s.status);
   const seekable = usePlayback((s) => !s.live && s.duration > 0);
+  /** Picture in picture: the picture floats (in the browser's window, or in this window turned small on a desktop). */
+  const floating = usePlayback((s) => s.pip);
+  const small = floating && typeof pip === 'object' ? pip : undefined;
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
   const failure: { message: string; browser?: BrowserLimit } | undefined =
     playFailure ??
@@ -528,18 +533,24 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [seekTo, show, t]);
 
   // ── Leaving ──
-  const leave = useCallback(() => {
-    seeker.cancel();
-    const under = below();
-    const p = player.getState().playing;
-    const err = player.getState().failure;
-    // A channel goes on playing in the preview of a screen with video (Live, the Guide); everything else stops.
-    const keep = !!under && !!routes[under.screen].video && !!p && p.kind === 'channel' && !p.catchup && !err;
-    player.clearFailure();
-    if (!keep) void player.stop();
-    if (under) nav.back();
-    else nav.reset('home');
-  }, [seeker]);
+  /** Back: a channel goes on playing in the preview of a screen with video (Live, the Guide), unless `stop`; everything
+   *  else stops. */
+  const quit = useCallback(
+    (stop: boolean) => {
+      seeker.cancel();
+      const under = below();
+      const p = player.getState().playing;
+      const err = player.getState().failure;
+      const keep =
+        !stop && !!under && !!routes[under.screen].video && !!p && p.kind === 'channel' && !p.catchup && !err;
+      player.clearFailure();
+      if (!keep) void player.stop();
+      if (under) nav.back();
+      else nav.reset('home');
+    },
+    [seeker],
+  );
+  const leave = useCallback(() => quit(false), [quit]);
 
   /** Leaves for the show's title page: the one below, else one in the player's place. */
   const toTitle = useCallback(() => {
@@ -561,8 +572,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   useEffect(() => {
     if (!ended || !nextKnown) return;
     const hidden = !!upNext && upNext.key === shown?.userKey && upNext.dismissed;
-    if (nextEp && !hidden) offerNext('ended');
-    else if (nextEp) toTitle();
+    if (nextEp && !hidden) {
+      void playback.pip(false); // the Up Next card and its countdown are the full window's
+      offerNext('ended');
+    } else if (nextEp) toTitle();
     else leave();
   }, [ended, nextKnown]);
   const playUpNext = useCallback(() => {
@@ -804,6 +817,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const onKey = (e: KeyEvent): boolean => {
     const k = e.key;
     const seekKey = k === 'left' || k === 'right' || k === 'ff' || k === 'rw';
+    // The desktop's small window: Back (Esc) brings the full window back.
+    if (small && k === 'back') {
+      if (e.type === 'down' && !e.repeat) void playback.pip(false);
+      return true;
+    }
     if (e.type === 'up') {
       if (seekKey && seeker.target() !== undefined) {
         seeker.release();
@@ -1007,13 +1025,26 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   useEffect(() => {
     platform.keepAwake(awake);
   }, [awake]);
+  // The desktop's small window is not full screen; the full window comes back to it.
   useEffect(() => {
-    platform.immersive(true);
-    return () => {
+    platform.immersive(!small);
+  }, [small]);
+  useEffect(
+    () => () => {
+      void playback.pip(false); // a channel going back to Live plays on in its preview, in the full window
       platform.immersive(false);
       platform.keepAwake(false);
-    };
-  }, []);
+    },
+    [],
+  );
+  /** Floats the picture, or brings it back (ARVIO's toggle). Straight from the press: a browser refuses it later. */
+  const togglePip = useCallback(() => {
+    const on = !playback.state().pip;
+    if (on) setHud(false);
+    void playback.pip(on).then((now) => {
+      if (on && !now) toast(t.pipRefused, 'error');
+    });
+  }, [t]);
 
   // ── Look ──
   // Wide screens (TV, desktop): the title at the top left (an accent line, the logo or the name, the episode, the tags;
@@ -1147,6 +1178,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         size={u.stacked ? 40 : u.button}
       />
     ) : null;
+  // As ARVIO's: where the build can float the picture, once the stream plays.
+  const canPip =
+    !!pip && !failure && !working && (status === 'playing' || status === 'paused' || status === 'buffering');
   const lockButton =
     gestures && touch && !failure ? (
       <IconButton overVideo icon="lock" label={t.lock} onPress={lock} size={40} testID="player-lock" />
@@ -1158,6 +1192,20 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         {backButton}
         {lockButton ? <View style={{ marginLeft: 12 }}>{lockButton}</View> : null}
         <View style={{ flex: 1 }} />
+        {canPip ? (
+          <View style={{ marginRight: 12 }}>
+            <IconButton
+              overVideo
+              icon="pip"
+              label={t.pip}
+              on={floating}
+              focusKey={PIP}
+              testID={PIP}
+              onPress={togglePip}
+              size={40}
+            />
+          </View>
+        ) : null}
         {failure ? null : (
           <IconButton
             overVideo
@@ -1358,6 +1406,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {liveTransport}
       {panelIcons}
       {hasTracks ? icon(TRACKS, 'tracks', t.tracks, () => setSheet('tracks')) : null}
+      {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
       {icon(PLAYBACK, 'settings', t.playback, () => setSheet('playback'))}
       {skipInRow ? (
         <>
@@ -1492,6 +1541,28 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser)
     : undefined;
   const scrimTop = scrim(0.8);
+
+  if (small)
+    return (
+      <OnMedia.Provider value={true}>
+        <PipWindow
+          frame={small}
+          t={t}
+          paused={paused}
+          busy={busy}
+          {...(failText ? { failure: failText.title } : {})}
+          {...(seekable
+            ? { back: () => seekBy(-1, false), forward: () => seekBy(1, false) }
+            : {
+                ...(canBack ? { back: () => liveSeek(-1) } : {}),
+                ...(canForward ? { forward: () => liveSeek(1) } : {}),
+              })}
+          {...(pausable ? { togglePause } : {})}
+          expand={() => void playback.pip(false)}
+          stop={() => quit(true)}
+        />
+      </OnMedia.Provider>
+    );
 
   // Everything here is over video: the media palette, in every theme (sheets render in the layer, in the page's).
   return (

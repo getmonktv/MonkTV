@@ -40,7 +40,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
 
 `playback.open(resolve)` (packages/player) is the only way to open a stream; its rules are in
 `packages/player/src/types.ts`: close and confirm before opening, newest call wins, refusals are never retried, engines
-never retry by themselves, nothing probes or preloads, hidden means closed, a live drop reopens only after a real
+never retry by themselves, nothing probes or preloads, hidden means closed (but a picture that floats in picture in
+picture: it closes when its window does, and opens again where it was once the app shows, as ARVIO's), a live drop reopens only after a real
 offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the app is its only caller.
 
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Check the account first_ on (default) a full
@@ -356,7 +357,12 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
 - **Desktop**: the `desktop` web build in a see-through `WebEngineView` over libmpv's OpenGL render (as Plex and
   Jellyfin Desktop); Qt was chosen over Electron and Tauri because only its scene graph composes mpv under the page on
   every OS. The page reaches the player over Qt WebChannel (`apps/desktop/src/Player.h`), mirroring the iOS mpv module.
-  One instance; a minimized window closes the stream. macOS: `apps/desktop/scripts/app.sh`; Windows and Linux:
+  One instance; a minimized window closes the stream. The window is `Frame` (`apps/desktop/src/Frame.h`, `frame` on the
+  channel): full screen is the window's (no user gesture needed), and picture in picture turns the same window small,
+  frameless and on top, on every Space: the same render context and stream (libmpv has one render context per core,
+  and macOS's own PiP needs AVKit layers mpv cannot feed). It leaves full screen first and waits for AppKit's end of
+  the animation (Qt reports the new state at once); never `Qt::Tool` (macOS hides it when another app is active); a
+  minimized small window floats nothing. macOS: `apps/desktop/scripts/app.sh`; Windows and Linux:
   `.github/workflows/desktop.yml`.
 
 ## Tooling and tests

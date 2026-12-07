@@ -2,7 +2,7 @@
 import { platform } from '@monktv/platform';
 import { createPlayback, type Engine } from './gate';
 import { StreamError } from './types';
-import type { Controls, Format, Playback, Support, TrailerProps, VideoSurfaceProps } from './types';
+import type { Controls, Format, Pip, Playback, Support, TrailerProps, VideoSurfaceProps } from './types';
 
 export * from './types';
 
@@ -35,6 +35,7 @@ export const VideoSurface = (_props: VideoSurfaceProps) => null;
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;
+export const pip: Pip = false;
 export const controls: Controls = none.controls;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

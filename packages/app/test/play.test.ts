@@ -61,6 +61,7 @@ function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}, o
     back: 0,
     ahead: 0,
     full: false,
+    pip: false,
     position: 0,
     duration: 0,
     live: false,

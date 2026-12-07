@@ -6,6 +6,13 @@ import { gamepadKeys } from './dom/gamepad';
 import { WEB_KEYS } from './dom/keys-web';
 import { pickPhoto } from './dom/photo';
 
+/** The shell's window (apps/desktop/src/Frame.h, over Qt WebChannel): full screen is the window's, so it comes back
+ *  without a user gesture (Esc out of picture in picture is none). */
+const frame =
+  typeof window === 'undefined'
+    ? undefined
+    : (window as { __monktvShell?: Promise<{ frame: { setFull(on: boolean): void } }> }).__monktvShell;
+
 const dom = domPlatform({
   name: 'desktop',
   isTV: false,
@@ -16,7 +23,7 @@ const dom = domPlatform({
   exit() {
     window.close(); // the shell quits on the page's close request
   },
-  fullscreen: true,
+  fullscreen: (on) => void frame?.then((o) => o.frame.setFull(on)),
   clearPage: true,
   pickPhoto,
 });

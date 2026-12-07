@@ -443,7 +443,9 @@ No official documentation could be read; the store takes only partners' hosted H
   - Netflix: ←/→ ±10 s, S skips the intro. ([Netflix](https://help.netflix.com/en/node/24855))
 - **Full screen and PiP**:
   - `requestFullscreen()` needs a user gesture, and Esc always leaves.
-  - `requestPictureInPicture()` works on `<video>`; Document PiP is Chromium only. ([Fullscreen](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API), [PiP](https://developer.mozilla.org/en-US/docs/Web/API/Picture-in-Picture_API))
+  - `requestPictureInPicture()` works on `<video>`; Document PiP is Chromium only. WebKit reports
+    `pictureInPictureEnabled` where it cannot float (a WebKit build here): ask `webkitSupportsPresentationMode` first.
+    A tab hidden with its video floating fires `visibilitychange` hidden like any hidden tab. ([Fullscreen](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API), [PiP](https://developer.mozilla.org/en-US/docs/Web/API/Picture-in-Picture_API))
 - **Media Session**: metadata plus play, pause, seekbackward, seekforward, seekto and stop handlers. ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API))
 - **Scrolling**: `scroll-snap-type: … proximity`, never mandatory, and `overscroll-behavior: contain` on rows so a sideways swipe does not go Back. ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior))
 - **Preferences**: `prefers-reduced-motion` swaps slides and zooms for fades; `prefers-color-scheme` is followed in Auto.
@@ -472,4 +474,6 @@ No official documentation could be read; the store takes only partners' hosted H
      - libmpv bypasses the OS media controls, so the shell must feed MPNowPlayingInfoCenter on macOS and SMTC on Windows itself;
      - whether Qt WebEngine passes the mouse back button through is untested.
 9. **Web**: Media Session metadata and handlers; PiP and full screen only from a user gesture.
+   Done: PiP (the player's button) and the play, pause and ±10 s handlers (`player/src/web/browser.ts`); no metadata
+   yet.
 10. **Reduced motion**: slides and zooms become fades or nothing.

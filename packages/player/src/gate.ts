@@ -51,6 +51,19 @@ export interface Engine {
   adjust(a: Adjustments): void;
   /** The look of text subtitles for this stream and every later one. */
   style(s: SubtitleStyle): void;
+  /** Picture in picture, where the build has it (`pip`). */
+  readonly pip?: EnginePip;
+}
+
+/** The picture's small window over other apps. It belongs to the one video, not to an open: a new stream keeps it. */
+export interface EnginePip {
+  /** Floats the picture or brings it back. Called straight from the user's press (no await before it). Resolves
+   *  whether it floats now. */
+  set(on: boolean): Promise<boolean>;
+  /** Whether it floats now: read when the app is hidden (a browser may float it by itself, with no event first). */
+  floating(): boolean;
+  /** Every change, whoever made it (the user closing the window too). Called once, by the gate. */
+  watch(handler: (on: boolean) => void): void;
 }
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
@@ -145,6 +158,7 @@ const blank = (): PlaybackState => ({
   back: 0,
   ahead: 0,
   full: false,
+  pip: false,
 });
 
 const clamp = (v: number | undefined, min: number, max: number, was: number): number =>
@@ -183,7 +197,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   /** Live: where the wall clock and the picture's clock were together. */
   let anchor: { wall: number; position: number } | undefined;
   const set = (patch: Partial<PlaybackState>, replace = false) => {
-    state = replace ? { ...blank(), ...patch } : { ...state, ...patch };
+    state = replace ? { ...blank(), pip: state.pip, ...patch } : { ...state, ...patch };
     // From the first picture: what came before it (opening, the first buffering) is the stream's own delay.
     if (!anchor && active && state.live && state.status === 'playing')
       anchor = { wall: Date.now(), position: state.position };
@@ -407,20 +421,52 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     return { ok: true };
   }
 
+  /** Picture in picture as last asked or reported: a request still under way counts. */
+  let wantPip = false;
+  const land = () => {
+    if (!wantPip && !state.pip) return;
+    wantPip = false;
+    void engine.pip?.set(false);
+  };
+  /** The stream a picture-in-picture window took with it while the app was hidden (the `gen` of that close, and where a
+   *  title was): it opens again once the app shows, where it was, as ARVIO's does. A browser's "back to tab" closes the
+   *  window before the page shows, so it looks just like the user closing it. */
+  let backFromPip: { gen: number; at?: number } | undefined;
+
   async function close(): Promise<void> {
+    land();
     supersede();
     set({}, true);
     await closeEngine();
   }
+  const playingHere = () => state.status !== 'idle' || !!pending;
 
   platform.onVisibility((v) => {
     if (v) {
       const w = waiters;
       waiters = [];
       w.forEach((f) => f());
+      const b = backFromPip;
+      backFromPip = undefined;
+      const again = last;
+      if (b && b.gen === gen && again && !pending && !active)
+        void open(b.at === undefined ? again : (signal) => again(signal).then((s) => ({ ...s, startAt: b.at })));
     } else {
       if (guest) void endGuest().then(() => closing.then(idle));
-      if (state.status !== 'idle' || pending) void close();
+      // A floating picture is still seen: its stream closes when the window does (below).
+      if (playingHere() && !engine.pip?.floating()) void close();
+    }
+  });
+
+  engine.pip?.watch((on) => {
+    wantPip = on;
+    if (on !== state.pip) set({ pip: on });
+    // Hidden and no longer floating (it may have floated with no event first): closed as any hidden stream, and kept to
+    // open again when the app shows.
+    if (!on && !platform.visible && playingHere()) {
+      const at = state.live || !(state.position > 0) ? undefined : state.position;
+      void close();
+      if (last) backFromPip = at === undefined ? { gen } : { gen, at };
     }
   });
 
@@ -444,6 +490,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
 
   slot?.onTaken(async () => {
     const had = state.status !== 'idle' && state.status !== 'failed';
+    land();
     lostGen = gen;
     supersede();
     await endGuest();
@@ -523,6 +570,15 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       if (a.speed === was.speed && a.textDelay === was.textDelay && a.audioDelay === was.audioDelay) return;
       set({ adjustments: a });
       engine.adjust(a);
+    },
+    pip(on) {
+      const p = engine.pip;
+      if (!p || (on && !active) || on === wantPip) return Promise.resolve(state.pip);
+      wantPip = on;
+      return p.set(on).then((now) => {
+        if (wantPip === on) wantPip = now; // refused: the next press asks again
+        return now;
+      });
     },
     state: () => state,
     subscribe(listener) {

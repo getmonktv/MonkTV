@@ -17,6 +17,8 @@
 //                                                           under the web view): the app paints no background of
 //                                                           its own and the VideoSurface paints `ink` around the
 //                                                           picture's box. Static.
+//   export const pip: Pip                                   how this build floats the picture over other apps
+//                                                           (picture in picture, see Pip). Static.
 // plus everything in this file.
 
 /** Container or protocol. Known before the URL exists (from the provider's data), so unplayable candidates are
@@ -125,6 +127,9 @@ export interface PlaybackState {
   /** Live only, while paused: the engine's buffer is full (LIVE_BUFFER_S ahead), so it stopped reading. The server holds
    *  the rest, or drops the paused stream (then it ends as 'network' when it plays on). */
   full: boolean;
+  /** The picture floats in picture in picture (Playback.pip), whoever started it. Kept across opens: it ends when the
+   *  window closes. */
+  pip: boolean;
 }
 
 /** What an engine keeps ahead of a live stream's picture at most (web engines; mpv keeps 48 MiB, Media3 its default). Past
@@ -171,6 +176,22 @@ export interface Controls {
   subtitleBackground: boolean;
 }
 
+/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player (as ARVIO's;
+ *  never by itself).
+ *  - 'system': the browser's own window, with its own buttons (play/pause, and 10 s back and forward over a title, from
+ *    the Media Session); the page stays as it is.
+ *  - PipWindow: the app's own window becomes that small window, always on top (desktop); the app draws its few
+ *    controls in it.
+ *  - false: not on this build (TVs, phones for now, Node). */
+export type Pip = 'system' | PipWindow | false;
+/** The small window (desktop): it has no title bar, so the app moves and sizes it from its own controls. */
+export interface PipWindow {
+  /** The window follows the pointer while its button stays down: call it on that press. */
+  move(): void;
+  /** The window's bottom-right corner follows the pointer while its button stays down. */
+  resize(): void;
+}
+
 /** BCP 47 languages in order of preference. Applied when the first tracks appear, never after a manual choice.
  *  `subtitles`: the look of text subtitles, applied at once and to every later stream. */
 export interface Preferences {
@@ -202,7 +223,9 @@ export interface Preferences {
  * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
  *   online change does the player reopen once, through the same open() path (so `resolve` runs again).
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes
- *   'idle'. An open while hidden waits until visible.
+ *   'idle', unless the picture floats (`pip`): then it closes when the picture stops floating while still hidden (the
+ *   user closed the small window, or a browser's "back to tab" before the page shows), and opens again where it was
+ *   once the app shows (as ARVIO's). An open while hidden waits until visible. close() ends picture in picture.
  * - Seeks are coalesced (only the newest target is kept). Where an engine's own seek would overlap requests, a seek is
  *   a close plus a reopen at the new position.
  * - Across tabs and windows the newest open wins: it asks the holder to close and waits for its confirmation. The tab
@@ -227,6 +250,10 @@ export interface Playback {
    *  the speed only for files of known length); values are clamped. Nothing reopens: the engine changes how it plays
    *  what it already reads. */
   adjust(patch: Partial<Adjustments>): void;
+  /** Floats the picture (on) or brings it back. Call it straight from the user's press: a browser refuses it after an
+   *  await. Does nothing while nothing plays or where `pip` is false. Resolves whether the picture floats now (the
+   *  system may refuse); `state().pip` follows every change. */
+  pip(on: boolean): Promise<boolean>;
   state(): PlaybackState;
   subscribe(listener: (state: PlaybackState) => void): () => void;
   /**

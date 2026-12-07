@@ -2,6 +2,8 @@
 // player, which only pages served over http(s) can have (YouTube refuses file://), so the Tizen and webOS bundles never
 // carry their driver. These exports shadow index.ts's stubs.
 import { animation, platform } from '@monktv/platform';
+import type { Pip, Playback } from '../types';
+import { pipSupported } from './engine';
 import { playback } from './index';
 import { createTrailer } from './trailer';
 
@@ -10,3 +12,33 @@ export const Trailer = createTrailer(playback, platform, () => animation.on);
 export const trailers: boolean = !platform.lowEnd;
 /** A page in a browser: what it cannot play (a format, CORS, http in https, headers) the MonkTV apps can. */
 export const browser: boolean = true;
+/** The browser's own small window, as ARVIO's web player; never on a TV (VIDAA's browser). */
+export const pip: Pip = !platform.isTV && pipSupported() ? 'system' : false;
+
+/** The browser's media controls (its picture-in-picture window, media keys, the lock screen) go through the player: play
+ *  and pause, and 10 s back and forward over a title (as ARVIO's; a live channel only plays and pauses). */
+function mediaSession(p: Playback): void {
+  const ms = typeof navigator === 'undefined' ? undefined : navigator.mediaSession;
+  if (!ms) return;
+  const handle = (action: MediaSessionAction, h: (() => void) | null) => {
+    try {
+      ms.setActionHandler(action, h);
+    } catch {
+      // An action this browser does not know.
+    }
+  };
+  const by = (d: number) => () => p.seek(Math.max(0, p.state().position + d));
+  let was = '';
+  p.subscribe((s) => {
+    const open = s.status !== 'idle';
+    const seeks = open && !s.live && s.duration > 0;
+    const now = `${open}${seeks}`;
+    if (now === was) return;
+    was = now;
+    handle('play', open ? () => p.resume() : null);
+    handle('pause', open ? () => p.pause() : null);
+    handle('seekbackward', seeks ? by(-10) : null);
+    handle('seekforward', seeks ? by(10) : null);
+  });
+}
+mediaSession(playback);

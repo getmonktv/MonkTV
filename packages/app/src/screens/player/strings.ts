@@ -76,6 +76,12 @@ export interface PlayerStrings {
   guide: { slide: string; seek: string; hold: string; scrub: string; zap: string; ok: string };
   lock: string;
   unlock: string;
+  /** Picture in picture: its button, why it did not start, and in the desktop's small window: back to the full window,
+   *  stop. */
+  pip: string;
+  pipRefused: string;
+  pipExpand: string;
+  pipStop: string;
   /** The live channel list over the picture: its button, and the a11y of its close button. */
   channels: string;
   closeChannels: string;
@@ -182,6 +188,10 @@ export const strings: Dict<PlayerStrings> = {
     },
     lock: 'Lock the screen',
     unlock: 'Tap to unlock',
+    pip: 'Picture in picture',
+    pipRefused: 'Picture in picture is not available for this video',
+    pipExpand: 'Back to the full window',
+    pipStop: 'Stop',
     channels: 'Channels',
     closeChannels: 'Close the channel list',
     failures: {
@@ -317,6 +327,10 @@ export const strings: Dict<PlayerStrings> = {
     },
     lock: 'Blocca lo schermo',
     unlock: 'Tocca per sbloccare',
+    pip: 'Picture in picture',
+    pipRefused: 'Picture in picture non disponibile per questo video',
+    pipExpand: 'Torna alla finestra intera',
+    pipStop: 'Interrompi',
     channels: 'Canali',
     closeChannels: "Chiudi l'elenco dei canali",
     failures: {

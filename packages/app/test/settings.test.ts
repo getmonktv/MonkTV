@@ -117,6 +117,7 @@ describe('sources store', () => {
     back: 0,
     ahead: 0,
     full: false,
+    pip: false,
     position: 0,
     duration: 0,
     live: false,

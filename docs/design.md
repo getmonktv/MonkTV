@@ -77,6 +77,11 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   link failed, with one line on what a guide is. Adding a source never asks for a guide link: the source's own comes
   by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
   its guide link.
+- **Picture in picture** (as ARVIO's): a button beside Playback (a phone's header, a wide screen's icon row) where the
+  build can float the picture, never by itself, never on TVs. It toggles. In the browser the browser's own window,
+  with 10 s back, play/pause and 10 s forward (a live channel: play/pause); on desktop the window turns small, above
+  other apps, at the bottom right: only the picture, and under the pointer those three buttons, back to the full
+  window (also Esc) and stop; a press on the picture moves it, its bottom-right corner sizes it.
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
   buttons. If a platform cannot, show the still image instead.
 
