@@ -156,9 +156,7 @@ function ProfileItem({ u, label }: { u: Ui; label: string }): ReactElement | nul
   if (!me) return null;
   return (
     <Pressable ref={ref} onPress={press} accessibilityRole="button" accessibilityLabel={label} testID="menu-profile">
-      <View style={{ width: d, height: d, borderRadius: d / 2, overflow: 'hidden' }}>
-        <Avatar profile={me} size={d} />
-      </View>
+      <Avatar profile={me} size={d} round />
       <Ring u={u} radius={d / 2} on={focused} />
     </Pressable>
   );

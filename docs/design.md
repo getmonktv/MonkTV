@@ -94,7 +94,8 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 - **`Text` tones**: `bone`, `ash`, `ink`, `onAccent`. `accent` and `ember` go.
 - **Retired**: `ember`, `emberFill` (live is Seal, errors are words), `glowRgb`, `glowK`, `cardHi`, `glass`,
   `PageGlow`, `accentFill()`'s gradient (fills are flat) and every accent tint used for selection.
-- **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars.
+- **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars
+  (Avatars).
 - **Pure black** (Settings › Appearance, Night only): the page becomes `#000000`; every other token stays.
 - **Grounds and pigments** (owners' choice, Dec 2026): the 7 families become 4 grounds and the accent picker becomes 4
   pigments. Mode (Auto, Day, Night) and Pure black stay. Grounds (Night page / surface / raised; Paper page / surface /
@@ -218,6 +219,31 @@ except icons and labels of 19 px bold and up.
 - **Live**: the playing bars (also the icon of Back to live) and the LIVE and NOW stamps are Seal; on a solid fill the
   bars take accentOnSolid. No live square.
 - No other coloured icon. Watched is a check in a solid disc (text colour), never red.
+
+### Avatars
+
+The profile avatars are the app's own (owners, Dec 2026: no set taken from another app or an emoji font). 18 brush
+subjects in three rows of six, Animals (cat, puppy, bunny, little bird, koi, teddy bear), Cinema (popcorn,
+clapperboard, film reel, ticket, television, star) and Nature (bamboo, boat on the sea, mountain, cherry blossom, leaf,
+bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and drawn by `AvatarArt`;
+`scripts/avatars.ts` writes them.
+
+- **Friendly** (owners, Dec 2026: some of the first set were scary): something a child would happily pick for a
+  family profile. Soft round shapes; eyes closed and smiling, or none: never open, slit, glowing or staring; no
+  teeth, claws or dark silhouette with a face; nothing that reads as a ghost, skull, demon or wound. Every new
+  drawing is checked at 160 and 48 px: could a six-year-old or a grandmother find it scary or odd?
+- **Drawing**: the hero mark's dry-brush hand. A light paper body with Ink brush strokes for its edge and features
+  (pressed widths, tapered ends, bristled edges, dry tails), soft washes of the ground's other tone, pink cheeks; all
+  fixed shapes (Texture): no filter, mask, stroke or randomness at run time. The disc's rim is one stroke running dry,
+  as the ensō's. The monk himself is never an avatar (one monk per screen, and he speaks only for the app).
+- **Colour**: fixed in every theme, outside the palette. Grounds: ochre `#E4CD9C`, clay `#E0B9A2`, sage `#C7D2BC`,
+  indigo wash `#CAD3DF`, stone `#D9D0BF`; night `#211C17`, indigo `#1A2231`, moss `#1C271F`, clay night `#38231C`.
+  Body `#FAF5EA`, lines Ink on every ground. Seal only as a small accent (a nose, a beak, a stamp, a sun, stripes).
+- **Legible** at 48 pt (the picker on a phone) and 36 round (the menu): one silhouette; what must be seen is at least
+  2 units wide (whiskers, mouths and veins may fade).
+- **Shape**: the holder clips the square, a rounded square (radius 0.18 of the side) on tiles and in the picker, a
+  circle in the menu. The picker's "none" tile is a flat `#2E2925` with "Aa"; an initial sits on its AVATAR_COLORS.
+- **Older avatars** map on load without a prompt (the README beside the files: same category, same place).
 
 ### The mark
 
@@ -445,7 +471,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
   system switch tinted Ink / Paper; Android: M3 in the same colours · ring.
 - **Stepper and Choice** (`PlaybackSheet`): as Segmented.
-- **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge.
+- **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge. A link field wraps a
+  long link over up to four lines (the box grows; one line on tvOS and Vega, which cannot) and drops every space and
+  line break as it is typed or pasted. Return never submits (Interaction › Forms).
 - **Progress** (resume, sync, Up Next): text-coloured fill with `cap.svg` on line2.
 - **Seek bar**: on the bottom scrim; Paper on line2, buffered Paper 35 % · the knob (focused only): a round Seal disc,
   4 px Paper edge, no tilt, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to
@@ -528,6 +556,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Filters are chips** (as ARVIO's Discover): one row, a set chip selected and showing its value ("Top rated", not
   "Sort"); a chip with a chevron opens its choices in a centred dialog (a sheet on phones) that stays open, every
   choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
+- **Forms**: Return never submits. Each field's key says what it does: **Next** to the next field, **Done** on the
+  last, which closes the keyboard and gives the remote's focus (or a hardware keyboard's) to the main button; only a
+  search field's key reads **Search** and runs it. The main button (Add, Save, Create) is what submits, and on a phone
+  it stays in view above the keyboard: a form page's bar on the keyboard (`FormPage`), a dialog's `actions` under its
+  scroll. A paste never needs Return.
 - **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
   or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
   Left/Right). The player's transport is the exception, as ARVIO's: a live channel's row has the previous and next

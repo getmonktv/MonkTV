@@ -101,9 +101,9 @@ test.describe('TV', () => {
     await expect(page.getByTestId('profile-avatar-dialog')).toBeVisible();
     await shot(page, 'P1-avatar-dialog');
     await press(page, 'ArrowRight', 1, 200);
-    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-\d+$/);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-(?!none$|dialog)[a-z]+$/);
     await press(page, 'ArrowRight', 10, 120);
-    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-\d+$/);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-(?!none$|dialog)[a-z]+$/);
     await shot(page, 'P1-avatar-keys');
     // A photo from the computer: cut to its centre square and kept at the avatar's size.
     const png = await page.evaluate(() => {
@@ -133,9 +133,9 @@ test.describe('TV', () => {
       return [i.naturalWidth, i.naturalHeight];
     }, stored);
     expect(size).toEqual([256, 256]);
-    // An avatar instead (the lion, off the first view of its row): the photo goes, as ARVIO.
+    // An avatar instead (the bonsai, the last of its row): the photo goes, as ARVIO.
     await page.getByTestId('settings-profile-avatar').click();
-    await page.getByTestId('profile-avatar-30').click();
+    await page.getByTestId('profile-avatar-bonsai').click();
     await expect(page.getByTestId('profile-photo-remove')).toHaveCount(0);
     await page.getByTestId('profile-avatar-dialog-ok').click();
     await expect.poll(() => getKv(page, `app:photo:${annaId}`)).toBeUndefined();
@@ -275,7 +275,7 @@ test.describe('phone', () => {
         putKv(page, 'app:profiles', {
           list: [
             { id: 'main', name: '', color: 0 },
-            // An avatar of before (an emoji): the panda's image now.
+            // An avatar of before (an emoji): one of today's now, without a prompt.
             { id: 'p-luca', name: 'Luca', color: 4, pin: '2468', avatar: '🐼' },
           ],
           current: 'main',

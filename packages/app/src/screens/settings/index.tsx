@@ -761,12 +761,11 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
           setError(undefined);
         }}
         autoFocus
-        returnKeyType="done"
         focusKey="tmdb-input"
         testID="tmdb-input"
+        then="tmdb-save"
         note={config.tmdbKey ? t.tmdbNote : t.tmdbNoteNoBundled}
         error={error}
-        onSubmit={submit}
       />
       <Actions>
         <Button primary label={t.save} disabled={busy} focusKey="tmdb-save" testID="tmdb-save" onPress={submit} />

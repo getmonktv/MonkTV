@@ -20,6 +20,22 @@ researching again. Platforms are picked by `platform.look` and the chrome idioms
 | Typing             | System keyboard                                                                                                | System keyboard                                                                  | System keyboard (Continuity)                                    | System IME + voice                                                                      | System keyboard                                | IME; keep ⅓ of the screen free below the field                                         | —                                                                            |
 | Profile photo      | Photos picker, then the system's square crop                                                                   | System photo picker, then a square crop                                          | None: no photo library (says so; avatars)                       | System picker where the TV has one, centre square, no editor (as ARVIO); none → says so | None (says so)                                 | None: no file dialog (says so)                                                         | File dialog, centre square                                                   |
 
+**The keyboard's Return key in forms** (docs/design.md › Forms; `TextField`'s `returnKeyType`, `enterKeyHint` on the
+web). The key reads what it does and never submits a form; the main button does:
+
+- **iOS**: Next / Done (system labels, localised); Done closes the keyboard. A link field is a multiline view whose
+  Return acts as that key (`submitBehavior`), never a new line. The bar with the main button sits on the keyboard.
+- **Android**: the IME's action key shows Next (→) or Done (✓) (`imeOptions`); on a multiline link field too, through
+  `submitBehavior`. Same bar on the keyboard.
+- **Web, desktop**: `enterkeyhint` next / done for on-screen keyboards; with a hardware keyboard Enter on the last
+  field moves the focus to the main button (its ring shows), and Enter again presses it.
+- **webOS, Tizen, VIDAA**: OK opens the IME; its Enter (key 13) is Done: the IME closes and the focus moves to the main
+  button. A link field is a `textarea` there; its Enter never adds a line (the app handles it first) and old engines
+  may label the key Enter instead of Done (never checked on a TV).
+- **tvOS, Vega**: the system's full-screen keyboard shows the whole text; fields stay one line (`fieldsOneLine`).
+- **Android TV**: the IME's action key, as on Android phones; the phone form (`PhoneInput`) fills the fields and
+  leaves Add to the user.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS

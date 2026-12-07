@@ -12,8 +12,8 @@ export interface Profile {
   name: string;
   /** Index into AVATAR_COLORS: the initial's background when the profile has no avatar. */
   color: number;
-  /** One of the 84 avatars (ARVIO's ids, `ui/avatars`); none: the name's initial on its colour. */
-  avatar?: number;
+  /** One of the avatars (`AVATAR_IDS`, drawn by ui/avatars); none: the name's initial on its colour. */
+  avatar?: AvatarId;
   /** The profile's own photo (kv `photoKey(id)`), drawn over its avatar: when it was chosen, so a new one is read. */
   photo?: number;
   /** Digits, asked before the profile opens (and before it is edited from another profile). */
@@ -33,10 +33,20 @@ export interface ProfilesState {
   loaded: boolean;
 }
 
-/** How many avatars there are (ids 1 to this). */
-const AVATAR_COUNT = 84;
+/** The avatars (ui/avatars: the app's own brush drawings), by category in the picker's order. */
+export const AVATAR_GROUPS = {
+  animals: ['cat', 'dog', 'rabbit', 'bird', 'koi', 'bear'],
+  media: ['popcorn', 'clapper', 'reel', 'ticket', 'tv', 'star'],
+  nature: ['bamboo', 'wave', 'mountain', 'blossom', 'leaf', 'bonsai'],
+} as const;
+export type AvatarId = (typeof AVATAR_GROUPS)[keyof typeof AVATAR_GROUPS][number];
+export const AVATAR_IDS: readonly AvatarId[] = [
+  ...AVATAR_GROUPS.animals,
+  ...AVATAR_GROUPS.media,
+  ...AVATAR_GROUPS.nature,
+];
 
-/** The emoji avatars profiles had before ARVIO's images, to the nearest of them. */
+/** The emoji avatars of the first builds, as the numbered images of the next ones (below). */
 const FROM_EMOJI: Readonly<Record<string, number>> = {
   '🐱': 1,
   '🐶': 2,
@@ -76,12 +86,25 @@ const FROM_EMOJI: Readonly<Record<string, number>> = {
   '🌙': 81,
 };
 
-/** A profile as stored, in today's shape: an emoji avatar becomes the nearest image (or the initial). */
+/** A numbered avatar of the builds before (1-84: four categories, six each then fifteen each) as one of today's: the
+ *  same category at the same place, modulo its six; a character (no such category today) any of the eighteen. */
+export function avatarOfNumber(n: number): AvatarId | undefined {
+  if (!Number.isInteger(n) || n < 1 || n > 84) return undefined;
+  const cat = n <= 24 ? Math.floor((n - 1) / 6) : Math.floor((n - 25) / 15);
+  const at = n <= 24 ? (n - 1) % 6 : 6 + ((n - 25) % 15);
+  const group =
+    cat === 0 ? AVATAR_GROUPS.animals : cat === 2 ? AVATAR_GROUPS.media : cat === 3 ? AVATAR_GROUPS.nature : AVATAR_IDS;
+  return group[at % group.length];
+}
+
+/** A profile as stored, in today's shape: an avatar of before (a number, an emoji) becomes one of today's without a
+ *  prompt; one that maps to none, the initial. */
 export function migrateProfile(p: Profile): Profile {
   const a: unknown = p.avatar;
-  if (a === undefined || (typeof a === 'number' && a >= 1 && a <= AVATAR_COUNT)) return p;
+  if (a === undefined || (typeof a === 'string' && (AVATAR_IDS as readonly string[]).indexOf(a) >= 0)) return p;
   const out: Profile = { ...p };
-  const id = typeof a === 'string' ? FROM_EMOJI[a] : undefined;
+  const n = typeof a === 'number' ? a : typeof a === 'string' ? FROM_EMOJI[a] : undefined;
+  const id = n === undefined ? undefined : avatarOfNumber(n);
   if (id) out.avatar = id;
   else delete out.avatar;
   return out;

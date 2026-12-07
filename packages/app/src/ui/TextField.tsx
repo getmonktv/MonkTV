@@ -1,8 +1,13 @@
 // A text field for a remote and for touch. With a remote the IME opens on OK, not on focus; while it is open the arrows
 // move the caret (norigin's onArrowPress returns false) and Back closes the IME before anything else. On touch it can
-// open the keyboard with its page (`autoFocus`), and Return moves to the next field or submits. A secret has an eye that
-// shows it. A search field can have a microphone (`onVoice`, where the device has speech to text): the words fill the
-// field while they are spoken; pressing it again ends the phrase early; Back, leaving the page or hiding the app cancel.
+// open the keyboard with its page (`autoFocus`). Return never submits a form: its key says what it does, Next (the next
+// field) or Done (the keyboard closes; the remote's focus, or a hardware keyboard's, goes to the form's main button,
+// `then`), and the button is what submits. Only a search field's Search key searches. A link field drops every space
+// and line break as it is typed or pasted (nothing to press after a paste) and wraps a long link over up to four lines
+// instead of scrolling it sideways (one line where the platform cannot: `fieldsOneLine`); no field ever keeps a line
+// break. A secret has an eye that shows it. A search field can have a microphone (`onVoice`, where the device has
+// speech to text): the words fill the field while they are spoken; pressing it again ends the phrase early; Back,
+// leaving the page or hiding the app cancel.
 import { useContext, useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
 import { TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
 import type { SpeechSession } from '@monktv/platform/types';
@@ -15,6 +20,18 @@ import { RevealContext, Ring, setFocus, usePress, type Measurable } from './pres
 import { color, scheme, themed, useUi } from './theme';
 import { Text } from './Text';
 import { toast } from './Toast';
+
+/** A link breaks between any two characters, in the field and in its measuring copy alike (the browser's rule; native
+ *  text breaks a word longer than the line the same way). */
+const BREAK_ANYWHERE = { wordBreak: 'break-all' } as unknown as TextStyle;
+/** The most lines a link shows before it scrolls inside the field. */
+const LINK_LINES = 4;
+
+/** What a field keeps of what was typed or pasted: no line break ever, and in a link no space at all. */
+export const cleanField = (v: string, link: boolean): string =>
+  link ? v.replace(/\s+/g, '') : v.replace(/[\r\n]+/g, '');
+
+const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 const styles = themed((u) => ({
   field: { marginBottom: u.stacked ? 12 : u.px(24), width: '100%' as const },
@@ -39,6 +56,23 @@ const styles = themed((u) => ({
     // The ring is the focus; the browser draws none.
     ...({ outlineStyle: 'none' } as unknown as TextStyle),
   },
+  // Over its measuring copy, as tall: the same padding, the text from the top, no handle to resize it.
+  wrapped: {
+    minHeight: 0,
+    paddingVertical: (u.button - (u.type.body.lineHeight ?? 0)) / 2,
+    textAlignVertical: 'top' as const,
+    ...BREAK_ANYWHERE,
+    ...({ resize: 'none' } as unknown as TextStyle),
+  },
+  // A link's lines: the field grows with them, as tall as this copy of its text (the same type and padding).
+  lines: {
+    ...u.type.body,
+    paddingHorizontal: u.stacked ? 14 : u.px(24),
+    paddingVertical: (u.button - (u.type.body.lineHeight ?? 0)) / 2,
+    opacity: 0,
+    ...BREAK_ANYWHERE,
+  },
+  wrap: { flex: 1, minHeight: u.button },
   label: { marginBottom: u.stacked ? 6 : u.px(10) },
   note: { marginTop: u.stacked ? 6 : u.px(10) },
 }));
@@ -57,12 +91,15 @@ export interface TextFieldProps {
   note?: string;
   focusKey?: string;
   testID?: string;
-  onSubmit?(): void;
   /** Opens the keyboard with the page, on touch (never on a TV: the IME opens on OK). */
   autoFocus?: boolean;
-  returnKeyType?: 'next' | 'go' | 'done';
-  /** Return moves here (the next field's `focus`) instead of submitting. */
-  nextFocus?(): void;
+  /** Return reads Next and moves here (the next field's `focus`). */
+  next?(): void;
+  /** The last field: Return reads Done, closes the keyboard and gives the remote's focus to this key (the form's main
+   *  button, which submits). */
+  then?: string;
+  /** A search field: Return reads Search and runs it. */
+  onSearch?(): void;
   ref?: Ref<TextFieldHandle>;
   /** A microphone in the field, where the device has speech to text: the words fill the field as they are heard
    *  (`onChangeText`), and the whole phrase comes here when the speaker stops. */
@@ -79,17 +116,17 @@ export function TextField(p: TextFieldProps): ReactElement {
   const st = styles(u);
   const t = useStrings(shellStrings);
   const reveal = useContext(RevealContext);
-  const input = useRef<TextInputInstance>(null);
+  const box = useRef<TextInputInstance>(null);
   const openRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
-  useImperativeHandle(p.ref, () => ({ focus: () => input.current?.focus() }), []);
+  useImperativeHandle(p.ref, () => ({ focus: () => box.current?.focus() }), []);
   const voice = useVoice(p);
   const { ref, focused } = usePress({
     focusKey: p.focusKey,
     // OK opens the IME; while it is open OK is the IME's own "done".
     onPress: () => {
-      if (!openRef.current) input.current?.focus();
+      if (!openRef.current) box.current?.focus();
     },
     // The microphone sits inside the field's box, where a search by position does not look: Right goes to it.
     onArrow: (dir) => {
@@ -108,7 +145,7 @@ export function TextField(p: TextFieldProps): ReactElement {
   // Back closes the IME first: the newest key handler runs before the screen's and the shell's.
   useKey((e) => {
     if (e.key !== 'back') return false;
-    if (e.type === 'down') input.current?.blur();
+    if (e.type === 'down') box.current?.blur();
     return true;
   }, open);
   useKey((e) => {
@@ -120,6 +157,53 @@ export function TextField(p: TextFieldProps): ReactElement {
     openRef.current = v;
     setOpen(v);
   };
+  const wraps = p.keyboard === 'url' && !p.secret && !platform.fieldsOneLine;
+  const input = (
+    <TextInput
+      ref={box}
+      testID={p.testID}
+      accessibilityLabel={p.label}
+      value={p.value}
+      onChangeText={(v) => p.onChangeText(cleanField(v, p.keyboard === 'url'))}
+      secureTextEntry={!!p.secret && !shown}
+      autoCapitalize="none"
+      autoCorrect={false}
+      // A link wraps over the lines its copy above measures; every other field is one line, scrolled sideways.
+      multiline={wraps}
+      numberOfLines={wraps ? LINK_LINES : 1}
+      autoComplete="off"
+      placeholder={voice?.listening ? t.voice.listening : p.placeholder}
+      placeholderTextColor={color.ash}
+      keyboardAppearance={scheme()}
+      keyboardType={p.keyboard === 'url' ? 'url' : p.keyboard === 'numeric' ? 'number-pad' : 'default'}
+      // The focus engine never gives the input the system focus: the IME stays closed until OK.
+      tabIndex={-1}
+      autoFocus={!!p.autoFocus && !u.tv}
+      returnKeyType={p.onSearch ? 'search' : p.next ? 'next' : 'done'}
+      // Return is the key's own action, never a new line: Next keeps the keyboard for the next field (native), the
+      // browser's handler only acts on it in a multiline field when told to blur.
+      submitBehavior={p.next ? 'submit' : 'blurAndSubmit'}
+      blurOnSubmit
+      style={[st.input, wraps ? [FILL, st.wrapped] : null]}
+      onFocus={() => {
+        set(true);
+        // A field reached by touch or by Return comes into view too, not only one the remote focuses. On a TV the
+        // on-screen keyboard takes the lower third (webOS, Tizen): the field goes to the upper part.
+        const node = ref.current as Measurable | null;
+        if (reveal && node) reveal(node, u.tv ? 0.3 : 0.5);
+      }}
+      onBlur={() => set(false)}
+      onSubmitEditing={() => {
+        if (p.next) {
+          p.next();
+          return;
+        }
+        box.current?.blur();
+        if (p.onSearch) p.onSearch();
+        else if (p.then) void setFocus(p.then);
+      }}
+    />
+  );
   return (
     <View ref={ref} style={st.field}>
       {p.hideLabel ? null : (
@@ -128,46 +212,16 @@ export function TextField(p: TextFieldProps): ReactElement {
         </Text>
       )}
       <View style={[st.box, open ? st.typing : null]}>
-        <TextInput
-          ref={input}
-          testID={p.testID}
-          accessibilityLabel={p.label}
-          value={p.value}
-          onChangeText={p.onChangeText}
-          secureTextEntry={!!p.secret && !shown}
-          autoCapitalize="none"
-          autoCorrect={false}
-          // One line, scrolled sideways: a long link never wraps out of the box.
-          multiline={false}
-          numberOfLines={1}
-          autoComplete="off"
-          placeholder={voice?.listening ? t.voice.listening : p.placeholder}
-          placeholderTextColor={color.ash}
-          keyboardAppearance={scheme()}
-          keyboardType={p.keyboard === 'url' ? 'url' : p.keyboard === 'numeric' ? 'number-pad' : 'default'}
-          // The focus engine never gives the input the system focus: the IME stays closed until OK.
-          tabIndex={-1}
-          autoFocus={!!p.autoFocus && !u.tv}
-          returnKeyType={p.returnKeyType}
-          submitBehavior={p.nextFocus ? 'submit' : undefined}
-          style={st.input}
-          onFocus={() => {
-            set(true);
-            // A field reached by touch or by Return comes into view too, not only one the remote focuses. On a TV the
-            // on-screen keyboard takes the lower third (webOS, Tizen): the field goes to the upper part.
-            const node = ref.current as Measurable | null;
-            if (reveal && node) reveal(node, u.tv ? 0.3 : 0.5);
-          }}
-          onBlur={() => set(false)}
-          onSubmitEditing={() => {
-            if (p.nextFocus) {
-              p.nextFocus();
-              return;
-            }
-            input.current?.blur();
-            p.onSubmit?.();
-          }}
-        />
+        {wraps ? (
+          <View style={st.wrap}>
+            <Text style={st.lines} numberOfLines={LINK_LINES} accessible={false}>
+              {p.value || ' '}
+            </Text>
+            {input}
+          </View>
+        ) : (
+          input
+        )}
         {p.secret ? (
           <IconButton
             icon={shown ? 'eye-off' : 'eye'}
@@ -184,7 +238,7 @@ export function TextField(p: TextFieldProps): ReactElement {
             icon="mic"
             label={t.voice.label}
             onPress={() => {
-              input.current?.blur();
+              box.current?.blur();
               voice.toggle();
             }}
             testID={p.testID && `${p.testID}-mic`}

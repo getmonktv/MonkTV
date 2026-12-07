@@ -51,6 +51,7 @@ const styles = themed((u) => ({
     width: u.stacked ? ('88%' as const) : u.px(860),
   },
   title: { marginBottom: u.stacked ? 12 : u.px(24) },
+  actions: { marginTop: u.stacked ? 12 : u.px(24) },
   head: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.stacked ? 12 : u.px(24) },
 }));
 
@@ -72,6 +73,9 @@ interface DialogProps extends OverlayProps {
   wide?: boolean;
   /** The monk in its head, centred over a centred title (the app speaking: the account in use, leaving). */
   mark?: { mood: Mood; size: number };
+  /** The dialog's buttons, under its content and outside its scroll: the main one stays in view above the keyboard
+   *  however long the content is. */
+  actions?: ReactNode;
 }
 
 interface SheetProps extends OverlayProps {
@@ -300,6 +304,7 @@ function DialogBody(p: DialogProps): ReactElement {
               </Text>
             ) : null}
             <ScrollPage fit>{p.children}</ScrollPage>
+            {p.actions ? <View style={st.actions}>{p.actions}</View> : null}
           </Surface>
         </MotionView>
       </FocusContext.Provider>

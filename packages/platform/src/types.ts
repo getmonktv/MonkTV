@@ -473,6 +473,9 @@ export interface Platform {
   readonly listScroll: { readonly keyboardShouldPersistTaps?: 'handled'; readonly keyboardDismissMode?: 'on-drag' };
   /** The system keyboard is a full-screen window of its own (Vega): the app makes no room for it. */
   readonly keyboardOverlay?: boolean;
+  /** A text field cannot wrap what is typed in it (tvOS, whose multiline field is not editable; Vega, whose full-screen
+   *  keyboard shows the whole text): a long link scrolls sideways in one line there. */
+  readonly fieldsOneLine?: boolean;
   /** Bound and abortable, with a streaming body (`response.body.getReader()`). */
   readonly fetch: typeof fetch;
   readonly kv: Kv;

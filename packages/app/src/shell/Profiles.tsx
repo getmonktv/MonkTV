@@ -6,7 +6,16 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
 import { nav, useBack } from '../nav';
-import { AVATAR_COLORS, MAX_PROFILES, isDraft, profiles, switchProfile, useProfiles, type Profile } from '../state';
+import {
+  AVATAR_COLORS,
+  AVATAR_IDS,
+  MAX_PROFILES,
+  isDraft,
+  profiles,
+  switchProfile,
+  useProfiles,
+  type Profile,
+} from '../state';
 import {
   BackButton,
   Busy,
@@ -42,8 +51,8 @@ export function ProfileMaker({ onClose, onMade }: { onClose(): void; onMade(p: P
   const [start] = useState(() => {
     const used = new Set(list.filter((p) => p !== draft).map((p) => p.color));
     const free = AVATAR_COLORS.findIndex((_, i) => !used.has(i));
-    // As ARVIO: a new profile shows an avatar, a different one for each.
-    return { color: Math.max(0, free), avatar: ((list.length * 7) % 84) + 1 };
+    // As ARVIO: a new profile shows an avatar, a different one for each (7 steps apart: another category).
+    return { color: Math.max(0, free), avatar: AVATAR_IDS[(list.length * 7) % AVATAR_IDS.length] };
   });
   return (
     <ProfileDialog
@@ -56,7 +65,7 @@ export function ProfileMaker({ onClose, onMade }: { onClose(): void; onMade(p: P
       onDone={(c) => {
         const fields = { name: c.name, color: start.color, ...(c.avatar ? { avatar: c.avatar } : {}) };
         const made = draft
-          ? (profiles.edit(draft.id, { avatar: 0, ...fields }), { ...draft, ...fields })
+          ? (profiles.edit(draft.id, { avatar: undefined, ...fields }), { ...draft, ...fields })
           : profiles.add({ ...fields, setup: true });
         if (!made) return;
         if (c.photo) void profiles.setPhoto(made.id, c.photo);
@@ -272,11 +281,10 @@ export function PinDialog({
         secret
         keyboard="numeric"
         autoFocus
-        returnKeyType="done"
         focusKey="pin-input"
         testID="pin-input"
+        then="pin-ok"
         {...(error ? { error } : {})}
-        onSubmit={submit}
       />
       <View style={{ flexDirection: 'row', marginTop: gap }}>
         <View style={{ marginRight: gap }}>

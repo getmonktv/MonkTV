@@ -34,6 +34,7 @@ export {
 } from './theme';
 export { MotionView, useTo, useFrom, useSpin, useWipe, useLift, Pulse, Skel, Appear, enterOf } from './motion';
 export { Busy, Lockup, Mark, type Mood, type MarkProps } from './Mark';
+export { AvatarArt } from './AvatarArt';
 export { atRest, focusScrolls, keyRest, startKeyRest, useShowFocus } from './keyRest';
 export { glides, offsetToShow, revealIndex } from './reveal';
 export { RowList, type RowListRef } from './RowList';

@@ -134,6 +134,9 @@ test.describe('TV size', () => {
       await press(page, 'Enter', 1, 300);
     await page.keyboard.type('Sunday films');
     await shot(page, 'L5-tv-new-list');
+    // Done, then Create (the focus is on it).
+    await press(page, 'Enter', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toBe('list-name-save');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('list-name-dialog')).toHaveCount(0);
     await expect(page.getByTestId('library-list-0')).toContainText('Sunday films');
