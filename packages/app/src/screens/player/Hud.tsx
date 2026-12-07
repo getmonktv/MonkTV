@@ -90,6 +90,13 @@ const bars = themed((u: Ui) => ({
   trackOn: u.stacked ? 7 : Math.max(6, u.px(10)),
   knob: u.stacked ? 14 : u.px(20),
   hit: { height: u.stacked ? 36 : u.px(40), justifyContent: 'center' as const },
+  // The bar's box, inside the focus ring: room at each end for the knob and a gap, so the ring never touches it.
+  box: {
+    flex: 1,
+    height: u.stacked ? 36 : u.px(40),
+    justifyContent: 'center' as const,
+    paddingHorizontal: u.stacked ? 14 : u.px(20),
+  },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const },
   // At least a short time's room, so the bar keeps its place; longer times ("−1:20:15") widen it, never cut.
   time: { minWidth: u.stacked ? 56 : u.px(130), flexShrink: 0, fontVariant: ['tabular-nums' as const] },
@@ -201,7 +208,7 @@ export const Position = memo(function Position({
       </Text>
       <View
         ref={ref as never}
-        style={[st.hit, { flex: 1, marginHorizontal: st.gap }]}
+        style={[st.box, { marginHorizontal: st.gap }]}
         accessibilityRole="adjustable"
         accessibilityLabel={`${clock(at)} / ${clock(duration)}${paused ? `, ${t.paused}` : ''}`}
       >
@@ -258,7 +265,7 @@ export const SeekStrip = memo(function SeekStrip({ target }: { target: number | 
       <Text variant={time} style={st.time} numberOfLines={1}>
         {clock(at)}
       </Text>
-      <View style={[st.hit, { flex: 1, marginHorizontal: st.gap }]}>
+      <View style={[st.box, { marginHorizontal: st.gap }]}>
         <SeekTrack value={duration > 0 ? at / duration : 0} on={target !== undefined} />
       </View>
       <Text variant={time} tone="ash" style={[st.time, { textAlign: 'right' }]} numberOfLines={1}>

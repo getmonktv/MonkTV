@@ -462,6 +462,7 @@ const pause = (page: Page): Promise<void> => page.evaluate(() => document.queryS
 async function focusHudButton(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('player-position')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe('player-position');
+  await shot(page, 'player-bar-focused'); // the ring around the bar, its knob inside it
   await press(page, 'ArrowUp', 1, 300);
   for (let i = 0; i < 5 && (await focusedTestId(page)) !== id; i++) await press(page, 'ArrowRight', 1, 300);
   expect(await focusedTestId(page)).toBe(id);
