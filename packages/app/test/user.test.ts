@@ -209,6 +209,21 @@ describe('user store', () => {
     expect(Object.keys(user.getState().entries).sort()).toEqual(['live:s:fav', 'tmdb:movie:3', 'tmdb:movie:4']);
   });
 
+  it('past the cap drops entries that only say watched before older resume points and last sources', () => {
+    const user = createUser(testKv(), { cap: 3 });
+    vi.setSystemTime(1);
+    user.setProgress('tmdb:movie:p', 600, 6000, { title: { ...movie, id: 'tmdb:movie:p' } });
+    user.setLastUsed(titleKey(series, 1, 1), { sourceId: 's', key: 'k' }, { title: series, season: 1, episode: 1 });
+    for (let i = 0; i < 4; i++) {
+      vi.setSystemTime(10 + i);
+      user.setWatched(`tmdb:movie:${i}`, true, { title: { ...movie, id: `tmdb:movie:${i}` } });
+    }
+    const entries = user.getState().entries;
+    expect(Object.keys(entries).sort()).toEqual(['tmdb:movie:3', 'tmdb:movie:p', titleKey(series, 1, 1)].sort());
+    expect(entries['tmdb:movie:p']!.position).toBe(600);
+    expect(entries[titleKey(series, 1, 1)]!.last?.sourceId).toBe('s');
+  });
+
   it('writes once after a burst of changes and loads it back', async () => {
     const kv = testKv();
     const set = vi.spyOn(kv, 'set');
