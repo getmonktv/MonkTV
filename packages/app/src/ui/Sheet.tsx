@@ -21,6 +21,7 @@ import { useStrings } from '../i18n';
 import { LeavingContext, useKey } from '../nav/keys';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
+import { Mark, type Mood } from './Mark';
 import { Portal } from './Layer';
 import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable, leavingFocus } from './press';
@@ -69,6 +70,8 @@ interface OverlayProps {
 interface DialogProps extends OverlayProps {
   /** Wide screens: room for a form beside a list (the profile dialog, as ARVIO's). */
   wide?: boolean;
+  /** The monk in its head, centred over a centred title (the app speaking: the account in use, leaving). */
+  mark?: { mood: Mood; size: number };
 }
 
 interface SheetProps extends OverlayProps {
@@ -286,8 +289,13 @@ function DialogBody(p: DialogProps): ReactElement {
               c.glass ? null : { borderWidth: 1, borderColor: color.hairline },
             ]}
           >
+            {p.mark ? (
+              <View style={{ alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
+                <Mark mood={p.mark.mood} size={p.mark.size} />
+              </View>
+            ) : null}
             {p.title ? (
-              <Text variant="title" style={st.title}>
+              <Text variant="title" style={[st.title, p.mark ? { textAlign: 'center' } : null]}>
                 {p.title}
               </Text>
             ) : null}

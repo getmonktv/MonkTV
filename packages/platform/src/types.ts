@@ -503,6 +503,9 @@ export interface Platform {
   /** TVs on the web engine with a pointer (LG's Magic Remote, a mouse on a Samsung, VIDAA's browser): `true` when it
    *  moves or shows, `false` when it hides (webOS `cursorStateChange`). Absent elsewhere. Returns an unsubscribe. */
   watchPointer?(h: (visible: boolean) => void): () => void;
+  /** Browsers and the desktop with a mouse (`(hover: hover) and (pointer: fine)`): what the pointer is over shows a
+   *  wash. Absent elsewhere. */
+  readonly mouse?: boolean;
   /** Browsers and the desktop: a press of the mouse, a finger or a pen. The keyboard's focus ring goes until the next
    *  key, as the browsers' own `:focus-visible` does. Absent elsewhere. Returns an unsubscribe. */
   watchPointerPress?(h: () => void): () => void;

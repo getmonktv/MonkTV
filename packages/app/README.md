@@ -50,13 +50,19 @@ per input. Screens only compose them.
 
 - Tokens (`ui/theme.ts`): `color` and `media` (the roles: page `ink`, surface `stone`, raised `card`, text `bone`, text2
   `ash`, `glyph`, `solid` / `onSolid`, `ring`, `hairline`, `line2`, `wash`, washHi `cardFocus`, `scrim`, `cover`,
-  `accent`, pressed `accentHi`, …), `useUi()` (sizes, `type`, `radius`, `ring`), `font(weight)`, `motion`; grounds
-  `GROUND` and pigments `PIGMENT`, `setTheme`
+  `accent`, pressed `accentHi`, …; over media text2 is the text colour), `useUi()` (sizes, `type`, `radius`, `ring`),
+  `font(weight)`, `motion`; grounds `GROUND` and pigments `PIGMENT`, `setTheme`. A colour at an alpha of its own
+  (`scrim()`, `fade()`, `veil()`) stays inside the kit: screens use the roles and `Fade`
 - `Button` (`play`, `primary`, secondary, `selected`, `disabled`, `stays`), `IconButton`, `ActionButton` /
-  `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`), `Segmented`, `Line` and
-  `Switch`, `TextField`, `Card` / `Poster`, `Row`, `Sheet` / `Dialog`, `Toast` (`info`, `success`, `error`, `still`),
-  `EmptyState` (a `mood` or a list's `icon`), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Focusable` and `Ring`
-- `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` picks the master): the monk, from
+  `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`, `note`) and `FilterChip` (a
+  chip row's), `Segmented` (`hug` in a chip row), `Line` and `Switch`, `TextField`, `Card` / `Poster` (`CardFocus`:
+  the ring, tvOS's shadow), `Row`, `Sheet` / `Dialog` (`mark`: the monk in its head), `Toast` (`info`, `success`,
+  `error`, `still`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
+  small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
+  video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `Focusable` and `Ring`;
+  a pressable under a mouse shows a wash
+- `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` picks the master; `bare`: the ring
+  alone) and `Busy` (work running: the bare ring after 400 ms, on a scrim disc over a picture): the monk, from
   [docs/design/mark/](../../docs/design/mark); `scripts/mark.ts` writes its paths (`ui/markPaths.ts`)
 - Motion (`ui/motion.tsx`): `useTo`, `useFrom` with a named curve, `useSpin`, `useWipe`, `useLift`
 

@@ -14,6 +14,7 @@ import { genreName } from '../../i18n/genres';
 import { useBack, useKey, type Params } from '../../nav';
 import { FAVOURITES, WATCHLIST, lists, openTitle, useLists, useUser, type ListInfo } from '../../state';
 import {
+  PageTitle,
   Button,
   Dialog,
   EmptyState,
@@ -35,13 +36,12 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
-  scrim,
   setFocus,
   type GridCellArgs,
   type SegmentedOption,
   type Ui,
 } from '../../ui';
-import { OnMedia } from '../../ui/theme';
+import { OnMedia, media } from '../../ui/theme';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
@@ -500,10 +500,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   if (u.stacked) {
     return (
       <View style={{ flex: 1, paddingTop: frame.top + 12, paddingBottom: frame.bottom }} testID="screen-library">
-        <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
-          <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-            {t.title}
-          </Text>
+        <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: u.gutter }}>
+          <PageTitle title={t.title} />
         </View>
         <View style={{ paddingHorizontal: u.gutter, marginBottom: 12 }}>{sections}</View>
         <View
@@ -596,7 +594,7 @@ function Spotlight({
           <Img uri={title.backdrop ?? title.poster} width={width - u.gutter * 2} height={h} />
           <OnMedia.Provider value={true}>
             <View
-              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, backgroundColor: scrim(0.55) }}
+              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, backgroundColor: media.scrim }}
             >
               <Text variant="heading" numberOfLines={1}>
                 {title.name}
@@ -662,7 +660,7 @@ function CoverCard({
             padding: u.stacked ? 12 : u.px(20),
             borderBottomLeftRadius: u.radius.poster,
             borderBottomRightRadius: u.radius.poster,
-            backgroundColor: scrim(0.6),
+            backgroundColor: media.scrim,
           }}
         >
           <Icon name="list" size={u.stacked ? 18 : u.px(28)} color={color.bone} />

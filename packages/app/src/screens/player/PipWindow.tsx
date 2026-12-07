@@ -4,9 +4,9 @@
 // play/pause, 10 s forward, the next episode, a title's bar (as the full window's), back to the full window and stop
 // (top right). A press on the picture moves the window, the bottom-right corner sizes it.
 import { useState, type ReactElement } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { PipWindow as Frame } from '@monktv/player/types';
-import { IconButton, Text, media, scrim } from '../../ui';
+import { Busy, Fade, IconButton, Text } from '../../ui';
 import { Position } from './Hud';
 import type { PlayerStrings } from './strings';
 
@@ -55,11 +55,13 @@ export function PipWindow(p: PipWindowProps): ReactElement {
       <Pressable style={fill} focusable={false} onPressIn={p.frame.move} accessibilityLabel={p.t.controls} />
       {p.busy && !p.failure ? (
         <View style={[fill, styles.center]} pointerEvents="none">
-          <ActivityIndicator color={media.bone} size="large" />
+          <Busy size={40} disc />
         </View>
       ) : null}
       {shown ? (
-        <View style={[fill, { backgroundColor: scrim(0.45) }]} pointerEvents="box-none">
+        <View style={fill} pointerEvents="box-none">
+          <Fade edge="top" size={84} to="scrim" />
+          <Fade edge="bottom" size={64} to="scrim" />
           <View style={styles.top} pointerEvents="box-none">
             <View style={styles.what} pointerEvents="none" testID="pip-what">
               <Text variant="label" numberOfLines={1}>

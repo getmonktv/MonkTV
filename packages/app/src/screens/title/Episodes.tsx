@@ -5,6 +5,8 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
 import {
+  Fade,
+  media,
   font,
   Appear,
   Button,
@@ -93,6 +95,18 @@ const EpisodeRow = memo(function EpisodeRow({
   const art = (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
       <Img uri={ep.still} ready={images} width={still.width} height={still.height} />
+      {/* Focused, OK plays: the Play glyph at its bottom left, on the still's own bottom scrim. */}
+      {focused ? (
+        <>
+          <Fade edge="bottom" to="scrim" size={still.height * 0.4} />
+          <View
+            style={{ position: 'absolute', left: 8, bottom: mark.progress ? 2 * pad + 4 : 8 }}
+            testID={`title-ep-${pos}-play`}
+          >
+            <Icon name="seal" size={u.stacked ? 16 : u.px(24)} color={media.accent} />
+          </View>
+        </>
+      ) : null}
       {mark.progress ? (
         <View style={{ position: 'absolute', left: pad, right: pad, bottom: pad }}>
           <Progress value={mark.progress} onArt />
@@ -122,7 +136,7 @@ const EpisodeRow = memo(function EpisodeRow({
           testID={`title-ep-${pos}-done`}
           accessibilityLabel={t.watched}
         >
-          <Icon name="check" size={u.stacked ? 16 : u.px(26)} color={color.ash} />
+          <Icon name="check" size={u.stacked ? 16 : u.px(26)} color={color.bone} />
         </View>
       ) : null}
     </View>

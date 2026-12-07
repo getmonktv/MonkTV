@@ -165,7 +165,9 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 5. Context menu actions that do not apply are hidden, and each one is also reachable without a long press.
 6. Ink & seal (`docs/design.md`): text is never under 23 pt (label and caption 23, body 26: under the 29 pt body
    advice, as ARVIO's density asks); focused cards and posters grow ×1.05 with one soft shadow and no ring, buttons
-   keep the fill flip, instead of parallax and glass.
+   keep the fill flip, instead of parallax and glass. Done: the type table's floor on `ios-tv` (`ui/theme.ts`; the
+   guide's programme cells keep their 20 / 18 px in their 64 px rows) and `CardFocus` (`ui/press.tsx`); never seen on
+   an Apple TV.
 
 ## Android phones and tablets, Android TV / Google TV, Fire TV / Vega OS
 
@@ -374,7 +376,8 @@ No official documentation could be read; the store takes only partners' hosted H
 2. Give every focusable thing one focus style. Focus stops at row ends without wrapping, and holding a key speeds it up.
 3. **With a pointer** (webOS, the VIDAA browser, a Tizen mouse):
    - hover moves focus, a click is OK, and the wheel scrolls rows;
-   - hide the focus ring while the pointer shows (`cursorStateChange`) and bring it back on the next key;
+   - hide the focus ring while the pointer shows (`cursorStateChange`) and bring it back on the next key (done: `Ring`
+     reads `keyRest.pointer`; the fill flip stays);
    - rows get dimmed arrow buttons while the pointer is visible.
 4. **Back** goes back one step. On Home, Back opens our own exit dialog, and only Yes exits: `tizen…exit()`, `window.close()` on webOS, `Hisense_Exit()` on VIDAA. Never take a long press of Back or Exit; never draw a close button.
 5. **Hidden app** (`visibilitychange`): pause and close the stream (also our one-stream rule). On return, check that links still work.
@@ -464,6 +467,8 @@ No official documentation could be read; the store takes only partners' hosted H
 
 1. **Focus and hover**: keyboard focus only through `:focus-visible`. Done: a press of the mouse, a finger or a pen hides
    the ring until the next key (`platform.watchPointerPress`, `ui/keyRest.ts`); the focus stays where it was. Mouse hover is a light tint or scale, gated by `(hover: hover) and (pointer: fine)`, and never moves focus. Touch never shows hover.
+   Done: `platform.mouse` (that query, browsers and the desktop) and every `Pressable` shows the wash role under its
+   content while the mouse is over it, in its corners.
 2. **Back is one history**. Browser Back, Alt+Left, Command‑[, the mouse back button and the app's own Back all go back.
    - Esc closes the top dialog, menu, search or full screen first, then acts as Back.
    - Backspace means Back only outside text fields.

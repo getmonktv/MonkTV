@@ -265,6 +265,12 @@ export function domPlatform(t: DomTarget) {
           },
         }
       : {}),
+    ...(!t.isTV &&
+    hasDom &&
+    typeof matchMedia === 'function' &&
+    matchMedia('(hover: hover) and (pointer: fine)').matches
+      ? { mouse: true }
+      : {}),
     ...(!t.isTV && hasDom
       ? {
           watchPointerPress(h: () => void): () => void {

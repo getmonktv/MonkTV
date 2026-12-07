@@ -3,7 +3,6 @@
 // is known, a pulsing skeleton holds the same places.
 import { memo, useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import { Gradient } from '../../platform';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { useImdbRating } from '../../state';
 import { useLang } from '../../i18n';
@@ -19,7 +18,7 @@ import {
   Skel,
   Text,
   color,
-  fade,
+  Fade,
   motion,
   useFocusable,
   useFrom,
@@ -51,7 +50,7 @@ interface BillboardProps {
 const phoneHeight = (u: Ui): number => Math.round(Math.min(u.width * 1.05, u.height * 0.5));
 
 /** Text that fades in whenever the hero changes (keyed by the title). */
-function Fade({ children }: { children: ReactNode }): ReactElement {
+function FadeIn({ children }: { children: ReactNode }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fadeMs);
   return <MotionView style={[{ pointerEvents: 'none' }, enter as object]}>{children}</MotionView>;
 }
@@ -132,16 +131,8 @@ export const Billboard = memo(function Billboard({
             <Img uri={d?.backdrop ?? title?.backdrop ?? title?.poster} width={u.width} height={h} priority="high" />
           )}
         </View>
-        <Gradient
-          colors={[fade(1), fade(0.75), fade(0)]}
-          direction="up"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.55, pointerEvents: 'none' }}
-        />
-        <Gradient
-          colors={[fade(0.6), fade(0)]}
-          direction="down"
-          style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 90, pointerEvents: 'none' }}
-        />
+        <Fade edge="bottom" size={h * 0.55} />
+        <Fade edge="top" size={90} />
         {/* Over the pager: only the buttons take touches, so a swipe anywhere else turns the page. */}
         <View
           style={{
@@ -154,7 +145,7 @@ export const Billboard = memo(function Billboard({
           }}
         >
           {title ? (
-            <Fade key={title.id}>
+            <FadeIn key={title.id}>
               <View style={{ marginBottom: 10 }}>
                 <Logo
                   uri={logo}
@@ -168,7 +159,7 @@ export const Billboard = memo(function Billboard({
                 </Logo>
               </View>
               <Facts title={d ?? title} detail={d} imdb={imdb} center genres={2} testID={`${id}-facts`} />
-            </Fade>
+            </FadeIn>
           ) : (
             <PhoneSkeleton id={id} />
           )}
@@ -193,7 +184,7 @@ export const Billboard = memo(function Billboard({
       testID={`${id}-billboard`}
     >
       {title ? (
-        <Fade key={title.id}>
+        <FadeIn key={title.id}>
           <View style={{ marginBottom: u.px(20) }}>
             <Logo uri={logo} pending={!d} width={u.px(900)} height={u.px(180)} logoWidth={u.px(620)}>
               {name}
@@ -207,7 +198,7 @@ export const Billboard = memo(function Billboard({
               </Text>
             ) : null}
           </View>
-        </Fade>
+        </FadeIn>
       ) : (
         <WideSkeleton id={id} u={u} textH={textH} />
       )}
@@ -355,7 +346,7 @@ export const About = memo(function About({
   if (!title) return null;
   const overview = d?.overview || title.overview;
   return (
-    <Fade key={title.id}>
+    <FadeIn key={title.id}>
       <View style={{ marginTop: u.px(14), marginBottom: -u.px(10) }}>
         <Facts title={d ?? title} detail={d} imdb={imdb} genres={1} testID="home-about-facts" />
       </View>
@@ -364,6 +355,6 @@ export const About = memo(function About({
           {overview}
         </Text>
       ) : null}
-    </Fade>
+    </FadeIn>
   );
 });

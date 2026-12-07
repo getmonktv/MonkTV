@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { ActivityIndicator, StyleSheet, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { StyleSheet, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import { useStore } from 'zustand';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
 import type { Adjustments, Fit, PlaybackState, SubtitleStyle, Track } from '@monktv/player/types';
@@ -24,6 +24,7 @@ import { getCatalog, settings, useSettings } from '../../state';
 import { orderedSeasons, type EpisodeRef } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
+  Busy,
   font,
   Button,
   Chip,
@@ -48,14 +49,12 @@ import {
   getCurrentFocusKey,
   lineStyles,
   media,
-  scrim,
   setFocus,
   themed,
   useFrom,
   useLift,
   usePress,
   useUi,
-  veil,
   type AppTextProps,
   type IconName,
   type Ui,
@@ -333,7 +332,7 @@ export const HudIcon = memo(function HudIcon({
               paddingHorizontal: u.px(14),
               paddingVertical: u.px(5),
               borderRadius: u.radius.pill,
-              backgroundColor: scrim(0.7, media),
+              backgroundColor: media.scrim,
               overflow: 'hidden',
             }}
             testID="player-hint"
@@ -529,9 +528,7 @@ export function TrackChips({ onTracks, onPlayback }: { onTracks(): void; onPlayb
       {chips.map((c, i) => (
         <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
           {i ? (
-            <View
-              style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: veil(0.46, media), marginHorizontal: 8 }}
-            />
+            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: media.line2, marginHorizontal: 8 }} />
           ) : null}
           <Pressable
             onPress={c.onPress}
@@ -779,7 +776,9 @@ export function EpisodesSheet({
                 />
               </View>
             ) : (
-              <ActivityIndicator color={color.bone} style={{ marginVertical: gap }} />
+              <View style={{ marginVertical: gap, alignItems: 'center' }}>
+                <Busy size={u.stacked ? 24 : u.px(40)} />
+              </View>
             )}
           </>
         )}
@@ -1131,7 +1130,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
         {/* The primary action on the right of the secondary one (the focus starts on it). */}
         <Button label={t.cancel} focusKey="player-upnext-cancel" testID="player-upnext-cancel" onPress={onCancel} />
         <View style={{ width: u.stacked ? 10 : u.px(20) }} />
-        <Button primary icon="play" label={t.playNow} focusKey={UP_NEXT_PLAY} testID={UP_NEXT_PLAY} onPress={onPlay} />
+        <Button play label={t.playNow} focusKey={UP_NEXT_PLAY} testID={UP_NEXT_PLAY} onPress={onPlay} />
       </FocusGroup>
     </View>
   );

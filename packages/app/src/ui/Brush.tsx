@@ -1,6 +1,6 @@
-// The brush marks (docs/design.md › Texture): static shapes from docs/design/brush/, stretched to the size given and
-// tinted with one colour. `rule` under page titles (phones and desktop), `cap` at the end of a progress fill, `tab`
-// under the current dock or Android bar tab, `rail` beside the current rail icon. Never animated or filtered.
+// The texture (docs/design.md › Texture). The brush marks: static shapes from docs/design/brush/, stretched to the size
+// given and tinted with one colour: `rule` under page titles (phones and desktop), `cap` at the end of a progress fill,
+// `tab` under the current dock or Android bar tab, `rail` beside the current rail icon. Never animated or filtered.
 import { memo, type ReactElement } from 'react';
 import Svg, { Path } from 'react-native-svg';
 
@@ -30,7 +30,8 @@ export const Brush = memo(function Brush({
   color,
 }: {
   kind: keyof typeof BRUSH;
-  width: number;
+  /** '100%': as wide as what holds it (the rule under a page title). */
+  width: number | '100%';
   height: number;
   color: string;
 }): ReactElement {

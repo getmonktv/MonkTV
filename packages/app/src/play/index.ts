@@ -6,7 +6,7 @@ import { browser, controls, pip, playback, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
 import { getCatalog, settings, sources, user } from '../state/app';
-import { createPlayController, pickSubtitles, type PlayState } from './controller';
+import { createPlayController, pickSubtitles, type PlayMessage, type PlayState } from './controller';
 
 export * from './controller';
 export { playStrings } from './strings';
@@ -70,3 +70,8 @@ export function useWaiting(buffering: boolean): boolean {
   }, [buffering]);
   return waiting;
 }
+
+/** How a toast says why nothing played: nothing to play is no error (Still, the red Play); the rest is One eye open
+ *  (docs/design.md › Moods and states). */
+export const messageTone = (m: PlayMessage): 'still' | 'error' =>
+  m === 'no-sources' || m === 'nothing-found' ? 'still' : 'error';

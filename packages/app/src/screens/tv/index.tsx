@@ -30,7 +30,7 @@ import type { DragX, DragXOptions } from '@monktv/platform/types';
 import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
 import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, type Params } from '../../nav';
-import { player, playStrings } from '../../play';
+import { messageTone, player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
@@ -42,6 +42,7 @@ import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } fro
 import { moveName, type GroupPrefs } from '../../state/settings';
 import { toggleHidden } from '../settings/model';
 import {
+  PageTitle,
   font,
   Button,
   Chip,
@@ -65,12 +66,9 @@ import {
   doesFocusableExist,
   focusIfLost,
   getCurrentFocusKey,
-  media,
-  scrim,
   setFocus,
   toast,
   useUi,
-  veil,
   RowList,
   type RowListRef,
   MotionView,
@@ -412,7 +410,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       const shown = latest.current.rows;
       const list = zap ?? (shown.indexOf(row.source.entry.id, row.channel) >= 0 ? shown : [row]);
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
-        if (!out.ok && 'message' in out && nav.top().screen === 'tv') toast(pt[out.message], 'error');
+        if (!out.ok && 'message' in out && nav.top().screen === 'tv') toast(pt[out.message], messageTone(out.message));
       });
     },
     [full, pt],
@@ -893,7 +891,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const grid = (
     <View style={{ flex: 1 }} {...drag.handlers}>
       <Ruler store={store} width={timeline} onNow={toNow} onDay={wide ? undefined : () => setSheet(true)} />
-      <View style={{ height: 1, backgroundColor: veil(0.08) }} />
+      <View style={{ height: 1, backgroundColor: color.hairline }} />
       <View style={{ flex: 1 }} testID="tv-rows">
         <FadeIn on={skeleton.current}>
           {rows.length ? (
@@ -963,7 +961,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
             paddingHorizontal: u.px(8),
             backgroundColor: color.ink,
             borderRightWidth: 1,
-            borderRightColor: veil(0.08),
+            borderRightColor: color.hairline,
           }}
         >
           <Drawer
@@ -1263,32 +1261,13 @@ function Band({
           </View>
         ) : (
           <View style={[{ position: 'absolute', left: u.px(20), top: u.px(20) }, pe.none]}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: u.px(16),
-                paddingVertical: u.px(8),
-                borderRadius: u.px(16),
-                backgroundColor: scrim(0.67),
-              }}
-              testID="tv-live-bug"
-            >
-              <View
-                style={{ width: u.px(16), height: u.px(16), borderRadius: u.px(8), backgroundColor: media.accent }}
-              />
-              <OnMedia.Provider value={true}>
-                <Text variant="label" style={{ marginLeft: u.px(12) }}>
-                  {t.liveBug}
-                </Text>
-              </OnMedia.Provider>
-            </View>
+            <Chip label={t.liveBug} tone="live" testID="tv-live-bug" />
           </View>
         )}
         {preview.waiting ? (
           <View style={[{ position: 'absolute', left: u.px(14), bottom: u.px(14) }, pe.none]}>
             <OnMedia.Provider value={true}>
-              <Chip label={lt.waiting} style={{ backgroundColor: scrim(0.8) }} />
+              <Chip label={lt.waiting} tone="note" />
             </OnMedia.Provider>
           </View>
         ) : null}
@@ -1439,9 +1418,7 @@ function PhoneTv(p: {
       ) : (
         <View style={{ width: 8 }} />
       )}
-      <Text variant="title" numberOfLines={1} style={{ flex: 1, marginLeft: 8 }} accessibilityRole="header">
-        {p.page ? p.label : p.t.title}
-      </Text>
+      <PageTitle title={p.page ? p.label : p.t.title} style={{ flex: 1, marginLeft: 8, marginRight: 8 }} />
     </View>
   );
   const mini = <MiniPlayer preview={p.preview} onFull={p.onFull} testID="tv-mini" />;
@@ -1477,7 +1454,7 @@ function PhoneTv(p: {
                           justifyContent: 'space-between',
                           backgroundColor: color.stone,
                           borderWidth: 1,
-                          borderColor: veil(0.08),
+                          borderColor: color.hairline,
                         }}
                         testID={`tv-tile-${e.kind}`}
                       >
@@ -1517,7 +1494,7 @@ function PhoneTv(p: {
                   flexDirection: 'row',
                   alignItems: 'center',
                   borderRadius: u.radius.poster,
-                  backgroundColor: item.id === p.catId ? veil(0.1) : veil(0.04),
+                  backgroundColor: item.id === p.catId ? color.cardFocus : color.wash,
                 }}
                 testID={`tv-cat-${item.id}`}
               >

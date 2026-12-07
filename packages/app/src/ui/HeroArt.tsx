@@ -1,11 +1,52 @@
 // The wide backdrop behind Home's billboard: art on the right, fading into the page to the left and below, so text on
-// the left stays readable. Only fades, no decorative gradients. HeroFades are the same fades over any art box (the
-// title page's media box, its trailer included).
+// the left stays readable. Only fades, no decorative gradients (docs/design.md › Principles: a picture's own fades,
+// which end in the page colour, and the player's scrims). HeroFades are the same fades over any art box (the title
+// page's media box, its trailer included); Fade is one of them on any edge.
 import { memo, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gradient } from '../platform';
 import { Backdrop } from './Image';
-import { fade } from './theme';
+import { fade, media, scrim } from './theme';
+
+const FROM = { top: 'down', bottom: 'up', left: 'right', right: 'left' } as const;
+type Edge = keyof typeof FROM;
+/** The stops from the edge in: art into the page; Night over video and stills, 88 % at the edge, so the text there
+ *  sits on at least the scrim's 80 %. */
+const STOPS = { page: [1, 0.75, 0], scrim: [0.88, 0.5, 0] } as const;
+
+/** A fade from `edge`, `size` deep (the whole box without one): into the page (`page`, a picture's own fade) or Night
+ *  (`scrim`, over video, a still or a preview, in every theme). Absolutely placed on its edge unless `style` places it;
+ *  never takes a touch. */
+export const Fade = memo(function Fade({
+  edge,
+  size,
+  to = 'page',
+  style,
+}: {
+  edge: Edge;
+  size?: number;
+  to?: keyof typeof STOPS;
+  style?: StyleProp<ViewStyle>;
+}): ReactElement {
+  const across = edge === 'top' || edge === 'bottom';
+  const place = {
+    position: 'absolute' as const,
+    [edge]: 0,
+    ...(size === undefined
+      ? { top: 0, bottom: 0, left: 0, right: 0 }
+      : across
+        ? { left: 0, right: 0, height: size }
+        : { top: 0, bottom: 0, width: size }),
+    pointerEvents: 'none' as const,
+  };
+  return (
+    <Gradient
+      colors={STOPS[to].map((a) => (to === 'page' ? fade(a) : scrim(a, media)))}
+      direction={FROM[edge]}
+      style={[place, style]}
+    />
+  );
+});
 
 /** Fades over an art box of `width`×`height` into the page: from its left edge (`left`) and up from its bottom. */
 export const HeroFades = memo(function HeroFades({
@@ -26,11 +67,7 @@ export const HeroFades = memo(function HeroFades({
           style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: width * 0.6, pointerEvents: 'none' }}
         />
       ) : null}
-      <Gradient
-        colors={[fade(1), fade(0.75), fade(0)]}
-        direction="up"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.5, pointerEvents: 'none' }}
-      />
+      <Fade edge="bottom" size={height * 0.5} />
     </>
   );
 });

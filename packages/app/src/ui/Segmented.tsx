@@ -4,7 +4,7 @@
 // so touch, the mouse and the remote pick it the same way. When every option has an icon, the track shows icons only
 // and each label is what assistive technology reads.
 import type { ReactElement } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Surface, platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
@@ -47,11 +47,16 @@ export function Segmented<T extends string>({
   value,
   onChange,
   focusKey,
+  hug,
+  style,
 }: {
   options: ReadonlyArray<SegmentedOption<T>>;
   value: T;
   onChange(id: T): void;
   focusKey?: string;
+  /** Each option as wide as its label (in a chip row), instead of sharing the width. */
+  hug?: boolean;
+  style?: StyleProp<ViewStyle>;
 }): ReactElement {
   const u = useUi();
   const icons = options.every((o) => !!o.icon);
@@ -59,17 +64,20 @@ export function Segmented<T extends string>({
   const pad = u.stacked ? 3 : u.px(4);
   return (
     // The remote enters on the chosen option.
-    <FocusGroup focusKey={focusKey} preferred={focusKey && `${focusKey}-${value}`}>
+    <FocusGroup focusKey={focusKey} preferred={focusKey && `${focusKey}-${value}`} style={style}>
       <Surface
         fill={color.wash}
         scheme={scheme()}
         style={[
           { flexDirection: 'row', height: h, paddingHorizontal: pad, borderRadius: u.radius.control },
           { borderWidth: 1, borderColor: color.hairline },
-          icons ? { alignSelf: 'flex-start' } : null,
+          icons || hug ? { alignSelf: 'flex-start' } : null,
         ]}
       >
-        <View style={icons ? { flexDirection: 'row' } : { flex: 1, flexDirection: 'row' }} accessibilityRole="tablist">
+        <View
+          style={icons || hug ? { flexDirection: 'row' } : { flex: 1, flexDirection: 'row' }}
+          accessibilityRole="tablist"
+        >
           {options.map((o) => {
             const on = o.id === value;
             return (
@@ -91,7 +99,7 @@ export function Segmented<T extends string>({
                 testID={o.testID}
                 style={[
                   { paddingVertical: pad, borderRadius: u.radius.control },
-                  icons ? { width: u.stacked ? 52 : u.px(88) } : { flex: 1 },
+                  icons ? { width: u.stacked ? 52 : u.px(88) } : hug ? null : { flex: 1 },
                 ]}
               >
                 {(focused) => (

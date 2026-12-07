@@ -1,6 +1,8 @@
 // The icon set: 24-unit grid, 2-unit round strokes, no fills except the transport glyphs, dots and the `-on` states.
 import { memo, type ReactElement } from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { View } from 'react-native';
+import { usePalette } from './theme';
 
 export type IconName =
   | 'home'
@@ -61,7 +63,9 @@ export type IconName =
   | 'phone'
   | 'profile'
   | 'upload'
-  | 'pip';
+  | 'pip'
+  /** Live: the playing bars (a channel that plays, Back to live), in the accent (accentOnSolid on a solid fill). */
+  | 'playing';
 
 const BOOKMARK = 'M7 3.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V4.5a1 1 0 0 1 1-1z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
@@ -182,6 +186,14 @@ function shapes(name: IconName, c: string): ReactElement {
           <Rect x={3} y={4} width={18} height={5} rx={1.5} />
           <Rect x={3} y={15} width={18} height={5} rx={1.5} />
           <Path d="M7 9v6M17 9v6" />
+        </>
+      );
+    case 'playing':
+      return (
+        <>
+          <Rect x={4.5} y={10} width={3.5} height={9} rx={0.8} fill={c} stroke="none" />
+          <Rect x={10.25} y={5} width={3.5} height={14} rx={0.8} fill={c} stroke="none" />
+          <Rect x={16} y={12} width={3.5} height={7} rx={0.8} fill={c} stroke="none" />
         </>
       );
     case 'pause':
@@ -414,3 +426,12 @@ export const Icon = memo(function Icon({
     </Svg>
   );
 });
+
+/** The playing bars (docs/design.md › Live): the accent, accentOnSolid on an inverted row. */
+export function LiveBars({ size, testID }: { size: number; testID?: string }): ReactElement {
+  return (
+    <View testID={testID}>
+      <Icon name="playing" size={size} color={usePalette().accent} />
+    </View>
+  );
+}

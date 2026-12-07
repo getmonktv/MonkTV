@@ -27,6 +27,7 @@ import {
 import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
+  PageTitle,
   Lockup,
   font,
   color,
@@ -237,9 +238,7 @@ function PhoneRoot({
         contentStyle={{ paddingHorizontal: u.gutter, paddingTop: frame.top + 16, paddingBottom: frame.bottom + 24 }}
         testID="settings-root"
       >
-        <Text variant="title" accessibilityRole="header" style={{ marginBottom: 20 }}>
-          {t.title}
-        </Text>
+        <PageTitle title={t.title} style={{ marginBottom: 20 }} />
         {lines}
       </ScrollPage>
     </View>
@@ -297,9 +296,7 @@ function WideRoot({
   return (
     <View style={{ flex: 1, paddingTop: frame.top + u.px(72) }} testID="screen-settings">
       <View style={{ flex: 1 }} testID="settings-root">
-        <Text variant="title" accessibilityRole="header" style={{ paddingLeft: u.gutter, marginBottom: u.px(40) }}>
-          {t.title}
-        </Text>
+        <PageTitle title={t.title} style={{ marginLeft: u.gutter, marginRight: u.gutter, marginBottom: u.px(40) }} />
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <TabColumn section={section}>
             {shown.map((id) => (

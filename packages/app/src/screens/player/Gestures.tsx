@@ -14,7 +14,7 @@ import { playback, usePlayback } from '../../play';
 import { clock, useStrings } from '../../i18n';
 import { shellStrings } from '../../shell/strings';
 import { useHint } from '../../state';
-import { font, Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
+import { font, Icon, MotionView, Pressable, Text, media, useFrom, useUi } from '../../ui';
 import { pe } from './Hud';
 import { strings } from './strings';
 
@@ -44,6 +44,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 16,
+    borderWidth: 1,
   },
   pillText: { marginLeft: 8, ...font('700') },
 });
@@ -311,7 +312,9 @@ export function Gestures({
               paddingVertical: 12,
               paddingHorizontal: 10,
               borderRadius: u.radius.pill,
-              backgroundColor: scrim(0.55),
+              backgroundColor: media.scrim,
+              borderWidth: 1,
+              borderColor: media.line2,
             }}
           >
             <Icon
@@ -325,7 +328,7 @@ export function Gestures({
                 height: Math.min(140, u.height * 0.3),
                 marginVertical: 10,
                 borderRadius: 3,
-                backgroundColor: scrim(0.6),
+                backgroundColor: media.line2,
                 justifyContent: 'flex-end',
                 overflow: 'hidden',
               }}
@@ -348,7 +351,10 @@ export function Gestures({
             onPress={endFast}
             disabled={fast !== 'kept'}
             accessibilityLabel={fast === 'kept' ? t.fastKept : t.fast}
-            style={[styles.pill, { borderRadius: u.radius.pill, backgroundColor: scrim(0.7) }]}
+            style={[
+              styles.pill,
+              { borderRadius: u.radius.pill, backgroundColor: media.scrim, borderColor: media.line2 },
+            ]}
           >
             <Icon name="forward" size={18} color={media.bone} />
             <Text variant="caption" style={styles.pillText}>
@@ -371,9 +377,9 @@ export function Gestures({
               paddingVertical: 12,
               paddingHorizontal: 22,
               borderRadius: u.radius.panel,
-              backgroundColor: scrim(0.7),
+              backgroundColor: media.scrim,
               borderWidth: 1,
-              borderColor: veil(0.12, media),
+              borderColor: media.line2,
             }}
           >
             <Text variant="title" style={font('700')} testID="player-scrub-by">
@@ -401,7 +407,9 @@ function Ripple({ size, children }: { size: number; children: ReactElement[] }):
           borderRadius: size / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: scrim(0.45),
+          backgroundColor: media.scrim,
+          borderWidth: 1,
+          borderColor: media.line2,
         },
         enter as object,
       ]}
@@ -424,9 +432,9 @@ export function GestureGuide({ live, seekable }: { live: boolean; seekable: bool
   const g = t.guide;
   const side = (icon: 'brightness' | 'sound', label: string, on: boolean): ReactElement =>
     on ? (
-      <View style={[guide.zone, { borderRadius: u.radius.panel }]}>
+      <View style={[guide.zone, { borderRadius: u.radius.panel, borderColor: media.line2 }]}>
         <Icon name="chevron-up" size={18} color={media.ash} />
-        <View style={[guide.disc, { backgroundColor: veil(0.12) }]}>
+        <View style={[guide.disc, { backgroundColor: media.cardFocus }]}>
           <Icon name={icon} size={26} color={media.bone} />
         </View>
         <Text variant="label">{label}</Text>
@@ -444,7 +452,7 @@ export function GestureGuide({ live, seekable }: { live: boolean; seekable: bool
   return (
     <MotionView style={[StyleSheet.absoluteFill, enter as object]}>
       <Pressable
-        style={[StyleSheet.absoluteFill, { backgroundColor: scrim(0.8), padding: u.stacked ? 16 : u.px(40) }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: media.scrim, padding: u.stacked ? 16 : u.px(40) }]}
         onPress={seen}
         accessibilityRole="button"
         accessibilityLabel={`${sh.tip}. ${g.ok}`}
@@ -487,7 +495,6 @@ const guide = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.28)',
   },
   empty: { flex: 1 },
   disc: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginVertical: 8 },

@@ -2,9 +2,6 @@
 export {
   color,
   media,
-  scrim,
-  fade,
-  veil,
   surface,
   font,
   BRAND,
@@ -36,7 +33,7 @@ export {
   type Size,
 } from './theme';
 export { MotionView, useTo, useFrom, useSpin, useWipe, useLift, Pulse, Skel, Appear, enterOf } from './motion';
-export { Lockup, Mark, type Mood, type MarkProps } from './Mark';
+export { Busy, Lockup, Mark, type Mood, type MarkProps } from './Mark';
 export { atRest, focusScrolls, keyRest, startKeyRest, useShowFocus } from './keyRest';
 export { glides, offsetToShow, revealIndex } from './reveal';
 export { RowList, type RowListRef } from './RowList';
@@ -60,8 +57,8 @@ export {
 export { Text, type AppTextProps, type Tone } from './Text';
 export { Button, buttonLook } from './Button';
 export { ActionButton, ActionPill, ActionRows, ActionTile, type ActionProps } from './Action';
-export { Icon, type IconName } from './Icon';
-export { Img, Backdrop } from './Image';
+export { Icon, LiveBars, type IconName } from './Icon';
+export { Img, Backdrop, Grain } from './Image';
 export { Card, cardSize, type CardItem, type CardShape } from './Card';
 export { Row, rowHeight, type RowProps } from './Row';
 export { PosterGrid, createListFocus, type ListFocus, type GridCellArgs } from './PosterGrid';
@@ -70,20 +67,20 @@ export { PhoneInput } from './PhoneInput';
 export { QrCode } from './QrCode';
 export { Sheet, Dialog } from './Sheet';
 export { Portal, LayerHost, useLayerOpen } from './Layer';
-export { Header, BackButton, ChromeButton, type HeaderProps } from './Header';
+export { Header, BackButton, ChromeButton, PageTitle, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { Toasts, toast, type ToastTone } from './Toast';
 export { RingSpace, ScrollPage, ringRoom } from './ScrollPage';
 export { IconButton } from './IconButton';
-export { Chip, type ChipTone } from './Chip';
+export { Chip, FilterChip, chipHeight, type ChipTone } from './Chip';
 export { Progress } from './Progress';
 export { Brush } from './Brush';
 export { SyncLine, SyncNote } from './SyncProgress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
 export { Poster, posterOf } from './Poster';
-export { HeroArt, HeroFades } from './HeroArt';
+export { Fade, HeroArt, HeroFades } from './HeroArt';
 export { FocusList, type FocusListProps } from './FocusList';
 export { ReorderList, carried } from './ReorderList';
 export { Line, Switch, lineStyles } from './Line';
-export { EmptyState } from './EmptyState';
+export { EmptyState, Notice } from './EmptyState';

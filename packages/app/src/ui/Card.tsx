@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
 import { Trailer } from '@monktv/player';
 import { useLang } from '../i18n';
-import { Gradient } from '../platform';
+import { Fade } from './HeroArt';
 import { Chip } from './Chip';
 import { Img } from './Image';
 import { atRest } from './keyRest';
@@ -19,8 +19,8 @@ import { Logo } from './Logo';
 import { MotionView, useFrom, useLift } from './motion';
 import { TitleNote, Watched } from './Poster';
 import { Progress } from './Progress';
-import { Pressable, Ring, SINKS, usePress } from './press';
-import { font, OnMedia, color, media, motion, scrim, themed, useUi, type Ui } from './theme';
+import { CardFocus, Pressable, SINKS, usePress } from './press';
+import { font, OnMedia, color, media, motion, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
@@ -229,7 +229,7 @@ export const Card = memo(function Card({
       ) : null}
       {mark ? (
         <>
-          <Gradient colors={[scrim(0.75), scrim(0)]} direction="up" style={st.markScrim} />
+          <Fade edge="bottom" size={st.markScrim.height} to="scrim" />
           <View style={st.mark}>
             <Img
               uri={mark}
@@ -306,9 +306,9 @@ export const Card = memo(function Card({
       ) : null}
       <MotionView style={moved as object}>
         {/* The ring sits outside the art, which clips its image. */}
-        <View style={size}>
+        <View style={[size, CardFocus.shadow(u, focused)]}>
           {art}
-          <Ring u={u} radius={u.radius.poster} on={focused} />
+          <CardFocus u={u} radius={u.radius.poster} on={focused} />
         </View>
         {shape === 'wide' ? (
           <View style={st.caption}>
@@ -373,11 +373,7 @@ function Opened({
           />
         </View>
       ) : null}
-      <Gradient
-        colors={[scrim(0.85, media), scrim(0, media)]}
-        direction="up"
-        style={large ? [st.openScrim, { height: size.height * 0.4 }] : st.openScrim}
-      />
+      <Fade edge="bottom" size={large ? size.height * 0.4 : st.openScrim.height} to="scrim" />
       <OnMedia.Provider value={true}>
         <View style={large ? [st.openText, { width: w }] : st.openText}>
           <Logo

@@ -11,7 +11,7 @@ import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
 import { nav, useKey, type Params } from '../../nav';
-import { Gradient, animation, lru, platform } from '../../platform';
+import { animation, lru, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
 import {
   getCatalog,
@@ -52,9 +52,8 @@ import {
   color,
   getCurrentFocusKey,
   media,
-  fade,
+  Fade,
   ringRoom,
-  scrim,
   toast,
   useLayerOpen,
   useLift,
@@ -358,7 +357,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const onFullState = useCallback(
     (s: 'playing' | TrailerEnd) => {
       if (s === 'playing') return;
-      if (s === 'failed') toast(t.trailerFailed);
+      if (s === 'failed') toast(t.trailerFailed, 'error');
       setRun(undefined);
     },
     [t],
@@ -371,7 +370,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const m = may.current;
     if (!m.has) return;
     if (!m.top || m.busy) {
-      toast(t.trailerFailed);
+      toast(t.trailerFailed, 'error');
       return;
     }
     played.add(id);
@@ -818,31 +817,15 @@ function Seams({ u, box, dim }: { u: Ui; box: HeroBox; dim: unknown }): ReactEle
   const top = u.stacked ? 0 : box.top;
   return (
     <MotionView style={[{ position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' }, dim as object]}>
-      {u.stacked ? null : (
-        <Gradient
-          colors={[fade(0), fade(1)]}
-          direction="right"
-          style={{ position: 'absolute', top, left: box.left - band, width: band, height: box.height }}
-        />
-      )}
-      <Gradient
-        colors={[fade(1), fade(0)]}
-        direction="down"
-        style={{ position: 'absolute', top: top + box.height, left: box.left, width: box.width, height: band }}
-      />
+      {u.stacked ? null : <Fade edge="right" size={band} style={{ top, left: box.left - band, height: box.height }} />}
+      <Fade edge="top" size={band} style={{ top: top + box.height, left: box.left, width: box.width }} />
     </MotionView>
   );
 }
 
 /** A dark shade from the top edge: the status bar and Back stay legible over bright art. */
 function Shade({ height }: { height: number }): ReactElement {
-  return (
-    <Gradient
-      colors={[scrim(0.5), scrim(0)]}
-      direction="down"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, height, pointerEvents: 'none' }}
-    />
-  );
+  return <Fade edge="top" size={height} to="scrim" />;
 }
 
 /** The trailer full screen with sound, over everything (ARVIO's YouTubeTrailerModal). A TV fills the screen and Back

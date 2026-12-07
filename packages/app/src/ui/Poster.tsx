@@ -11,8 +11,8 @@ import { Icon } from './Icon';
 import { atRest } from './keyRest';
 import { Img } from './Image';
 import { MotionView, useLift } from './motion';
-import { Ring } from './press';
-import { OnMedia, color, scrim, useUi, type Ui } from './theme';
+import { CardFocus } from './press';
+import { OnMedia, color, media, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 /** The watched tick's size and its inset from the art's edges. */
@@ -30,14 +30,14 @@ export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
         width: s,
         height: s,
         borderRadius: s / 2,
-        backgroundColor: color.accent,
+        backgroundColor: color.solid,
         alignItems: 'center',
         justifyContent: 'center',
       }}
       accessibilityLabel="✓"
       testID="watched"
     >
-      <Icon name="check" size={s * 0.7} color={color.ink} />
+      <Icon name="check" size={s * 0.7} color={color.onSolid} />
     </View>
   );
 });
@@ -125,7 +125,7 @@ export const TitleNote = memo(function TitleNote({
           height: u.chip,
           paddingHorizontal: pad * 0.7,
           borderRadius: u.radius.pill,
-          backgroundColor: scrim(0.85),
+          backgroundColor: media.scrim,
           justifyContent: 'center',
         }}
         accessibilityLabel={date ? t.out.replace('{date}', date) : t.noneSaid}
@@ -178,7 +178,7 @@ export const Poster = memo(function Poster({
   const moved = useLift(u, focused, false);
   return (
     <MotionView style={moved as object} accessibilityLabel={name}>
-      <View style={{ width, height }}>
+      <View style={[{ width, height }, CardFocus.shadow(u, focused)]}>
         <View
           style={{
             width,
@@ -210,7 +210,7 @@ export const Poster = memo(function Poster({
                   height: u.chip,
                   paddingHorizontal: pad * 0.7,
                   borderRadius: u.radius.pill,
-                  backgroundColor: scrim(0.85),
+                  backgroundColor: media.scrim,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -224,7 +224,7 @@ export const Poster = memo(function Poster({
           {of ? <TitleNote of={of} u={u} width={width} watched={watched} focused={focused} /> : null}
           {watched ? <Watched u={u} /> : null}
         </View>
-        <Ring u={u} radius={u.radius.poster} on={focused} />
+        <CardFocus u={u} radius={u.radius.poster} on={focused} />
       </View>
       {children}
     </MotionView>

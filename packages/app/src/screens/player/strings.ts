@@ -43,6 +43,9 @@ export interface PlayerStrings {
   back: string;
   live: string;
   opening: string;
+  /** A source's candidate did not play and the next one opens ({source}: the one that did not play; {next}: what
+   *  opens now, its source and first tag). */
+  tryingNext: string;
   paused: string;
   /** a11y of the time at the bar's end: what it shows now (a tap switches). */
   remaining: string;
@@ -135,6 +138,7 @@ export const strings: Dict<PlayerStrings> = {
     back: 'Back',
     live: 'Live',
     opening: 'Opening',
+    tryingNext: "{source} didn't play this. Trying {next}…",
     paused: 'Paused',
     remaining: 'Time left',
     length: 'Length',
@@ -275,6 +279,7 @@ export const strings: Dict<PlayerStrings> = {
     back: 'Indietro',
     live: 'Diretta',
     opening: 'Avvio in corso',
+    tryingNext: '{source} non ha riprodotto questo titolo. Provo {next}…',
     paused: 'In pausa',
     remaining: 'Tempo rimanente',
     length: 'Durata',

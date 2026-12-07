@@ -184,12 +184,14 @@ except icons and labels of 19 px bold and up.
 
 - **Grain**: one pre-rendered tile under the content, never an overlay above scrolling content and never a live
   filter. Paper ground on phones, tablets, web and desktop; off when `platform.lowEnd`, on every TV (Vega included),
-  in Night and Pure black, and in the player. DOM: the page root's `backgroundImage`, repeated. Native: an absolutely
-  filled `<Image source={grain} resizeMode="repeat" />` as the first child of the page wrapper in `shell/Stack.tsx`
-  (where `backgroundColor: color.ink` is set) and of `App.tsx`'s root; never inside a scroll view. Tiles `grain.png`,
-  `@2x`, `@3x` (240 / 480 / 720 px, so the noise stays 1 device px), rendered from: `feTurbulence` fractalNoise,
-  baseFrequency .85, numOctaves 2, seed 7; `feColorMatrix` `0 0 0 0 .35 / 0 0 0 0 .29 / 0 0 0 0 .2 / 0 0 0 .09 0`;
-  layer opacity .45.
+  in Night and Pure black, and in the player. `Grain` (`ui/Image.tsx`): an absolutely filled
+  `<Image source={grain} resizeMode="repeat" />` (react-native-web draws it as a repeated background image) as the
+  first child of the page wrapper in `shell/Stack.tsx` (where `backgroundColor: color.ink` is set) and of `App.tsx`'s
+  root; never inside a scroll view. Tiles `ui/grain.png`, `@2x`, `@3x` (240 / 480 / 720 px, so the noise stays 1
+  device px; one colour in 11 alphas, palette PNGs of 20 / 80 / 180 KB written by `scripts/icons.ts`), rendered from:
+  `feTurbulence` fractalNoise, baseFrequency .85, numOctaves 2, seed 7; `feColorMatrix` `0 0 0 0 .35 / 0 0 0 0 .29 /
+  0 0 0 0 .2 / 0 0 0 .09 0`; layer opacity .45, baked in. The TV builds carry the 1× tile (an import of the kit)
+  without drawing it.
 - **Poster mount** (Paper ground on phones, tablets, web and desktop): the outer poster `View` (`Poster.tsx`'s
   `{ width, height }`) takes `borderWidth: hairline, borderColor: line`; the inner clipped view takes `padding: 3,
   backgroundColor: Sheet`; the image gets `width − 2 × (3 + hairline)` by `height − 2 × (3 + hairline)`, radius

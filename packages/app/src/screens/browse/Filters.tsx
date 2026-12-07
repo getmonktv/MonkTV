@@ -8,20 +8,16 @@ import { ScrollView, View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
 import {
-  font,
   Button,
   Dialog,
   FocusGroup,
-  Focusable,
-  Icon,
   Sheet,
   Text,
-  color,
   setFocus,
   useUi,
-  veil,
+  FilterChip,
+  Segmented,
   type IconName,
-  type Ui,
 } from '../../ui';
 import { Section } from '../settings/controls';
 import { useGenres } from './data';
@@ -74,8 +70,6 @@ function decadeName(t: Strings, d: number, year: number): string {
   return t.decade.replace('{n}', d >= 2000 ? String(d) : String(d % 100).padStart(2, '0'));
 }
 
-export const pillHeight = (u: Ui): number => (u.stacked ? u.button : u.px(56));
-
 /** A chip row's remote moves (a FocusGroup's `next`): Left and Right by order, even where the row wraps; Up and Down
  *  leave it. */
 export const rowNext =
@@ -84,69 +78,6 @@ export const rowNext =
     const i = keys.indexOf(from);
     return dir === 'left' ? keys[i - 1] : dir === 'right' && i >= 0 ? keys[i + 1] : undefined;
   };
-
-/** A chip of a chip row (filters, recent searches): filled with the value when set (as ARVIO), a chevron when it opens
- *  choices, faded when it does nothing here. */
-export function Pill(p: {
-  id: string;
-  icon?: IconName;
-  label: string;
-  a11y?: string;
-  on?: boolean;
-  chevron?: boolean;
-  /** A × after the label: pressing it takes the chip away (Search's scope). */
-  close?: boolean;
-  dim?: boolean;
-  onPress(): void;
-}): ReactElement {
-  const u = useUi();
-  const on = !!p.on;
-  return (
-    <Focusable
-      focusKey={p.id}
-      testID={p.id}
-      label={p.a11y ?? p.label}
-      selected={on}
-      onPress={p.onPress}
-      ringRadius={u.radius.control}
-      style={{
-        height: pillHeight(u),
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: u.stacked ? 12 : u.px(14),
-        marginRight: u.stacked ? 8 : u.px(10),
-        marginBottom: u.stacked ? 0 : u.px(10),
-        borderRadius: u.radius.control,
-        borderWidth: 1,
-        borderColor: on ? color.bone : color.hairline,
-        backgroundColor: on ? color.bone : veil(0.06),
-        opacity: p.dim ? 0.45 : 1,
-      }}
-    >
-      {p.icon ? (
-        <View style={{ marginRight: u.stacked ? 6 : u.px(8) }}>
-          <Icon name={p.icon} size={u.stacked ? 16 : u.px(22)} color={on ? color.ink : color.ash} />
-        </View>
-      ) : null}
-      <Text
-        variant="caption"
-        numberOfLines={1}
-        style={{ maxWidth: u.stacked ? 180 : u.px(320), ...font('600'), color: on ? color.ink : color.bone }}
-      >
-        {p.label}
-      </Text>
-      {p.chevron || p.close ? (
-        <View style={{ marginLeft: u.stacked ? 4 : u.px(6) }}>
-          <Icon
-            name={p.close ? 'close' : 'chevron-down'}
-            size={u.stacked ? 14 : u.px(20)}
-            color={on ? color.ink : color.ash}
-          />
-        </View>
-      ) : null}
-    </Focusable>
-  );
-}
 
 /** The kind's genres with their names, and the age ratings of the catalog's country (films only). */
 function useChoices(kind: Kind): { genres: { id: number; name: string }[]; certs: readonly string[] } {
@@ -168,7 +99,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const [own, setOwn] = useState<FilterId | undefined>();
   const open = p.onOpen ? undefined : own;
   const setOpen = p.onOpen ?? setOwn;
-  const h = pillHeight(u);
   const gap = u.stacked ? 8 : u.px(10);
   const any = t.any;
 
@@ -182,7 +112,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     press?: () => void,
     dim = false,
   ): ReactElement => (
-    <Pill
+    <FilterChip
       key={id}
       id={`${prefix}-f-${id}`}
       icon={icon}
@@ -235,51 +165,15 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
 
   // Search's Type: a segmented switch in the row (Left / Right and OK on a remote, a tap on touch).
   const type = p.onKind ? (
-    <FocusGroup
+    <Segmented
       key="type"
+      hug
       focusKey={`${prefix}-type`}
-      preferred={`${prefix}-type-${kind}`}
-      style={{
-        flexDirection: 'row',
-        height: h,
-        marginRight: gap,
-        marginBottom: u.stacked ? 0 : gap,
-        padding: u.stacked ? 3 : u.px(4),
-        borderRadius: u.radius.control,
-        borderWidth: 1,
-        borderColor: color.hairline,
-        backgroundColor: veil(0.04),
-      }}
-    >
-      {KINDS.map((k) => {
-        const on = k === kind;
-        return (
-          <Focusable
-            key={k}
-            focusKey={`${prefix}-type-${k}`}
-            testID={`${prefix}-type-${k}`}
-            role="tab"
-            checked={on}
-            label={t.kinds[k]}
-            lift={false}
-            ringRadius={u.radius.control}
-            onPress={() => {
-              if (!on) p.onKind?.(k);
-            }}
-            style={{
-              justifyContent: 'center',
-              paddingHorizontal: u.stacked ? 12 : u.px(14),
-              borderRadius: u.radius.control,
-              backgroundColor: on ? veil(0.14) : 'transparent',
-            }}
-          >
-            <Text variant="caption" numberOfLines={1} style={{ color: on ? color.bone : color.ash, ...font('600') }}>
-              {t.kinds[k]}
-            </Text>
-          </Focusable>
-        );
-      })}
-    </FocusGroup>
+      options={KINDS.map((k) => ({ id: k, label: t.kinds[k], testID: `${prefix}-type-${k}` }))}
+      value={kind}
+      onChange={(k) => p.onKind?.(k)}
+      style={{ marginRight: gap, marginBottom: u.stacked ? 0 : gap }}
+    />
   ) : null;
 
   const dialog = open ? (

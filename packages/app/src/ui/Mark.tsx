@@ -2,7 +2,7 @@
 // only from its props, the theme and the platform: the master comes from the laid-out size (brush ≥ 120, mid 49–119,
 // small 29–48, the bare ring ≤ 28), the mood picks the layers, and the verbs only join two drawings. Every layer is a
 // static Svg in its own View (no SVG attribute ever moves), stacked in the 200-unit box.
-import { memo, useRef, type ReactElement, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { animation } from '../platform';
@@ -22,6 +22,8 @@ export interface MarkProps {
   size: number;
   /** The small master whatever the size (the player's Trying next, which sits on the backdrop). */
   small?: boolean;
+  /** The bare ring whatever the size: no face (busy lists, buffering). */
+  bare?: boolean;
   /** Ink colour: the text colour by default (Paper by night, Ink by day); `media`'s over video. */
   ink?: string;
   /** The ensō is wiped in once at mount (the setup's Done, an empty state's first mount). */
@@ -32,8 +34,8 @@ export interface MarkProps {
 }
 
 type Master = keyof typeof MARK_PATHS;
-const masterOf = (size: number, small?: boolean): Master | 'ring' =>
-  small ? 'small' : size >= 120 ? 'brush' : size >= 49 ? 'mid' : size >= 29 ? 'small' : 'ring';
+const masterOf = (size: number, small?: boolean, bare?: boolean): Master | 'ring' =>
+  bare ? 'ring' : small ? 'small' : size >= 120 ? 'brush' : size >= 49 ? 'mid' : size >= 29 ? 'small' : 'ring';
 
 /** % of the 200-unit box, for a static transformOrigin. */
 const at = (x: number, y: number): string => `${x / 2}% ${y / 2}%`;
@@ -52,10 +54,19 @@ const Shape = memo(function Shape({ d, fill, size }: { d: readonly string[]; fil
   );
 });
 
-export const Mark = memo(function Mark({ mood, size, small, ink, wipe, blink = 0, testID }: MarkProps): ReactElement {
+export const Mark = memo(function Mark({
+  mood,
+  size,
+  small,
+  bare,
+  ink,
+  wipe,
+  blink = 0,
+  testID,
+}: MarkProps): ReactElement {
   const p = usePalette();
   const fill = ink ?? p.bone;
-  const master = masterOf(size, small);
+  const master = masterOf(size, small, bare);
   const working = mood === 'drawing' || mood === 'trying-next';
   // One loop for every ring turning: undefined when motion is off, reduced or the app hidden (the pose shows).
   const spin = useSpin(working);
@@ -246,6 +257,46 @@ function Wiped({ play, size, children }: { play: boolean; size: number; children
           </View>
         </MotionView>
       </View>
+    </View>
+  );
+}
+
+/** Work running: after `after` ms (400 by default) the bare ring turns, `size` wide (busy lists 24 / 40, buffering
+ *  40 / 72). `disc`: over a picture, on a scrim disc 1.6 × the ring. Nothing before, so a quick answer never flashes. */
+export function Busy({
+  size,
+  disc,
+  after = 400,
+  testID,
+}: {
+  size: number;
+  disc?: boolean;
+  after?: number;
+  testID?: string;
+}): ReactElement | null {
+  const p = usePalette();
+  const [shown, setShown] = useState(after <= 0);
+  useEffect(() => {
+    if (shown) return undefined;
+    const t = setTimeout(() => setShown(true), after);
+    return () => clearTimeout(t);
+  }, []);
+  if (!shown) return null;
+  const ring = <Mark mood="drawing" size={size} bare testID={testID ?? 'busy'} />;
+  if (!disc) return ring;
+  const d = Math.round(size * 1.6);
+  return (
+    <View
+      style={{
+        width: d,
+        height: d,
+        borderRadius: d / 2,
+        backgroundColor: p.scrim,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {ring}
     </View>
   );
 }

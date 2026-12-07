@@ -2,13 +2,14 @@
 // title whenever its page sits above the root of its own stack (usePushed); a TV has no button (the remote has Back). It
 // starts at the top of the screen and keeps clear of the status bar itself.
 import { useContext, type ReactElement, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
 import { EntryContext, usePushed } from '../nav';
 import { goBack } from '../shell/Stack';
 import { shellStrings } from '../shell/strings';
 import { Surface } from '../platform';
+import { Brush } from './Brush';
 import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
 import { useLift } from './motion';
@@ -180,6 +181,45 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
         {sub}
       </View>
       {right}
+    </View>
+  );
+}
+
+/** A page's title (docs/design.md › Texture): the title, and under it the brush rule as wide as the column (12 pt on
+ *  phones, 10 px on wide screens, in the text colour); a 1 px line on a TV. `right`: what sits beside the title. */
+export function PageTitle({
+  title,
+  right,
+  style,
+  testID,
+}: {
+  title: string;
+  right?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}): ReactElement {
+  const u = useUi();
+  return (
+    <View style={style}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text
+          variant="title"
+          numberOfLines={1}
+          accessibilityRole="header"
+          style={right ? { flex: 1 } : { flexShrink: 1 }}
+          testID={testID}
+        >
+          {title}
+        </Text>
+        {right}
+      </View>
+      {u.tv ? (
+        <View style={{ height: 1, marginTop: u.px(12), backgroundColor: color.hairline }} />
+      ) : (
+        <View style={{ marginTop: u.stacked ? 2 : u.px(6) }} testID="page-rule">
+          <Brush kind="rule" width="100%" height={u.stacked ? 12 : u.px(10)} color={color.bone} />
+        </View>
+      )}
     </View>
   );
 }

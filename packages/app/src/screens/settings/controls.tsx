@@ -19,7 +19,6 @@ import {
   lineStyles,
   setFocus,
   useUi,
-  veil,
   type HeaderProps,
 } from '../../ui';
 import { strings as playerStrings } from '../player/strings';
@@ -113,7 +112,7 @@ export function FormPage({
               paddingBottom: 12 + insets.bottom,
               backgroundColor: color.ink,
               borderTopWidth: 1,
-              borderTopColor: veil(0.08),
+              borderTopColor: color.hairline,
             }}
           >
             {bar}

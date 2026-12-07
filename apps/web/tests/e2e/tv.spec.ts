@@ -294,7 +294,8 @@ test.describe('TV', () => {
     expect(v.x + v.w).toBeLessThanOrEqual(box.x + box.width + 2);
     expect(Math.abs(v.y - box.y)).toBeLessThan(3);
     expect((await stats()).streamOpens).toBe(1);
-    await expect(page.getByTestId('tv-ch-1').getByTestId('tv-playing')).toHaveCount(0); // the ring hides the bar
+    // The playing bars stay at the end of its cell, focused or not (accentOnSolid on the inverted cell).
+    await expect(page.getByTestId('tv-ch-1').getByTestId('tv-playing')).toHaveCount(1);
     await shot(page, 'T11-band');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('screen-player')).toBeVisible();

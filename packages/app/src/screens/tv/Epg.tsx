@@ -12,6 +12,7 @@ import type { KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
 import type { Guide, Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import {
+  Chip,
   font,
   Icon,
   Pressable,
@@ -26,7 +27,6 @@ import {
   useRowFocusable,
   useShowFocus,
   useUi,
-  veil,
 } from '../../ui';
 import { useUser } from '../../state';
 import { useGuideFor, useNow, useRow } from '../live/data';
@@ -233,11 +233,7 @@ export const GuideRow = memo(function GuideRow({
   const chOn = on && zone === 'ch';
   const tone = chOn ? 'ink' : playing ? 'bone' : 'ash';
   return (
-    <View
-      ref={ref}
-      style={{ height: sz.row, flexDirection: 'row', backgroundColor: pos % 2 ? veil(0.02) : undefined }}
-      testID={rowKey(pos)}
-    >
+    <View ref={ref} style={{ height: sz.row, flexDirection: 'row' }} testID={rowKey(pos)}>
       <Pressable
         onPress={() => ctx.press(pos, 'ch')}
         onLongPress={() => ctx.menu(pos)}
@@ -254,24 +250,10 @@ export const GuideRow = memo(function GuideRow({
             alignItems: 'center',
             borderRadius: sz.radius,
             paddingRight: u.stacked ? 4 : u.px(12),
-            // The focus is the inverted card (as ARVIO's guide): bone with ink text, readable from the sofa.
-            backgroundColor: chOn ? color.bone : undefined,
+            // The focus is the inverted card (as ARVIO's guide): solid with onSolid text, readable from the sofa.
+            backgroundColor: chOn ? color.solid : undefined,
           }}
         >
-          {playing && !chOn ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: u.stacked ? 6 : u.px(12),
-                bottom: u.stacked ? 6 : u.px(12),
-                width: Math.max(2, u.px(6)),
-                borderRadius: 4,
-                backgroundColor: color.accent,
-              }}
-              testID="tv-playing"
-            />
-          ) : null}
           {u.stacked ? (
             <View style={{ width: 10 }} />
           ) : (
@@ -299,11 +281,15 @@ export const GuideRow = memo(function GuideRow({
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
-          {playing ? <Bars /> : null}
+          {playing ? (
+            <View style={{ marginLeft: u.stacked ? 4 : u.px(8) }} testID="tv-playing">
+              <Icon name="playing" size={u.stacked ? 14 : u.px(28)} color={chOn ? color.accentOnSolid : color.accent} />
+            </View>
+          ) : null}
           <Ring u={u} radius={sz.radius} on={chOn} />
         </View>
       </Pressable>
-      <View style={{ width: 1, backgroundColor: veil(0.1) }} />
+      <View style={{ width: 1, backgroundColor: color.hairline }} />
       <Pressable
         onPress={tap}
         onLongPress={() => ctx.menu(pos)}
@@ -319,7 +305,7 @@ export const GuideRow = memo(function GuideRow({
           </Strip>
         ) : (
           <View style={[cellBox(u), { left: 0, right: 0 }]}>
-            <View style={[cellFill(u), { backgroundColor: veil(0.04) }]}>
+            <View style={[cellFill(u), { backgroundColor: color.wash, borderWidth: 1, borderColor: color.hairline }]}>
               {progs ? (
                 <Text variant="caption" tone="ash" numberOfLines={1} style={{ opacity: 0.7 }}>
                   {lt.noGuideShort}
@@ -337,29 +323,6 @@ export const GuideRow = memo(function GuideRow({
     </View>
   );
 });
-
-/** The playing channel's three bars at the end of its cell (ARVIO's row under 48 dp). */
-function Bars(): ReactElement {
-  const u = useUi();
-  const w = Math.max(2, u.px(4));
-  return (
-    <View
-      style={{ flexDirection: 'row', alignItems: 'flex-end', height: u.stacked ? 12 : u.px(24), marginLeft: w * 2 }}
-    >
-      {[7, 12, 9].map((h, i) => (
-        <View
-          key={i}
-          style={{
-            width: w,
-            height: u.stacked ? h : u.px(h * 2),
-            marginLeft: i ? w : 0,
-            backgroundColor: color.accent,
-          }}
-        />
-      ))}
-    </View>
-  );
-}
 
 /** A row's programmes, laid out from the span's start and moved with the window: a drag renders this and the cells at
  *  the window's edges, not the row. */
@@ -447,7 +410,10 @@ const Cell = memo(function Cell({
             justifyContent: timed && !u.stacked ? 'space-between' : 'center',
             paddingTop: timed && !u.stacked ? u.px(4) : 0,
             paddingBottom: timed && !u.stacked ? u.px(10) : 0,
-            backgroundColor: on ? color.bone : filler ? veil(0.02) : when === 'now' ? veil(0.1) : veil(0.05),
+            // Past and next on a wash with a line edge, the one on air on washHi; focused, inverted (solid).
+            backgroundColor: on ? color.solid : when === 'now' && !filler ? color.cardFocus : color.wash,
+            borderWidth: on ? 0 : 1,
+            borderColor: color.hairline,
             opacity: faded ? 0.55 : 1,
           },
         ]}
@@ -460,10 +426,13 @@ const Cell = memo(function Cell({
                   paddingHorizontal: u.stacked ? 3 : u.px(6),
                   marginRight: u.stacked ? 4 : u.px(10),
                   borderRadius: u.stacked ? 2 : u.px(4),
-                  backgroundColor: veil(0.12),
+                  backgroundColor: color.cardFocus,
                 }}
               >
-                <Text variant="label" tone="ash" style={{ fontSize: u.stacked ? 8 : u.px(14) }}>
+                <Text
+                  variant="label"
+                  style={{ fontSize: u.stacked ? 9 : u.px(18), color: on ? color.onSolid : color.bone }}
+                >
                   {archive}
                 </Text>
               </View>
@@ -485,7 +454,7 @@ const Cell = memo(function Cell({
         {timed ? (
           <Text
             variant="label"
-            tone={on ? 'ink' : 'ash'}
+            tone={on ? 'ink' : when === 'now' ? 'bone' : 'ash'}
             numberOfLines={1}
             style={{
               ...font('500'),
@@ -506,11 +475,16 @@ const Cell = memo(function Cell({
               bottom: sz.inset * 2,
               height: Math.max(2, u.px(4)),
               borderRadius: 2,
-              backgroundColor: color.cardFocus,
+              backgroundColor: on ? color.cardFocus : color.line2,
             }}
           >
             <View
-              style={{ width: `${progress * 100}%`, height: '100%', borderRadius: 2, backgroundColor: color.bone }}
+              style={{
+                width: `${progress * 100}%`,
+                height: '100%',
+                borderRadius: 2,
+                backgroundColor: on ? color.onSolid : color.bone,
+              }}
             />
           </View>
         ) : null}
@@ -551,24 +525,13 @@ export const Ruler = memo(function Ruler({
   const ticks: number[] = [];
   for (let x = snap(start); x < start + win; x += SNAP_SEC) ticks.push(x);
   const day = dayStart(start);
+  // The NOW stamp (Seal, Night numerals); off the window, the chevron beside it in the text colour.
+  const chevron = u.stacked ? 12 : u.px(24);
   const pill = (
-    <View
-      style={{
-        paddingHorizontal: u.stacked ? 6 : u.px(16),
-        height: u.stacked ? 20 : u.px(30),
-        minWidth: pillW,
-        borderRadius: u.radius.pill,
-        backgroundColor: color.accent,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {line === undefined && now < start ? <Icon name="chevron-left" size={12} color={color.ink} /> : null}
-      <Text variant="caption" tone="ink" style={font('700')}>
-        {formatTime(now, lang)}
-      </Text>
-      {line === undefined && now >= start ? <Icon name="chevron-right" size={12} color={color.ink} /> : null}
+    <View style={{ minWidth: pillW, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+      {line === undefined && now < start ? <Icon name="chevron-left" size={chevron} color={color.bone} /> : null}
+      <Chip label={formatTime(now, lang)} tone="live" />
+      {line === undefined && now >= start ? <Icon name="chevron-right" size={chevron} color={color.bone} /> : null}
     </View>
   );
   return (
@@ -597,7 +560,7 @@ export const Ruler = memo(function Ruler({
           {dayLabel(day, now, lt, lang)}
         </Text>
       )}
-      <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: veil(0.16) }} />
+      <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: color.hairline }} />
       <View style={{ flex: 1, height: sz.ruler, marginRight: sz.edge, overflow: 'hidden' }}>
         {ticks.map((tick) => {
           const x = ((tick - start) / win) * width;

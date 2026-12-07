@@ -10,7 +10,7 @@ import { usePushed } from '../nav';
 import { platform } from '../platform';
 import { useHint } from '../state';
 import { Icon } from '../ui/Icon';
-import { color, veil } from '../ui/theme';
+import { color } from '../ui/theme';
 import { useHintToast } from './hints';
 import { openSearch } from './sections';
 import { useFrame } from './screen';
@@ -64,9 +64,9 @@ export function usePullSearch(o: {
             borderRadius: d / 2,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: veil(0.14),
-            borderWidth: 2,
-            borderColor: color.accent,
+            backgroundColor: color.cardFocus,
+            borderWidth: 1,
+            borderColor: color.line2,
             zIndex: 5,
           },
         ]}

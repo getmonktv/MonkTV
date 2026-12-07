@@ -16,7 +16,7 @@
 // Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ActivityIndicator, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import type { BrowserLimit } from '@monktv/player/types';
 import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -25,8 +25,18 @@ import { channelLabel, type Candidate, type Guide, type Programme, type Source }
 import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, type Params } from '../../nav';
-import { pip, player, usePlay, usePlayback, useWaiting, playback, type NextEpisode, type Playing } from '../../play';
-import { platform, Gradient } from '../../platform';
+import {
+  pip,
+  player,
+  usePlay,
+  usePlayback,
+  useWaiting,
+  playback,
+  type NextEpisode,
+  type Playing,
+  type PlayState,
+} from '../../play';
+import { platform } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
 import { useFrame, type ScreenProps } from '../../shell/screen';
@@ -47,13 +57,16 @@ import {
   Pressable,
   Pulse,
   Text,
-  color,
+  Busy,
+  Chip,
+  Fade,
   media,
-  scrim,
   Mark,
+  motion,
   toast,
   useChrome,
   useTo,
+  useUi,
   type IconName,
 } from '../../ui';
 import { SourcesSheet } from '../title/SourcesSheet';
@@ -242,6 +255,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── What plays ──
   const playing = usePlay((s) => s.playing);
   const working = usePlay((s) => s.working);
+  const retrying = usePlay((s) => s.retry);
   const zapping = usePlay((s) => s.zapping);
   const playFailure = usePlay((s) => s.failure);
   // What played last (the controller also keeps what failed): the error screen opens it again on Try again.
@@ -1540,7 +1554,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const failText = failure
     ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser)
     : undefined;
-  const scrimTop = scrim(0.8);
 
   if (small)
     return (
@@ -1576,7 +1589,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         {backdrop ? (
           <View style={[fill, pe.none]}>
             <Backdrop uri={backdrop} width={u.width} height={u.height} />
-            <View style={[fill, { backgroundColor: scrim(0.7) }]} />
+            <View style={[fill, { backgroundColor: media.scrim }]} />
           </View>
         ) : null}
         {failure ? <View style={[fill, { backgroundColor: media.ink }]} /> : null}
@@ -1594,26 +1607,17 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         ) : (
           <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
         )}
-        {busy && !failure ? (
-          <View style={[fill, pe.none, { alignItems: 'center', justifyContent: 'center' }]}>
-            {working && logoUri && color.dark ? (
-              <Pulse testID="player-opening-logo">
-                <Img uri={logoUri} width={sp(520, 220)} height={sp(160, 72)} fit="contain" />
-              </Pulse>
-            ) : (
-              <ActivityIndicator color={media.bone} size={u.stacked ? 'large' : (u.px(72) as never)} />
-            )}
-            {working ? (
-              <Text variant="body" tone="ash" style={{ marginTop: sp(28, 14) }} testID="player-opening">
-                {t.opening}
-              </Text>
-            ) : waiting ? (
-              <Text variant="body" tone="ash" style={{ marginTop: sp(24, 12) }} testID="player-waiting">
-                {t.waiting}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
+        {failure ? null : (
+          <Working
+            working={working}
+            buffering={status === 'buffering' || status === 'opening'}
+            waiting={waiting}
+            logo={logoUri}
+            retry={retrying}
+            playing={playing}
+            t={t}
+          />
+        )}
         {card && nextEp && shown && shown.kind === 'title' ? (
           <View
             style={[
@@ -1642,17 +1646,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <MotionView testID="player-hud" style={[fill, through, fade as object]}>
             {failure ? null : (
               <View style={[fill, pe.none]}>
-                <Gradient
-                  colors={[scrimTop, scrim(0.35), scrim(0)]}
-                  direction="down"
-                  // Taller while paused: the synopsis stays legible over a bright picture.
-                  style={{ position: 'absolute', left: 0, right: 0, top: 0, height: sp(synopsis ? 560 : 380, 200) }}
-                />
-                <Gradient
-                  colors={[scrim(0.88), scrim(0.5), scrim(0)]}
-                  direction="up"
-                  style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sp(560, 300) }}
-                />
+                {/* Taller while paused: the synopsis stays legible over a bright picture. */}
+                <Fade edge="top" to="scrim" size={sp(synopsis ? 560 : 380, 200)} />
+                <Fade edge="bottom" to="scrim" size={sp(560, 300)} />
               </View>
             )}
             {failure ? null : header}
@@ -1728,11 +1724,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         )}
         {stripOn ? (
           <View style={[fill, pe.none, { justifyContent: 'flex-end' }]}>
-            <Gradient
-              colors={[scrim(0.75), scrim(0)]}
-              direction="up"
-              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sp(260, 140) }}
-            />
+            <Fade edge="bottom" to="scrim" size={sp(260, 140)} />
             <View style={{ paddingLeft: left, paddingRight: right, paddingBottom: bottom }}>
               <SeekStrip target={target} />
             </View>
@@ -1799,6 +1791,111 @@ const CH: readonly Key[] = ['chup', 'chdown'];
 const gestures = platform.useGestures;
 const NO_KEYS: readonly Key[] = [];
 
+/** A line that did not play stays up this long while the next one opens; then "Opening". */
+const TRYING_MS = 3500;
+/** Work shows only after this much: a quick open never flashes anything. */
+const LATE_MS = 400;
+
+/** What the player shows while it works (docs/design.md › Moods and states): opening, after 400 ms only the title's
+ *  logo pulsing, or without one the monk Drawing over "Opening"; a candidate that did not play, the small monk with
+ *  one eye open while his ring turns, over what happened, for up to 3.5 s; buffering, the bare ring on its scrim disc
+ *  and after 3 s "Waiting for the stream…". At the first frame the opening monk wakes (his Play stamps) as he fades. */
+function Working({
+  working,
+  buffering,
+  waiting,
+  logo,
+  retry,
+  playing,
+  t,
+}: {
+  working: boolean;
+  buffering: boolean;
+  waiting: boolean;
+  logo: string | undefined;
+  retry: PlayState['retry'];
+  playing: Playing | undefined;
+  t: PlayerStrings;
+}): ReactElement | null {
+  const u = useUi();
+  const sp = (n: number, phone: number): number => (u.stacked ? phone : u.px(n));
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!working) return undefined;
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [working]);
+  // The line about a source that did not play, until TRYING_MS after the next one started.
+  const [tryingAt, setTryingAt] = useState<number | undefined>();
+  useEffect(() => {
+    if (!retry) return setTryingAt(undefined);
+    setTryingAt(retry.at);
+    const timer = setTimeout(() => setTryingAt(undefined), Math.max(0, retry.at + TRYING_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [retry?.at]);
+  // The monk shown while opening wakes on the first frame and fades with the card.
+  const drawn = working && late && !logo && tryingAt === undefined;
+  const [waking, setWaking] = useState(false);
+  const was = useRef(false);
+  useEffect(() => {
+    const woke = was.current && !working && !buffering;
+    was.current = drawn;
+    if (!woke) return undefined;
+    setWaking(true);
+    const timer = setTimeout(() => setWaking(false), motion.fadeMs);
+    return () => clearTimeout(timer);
+  }, [drawn, working, buffering]);
+  const fade = useTo({ opacity: waking ? 0 : 1 }, waking ? motion.fadeMs : 0);
+  const center = [fill, pe.none, { alignItems: 'center' as const, justifyContent: 'center' as const }];
+  if (waking)
+    return (
+      <MotionView style={[center, fade as object]}>
+        <Mark mood="awake" size={sp(112, 64)} />
+      </MotionView>
+    );
+  if (working && tryingAt !== undefined && retry && playing?.kind === 'title') {
+    const tag = playing.candidate.tags?.[0];
+    const next = tag ? `${playing.sourceName} · ${tag}` : playing.sourceName;
+    return (
+      <View style={[center, { paddingHorizontal: u.gutter }]} testID="player-trying">
+        <Mark mood="trying-next" size={sp(48, 29)} small blink={retry.at} />
+        <Text variant="body" style={{ marginTop: sp(24, 12), textAlign: 'center' }}>
+          {t.tryingNext.replace('{source}', retry.from.sourceName).replace('{next}', next)}
+        </Text>
+      </View>
+    );
+  }
+  if (working)
+    return late ? (
+      <View style={center}>
+        {logo ? (
+          <Pulse testID="player-opening-logo">
+            <Img uri={logo} width={sp(520, 220)} height={sp(160, 72)} fit="contain" />
+          </Pulse>
+        ) : (
+          <>
+            <Mark mood="drawing" size={sp(112, 64)} />
+            <Text variant="body" style={{ marginTop: sp(28, 14) }} testID="player-opening">
+              {t.opening}
+            </Text>
+          </>
+        )}
+      </View>
+    ) : null;
+  if (!buffering) return null;
+  return (
+    <View style={center}>
+      <Busy size={sp(72, 40)} disc testID="player-buffering" />
+      {waiting ? (
+        <View style={{ marginTop: sp(24, 12) }} testID="player-waiting">
+          <Chip label={t.waiting} tone="note" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function ActionButton({
   t,
   action,
@@ -1814,7 +1911,7 @@ function ActionButton({
   return (
     <Button
       primary={primary}
-      icon={action === 'retry' ? 'play' : action === 'back' ? 'back' : undefined}
+      icon={action === 'back' ? 'back' : undefined}
       label={label}
       focusKey={`player-${action}`}
       testID={`player-${action}`}

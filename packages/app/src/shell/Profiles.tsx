@@ -7,7 +7,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
 import { nav, useBack } from '../nav';
 import { AVATAR_COLORS, MAX_PROFILES, isDraft, profiles, switchProfile, useProfiles, type Profile } from '../state';
-import { BackButton, Button, Dialog, FocusGroup, Focusable, Icon, Text, TextField, color, useUi, veil } from '../ui';
+import {
+  BackButton,
+  Busy,
+  Button,
+  Dialog,
+  FocusGroup,
+  Focusable,
+  Icon,
+  Lockup,
+  Text,
+  TextField,
+  color,
+  useUi,
+} from '../ui';
 import { Avatar, ProfileDialog } from './Avatar';
 import { useInitialFocus } from './screen';
 import { shellStrings } from './strings';
@@ -72,14 +85,18 @@ export function ProfilePicker(): ReactElement {
     profiles.pick(false);
     return true;
   });
-  // One switch at a time: a second pick while a profile's data loads is ignored.
+  // One switch at a time: a second pick while a profile's data loads is ignored. The monk wakes on a pick, and a ring
+  // turns under the picked avatar while its data loads (after 400 ms).
   const switching = useRef(false);
+  const [picked, setPicked] = useState<string | undefined>();
   const open = (p: Profile): void => {
     if (switching.current) return;
     switching.current = true;
+    setPicked(p.id);
     // The sections start over before the picker closes, so the old ones never show (nor mount) for the new profile.
     void switchProfile(p.id, p.id !== current ? () => nav.restart() : undefined).finally(() => {
       switching.current = false;
+      setPicked(undefined);
     });
   };
   // At start every PIN is asked, the last profile used included; from Settings, not the one in use.
@@ -108,6 +125,9 @@ export function ProfilePicker(): ReactElement {
           <BackButton close onPress={() => profiles.pick(false)} testID="profiles-close" />
         </View>
       ) : null}
+      <View style={{ marginBottom: u.stacked ? 24 : u.px(48) }}>
+        <Lockup height={u.stacked ? 48 : u.px(72)} mood={picked ? 'awake' : 'still'} />
+      </View>
       <Text variant="display" accessibilityRole="header" style={{ marginBottom: u.stacked ? 32 : u.px(72) }}>
         {t.title}
       </Text>
@@ -149,6 +169,11 @@ export function ProfilePicker(): ReactElement {
                 {t.kids}
               </Text>
             ) : null}
+            {picked === p.id ? (
+              <View style={{ marginTop: u.stacked ? 8 : u.px(16) }}>
+                <Busy size={u.stacked ? 24 : u.px(40)} />
+              </View>
+            ) : null}
           </Focusable>
         ))}
         {canAdd ? (
@@ -165,13 +190,13 @@ export function ProfilePicker(): ReactElement {
                 width: side,
                 height: side,
                 borderRadius: radius,
-                borderWidth: 2,
-                borderColor: veil(0.25),
+                borderWidth: 1,
+                borderColor: color.line2,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Icon name="plus" size={Math.round(side * 0.36)} color={color.ash} />
+              <Icon name="plus" size={Math.round(side * 0.36)} color={color.bone} />
             </View>
             <Text
               variant="heading"

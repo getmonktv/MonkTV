@@ -11,7 +11,14 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Pressable as RNPressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable as RNPressable,
+  StyleSheet,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import {
   FocusContext,
   SpatialNavigation,
@@ -25,9 +32,10 @@ import {
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { LeavingContext } from '../nav/keys';
+import { useStore } from 'zustand';
 import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
 import { MotionView, heldTo, useFrom, useLift } from './motion';
-import { color, motion, usePalette, useUi, type Ui } from './theme';
+import { BRAND, color, motion, usePalette, useUi, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
 
@@ -155,9 +163,27 @@ export function Pressable({ ripple, sink = true, ...props }: AppPressableProps):
     focusable: false,
     tabIndex: -1 as const,
     onFocus: dropFocus,
+    ...(HOVERS && !props.disabled ? { children: hovered(props) } : {}),
   };
   if (long && sink && SINKS && typeof props.style !== 'function') return <Sinking {...props} {...own} />;
   return <RNPressable {...(props as PressableProps)} {...own} />;
+}
+
+/** A mouse over a pressable shows a wash under its content, in its corners (docs/design.md › Components: never a
+ *  ring). */
+const HOVERS = !!platform.mouse;
+function hovered(props: PressableProps): PressableProps['children'] {
+  const kids = props.children;
+  const style = typeof props.style === 'function' ? undefined : StyleSheet.flatten(props.style);
+  const radius = style?.borderRadius;
+  return (s) => (
+    <>
+      {(s as { hovered?: boolean }).hovered ? (
+        <View style={[FILL, { backgroundColor: color.wash, borderRadius: radius }]} testID="hover" />
+      ) : null}
+      {typeof kids === 'function' ? kids(s) : kids}
+    </>
+  );
 }
 
 const AnimatedPressable = animation.animatable(RNPressable);
@@ -341,11 +367,13 @@ export function usePressed(): {
   return { pressed, onPressIn, onPressOut, onKeyDown, onKeyUp: onPressOut };
 }
 
-/** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element. It moves at once (never
- *  animated). Tests find the focused control as the parent of the view with testID "ring". */
+/** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element, hidden while a TV's pointer
+ *  shows. It moves at once (never animated). Tests find the focused control as the parent of the view with testID "ring". */
 export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boolean }): ReactElement | null {
   const p = usePalette();
-  if (!on) return null;
+  // A TV's pointer shows (webOS's Magic Remote): the fill flip stays, the ring hides until a key.
+  const pointer = useStore(keyRest, (s) => u.tv && s.pointer);
+  if (!on || pointer) return null;
   const out = u.ring + u.ringGap;
   return (
     <View
@@ -364,6 +392,22 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
     />
   );
 }
+
+/** The Siri Remote (tvOS): a focused card or poster grows with one soft Night shadow and no ring (buttons keep it). */
+const SHADOWED = platform.name === 'ios-tv';
+/** A card's or a poster's focus: the ring around its art, or on tvOS (`CardFocus.shadow` on the art's box) the shadow. */
+export function CardFocus({ u, radius, on }: { u: Ui; radius: number; on: boolean }): ReactElement | null {
+  return SHADOWED ? null : <Ring u={u} radius={radius} on={on} />;
+}
+CardFocus.shadow = (u: Ui, on: boolean): ViewStyle | null =>
+  SHADOWED && on
+    ? {
+        shadowColor: BRAND.night,
+        shadowOpacity: 0.6,
+        shadowRadius: u.px(28),
+        shadowOffset: { width: 0, height: u.px(16) },
+      }
+    : null;
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' as const };
 /** Bleed (docs/motion.md): the focus fill of a remote's control appears at once at 0.94 and grows to 1 under the

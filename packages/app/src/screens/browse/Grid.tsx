@@ -10,6 +10,7 @@ import { rowTitle } from '../../i18n/rows';
 import { type Params } from '../../nav';
 import { openTitle, useCatalog } from '../../state';
 import {
+  PageTitle,
   BackButton,
   Button,
   FocusGroup,
@@ -157,11 +158,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
       <FilterChips prefix="browse" kind={type} filters={rowId ? NO_FILTERS : filters} onChange={apply} />
     </View>
   ) : null;
-  const titleText = (
-    <Text variant="title" numberOfLines={1} accessibilityRole="header" testID="browse-heading" style={{ flex: 1 }}>
-      {heading}
-    </Text>
-  );
+  const titleText = <PageTitle title={heading} testID="browse-heading" style={{ flex: 1 }} />;
 
   return (
     <View

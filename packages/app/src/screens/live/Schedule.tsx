@@ -12,9 +12,7 @@ import {
   Chip,
   FocusGroup,
   FocusList,
-  Focusable,
   IconButton,
-  Pressable,
   Sheet,
   Text,
   atRest,
@@ -23,7 +21,8 @@ import {
   themed,
   useUi,
   surface,
-  veil,
+  FilterChip,
+  Inverted,
   type Ui,
 } from '../../ui';
 import { dayStart, days, kept, nearDay, programmeAt } from './grid';
@@ -192,29 +191,13 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: s.gap }}>
             <FocusGroup focusKey="schedule-days" style={{ flexDirection: 'row', padding: u.ring + u.ringGap }}>
               {dayList.map((d, i) => (
-                <Focusable
+                <FilterChip
                   key={d}
-                  focusKey={`schedule-day-${i}`}
-                  testID={`schedule-day-${i}`}
-                  role="tab"
-                  checked={d === day}
+                  id={`schedule-day-${i}`}
                   label={dayName(d, now, t, lang)}
-                  ringRadius={u.radius.control}
-                  lift={false}
+                  on={d === day}
                   onPress={() => showDay(d)}
-                  style={{
-                    height: u.stacked ? u.button : u.px(52),
-                    justifyContent: 'center',
-                    paddingHorizontal: u.stacked ? 14 : u.px(24),
-                    marginRight: u.stacked ? 8 : u.px(12),
-                    borderRadius: u.radius.control,
-                    backgroundColor: d === day ? color.bone : color.stone,
-                  }}
-                >
-                  <Text variant="caption" style={{ color: d === day ? color.ink : color.bone, ...font('600') }}>
-                    {dayName(d, now, t, lang)}
-                  </Text>
-                </Focusable>
+                />
               ))}
             </FocusGroup>
           </ScrollView>
@@ -258,21 +241,7 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
             />
             {showNowPill ? (
               <View style={{ position: 'absolute', bottom: s.gap, alignSelf: 'center' }}>
-                <Pressable
-                  onPress={toNow}
-                  accessibilityRole="button"
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    height: u.stacked ? u.button : u.px(52),
-                    paddingHorizontal: u.stacked ? 16 : u.px(28),
-                    borderRadius: u.radius.control,
-                    backgroundColor: color.bone,
-                  }}
-                  testID="schedule-now"
-                >
-                  <Text variant="caption" style={{ color: color.ink, ...font('700') }}>{`↑ ${t.schedule.now}`}</Text>
-                </Pressable>
+                <Button primary icon="chevron-up" label={t.schedule.now} onPress={toNow} testID="schedule-now" />
               </View>
             ) : null}
           </View>
@@ -414,51 +383,42 @@ export function ProgrammeRow({
         alignItems: 'center',
         paddingHorizontal: u.stacked ? 10 : u.px(16),
         borderRadius: u.radius.panel,
-        backgroundColor: focused ? veil(0.1) : chosen ? veil(0.05) : 'transparent',
+        // A dense row: inverted under the focus, washHi when chosen.
+        backgroundColor: focused ? color.solid : chosen ? color.cardFocus : 'transparent',
       }}
     >
-      {onAir ? (
-        <>
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: s.row * 0.2,
-              bottom: s.row * 0.2,
-              width: Math.max(3, u.px(4)),
-              borderRadius: 4,
-              backgroundColor: color.accent,
-            }}
-          />
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: veil(0.3) }} />
-          <Text
-            variant="caption"
-            tone="ash"
-            style={{
-              position: 'absolute',
-              right: u.stacked ? 10 : u.px(16),
-              top: u.stacked ? 2 : u.px(4),
-              fontSize: 11,
-            }}
-          >
-            {t.schedule.nowAt.replace('{time}', formatTime(now, lang))}
-          </Text>
-        </>
-      ) : null}
-      <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time }}>
-        {formatTime(p.start, lang)}
-      </Text>
-      <Text variant="body" tone={past ? 'ash' : 'bone'} numberOfLines={1} style={{ flex: 1, ...font('400') }}>
-        {p.title}
-      </Text>
-      {onAir ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: s.gap / 2 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent, marginRight: 6 }} />
-          <Text variant="caption">{t.schedule.onNow}</Text>
-        </View>
-      ) : keep ? (
-        <Text variant="caption" tone="ash" style={{ marginLeft: s.gap / 2 }}>{`↺ ${t.schedule.catchup}`}</Text>
-      ) : null}
+      <Inverted.Provider value={focused}>
+        {onAir ? (
+          <>
+            {/* The now-line: 2 px of the accent over the programme on air. */}
+            <View
+              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: color.accent }}
+            />
+            <Text
+              variant="caption"
+              tone="ash"
+              style={{
+                position: 'absolute',
+                right: u.stacked ? 10 : u.px(16),
+                top: u.stacked ? 2 : u.px(4),
+              }}
+            >
+              {t.schedule.nowAt.replace('{time}', formatTime(now, lang))}
+            </Text>
+          </>
+        ) : null}
+        <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time }}>
+          {formatTime(p.start, lang)}
+        </Text>
+        <Text variant="body" tone={past ? 'ash' : 'bone'} numberOfLines={1} style={{ flex: 1, ...font('400') }}>
+          {p.title}
+        </Text>
+        {onAir ? (
+          <Chip label={t.schedule.onNow} tone="live" style={{ marginLeft: s.gap / 2 }} />
+        ) : keep ? (
+          <Text variant="caption" tone="ash" style={{ marginLeft: s.gap / 2 }}>{`↺ ${t.schedule.catchup}`}</Text>
+        ) : null}
+      </Inverted.Provider>
     </View>
   );
 }

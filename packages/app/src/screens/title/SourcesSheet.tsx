@@ -10,6 +10,8 @@ import type { Candidate, Source } from '@monktv/sources';
 import { plural, useLang } from '../../i18n';
 import { sources as sourcesStore, user, titleKey, useSources } from '../../state';
 import {
+  Busy,
+  Mark,
   Button,
   Chip,
   EmptyState,
@@ -142,7 +144,7 @@ function GroupView({
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'baseline',
+          alignItems: 'center',
           flexWrap: 'wrap',
           marginBottom: u.stacked ? 8 : u.px(14),
         }}
@@ -150,6 +152,11 @@ function GroupView({
         <Text variant="heading" numberOfLines={1} style={{ marginRight: u.stacked ? 10 : u.px(16), flexShrink: 1 }}>
           {g.source.entry.name}
         </Text>
+        {g.state === 'pending' ? (
+          <View style={{ marginRight: u.stacked ? 8 : u.px(12) }}>
+            <Mark mood="drawing" size={u.stacked ? 14 : u.px(24)} />
+          </View>
+        ) : null}
         {/* A list still loading is no error. */}
         <Text variant="caption" tone={g.state === 'error' && g.error !== 'not-ready' ? 'bone' : 'ash'}>
           {status}
@@ -267,36 +274,37 @@ export function SourcesSheet({
         </Text>
       ) : null}
       {pending ? (
-        <Text
-          variant="caption"
-          tone="ash"
-          style={{ marginBottom: u.stacked ? 12 : u.px(24) }}
-          testID="title-src-progress"
-          accessibilityLiveRegion="polite"
-        >
-          {t.searching.replace('{done}', String(panel.answered)).replace('{total}', String(total || '…'))}
-        </Text>
+        <View style={{ alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
+          <Busy size={u.stacked ? 40 : u.px(64)} />
+          <Text
+            variant="caption"
+            tone="ash"
+            style={{ marginTop: u.stacked ? 8 : u.px(16) }}
+            testID="title-src-progress"
+            accessibilityLiveRegion="polite"
+          >
+            {t.searching.replace('{done}', String(panel.answered)).replace('{total}', String(total || '…'))}
+          </Text>
+        </View>
       ) : null}
       <ScrollPage fit>
         {empty ? (
-          <View testID="title-src-empty" style={{ marginBottom: u.stacked ? 20 : u.px(40) }}>
-            <Text variant="heading" style={{ marginBottom: u.stacked ? 6 : u.px(10) }}>
-              {t.none}
-            </Text>
-            <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 16 : u.px(28) }}>
-              {t.noneHint}
-            </Text>
-            <FocusGroup style={{ flexDirection: 'row' }}>
-              <Button
-                primary
-                icon="plus"
-                label={t.addSource}
-                focusKey={`${SHEET}-add`}
-                onPress={onAddSource}
-                testID={`${SHEET}-add`}
-              />
-            </FocusGroup>
-          </View>
+          // Nothing found is not an error: the monk sleeps, his Play red.
+          <EmptyState
+            mood="still"
+            small
+            inline
+            title={t.none}
+            body={t.noneHint}
+            action={{
+              label: t.addSource,
+              icon: 'plus',
+              focusKey: `${SHEET}-add`,
+              testID: `${SHEET}-add`,
+              onPress: onAddSource,
+            }}
+            testID="title-src-empty"
+          />
         ) : null}
         {panel.pinned ? (
           <View style={{ marginBottom: u.stacked ? 16 : u.px(28) }}>

@@ -1,10 +1,13 @@
 // Images: the platform's Picture (cached by the device, faded in only from the network), given a source only while the
-// keys rest, and a URL that failed lately is not asked again. Plus a backdrop that crossfades.
+// keys rest, and a URL that failed lately is not asked again. Plus a backdrop that crossfades, and the grain
+// (docs/design.md › Texture): one pre-rendered tile (scripts/icons.ts) repeated under a page on the Paper ground.
 import { memo, useReducer, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { useStore } from 'zustand';
 import { Picture, animation, platform } from '../platform';
+import grain from './grain.png';
 import { keyRest } from './keyRest';
+import { color, useUi } from './theme';
 
 const FAILED_MS = 10 * 60_000; // as ARVIO: a failed URL (a logo that 404s, a dead logo host) waits 10 minutes
 const failed = new Map<string, number>();
@@ -90,3 +93,12 @@ export const Backdrop = memo(function Backdrop({
     </View>
   );
 });
+
+const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' as const };
+/** The grain under a page (the first child of a page's wrapper, never inside a scroll view): on the Paper ground of
+ *  phones, tablets, web and desktop; none on a TV, on a slow device or by night. */
+export function Grain(): ReactElement | null {
+  const u = useUi();
+  if (u.tv || u.low || color.dark) return null;
+  return <Image source={typeof grain === 'number' ? grain : { uri: grain }} resizeMode="repeat" style={FILL} />;
+}

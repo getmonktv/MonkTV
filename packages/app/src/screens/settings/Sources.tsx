@@ -55,7 +55,8 @@ import {
   type Ui,
   surface,
   SyncLine,
-  veil,
+  Pulse,
+  Skel,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
@@ -810,7 +811,7 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
           setError(t.errors['not-a-source']);
           return;
         }
-        toast(t.saved.replace('{name}', entry.name));
+        toast(t.saved.replace('{name}', entry.name), 'success');
         onClose();
       },
       (e: unknown) => {
@@ -1075,19 +1076,11 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
   let body: ReactElement;
   if (groups.state === 'loading')
     body = (
-      <View style={{ paddingHorizontal: u.gutter }}>
+      <Pulse style={{ paddingHorizontal: u.gutter }}>
         {[0, 1, 2].map((i) => (
-          <View
-            key={i}
-            style={{
-              height: itemHeight - rowGap,
-              marginBottom: rowGap,
-              borderRadius: u.radius.panel,
-              backgroundColor: veil(0.06),
-            }}
-          />
+          <Skel key={i} w="100%" h={itemHeight - rowGap} r={u.radius.panel} style={{ marginBottom: rowGap }} />
         ))}
-      </View>
+      </Pulse>
     );
   else if (groups.state === 'error')
     body = (

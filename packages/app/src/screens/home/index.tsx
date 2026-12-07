@@ -35,13 +35,13 @@ import {
   type UserEntry,
 } from '../../state';
 import {
+  Notice,
   ChromeButton,
   FocusGroup,
   Row,
   atRest,
   cardSize,
   doesFocusableExist,
-  Text,
   getCurrentFocusKey,
   rowHeight,
   setFocus,
@@ -534,7 +534,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         ).then((row) => {
           const it = row[pos];
           if (!it) {
-            toast(t.sourceGone);
+            toast(t.sourceGone, 'error');
             return;
           }
           leave();
@@ -692,9 +692,12 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         />
       ))}
       {failed ? (
-        <Text variant="body" tone="ash" style={{ paddingLeft: inset, paddingRight: u.gutter }}>
-          {t.catalogFailed}
-        </Text>
+        <Notice
+          mood="one-eye-open"
+          text={t.catalogFailed}
+          style={{ marginLeft: inset, marginRight: u.gutter }}
+          testID="home-failed"
+        />
       ) : null}
     </FocusGroup>
   );

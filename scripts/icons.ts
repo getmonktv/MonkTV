@@ -172,7 +172,7 @@ for (const [suffix, size] of [
 ] as const) {
   await tab.setViewportSize({ width: size, height: size });
   await tab.setContent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" style="display:block"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .29  0 0 0 0 .2  0 0 0 .09 0"/></filter><rect width="100%" height="100%" filter="url(#g)" opacity=".45"/></svg>`,
+    `<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" style="display:block"><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .29  0 0 0 0 .2  0 0 0 .09 0"/></filter><rect width="100%" height="100%" filter="url(#g)" opacity=".45"/></svg></body>`,
   );
   const shot = await tab.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
   const alphas = await tab.evaluate(async (b64) => {

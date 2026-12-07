@@ -23,6 +23,7 @@ import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-naviga
 import { animation, platform } from '../platform';
 import { EntryContext, nav, PushedContext, type NavEntry } from '../nav';
 import { LeavingContext } from '../nav/keys';
+import { Grain } from '../ui/Image';
 import { MotionView, enterOf, useFrom, useTo } from '../ui/motion';
 import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
@@ -174,6 +175,7 @@ export const Stack = memo(function Stack({
                   // The page's colour runs on under the top bar: one page, no seam.
                   <View style={[FILL, { top: -barH, backgroundColor: color.ink, pointerEvents: 'none' }]} />
                 )}
+                {route.video ? null : <Grain />}
                 <PushedContext.Provider value={e.key !== stack[0]!.key}>
                   <EntryContext.Provider value={e.key}>
                     <Suspense fallback={null}>

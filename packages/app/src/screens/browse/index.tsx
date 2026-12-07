@@ -14,12 +14,13 @@ import { nav, type Params } from '../../nav';
 import { platform } from '../../platform';
 import { openTitle, perCatalog, recentHeroes, useCatalog, user, useUser } from '../../state';
 import {
+  PageTitle,
+  Notice,
   Button,
   ChromeButton,
   FocusGroup,
   Row,
   Segmented,
-  Text,
   getCurrentFocusKey,
   rowHeight,
   useChrome,
@@ -461,9 +462,12 @@ function Rows({
         />
       ))}
       {failed ? (
-        <Text variant="body" tone="ash" style={{ paddingHorizontal: u.gutter }} testID="browse-failed">
-          {t.catalogFailed}
-        </Text>
+        <Notice
+          mood="one-eye-open"
+          text={t.catalogFailed}
+          style={{ marginHorizontal: u.gutter }}
+          testID="browse-failed"
+        />
       ) : null}
     </FocusGroup>
   );
@@ -499,9 +503,7 @@ function Rows({
           <View style={{ width: 220 }}>{head}</View>
         </View>
       ) : (
-        <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-          {title}
-        </Text>
+        <PageTitle title={title} style={{ flex: 1 }} />
       )}
       {discover ? (
         <View style={{ marginLeft: 8 }}>
@@ -526,9 +528,7 @@ function Rows({
           : { height: headH, paddingHorizontal: u.gutter },
       ]}
     >
-      <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ marginRight: u.px(40) }}>
-        {title}
-      </Text>
+      <PageTitle title={title} style={{ marginRight: u.px(40) }} />
       {discover ? (
         <FocusGroup focusKey={`${pre}-head`} style={{ flexDirection: 'row' }}>
           <Button icon="list" label={t.filters} focusKey={FILTERS} testID={FILTERS} onPress={onFilters} />

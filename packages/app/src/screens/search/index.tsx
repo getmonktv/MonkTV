@@ -22,7 +22,7 @@ import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useBack, useKey, usePushed, type Params } from '../../nav';
-import { player, playStrings } from '../../play';
+import { messageTone, player, playStrings } from '../../play';
 import {
   FAVOURITES,
   WATCHLIST,
@@ -52,7 +52,7 @@ import { Schedule } from '../live/Schedule';
 import { strings as liveStrings } from '../live/strings';
 import { nearDay } from '../live/grid';
 import { useGridList, useLists, useWatched } from '../browse/data';
-import { FilterChips, FilterDialog, Pill, pillHeight, rowNext, type FilterId } from '../browse/Filters';
+import { FilterChips, FilterDialog, rowNext, type FilterId } from '../browse/Filters';
 import { GridArea } from '../browse/Grid';
 import {
   DISCOVER_ROWS,
@@ -70,6 +70,8 @@ import {
 import { strings as browseStrings } from '../browse/strings';
 import { DEFAULT_VIEW, viewTitles } from '../library/model';
 import {
+  chipHeight,
+  FilterChip,
   BackButton,
   FocusGroup,
   PhoneInput,
@@ -586,7 +588,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       leave();
       nav.push('player');
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
-        if (!out.ok && 'message' in out && nav.top().screen === 'search') toast(pt[out.message], 'error');
+        if (!out.ok && 'message' in out && nav.top().screen === 'search')
+          toast(pt[out.message], messageTone(out.message));
       });
     },
     [leave, pt],
@@ -1005,9 +1008,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     <>
       <RecentLabel label={t.recent} />
       {recentList.map((q, i) => (
-        <Pill key={q} id={`${RECENT}-${i}`} icon="search" label={q} onPress={() => pickRecent(q)} />
+        <FilterChip key={q} id={`${RECENT}-${i}`} icon="search" label={q} onPress={() => pickRecent(q)} />
       ))}
-      <Pill
+      <FilterChip
         id={`${RECENT}-clear`}
         label={t.clearRecent}
         onPress={() => {
@@ -1077,7 +1080,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       }}
     >
       <FocusGroup focusKey={`${SCOPE}-row`}>
-        <Pill
+        <FilterChip
           id={SCOPE}
           on
           close
@@ -1106,7 +1109,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     >
       <RecentLabel label={t.alsoIn} />
       {also.map((a) => (
-        <Pill
+        <FilterChip
           key={a.kind}
           id={`search-also-${a.kind}`}
           label={`${t.scopes[a.kind]} ${a.n}`}
@@ -1216,7 +1219,7 @@ function RecentLabel({ label }: { label: string }): ReactElement {
   return (
     <View
       style={{
-        height: pillHeight(u),
+        height: chipHeight(u),
         flexDirection: 'row',
         alignItems: 'center',
         marginRight: u.stacked ? 8 : u.px(14),

@@ -22,7 +22,7 @@ import { MotionView, useTo } from './motion';
 import { Focusable, setFocus } from './press';
 import { PageScrollContext } from './ScrollPage';
 import { Text } from './Text';
-import { font, color, motion, surface, useUi, veil } from './theme';
+import { font, color, motion, surface, useUi } from './theme';
 
 export interface ReorderListProps<T> {
   items: readonly T[];
@@ -264,14 +264,18 @@ function ReorderRowImpl<T>({
         }}
       >
         <View
+          // A raised square; held, it is pressed: a small Seal box tilted like the wordmark's TV box.
           style={{
             width: badge,
             height: badge,
-            borderRadius: badge / 2,
+            borderRadius: lifted ? Math.round(0.18 * badge) : u.radius.chip,
             alignItems: 'center',
             justifyContent: 'center',
             marginRight: pad,
-            backgroundColor: lifted ? color.accent : veil(0.08),
+            backgroundColor: lifted ? color.accent : color.card,
+            borderWidth: lifted ? 0 : 1,
+            borderColor: color.hairline,
+            transform: lifted ? [{ rotate: '-3deg' }] : [],
           }}
         >
           <Text

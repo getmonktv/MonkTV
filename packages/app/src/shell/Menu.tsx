@@ -10,13 +10,13 @@ import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNo
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { Gradient } from '../platform';
 import { formatTime, useLang, useStrings } from '../i18n';
 import { Brush } from '../ui/Brush';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom, useLift } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { DOCK_EDGE, color, fade, font, motion, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
+import { DOCK_EDGE, color, font, motion, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
+import { Fade } from '../ui/HeroArt';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
 import { profiles, useProfiles } from '../state';
@@ -60,11 +60,7 @@ function TopBar({ active }: { active: SectionId | undefined }): ReactElement {
         style={[pe.boxNone, { position: 'absolute', left: 0, top: 0, right: 0, height: h, zIndex: 10 }]}
         testID="menu"
       >
-        <Gradient
-          colors={[fade(0.92), fade(0.55), fade(0)]}
-          direction="down"
-          style={[pe.none, { position: 'absolute', left: 0, right: 0, top: 0, height: h * 1.4 }]}
-        />
+        <Fade edge="top" size={h * 1.4} />
         <View
           ref={ref}
           style={{
@@ -220,13 +216,7 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
         style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: open ? u.railOpen : u.rail, zIndex: 10 }}
         testID="menu"
       >
-        {open ? null : (
-          <Gradient
-            colors={[fade(0.9), fade(0.5), fade(0)]}
-            direction="right"
-            style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: u.rail * 1.5 }}
-          />
-        )}
+        {open ? null : <Fade edge="left" size={u.rail * 1.5} />}
         {/* The focus box keeps the collapsed width while the labels open past it: norigin compares boxes, and an open
             rail over the screen would never let the remote go back right. */}
         <View
@@ -486,7 +476,6 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
         flexDirection: 'row',
         paddingHorizontal: 16,
         paddingBottom: inset || DOCK_EDGE,
-        backgroundColor: fade(0.97),
         zIndex: 10,
       }}
       testID="tabs"

@@ -1,13 +1,16 @@
 // A small tag (docs/design.md › Components): `plain` a wash pill (raised on TV), `outline` a quality or certification
 // chip (line2 edge, text2 caption), `strong` what stands out among tags ("Last used": solid, onSolid), `live` the LIVE
 // or NOW stamp (the accent, Night label, 700, tilted −2°) and `behind` the LIVE stamp behind the live edge (Night fill,
-// an accent frame, Paper label). Only the stamps are red.
+// an accent frame, Paper label); `note` says something over a picture (a scrim pill, Paper caption: a card's date, the
+// preview's "Waiting"). Only the stamps are red.
 import { memo, type ReactElement } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { font, media, usePalette, useUi } from './theme';
+import { Icon, type IconName } from './Icon';
+import { Bleed, Focusable } from './press';
+import { color, font, media, usePalette, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
-export type ChipTone = 'plain' | 'outline' | 'strong' | 'live' | 'behind';
+export type ChipTone = 'plain' | 'outline' | 'strong' | 'live' | 'behind' | 'note';
 
 export const Chip = memo(function Chip({
   label,
@@ -30,6 +33,7 @@ export const Chip = memo(function Chip({
     strong: p.solid,
     live: p.accent,
     behind: media.ink,
+    note: media.scrim,
   }[tone];
   const edge = {
     plain: u.tv ? p.hairline : 'transparent',
@@ -37,8 +41,16 @@ export const Chip = memo(function Chip({
     strong: p.solid,
     live: p.accent,
     behind: p.accent,
+    note: 'transparent',
   }[tone];
-  const fg = { plain: p.bone, outline: p.ash, strong: p.onSolid, live: p.onAccent, behind: media.bone }[tone];
+  const fg = {
+    plain: p.bone,
+    outline: p.ash,
+    strong: p.onSolid,
+    live: p.onAccent,
+    behind: media.bone,
+    note: media.bone,
+  }[tone];
   return (
     <View
       testID={testID}
@@ -55,7 +67,7 @@ export const Chip = memo(function Chip({
               height: u.chip,
               justifyContent: 'center',
               paddingHorizontal: u.stacked ? 8 : u.px(14),
-              borderRadius: u.radius.chip,
+              borderRadius: tone === 'note' ? u.radius.pill : u.radius.chip,
               borderWidth: 1,
             },
         { alignSelf: 'flex-start', flexShrink: 0, backgroundColor: fill, borderColor: edge },
@@ -77,3 +89,73 @@ export const Chip = memo(function Chip({
     </View>
   );
 });
+
+/** A chip row's chip (docs/design.md › Chip / filter): filters, recent searches, a search's scope. Rest: a wash (a
+ *  TV: raised with its line edge); focused: the ring (a remote's focus also fills it solid); set (`on`): its value as the label, a 1.5 px text edge
+ *  on washHi. A chevron when it opens choices, a × when pressing it takes it away; faded (`dim`) when it does nothing
+ *  here. */
+export function FilterChip(p: {
+  id: string;
+  icon?: IconName;
+  label: string;
+  a11y?: string;
+  on?: boolean;
+  chevron?: boolean;
+  close?: boolean;
+  dim?: boolean;
+  onPress(): void;
+}): ReactElement {
+  const u = useUi();
+  const on = !!p.on;
+  const r = u.radius.chip;
+  return (
+    <Focusable
+      focusKey={p.id}
+      testID={p.id}
+      label={p.a11y ?? p.label}
+      selected={on}
+      onPress={p.onPress}
+      ringRadius={r}
+      style={{
+        height: chipHeight(u),
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: u.stacked ? 12 : u.px(14),
+        marginRight: u.stacked ? 8 : u.px(10),
+        marginBottom: u.stacked ? 0 : u.px(10),
+        borderRadius: r,
+        borderWidth: on ? 1.5 : 1,
+        borderColor: on ? color.bone : u.tv ? color.hairline : 'transparent',
+        backgroundColor: on ? color.cardFocus : u.tv ? color.card : color.wash,
+        opacity: p.dim ? 0.45 : 1,
+      }}
+    >
+      {(focused) => {
+        // A remote's focus flips the fill; a keyboard's is the ring alone.
+        const flip = focused && u.tv;
+        const fg = flip ? color.onSolid : color.bone;
+        return (
+          <>
+            {flip ? <Bleed color={color.solid} radius={r} /> : null}
+            {p.icon ? (
+              <View style={{ marginRight: u.stacked ? 6 : u.px(8) }}>
+                <Icon name={p.icon} size={u.stacked ? 16 : u.px(22)} color={fg} />
+              </View>
+            ) : null}
+            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.stacked ? 180 : u.px(320), color: fg }}>
+              {p.label}
+            </Text>
+            {p.chevron || p.close ? (
+              <View style={{ marginLeft: u.stacked ? 4 : u.px(6) }}>
+                <Icon name={p.close ? 'close' : 'chevron-down'} size={u.stacked ? 14 : u.px(20)} color={fg} />
+              </View>
+            ) : null}
+          </>
+        );
+      }}
+    </Focusable>
+  );
+}
+
+/** A chip row's height: a touch target on phones. */
+export const chipHeight = (u: Ui): number => (u.stacked ? u.button : u.px(56));

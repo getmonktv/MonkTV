@@ -26,6 +26,7 @@ import { player, usePlay } from '../play';
 import { config } from '../config';
 import { openTitle, settings, startApp, user, useProfiles, type Settings as SettingsState } from '../state';
 import { openFromLauncher } from '../state/launcher';
+import { Grain } from '../ui/Image';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
@@ -150,6 +151,9 @@ function CrashScreen({ onRestart }: { onRestart(): void }): ReactElement {
   }, []);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: u.gutter }} testID="crash">
+      <View style={{ marginBottom: u.stacked ? 24 : u.px(48) }}>
+        <Mark mood="one-eye-open" size={u.stacked ? 88 : u.px(176)} />
+      </View>
       <Text variant="title" style={{ textAlign: 'center' }}>
         {t.title}
       </Text>
@@ -193,6 +197,7 @@ export function App(): ReactElement {
     <Root>
       {/* Where the picture is under the page (desktop), the VideoSurface paints the ink around it. */}
       <View style={{ flex: 1, backgroundColor: underPage ? undefined : color.ink, overflow: 'hidden' }}>
+        {underPage ? null : <Grain />}
         {ready ? (
           <Crash>
             <Shell />
@@ -396,6 +401,7 @@ function InUseDialog(): ReactElement | null {
   return (
     <Dialog
       title={t.title}
+      mark={{ mood: 'one-eye-open', size: u.stacked ? 48 : u.px(72) }}
       focusKey="inuse-dialog"
       initialFocus={ask.recent ? 'inuse-open' : 'inuse-retry'}
       pass={CH}
@@ -445,25 +451,32 @@ function InUseDialog(): ReactElement | null {
 function ExitDialog(): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings);
+  // He closes his eyes as it opens (docs/motion.md › Exit dialog).
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setStill(true));
+    return () => cancelAnimationFrame(r);
+  }, []);
   return (
     <Dialog
       title={t.exitTitle}
+      mark={{ mood: still ? 'still' : 'awake', size: u.stacked ? 64 : u.px(96) }}
       focusKey="exit-dialog"
       initialFocus="exit-cancel"
       onClose={() => nav.dismissExit()}
       testID="exit-dialog"
     >
-      <View style={{ flexDirection: u.stacked ? 'column' : 'row', marginTop: u.stacked ? 8 : u.px(16) }}>
+      <View
+        style={{
+          flexDirection: u.stacked ? 'column' : 'row',
+          justifyContent: 'center',
+          marginTop: u.stacked ? 8 : u.px(16),
+        }}
+      >
         <View style={u.stacked ? { marginBottom: 12 } : { marginRight: u.px(24) }}>
           <Button label={t.exitCancel} focusKey="exit-cancel" testID="exit-cancel" onPress={() => nav.dismissExit()} />
         </View>
-        <Button
-          primary
-          label={t.exitLeave}
-          focusKey="exit-leave"
-          testID="exit-leave"
-          onPress={() => platform.exit?.()}
-        />
+        <Button label={t.exitLeave} focusKey="exit-leave" testID="exit-leave" onPress={() => platform.exit?.()} />
       </View>
     </Dialog>
   );

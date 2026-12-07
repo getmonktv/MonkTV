@@ -2,18 +2,28 @@
 // channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box under the header), the
 // last-channel card and the number overlay.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
-import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
-import { platform, Gradient } from '../../platform';
+import {
+  messageTone,
+  player,
+  playStrings,
+  usePlay,
+  usePlayback,
+  useWaiting,
+  type PlayMessage,
+  type Playing,
+} from '../../play';
+import { platform } from '../../platform';
 import { sources, user, useKids, useSources, useUser } from '../../state';
 import {
   font,
   Chip,
+  Busy,
   EmptyState,
   FocusList,
   Icon,
@@ -22,6 +32,7 @@ import {
   Inverted,
   MotionView,
   OnMedia,
+  LiveBars,
   Pressable,
   Progress,
   Ring,
@@ -33,14 +44,13 @@ import {
   createListFocus,
   media,
   motion,
-  scrim,
   useFrom,
   useLift,
   themed,
   toast,
   usePalette,
   useUi,
-  veil,
+  Fade,
   type Tone,
   type Ui,
   SyncNote,
@@ -215,32 +225,34 @@ export const HitCell = memo(function HitCell({
           alignItems: 'center',
           paddingHorizontal: sz.pad,
           borderRadius: sz.radius,
-          backgroundColor: focused ? veil(0.1) : 'transparent',
+          backgroundColor: focused ? color.solid : 'transparent',
         },
         moved,
       ]}
       testID={`live-hit-${pos}`}
     >
-      <View style={{ width: sz.num }} />
-      <LogoPlate uri={hit.row.channel.logo} name={hit.row.channel.name} {...sz.logo} />
-      <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
-        <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={font('700')}>
-          {p.title}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 2 : u.px(4) }}>
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {onAir ? channel : `${channel} · ${laterAt(p.start, now, t, lang)}`}
+      <Inverted.Provider value={focused}>
+        <View style={{ width: sz.num }} />
+        <LogoPlate uri={hit.row.channel.logo} name={hit.row.channel.name} {...sz.logo} />
+        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
+          <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={font('700')}>
+            {p.title}
           </Text>
-          {onAir ? (
-            <>
-              <Chip label={t.onNowBadge} tone="live" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} />
-              <View style={{ width: u.stacked ? 48 : u.px(120), marginLeft: u.stacked ? 8 : u.px(14) }}>
-                <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
-              </View>
-            </>
-          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 2 : u.px(4) }}>
+            <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {onAir ? channel : `${channel} · ${laterAt(p.start, now, t, lang)}`}
+            </Text>
+            {onAir ? (
+              <>
+                <Chip label={t.onNowBadge} tone="live" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} />
+                <View style={{ width: u.stacked ? 48 : u.px(120), marginLeft: u.stacked ? 8 : u.px(14) }}>
+                  <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
+                </View>
+              </>
+            ) : null}
+          </View>
         </View>
-      </View>
+      </Inverted.Provider>
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
   );
@@ -248,7 +260,8 @@ export const HitCell = memo(function HitCell({
 
 /** A favourite's star: filled in bone when on. */
 export function Star({ size, on }: { size: number; on: boolean }): ReactElement {
-  return <Icon name={on ? 'star-on' : 'star'} size={size} color={on ? color.bone : color.ash} />;
+  const p = usePalette();
+  return <Icon name={on ? 'star-on' : 'star'} size={size} color={on ? p.bone : p.ash} />;
 }
 
 export function toggleFavourite(row: LiveRow): void {
@@ -411,19 +424,6 @@ export const ChannelCell = memo(function ChannelCell({
       testID={`live-row-${pos}`}
     >
       <Inverted.Provider value={focused}>
-        {playing ? (
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: sz.row * 0.2,
-              bottom: sz.row * 0.2,
-              width: Math.max(3, u.px(4)),
-              borderRadius: 4,
-              backgroundColor: color.accent,
-            }}
-          />
-        ) : null}
         <Text
           variant={u.stacked ? 'caption' : 'heading'}
           tone={playing ? 'bone' : 'ash'}
@@ -443,6 +443,7 @@ export const ChannelCell = memo(function ChannelCell({
           </View>
         </View>
         {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
+        {playing ? <LiveBars size={u.stacked ? 16 : u.px(28)} /> : null}
       </Inverted.Provider>
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
@@ -897,7 +898,7 @@ export function MiniPlayer({
   const nn = nowNextOf(guide, item.channel.id, now);
   const onAir = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
   const plate = !plays || preview.stopped !== undefined;
-  const again = (): void => replay(item, (m) => toast(pt[m], 'error'));
+  const again = (): void => replay(item, (m) => toast(pt[m], messageTone(m)));
   const btn = 44;
   // Over video (or its plate): the media palette, in every theme.
   return (
@@ -945,7 +946,7 @@ export function MiniPlayer({
                   </Pressable>
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-                    <ActivityIndicator color={media.bone} />
+                    <Busy size={u.stacked ? 40 : u.px(64)} disc after={0} />
                     <Text variant="caption" tone="ash" style={{ marginLeft: 10 }}>
                       {t.opening.replace('{name}', channelLabel(item.channel).name)}
                     </Text>
@@ -964,30 +965,13 @@ export function MiniPlayer({
           />
         )}
         {preview.waiting && plays ? (
-          <View
-            style={{
-              position: 'absolute',
-              top: 10,
-              alignSelf: 'center',
-              paddingHorizontal: 12,
-              paddingVertical: 4,
-              borderRadius: u.radius.pill,
-              backgroundColor: scrim(0.7),
-            }}
-            testID={`${testID}-waiting`}
-          >
-            <Text variant="caption">{t.waiting}</Text>
+          <View style={{ position: 'absolute', top: 10, alignSelf: 'center' }} testID={`${testID}-waiting`}>
+            <Chip label={t.waiting} tone="note" />
           </View>
         ) : null}
         {preview.stopped === undefined && (shown || plate) ? (
           <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, pe.boxNone]}>
-            {plate ? null : (
-              <Gradient
-                colors={[scrim(0), scrim(0.85)]}
-                direction="down"
-                style={{ position: 'absolute', left: 0, right: 0, top: -24, bottom: 0 }}
-              />
-            )}
+            {plate ? null : <Fade edge="bottom" to="scrim" style={{ top: -24 }} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 }}>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>

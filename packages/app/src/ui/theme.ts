@@ -168,9 +168,15 @@ export const paletteOf = ({ ground, dark, oled, pigment }: Choice): Palette => {
 const START: Choice = { ground: 'warm', dark: true, oled: false, pigment: 'vermilion' };
 /** The palette in use: one object, changed in place by setTheme, read as `color.stone`. */
 export const color: Palette = paletteOf(START);
+/** Over video and artwork every line is Paper on the scrim, never Ash (3.88 on a scrim over a white frame): text2 is
+ *  the text colour there. */
+const mediaOf = (p: Palette): Palette => {
+  const night = p.dark ? p : paletteOf({ ground: p.ground, dark: true, oled: false, pigment: p.pigment });
+  return { ...night, ash: night.bone };
+};
 /** Video and artwork surfaces (the player, previews, channel logo plates): always the ground's Night (on black with
- *  Pure black), with the same pigment. */
-export const media: Palette = paletteOf(START);
+ *  Pure black), with the same pigment, and no text2. */
+export const media: Palette = mediaOf(paletteOf(START));
 
 /** Night at `a`, over video or artwork, in every theme. */
 export const scrim = (a: number, p: Palette = color): string => `rgba(${p.scrimRgb},${a})`;
@@ -231,10 +237,7 @@ export function setTheme(choice: Partial<Choice>, { auto = following, force = fa
   platform.setAppearance({ dark: next.dark, background: next.ink, auto });
   if (same && !force) return;
   Object.assign(color, next);
-  Object.assign(
-    media,
-    next.dark ? next : paletteOf({ ground: next.ground, dark: true, oled: false, pigment: next.pigment }),
-  );
+  Object.assign(media, mediaOf(next));
   uis.clear();
   theme.setState({ id: next.id, pigment: next.pigment });
 }
@@ -350,6 +353,10 @@ export interface Ui {
   billboard: number;
 }
 
+/** tvOS: no text under 23 pt, body 26 (docs/platforms.md › Apple TV). */
+const TVOS_FLOOR: Partial<Record<TypeName, number>> = { label: 23, caption: 23, body: 26 };
+const tvos = platform.name === 'ios-tv';
+
 function build(width: number, height: number, tv: boolean, low: boolean): Ui {
   const stacked = !tv && (width < 700 || height < 560);
   const k = stacked ? 1 : Math.max(0.5, Math.min(1.5, width / 1920, height / 1080));
@@ -357,7 +364,7 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
   const type = {} as Ui['type'];
   for (const name of Object.keys(WIDE) as TypeName[]) {
     const [size, line, weight, tracking] = (stacked ? STACKED : WIDE)[name];
-    const fontSize = stacked ? size : Math.max(12, px(size));
+    const fontSize = stacked ? size : Math.max(12, px(size), tvos ? (TVOS_FLOOR[name] ?? 0) : 0);
     type[name] = {
       fontSize,
       lineHeight: Math.round(fontSize * line),

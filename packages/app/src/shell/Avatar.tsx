@@ -8,21 +8,26 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStrings } from '../i18n';
 import { Gradient, Picture, lru, platform } from '../platform';
 import { AVATAR_COLORS, photoKey, type Profile } from '../state';
-import { AVATAR_CATEGORIES, AVATAR_IMAGES, avatarGradient } from '../ui/avatars';
+import {
+  AVATAR_CATEGORIES,
+  AVATAR_IMAGES,
+  AVATAR_INK,
+  AVATAR_INK_SOFT,
+  NO_AVATAR,
+  avatarGradient,
+} from '../ui/avatars';
 import {
   font,
   Button,
   Dialog,
   FocusGroup,
   Focusable,
-  Icon,
   Text,
   TextField,
   color,
   focusScrolls,
   glides,
   offsetToShow,
-  scrim,
   toast,
   useUi,
 } from '../ui';
@@ -100,15 +105,12 @@ export function Avatar({ profile, size, photo }: { profile: Who; size: number; p
   const initial = Array.from(profile.name.trim() || t.main)[0]!.toUpperCase();
   return (
     <View style={[box, { backgroundColor: AVATAR_COLORS[profile.color % AVATAR_COLORS.length] }]}>
-      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.5), lineHeight: size, ...font('700') }}>
+      <Text style={{ color: AVATAR_INK, fontSize: Math.round(size * 0.5), lineHeight: size, ...font('700') }}>
         {initial}
       </Text>
     </View>
   );
 }
-
-/** The "none" tile's gradient (the initial). */
-const NONE = ['#2A2A2A', '#333333'];
 
 const avatarKey = (id: number): string => (id ? `avatar-${id}` : 'avatar-none');
 
@@ -185,30 +187,18 @@ function AvatarRow({
               <Avatar profile={{ name: '', color: 0, avatar: id }} size={cell} photo={null} />
             ) : (
               <View style={tile}>
-                <Gradient colors={id ? avatarGradient(id) : NONE} direction="down" style={FILL} />
+                <Gradient colors={id ? avatarGradient(id) : NO_AVATAR} direction="down" style={FILL} />
                 {id || on ? null : (
-                  <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Math.round(cell * 0.36), ...font('600') }}>
-                    Aa
-                  </Text>
+                  <Text style={{ color: AVATAR_INK_SOFT, fontSize: Math.round(cell * 0.36), ...font('600') }}>Aa</Text>
                 )}
               </View>
             )}
+            {/* The chosen avatar: a 1.5 px edge in the text colour (docs/design.md › Components). */}
             {on ? (
               <View
-                style={[
-                  FILL,
-                  {
-                    borderRadius: tile.borderRadius,
-                    borderWidth: 2,
-                    borderColor: color.bone,
-                    backgroundColor: scrim(0.35),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  },
-                ]}
-              >
-                <Icon name="check" size={Math.round(cell * 0.42)} color="#FFFFFF" />
-              </View>
+                style={[FILL, { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone }]}
+                testID="avatar-chosen"
+              />
             ) : null}
           </Focusable>
         );
