@@ -115,6 +115,16 @@ export function useCatalog(): Catalog {
   return useMemo(() => getCatalog(), [tmdbKey, language]);
 }
 
+/** A value kept per catalog, made on first use: another catalog (key, language) starts with its own. */
+export function perCatalog<V>(make: () => V): (catalog: Catalog) => V {
+  const of = new WeakMap<Catalog, V>();
+  return (c) => {
+    let v = of.get(c);
+    if (v === undefined) of.set(c, (v = make()));
+    return v;
+  };
+}
+
 /** The last heroes Home showed, newest first (kv 'app:home:heroes'): the next visit picks another one. */
 const HEROES = 'app:home:heroes';
 const MAX_HEROES = 5;

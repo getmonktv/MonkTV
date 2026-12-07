@@ -7,7 +7,7 @@
 // one to the other; each keeps its place. Pulled down from its top, a phone's page opens Search.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import type { Catalog, MediaType, Title, TitleDetail } from '@monktv/catalog';
+import type { MediaType, Title, TitleDetail } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
@@ -15,6 +15,7 @@ import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import {
   openTitle,
+  perCatalog,
   playable,
   recentHeroes,
   rememberHero,
@@ -231,7 +232,7 @@ function cards(titles: readonly Title[]): readonly CardItem[] {
 }
 
 /** The visit's heroes per catalog and type: picked once, so neither Back nor a tab switch changes them. */
-const visits = new WeakMap<Catalog, Partial<Record<MediaType, Title[]>>>();
+const visitsOf = perCatalog((): Partial<Record<MediaType, Title[]>> => ({}));
 
 function Rows({
   params,
@@ -374,14 +375,14 @@ function Rows({
   // ── The hero: the visit's pick from the first row (Trending), once it has answered ──
   const firstList = rows[0] ? lists.get(rows[0].row) : undefined;
   const pages = useMemo(() => {
-    const known = visits.get(catalog)?.[type];
+    const known = visitsOf(catalog)[type];
     if (known) return known;
     if (!firstList || (!firstList.titles.length && !firstList.done)) return undefined;
     const pool = heroPool([firstList.titles]);
     const pick = pickHero(pool, recentHeroes());
     if (!pick) return undefined;
     const out = heroPages(pool, pick);
-    visits.set(catalog, { ...visits.get(catalog), [type]: out });
+    visitsOf(catalog)[type] = out;
     return out;
   }, [catalog, type, firstList]);
   const pick = hasHero ? pages?.[0] : undefined;

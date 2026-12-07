@@ -25,6 +25,7 @@ export {
   removeProfile,
   getCatalog,
   useCatalog,
+  perCatalog,
   startApp,
   openTitle,
   openedTitle,

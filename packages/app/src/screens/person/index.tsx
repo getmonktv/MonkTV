@@ -4,11 +4,11 @@
 // on the left of the biography; on a phone everything is stacked and centred.
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import type { Catalog, Credit, PersonDetail } from '@monktv/catalog';
+import type { Credit, PersonDetail } from '@monktv/catalog';
 import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
-import { lru, type Lru } from '../../platform';
-import { openTitle, useCatalog } from '../../state';
+import { lru } from '../../platform';
+import { openTitle, perCatalog, useCatalog } from '../../state';
 import {
   BackButton,
   Button,
@@ -32,12 +32,7 @@ interface PersonSaved {
 }
 
 // The last people opened, per catalog: Back to a person shows them at once.
-const known = new WeakMap<Catalog, Lru<number, PersonDetail>>();
-const keptOf = (c: Catalog): Lru<number, PersonDetail> => {
-  let m = known.get(c);
-  if (!m) known.set(c, (m = lru(10)));
-  return m;
-};
+const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
 
 /** "12 May 1970" from an ISO date (noon: the same day in every time zone). */
 const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, lang);

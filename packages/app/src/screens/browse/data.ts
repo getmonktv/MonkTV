@@ -1,8 +1,8 @@
 // What Movies and Series load, shared by the first screen and the grid: the rows, their pages (the recent lists kept
 // per catalog, so Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { lru, type Lru } from '../../platform';
-import { useUser } from '../../state';
+import { lru } from '../../platform';
+import { perCatalog, useUser } from '../../state';
 import type { Catalog, MediaType, Option, Row as CatalogRow, Title } from '@monktv/catalog';
 import {
   addPage,
@@ -22,17 +22,8 @@ import {
 const KEPT_TITLES = 2000;
 
 // Loaded pages and genres per catalog. Lists that failed before any title are not kept.
-const listCache = new WeakMap<Catalog, Lru<string, ListData>>();
-const genreCache = new WeakMap<Catalog, Partial<Record<MediaType, Genres>>>();
-
-function cacheOf(catalog: Catalog): Lru<string, ListData> {
-  let m = listCache.get(catalog);
-  if (!m) {
-    m = lru(KEPT_TITLES, { weigh: (d) => d.titles.length });
-    listCache.set(catalog, m);
-  }
-  return m;
-}
+const cacheOf = perCatalog(() => lru<string, ListData>(KEPT_TITLES, { weigh: (d) => d.titles.length }));
+const genresOf = perCatalog((): Partial<Record<MediaType, Genres>> => ({}));
 
 /** A list's first page as the device keeps it: the rows show posters at once on a warm start. */
 const fromStore = (r: CatalogRow): ListData | undefined => {
@@ -127,14 +118,14 @@ interface Genres {
 
 /** The genres of a type, asked once per catalog: undefined until they answer ({} when they fail). */
 export function useGenres(catalog: Catalog, type: MediaType): Genres | undefined {
-  const [got, setGot] = useState(() => ({ catalog, type, genres: genreCache.get(catalog)?.[type] }));
-  const genres = got.catalog === catalog && got.type === type ? got.genres : genreCache.get(catalog)?.[type];
+  const [got, setGot] = useState(() => ({ catalog, type, genres: genresOf(catalog)[type] }));
+  const genres = got.catalog === catalog && got.type === type ? got.genres : genresOf(catalog)[type];
   useEffect(() => {
-    if (genreCache.get(catalog)?.[type]) return undefined;
+    if (genresOf(catalog)[type]) return undefined;
     const ctl = new AbortController();
     const done = (g: Genres): void => {
       if (ctl.signal.aborted) return;
-      genreCache.set(catalog, { ...genreCache.get(catalog), [type]: g });
+      genresOf(catalog)[type] = g;
       setGot({ catalog, type, genres: g });
     };
     const ask: Promise<Genres> = catalog.supports('discover')

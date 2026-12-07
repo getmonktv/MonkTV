@@ -6,12 +6,12 @@
 // and windowed.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
-import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
+import type { Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
 import { nav, useKey, type Params } from '../../nav';
-import { Gradient, animation, lru, platform, type Lru } from '../../platform';
+import { Gradient, animation, lru, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
 import {
   getCatalog,
@@ -20,6 +20,7 @@ import {
   lists,
   lookupHas,
   openedTitle,
+  perCatalog,
   playable,
   sources as sourcesStore,
   titleKey,
@@ -100,12 +101,7 @@ type Run = 'preview' | 'full';
 
 // Back to a title (from the player or another title) shows it at once: the catalog keeps recent details and seasons
 // (`knownTitle`, `knownEpisodes`); the page keeps the last sagas.
-const sagas = new WeakMap<Catalog, Lru<number, Title[]>>();
-function sagasOf(catalog: Catalog): Lru<number, Title[]> {
-  let m = sagas.get(catalog);
-  if (!m) sagas.set(catalog, (m = lru(10)));
-  return m;
-}
+const sagasOf = perCatalog(() => lru<number, Title[]>(10));
 /** Titles whose trailer played in this run: the preview does not start by itself again (Back from the player). */
 const played = new Set<string>();
 
