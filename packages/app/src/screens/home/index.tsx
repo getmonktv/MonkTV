@@ -190,7 +190,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         id: `service-${o.id}`,
         title: o.name,
         logo: true,
-        ...(o.logo ? { image: o.logo } : {}),
+        image: o.logo,
       })),
     [serviceList],
   );
@@ -261,38 +261,37 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   );
 
   // ── Blocks ──
-  // Per row's titles and the watched set: a row's cards keep their identity until either changes.
-  const cards = useRef(new WeakMap<Title[], { seen: Set<string>; items: CardItem[] }>());
-  const bigCards = useRef(new WeakMap<Title[], { seen: Set<string>; items: CardItem[] }>());
+  // Per row's titles, the watched set and the layout: a row's cards keep their identity until one changes.
+  const cards = useRef(new WeakMap<Title[], { seen: Set<string>; large: boolean; items: CardItem[] }>());
   const contItems = useMemo(
     () =>
       cont.map((e): CardItem => {
-        const title = e.title!;
-        const item: CardItem = { id: e.key, title: title.name };
-        const image = large ? (title.poster ?? title.backdrop) : (title.backdrop ?? title.poster);
-        if (image) item.image = image;
-        if (large && title.backdrop) item.backdrop = title.backdrop;
-        if (title.logo) item.mark = title.logo;
+        const x = e.title!;
         const left = minutesLeft(e.position, e.duration);
-        const sub = [
-          episodeLabel(e),
-          e.upNext ? t.nextEpisode : left ? t.minLeft.replace('{n}', String(left)) : undefined,
-        ]
-          .filter((x) => !!x)
-          .join(' · ');
-        if (sub) item.sub = sub;
-        if (e.duration && e.position) item.progress = e.position / e.duration;
-        return item;
+        return {
+          id: e.key,
+          title: x.name,
+          image: large ? (x.poster ?? x.backdrop) : (x.backdrop ?? x.poster),
+          backdrop: large ? x.backdrop : undefined,
+          mark: x.logo,
+          sub:
+            [episodeLabel(e), e.upNext ? t.nextEpisode : left ? t.minLeft.replace('{n}', String(left)) : undefined]
+              .filter(Boolean)
+              .join(' · ') || undefined,
+          progress: e.duration && e.position ? e.position / e.duration : undefined,
+        };
       }),
     [cont, t, large],
   );
   const favItems = useMemo(
     () =>
-      favs.map((e): CardItem => {
-        const item: CardItem = { id: e.key, title: e.channel!.name, logo: true, badge: t.live };
-        if (e.channel!.logo) item.image = e.channel!.logo;
-        return item;
-      }),
+      favs.map((e): CardItem => ({
+        id: e.key,
+        title: e.channel!.name,
+        logo: true,
+        badge: t.live,
+        image: e.channel!.logo,
+      })),
     [favs, t],
   );
   // Films the user watched (their tick), by a key that changes only when the set does.
@@ -307,55 +306,30 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const watchedSet = useMemo(() => new Set(seenKey ? seenKey.split(' ') : []), [seenKey]);
   const mineItems = useMemo(
     () =>
-      mine.map((x): CardItem => {
-        const item: CardItem = { id: x.id, title: x.name, of: x };
-        if (watchedSet.has(x.id)) item.watched = true;
-        if (x.poster) item.image = x.poster;
-        if (large && x.backdrop) item.backdrop = x.backdrop;
-        return item;
-      }),
+      mine.map((x): CardItem => ({
+        id: x.id,
+        title: x.name,
+        of: x,
+        image: x.poster,
+        backdrop: large ? x.backdrop : undefined,
+        watched: watchedSet.has(x.id),
+      })),
     [mine, large, watchedSet],
   );
   const blocks = useMemo(() => {
+    // The user's rows and the services: shown when they have cards (the services also while they load).
+    const own: Record<string, Omit<Block, 'id'>> = {
+      continue: { kind: 'continue', title: t.continueWatching, shape: large ? 'card' : 'wide', items: contItems },
+      list: { kind: 'list', title: t.myList, shape: large ? 'card' : 'poster', items: mineItems },
+      [SERVICES_ROW]: { kind: 'services', title: t.services, shape: large ? 'card' : 'wide', items: serviceItems },
+      favs: { kind: 'favs', title: t.favouriteChannels, shape: large ? 'card' : 'wide', items: favItems },
+    };
     const out: Block[] = [];
     for (const e of order) {
       if (out.length >= ROW_LIMIT) break;
-      if (e.id === 'continue') {
-        if (contItems.length)
-          out.push({
-            id: 'continue',
-            kind: 'continue',
-            title: t.continueWatching,
-            shape: large ? 'card' : 'wide',
-            items: contItems,
-          });
-        continue;
-      }
-      if (e.id === 'list') {
-        if (mineItems.length)
-          out.push({ id: 'list', kind: 'list', title: t.myList, shape: large ? 'card' : 'poster', items: mineItems });
-        continue;
-      }
-      if (e.id === SERVICES_ROW) {
-        if (!serviceItems || serviceItems.length)
-          out.push({
-            id: SERVICES_ROW,
-            kind: 'services',
-            title: t.services,
-            shape: large ? 'card' : 'wide',
-            items: serviceItems,
-          });
-        continue;
-      }
-      if (e.id === 'favs') {
-        if (favItems.length)
-          out.push({
-            id: 'favs',
-            kind: 'favs',
-            title: t.favouriteChannels,
-            shape: large ? 'card' : 'wide',
-            items: favItems,
-          });
+      const o = own[e.id];
+      if (o) {
+        if (!o.items || o.items.length) out.push({ id: e.id, ...o });
         continue;
       }
       const row = e.custom ? custom.get(e.id) : (builtIn.get(e.id) ?? addons.get(e.id));
@@ -366,31 +340,22 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       const shape: CardShape = large ? 'card' : style === 'top10' ? 'top10' : style === 'wide' ? 'wide' : 'poster';
       let items: CardItem[] | undefined;
       if (d) {
-        const made = large ? bigCards.current : cards.current;
-        const kept = made.get(d.titles);
-        items = kept && kept.seen === watchedSet ? kept.items : undefined;
+        const kept = cards.current.get(d.titles);
+        items = kept && kept.seen === watchedSet && kept.large === large ? kept.items : undefined;
         if (!items) {
-          items = d.titles.map((x): CardItem => {
-            if (large) {
-              const item: CardItem = { id: x.id, title: x.name, of: x };
-              if (x.poster) item.image = x.poster;
-              if (x.backdrop) item.backdrop = x.backdrop;
-              if (watchedSet.has(x.id)) item.watched = true;
-              return item;
-            }
-            const image = shape === 'wide' ? (x.backdrop ?? x.poster) : x.poster;
-            const item: CardItem = { id: x.id, title: x.name, of: x };
-            if (watchedSet.has(x.id)) item.watched = true;
-            if (image) item.image = image;
-            if (shape === 'wide' && x.genres?.[0]) item.sub = genreName(x.genres[0], lang);
-            // What an opened TV poster shows.
-            if (platform.isTV && shape !== 'wide') {
-              if (x.backdrop) item.backdrop = x.backdrop;
-              if (x.overview) item.about = shortOverview(x.overview);
-            }
-            return item;
-          });
-          made.set(d.titles, { seen: watchedSet, items });
+          // What an opened poster shows: in the Cards layout its art, on a TV its art and a short synopsis.
+          const opens = large || (platform.isTV && shape !== 'wide');
+          items = d.titles.map((x): CardItem => ({
+            id: x.id,
+            title: x.name,
+            of: x,
+            image: shape === 'wide' ? (x.backdrop ?? x.poster) : x.poster,
+            sub: shape === 'wide' && x.genres?.[0] ? genreName(x.genres[0], lang) : undefined,
+            backdrop: opens ? x.backdrop : undefined,
+            about: opens && !large && x.overview ? shortOverview(x.overview) : undefined,
+            watched: watchedSet.has(x.id),
+          }));
+          cards.current.set(d.titles, { seen: watchedSet, large, items });
         }
       }
       out.push({
@@ -510,7 +475,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const place = useRef<{ row?: string; pos?: number }>({});
   const leave = useCallback(() => {
     const focus = getCurrentFocusKey();
-    save({ ...(focus ? { focus } : {}), ...place.current, ...(heroNow.current ? { hero: heroNow.current } : {}) });
+    save({ focus: focus || undefined, ...place.current, hero: heroNow.current });
   }, [save]);
   const pull = usePullSearch({ top, onScroll, leave });
   const startTitle = useCallback(
@@ -535,10 +500,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const startEntry = useCallback(
     (title: Title, e: ContinueEntry) => {
       const ep = e.season !== undefined ? { season: e.season, episode: e.episode } : undefined;
-      const prefer =
-        e.upNext && e.last
-          ? { sourceId: e.last.sourceId, ...(e.last.group ? { group: e.last.group } : {}) }
-          : undefined;
+      const prefer = e.upNext && e.last ? { sourceId: e.last.sourceId, group: e.last.group } : undefined;
       startTitle(title, ep, prefer, e.upNext);
     },
     [startTitle],
@@ -583,7 +545,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         const o = latest.current.services?.[pos];
         if (!o) return;
         leave();
-        nav.push('service', { id: o.id, name: o.name, ...(o.logo ? { logo: o.logo } : {}) });
+        nav.push('service', { id: o.id, name: o.name, logo: o.logo });
         return;
       }
       if (b.kind === 'favs') {
@@ -594,12 +556,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
             const ch = e.channel!;
             const source = await sources.get(ch.sourceId);
             if (!source) return undefined;
-            const channel: Channel = {
-              id: ch.id,
-              name: ch.name,
-              ...(ch.logo ? { logo: ch.logo } : {}),
-              ...(ch.number !== undefined ? { number: ch.number } : {}),
-            };
+            const channel: Channel = { id: ch.id, name: ch.name, logo: ch.logo, number: ch.number };
             return { source, channel };
           }),
         ).then((row) => {
@@ -633,7 +590,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
     const title = entry ? entry.title : titleAt(row, pos);
     if (!title) return;
-    setActions({ title, row, pos, ...(entry ? { entry } : {}), remote: getCurrentFocusKey() === `home-${row}-${pos}` });
+    setActions({ title, row, pos, entry, remote: getCurrentFocusKey() === `home-${row}-${pos}` });
   }, []);
   useKey((e) => {
     if (e.key !== 'menu' || e.type !== 'down') return false;
@@ -731,7 +688,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     <FocusGroup
       focusKey="home-rows"
       next={nextRow}
-      {...(u.stacked ? {} : { onInside: setInRows })}
+      onInside={u.stacked ? undefined : setInRows}
       style={{
         paddingBottom: u.stacked
           ? frame.bottom + 24
@@ -749,15 +706,15 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           inset={inset}
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= imagesTo}
-          {...(inRows ? { active: focusedRow === b.id } : {})}
+          active={inRows ? focusedRow === b.id : undefined}
           opens={large ? !notTitles(b) : u.tv}
-          {...((u.tv || large) && focusedRow === b.id ? { logo: heroLogo } : {})}
-          {...(cardTrailer && focusedRow === b.id ? { trailer: cardTrailer } : {})}
-          {...(large && inRows && focusedRow === b.id && !notTitles(b) ? { footer: about } : {})}
-          {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
+          logo={(u.tv || large) && focusedRow === b.id ? heroLogo : undefined}
+          trailer={focusedRow === b.id ? cardTrailer : undefined}
+          footer={large && inRows && focusedRow === b.id && !notTitles(b) ? about : undefined}
+          minMount={saved?.row === b.id ? saved.pos : undefined}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}
-          {...(notTitles(b) ? {} : { onLongPressItem })}
+          onLongPressItem={notTitles(b) ? undefined : onLongPressItem}
           onHoverItem={onHoverItem}
           onEndReached={onEndReached}
         />
@@ -778,7 +735,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       onPlay={onPlay}
       onInfo={onInfo}
       onHold={hold}
-      {...(u.stacked && pages ? { pages, page, onPage: setPage } : {})}
+      pages={pages}
+      page={page}
+      onPage={setPage}
     />
   );
   return (
@@ -823,10 +782,12 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           title={actions.title}
           onClose={() => setActions(undefined)}
           onDone={onAction}
-          {...(actions.entry ? { onDismiss: dismiss } : {})}
-          {...(actions.entry && !actions.entry.upNext && user.resumeAt(actions.entry.key) !== undefined
-            ? { onStartOver: startOver }
-            : {})}
+          onDismiss={actions.entry ? dismiss : undefined}
+          onStartOver={
+            actions.entry && !actions.entry.upNext && user.resumeAt(actions.entry.key) !== undefined
+              ? startOver
+              : undefined
+          }
         />
       ) : null}
     </View>

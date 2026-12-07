@@ -519,7 +519,9 @@ function Rows({
       onPlay={onPlay}
       onInfo={onInfo}
       onHold={hold}
-      {...(u.stacked && pages ? { pages, page, onPage: setPage } : {})}
+      pages={pages}
+      page={page}
+      onPage={setPage}
     />
   );
 

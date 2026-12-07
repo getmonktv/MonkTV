@@ -44,9 +44,9 @@ export interface BillboardProps {
   /** A button has the focus: the title stays. */
   onHold(): void;
   /** Phones: the heroes to swipe through (`title` is pages[page]). */
-  pages?: readonly Title[];
-  page?: number;
-  onPage?(page: number): void;
+  pages: readonly Title[] | undefined;
+  page: number;
+  onPage(page: number): void;
 }
 
 /** The phone billboard's height. */
@@ -68,7 +68,7 @@ export const Billboard = memo(function Billboard({
   onInfo,
   onHold,
   pages,
-  page = 0,
+  page,
   onPage,
 }: BillboardProps): ReactElement {
   const u = frame.u;
@@ -241,7 +241,7 @@ function Pager({
   id: string;
   pages: readonly Title[];
   page: number;
-  onPage: ((page: number) => void) | undefined;
+  onPage(page: number): void;
   u: Ui;
   h: number;
   detail: TitleDetail | undefined;
@@ -261,7 +261,7 @@ function Pager({
       scrollEventThrottle={64}
       onScroll={(e) => {
         const p = Math.max(0, Math.min(pages.length - 1, Math.round(e.nativeEvent.contentOffset.x / u.width)));
-        if (p !== page) onPage?.(p);
+        if (p !== page) onPage(p);
       }}
       testID={`${id}-pager`}
     >
