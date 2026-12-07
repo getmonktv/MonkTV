@@ -42,6 +42,7 @@ interface DomTarget {
   /** Browsers only: TVs carry no gesture code. */
   useGestures?: Platform['useGestures'];
   useDragX?: Platform['useDragX'];
+  useSwipeX?: Platform['useSwipeX'];
   useDragY?: Platform['useDragY'];
   usePullDown?: Platform['usePullDown'];
   /** The page is see-through (desktop: the video is drawn under it, and the player's VideoSurface paints the app's ink
@@ -296,6 +297,7 @@ export function domPlatform(t: DomTarget) {
     ready,
     useGestures: t.useGestures,
     useDragX: t.useDragX,
+    useSwipeX: t.useSwipeX,
     useDragY: t.useDragY,
     usePullDown: t.usePullDown,
   } satisfies Platform;

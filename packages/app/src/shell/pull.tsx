@@ -32,6 +32,8 @@ export function usePullSearch(o: {
   top: boolean;
   onScroll?(e: { nativeEvent: { contentOffset: { y: number } } }): void;
   leave?(): void;
+  /** What covers the page's top (Browse's words): the cue shows under it. Default: the status bar. */
+  below?: number | undefined;
 }): { handlers: object; cue: ReactElement | null } {
   const { u, top: inset } = useFrame();
   const t = useStrings(shellStrings);
@@ -59,7 +61,7 @@ export function usePullSearch(o: {
           pe.none,
           {
             position: 'absolute',
-            top: inset + 8,
+            top: (o.below ?? inset) + 8,
             left: (u.width - d) / 2,
             width: d,
             height: d,

@@ -2,16 +2,14 @@
 // system's glass on iOS 26), the chosen option a surface pill with a 1.5 px text edge and text, the others text2; a
 // remote's focus fills the option solid with the ring. Each option is a Focusable as tall as the track (44 pt on touch),
 // so touch, the mouse and the remote pick it the same way. When every option has an icon, the track shows icons only
-// and each label is what assistive technology reads. Over art (`overArt`: Browse's Film | Series on the billboard) it
-// is legible on any picture: a scrim track (Night 80 %, no glass), the chosen option a solid Paper pill with a Night
-// label, the others Paper.
+// and each label is what assistive technology reads.
 import type { ReactElement } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Surface, platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { FocusGroup, Focusable } from './press';
-import { Inverted, OnMedia, color, font, media, scheme, useUi } from './theme';
+import { Inverted, color, font, scheme, useUi } from './theme';
 import { Text } from './Text';
 
 export interface SegmentedOption<T extends string> {
@@ -22,7 +20,7 @@ export interface SegmentedOption<T extends string> {
 }
 
 /** The chosen option's pill: it fades in and out with the choice. */
-function Pill({ on, radius, solid }: { on: boolean; radius: number; solid: boolean }): ReactElement {
+function Pill({ on, radius }: { on: boolean; radius: number }): ReactElement {
   const fade = useTo({ opacity: on ? 1 : 0 });
   return (
     <MotionView
@@ -34,9 +32,9 @@ function Pill({ on, radius, solid }: { on: boolean; radius: number; solid: boole
           right: 0,
           bottom: 0,
           borderRadius: radius,
-          backgroundColor: solid ? media.solid : color.stone,
+          backgroundColor: color.stone,
           borderWidth: 1.5,
-          borderColor: solid ? media.solid : color.bone,
+          borderColor: color.bone,
         },
         fade as object,
       ]}
@@ -50,7 +48,6 @@ export function Segmented<T extends string>({
   onChange,
   focusKey,
   hug,
-  overArt = false,
   style,
 }: {
   options: ReadonlyArray<SegmentedOption<T>>;
@@ -59,8 +56,6 @@ export function Segmented<T extends string>({
   focusKey?: string;
   /** Each option as wide as its label (in a chip row), instead of sharing the width. */
   hug?: boolean;
-  /** Over a picture: a scrim track and a solid chosen option, legible on any art. */
-  overArt?: boolean;
   style?: StyleProp<ViewStyle>;
 }): ReactElement {
   const u = useUi();
@@ -69,7 +64,7 @@ export function Segmented<T extends string>({
   const pad = u.size(3, 4);
   const track = [
     { flexDirection: 'row' as const, height: h, paddingHorizontal: pad, borderRadius: u.radius.control },
-    { borderWidth: 1, borderColor: overArt ? media.hairline : color.hairline },
+    { borderWidth: 1, borderColor: color.hairline },
     icons || hug ? { alignSelf: 'flex-start' as const } : null,
   ];
   const body = (
@@ -112,7 +107,7 @@ export function Segmented<T extends string>({
                     borderRadius: u.radius.control,
                   }}
                 >
-                  <Pill on={on && !(u.tv && focused)} radius={u.radius.control} solid={overArt} />
+                  <Pill on={on && !(u.tv && focused)} radius={u.radius.control} />
                   {o.icon && icons ? (
                     // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
                     <View>
@@ -127,7 +122,7 @@ export function Segmented<T extends string>({
                       variant="caption"
                       tone={on || (u.tv && focused) ? 'bone' : 'ash'}
                       numberOfLines={1}
-                      style={[font('600'), overArt && on ? { color: media.onSolid } : null]}
+                      style={font('600')}
                     >
                       {o.label}
                     </Text>
@@ -143,16 +138,9 @@ export function Segmented<T extends string>({
   return (
     // The remote enters on the chosen option.
     <FocusGroup focusKey={focusKey} preferred={focusKey && `${focusKey}-${value}`} style={style}>
-      {overArt ? (
-        // Over art a flat scrim: the system's glass let bright art through and the labels went (owner, on an iPhone).
-        <OnMedia.Provider value={true}>
-          <View style={[track, { backgroundColor: media.scrim }]}>{body}</View>
-        </OnMedia.Provider>
-      ) : (
-        <Surface fill={color.wash} scheme={scheme()} style={track}>
-          {body}
-        </Surface>
-      )}
+      <Surface fill={color.wash} scheme={scheme()} style={track}>
+        {body}
+      </Surface>
     </FocusGroup>
   );
 }

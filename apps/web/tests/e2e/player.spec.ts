@@ -90,7 +90,7 @@ async function playFirstEpisode(page: Page, keys = false): Promise<void> {
     await page.getByTestId('card-browse-trending-0').click();
   } else {
     await page.getByTestId('menu-browse').click();
-    await page.getByTestId('browse-movie-to-series').click();
+    await page.getByTestId('browse-to-series').click();
     await page.getByTestId('card-browse-series-trending-0').click();
   }
   await expect(page.getByTestId('screen-title')).toBeVisible();

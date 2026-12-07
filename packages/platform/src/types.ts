@@ -259,6 +259,14 @@ export interface DragXOptions {
   onEnd(vx: number): void;
 }
 
+/** A sideways swipe over a page whose own lists scroll (a phone's Browse, from one side to the other,
+ *  `Platform.useSwipeX`). It takes only what nothing under the finger wants: a row or a pager that scrolls sideways keeps
+ *  its own swipe. */
+export interface SwipeXOptions {
+  /** Released far or fast enough: 'left' is the finger moving left (the next side), 'right' back. */
+  onSwipe(way: 'left' | 'right'): void;
+}
+
 export interface DragX {
   /** Spread on a view that holds the list. */
   readonly handlers: object;
@@ -536,6 +544,9 @@ export interface Platform {
   /** Touch builds: a hook giving a sideways drag over a vertical list (the Guide's time). Undefined where useGestures
    *  is. Static: call it on every render where it exists. */
   readonly useDragX?: (o: DragXOptions) => DragX;
+  /** Touch builds: a hook giving the handlers (spread on the page) of a sideways swipe across a page. Undefined where
+   *  useGestures is. Static. */
+  readonly useSwipeX?: (o: SwipeXOptions) => object;
   /** Touch builds: a hook giving a row dragged to a new place (reordering). Undefined where useGestures is. Static. */
   readonly useDragY?: (o: DragYOptions) => DragY;
   /** Touch builds: a hook giving the handlers that turn a page pulled down from its top into `onPull`; spread on the page's

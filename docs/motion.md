@@ -28,20 +28,20 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
 
 Durations (ms; hero, wipe and wash are the platform kit's own):
 
-| Name                          | ms              |
-| ----------------------------- | --------------- |
-| lids (the lids' fade)         | 80              |
-| press                         | 100             |
-| fast (focus lift, bleed)      | 140             |
-| eyes                          | 160             |
-| fade                          | 180             |
-| enter (dialogs, sheets, rows) | 220             |
-| open (TV card opening)        | 280             |
-| hero (billboard crossfade)    | 300             |
-| stamp (the first board's)     | 320             |
-| wipe                          | 570 (270 + 300) |
-| lap                           | 1400            |
-| wash (skeleton pulse)         | 1400            |
+| Name                                | ms              |
+| ----------------------------------- | --------------- |
+| lids (the lids' fade)               | 80              |
+| press                               | 100             |
+| fast (focus lift, bleed)            | 140             |
+| eyes                                | 160             |
+| fade                                | 180             |
+| enter (dialogs, sheets, rows)       | 220             |
+| open (TV card opening, word stroke) | 280             |
+| hero (billboard crossfade)          | 300             |
+| stamp (the first board's)           | 320             |
+| wipe                                | 570 (270 + 300) |
+| lap                                 | 1400            |
+| wash (skeleton pulse)               | 1400            |
 
 Curves:
 
@@ -133,6 +133,12 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   the logo keeps its pulse); a source that did not play: One eye open while the arc keeps turning, its eye re-opening
   per source; first frame: the Play stamps, he wakes and the opening card fades into the picture (fade 180). Refused,
   busy or offline: the arc stops, the card shows One eye open with the Stone Play (static).
+- **Word switch** (Browse's Film | Series, `ui/WordSwitch`): the stroke lifts from the old word and draws under the
+  new one, both from left to right at once, `open` 280 WIPE_OUT: a clip of the word's width (`overflow: hidden`) slides
+  right by its width over the static `word.svg`, which slides back as far, so only translates move. The page under it
+  changes in place: the old one fades out drifting up 8 pt (220 MOVE), the new one fades in from 8 pt below (220
+  ENTER); each stays mounted (its scroll, filters and focus), and a sideways swipe plays the same change. Never a
+  sideways slide. Reduced motion: the stroke moves at once, the pages only fade; Animations off and `lowEnd`: at once.
 - **A press** shows only the pressed state (`docs/design.md`): no stamp, no bleed. Haptics follow `docs/platforms.md`
   (none for a plain press).
 - **Success toast**: the toast enters as today (y 12 → 0 + fade, 200) with the mark already Awake: no second animation.

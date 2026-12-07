@@ -5,10 +5,11 @@
 // Filters.tsx) sit under the name: once any filter or sort is chosen the page is one endless grid of what matches, and
 // Clear brings the rows back. Searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to
 // the same card.
-// A phone's Browse (no `type`): both pages side by side, a Film | Series switch in their header, a sideways swipe from
-// one to the other; each keeps its place. Pulled down from its top, a phone's page opens Search.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+// A phone's Browse (no `type`): both pages in one place, the words Film | Series over them (ui/WordSwitch: the chosen
+// one underlined by a brush stroke), a sideways swipe from one to the other; the old page fades out, the new one fades
+// in, and each keeps its place. Pulled down from its top, a phone's page opens Search.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { ScrollView, View } from 'react-native';
 import type { MediaType, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
@@ -21,13 +22,15 @@ import {
   Notice,
   FocusGroup,
   Row,
-  Segmented,
+  WordPage,
+  WordSwitch,
   createListFocus,
   getCurrentFocusKey,
   rowHeight,
   setFocus,
+  wordSwitchHeight,
   type CardItem,
-  type SegmentedOption,
+  type WordOption,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
@@ -64,10 +67,13 @@ const SIDES: readonly MediaType[] = ['movie', 'series'];
 /** The side last shown: Browse opened again from the bar (from its start) shows it. */
 let lastSide: MediaType = 'movie';
 
-/** Movies and Series on one page (a phone's Browse): a horizontal pager of the two, each mounted once it was shown and
- *  kept, so a switch keeps its scroll, its hero and its rows; the switch and a sideways swipe move between them. */
+/** Touch builds only: a sideways swipe across the page. */
+const useSwipeX = platform.useSwipeX ?? ((): object => ({}));
+
+/** Movies and Series on one page (a phone's Browse): the two pages in one place, each mounted once it was shown and
+ *  kept, so a switch keeps its scroll, its hero and its rows; the words and a sideways swipe move between them. */
 function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElement {
-  const { u } = useFrame();
+  const frame = useFrame();
   const shell = useStrings(shellStrings);
   const [side, setSide] = useState<MediaType>(saved?.side ?? lastSide);
   useEffect(() => {
@@ -76,19 +82,13 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
   const [opened, setOpened] = useState<ReadonlySet<MediaType>>(() => new Set([side]));
   if (!opened.has(side)) setOpened(new Set(opened).add(side));
   useSearchScope({ kind: side });
-  const sideNow = useRef(side);
-  sideNow.current = side;
-  // Each side's place: the side that leaves saves both (the other one's from its snapshot). It is the side shown, as
-  // only it can be touched: the pager's scroll may not have said so yet (a swipe's last position comes up to 100 ms
-  // late on the web, after RNW's scrollEventThrottle), and a stale side would bring the other side back.
+  // Each side's place: the side that leaves saves both (the other one's from its snapshot).
   const kept = useRef<BothSaved>(saved ?? { side });
   const snaps = useRef<Partial<Record<MediaType, () => RowsSaved>>>({});
   const saves = useMemo(() => {
     const of = (type: MediaType) => (s: RowsSaved) => {
       const other = type === 'movie' ? 'series' : 'movie';
       const o = snaps.current[other]?.();
-      sideNow.current = type;
-      setSide(type);
       kept.current = { ...kept.current, side: type, [type]: s, ...(o ? { [other]: o } : {}) };
       save(kept.current);
     };
@@ -105,59 +105,28 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
     }),
     [],
   );
-  const pager = useRef<ScrollViewInstance>(null);
-  // The switch's side, while the pager glides there: the pages it passes are not chosen.
-  const gliding = useRef<MediaType | undefined>(undefined);
-  const width = u.width;
-  // The side shown, at once (Back, a rotation), and again once the pager has its size (a page mounts before it).
-  const place = useCallback(() => {
-    if (!gliding.current) pager.current?.scrollTo({ x: sideNow.current === 'series' ? width : 0, animated: false });
-  }, [width]);
-  useLayoutEffect(place, [place]);
-  // Shown again after it was kept below a page (an edge-swipe device): a hidden DOM page lost its scroll. Before the
-  // paint, so the other side never flashes.
-  useLayoutEffect(() => {
-    if (top) place();
-  }, [top, place]);
-  const go = useCallback(
-    (s: MediaType) => {
-      gliding.current = s;
-      setSide(s);
-      pager.current?.scrollTo({ x: s === 'series' ? width : 0, animated: true });
+  const swipe = useSwipeX({
+    onSwipe: (way) => {
+      const to: MediaType = way === 'left' ? 'series' : 'movie';
+      if (to === side) return;
+      platform.haptic?.('select');
+      setSide(to);
     },
-    [width],
-  );
+  });
   const options = useMemo(
     () =>
-      SIDES.map((s): SegmentedOption<MediaType> => ({
+      SIDES.map((s): WordOption<MediaType> => ({
         id: s,
         label: s === 'movie' ? shell.sections.movies : shell.sections.series,
+        testID: `browse-to-${s}`,
       })),
     [shell],
   );
+  const room = wordSwitchHeight(frame.u, frame.top);
   return (
-    <ScrollView
-      ref={pager}
-      horizontal
-      pagingEnabled
-      showsHorizontalScrollIndicator={false}
-      scrollEventThrottle={32}
-      onLayout={place}
-      onContentSizeChange={place}
-      onScroll={(e) => {
-        const x = e.nativeEvent.contentOffset.x;
-        const s = SIDES[Math.max(0, Math.min(1, Math.round(x / width)))]!;
-        if (gliding.current) {
-          if (Math.abs(x - (gliding.current === 'series' ? width : 0)) < 2) gliding.current = undefined;
-          return;
-        }
-        if (s !== sideNow.current) setSide(s);
-      }}
-      style={{ flex: 1 }}
-      testID="screen-browse"
-    >
+    <View style={{ flex: 1 }} testID="screen-browse" {...swipe}>
       {SIDES.map((s) => (
-        <View key={s} style={{ width, flex: 1 }} testID={`browse-side-${s}`}>
+        <WordPage key={s} shown={side === s} testID={`browse-side-${s}`}>
           {opened.has(s) ? (
             <Rows
               params={s === 'movie' ? MOVIE : SERIES}
@@ -165,20 +134,20 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
               save={saves[s]}
               top={top && side === s}
               register={registers[s]}
-              head={(overArt) => (
-                <Segmented
-                  options={options.map((o) => ({ ...o, testID: `browse-${s}-to-${o.id}` }))}
-                  value={s}
-                  onChange={go}
-                  focusKey={`browse-${s}-side`}
-                  overArt={overArt}
-                />
-              )}
+              room={room}
             />
           ) : null}
-        </View>
+        </WordPage>
       ))}
-    </ScrollView>
+      <WordSwitch<MediaType>
+        options={options}
+        value={side}
+        onChange={setSide}
+        top={frame.top}
+        focusKey="browse-side"
+        testID="browse-switch"
+      />
+    </View>
   );
 }
 const MOVIE: Params = { type: 'movie' };
@@ -234,16 +203,18 @@ function Rows({
   saved,
   save,
   top,
-  head,
+  room,
   register,
 }: ScreenProps<Params, RowsSaved> & {
-  /** A phone's Browse: the Film | Series switch in place of the page's name (over the billboard's art, or not). */
-  head?(overArt: boolean): ReactElement;
+  /** A phone's Browse: the height of the Film | Series words over the page, in place of its name (the billboard's art
+   *  runs under them; anything else starts below). */
+  room?: number;
   /** A phone's Browse: how to read this side's place when the other side leaves. */
   register?(snapshot: () => RowsSaved): void;
 }): ReactElement {
   const type: MediaType = params.type === 'series' ? 'series' : 'movie';
-  const pre = prefixOf(type, !!head);
+  const both = room !== undefined;
+  const pre = prefixOf(type, both);
   const CHIPS = `${pre}-filters`;
   const frame = useFrame();
   const { u } = frame;
@@ -343,7 +314,7 @@ function Rows({
   }, [filtered, mounted, rested, blocks, rows, load]);
 
   const leaveNow = useRef<() => void>(() => undefined);
-  const pull = usePullSearch({ top, onScroll, leave: () => leaveNow.current() });
+  const pull = usePullSearch({ top, onScroll, leave: () => leaveNow.current(), below: room });
 
   // ── The hero: the visit's pick from the first row (Trending), once it has answered ──
   const firstList = rows[0] ? lists.get(rows[0].row) : undefined;
@@ -574,40 +545,45 @@ function Rows({
       />
     ) : null;
 
-  // Phones: the name (Browse: the Film | Series switch), over the hero's art or above the grid; the chips under the
-  // billboard, or under the name above the grid. Wide: the name and the chips on one line, where ARVIO's service page
-  // has its header.
-  const header = u.stacked ? (
-    <View
-      style={[
-        { flexDirection: 'row', alignItems: 'center' },
-        showHero
-          ? { position: 'absolute', top: frame.top + 6, left: u.gutter, right: u.gutter }
-          : { paddingTop: frame.top + 6, paddingHorizontal: u.gutter, paddingBottom: 8 },
-      ]}
-    >
-      {head ? <View style={{ width: 220 }}>{head(showHero)}</View> : <PageTitle title={title} style={{ flex: 1 }} />}
-    </View>
-  ) : (
-    <View
-      style={[
-        { flexDirection: 'row', alignItems: 'center' },
-        showHero
-          ? { position: 'absolute', top: u.px(40), left: u.gutter, right: u.gutter }
-          : { minHeight: headH, paddingVertical: u.px(24), paddingHorizontal: u.gutter },
-      ]}
-    >
-      <Text
-        variant="title"
-        numberOfLines={1}
-        accessibilityRole="header"
-        style={{ marginRight: u.px(40), flexShrink: 0 }}
+  // Phones: the name, over the hero's art or above the grid (Browse: room for the Film | Series words above the grid,
+  // none over the art, which runs under them); the chips under the billboard, or under the name above the grid. Wide:
+  // the name and the chips on one line, where ARVIO's service page has its header.
+  const header =
+    both && u.stacked ? (
+      showHero ? null : (
+        <View style={{ height: room }} />
+      )
+    ) : u.stacked ? (
+      <View
+        style={[
+          { flexDirection: 'row', alignItems: 'center' },
+          showHero
+            ? { position: 'absolute', top: frame.top + 6, left: u.gutter, right: u.gutter }
+            : { paddingTop: frame.top + 6, paddingHorizontal: u.gutter, paddingBottom: 8 },
+        ]}
       >
-        {title}
-      </Text>
-      <View style={{ flex: 1 }}>{chips}</View>
-    </View>
-  );
+        <PageTitle title={title} style={{ flex: 1 }} />
+      </View>
+    ) : (
+      <View
+        style={[
+          { flexDirection: 'row', alignItems: 'center' },
+          showHero
+            ? { position: 'absolute', top: u.px(40), left: u.gutter, right: u.gutter }
+            : { minHeight: headH, paddingVertical: u.px(24), paddingHorizontal: u.gutter },
+        ]}
+      >
+        <Text
+          variant="title"
+          numberOfLines={1}
+          accessibilityRole="header"
+          style={{ marginRight: u.px(40), flexShrink: 0 }}
+        >
+          {title}
+        </Text>
+        <View style={{ flex: 1 }}>{chips}</View>
+      </View>
+    );
   const phoneChips = u.stacked && chips ? <View style={{ paddingVertical: 4 }}>{chips}</View> : null;
 
   const gridView = filtered ? (
@@ -646,7 +622,7 @@ function Rows({
     return (
       <View
         style={{ flex: 1, paddingBottom: filtered ? frame.bottom : 0 }}
-        testID={head ? `${pre}-page` : 'screen-browse'}
+        testID={both ? `${pre}-page` : 'screen-browse'}
       >
         {gridView ?? (
           <ScrollView
@@ -654,7 +630,7 @@ function Rows({
             style={{ flex: 1 }}
             scrollEventThrottle={64}
             {...pull.handlers}
-            testID={head ? `${pre}-scroll` : undefined}
+            testID={both ? `${pre}-scroll` : undefined}
             showsVerticalScrollIndicator={false}
           >
             <View onLayout={onLead}>
@@ -671,7 +647,7 @@ function Rows({
     );
   }
   return (
-    <View style={{ flex: 1 }} testID={head ? `${pre}-page` : 'screen-browse'}>
+    <View style={{ flex: 1 }} testID={both ? `${pre}-page` : 'screen-browse'}>
       {showHero ? <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} /> : null}
       {showHero ? billboard : header}
       {gridView ?? (

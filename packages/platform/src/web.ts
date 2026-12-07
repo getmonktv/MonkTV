@@ -6,7 +6,7 @@ import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
 import { pickPhoto } from './dom/photo';
-import { useDragX, useDragY, useGestures, usePullDown } from './gestures';
+import { useDragX, useDragY, useGestures, usePullDown, useSwipeX } from './gestures';
 
 /** Under the dev server and in the e2e build only (a shipped build defines it false): `?look=apple|apple-glass|material`
  *  draws a touch idiom, for screenshots. */
@@ -59,7 +59,7 @@ const dom = domPlatform({
   speech,
   pickPhoto,
   // Touch screens only: with a mouse, a click shows or hides the HUD at once and nothing else.
-  ...(touch ? { useGestures, useDragX, useDragY, usePullDown } : {}),
+  ...(touch ? { useGestures, useDragX, useSwipeX, useDragY, usePullDown } : {}),
 });
 
 export const platform = dom.platform satisfies Platform;

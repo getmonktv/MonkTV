@@ -245,11 +245,13 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   releases or Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in
   View all. Any filter or sort set: the same page is one endless grid of `discoverRow` (`GridArea`), and Clear brings
   the rows back. View all opens a row's whole list (`params.grid`, `Grid.tsx`: `row`, or a filtered row's `sort` and
-  `genre`; no chips). Each page keeps its filters in its nav entry; Cinemeta has no filters. A phone's Browse (`browse` without `type`) holds both pages in a horizontal pager (each
-  mounted once shown and kept, with its own focus and test ids `browse-movie-*` / `browse-series-*`), a Film | Series
-  switch in their header; the nav entry keeps the side and both places (the side that leaves reads the other's). The
-  side saved is the one that leaves (only the side shown can be touched), never the pager's last `onScroll`: on the web
-  RNW throttles it (`scrollEventThrottle`) and sends a swipe's last position up to 100 ms late.
+  `genre`; no chips). Each page keeps its filters in its nav entry; Cinemeta has no filters. A phone's Browse (`browse` without `type`) stacks both pages in one place (`ui/WordSwitch`'s
+  `WordPage`: each mounted once shown and kept, the hidden one see-through and untouchable, so it keeps its scroll; its
+  own focus and test ids `browse-movie-*` / `browse-series-*`) under one `WordSwitch` (`browse-to-movie` /
+  `browse-to-series`) on a band of page colour; the rows' billboard runs under the band, a grid starts below it
+  (`room`). A sideways swipe is `platform.useSwipeX`: bubbling, so rows and the billboard's pager keep theirs (native
+  scroll views take the touch back; on the DOM it ignores a finger on anything that scrolls sideways). The nav entry
+  keeps the side and both places; the side saved is the one that leaves (only the side shown can be touched).
 - **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
   floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs
   (`browse/Filters.tsx`), in Search and the Movies / Series pages. The sort is optional: unset, TMDB's popularity and

@@ -1,6 +1,7 @@
 // The texture (docs/design.md › Texture). The brush marks: static shapes from docs/design/brush/, stretched to the size
-// given and tinted with one colour: `rule` under page titles (phones and desktop), `cap` at the end of a progress fill,
-// `tab` under the current dock or Android bar tab, `rail` beside the current rail icon. Never animated or filtered.
+// given and tinted with one colour: `rule` under page titles (phones and desktop), `word` under a word switch's chosen
+// word, `cap` at the end of a progress fill, `tab` under the current dock or Android bar tab, `rail` beside the current
+// rail icon. Never animated or filtered (a word switch moves the views that hold one).
 import { memo, type ReactElement } from 'react';
 import Svg, { Path } from 'react-native-svg';
 
@@ -11,6 +12,13 @@ const BRUSH = {
       'M2 6.2C14 2.6 60 3.1 160 3.6S360 4.2 392 4.6C396 4.8 399 5.6 399 6.3C399 7 396 7.6 391 7.8C350 8.3 260 8.6 160 8.5S20 8.8 8 8.6C3 8.5 1 7.4 2 6.2Z',
     ],
     faint: 'M380 4.4L420 4.9 420 5.3 380 5.2ZM378 6.8L414 7 414 7.4 378 7.4Z',
+  },
+  word: {
+    box: '0 0 100 10',
+    d: [
+      'M1.2 5.4C3 3.2 12 2.6 30 2.7S70 2.2 88 2.6C94 2.8 98.6 3.4 99.2 4.4C99.6 5.2 97 5.9 92 6.3C78 7.3 58 7.2 40 7.4S12 8.4 5 8C2 7.8.4 6.6 1.2 5.4Z',
+    ],
+    faint: 'M84 7.2L99 6.3 99.4 6.8 85 7.9Z',
   },
   cap: { box: '0 0 12 10', d: ['M0 0L12 3.5L8.4 5L12 6.8L0 10Z'], faint: undefined },
   tab: {

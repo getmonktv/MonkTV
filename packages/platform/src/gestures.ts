@@ -1,10 +1,10 @@
 // Touch gestures (phones, tablets, touch browsers): the player's taps, double taps, held finger, vertical slides and
-// sideways drags (scrubbing) on one view, a sideways drag over a vertical list (the Guide's time), a row dragged to a
-// new place and a page pulled down from its top. Only touch builds
+// sideways drags (scrubbing) on one view, a sideways drag over a vertical list (the Guide's time), a sideways swipe
+// across a page (Browse's sides), a row dragged to a new place and a page pulled down from its top. Only touch builds
 // import this file: Tizen, webOS and native TV builds carry none of it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform as RN } from 'react-native';
-import type { DragX, DragXOptions, DragY, DragYOptions, GestureOptions, PullDownOptions } from './types';
+import type { DragX, DragXOptions, DragY, DragYOptions, GestureOptions, PullDownOptions, SwipeXOptions } from './types';
 
 /** A second tap within this many ms is a double tap; a single tap waits as long. */
 export const DOUBLE_TAP_MS = 300;
@@ -177,6 +177,47 @@ export function useDragX(o: DragXOptions): DragX {
     return { handlers, scrollStyle: RN.OS === 'web' ? { touchAction: 'pan-y' } : undefined };
   }, []);
   return { ...made, scrollEnabled: RN.OS === 'web' ? undefined : !dragging };
+}
+
+/** A swipe counts past this distance (px), or faster than SWIPE_V (px/ms) the same way. */
+const SWIPE = 56;
+const SWIPE_V = 0.4;
+
+/** A DOM node, as far as a swipe needs it (this file also builds without the DOM's types). */
+interface Node_ {
+  parentElement: Node_ | null;
+  scrollWidth: number;
+  clientWidth: number;
+}
+const style = (globalThis as unknown as { getComputedStyle?: (n: Node_) => { overflowX: string } }).getComputedStyle;
+/** The DOM: the finger is on something that scrolls sideways (a row, a pager), which keeps its swipe. Native scroll
+ *  views take the touch back themselves (the page's responder ends). */
+function onSideScroll(target: unknown): boolean {
+  if (RN.OS !== 'web' || !style) return false;
+  for (let n = target as Node_ | null; n; n = n.parentElement)
+    if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(style(n).overflowX)) return true;
+  return false;
+}
+
+/** Hook: a sideways swipe across a page. In the bubbling phase, so a row or pager that scrolls sideways under the finger
+ *  keeps it; only a move twice as sideways as up or down counts, and it decides on release, so nothing moves while the
+ *  finger drags. */
+export function useSwipeX(o: SwipeXOptions): object {
+  const latest = useRef(o);
+  latest.current = o;
+  return useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (e, s) =>
+          Math.abs(s.dx) > SLOP && Math.abs(s.dx) > 2 * Math.abs(s.dy) && !onSideScroll(e.nativeEvent.target),
+        onPanResponderTerminationRequest: () => true,
+        onPanResponderRelease: (_e, s) => {
+          const far = Math.abs(s.dx) > SWIPE || (Math.abs(s.vx) > SWIPE_V && Math.sign(s.vx) === Math.sign(s.dx));
+          if (far && Math.abs(s.dx) > 2 * Math.abs(s.dy)) latest.current.onSwipe(s.dx < 0 ? 'left' : 'right');
+        },
+      }).panHandlers,
+    [],
+  );
 }
 
 /** The DOM's document, as far as a drag needs it (this file also builds without the DOM's types). */

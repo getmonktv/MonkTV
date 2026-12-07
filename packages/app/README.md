@@ -55,7 +55,7 @@ per input. Screens only compose them.
   (`scrim()`, `fade()`, `veil()`) stays inside the kit: screens use the roles and `Fade`
 - `Button` (`play`, `primary`, secondary, `selected`, `disabled`, `stays`), `IconButton`, `ActionButton` /
   `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`, `note`) and `FilterChip` (a
-  chip row's), `Segmented` (`hug` in a chip row), `Line` and `Switch`, `TextField` (`next`: Return reads Next; `then`:
+  chip row's), `Segmented` (`hug` in a chip row), `WordSwitch` and its `WordPage` (pages told by their names: Browse), `Line` and `Switch`, `TextField` (`next`: Return reads Next; `then`:
   the last field's Done gives the remote's focus to the main button; `onSearch`; Return never submits; a `url` field
   cleans and wraps a link), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `Row`, `Sheet` / `Dialog`
   (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard), `AvatarArt` (a profile

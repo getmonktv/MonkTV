@@ -57,6 +57,7 @@ export { Sheet, Dialog } from './Sheet';
 export { Portal, useLayerOpen } from './Layer';
 export { Header, BackButton, BackPage, ChromeButton, PageTitle, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
+export { WordSwitch, WordPage, wordSwitchHeight, type WordOption } from './WordSwitch';
 export { toast } from './Toast';
 export { ScrollPage, ringRoom } from './ScrollPage';
 export { IconButton } from './IconButton';

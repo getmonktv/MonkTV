@@ -584,7 +584,7 @@ test.describe('phone', () => {
     await page.getByTestId('menu-browse').click();
     await expect(page.getByTestId('card-browse-movie-trending-0')).toBeVisible();
     await shot(page, '09-phone-movies');
-    await page.getByTestId('browse-movie-to-series').click();
+    await page.getByTestId('browse-to-series').click();
     await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
     await shot(page, '09-phone-series');
     await page.getByTestId('menu-search').click();

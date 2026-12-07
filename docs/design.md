@@ -202,8 +202,10 @@ except icons and labels of 19 px bold and up.
   mount on versus off.
 - **Brush marks are static images** (`docs/design/brush/`, tinted with the text colour): `rule.svg` under page titles
   on phones and desktop (column wide, 12 pt / 10 px tall; a 1 px line on TV), `cap.svg` at the end of progress fills
-  (bar height, 3 × as wide, the fill's colour), `tab.svg` under the current dock and Android bar tab (18 × 4 pt),
-  `rail.svg` beside the current rail icon (6 × 40 px at 1080p, through `u.px`). No animated path, mask or filter.
+  (bar height, 3 × as wide, the fill's colour), `tab.svg` under the current dock and Android bar tab (18 × 4 pt), `word.svg` under a word switch's
+  chosen word,
+  `rail.svg` beside the current rail icon (6 × 40 px at 1080p, through `u.px`). No animated path, mask or filter (a word switch slides
+  the clip that holds its stroke).
 - **The mark's dry brush is drawn, never filtered**: the first board drew its hero through a turbulence filter; the
   mark bakes that bleed into static shapes (traced from the board at 3200 px), so every build draws the same
   rough edges and dry tail and no build runs an SVG filter, mask or stroke animation.
@@ -470,8 +472,12 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
-  Over art (Browse's Film | Series on the billboard): a flat scrim track (Night 80 %, no glass even on iOS: the glass
-  let bright art wash the labels out), the chosen option a solid Paper pill with a Night label, the others Paper.
+- **Word switch** (`WordSwitch`, Browse's Film | Series; owners, Dec 2026, in place of a Segmented that read as tabs):
+  the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
+  it (its width, 8 pt / 10 px, text colour), the others text2; each a tab, 44 pt tall to touch · ring on TV. They sit
+  on a band of page colour from the screen's edge to under the stroke, then the page's own fade, so text and text2
+  keep their contrast over the billboard's art and over rows scrolled under them. The pages under it change in place,
+  never by a sideways slide (`docs/motion.md` › Word switch).
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
   system switch tinted Ink / Paper; Android: M3 in the same colours · ring.
 - **Stepper and Choice** (`PlaybackSheet`): as Segmented.
@@ -542,8 +548,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 - **Phones**: a bar of four sections, Home, Browse, TV and Library, and Search apart at its end as a round button
   (iOS 26's search tab: the system's own bar on an iPhone; Material 3 on Android; the dock elsewhere). Settings is
-  Home's gear. Browse is Movies and Series on one page: a Film | Series switch in its header, a sideways swipe between
-  them, each side kept where it was left (its filters too).
+  Home's gear. Browse is Movies and Series on one page: the words Film | Series at its top (Word switch), a sideways swipe
+  between them (rows and the billboard's pages keep their own swipe), each side kept where it was left (its filters
+  too).
 - **Browse and Search follow one rule**: with no filter set, rows (Browse: the billboard, then its rows; Search: its
   Discover rows); once any filter or sort is chosen (Popular picked by hand too), one endless grid of what matches, no
   billboard. Clear filters × (the first chip once one is set) brings the rows back. The filter chips are the only

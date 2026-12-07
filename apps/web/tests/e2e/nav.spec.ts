@@ -61,6 +61,7 @@ test.describe('phone', () => {
 
   test('N1. @phone the bar: Home, Browse, TV, Library and Search apart; Browse switches Movies | Series and keeps each side', async ({
     page,
+    browserName,
   }) => {
     await openApp(page);
     for (const id of ['home', 'browse', 'tv', 'library', 'search'])
@@ -79,14 +80,22 @@ test.describe('phone', () => {
     await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeVisible();
     await expect(page.getByTestId('menu-browse')).toHaveAttribute('aria-selected', 'true');
     await shot(page, 'N1-phone-browse-movies');
-    // The switch: Series, then Movies again.
+    // The words: Series, then Movies again. The page shown is opaque and on top; the other one stays mounted, hidden.
     const scroller = (side: 'movie' | 'series') => page.getByTestId(`browse-${side}-scroll`);
-    await movies.getByTestId('browse-movie-to-series').click();
+    const shows = async (side: 'movie' | 'series') => {
+      await expect(page.getByTestId(`browse-to-${side}`)).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByTestId(`browse-side-${side}`)).toHaveCSS('opacity', '1');
+      await expect(page.getByTestId(`browse-side-${side === 'movie' ? 'series' : 'movie'}`)).toHaveCSS('opacity', '0');
+    };
+    await page.getByTestId('browse-to-series').click();
     await expect(series.getByTestId('card-browse-series-trending-0')).toBeInViewport();
-    await expect(series.getByTestId('browse-series-to-series')).toHaveAttribute('aria-checked', 'true');
+    await shows('series');
+    // No sideways slide: both pages sit in the same place.
+    const at = async (side: 'movie' | 'series') => (await page.getByTestId(`browse-side-${side}`).boundingBox())!.x;
+    expect(await at('series')).toBe(await at('movie'));
     await shot(page, 'N1-phone-browse-series');
-    await series.getByTestId('browse-series-to-movie').click();
-    await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeInViewport();
+    await page.getByTestId('browse-to-movie').click();
+    await shows('movie');
     // Movies scrolled down, a sideways swipe to Series (from its top), and back: Movies where it was left.
     await page.waitForTimeout(800);
     await scroller('movie').evaluate((el) => {
@@ -95,23 +104,50 @@ test.describe('phone', () => {
     await page.waitForTimeout(300);
     const kept = await scroller('movie').evaluate((el) => el.scrollTop);
     expect(kept).toBeGreaterThan(500);
-    const swipe = (to: 'movie' | 'series') =>
-      page.getByTestId('screen-browse').evaluate((el, s) => {
-        el.scrollLeft = s === 'series' ? el.clientWidth : 0;
-      }, to);
+    // A finger swiping across the words' band (a row's posters and the billboard's pages keep their own swipe). Touch
+    // events come only through Chromium's CDP: WebKit (e2e:iphone) taps the words instead.
+    const finger = browserName === 'chromium';
+    const cdp = finger ? await page.context().newCDPSession(page) : undefined;
+    const swipe = async (to: 'movie' | 'series', y = 20) => {
+      if (!cdp) return page.getByTestId(`browse-to-${to}`).click();
+      const [from, end] = to === 'series' ? [330, 60] : [60, 330];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+      for (let i = 1; i <= 8; i++)
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: from + ((end - from) * i) / 8, y }],
+        });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // The middle of a poster in view on that side.
+    const posterY = (side: 'movie' | 'series') =>
+      page.getByTestId(`browse-side-${side}`).evaluate((el) => {
+        const cards = Array.from(el.querySelectorAll('[data-testid^="card-browse-"]')).map((c) =>
+          c.getBoundingClientRect(),
+        );
+        const r = cards.find((c) => c.top > 200 && c.bottom < 700)!;
+        return r.top + r.height / 2;
+      });
     await swipe('series');
-    await expect.poll(() => series.getByTestId('browse-series-to-series').getAttribute('aria-checked')).toBe('true');
+    await shows('series');
     expect(await scroller('series').evaluate((el) => el.scrollTop)).toBe(0);
     await swipe('movie');
-    await expect.poll(() => movies.getByTestId('browse-movie-to-movie').getAttribute('aria-checked')).toBe('true');
+    await shows('movie');
     expect(await scroller('movie').evaluate((el) => el.scrollTop)).toBe(kept);
+    // A sideways swipe on a row's posters scrolls the row: the side stays.
+    if (finger) {
+      await swipe('series', await posterY('movie'));
+      await page.waitForTimeout(400);
+      await shows('movie');
+    }
     // Back from a title: the side and its place.
     await swipe('series');
-    await expect.poll(() => series.getByTestId('browse-series-to-series').getAttribute('aria-checked')).toBe('true');
+    await shows('series');
     await series.getByTestId('card-browse-series-trending-1').click();
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId('browse-side-series').getByTestId('card-browse-series-trending-1')).toBeInViewport();
+    await shows('series');
     // No per-page search: Browse's header has the switch only, the filter chips under the billboard.
     await expect(page.locator('[data-testid="browse-search"], [data-testid="browse-q"]')).toHaveCount(0);
   });
@@ -128,9 +164,9 @@ test.describe('phone', () => {
     await expect(page.getByTestId('browse-movie-filters')).toBeVisible();
     await expect(movies.getByTestId('browse-movie-f-sort')).toHaveText('Sort');
     await expect(movies.getByTestId('browse-movie-play')).toBeVisible();
-    // The switch over the art: each label holds against its own fill at 4.5:1 or more, the art (worst case white)
-    // under the track's scrim.
-    const contrast = await movies.getByTestId('browse-movie-to-movie').evaluate((chosen) => {
+    // The words over the art: each one holds against the band under it at 4.5:1 or more (the art, worst case white,
+    // under it), and the chosen one has the stroke.
+    const contrast = await page.getByTestId('browse-switch').evaluate((band) => {
       const rgb = (c: string): number[] => (c.match(/[\d.]+/g) ?? []).map(Number);
       const over = (top: string, under: number[]): number[] => {
         const [r, g, b, a = 1] = rgb(top);
@@ -144,22 +180,16 @@ test.describe('phone', () => {
         const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
         return (x! + 0.05) / (y! + 0.05);
       };
-      const tabs = chosen.parentElement!;
-      let track = tabs.parentElement!;
-      while (getComputedStyle(track).backgroundColor === 'rgba(0, 0, 0, 0)') track = track.parentElement!;
-      const behind = over(getComputedStyle(track).backgroundColor, [255, 255, 255]);
-      return Array.from(tabs.querySelectorAll('[role="tab"]')).map((tab) => {
+      return Array.from(band.querySelectorAll('[role="tab"]')).map((tab) => {
         const text = Array.from(tab.querySelectorAll('div')).find((d) => d.textContent && !d.children.length)!;
-        const on = tab.getAttribute('aria-checked') === 'true';
-        // The chosen option's own pill, else the track.
-        const pill = Array.from(tab.querySelectorAll('div')).find(
-          (d) =>
-            getComputedStyle(d).position === 'absolute' && getComputedStyle(d).backgroundColor !== 'rgba(0, 0, 0, 0)',
-        );
-        const fill = on && pill ? over(getComputedStyle(pill).backgroundColor, behind) : behind;
+        let under: Element = text;
+        while (getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement!;
+        const fill = over(getComputedStyle(under).backgroundColor, [255, 255, 255]);
         return ratio(over(getComputedStyle(text).color, fill), fill);
       });
     });
+    await expect(page.getByTestId('browse-to-movie').locator('svg')).toHaveCount(1);
+    await expect(page.getByTestId('browse-to-series').locator('svg')).toHaveCount(0);
     expect(contrast).toHaveLength(2);
     for (const c of contrast) expect(c).toBeGreaterThanOrEqual(4.5);
     await shot(page, 'N15-phone-browse-rows');
@@ -180,10 +210,10 @@ test.describe('phone', () => {
     await expect(movies.getByTestId('card-browse-movie-trending-0')).toHaveCount(0);
     await shot(page, 'N15-phone-browse-grid');
     // Series keeps its own: no filter, its rows.
-    await movies.getByTestId('browse-movie-to-series').click();
+    await page.getByTestId('browse-to-series').click();
     await expect(series.getByTestId('card-browse-series-trending-0')).toBeInViewport();
     await expect(series.getByTestId('browse-series-f-sort')).toHaveText('Sort');
-    await series.getByTestId('browse-series-to-movie').click();
+    await page.getByTestId('browse-to-movie').click();
     // Clear: the rows and the billboard again, the Sort chip unset.
     await movies.getByTestId('browse-movie-f-clear').click();
     await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeVisible();
@@ -232,8 +262,8 @@ test.describe('phone', () => {
     await expect(page.getByTestId('search-scope')).toHaveCount(0);
     // Browse on Series, the button: everything still; a search kept there.
     await page.getByTestId('menu-browse').click();
-    await page.getByTestId('browse-movie-to-series').click();
-    await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await page.getByTestId('browse-to-series').click();
+    await expect(page.getByTestId('card-browse-series-trending-0')).toBeVisible();
     await page.getByTestId('menu-search').click();
     await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await page.getByTestId('search-input').fill(word);
@@ -319,7 +349,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('search-scope')).toHaveCount(0);
     // From Browse's Series: Search on Series.
     await page.getByTestId('menu-browse').click();
-    await page.getByTestId('browse-movie-to-series').click();
+    await page.getByTestId('browse-to-series').click();
     await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
     await page.waitForTimeout(800);
     await drag(400, 560);
