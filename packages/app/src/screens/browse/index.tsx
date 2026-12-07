@@ -11,19 +11,8 @@ import type { MediaType, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
-import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
-import {
-  openTitle,
-  perCatalog,
-  playable,
-  recentHeroes,
-  sources,
-  useCatalog,
-  user,
-  useUser,
-  type ContinueEntry,
-} from '../../state';
+import { openTitle, perCatalog, recentHeroes, useCatalog, user, useUser } from '../../state';
 import {
   Button,
   ChromeButton,
@@ -33,7 +22,6 @@ import {
   Text,
   getCurrentFocusKey,
   rowHeight,
-  toast,
   useChrome,
   type CardItem,
   type SegmentedOption,
@@ -44,7 +32,7 @@ import { usePullSearch } from '../../shell/pull';
 import { useSearchScope } from '../../shell/scope';
 import { Billboard, BillboardArt } from '../home/Billboard';
 import { firstRow, heroPages, heroPool, pickHero, shortOverview } from '../home/model';
-import { useHero, useRowWindow } from '../home/page';
+import { useHero, useRowWindow, useStartTitle } from '../home/page';
 import { strings as homeStrings } from '../home/strings';
 import { pageRows, useGenres, useLists, type PageRow } from './data';
 import Grid, { type GridSaved } from './Grid';
@@ -250,7 +238,6 @@ function Rows({
   const c = useChrome();
   const t = useStrings(strings);
   const ht = useStrings(homeStrings);
-  const pt = useStrings(playStrings);
   const shell = useStrings(shellStrings);
   const lang = useLang();
   const catalog = useCatalog();
@@ -354,11 +341,7 @@ function Rows({
   latest.current = { blocks, cont };
   const place = useRef<{ row?: string; pos?: number }>({});
   const snapshot = useCallback(
-    (focus?: string): RowsSaved => ({
-      ...(focus ? { focus } : {}),
-      ...place.current,
-      ...(heroNow.current ? { hero: heroNow.current } : {}),
-    }),
+    (focus?: string): RowsSaved => ({ focus: focus || undefined, ...place.current, hero: heroNow.current }),
     [],
   );
   const leave = useCallback(() => save(snapshot(getCurrentFocusKey())), [save, snapshot]);
@@ -412,37 +395,12 @@ function Rows({
         if (!b) return;
         place.current = { row: rowId, pos: b.items?.length ?? 0 };
         const f = b.page.filters;
-        openGrid(
-          f
-            ? { grid: 'all', sort: f.sort, ...(f.genres[0] ? { genre: f.genres[0] } : {}) }
-            : { grid: 'all', row: b.page.row.id },
-        );
+        openGrid(f ? { grid: 'all', sort: f.sort, genre: f.genres[0] } : { grid: 'all', row: b.page.row.id });
       },
     }),
     [t, openGrid],
   );
-  const startTitle = useCallback(
-    (title: Title, e: ContinueEntry | undefined) => {
-      if (!sources.getState().entries.some((x) => x.enabled && playable(x))) {
-        toast(pt['no-sources']);
-        return;
-      }
-      leave();
-      nav.push('player');
-      const ep = e?.season !== undefined ? { season: e.season, episode: e.episode } : undefined;
-      const prefer =
-        e?.upNext && e.last
-          ? { sourceId: e.last.sourceId, ...(e.last.group ? { group: e.last.group } : {}) }
-          : undefined;
-      void player.playTitle(
-        title,
-        ep ?? (title.type === 'series' && !e ? { season: 1, episode: 1 } : undefined),
-        prefer,
-        e?.upNext,
-      );
-    },
-    [leave, pt],
-  );
+  const startTitle = useStartTitle(leave);
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
   const playLabel = resumeOf ? ht.resume : ht.play;
   const onPlay = useCallback(() => {
@@ -476,7 +434,7 @@ function Rows({
     <FocusGroup
       focusKey={`${pre}-rows`}
       next={nextRow}
-      {...(u.stacked ? {} : { onInside: setInRows })}
+      onInside={u.stacked ? undefined : setInRows}
       style={{
         paddingBottom: u.stacked ? frame.bottom + 24 : Math.max(u.px(48), viewH - rowH),
       }}
@@ -492,10 +450,10 @@ function Rows({
           inset={u.gutter}
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= rested.to + 1}
-          {...(inRows ? { active: focusedRow === b.id } : {})}
+          active={inRows ? focusedRow === b.id : undefined}
           opens={u.tv}
-          {...(u.tv && focusedRow === b.id ? { logo: heroLogo } : {})}
-          {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
+          logo={u.tv && focusedRow === b.id ? heroLogo : undefined}
+          minMount={saved?.row === b.id ? saved.pos : undefined}
           viewAll={viewAll}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}
@@ -588,7 +546,7 @@ function Rows({
           style={{ flex: 1 }}
           scrollEventThrottle={64}
           {...pull.handlers}
-          {...(head ? { testID: `${pre}-scroll` } : {})}
+          testID={head ? `${pre}-scroll` : undefined}
           showsVerticalScrollIndicator={false}
         >
           <View onLayout={onLead}>

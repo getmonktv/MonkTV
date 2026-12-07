@@ -1,11 +1,14 @@
-// What Home and Movies / Series share: the billboard's hero, and rows of fixed heights windowed by hand that the remote
-// keeps at the top of the view.
+// What Home and Movies / Series share: the billboard's hero, Play, and rows of fixed heights windowed by hand that the
+// remote keeps at the top of the view.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import type { Catalog, Title, TitleDetail } from '@monktv/catalog';
+import { useStrings } from '../../i18n';
+import { nav } from '../../nav';
+import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
-import { rememberHero } from '../../state';
-import { atRest, focusScrolls, glides, keyRest, motion } from '../../ui';
+import { playable, rememberHero, sources, type ContinueEntry } from '../../state';
+import { atRest, focusScrolls, glides, keyRest, motion, toast } from '../../ui';
 import { mountedRows } from './model';
 
 /** The billboard's hero: on a phone the page swiped to, on a wide screen the title focused at rest (`rest`; a button's
@@ -166,4 +169,31 @@ export function useRowWindow(
     return undefined;
   }, []);
   return { scroll, ids, seen, rested, mounted, focusedRow, onScroll, onLead, focusRow, nextRow };
+}
+
+/** Plays a title in the player, `leave`ing the page first: a Continue watching entry from where it stopped (a next
+ *  episode from its start, on the finished one's source and release group first, as Up Next), else from its start (a
+ *  series' S1 E1). Without a source that can play, it says so. */
+export function useStartTitle(leave: () => void) {
+  const pt = useStrings(playStrings);
+  return useCallback(
+    (title: Title, e: ContinueEntry | undefined, fromStart = e?.upNext) => {
+      if (!sources.getState().entries.some((x) => x.enabled && playable(x))) {
+        toast(pt['no-sources']);
+        return;
+      }
+      leave();
+      nav.push('player');
+      const ep = e
+        ? e.season !== undefined
+          ? { season: e.season, episode: e.episode }
+          : undefined
+        : title.type === 'series'
+          ? { season: 1, episode: 1 }
+          : undefined;
+      const prefer = e?.upNext && e.last ? { sourceId: e.last.sourceId, group: e.last.group } : undefined;
+      void player.playTitle(title, ep, prefer, fromStart);
+    },
+    [leave, pt],
+  );
 }

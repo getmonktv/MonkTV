@@ -160,11 +160,8 @@ export function pageRows(catalog: Catalog, type: MediaType, genres: Genres | und
   for (const s of rowSpecs(type)) {
     const row = 'row' in s ? builtIn.find((r) => r.id === s.row) : discoverRow(catalog, type, s.filters);
     if (!row) continue;
-    out.push({
-      key: s.key,
-      row,
-      ...('filters' in s ? { filters: s.filters, ...(s.filters.genres[0] ? { genre: s.filters.genres[0] } : {}) } : {}),
-    });
+    const filters = 'filters' in s ? s.filters : undefined;
+    out.push({ key: s.key, row, filters, genre: filters?.genres[0] });
   }
   return out;
 }

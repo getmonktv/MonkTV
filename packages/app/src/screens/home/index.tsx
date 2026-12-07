@@ -20,12 +20,11 @@ import { episodeCode, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useKey, type Params } from '../../nav';
-import { player, playStrings, usePlay, type Zap } from '../../play';
+import { player, usePlay, type Zap } from '../../play';
 import { animation, platform } from '../../platform';
 import {
   minutesLeft,
   openTitle,
-  playable,
   recentHeroes,
   sources,
   useCatalog,
@@ -75,7 +74,7 @@ import {
   visitHeroes,
   type RowData,
 } from './model';
-import { useHero, useRowWindow } from './page';
+import { useHero, useRowWindow, useStartTitle } from './page';
 import { strings } from './strings';
 
 const ROW_LIMIT = 30;
@@ -132,7 +131,6 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const large = frame.cards;
   const c = useChrome();
   const t = useStrings(strings);
-  const pt = useStrings(playStrings);
   const shell = useStrings(shellStrings);
   const lang = useLang();
   const catalog = useCatalog();
@@ -478,33 +476,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     save({ focus: focus || undefined, ...place.current, hero: heroNow.current });
   }, [save]);
   const pull = usePullSearch({ top, onScroll, leave });
-  const startTitle = useCallback(
-    (
-      title: Title,
-      ep?: { season?: number; episode?: number },
-      prefer?: { sourceId: string; group?: string },
-      fromStart?: boolean,
-    ) => {
-      if (!sources.getState().entries.some((e) => e.enabled && playable(e))) {
-        toast(pt['no-sources']);
-        return;
-      }
-      leave();
-      nav.push('player');
-      void player.playTitle(title, ep, prefer, fromStart);
-    },
-    [leave, pt],
-  );
-  /** A Continue watching entry: from where it stopped; a next episode from its start, on the finished one's source and
-   *  release group first (as Up Next). */
-  const startEntry = useCallback(
-    (title: Title, e: ContinueEntry) => {
-      const ep = e.season !== undefined ? { season: e.season, episode: e.episode } : undefined;
-      const prefer = e.upNext && e.last ? { sourceId: e.last.sourceId, group: e.last.group } : undefined;
-      startTitle(title, ep, prefer, e.upNext);
-    },
-    [startTitle],
-  );
+  const startTitle = useStartTitle(leave);
   const titleAt = (rowId: string, pos: number): Title | undefined => {
     const { blocks: bs, data: d, cont: c, mine: m } = latest.current;
     const b = bs.find((x) => x.id === rowId);
@@ -538,7 +510,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (!b) return;
       if (b.kind === 'continue') {
         const e = c[pos];
-        if (e?.title) startEntry(e.title, e);
+        if (e?.title) startTitle(e.title, e);
         return;
       }
       if (b.kind === 'services') {
@@ -578,7 +550,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         nav.push('title', { id: title.id });
       }
     },
-    [leave, startEntry, t],
+    [leave, startTitle, t],
   );
   // A held title card (touch, OK, or the Menu key) opens its actions (CardMenu). When one takes the card off its row
   // (Continue watching, the Watchlist), the remote's focus goes to the card that takes its place, else the one before
@@ -610,7 +582,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const startOver = useCallback(() => {
     const e = actions?.entry;
     if (!e?.title) return;
-    startTitle(e.title, e.season !== undefined ? { season: e.season, episode: e.episode } : undefined, undefined, true);
+    startTitle(e.title, e, true);
   }, [actions, startTitle]);
   const onAction = useCallback(
     (what: 'watchlist' | 'watched' | 'lists') => {
@@ -654,11 +626,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const onPlay = useCallback(() => {
     const h = heroNow.current;
     if (!h) return;
-    const d = details.current.get(h.id);
-    const e = latest.current.cont.find((x) => x.title?.id === h.id);
-    if (e) startEntry(d ?? h, e);
-    else startTitle(d ?? h, h.type === 'series' ? { season: 1, episode: 1 } : undefined);
-  }, [startTitle, startEntry]);
+    startTitle(
+      details.current.get(h.id) ?? h,
+      latest.current.cont.find((x) => x.title?.id === h.id),
+    );
+  }, [startTitle]);
   const onSettings = useCallback(() => {
     leave();
     openSettings();

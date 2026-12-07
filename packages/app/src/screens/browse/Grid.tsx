@@ -105,7 +105,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
     (x: Title, pos: number) => {
       openTitle(x);
       const { rowId: r, filters: f } = state.current;
-      pushFrom<GridSaved>(save, { filters: f, pos, ...(r ? { row: r } : {}) }, 'title', { id: x.id });
+      pushFrom<GridSaved>(save, { filters: f, pos, row: r }, 'title', { id: x.id });
     },
     [save],
   );
@@ -202,8 +202,9 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         onExit={onExit}
         onEndReached={grid.onEndReached}
         emptyText={emptyText}
-        {...(grid.more ? { more: { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore } } : {})}
-        {...(!rowId && filtersSet(filters) ? { onReset: () => apply(NO_FILTERS), resetLabel: t.clear } : {})}
+        more={grid.more && { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore }}
+        onReset={!rowId && filtersSet(filters) ? () => apply(NO_FILTERS) : undefined}
+        resetLabel={t.clear}
       />
     </View>
   );
@@ -230,7 +231,7 @@ export interface GridAreaProps<T> {
   emptyText: string;
   /** Filters that match nothing: one button that clears them. */
   onReset?(): void;
-  resetLabel?: string;
+  resetLabel: string;
   /** The last item: Retry a page that failed, or Load more (as ARVIO). */
   more?: { label: string; onPress(): void };
   /** Scrolls with the grid (phones: the page above it). */
@@ -313,7 +314,7 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
                   onPress={p.more.onPress}
                 />
               ) : (
-                <Button icon="restart" label={p.resetLabel ?? ''} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
+                <Button icon="restart" label={p.resetLabel} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
               )}
             </FocusGroup>
           ) : null}
@@ -341,8 +342,8 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
           onEndReached={p.onEndReached}
           imageOf={posterOf}
           inset={inset}
-          {...(p.header ? { header: p.header } : {})}
-          {...(more ? { footer: more } : {})}
+          header={p.header}
+          footer={more}
           testID={`${id}-grid`}
         />
       </FadeIn>

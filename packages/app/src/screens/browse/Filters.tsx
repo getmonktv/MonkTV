@@ -476,7 +476,7 @@ export function FilterDialog({
     <Overlay
       title={title}
       focusKey={`${prefix}-dialog`}
-      {...(first ? { initialFocus: first } : {})}
+      initialFocus={first}
       onClose={onClose}
       testID={`${prefix}-dialog`}
     >
