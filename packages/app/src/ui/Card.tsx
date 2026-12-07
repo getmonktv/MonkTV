@@ -258,7 +258,14 @@ export const Card = memo(function Card({
       {item.badge ? <Chip label={item.badge} tone="live" style={st.live} /> : null}
       {/* Kept while the card opens: its lookup of the rested title goes on. */}
       {item.of ? (
-        <TitleNote of={item.of} u={u} width={size.width} watched={item.watched && !open} focused={focused} top={open} />
+        <TitleNote
+          of={item.of}
+          u={u}
+          width={size.width}
+          watched={item.watched && !open}
+          focused={focused || pressed}
+          top={open}
+        />
       ) : null}
       {item.watched && !open ? <Watched u={u} /> : null}
       {item.progress ? (

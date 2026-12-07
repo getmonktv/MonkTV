@@ -1,12 +1,13 @@
 // A poster as a grid shows it: 2:3 art on stone with the name as a fallback, an optional rank, no shadow, radius 6, the
 // ring and a slight lift when focused. The grid cell around it is the focusable; this only shows. `children` go under
 // the art (captions).
-import { memo, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, memo, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { upcomingDate, useLang, useStrings } from '../i18n';
 import { askHas, availability, knownHas, lookupHas, onHas } from '../state/available';
+import { coolTitle, warmTitle } from '../state';
 import { Icon } from './Icon';
 import { atRest } from './keyRest';
 import { Img } from './Image';
@@ -87,6 +88,26 @@ function useNone(t: Title | undefined, focused: boolean): boolean {
   return none;
 }
 
+/** A finger holds the grid cell around (PosterGrid): its title is rested on, as a focused one. */
+export const HeldCell = createContext(false);
+
+/** The title the user rests on (focused at rest, or held): its detail, backdrop and logo start now (`warmTitle`), so
+ *  its page opens with them; given up when the focus or the finger leaves before it opened. */
+function useWarm(t: Title, on: boolean): void {
+  useEffect(() => {
+    if (!on) return undefined;
+    let started = false;
+    const off = atRest(() => {
+      started = true;
+      warmTitle(t);
+    });
+    return () => {
+      off();
+      if (started) coolTitle(t.id);
+    };
+  }, [t, on]);
+}
+
 /** What a title's card says at the bottom left of its art: the date of a release still to come ("12 mar", as ARVIO's
  *  card date), else "No source" when none of the user's sources has it. Nothing otherwise. Inside the art's box; it
  *  leaves room for the watched tick. */
@@ -102,14 +123,18 @@ export const TitleNote = memo(function TitleNote({
   u: Ui;
   width: number;
   watched?: boolean;
-  /** Focused (keys): at rest, the sources that must be asked are asked for this title. */
+  /** Focused (keys) or held (a finger): at rest, the sources that must be asked are asked for this title, and its
+   *  page's detail and art start (`warmTitle`). */
   focused?: boolean;
   /** At the top left (an opened TV card: its logo and synopsis are at the bottom). */
   top?: boolean;
 }): ReactElement | null {
   const t = useStrings(noteStrings);
   const date = upcomingDate(of.released, useLang());
-  const none = useNone(date ? undefined : of, focused);
+  const held = useContext(HeldCell);
+  const rested = focused || held;
+  const none = useNone(date ? undefined : of, rested);
+  useWarm(of, rested);
   const label = date ?? (none ? t.none : undefined);
   if (!label) return null;
   const { s, pad } = tickOf(u);

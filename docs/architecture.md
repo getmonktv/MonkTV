@@ -297,6 +297,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills solid (Seal for what plays) and
   shows its name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
   label says where it starts ("Resume 46:55", "Play S1 E3").
+- **Opening a title** (as ARVIO's details: drawn from what is in memory, then merged): `state/app.ts` `warmTitle` is
+  called for the title the user rests on (`ui/Poster.tsx` `TitleNote`: a card focused at rest, or held by a finger
+  80 ms, `HeldCell` in grids; a fling never) and by `openTitle` at the press. It starts the catalog's detail (kept as
+  `knownTitle`) and prefetches the list's backdrop, then the detail's backdrop and (by night) logo, at the URLs the
+  title page asks. One title at a time: the next one aborts the last, and so does the focus or the finger leaving
+  (`coolTitle`) unless it was opened. The page then takes the known detail in its first frame; `ui/Logo.tsx` decides
+  on a logo the device has in memory at once, with no fade; the backdrop is the card's until the detail answers
+  (never a poster swapped for a backdrop); a series' season bar and episodes are skeletons until the detail.
+  `loading.spec.ts` measures tap / OK → the page complete and what moved or came late.
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
   `Catalog.attribution`). Not focusable, no links.
@@ -340,7 +349,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   optional expiry). Movies / Series / Search lists: 2000 titles per catalog, newest list first and always whole (the
   grid on screen or under the title page); an older list's first page comes back from the catalog's store. Catalog
   answers: 30 raw ones per provider (list pages, searches; 30 min); TMDB details and seasons are kept only mapped, once
-  for every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas.
+  for every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas;
+  the title warmed for the page is one at a time (`warmTitle`), its images in the device's image cache.
   Sources keep the answers of their last 10 titles each (`memoRecent`): an add-on's streams and subtitles, a panel's
   or portal's episodes of a series. Cards keep the last 300 "has a source" answers from the device and 200 asked of
   add-ons or servers (30 min). Also the last 10 people, 300 IMDb scores and 20 trailer streams; Home keeps the rows it

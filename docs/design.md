@@ -519,6 +519,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
   channel list), or the title page's source list.
 - **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
   phones. The title page follows ARVIO: Play first, then the other actions; on touch Play and Sources share a row.
+- **The title page opens complete** (as ARVIO's details). Its first frame draws, in their final places, all that is
+  known: the card's backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the
+  actions; what comes later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the
+  logo), so nothing moves. The title the user rests on (a TV card focused at rest, a card a finger holds) or opens
+  starts its detail, backdrop and logo at once, so on a TV the page usually opens with them all.
 - **Card notes.** A title's card says one thing at the bottom left of its art, in a small Night pill: the date of a
   release still to come ("12 mar", with the year when it is not this one; ARVIO's card date), else "No source" when
   none of the user's sources has it. Nothing on Continue watching or channels; an opened TV card has it top left. An

@@ -613,22 +613,34 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
         ? t.continue.replace('{t}', at)
         : t.play;
   const castLoading = !detail && !failed;
+  // The art: the card's backdrop until the detail answers (the same URL, warmed when the card was rested on or opened).
+  // A poster only when the title has no backdrop: never a poster swapped for a backdrop once shown.
+  const backdrop = detail ? (detail.backdrop ?? detail.poster) : (base.backdrop ?? (failed ? base.poster : undefined));
+  // A series' seasons and episodes come with the detail: their skeletons hold the place meanwhile.
+  const seasonsPending = series && castLoading;
   // A cast that replaced its skeleton fades in.
   if (castLoading) castWaited.current = true;
   const on: Record<Section, boolean> = {
     header: true,
     retry: failed && !detail,
-    episodes: series && season !== undefined,
+    episodes: series && (season !== undefined || seasonsPending),
     cast: cast.length > 0 || castLoading,
     collection: sagaItems.length > 1,
     similar: similar.length > 0,
   };
   const sections = SECTIONS.filter((s) => on[s]);
   shown.current = sections;
-  seasonCount.current = seasons.length;
+  seasonCount.current = seasons.length || (seasonsPending ? 1 : 0);
   const section = (s: Section, node: ReactElement, testID?: string): ReactElement | null =>
     sections.indexOf(s) < 0 ? null : (
-      <View key={s} onLayout={onLayout[s]} style={{ paddingTop: gapAbove(u, s) }} testID={testID}>
+      <View
+        key={s}
+        onLayout={onLayout[s]}
+        style={{ paddingTop: gapAbove(u, s) }}
+        testID={testID}
+        // Where each section starts, for the perf test of the page's opening (loading.spec.ts).
+        nativeID={`title-sec-${s}`}
+      >
         {node}
       </View>
     );
@@ -674,11 +686,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                 />
                 {/* After the header, so nothing of it lies over the box. */}
                 <MotionView style={[boxStyle(u, box), dimBox as object]} testID="title-box">
-                  <Backdrop
-                    uri={detail?.backdrop ?? base.backdrop ?? base.poster}
-                    width={box.width}
-                    height={box.height}
-                  />
+                  <Backdrop uri={backdrop} width={box.width} height={box.height} />
                   {run === 'preview' && top && ids ? (
                     <Trailer
                       ids={ids}
@@ -711,13 +719,14 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                 </FocusGroup>
               </View>,
             )}
-            {season !== undefined
+            {season !== undefined || seasonsPending
               ? section(
                   'episodes',
                   <Episodes
                     u={u}
                     seasons={seasons}
-                    season={season}
+                    seasonsPending={seasonsPending}
+                    season={season ?? -1}
                     onSeason={setPicked}
                     episodes={episodes}
                     marks={marks}

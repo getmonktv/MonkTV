@@ -3,9 +3,11 @@
 // year like the real CDN, +100 ms; logos 404); every other host fails to resolve, so nothing leaves this machine.
 // - phone (web build, 390×844, touch): cold start, warm start (hard: no list request before the first card), a fling
 //   (hard: images requested while it moves), a sideways swipe, a tap on a card (title name, backdrop request), and a
-//   logo that 404s (hard: asked once);
+//   logo that 404s (hard: asked once); the title page's opening (CPU 4×, logos served, a finger held 100 ms): ms to its
+//   first frame and to the last change in view, what moved, came late or was swapped (reported, no budget);
 // - TV (webOS build, 1920×1080, CPU 6×): the next rows' posters are requested before the key that shows them (hard),
-//   and a held key requests no image, prefetch included (hard).
+//   and a held key requests no image, prefetch included (hard); the title page's opening after OK on a card focused at
+//   rest, as on the phone.
 // Soft budgets as in the loading spec §9.3. Results: test-results/perf/loading.json, a table on stdout, screenshots
 // test-results/perf/loading-*.png (look at them: a number does not prove that posters show).
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
@@ -33,6 +35,8 @@ interface Hit {
   at: number;
 }
 const hits: Hit[] = [];
+/** Logos 404 unless a step serves them (the title page's opening, with its logo). */
+let logosOk = false;
 const hue = (s: string): number => {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -71,7 +75,7 @@ test.beforeAll(async () => {
       return;
     }
     setTimeout(() => {
-      if (/\.png($|\?)/.test(path) || /\/logo\//.test(path)) {
+      if (!logosOk && (/\.png($|\?)/.test(path) || /\/logo\//.test(path))) {
         res.writeHead(404);
         res.end();
         return;
@@ -106,7 +110,24 @@ declare global {
       titleAt: number;
       keys: number[];
     };
+    /** The title page's opening after the last tap or OK (`titleOpening`). */
+    __title: TitleRun | null;
   }
+}
+
+interface TitleRun {
+  at: number;
+  /** First frame with the header. */
+  header: number;
+  /** Last frame where something in the header's view changed: a place, an image becoming shown, a text. */
+  last: number;
+  /** Elements that moved or changed size once shown ("title-play 412"). */
+  shifts: string[];
+  /** What arrived after the first frame ("title-logo 380"). */
+  late: string[];
+  /** A name replaced by a logo, or a backdrop by another, once shown. */
+  swaps: string[];
+  prev: Record<string, string> | null;
 }
 
 /** In the page before the app: when the posters in view are all painted, scrolls, list requests, taps, keys. */
@@ -130,8 +151,92 @@ function probe(): void {
     return realFetch(input, init);
   };
   document.addEventListener('scroll', () => (P.lastScroll = performance.now()), true);
-  document.addEventListener('touchstart', () => (P.tapAt = performance.now()), true);
-  window.addEventListener('keydown', () => P.keys.push(performance.now()), true);
+  window.__title = null;
+  const arm = (): void => {
+    window.__title = { at: performance.now(), header: -1, last: -1, shifts: [], late: [], swaps: [], prev: null };
+  };
+  document.addEventListener(
+    'touchstart',
+    () => {
+      P.tapAt = performance.now();
+      arm();
+    },
+    true,
+  );
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      P.keys.push(performance.now());
+      if (e.key === 'Enter') arm();
+    },
+    true,
+  );
+  /** Shown: loaded, decoded, and opaque up to the page (its own push fade is not the image's). */
+  const shownImg = (img: HTMLImageElement | null, root: Element): boolean => {
+    if (!img || !img.complete || !img.naturalWidth) return false;
+    let o = 1;
+    for (let e: Element | null = img; e && e !== root; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+    return o > 0.99;
+  };
+  /** What the title page's first screen shows, places relative to the page (its push moves the page, not them). */
+  const titleNow = (): Record<string, string> | null => {
+    const root = document.querySelector('[data-testid="screen-title"]');
+    const header = root && root.querySelector('[data-testid="title-header"]');
+    if (!root || !header) return null;
+    const r0 = root.getBoundingClientRect();
+    const out: Record<string, string> = {};
+    for (const id of ['title-header', 'title-name', 'title-logo', 'title-facts', 'title-play', 'title-overview']) {
+      const el = root.querySelector(`[data-testid="${id}"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || r.top - r0.top >= innerHeight) continue;
+      out[id] =
+        `${Math.round(r.left - r0.left)},${Math.round(r.top - r0.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+    }
+    // The sections under the header: where each starts, while in view.
+    for (const sec of ['episodes', 'cast', 'collection', 'similar']) {
+      const el = root.querySelector(`#title-sec-${sec}`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.top - r0.top < innerHeight) out[`sec-${sec}`] = String(Math.round(r.top - r0.top));
+    }
+    const box = root.querySelector('[data-testid="title-box"]');
+    const imgs = box ? Array.from(box.querySelectorAll('img')).filter((i) => shownImg(i, root)) : [];
+    if (imgs.length) out.backdrop = '=' + imgs[imgs.length - 1]!.src;
+    const logo = root.querySelector('[data-testid="title-logo"] img') as HTMLImageElement | null;
+    if (shownImg(logo, root)) out.logoShown = '=1';
+    const name = root.querySelector('[data-testid="title-name"]');
+    if (name && Number(getComputedStyle(name).opacity) > 0.99) out.nameShown = '=1';
+    const facts = root.querySelector('[data-testid="title-facts"]');
+    if (facts) out.factsText = '=' + facts.textContent;
+    return out;
+  };
+  const titleTick = (now: number): void => {
+    const T = window.__title;
+    if (!T || now - T.at > 6000) return;
+    const cur = titleNow();
+    if (!cur) return;
+    const ms = Math.round(now - T.at);
+    if (!T.prev) {
+      T.header = now;
+      T.last = now;
+      T.prev = cur;
+      return;
+    }
+    const prev = T.prev;
+    let changed = false;
+    for (const k of Object.keys(cur)) {
+      if (prev[k] === cur[k]) continue;
+      changed = true;
+      if (prev[k] === undefined) T.late.push(`${k} ${ms}`);
+      else if (cur[k]![0] !== '=') T.shifts.push(`${k} ${ms}`);
+      else if (k === 'backdrop') T.swaps.push(`backdrop ${ms}`);
+    }
+    for (const k of Object.keys(prev)) if (cur[k] === undefined) changed = true;
+    if (cur.logoShown && prev.nameShown && !cur.nameShown) T.swaps.push(`name→logo ${ms}`);
+    if (changed) T.last = now;
+    T.prev = cur;
+  };
   /** Every Home card in view shows its art: loaded, decoded and fully opaque. */
   const painted = (): boolean => {
     let n = 0;
@@ -153,6 +258,7 @@ function probe(): void {
       if (P.firstOk < 0) P.firstOk = now;
     } else P.okSince = -1;
     if (P.titleAt < 0 && P.tapAt >= 0 && document.querySelector('[data-testid="title-name"]')) P.titleAt = now;
+    titleTick(now);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -193,6 +299,24 @@ const skipGetStarted = async (page: Page, origin: string): Promise<void> => {
 const soft = (value: number, budget: number, what: string): void => {
   expect.soft(value, `${what}: ${value} ms (budget ${budget} ms)`).toBeLessThanOrEqual(budget);
 };
+
+/** The title page's opening since the last tap or OK, once it has rested 3.5 s: ms to the first frame with the header,
+ *  ms to the last change in it (everything in its final place and shown), and what moved, came late or was swapped. */
+async function titleOpening(
+  page: Page,
+): Promise<{ header: number; complete: number; shifts: string[]; late: string[]; swaps: string[] }> {
+  await page.waitForFunction(() => (window.__title?.header ?? -1) >= 0, undefined, { timeout: 30_000, polling: 50 });
+  await page.waitForTimeout(3500);
+  const T = (await page.evaluate(() => window.__title))!;
+  return {
+    header: Math.round(T.header - T.at),
+    complete: Math.round(T.last - T.at),
+    shifts: T.shifts,
+    late: T.late,
+    swaps: T.swaps,
+  };
+}
+const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -327,6 +451,48 @@ test.describe('phone', () => {
       await shot(page, 'phone-fling');
     });
   });
+  test('the title page opens complete on a phone', async ({ page }) => {
+    mkdirSync(OUT, { recursive: true });
+    logosOk = true;
+    await skipGetStarted(page, WEB);
+    // By night: a title shows its logo (by day its name, ui/Logo.tsx).
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.addInitScript(probe);
+    await page.goto(WEB);
+    await page.waitForFunction(() => window.__load.firstOk >= 0, undefined, { timeout: 60_000, polling: 50 });
+    await page.waitForTimeout(1500);
+    const cdp: CDPSession = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const runs: Awaited<ReturnType<typeof titleOpening>>[] = [];
+    for (let i = 0; i < 3; i++) {
+      const cards = page.locator('[data-testid^="card-home-trending-"]');
+      let n = 0;
+      let at: { x: number; y: number } | undefined;
+      for (let k = 0; k < (await cards.count()); k++) {
+        const b = await cards.nth(k).boundingBox();
+        if (b && b.x >= 0 && b.x + b.width <= 390 && n++ === i) {
+          at = { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
+          break;
+        }
+      }
+      expect(at, 'a card in view').toBeTruthy();
+      // A finger's tap: down, 100 ms, up.
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at!] });
+      await page.waitForTimeout(100);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      runs.push(await titleOpening(page));
+      await shot(page, `phone-title-open-${i}`);
+      await page.getByTestId('header-back').tap();
+      await expect(page.getByTestId('screen-home')).toBeVisible();
+      await page.waitForTimeout(1200);
+    }
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    logosOk = false;
+    results.phoneTitleOpen = runs;
+    results.phoneTitleHeaderMs = median(runs.map((r) => r.header));
+    results.phoneTitleCompleteMs = median(runs.map((r) => r.complete));
+    results.phoneTitleShifts = runs.reduce((n, r) => n + r.shifts.length, 0);
+  });
 });
 
 test.describe('TV', () => {
@@ -397,5 +563,44 @@ test.describe('TV', () => {
       await shot(page, 'tv-held');
     });
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  });
+
+  test('the title page opens complete on a slow TV', async ({ page }) => {
+    mkdirSync(OUT, { recursive: true });
+    logosOk = true;
+    await skipGetStarted(page, '/');
+    await page.addInitScript(probe);
+    await page.goto('/');
+    await expect(page.getByTestId('card-home-trending-0')).toBeVisible({ timeout: 60_000 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await page.waitForTimeout(1500);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(1500);
+    const runs: Awaited<ReturnType<typeof titleOpening>>[] = [];
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('ArrowRight');
+      // The focus rests on the card, then OK.
+      await page.waitForTimeout(1500);
+      await page.keyboard.press('Enter');
+      runs.push(await titleOpening(page));
+      await shot(page, `tv-title-open-${i}`);
+      // The remote's Back (webOS: GoBack, key code 461).
+      await page.evaluate(() => {
+        for (const type of ['keydown', 'keyup']) {
+          const e = new KeyboardEvent(type, { key: 'GoBack', bubbles: true, cancelable: true });
+          Object.defineProperty(e, 'keyCode', { get: () => 461 });
+          document.body.dispatchEvent(e);
+        }
+      });
+      await expect(page.getByTestId('screen-home')).toBeVisible();
+      await page.waitForTimeout(1500);
+    }
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    logosOk = false;
+    results.tvTitleOpen = runs;
+    results.tvTitleHeaderMs = median(runs.map((r) => r.header));
+    results.tvTitleCompleteMs = median(runs.map((r) => r.complete));
+    results.tvTitleShifts = runs.reduce((n, r) => n + r.shifts.length, 0);
   });
 });

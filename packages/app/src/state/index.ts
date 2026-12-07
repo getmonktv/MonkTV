@@ -28,6 +28,8 @@ export {
   startApp,
   openTitle,
   openedTitle,
+  warmTitle,
+  coolTitle,
   recentHeroes,
   rememberHero,
   finishSetup,

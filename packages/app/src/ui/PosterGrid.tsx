@@ -9,7 +9,8 @@ import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigi
 import { platform } from '../platform';
 import { atRest, focusScrolls, useShowFocus } from './keyRest';
 import { glides } from './reveal';
-import { Pressable, useHeldOk } from './press';
+import { HeldCell } from './Poster';
+import { Pressable, useHeldOk, usePressed } from './press';
 import { useUi } from './theme';
 
 export interface ListFocus extends StoreApi<{ focused: number }> {
@@ -143,6 +144,8 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     },
     [ctx, pos],
   );
+  // A finger held on it (80 ms: never a fling): its title is rested on (Poster's HeldCell).
+  const held = usePressed();
   const { ref } = useFocusable({
     focusKey: `${ctx.focus.prefix}-${pos}`,
     onFocus,
@@ -159,11 +162,13 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
       ref={ref}
       onPress={() => ctx.onPress(item, pos)}
       onLongPress={ctx.onLongPress && (() => ctx.onLongPress?.(item, pos))}
+      onPressIn={held.onPressIn}
+      onPressOut={held.onPressOut}
       style={{ width: ctx.width, marginRight: ctx.gap }}
       accessibilityRole="button"
       testID={`${ctx.focus.prefix}-${pos}`}
     >
-      {ctx.renderCell({ item, pos, focused })}
+      <HeldCell.Provider value={held.pressed}>{ctx.renderCell({ item, pos, focused })}</HeldCell.Provider>
     </Pressable>
   );
 }

@@ -239,6 +239,8 @@ const EpisodeRow = memo(function EpisodeRow({
 interface EpisodesProps {
   u: Ui;
   seasons: readonly Season[];
+  /** The seasons are still on their way (the detail): their bar is a skeleton of the same height. */
+  seasonsPending?: boolean;
   /** Selected season number. */
   season: number;
   onSeason(n: number): void;
@@ -376,6 +378,18 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
             ))}
           </ScrollView>
         </FocusGroup>
+      ) : p.seasonsPending ? (
+        <Pulse
+          style={{
+            flexDirection: 'row',
+            paddingHorizontal: u.gutter,
+            paddingVertical: u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4),
+          }}
+        >
+          {[0, 1].map((k) => (
+            <Skel key={k} w={u.size(96, 200)} h={u.button} r={u.radius.pill} style={{ marginRight: u.size(8, 16) }} />
+          ))}
+        </Pulse>
       ) : null}
       <View style={{ height: u.size(8, 24) }} />
       <View>

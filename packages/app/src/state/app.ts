@@ -5,8 +5,17 @@ import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { playback } from '@monktv/player';
 import { addSource, builtinAddons, offersOf, openSource, removeSource } from '@monktv/sources';
-import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
+import {
+  createCatalog,
+  type Catalog,
+  type CatalogStore,
+  type Row,
+  type Title,
+  type TitleDetail,
+} from '@monktv/catalog';
 import { config } from '../config';
+// The palette alone (a leaf module): whether logos show.
+import { color } from '../ui/theme';
 import { createProfiles, dropOldAccounts, listsKey, settingsKey, userKey } from './profiles';
 import { createLists } from './lists';
 import { createSettings, orderNames, type OpenGroups } from './settings';
@@ -188,14 +197,43 @@ export function finishSetup(): void {
 }
 
 const opened = new Map<string, Title>();
-/** Before pushing the title page: it draws its header from this until the detail arrives, and its art starts now (one
- *  press, never a held key). */
+/** Before pushing the title page: it draws its header from this until the detail arrives, and its detail and art
+ *  start now (`warmTitle`; one press, never a held key). */
 export function openTitle(t: Title): void {
   opened.delete(t.id);
   opened.set(t.id, t);
   if (opened.size > 100) opened.delete(opened.keys().next().value as string);
-  const art = t.backdrop ?? t.poster;
-  if (art) platform.prefetchImages([art]);
+  warmTitle(t);
+  if (warm) warm.opened = true;
+}
+
+let warm: { id: string; ctl: AbortController; opened: boolean } | undefined;
+/** The title the user rests on (a TV card focused at rest, a card a finger holds) or opens: its detail starts now (the
+ *  catalog keeps it: the title page's `knownTitle`), its backdrop at once and its logo once the detail names it, at
+ *  the title page's sizes, into the device's image cache, so the page opens with them. One title at a time: the next
+ *  one gives the last up unless it was opened. Never a stream, never a source. */
+export function warmTitle(t: Title): void {
+  if (warm?.id === t.id) return;
+  if (warm && !warm.opened) warm.ctl.abort();
+  const w = (warm = { id: t.id, ctl: new AbortController(), opened: false });
+  const catalog = getCatalog();
+  const known = catalog.knownTitle(t.id);
+  // The title page's art (the list's backdrop is the detail's URL): at once when the card knows it.
+  if (!known && t.backdrop) platform.prefetchImages([t.backdrop]);
+  const images = (d: TitleDetail): void => {
+    if (w.ctl.signal.aborted) return;
+    // A logo shows only by night (ui/Logo.tsx).
+    const urls = [d.backdrop ?? d.poster, color.dark ? d.logo : undefined].filter((u): u is string => !!u);
+    if (urls.length) platform.prefetchImages(urls);
+  };
+  if (known) images(known);
+  else catalog.title(t.id, w.ctl.signal).then(images, () => undefined);
+}
+/** The focus or the finger left `id` before it opened: its warm-up stops (the detail's request with it). */
+export function coolTitle(id: string): void {
+  if (warm?.id !== id || warm.opened) return;
+  warm.ctl.abort();
+  warm = undefined;
 }
 /** A title the user opened this session, as the card showed it. */
 export function openedTitle(id: string): Title | undefined {
