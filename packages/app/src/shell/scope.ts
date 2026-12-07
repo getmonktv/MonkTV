@@ -17,7 +17,7 @@ export interface Scope {
 
 export const ALL: Scope = { kind: 'all' };
 /** The "Also in" row's order. */
-export const ALSO: readonly ScopeKind[] = ['movie', 'series', 'channels', 'library'];
+const ALSO: readonly ScopeKind[] = ['movie', 'series', 'channels', 'library'];
 
 /** Search's params for a scope (`scope`, `cat`, `catName`; none for everything). Never `type`: it names a stack. */
 export function scopeParams(s: Scope): Params {
@@ -70,10 +70,11 @@ export function useSearchScope(scope: Scope | undefined): void {
   }, [key, kind, cat, catName]);
 }
 
-/** The scope of a nav entry: the one it published, else its default. */
-export const scopeFrom = (e: NavEntry): Scope => published.get(e.key) ?? entryScope(e);
-/** The scope of the page shown. */
-export const scopeHere = (): Scope => scopeFrom(nav.top());
+/** The scope of the page shown: the one it published, else its default. */
+export function scopeHere(): Scope {
+  const e = nav.top();
+  return published.get(e.key) ?? entryScope(e);
+}
 
 /** "Also in": the other scopes that found something, in `ALSO` order. Nothing for everything. */
 export function alsoIn(kind: ScopeKind, counts: Partial<Record<ScopeKind, number>>): { kind: ScopeKind; n: number }[] {

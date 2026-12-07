@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
-import { Button, Dialog, Line, Sheet, Text, TextField, toast, useUi, type IconName } from '../ui';
+import { Button, Dialog, Line, Sheet, Text, TextField, toast, useUi } from '../ui';
 
 const strings = {
   en: {
@@ -45,30 +45,15 @@ const strings = {
   },
 };
 
-/** A list's name as the user reads it (the fixed ones in the app's language). */
-export function useListName(): (l: ListInfo) => string {
-  const t = useStrings(strings);
-  return (l) => (l.id === WATCHLIST ? t.watchlist : l.id === FAVOURITES ? t.favourites : l.name);
-}
-
-export function listIcon(id: string): IconName {
-  return id === WATCHLIST ? 'bookmark' : id === FAVOURITES ? 'star' : 'list';
-}
-
-/** Every list, re-rendering when one changes (the Watchlist with the user data). */
-export function useAllLists(): ListInfo[] {
-  useLists((s) => s.lists);
-  return lists.all();
-}
-
 /** "Add to list" for one title. `id`: the overlay is `<id>-lists`, its lines `<id>-list-<n>` (n: the list's place) and
  *  `<id>-list-new`. */
 export function ListPicker({ id, title, onClose }: { id: string; title: Title; onClose(): void }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
-  const nameOf = useListName();
-  const all = useAllLists();
+  // Every list, re-rendering when one changes (the Watchlist with the user data).
+  useLists((s) => s.lists);
   useUser((s) => s.entries[title.id]?.fav);
+  const all = lists.all();
   const [making, setMaking] = useState(false);
   const Overlay = u.stacked ? Sheet : Dialog;
   return (
@@ -84,11 +69,12 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
         </Text>
         {all.map((l, n) => {
           const on = lists.has(l.id, title.id);
-          const name = nameOf(l);
+          // The fixed lists' names are the app's words.
+          const name = l.id === WATCHLIST ? t.watchlist : l.id === FAVOURITES ? t.favourites : l.name;
           return (
             <Line
               key={l.id}
-              icon={listIcon(l.id)}
+              icon={l.id === WATCHLIST ? 'bookmark' : l.id === FAVOURITES ? 'star' : 'list'}
               label={name}
               selected={on}
               focusKey={`${id}-list-${n}`}

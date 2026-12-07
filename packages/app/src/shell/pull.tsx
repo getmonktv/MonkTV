@@ -22,20 +22,15 @@ const usePullDown = platform.usePullDown ?? noPull;
 /** react-native-web applies pointerEvents from created styles. */
 const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
 
-export interface PullSearch {
-  /** Spread on the page's vertical scroll view in place of its onScroll. */
-  handlers: object;
-  /** The magnifier that shows past the threshold: draw it over the page. */
-  cue: ReactElement | null;
-}
-
 /** The page's pull-down to Search. `top`: the page is the top of the section shown (ScreenProps.top). `onScroll`: the
- *  page's own. `leave`: what the page saves before another section shows (its focus, its place). */
+ *  page's own. `leave`: what the page saves before another section shows (its focus, its place). Gives the `handlers`
+ *  to spread on the page's vertical scroll view in place of its onScroll, and the `cue` to draw over the page (the
+ *  magnifier that shows past the threshold). */
 export function usePullSearch(o: {
   top: boolean;
   onScroll?(e: { nativeEvent: { contentOffset: { y: number } } }): void;
   leave?(): void;
-}): PullSearch {
+}): { handlers: object; cue: ReactElement | null } {
   const { u, top: inset } = useFrame();
   const t = useStrings(shellStrings);
   const pushed = usePushed();

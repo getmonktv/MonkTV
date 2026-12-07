@@ -34,20 +34,19 @@ export const SECTIONS: readonly Section[] = [
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 /** A phone's Browse: Movies and Series on one page (screens/browse, no `type`). */
-export const BROWSE: Section = { id: 'browse', icon: 'browse', symbol: 'square.grid.2x2.fill', screen: 'browse' };
+const BROWSE: Section = { id: 'browse', icon: 'browse', symbol: 'square.grid.2x2.fill', screen: 'browse' };
 
-const byId = new Map(SECTIONS.concat([BROWSE]).map((s) => [s.id, s]));
+const ALL = SECTIONS.concat([BROWSE]);
 /** The section of a menu item's id. */
-export const sectionOf = (id: SectionId): Section => byId.get(id)!;
+export const sectionOf = (id: SectionId): Section => ALL.find((s) => s.id === id)!;
 
-const at = (id: SectionId): Section => sectionOf(id);
-const PHONE = [at('home'), BROWSE, at('tv'), at('library')];
+const PHONE = [sectionOf('home'), BROWSE, sectionOf('tv'), sectionOf('library')];
 /** A phone bar's tabs (each a stack the shell keeps), in order, Search aside: Home, Browse, TV, Library, and Settings
  *  where it is not Home's gear (`gear`). */
 export const phoneTabs = (c: { gear: boolean }): readonly Section[] =>
-  c.gear ? PHONE : PHONE.concat([at('settings')]);
+  c.gear ? PHONE : PHONE.concat([sectionOf('settings')]);
 /** The phone bar's search (the round button, the system's search tab). */
-export const SEARCH: Section = at('search');
+export const SEARCH: Section = sectionOf('search');
 /** The tab a phone bar marks for a section: Movies and Series (a wide screen's, kept after a rotation) are Browse. */
 export const phoneTab = (id: SectionId | undefined): SectionId | undefined =>
   id === 'movies' || id === 'series' ? 'browse' : id;
@@ -57,7 +56,7 @@ export function openSearch(params: Params = {}, scope: Scope = scopeHere()): voi
   nav.reset(SEARCH.screen, { ...scopeParams(scope), ...params });
 }
 
-const byKey = new Map(SECTIONS.concat([BROWSE]).map((s) => [stackKey(s.screen, s.params), s]));
+const byKey = new Map(ALL.map((s) => [stackKey(s.screen, s.params), s]));
 /** The section of a nav stack (`NavState.section`, a key of `stacks`). */
 export const sectionAt = (key: string): Section | undefined => byKey.get(key);
 
