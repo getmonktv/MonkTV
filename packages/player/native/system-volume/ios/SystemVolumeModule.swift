@@ -20,12 +20,12 @@ public class SystemVolumeModule: Module {
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         let fresh = self.view == nil
-        let slider = self.attach()
-        // A slider just put in a window takes its first value on the next turn of the run loop.
+        _ = self.attach()
+        // A volume view just put in a window builds its slider on the next layout: set it on the next turn then.
         if fresh {
-          DispatchQueue.main.async { slider?.value = Float(level) }
+          DispatchQueue.main.async { [weak self] in self?.apply(Float(level)) }
         } else {
-          slider?.value = Float(level)
+          self.apply(Float(level))
         }
       }
     }
@@ -65,6 +65,25 @@ public class SystemVolumeModule: Module {
       window.addSubview(v)
       view = v
     }
-    return view?.subviews.compactMap { $0 as? UISlider }.first
+    view?.layoutIfNeeded()
+    return view.flatMap(Self.slider(in:))
+  }
+
+  /** Sets the device's volume through the volume view's slider, as its own drag would (the value alone does not move
+   *  the system's level on every iOS version). Main thread only. */
+  private func apply(_ level: Float) {
+    guard let slider = attach() else { return }
+    slider.setValue(max(0, min(1, level)), animated: false)
+    slider.sendActions(for: .valueChanged)
+    slider.sendActions(for: .touchUpInside)
+  }
+
+  /** The volume slider wherever MPVolumeView nests it (a direct subview before iOS 13, deeper since). */
+  private static func slider(in view: UIView) -> UISlider? {
+    for sub in view.subviews {
+      if let s = sub as? UISlider { return s }
+      if let s = slider(in: sub) { return s }
+    }
+    return nil
   }
 }
