@@ -127,7 +127,7 @@ function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
         <MotionView style={[st.toast, enter as object]}>
           {MOOD[item.tone] ? (
             <View style={st.markGap}>
-              <Mark mood={MOOD[item.tone]!} size={st.mark} small />
+              <Mark mood={MOOD[item.tone]!} size={st.mark} />
             </View>
           ) : null}
           <Text variant="body" style={{ flexShrink: 1 }}>

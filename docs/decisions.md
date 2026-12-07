@@ -47,8 +47,10 @@ applies it, so both owners and their agents share it.
   Play is vermilion when you can watch and Stone whenever one eye is open (chosen over an always-red Play and over a
   third, outline Play, now retired), absent while Drawing; no sources and nothing found are Still with the red Play,
   not errors (Dec 2026). The hero brush everywhere: every size, icon and splash draws the board's dry-brush stroke and
-  tail, the small sizes a heavier cut of the same brush, never the board's simplified symbol; the logo files are kept
-  reusable in `docs/design/brand/` (Dec 2026). Every piece
+  tail, never the board's simplified symbol; the logo files are kept
+  reusable in `docs/design/brand/` (Dec 2026). One drawing of the monk everywhere, only scaled: the hero brush at every
+  size, in every icon, favicon and splash; no size-tuned cuts, heavier outlines, larger Play, other eyes or bare ring
+  in place of his face (owners, Dec 2026). Every piece
   of UI is a deterministic component of the design system (props, tokens and platform only; one per pattern) and
   screens only compose them; iOS and iPadOS 26+ keep the system's Liquid Glass (tab bar and search tab, navigation
   bars, system sheets, menus and alerts, controls over video), tinted by Ink, with the flat Ink surfaces elsewhere

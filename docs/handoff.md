@@ -54,7 +54,7 @@ knob (every TV control shows the ring; the tests read the focus from it). Built 
 declares no CSP, so the splash's inline script should run (check on a set); Apple TV's icon layers and iOS's icon
 variants never prebuilt or seen on a device; the web manifest never installed; the grain's tile seams at 2× and 3×,
 and on native `Image` with `resizeMode="repeat"`; tvOS's shadow under a focused card (`CardFocus`). To check on
-devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the small trying-next pose; the
+devices: One eye open at 29 px and the Play glyph at 16 pt / 24 px from 3 m, with the trying-next pose (the one drawing, only scaled); the
 wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe screenshot at 50 % decides
 `animation.clips`) and an Android TV (clipping of rotated children); the splash on webOS 3 and its font load inside
 `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3 set and
@@ -107,7 +107,7 @@ after it was deleted and this one installed (no record names them, so the start-
   `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
   measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.
 - **Ink parts the first board never drew**, to confirm or redraw (the open eyes of Awake and One eye open, the
-  Drawing arc and its ⅞ still pose are confirmed): the carved 16–24 px tile; the stacked splash lockup (the board
+  Drawing arc and its ⅞ still pose are confirmed): the favicon tile (the mark on Seal, its Play in Ink); the stacked splash lockup (the board
   only lays the mark beside the word; the brand kit's `lockup-stacked-*.svg` draws it); the Play glyph on buttons (the mark's Play at 24 grid).
   `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared and not chosen: the first board's closed eyes
   stay).

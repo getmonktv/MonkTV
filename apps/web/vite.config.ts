@@ -99,14 +99,14 @@ const splash = (target: string): Plugin => {
   const word = read('wordmark-night')
     .replace(/<title>[\s\S]*?<\/title>/, '')
     .replace(/ width="\d+" height="\d+"/, '');
-  const enso = layer('brush-still', 'enso');
+  const enso = layer('still', 'enso');
   // Each half: a clip holding a rotor that turns 180°, holding the ensō turned back (docs/motion.md › Wipe).
   const half = (n: number): string =>
     `<div class="h h${n}"><div class="r"><div class="c"><div class="i"><div class="b">${enso}</div></div></div></div></div>`;
   const mark =
     `<div class="mark"><div class="enso">${half(1)}${half(2)}</div>` +
-    `<div class="lids">${layer('brush-still', 'lids')}</div><div class="eyes">${layer('brush-awake', 'eyes')}</div>` +
-    `<div class="seal">${layer('brush-still', 'seal')}</div></div>`;
+    `<div class="lids">${layer('still', 'lids')}</div><div class="eyes">${layer('awake', 'eyes')}</div>` +
+    `<div class="seal">${layer('still', 'seal')}</div></div>`;
   const chrome = (n: number): string => `var m=/Chrome\\/(\\d+)/.exec(navigator.userAgent);go=!!m&&+m[1]>${n};`;
   const cut =
     target === 'webos'

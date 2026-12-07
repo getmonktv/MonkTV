@@ -1,12 +1,12 @@
-// The monk (docs/design.md › The mark, docs/motion.md): one brush ensō, his eyes and the Play on his forehead. It draws
-// only from its props, the theme and the platform: the master comes from the laid-out size (brush ≥ 120, mid 49–119,
-// small 29–48, the bare ring ≤ 28), the mood picks the layers, and the verbs only join two drawings. Every layer is a
-// static Svg in its own View (no SVG attribute ever moves), stacked in the 200-unit box.
+// The monk (docs/design.md › The mark, docs/motion.md): one brush ensō, his eyes and the Play on his forehead. One
+// drawing at every size, only scaled: it draws only from its props, the theme and the platform; the mood picks the
+// layers, and the verbs only join two drawings. Every layer is a static Svg in its own View (no SVG attribute ever
+// moves), stacked in the 200-unit box.
 import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { animation } from '../platform';
-import { MARK_PATHS, WORDMARK } from './markPaths';
+import { MARK_PATHS as paths, WORDMARK } from './markPaths';
 import { MotionView, useFrom, useSpin, useTo, useWipe } from './motion';
 import { BRAND, motion, usePalette } from './theme';
 
@@ -18,11 +18,9 @@ export type Mood = 'still' | 'drawing' | 'one-eye-open' | 'trying-next' | 'awake
 
 export interface MarkProps {
   mood: Mood;
-  /** Laid-out size (pt / dp, or px after `u.px`): it picks the master. */
+  /** Laid-out size (pt / dp, or px after `u.px`). */
   size: number;
-  /** The small master whatever the size (the player's Trying next, which sits on the backdrop). */
-  small?: boolean;
-  /** The bare ring whatever the size: no face (busy lists, buffering). */
+  /** The ring alone, no face: the Busy loader (busy lists, buffering). */
   bare?: boolean;
   /** Ink colour: the text colour by default (Paper by night, Ink by day); `media`'s over video. */
   ink?: string;
@@ -32,10 +30,6 @@ export interface MarkProps {
   blink?: number;
   testID?: string;
 }
-
-type Master = keyof typeof MARK_PATHS;
-const masterOf = (size: number, small?: boolean, bare?: boolean): Master | 'ring' =>
-  bare ? 'ring' : small ? 'small' : size >= 120 ? 'brush' : size >= 49 ? 'mid' : size >= 29 ? 'small' : 'ring';
 
 /** % of the 200-unit box, for a static transformOrigin. */
 const at = (x: number, y: number): string => `${x / 2}% ${y / 2}%`;
@@ -54,24 +48,12 @@ const Shape = memo(function Shape({ d, fill, size }: { d: readonly string[]; fil
   );
 });
 
-export const Mark = memo(function Mark({
-  mood,
-  size,
-  small,
-  bare,
-  ink,
-  wipe,
-  blink = 0,
-  testID,
-}: MarkProps): ReactElement {
+export const Mark = memo(function Mark({ mood, size, bare, ink, wipe, blink = 0, testID }: MarkProps): ReactElement {
   const p = usePalette();
   const fill = ink ?? p.bone;
-  const master = masterOf(size, small, bare);
   const working = mood === 'drawing' || mood === 'trying-next';
   // One loop for every ring turning: undefined when motion is off, reduced or the app hidden (the pose shows).
   const spin = useSpin(working);
-  const paths = MARK_PATHS[master === 'ring' ? 'small' : master];
-  // Every master is cut from the brush in the same box: one centre, one set of origins.
   const centre = at(100, 100);
   const body = working ? (
     spin ? (
@@ -88,7 +70,7 @@ export const Mark = memo(function Mark({
       <Shape d={paths.pose} fill={fill} size={size} />
     )
   ) : (
-    <Wiped play={!!wipe && master !== 'ring'} size={size}>
+    <Wiped play={!!wipe && !bare} size={size}>
       <Shape d={paths.enso} fill={fill} size={size} />
     </Wiped>
   );
@@ -100,31 +82,17 @@ export const Mark = memo(function Mark({
       importantForAccessibility="no-hide-descendants"
     >
       {body}
-      {master === 'ring' ? null : <Face mood={mood} master={master} fill={fill} size={size} blink={blink} />}
+      {bare ? null : <Face mood={mood} fill={fill} size={size} blink={blink} />}
     </View>
   );
 });
 
-/** The eyes and the Play of a mood (none at 28 and under). */
-function Face({
-  mood,
-  master,
-  fill,
-  size,
-  blink,
-}: {
-  mood: Mood;
-  master: Master;
-  fill: string;
-  size: number;
-  blink: number;
-}): ReactElement {
-  const paths = MARK_PATHS[master];
+/** The eyes and the Play of a mood. */
+function Face({ mood, fill, size, blink }: { mood: Mood; fill: string; size: number; blink: number }): ReactElement {
   const one = mood === 'one-eye-open' || mood === 'trying-next';
-  // The Play: Seal when you can watch, Stone with one eye open, absent while Drawing (and on the small master while
-  // the ring turns).
+  // The Play: Seal when you can watch, Stone with one eye open, absent while the ring turns.
   const play: 'seal' | 'stone' | 'none' =
-    mood === 'drawing' || (mood === 'trying-next' && master === 'small') ? 'none' : one ? 'stone' : 'seal';
+    mood === 'drawing' || mood === 'trying-next' ? 'none' : one ? 'stone' : 'seal';
   return (
     <>
       <Lid show={mood === 'still' || mood === 'drawing'}>

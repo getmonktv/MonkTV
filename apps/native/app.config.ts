@@ -112,7 +112,7 @@ export default (): AppConfig => ({
   userInterfaceStyle: tv ? 'dark' : 'automatic',
   backgroundColor: NIGHT,
   android: {
-    // The small master in its safe circle on the Night tile; the one-colour mark for themed icons (Android 13+).
+    // The mark in its safe circle on the Night tile; the one-colour mark for themed icons (Android 13+).
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundImage: './assets/adaptive-background.png',

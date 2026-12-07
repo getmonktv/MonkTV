@@ -144,7 +144,7 @@ export function Notice({
       testID={testID}
     >
       <View style={{ marginRight: u.stacked ? 10 : u.px(16) }}>
-        <Mark mood={mood} size={u.stacked ? 29 : u.px(48)} small />
+        <Mark mood={mood} size={u.stacked ? 29 : u.px(48)} />
       </View>
       <Text variant="body" style={{ flexShrink: 1 }}>
         {text}

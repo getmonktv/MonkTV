@@ -11,7 +11,7 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
 - **Only opacity and transform** (translate, scale, scaleY, rotate). Every moving part is a `View` holding a static
   drawing; no SVG attribute is ever animated (no `d`, `strokeDashoffset`, mask or filter), so the native driver runs it
   and any svg port (Vega's included) draws it. No filter is drawn at all: the first board's bleed is baked into the
-  brush master's shapes (`docs/design.md` › Texture).
+  mark's shapes (`docs/design.md` › Texture).
 - **A mood is a drawing.** Motion only joins two drawings; with motion off they swap at once and still say the same.
 - **Short and enter-only.** Every transition is 300 ms or less, except the first board's 320 ms stamp (the wipe is two
   of them back to back, 570 ms); loops aside. Closing, popping and unmounting are instant.
@@ -76,9 +76,9 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - `animation.clips`: whether nested `overflow: hidden` clips rotated children; false on Vega until verified. When
   false, `useWipe` is a 180 ms fade of the full ensō.
 - `usePressed` gains a key path: `onEnterPress` sets pressed and `onEnterRelease` clears it, with no minimum duration.
-- `ui/Mark.tsx` (not `Logo.tsx`, which is the title-logo slot): `<Mark mood size />` picks the master from the
-  laid-out size and stacks the layers of `docs/design/mark/` as absolutely positioned views in the 200-unit box, with
-  each master's origins in its layer table. Moods change which layers show; the verbs below move them. The Play
+- `ui/Mark.tsx` (not `Logo.tsx`, which is the title-logo slot): `<Mark mood size />` stacks the layers of the one drawing
+  in `docs/design/mark/` as absolutely positioned views in the 200-unit box, only scaled to `size`, with one set of
+  origins (`docs/design.md` › Layers). Moods change which layers show; the verbs below move them. The Play
   follows the mood (`docs/design.md` › Eyes and Play): it is two stacked views of the same triangle, Stone under Seal,
   and only the Seal view's opacity changes.
 
@@ -90,21 +90,20 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   Half 1 270 WIPE_IN, half 2 300 WIPE_OUT after it. Nested `overflow: hidden` views + rotate (native: one value, two
   clamped interpolations; DOM: two CSS animations). Off: the full ensō.
 - **Draw**: Drawing, work running for more than 400 ms (opening, sync, search, buffering, the profile switch). The
-  arc (the ensō's own first third, as the board's draw left it at 34 %) turns 0 → 360° about (100, 100), on every
-  master, over the static ensō at 20 % (over video too, on its scrim disc), 1400 per lap, LAP, infinite; hidden at once when the work ends, never finishing its lap. `useSpin`: one rotating view. Off: the
-  pose (`drawing-pose.svg`, each master its own: the ensō ⅞ drawn from the brush start, lids, no Play).
+  arc (the ensō's own first third, as the board's draw left it at 34 %) turns 0 → 360° about (100, 100), over the static ensō at 20 % (over video too, on its scrim disc), 1400 per lap, LAP, infinite; hidden at once when the work ends, never finishing its lap. `useSpin`: one rotating view. Off: the
+  pose (`drawing-pose.svg`: the ensō ⅞ drawn from the brush start, lids, no Play).
 - **Stamp**: the Play is inked at the end of the launch draw and on the first frame after Opening, as the first board
   stamps it: opacity 0 → 1 and scale 1.7 → 1 together, 320 STAMP (opacity clamps at 1 through the overshoot), no turn.
-  Origin the board's (110, 79), right of the Play's centroid, on every master (all are cut from the brush).
+  Origin the board's (110, 79), right of the Play's centroid.
   Off: the Play shown.
 - **Wake**: to Awake or One eye open (the first frame, the end of launch, the boot hand-off, each new source tried).
   The first board's lids give way to their domed eyes. Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1,
-  scaleY 0.2 → 1, 160 ENTER, from each eye's centre: (78.5, 119) / (120.5, 119) on every master. Back to Still
+  scaleY 0.2 → 1, 160 ENTER, from each eye's centre: (78.5, 119) / (120.5, 119). Back to Still
   (the exit dialog): a 120 ms crossfade, no scale. One eye open re-opens its eye from 0.2 for each source tried. Off:
   an instant swap. The Play's colour: going to One eye open, the Seal view hides at once and the Stone Play shows;
-  One eye open going to Awake or Still with a Play shown (49 and up), the Seal view fades back in over the Stone one,
-  opacity 0 → 1, 160 linear with the eyes or lids, no stamp and no filter or colour animation. Where no Play was shown (Drawing, or
-  below 49 while the arc turns) it stamps as usual. Off: an instant swap.
+  One eye open going to Awake or Still with a Play shown, the Seal view fades back in over the Stone one,
+  opacity 0 → 1, 160 linear with the eyes or lids, no stamp and no filter or colour animation. Where no Play was shown (while the ring
+  turns) it stamps as usual. Off: an instant swap.
 - **Bleed**: focus on a TV control or a keyboard-focused button (never a touch press). The new fill appears at once at
   scale 0.94 and grows to 1 in 140 MOVE, under the label, so the label never sits on the old fill; the ring appears at
   once, never animated; unfocus is instant. Off: the fill at once.

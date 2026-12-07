@@ -38,7 +38,7 @@ function place(f: string, x: number, y: number, w: number, edit = (s: string) =>
   const body = edit(m.body.replace(/\s*<title>[\s\S]*?<\/title>/, '').trim());
   return `<g transform="translate(${r(x - bx * k)} ${r(y - by * k)}) scale(${r(k)})">${body}</g>`;
 }
-/** The lockup (The mark): the brush Still mark 1.83 em tall, 0.3 em before the wordmark, centred on it; its height is
+/** The lockup (The mark): the Still mark 1.83 em tall, 0.3 em before the wordmark, centred on it; its height is
  *  the mark's. Stacked (the board never drew it): the word 0.3 em under the mark, both centred. Night: Paper ink. */
 function lockup(height: number, night = true, stacked = false): { svg: string; width: number; height: number } {
   const em = height / 1.83;
@@ -49,9 +49,9 @@ function lockup(height: number, night = true, stacked = false): { svg: string; w
   const w = stacked ? Math.round(Math.max(height, ww)) : Math.round(height + 0.3 * em + ww);
   const h = stacked ? Math.round(height + 0.3 * em + wh) : height;
   const body = stacked
-    ? place('brush-still', (w - height) / 2, 0, height, ink) +
+    ? place('still', (w - height) / 2, 0, height, ink) +
       place(night ? 'wordmark-night' : 'wordmark', (w - ww) / 2, height + 0.3 * em, ww)
-    : place('brush-still', 0, 0, height, ink) +
+    : place('still', 0, 0, height, ink) +
       place(night ? 'wordmark-night' : 'wordmark', height + 0.3 * em, (height - wh) / 2, ww);
   return { svg: svgDoc(w, h, body), width: w, height: h };
 }
@@ -79,7 +79,7 @@ const scaled = (f: string, size: number, k: number, edit = (s: string) => s): st
 // iOS: the board's dark icon for Any appearance (the App Store's) and Dark, the tinted one (one colour at .82).
 jobs.push(['apps/native/assets/icon.png', 1024, 1024, square1024('icon', square)]);
 jobs.push(['apps/native/assets/icon-tinted.png', 1024, 1024, scaled('mono-white', 1024, 0.82), true]);
-// Android adaptive: the foreground (the small master in its safe circle), the Night tile behind it, the monochrome mark
+// Android adaptive: the foreground (the mark in its safe circle), the Night tile behind it, the monochrome mark
 // at .74.
 jobs.push(['apps/native/assets/adaptive-icon.png', 1024, 1024, square1024('adaptive'), true]);
 jobs.push([
@@ -98,7 +98,7 @@ jobs.push([
   page(splash.width, 300, 'transparent', splash.svg),
   true,
 ]);
-jobs.push(['apps/native/assets/splash-android.png', 1024, 1024, scaled('brush-still', 1024, 0.6, paper), true]);
+jobs.push(['apps/native/assets/splash-android.png', 1024, 1024, scaled('still', 1024, 0.6, paper), true]);
 // Android TV banner: the brush lockup centred on Night with its soft light.
 const banner = lockup(96);
 jobs.push(['apps/native/assets/tv_banner.png', 320, 180, page(320, 180, LIGHT, banner.svg)]);
@@ -169,7 +169,7 @@ jobs.push([
 const tvSplash = lockup(240);
 jobs.push(['apps/web/targets/webos/splash.png', 1920, 1080, page(1920, 1080, NIGHT, tvSplash.svg)]);
 
-// The favicons (web and desktop): the carved tile as it is.
+// The favicons (web and desktop): the carved tile (the mark only scaled, on Seal) as it is.
 for (const t of ['web', 'desktop']) writeFileSync(new URL(`apps/web/targets/${t}/favicon.svg`, root), mark('carved'));
 
 // The brand kit (docs/design/brand/): standalone SVGs with no filter, no nested <svg> and no font, composed from the
@@ -182,37 +182,24 @@ function add(file: string, use: string, w: number, h: number, body: string, png 
   kit.push({ file, use, w, h, png, svg: svgDoc(w, h, body, `MonkTV: ${use}`) });
 }
 const MOODS = [
-  ['still', 'brush-still', 'Still: lids closed, the Play inked (the logo)'],
-  ['awake', 'brush-awake', 'Awake: eyes open, the Play inked'],
-  ['one-eye-open', 'brush-one-eye-open', 'One eye open: the Play in Stone'],
-  ['drawing', 'brush-drawing-pose', 'Drawing (still frame): the ensō 7/8 drawn, lids, no Play'],
+  ['still', 'still', 'Still: lids closed, the Play inked (the logo)'],
+  ['awake', 'awake', 'Awake: eyes open, the Play inked'],
+  ['one-eye-open', 'one-eye-open', 'One eye open: the Play in Stone'],
+  ['drawing', 'drawing-pose', 'Drawing (still frame): the ensō 7/8 drawn, lids, no Play'],
 ] as const;
+// One drawing at every size: Still also at small pixel sizes, the same drawing only scaled.
 for (const [mood, f, what] of MOODS) {
-  add(`mark-${mood}-day.svg`, `the mark, ${what}; Ink, for Paper or light grounds`, 200, 200, place(f, 0, 0, 200));
+  const png = mood === 'still' ? [48, 96, 512, 1024] : undefined;
+  add(`mark-${mood}-day.svg`, `the mark, ${what}; Ink, for Paper or light grounds`, 200, 200, place(f, 0, 0, 200), png);
   add(
     `mark-${mood}-night.svg`,
     `the mark, ${what}; Paper ink, for Night or dark grounds`,
     200,
     200,
     place(f, 0, 0, 200, paper),
+    png,
   );
 }
-add(
-  'mark-small-day.svg',
-  'the mark at its small cut (29-48 px), Still; Ink, for Paper grounds',
-  200,
-  200,
-  place('small-still', 0, 0, 200),
-  [48, 96],
-);
-add(
-  'mark-small-night.svg',
-  'the mark at its small cut (29-48 px), Still; Paper ink, for Night grounds',
-  200,
-  200,
-  place('small-still', 0, 0, 200, paper),
-  [48, 96],
-);
 add('wordmark-day.svg', 'the wordmark alone; Ink "Monk", for Paper grounds', 744, 188, place('wordmark', 0, 0, 744));
 add(
   'wordmark-night.svg',
@@ -229,7 +216,7 @@ for (const [stacked, name] of [
     const l = lockup(366, night, stacked);
     add(
       `${name}-${night ? 'night' : 'day'}.svg`,
-      `the ${stacked ? 'stacked ' : ''}lockup (brush mark, Still, and the wordmark); ${night ? 'Paper ink, for Night' : 'Ink, for Paper'} grounds`,
+      `the ${stacked ? 'stacked ' : ''}lockup (the mark, Still, and the wordmark); ${night ? 'Paper ink, for Night' : 'Ink, for Paper'} grounds`,
       l.width,
       l.height,
       l.svg.replace(/^[\s\S]*?<svg[^>]*>\s*|\s*<\/svg>\s*$/g, ''),
@@ -273,11 +260,11 @@ for (const night of [false, true]) {
     1500,
     500,
     ground +
-      `<g opacity="${night ? 0.07 : 0.08}">${place('brush-still', 1020, -60, 620, ink)}</g><g transform="translate(120 125)">${l.svg.replace(/^[\s\S]*?<svg[^>]*>\s*|\s*<\/svg>\s*$/g, '')}</g>`,
+      `<g opacity="${night ? 0.07 : 0.08}">${place('still', 1020, -60, 620, ink)}</g><g transform="translate(120 125)">${l.svg.replace(/^[\s\S]*?<svg[^>]*>\s*|\s*<\/svg>\s*$/g, '')}</g>`,
     [1500, 3000],
   );
 }
-add('seal.svg', "the Play seal alone: the brush mark's Seal triangle", 200, 200, place('seal', 0, 0, 200));
+add('seal.svg', "the Play seal alone: the mark's Seal triangle", 200, 200, place('seal', 0, 0, 200));
 mkdirSync(new URL(brand, root), { recursive: true });
 for (const k of kit) {
   writeFileSync(new URL(brand + k.file, root), k.svg);
@@ -296,15 +283,16 @@ writeFileSync(
   new URL(`${brand}README.md`, root),
   `# Brand kit
 
-Generated by \`node scripts/icons.ts\` from the mark's masters in [\`docs/design/mark/\`](../mark) (the brush masters
-\`brush-*.svg\`, their small cut \`small-still.svg\`, the icon tiles and the wordmark): do not edit these files, edit the
-masters and run the script again. Every SVG stands alone: no filter, no nested \`<svg>\`, no font (the wordmark is
+Generated by \`node scripts/icons.ts\` from the mark's masters in [\`docs/design/mark/\`](../mark) (one drawing, the
+first board's hero brush, in each mood; the icon tiles and the wordmark): do not edit these files, edit the masters and
+run the script again. Every SVG stands alone: no filter, no nested \`<svg>\`, no font (the wordmark is
 outlined). PNGs are named by width in px and have transparent corners and grounds unless the file draws one.
 Rules: [\`docs/design.md\`](../../design.md) › The mark.
 
 Colours: Ink \`${INK}\` (the mark on Paper), Paper \`${PAPER}\` (the mark on Night), Night \`${NIGHT}\` (dark grounds),
 Seal \`${SEAL}\` (the Play and the TV box, on both grounds), Stone \`#7A7166\` (the Play with one eye open).
-Never recolour, outline, shadow or rotate the mark; below 29 px use the small cut, below 20 px font size the mark alone.
+One drawing at every size, only scaled: never redraw, thicken or simplify it for small sizes. Never recolour, outline,
+shadow or rotate the mark; below a 20 px font size, the mark alone.
 
 | File | Use | Size (units) | PNGs (px wide) |
 | ---- | --- | ------------ | -------------- |

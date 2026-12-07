@@ -1859,7 +1859,7 @@ function Working({
     const next = tag ? `${playing.sourceName} · ${tag}` : playing.sourceName;
     return (
       <View style={[center, { paddingHorizontal: u.gutter }]} testID="player-trying">
-        <Mark mood="trying-next" size={sp(48, 29)} small blink={retry.at} />
+        <Mark mood="trying-next" size={sp(48, 29)} blink={retry.at} />
         <Text variant="body" style={{ marginTop: sp(24, 12), textAlign: 'center' }}>
           {t.tryingNext.replace('{source}', retry.from.sourceName).replace('{next}', next)}
         </Text>
