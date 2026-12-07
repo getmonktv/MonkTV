@@ -83,7 +83,7 @@ export function failure(kind: string, status?: number): StreamError {
 
 /** mpv's options for the adjustments and the subtitle look. sub-* options apply to text subtitles; an ASS file keeps
  *  its own styles but for the scale (mpv's sub-ass-override=scale). */
-export function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
+function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
   return {
     speed: String(a.speed),
     'sub-delay': String(a.textDelay),

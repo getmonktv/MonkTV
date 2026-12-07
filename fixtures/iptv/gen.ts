@@ -14,12 +14,12 @@ import { buildCatalog, type Catalog, SCALES, type ScaleName } from './lib/catalo
 import { type AuthCtx, playerApi, authResponse, categories, streams, vodInfo, seriesInfo } from './lib/xtream.ts';
 import { m3u, m3uCounts, type M3uOptions } from './lib/m3u.ts';
 import { xmltv, xmltvCounts, channelTable, shortEpg, simpleDataTable } from './lib/epg.ts';
-import { stalkerApi, stalkerToken, STALKER_MAC, AUTH_FAILED } from './lib/stalker.ts';
+import { stalkerApi, stalkerToken, STALKER_MAC } from './lib/stalker.ts';
 import { tmdb, cinemeta, mdblist, TMDB_KEY, imdbMovie, imdbSeries } from './lib/meta.ts';
 import { ANCHOR } from './lib/time.ts';
 
-export { SCALES, ANCHOR, STALKER_MAC, TMDB_KEY, AUTH_FAILED };
-export const DEFAULT_CREDS = Object.freeze({ user: 'u1', pass: 'p@ss/1' });
+export { SCALES, STALKER_MAC };
+const DEFAULT_CREDS = Object.freeze({ user: 'u1', pass: 'p@ss/1' });
 
 const one = (v: unknown) =>
   function* () {

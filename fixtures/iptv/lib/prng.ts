@@ -2,7 +2,7 @@
 // (seed, salt, index) so any row can be generated on its own, in any order, without state.
 
 /** mulberry32: returns a function yielding floats in [0, 1). */
-export function mulberry32(a: number) {
+function mulberry32(a: number) {
   a >>>= 0;
   return function next() {
     a = (a + 0x6d2b79f5) >>> 0;

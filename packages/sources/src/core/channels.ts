@@ -28,7 +28,7 @@ interface HeadJson {
 }
 
 /** Two 32-bit hashes of a string (FNV-1a and a multiply-xor): an id is told by both, 64 bits. Memory only. */
-export function hash(s: string): number {
+function hash(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return h >>> 0;
@@ -234,7 +234,7 @@ type Folded = string[];
 /** How well a channel matches folded `q`: 0 its number, 1 its name, 2 its name starts with it, 3 each word starts a
  *  word of the name, 4 the name has each word; -1 no match. Name and label are folded with a leading space; the label
  *  (the name without the provider tag) counts for 1 and 2. */
-export function channelRank(name: string, label: string, q: string, numHit: boolean): number {
+function channelRank(name: string, label: string, q: string, numHit: boolean): number {
   if (numHit) return 0;
   const sq = ` ${q}`;
   if (name === sq || label === sq) return 1;

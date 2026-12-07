@@ -1,12 +1,12 @@
 // EPG: deterministic programme schedule per XMLTV channel, the XMLTV writer, and the Xtream short-EPG /
 // simple-data-table shapes. Programmes carry real panels' defects on purpose: exact duplicates, same-title
 // overlaps (shifted by 1-3 min), different-title overlaps, 'EPG non disponibile' fillers, entities, CDATA.
-import { rng, mix, SALT, token } from './prng.ts';
+import { rng, mix, SALT } from './prng.ts';
 import { PROG_W } from './words.ts';
 import { xmltvTime, localString } from './time.ts';
 import { type Catalog, plot } from './catalog.ts';
 
-export const FILLER = 'EPG non disponibile';
+const FILLER = 'EPG non disponibile';
 const DUR = [15, 30, 30, 45, 45, 60, 60, 60, 90, 90];
 
 /** A programme; `dup` marks the defect copies (1 exact, 2 same title shifted, 3 another title overlapping). */
@@ -46,7 +46,7 @@ export function channelTable(cat: Catalog) {
  * Programmes of XMLTV channel x in [from, to) (epoch seconds), sorted by start, defects included when
  * `defects` is true. Walks from a fixed origin (anchor - 8 days) so any window is reproducible.
  */
-export function programmes(cat: Catalog, x: number, from: number, to: number, defects = true) {
+function programmes(cat: Catalog, x: number, from: number, to: number, defects = true) {
   const out: Programme[] = [];
   const origin = cat.anchor - 8 * 86400;
   let t = origin + (mix(cat.seed, SALT.prog, x) % 1800);
@@ -215,5 +215,3 @@ export function simpleDataTable(cat: Catalog, streamId: number, now: number) {
     ),
   };
 }
-
-export { token };

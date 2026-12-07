@@ -15,21 +15,17 @@ const img = (h: number) => `/${token(h, 27)}.jpg`;
 
 /** Public titles that are in no synthetic library. TMDB ids 900001…, IMDb ids tt9000001…. The Paper Lighthouse comes
  *  out next year (15 March), whenever the mock runs: a release still to come. */
-export const OUTSIDE = [
-  'Quartz Meridian',
-  'The Paper Lighthouse',
-  'Vela Nona',
-  'Zephyr Protocol',
-  'Kumquat Season',
-].map((title, k) => ({
-  title,
-  year: k === 1 ? new Date().getUTCFullYear() + 1 : 2020 + k,
-  tmdb: 900001 + k,
-  imdb: `tt${9000001 + k}`,
-  h: 77001 + k * 31,
-}));
+const OUTSIDE = ['Quartz Meridian', 'The Paper Lighthouse', 'Vela Nona', 'Zephyr Protocol', 'Kumquat Season'].map(
+  (title, k) => ({
+    title,
+    year: k === 1 ? new Date().getUTCFullYear() + 1 : 2020 + k,
+    tmdb: 900001 + k,
+    imdb: `tt${9000001 + k}`,
+    h: 77001 + k * 31,
+  }),
+);
 /** The same for series. TMDB ids 910001…, IMDb ids tt9100001…. */
-export const OUTSIDE_SERIES = ['Marmalade Station', 'Quartz Harbour', 'The Ninth Orchard'].map((title, k) => ({
+const OUTSIDE_SERIES = ['Marmalade Station', 'Quartz Harbour', 'The Ninth Orchard'].map((title, k) => ({
   title,
   year: 2021 + k,
   tmdb: 910001 + k,

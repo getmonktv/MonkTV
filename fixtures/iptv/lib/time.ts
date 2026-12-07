@@ -20,7 +20,7 @@ function dstRange(year: number) {
 }
 
 /** Offset of Europe/Rome from UTC in minutes (60 or 120) at epoch seconds `t`. */
-export function romeOffsetMin(t: number) {
+function romeOffsetMin(t: number) {
   const year = new Date(t * 1000).getUTCFullYear();
   const [a, b] = dstRange(year);
   return t >= a && t < b ? 120 : 60;
@@ -51,10 +51,4 @@ export function xmltvTime(t: number) {
 export function localString(t: number) {
   const x = parts(t);
   return `${x.Y}-${x.M}-${x.D} ${x.h}:${x.m}:${x.s}`;
-}
-
-/** 'YYYY-MM-DD' in UTC. */
-export function isoDate(t: number) {
-  const d = new Date(t * 1000);
-  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
 }

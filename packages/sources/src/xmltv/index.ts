@@ -109,7 +109,7 @@ async function gunzip(src: Body): Promise<Body> {
  * Keeps at most `perChannel` programmes, the ones around `now`: a third of them from the past (for catch-up), the rest
  * from now on. A file lists a channel in any order, so the oldest are not always the first.
  */
-export function trim(list: Progs, now: number): Progs {
+function trim(list: Progs, now: number): Progs {
   const cap = LIMITS.perChannel;
   if (list.length <= cap) return list;
   const ix = byStart(list);

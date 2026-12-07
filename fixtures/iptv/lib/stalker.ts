@@ -5,8 +5,8 @@ import type { Catalog } from './catalog.ts';
 import { mix, token } from './prng.ts';
 
 export const STALKER_MAC = '00:1A:79:12:34:56';
-export const PAGE = 14;
-export const AUTH_FAILED = 'Authorization failed.';
+const PAGE = 14;
+const AUTH_FAILED = 'Authorization failed.';
 
 export function stalkerToken(cat: Pick<Catalog, 'seed'>) {
   return token(mix(cat.seed, 51, 0), 32).toUpperCase();

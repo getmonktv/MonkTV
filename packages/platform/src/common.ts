@@ -58,7 +58,7 @@ export const moves = (v: MotionValues): boolean =>
   v.x !== undefined || v.y !== undefined || v.scale !== undefined || v.scaleY !== undefined || v.rotate !== undefined;
 
 /** React Native's transform list for `v`, in one order: translate, rotate, scale. */
-export function transformOf(v: MotionValues): object[] {
+function transformOf(v: MotionValues): object[] {
   const t: object[] = [{ translateX: v.x ?? 0 }, { translateY: v.y ?? 0 }];
   if (v.rotate !== undefined) t.push({ rotate: `${v.rotate}deg` });
   t.push({ scale: v.scale ?? 1 });

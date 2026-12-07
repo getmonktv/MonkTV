@@ -226,7 +226,7 @@ export function useDragY(o: DragYOptions): DragY {
 /** How far past the top a page is pulled before letting go opens what the pull opens (iOS, the DOM). */
 const PULL = 72;
 /** Android: a pull held this long (its stretch reports no distance). */
-export const PULL_MS = 250;
+const PULL_MS = 250;
 
 type ScrollEvent = { nativeEvent: { contentOffset: { y: number } } };
 type TouchEvent = {

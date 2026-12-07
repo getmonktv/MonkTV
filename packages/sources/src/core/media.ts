@@ -131,7 +131,7 @@ export function fromText(text: string): MediaInfo {
 }
 
 /** Lines at the usual steps, from a frame's size (a 1920×800 film is 1080p). */
-export function stepOf(width: number, height: number): number | undefined {
+function stepOf(width: number, height: number): number | undefined {
   if (!width && !height) return undefined;
   if (width >= 3200 || height >= 1800) return 2160;
   if (width >= 2300 || height >= 1300) return 1440;
