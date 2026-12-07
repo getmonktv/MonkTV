@@ -78,14 +78,18 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
   useSearchScope({ kind: side });
   const sideNow = useRef(side);
   sideNow.current = side;
-  // Each side's place: the side that leaves saves both (the other one's from its snapshot).
+  // Each side's place: the side that leaves saves both (the other one's from its snapshot). It is the side shown, as
+  // only it can be touched: the pager's scroll may not have said so yet (a swipe's last position comes up to 100 ms
+  // late on the web, after RNW's scrollEventThrottle), and a stale side would bring the other side back.
   const kept = useRef<BothSaved>(saved ?? { side });
   const snaps = useRef<Partial<Record<MediaType, () => RowsSaved>>>({});
   const saves = useMemo(() => {
     const of = (type: MediaType) => (s: RowsSaved) => {
       const other = type === 'movie' ? 'series' : 'movie';
       const o = snaps.current[other]?.();
-      kept.current = { ...kept.current, side: sideNow.current, [type]: s, ...(o ? { [other]: o } : {}) };
+      sideNow.current = type;
+      setSide(type);
+      kept.current = { ...kept.current, side: type, [type]: s, ...(o ? { [other]: o } : {}) };
       save(kept.current);
     };
     return { movie: of('movie'), series: of('series') };
@@ -110,8 +114,9 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
     if (!gliding.current) pager.current?.scrollTo({ x: sideNow.current === 'series' ? width : 0, animated: false });
   }, [width]);
   useLayoutEffect(place, [place]);
-  // Shown again after it was kept below a page (an edge-swipe device): a hidden DOM page lost its scroll.
-  useEffect(() => {
+  // Shown again after it was kept below a page (an edge-swipe device): a hidden DOM page lost its scroll. Before the
+  // paint, so the other side never flashes.
+  useLayoutEffect(() => {
     if (top) place();
   }, [top, place]);
   const go = useCallback(

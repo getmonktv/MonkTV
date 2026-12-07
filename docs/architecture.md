@@ -247,7 +247,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   the rows back. View all opens a row's whole list (`params.grid`, `Grid.tsx`: `row`, or a filtered row's `sort` and
   `genre`; no chips). Each page keeps its filters in its nav entry; Cinemeta has no filters. A phone's Browse (`browse` without `type`) holds both pages in a horizontal pager (each
   mounted once shown and kept, with its own focus and test ids `browse-movie-*` / `browse-series-*`), a Film | Series
-  switch in their header; the nav entry keeps the side and both places (the side that leaves reads the other's).
+  switch in their header; the nav entry keeps the side and both places (the side that leaves reads the other's). The
+  side saved is the one that leaves (only the side shown can be touched), never the pager's last `onScroll`: on the web
+  RNW throttles it (`scrollEventThrottle`) and sends a swipe's last position up to 100 ms late.
 - **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
   floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs
   (`browse/Filters.tsx`), in Search and the Movies / Series pages. The sort is optional: unset, TMDB's popularity and
@@ -381,7 +383,8 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   its hold, 420 ms), loops aside (`useSpin`, one per lap length; the skeleton wash); off on `lowEnd` and with
   Animations off, and Vega's motion counts as `lowEnd` until measured. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
   overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
-  Pages crossfade (shell/Stack.tsx: the old one stays 140 ms, not on top, fading out), except video routes,
+  Pages crossfade (shell/Stack.tsx: the old one stays 140 ms, not on top, fading out, and keeps its DOM place, below by
+  zIndex: a moved node loses every scroll inside it, so a quick Back would find the page at its top), except video routes,
   edge-swipe devices and two pages of one screen (they share focus keys; norigin keeps one component per key). On native a value already at its target is never set
   again (Fabric re-renders an animated view each time a native animation ends). Focus-driven scrolls glide (the
   scroll view's own animation, `ui/reveal.ts` `glides()`): rows by 3 cards or fewer, Home by 4 rows or fewer, as

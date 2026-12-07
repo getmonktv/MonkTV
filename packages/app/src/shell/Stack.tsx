@@ -136,7 +136,15 @@ export const Stack = memo(function Stack({
     const t = setTimeout(() => setLeaving(undefined), LEAVE_MS);
     return () => clearTimeout(t);
   }, [leaving]);
-  const drawn = leaving && !layers.some((e) => e.key === leaving.key) ? [leaving, ...layers] : layers;
+  // The leaving page keeps its place in the DOM: below the new one after a push, above it after a Back (its zIndex
+  // puts it under either way). A moved node would lose every scroll inside it: a quick Back would find the page
+  // below scrolled to its top.
+  const drawn =
+    leaving && !layers.some((e) => e.key === leaving.key)
+      ? stack.some((e) => e.key === leaving.key)
+        ? [leaving, ...layers]
+        : [...layers, leaving]
+      : layers;
   const swipe = layers.length > 1;
   const slide = pan.slide;
   useEffect(() => {
@@ -200,12 +208,13 @@ export const Stack = memo(function Stack({
 function Page({ gone, style, children }: { gone: boolean; style: unknown[]; children: ReactNode }): ReactElement {
   const fade = useTo({ opacity: gone ? 0 : 1 }, LEAVE_MS);
   return (
-    <MotionView style={[...(style as object[]), fade as object, gone ? NO_HIT : undefined]}>
+    <MotionView style={[...(style as object[]), fade as object, gone ? GONE : SHOWN]}>
       <LeavingContext.Provider value={gone}>{children}</LeavingContext.Provider>
     </MotionView>
   );
 }
-const NO_HIT = { pointerEvents: 'none' } as const;
+const GONE = { pointerEvents: 'none', zIndex: 0 } as const;
+const SHOWN = { zIndex: 1 } as const;
 
 type AnyScreen = (p: { params: unknown; saved: unknown; save(s: unknown): void; top: boolean }) => ReactElement;
 /** The loaded module when there is one (React.lazy suspends once even for a loaded chunk: a blank frame), else the
