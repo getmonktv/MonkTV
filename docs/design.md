@@ -224,29 +224,34 @@ except icons and labels of 19 px bold and up.
 The first Ink board's mark, as it is: one brush ensō that is a monk's shaved head, its tail running dry in nine
 strands; two closed lids; on his forehead a plain vermilion **Play** triangle. Files in `docs/design/mark/`, all in a
 200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper; the Play stays Seal. Every texture is a static shape
-(Texture). The later versions (spiral ring, square seal, serif wordmark, flat N1 lids) are kept for comparison in
-`mark/options/v2-n1/` and are not used; the retired outline (uninked) Play is in `mark/options/retired/`.
+(Texture). Every master is the board's hero brush (`brush-*.svg`); the smaller masters are cut from it (Masters by
+laid-out size), never the board's simplified heavy symbol, kept in `mark/options/retired/symbol/`. The later versions
+(spiral ring, square seal, serif wordmark, flat N1 lids) are kept for comparison in `mark/options/v2-n1/` and are not
+used; the retired outline (uninked) Play is in `mark/options/retired/`.
 
 - **Eyes**: closed, the board's lids: two short brush strokes curving down, 23 units wide, centres (78.5, 120) /
-  (120.5, 120); the small master's are heavier, 33 wide at (75, 124.5) / (123, 124.5). Open: the lid kept whole with
-  the hollow above it filled by a low dome, a drop of ink about 23 × 14 (small 33 × 18), never a round dot.
-- **Play**: the board's triangle pointing right, centroid (101, 79) (its box's centre is (104.9, 79)), corners
-  rounded (radius 3; small master 4.5, centroid (101, 80)); the brush master keeps the board's squarer left corners,
-  where its ink bled. Never inside a square, a circle or a border.
+  (120.5, 120); heavier on the small master. Open: the lid kept whole with the hollow above it filled by a low dome, a
+  drop of ink about 23 × 14, never a round dot.
+- **Play**: the board's triangle pointing right, centroid (101, 79), its left corners squarer where the ink bled; 1.12
+  times larger about its centroid on the small master. Never inside a square, a circle or a border.
 - **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal` (the Play: Seal, Stone on
-  the One eye open masters), `arc` and `pose` (Drawing). Origins: Wake, the open eyes' centres (78.5, 119) /
-  (120.5, 119) on the mid and brush masters, (75, 124) / (123, 124) on the small one (the domes sit just above the
-  lids' 120 and 124.5); Stamp, the board's (110, 79), right of the Play's centroid, small (112, 80); the arc turns
-  about (100, 100), on the small master and `ring.svg` about the small ensō's centre (103, 99).
+  the One eye open masters), `arc` and `pose` (Drawing). Every master shares the brush's coordinates, so one set of
+  origins: Wake, the open eyes' centres (78.5, 119) / (120.5, 119) (the domes sit just above the lids' 120); Stamp,
+  the board's (110, 79), right of the Play's centroid; the arc turns about (100, 100).
 - **Masters by laid-out size** (pt / dp on native, CSS px after `u.px` on wide screens and TVs; never device pixels).
   `ui/Mark.tsx` picks the master from the laid-out size after scaling:
 
-  | Size   | Master                                                                      | Files                                                                                                                                    |
-  | ------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-  | ≥ 120  | brush: the board's hero, dry brush and rough edges                          | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
-  | 49–119 | mid: the board's mark with smooth edges                                     | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `awake`                                                               |
-  | 29–48  | small: the board's heavier 29 px ring, heavier lids and eyes, a larger Play | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake`                                                 |
-  | ≤ 28   | no face                                                                     | `ring.svg` (Drawing) or `carved.svg` (icons)                                                                                             |
+  | Size   | Master                                                                                                             | Files                                                                                                                                    |
+  | ------ | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+  | ≥ 120  | brush: the board's hero, dry brush and rough edges                                                                 | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-drawing`, `brush-drawing-pose` (splash, store art, banners, big empty states) |
+  | 49–119 | mid: the hero brush, its outline 0.8 units heavier, the tail's main dry gap (3 units) kept                         | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `awake`                                                               |
+  | 29–48  | small: the hero brush tuned for size, 1.6 heavier, lids and eyes 2.6, the Play ×1.12, the tail's main gap 4.5 wide | `small-still`, `small-drawing`, `small-drawing-pose`, `small-trying-next`, `small-one-eye-open`, `small-awake`                           |
+  | ≤ 28   | no face                                                                                                            | `ring.svg` (Drawing, the small cut's ensō and arc) or `carved.svg` (icons, the small cut's ensō, lids 3.2 heavier)                       |
+
+  The cuts are the brush masters' layers grown by that many units (the outline stroked round, then traced again at 8 px
+  a unit) with the tail's main dry gap cut back in, between its inner strand and its body (about radius 62 from the
+  ensō's centre (103, 99), from 130° to past the tip): the same stroke and tail with fewer, heavier strands, so the
+  monk reads the same from 16 to 1024 px. Re-cut them whenever a brush master changes.
 
 - **Play states**: **inked** (Seal): you can watch; **Stone** (`#7A7166` on both grounds, 3.56 or more on every page
   and surface, never on raised or over a picture) every time he has one eye open (`one-eye-open`, `trying-next` and their brush and small masters);
@@ -268,14 +273,14 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
   and launchers get the square tile and apply their own mask.
 
   - **iOS**: `icon.svg`, the board's dark icon: Night tile with a soft light at its top left (radial `#2A241E` →
-    `#0F0D0B` from (60, 40), radius 180 of 200), the small master in Paper at 64/76 with its Seal Play: the Any
+    `#0F0D0B` from (60, 40), radius 180 of 200), the brush master in Paper at 64/76 with its Seal Play: the Any
     appearance icon (the App Store's) and the Dark one; tinted `mono-white.svg` at .82 (owners, Dec 2026). The light
     `icon-light.svg` (Paper tile, Ink monk) stays a master for store art only
-  - **Android**: adaptive: `adaptive.svg` (the small master at .7 about its ensō's centre, inside the 66 dp circle) on
+  - **Android**: adaptive: `adaptive.svg` (the brush master at .7 about its ensō's centre, inside the 66 dp circle) on
     `icon.svg`'s tile; monochrome `mono.svg` at .74; legacy and Play store `icon.svg`
-  - **Small tiles**: 29–48: `icon-small.svg` (dark) and `icon-light-small.svg` (light), the board's 29 px icons
-    (glyph 25/29, radius 7/29); 16 and 24 (favicon): `carved.svg`, the small ensō and lids
-    in Paper on a Seal tile, no Play
+  - **Small tiles**: 29–48: `icon-small.svg` (dark) and `icon-light-small.svg` (light), the board's 29 px icons drawn
+    with the small master (glyph 25/29, radius 7/29); 16 and 24 (favicon): `carved.svg`, the small cut's ensō and
+    heavier lids in Paper on a Seal tile, no Play
   - **Monochrome**: `mono.svg` (black), `mono-white.svg`, `mono-seal.svg` (Paper ink, Ink Play, on Seal): the mark in
     one colour with its Play solid in that colour
   - **Splash**: iOS and the HTML `#splash`: the Paper lockup on Night, today's sizes. Android 12+: the mark alone
@@ -294,6 +299,13 @@ strands; two closed lids; on his forehead a plain vermilion **Play** triangle. F
   These three are the identity's only gradients (Principles); screens and splashes stay flat. The vermilion carved
   tile is a candidate alternate icon. `scripts/icons.ts` writes every build's images from the masters; the web and TV
   `#splash` is drawn from them by `apps/web/vite.config.ts`.
+
+- **Brand kit** (`docs/design/brand/`, its `README.md` lists every file): standalone SVGs with no filter, no nested
+  `<svg>` and no font, and PNGs at 512 and 1024 px wide (the TV tile and the banner larger): the mark in each mood in
+  Ink and in Paper ink, its small cut, the wordmark, the horizontal and stacked lockups (Day and Night), the app icons
+  (dark, light, one colour, on Seal), the 16:9 TV tile, the 3:1 banner and the Play alone, for store pages, press and
+  anyone who needs the logo. `node scripts/icons.ts` writes it with the builds' images, from the masters: never edit it
+  by hand.
 
 - **Never**: recolour, glow, shadow or outline the mark; rotate it; put the Play in a square, circle or border; draw
   its texture with a live filter; show eyes at 28 or less; put a Play on the Drawing mood, a red Play on One eye open
