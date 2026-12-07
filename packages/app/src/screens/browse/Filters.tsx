@@ -171,14 +171,15 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const gap = u.stacked ? 8 : u.px(10);
   const any = t.any;
 
+  // A chip opens its filter's dialog (a chevron; nothing when dimmed), unless it does `press` itself.
   const chip = (
     id: string,
     icon: IconName,
     label: string,
     value: string | undefined,
     on: boolean,
-    onPress: () => void,
-    o: { chevron?: boolean; dim?: boolean } = {},
+    press?: () => void,
+    dim = false,
   ): ReactElement => (
     <Pill
       key={id}
@@ -187,8 +188,9 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       label={on && value ? value : label}
       a11y={on && value ? `${label}: ${value}` : label}
       on={on}
-      onPress={onPress}
-      {...o}
+      chevron={!press}
+      dim={dim}
+      onPress={press ?? (() => (dim ? undefined : setOpen(id as FilterId)))}
     />
   );
 
@@ -201,45 +203,22 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       'movies',
       t.genre,
       f.genres
-        .map((id) => genres.find((g) => g.id === id)?.name ?? '')
-        .filter((x) => !!x)
+        .map((id) => genres.find((g) => g.id === id)?.name)
+        .filter(Boolean)
         .join(', '),
       f.genres.length > 0,
-      () => setOpen('genre'),
-      { chevron: true },
     ),
-    chip('sort', 'list', t.sort, t.sorts[f.sort], f.sort !== 'popular', () => setOpen('sort'), { chevron: true }),
-    chip('rating', 'star', t.rating, ratingValue, !!rating, () => setOpen('rating'), { chevron: true }),
+    chip('sort', 'list', t.sort, t.sorts[f.sort], f.sort !== 'popular'),
+    chip('rating', 'star', t.rating, ratingValue, !!rating),
     chip(
       'year',
       'guide',
       t.year,
       f.year ? String(f.year) : f.decade ? decadeName(t, f.decade, year) : undefined,
       !!(f.year || f.decade),
-      () => setOpen('year'),
-      { chevron: true },
     ),
-    chip(
-      'cert',
-      'lock',
-      t.age,
-      f.cert,
-      !!f.cert && certs.length > 0,
-      () => (certs.length ? setOpen('cert') : undefined),
-      {
-        chevron: true,
-        dim: !certs.length,
-      },
-    ),
-    chip(
-      'lang',
-      'language',
-      t.language,
-      f.lang ? (t.languages[f.lang] ?? f.lang) : undefined,
-      !!f.lang,
-      () => setOpen('lang'),
-      { chevron: true },
-    ),
+    chip('cert', 'lock', t.age, f.cert, !!f.cert && certs.length > 0, undefined, !certs.length),
+    chip('lang', 'language', t.language, f.lang ? (t.languages[f.lang] ?? f.lang) : undefined, !!f.lang),
     chip('hide', 'eye-off', t.hideWatched, undefined, !!f.hide, () =>
       onChange(f.hide ? without(f, 'hide') : { ...f, hide: true }),
     ),
