@@ -1,5 +1,6 @@
 // Web engines: hls.js for HLS, mpegts.js for MPEG-TS, <video> for progressive files (and for HLS where there is no MSE).
 // Every one closes synchronously (XHR/fetch abort), never retries and never loads ahead.
+import { platform } from '@monktv/platform';
 import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, httpError, notMedia } from '../gate';
@@ -38,7 +39,8 @@ function play(v: HTMLMediaElement, refused: () => void): void {
   (v.play() as Promise<void> | undefined)?.catch(refused);
 }
 
-/** Static: MSE, canPlayType and the engine only. Matroska: Chromium answers 'maybe' and plays H.264/VP9 + AAC/Opus. */
+/** Static: MSE, canPlayType and the engine only. Matroska: Chromium answers 'maybe' and plays H.264/VP9 + AAC/Opus;
+ *  TVs' engines (webOS, Tizen, VIDAA) answer '' though their media pipeline may play it: tried there too. */
 export function support(format: Format): Support {
   const m = mse();
   switch (format) {
@@ -49,7 +51,7 @@ export function support(format: Format): Support {
     case 'mp4':
       return canPlay('video/mp4') && !overlapsRanges() ? 'yes' : 'no';
     case 'mkv':
-      return canPlay('video/x-matroska') && !overlapsRanges() ? 'maybe' : 'no';
+      return (canPlay('video/x-matroska') || platform.isTV) && !overlapsRanges() ? 'maybe' : 'no';
     // AVI, FLV, WMV and the like: no browser plays them, and <video> reports that only as a vague error after opening.
     default:
       return 'no';
@@ -269,7 +271,8 @@ function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamErr
 // <video> hides the HTTP status. It also reconnects by itself after a drop (measured in Chromium and WebKit, ~300 ms
 // later, with a range request from where it stopped) and cannot be told not to: a refusal of that reconnect arrives as
 // a network error. An MSE loader of our own was rejected (docs/handoff.md).
-function videoFailure(v: HTMLVideoElement, loaded: boolean): StreamError {
+// `guessed`: the device never claimed the format (a TV's Matroska), so a failure before data is read as "cannot play".
+function videoFailure(v: HTMLVideoElement, loaded: boolean, guessed: boolean): StreamError {
   const code = v.error?.code;
   if (code === 3 || (!loaded && /NO_SUPPORTED_STREAMS|codec/i.test(v.error?.message ?? '')))
     return new StreamError('unsupported', 'This device cannot decode the file', undefined, 'format');
@@ -278,6 +281,7 @@ function videoFailure(v: HTMLVideoElement, loaded: boolean): StreamError {
       'network',
       'The connection failed or was closed (the browser does not tell whether the server refused it)',
     );
+  if (guessed) return new StreamError('unsupported', 'This device could not open the file', undefined, 'format');
   // Before the first data Chromium reports 401/403/404/458, an unreachable server and a non-media answer alike.
   return new StreamError(
     'refused',
@@ -451,6 +455,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:/i.test(stream.url))
       throw new StreamError('unsupported', 'An https page cannot play an http stream', undefined, 'insecure');
     const s = support(stream.format);
+    const guessed = stream.format === 'mkv' && !canPlay('video/x-matroska');
     if (s === 'no')
       throw new StreamError('unsupported', `This browser cannot play ${stream.format} streams`, undefined, 'format');
     const useMse = !!mse()?.isTypeSupported(MP4_AVC);
@@ -547,7 +552,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       on(v, 'ended', () =>
         stream.live ? failed(new StreamError('network', 'The live stream ended')) : state({ status: 'ended' }),
       );
-      on(v, 'error', () => failed(videoFailure(v, loaded)));
+      on(v, 'error', () => failed(videoFailure(v, loaded, guessed)));
 
       if (lib === 'hls') {
         const Hls = mod as typeof HlsType;

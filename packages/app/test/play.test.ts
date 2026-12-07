@@ -247,6 +247,26 @@ describe('play controller: title walk', () => {
     expect(playback.opened.map((s) => s.url)).toEqual(['a/ok']);
   });
 
+  it('tries a format the device only may play (a TV MKV) after the others, and goes on when it fails', async () => {
+    const a = source('a'),
+      b = source('b');
+    const { ctl, playback, find } = setup(
+      [a, b],
+      {
+        a: { candidates: [cand('mkv', { format: 'mkv' }), cand('mp4', { format: 'mp4' })] },
+        b: { candidates: [cand('b1')] },
+      },
+      { 'a/mp4': 'not-found', 'a/mkv': 'unsupported' },
+      { support: (f) => (f === 'mkv' ? 'maybe' : 'yes') },
+    );
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    find.release('b');
+    expect(await done).toEqual({ ok: true });
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/mp4', 'a/mkv', 'b/b1']);
+  });
+
   it('after not-found or unsupported tries the next candidate; after network the next source', async () => {
     const a = source('a'),
       b = source('b');

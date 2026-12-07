@@ -135,7 +135,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   since its size caches keep every key). The content is count × height tall (as LegendList's was): Chromium caps an
   element near 33.5M px, about 520k rows of the guide and 300k of the player's list at 1080p.
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in
-  order: `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
+  order (in a source: the last used, then a format the device only may play, `support` 'maybe', after the rest):
+  `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation). A list source keeps no film or series
   list in memory: `find` and `stream` use an index of row places by TMDB id, title and key (8 bytes a row; the sync builds it

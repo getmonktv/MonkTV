@@ -530,15 +530,16 @@ export function createPlayController(d: PlayDeps): PlayController {
         for (const c of r.candidates)
           if (!c.sure) unsure = true;
           else if (!usable(c)) unplayable = true;
-        let cands = r.candidates.filter(usable);
-        if (last && last.sourceId === source.entry.id) {
-          const rank = (c: Candidate): number =>
-            'key' in last && c.key === last.key ? 0 : last.group && c.group === last.group ? 1 : 2;
-          cands = cands
-            .map((c, k) => ({ c, k }))
-            .sort((a, b) => rank(a.c) - rank(b.c) || a.k - b.k)
-            .map((x) => x.c);
-        }
+        // The last used first (its group next), and a format the device only may play (a TV's MKV) after the rest.
+        const pin = last && last.sourceId === source.entry.id ? last : undefined;
+        const rank = (c: Candidate): number =>
+          (pin && 'key' in pin && c.key === pin.key ? 0 : pin?.group && c.group === pin.group ? 2 : 4) +
+          (c.format && d.support(c.format) === 'maybe' ? 1 : 0);
+        const cands = r.candidates
+          .filter(usable)
+          .map((c, k) => ({ c, k }))
+          .sort((a, b) => rank(a.c) - rank(b.c) || a.k - b.k)
+          .map((x) => x.c);
         for (const c of cands) {
           const playing: Playing = {
             kind: 'title',
