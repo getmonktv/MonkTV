@@ -26,7 +26,7 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
 
 ## Tokens (`theme.motion`)
 
-Durations (ms):
+Durations (ms; hero, wipe and wash are the platform kit's own):
 
 | Name                          | ms              |
 | ----------------------------- | --------------- |

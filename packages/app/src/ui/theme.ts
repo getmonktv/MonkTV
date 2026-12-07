@@ -251,8 +251,6 @@ export const motion = {
   eyesMs: 160,
   /** The Play stamped (opacity and scale 1.7 → 1, with an overshoot). */
   stampMs: 320,
-  /** The ensō revealed: 270 + 300. */
-  wipeMs: 570,
   /** One lap of the Drawing arc. */
   lapMs: 1400,
   /** Focus lift and grow, pressed out, rail labels, the segment pill. */
@@ -265,10 +263,6 @@ export const motion = {
   enterMs: 220,
   /** A TV poster opening into its wide card. */
   openMs: 280,
-  /** The billboard's backdrop crossfade, the longest transition. */
-  heroMs: 300,
-  /** The skeleton wash's period (a loop). */
-  washMs: 1400,
   /** A touch shows "pressed" only when held this long: a fling never flashes it. */
   pressDelayMs: 80,
   /** A touch or an OK held this long is a long press (a card's actions). */
