@@ -45,7 +45,10 @@ applies it, so both owners and their agents share it.
   Allo (Dec 2026). Eyes and Play: eyes closed when the app is calm or working and asks nothing, closed with the ring
   turning while it works, one eye open when something did not go right, both open when ready, starting or done; the
   Play is vermilion when you can watch and Stone whenever one eye is open (chosen over an always-red Play and over a
-  third, outline Play, now retired), absent while Drawing; no sources and nothing found are Still with the red Play, not errors (Dec 2026). Every piece
+  third, outline Play, now retired), absent while Drawing; no sources and nothing found are Still with the red Play,
+  not errors (Dec 2026). The hero brush everywhere: every size, icon and splash draws the board's dry-brush stroke and
+  tail, the small sizes a heavier cut of the same brush, never the board's simplified symbol; the logo files are kept
+  reusable in `docs/design/brand/` (Dec 2026). Every piece
   of UI is a deterministic component of the design system (props, tokens and platform only; one per pattern) and
   screens only compose them; iOS and iPadOS 26+ keep the system's Liquid Glass (tab bar and search tab, navigation
   bars, system sheets, menus and alerts, controls over video), tinted by Ink, with the flat Ink surfaces elsewhere
