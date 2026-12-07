@@ -38,8 +38,9 @@ import { PinDialog } from '../../shell/Profiles';
 import { openSettings } from '../../shell/sections';
 import { useSearchScope } from '../../shell/scope';
 import { usePullSearch } from '../../shell/pull';
-import { closeGroup, openGroup, profiles, settings, useKids, useSettings, user, useUser } from '../../state';
-import { moveName } from '../../state/settings';
+import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } from '../../state';
+import { moveName, type GroupPrefs } from '../../state/settings';
+import { toggleHidden } from '../settings/model';
 import {
   Button,
   Chip,
@@ -385,7 +386,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const leave = useCallback(() => {
     const x = store.getState();
     save({
-      ...(latest.current.catId ? { cat: latest.current.catId } : {}),
+      cat: latest.current.catId,
       pos: x.pos,
       start: x.start,
       time: x.time,
@@ -430,7 +431,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       const prog = p ?? progsOf(row, x.time - NEAR_SEC, x.time + NEAR_SEC).find((q) => q.end > x.time);
       if (p) store.setState({ pos, time: Math.max(p.start, x.start) });
       const a = okAction(row.channel, prog, nowSec());
-      if ('info' in a) setSchedule({ row, ...(prog ? { at: prog.start } : {}) });
+      if ('info' in a) setSchedule({ row, at: prog?.start });
       else watch(row, a.play === 'catchup' ? prog : undefined);
     },
     [store, watch, progsOf, wide, drawer],
@@ -445,16 +446,15 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
 
   // ── The drawer ──
   const drawerFocus = useMemo(() => createListFocus(DRAWER), []);
-  const drawerItems = rail;
   const [lockAsk, setLockAsk] = useState<LockAsk>(undefined);
   /** The profile's PIN for a locked group (none: the dialog that says to set one). */
   const askLock = useCallback((kind: 'open' | 'lock' | 'unlock', e: RailEntry) => {
     setLockAsk(profiles.now().pin ? { kind, entry: e } : { kind: 'nopin' });
   }, []);
   const focusDrawer = useCallback(() => {
-    const at = drawerItems.findIndex((e) => e.id === latest.current.catId);
+    const at = rail.findIndex((e) => e.id === latest.current.catId);
     drawerFocus.want(Math.max(0, at));
-  }, [drawerItems, drawerFocus]);
+  }, [rail, drawerFocus]);
   const openDrawer = useCallback(() => {
     setDrawer(true);
     requestAnimationFrame(focusDrawer);
@@ -609,7 +609,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         return true;
       }
       if (cur.startsWith(`${DRAWER}-`)) {
-        const item = drawerItems[Number(cur.slice(DRAWER.length + 1))];
+        const item = rail[Number(cur.slice(DRAWER.length + 1))];
         if (item?.kind === 'group') setMenu({ kind: 'cat', entry: item });
         return true;
       }
@@ -764,7 +764,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         <Schedule
           row={schedule.row}
           guide={guides.get(schedule.row.source.entry.id)}
-          {...(schedule.at !== undefined ? { at: schedule.at } : {})}
+          at={schedule.at}
           playing={preview.playingKey === schedule.row.key && preview.video}
           onWatch={(row, catchup) => {
             setSchedule(undefined);
@@ -892,7 +892,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const label = entry?.label ?? lt.categories;
   const grid = (
     <View style={{ flex: 1 }} {...drag.handlers}>
-      <Ruler store={store} width={timeline} onNow={toNow} {...(wide ? {} : { onDay: () => setSheet(true) })} />
+      <Ruler store={store} width={timeline} onNow={toNow} onDay={wide ? undefined : () => setSheet(true)} />
       <View style={{ height: 1, backgroundColor: veil(0.08) }} />
       <View style={{ flex: 1 }} testID="tv-rows">
         <FadeIn on={skeleton.current}>
@@ -966,7 +966,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           }}
         >
           <Drawer
-            items={drawerItems}
+            items={rail}
             chosen={catId}
             focus={drawerFocus}
             onPress={pick}
@@ -975,7 +975,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           />
         </DrawerBox>
       ) : null}
-      <Slide by={wide ? sz.drawer : 0} open={drawer}>
+      <Slide by={sz.drawer} open={drawer}>
         <Band
           rows={rows}
           guides={guides}
@@ -991,7 +991,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           {banner}
           {!u.tv ? (
             <Pressable
-              onPress={() => (drawer ? setDrawer(false) : setDrawer(true))}
+              onPress={() => setDrawer(!drawer)}
               accessibilityRole="button"
               style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: u.px(8) }}
               testID="tv-categories"
@@ -1019,7 +1019,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
 /** ARVIO's drawer slide (LiveDrawerWorkspace, 260 ms). */
 const DRAWER_MS = 260;
 
-/** The drawer slides in from the left as it opens. */
 /** No source has a guide. With one source that takes a guide link: which, whether its guide failed, and a way to
  *  its guide link (its page, on the link's row); else a way to Sources. No way out on a kids profile. */
 function NoGuide({
@@ -1081,6 +1080,7 @@ function NoGuide({
   );
 }
 
+/** The drawer slides in from the left as it opens. */
 function DrawerBox({ width, style, children }: { width: number; style: object; children: ReactNode }): ReactElement {
   const enter = useFrom({ x: -width }, DRAWER_MS);
   return (
@@ -1110,23 +1110,16 @@ function Slide({ by, open, children }: { by: number; open: boolean; children: Re
   return <MotionView style={[{ flex: 1 }, slide as object]}>{children}</MotionView>;
 }
 
-/** Hides a source's group, or shows it again (Settings › Sources › groups lists it). */
-function toggleHiddenGroup(sourceId: string, name: string): void {
+/** Changes how a source's groups show (Settings › Sources › groups lists them). */
+function editGroups(sourceId: string, f: (p: GroupPrefs | undefined) => GroupPrefs): void {
   const groups = settings.getState().groups;
-  const hidden = groups[sourceId]?.hidden ?? [];
-  const next = hidden.indexOf(name) >= 0 ? hidden.filter((n) => n !== name) : hidden.concat([name]);
-  settings.update({ groups: { ...groups, [sourceId]: { ...groups[sourceId], hidden: next } } });
+  settings.update({ groups: { ...groups, [sourceId]: f(groups[sourceId]) } });
 }
 
 /** Locks a source's group behind the profile's PIN (shut at once), or takes the lock off. */
 function setGroupLock(sourceId: string, name: string, on: boolean): void {
-  const groups = settings.getState().groups;
-  const locked = (groups[sourceId]?.locked ?? []).filter((n) => n !== name);
-  if (on) {
-    locked.push(name);
-    closeGroup(sourceId, name);
-  }
-  settings.update({ groups: { ...groups, [sourceId]: { ...groups[sourceId], locked } } });
+  if (on) closeGroup(sourceId, name);
+  editGroups(sourceId, (p) => ({ ...p, locked: (p?.locked ?? []).filter((n) => n !== name).concat(on ? [name] : []) }));
 }
 
 /** The category drawer (ARVIO's CategorySidebar): Search, then the categories; OK shows one, a held OK or Menu opens a
@@ -1221,7 +1214,8 @@ function Band({
   const description = useDescription(g, row?.channel.id, on);
   const plate = !preview.video || preview.working;
   const pvLeft = box.left - x0;
-  const plateRow = item ? undefined : row;
+  /** The channel on the plate: the one that plays, else the focused one. */
+  const plated = item ? item.channel : row?.channel;
   const ink = { position: 'absolute' as const, backgroundColor: color.ink };
   return (
     <View style={{ height: top + box.height + u.px(8) }} testID="tv-band">
@@ -1262,13 +1256,8 @@ function Band({
               >
                 {pt[preview.stopped]}
               </Text>
-            ) : item || plateRow ? (
-              <LogoPlate
-                uri={(item ? item.channel : plateRow!.channel).logo}
-                name={(item ? item.channel : plateRow!.channel).name}
-                width={u.px(200)}
-                height={u.px(120)}
-              />
+            ) : plated ? (
+              <LogoPlate uri={plated.logo} name={plated.name} width={u.px(200)} height={u.px(120)} />
             ) : null}
           </View>
         ) : (
@@ -1701,7 +1690,7 @@ function ChannelMenu({
           icon="eye-off"
           label={t.menu.hideGroup}
           onPress={() => {
-            toggleHiddenGroup(row.source.entry.id, row.channel.group!);
+            editGroups(row.source.entry.id, (g) => toggleHidden(g, row.channel.group!));
             onClose();
           }}
           testID="tv-menu-hide"
@@ -1728,11 +1717,10 @@ function CategoryMenu({
   onClose(): void;
   onLock(how: 'lock' | 'unlock'): void;
 }): ReactElement {
-  const groups = useSettings((s) => s.groups);
   const sid = entry.sourceId ?? '';
   const move = (to: 'top' | 1 | -1): void => {
     const order = rail.filter((e) => e.kind === 'group' && e.sourceId === sid).map((e) => e.group!);
-    settings.update({ groups: { ...groups, [sid]: { ...groups[sid], order: moveName(order, entry.group!, to) } } });
+    editGroups(sid, (g) => ({ ...g, order: moveName(order, entry.group!, to) }));
     onClose();
   };
   return (
@@ -1741,7 +1729,7 @@ function CategoryMenu({
         icon="eye-off"
         label={t.menu.hideGroup}
         onPress={() => {
-          toggleHiddenGroup(sid, entry.group!);
+          editGroups(sid, (g) => toggleHidden(g, entry.group!));
           onClose();
         }}
         testID="tv-cat-menu-hide"

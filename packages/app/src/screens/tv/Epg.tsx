@@ -198,6 +198,7 @@ export const GuideRow = memo(function GuideRow({
     else ctx.press(pos, 'epg', list[i]!);
   };
   const cells: ReactElement[] = [];
+  const common = { store: ctx.store, from, pps: ctx.pps, pos, lang, archive: t.archive };
   if (progs) {
     for (let j = 0; j < progs.length; j++) {
       const p = progs[j]!;
@@ -205,16 +206,11 @@ export const GuideRow = memo(function GuideRow({
         <Cell
           key={p.start}
           p={p}
-          store={ctx.store}
-          from={from}
-          pps={ctx.pps}
+          {...common}
           on={on && zone === 'epg' && j === at}
           when={p.end <= now ? 'past' : p.start <= now ? 'now' : 'next'}
           keep={!!row && kept(row.channel, p, now)}
           progress={p.start <= now && p.end > now ? progressOf(p, now) : 0}
-          pos={pos}
-          lang={lang}
-          archive={t.archive}
         />,
       );
       // A hole of 5 minutes or more before the next programme: a muted filler, as ARVIO's guide (never focused).
@@ -224,22 +220,18 @@ export const GuideRow = memo(function GuideRow({
           <Cell
             key={`gap-${p.end}`}
             p={{ start: p.end, end: next.start, title: '' }}
-            store={ctx.store}
-            from={from}
-            pps={ctx.pps}
+            {...common}
             on={false}
             when="next"
             keep={false}
             progress={0}
-            pos={pos}
-            lang={lang}
-            archive={t.archive}
             filler
           />,
         );
     }
   }
   const chOn = on && zone === 'ch';
+  const tone = chOn ? 'ink' : playing ? 'bone' : 'ash';
   return (
     <View
       ref={ref}
@@ -285,7 +277,7 @@ export const GuideRow = memo(function GuideRow({
           ) : (
             <Text
               variant="label"
-              tone={chOn ? 'ink' : playing ? 'bone' : 'ash'}
+              tone={tone}
               numberOfLines={1}
               style={{ width: sz.num, paddingLeft: u.px(22), fontWeight: '500' }}
             >
@@ -295,7 +287,7 @@ export const GuideRow = memo(function GuideRow({
           <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
           <Text
             variant={u.stacked ? 'caption' : 'body'}
-            tone={chOn ? 'ink' : playing ? 'bone' : 'ash'}
+            tone={tone}
             numberOfLines={1}
             style={{ flexShrink: 1, marginLeft: u.stacked ? 6 : u.px(12), fontWeight: '600' }}
           >
@@ -398,12 +390,12 @@ const cellFill = themed((u) => ({
   borderRadius: sizes(u).radius,
 }));
 
-/** One programme, cut to the window: its title at the top, its times at the bottom when there is room, the one on air
- *  on a lighter fill with how much has played along its bottom, past ones that are not kept faded, kept ones with an
- *  archive badge (ARVIO's ChannelProgrammeCanvas). A sliver too narrow for a word shows no title. */
 /** Holes in a row's guide this long or longer get a filler cell. */
 const GAP_S = 5 * 60;
 
+/** One programme, cut to the window: its title at the top, its times at the bottom when there is room, the one on air
+ *  on a lighter fill with how much has played along its bottom, past ones that are not kept faded, kept ones with an
+ *  archive badge (ARVIO's ChannelProgrammeCanvas). A sliver too narrow for a word shows no title. */
 const Cell = memo(function Cell({
   p,
   store,
