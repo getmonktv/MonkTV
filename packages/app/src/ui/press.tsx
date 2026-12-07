@@ -360,7 +360,6 @@ export interface FocusableProps extends PressOptions {
   checked?: boolean;
   /** A chosen option (a tick), for assistive technology. */
   selected?: boolean;
-  onHoverIn?(): void;
   /** Actions assistive technology offers on it (a row's Move up and Move down). */
   actions?: ReadonlyArray<{ name: string; label: string }>;
   onAction?(name: string): void;
@@ -378,7 +377,6 @@ export function Focusable({
   role = 'button',
   checked,
   selected,
-  onHoverIn,
   ripple,
   actions,
   onAction,
@@ -392,12 +390,11 @@ export function Focusable({
   const moved = useLift(u, lift && focused, (lift || sinks) && pressed, false, sinks) as ViewStyle;
   // A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md).
   const hover = useCallback(() => {
-    onHoverIn?.();
     if (platform.isTV && keyRest.getState().pointer && press.focusable !== false) {
       noteHover();
       void setFocus(focusKey);
     }
-  }, [onHoverIn, focusKey, press.focusable]);
+  }, [focusKey, press.focusable]);
   return (
     <MotionPressable
       ref={ref}

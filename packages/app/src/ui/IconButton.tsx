@@ -1,11 +1,11 @@
 // A round button with one icon: a translucent disc with a hairline edge (stone over media), tinted with the accent when
-// `on`, the lit accent when `primary`, a dark scrim over video (`overVideo`).
+// `on`, a dark scrim over video (`overVideo`).
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
-import { accentFill, color, glow, scrim, tint, usePalette, useUi } from './theme';
+import { color, scrim, tint, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 export interface IconButtonProps {
@@ -18,10 +18,7 @@ export interface IconButtonProps {
   on?: boolean;
   /** Nothing happens on press (the first row's Up); still focusable. */
   dim?: boolean;
-  primary?: boolean;
   overVideo?: boolean;
-  /** Rotates the icon (a chevron as up or down). */
-  turn?: number;
   /** Diameter in layout px; the button height by default. */
   size?: number;
   /** Shows the label under the button while it has the remote's focus. */
@@ -40,9 +37,7 @@ export const IconButton = memo(function IconButton({
   testID,
   on,
   dim,
-  primary,
   overVideo,
-  turn,
   size,
   hint,
   focusable,
@@ -54,7 +49,7 @@ export const IconButton = memo(function IconButton({
   const d = size ?? u.button;
   const page = p === color && !overVideo;
   const bg = on ? tint(0.18, p) : overVideo ? scrim(0.55, p) : page ? (focused ? p.cardFocus : p.card) : p.stone;
-  const fg = primary ? p.onAccent : on ? p.accent : p.bone;
+  const fg = on ? p.accent : p.bone;
   const moved = useLift(u, focused, pressed);
   return (
     <MotionPressable
@@ -79,13 +74,12 @@ export const IconButton = memo(function IconButton({
           borderWidth: 1,
           borderColor: on ? tint(0.5, p) : page ? p.hairline : 'transparent',
         },
-        primary ? [accentFill(p), { borderColor: 'transparent' }, glow(u, 0.3, p)] : null,
         // Dimmed stays dimmed under a press.
         moved as object,
         dim ? { opacity: 0.4 } : null,
       ]}
     >
-      <View style={turn ? { transform: [{ rotate: `${turn}deg` }] } : null}>
+      <View>
         <Icon name={icon} size={Math.round(d * 0.46)} color={fg} />
       </View>
       <Ring u={u} radius={d / 2} on={focused} />

@@ -36,7 +36,6 @@ export interface ButtonProps extends PressOptions {
   /** Does nothing now (a check that is running): faded, still focusable. */
   disabled?: boolean;
   testID?: string;
-  onHoverIn?(): void;
 }
 
 export const Button = memo(function Button({
@@ -47,7 +46,6 @@ export const Button = memo(function Button({
   selected,
   disabled,
   testID,
-  onHoverIn,
   ...press
 }: ButtonProps): ReactElement {
   const u = useUi();
@@ -75,7 +73,6 @@ export const Button = memo(function Button({
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      onHoverIn={onHoverIn}
       ripple="bounded"
       accessibilityRole="button"
       accessibilityLabel={label}
