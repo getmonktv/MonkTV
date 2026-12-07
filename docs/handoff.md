@@ -60,7 +60,12 @@ wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe sc
 `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3 set and
 the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test and grain on a low-end Android; the
 TV guide with 22/20 px text in its 64 px rows on a 720p webOS panel; surface, raised and the line edge told apart
-from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the Chromium 68 probe rerun.
+from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the Chromium 68 probe rerun. `pnpm perf` after phase 2 (Dec 2026, this Mac): the slow-TV scrolling run reached its
+budgets once at 1× with p90 within 50 ms and failed only "no image while a key is held" (Home down 10, the grid 8),
+which the phase-1 build fails too (Home down 10); other runs stopped on a key the throttled page dropped (Mode at 6×,
+the guide's entry). Also failing on the phase-1 build: `live.spec` (Left over the live player's HUD does not open the
+channel list), `loading.spec` (no hero logo request; the phone and TV tests share the HTTPS front's port). To do: the
+held-key image rule on Home and the grid, those two specs, and the 6× run.
 
 **Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
