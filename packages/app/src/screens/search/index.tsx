@@ -167,12 +167,7 @@ interface Block {
 }
 
 const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): CardItem[] =>
-  titles.map((x) => {
-    const c: CardItem = { id: x.id, title: x.name, of: x };
-    if (x.poster) c.image = x.poster;
-    if (watched.has(x.id)) c.watched = true;
-    return c;
-  });
+  titles.map((x) => ({ id: x.id, title: x.name, of: x, image: x.poster, watched: watched.has(x.id) }));
 
 /** A result row's cards, as ARVIO's: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it,
  *  so a typed query's hits are told apart at a glance. */
@@ -182,13 +177,15 @@ const resultCards = (
   kinds: { movie: string; show: string },
 ): CardItem[] =>
   titles.map((x) => {
-    const c: CardItem = { id: x.id, title: x.name, of: x };
-    const art = x.backdrop ?? x.poster;
-    if (art) c.image = art;
     const kind = x.type === 'series' ? kinds.show : kinds.movie;
-    c.sub = x.year ? `${kind} · ${x.year}` : kind;
-    if (watched.has(x.id)) c.watched = true;
-    return c;
+    return {
+      id: x.id,
+      title: x.name,
+      of: x,
+      image: x.backdrop ?? x.poster,
+      sub: x.year ? `${kind} · ${x.year}` : kind,
+      watched: watched.has(x.id),
+    };
   });
 
 /** A grid cell: the poster (a tick when watched) and its name on one line, as ARVIO's grid. */
@@ -295,7 +292,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           ]).then(([titles, people, typed]) => ({
             titles,
             people,
-            ...(type && typed ? { typed: { type, titles: typed } } : {}),
+            typed: type && typed ? { type, titles: typed } : undefined,
           }));
         },
         onQuery: setQuery,
@@ -531,6 +528,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         library: libraryHits.length,
       })
     : [];
+  const liveDone = none || (live.data.loaded && !searchingGuide && !searchingChannels);
   /** What the scope found (undefined while it is searched). */
   const inScope =
     scope.kind === 'movie' || scope.kind === 'series'
@@ -538,13 +536,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         ? typedList.length
         : undefined
       : scope.kind === 'channels'
-        ? none || (live.data.loaded && !searchingGuide && !searchingChannels)
+        ? liveDone
           ? liveFound
           : undefined
         : scope.kind === 'library'
           ? libraryHits.length
           : undefined;
-  const liveDone = none || (live.data.loaded && !searchingGuide && !searchingChannels);
   const nothing =
     !!query &&
     liveDone &&
@@ -568,7 +565,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       scope: scopeNow.current,
       kind: state.current.kind,
       filters: state.current.filters,
-      ...(focus && focus.indexOf('search-') === 0 ? { focus } : {}),
+      focus: focus && focus.indexOf('search-') === 0 ? focus : undefined,
     });
   }, [save]);
   const state = useRef({ kind, filters });
@@ -702,13 +699,14 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
             const guide = live.data.sources.find((d) => d.source === m.row.source)?.guide ?? null;
             const nn = nowNextOf(guide, ch.id, now);
             const p = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
-            const c: CardItem = { id: m.row.key, title: `${m.row.num} ${ch.name}`, logo: true };
-            if (ch.logo) c.image = ch.logo;
-            if (p) {
-              c.sub = t.nowLine.replace('{title}', p.title);
-              c.progress = progressOf(p, now);
-            }
-            return c;
+            return {
+              id: m.row.key,
+              title: `${m.row.num} ${ch.name}`,
+              logo: true,
+              image: ch.logo,
+              sub: p && t.nowLine.replace('{title}', p.title),
+              progress: p && progressOf(p, now),
+            };
           }),
           press: (pos) => {
             const row = channelList.at(pos);
@@ -722,15 +720,14 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         const near = nearDay(p.start, now);
         const when = `${near ? lt[near] : ''} ${formatTime(p.start, lang)}`.trim();
         const ch = `${r.row.num} ${channelLabel(r.row.channel).name}`;
-        const c: CardItem = {
+        return {
           id: `${r.row.key}|${p.start}`,
           title: on ? p.title : `${when} · ${p.title}`,
           sub: on ? `${ch} · ${t.until.replace('{time}', formatTime(p.end, lang))}` : ch,
           logo: true,
+          image: r.row.channel.logo,
+          progress: on ? progressOf(p, now) : undefined,
         };
-        if (r.row.channel.logo) c.image = r.row.channel.logo;
-        if (on) c.progress = progressOf(p, now);
-        return c;
       });
     const nowRow: Block | undefined = searchingGuide
       ? { id: 'search-now', title: t.onNow, shape: 'wide', items: undefined, press: noop }
@@ -909,9 +906,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           key={b.id}
           id={b.id}
           focusPrefix={`search-row-${b.id.slice(7)}`}
-          {...(back && back.indexOf(`search-row-${b.id.slice(7)}-`) === 0
-            ? { minMount: Number(back.slice(back.lastIndexOf('-') + 1)) + 1 }
-            : {})}
+          minMount={
+            back && back.indexOf(`search-row-${b.id.slice(7)}-`) === 0
+              ? Number(back.slice(back.lastIndexOf('-') + 1)) + 1
+              : undefined
+          }
           title={b.title}
           shape={b.shape}
           items={b.items}
@@ -1166,10 +1165,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         emptyText={grid.failed ? t.catalogDown : t.noTitles}
         onReset={() => onFilters(NO_FILTERS)}
         resetLabel={bt.clear}
-        {...(grid.more
-          ? { more: { label: grid.more === 'retry' ? bt.retry : bt.loadMore, onPress: grid.onMore } }
-          : {})}
-        {...(u.stacked ? { header } : {})}
+        more={grid.more && { label: grid.more === 'retry' ? bt.retry : bt.loadMore, onPress: grid.onMore }}
+        header={u.stacked ? header : undefined}
       />
     ) : undefined;
   const rowsArea = (
