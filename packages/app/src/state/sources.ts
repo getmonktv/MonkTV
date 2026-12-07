@@ -83,6 +83,10 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   stopSync(): void;
 }
 
+const KEY = 'app:sources';
+const SYNC_KEY = 'app:sync';
+const ADDONS_KEY = 'app:addons';
+const ORDER_KEY = 'app:sources:order';
 const IDLE: readonly Status[] = ['idle', 'ended', 'failed'];
 const DAY_MS = 24 * 3600 * 1000;
 /** A sync that failed is tried again after this long. */
@@ -123,17 +127,13 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     failed: {},
     guides: 0,
   }));
-  const ADDONS_KEY = 'app:addons';
   const isBuiltin = (id: string): boolean => store.getState().builtins.some((b) => b.id === id);
   const opened = new Map<string, Promise<Source>>();
-  const KEY = 'app:sources',
-    SYNC_KEY = 'app:sync';
   /** Every source of the device, oldest first; `entries` is the part the profile in use sees, in its own order. */
   let all: readonly Entry[] = [];
   let profile = '';
   /** Each profile's order of the sources it sees (ids); a source not in it follows, oldest first. */
   let orders: Record<string, string[]> = {};
-  const ORDER_KEY = 'app:sources:order';
   const sees = (e: Entry): boolean => !e.owner || e.owner === profile;
   const show = (): void => {
     const shown = all.filter(sees);
@@ -151,6 +151,20 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     show();
     void kv.set(KEY, all).catch(() => undefined);
   };
+
+  /** The opened sources of these entries. One that fails to open is left out, and so is an adult one while adult content
+   *  is hidden. */
+  const openAll = async (list: readonly SourceEntry[]): Promise<Source[]> => {
+    const hide = !!env.hideAdult?.();
+    const out = await Promise.all(
+      list.map(async (e) => {
+        const s = await open(e).catch(() => undefined);
+        return s && hide && s.adult && (await s.adult().catch(() => false)) ? undefined : s;
+      }),
+    );
+    return out.filter((s): s is Source => !!s);
+  };
+  const plays = (): Entry[] => store.getState().entries.filter((e) => e.enabled && playable(e));
 
   const open = (entry: SourceEntry): Promise<Source> => {
     let p = opened.get(entry.id);
@@ -175,7 +189,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   /** Sources the user asked to refresh now. */
   const due = new Set<string>();
   const setFailed = (id: string, reason: SyncFailure | undefined): void => {
-    const f: Record<string, SyncFailure> = Object.assign({}, store.getState().failed);
+    const f = { ...store.getState().failed };
     if (reason) f[id] = reason;
     else delete f[id];
     store.setState({ failed: f });
@@ -393,35 +407,14 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     open,
     async get(id: string) {
       const e = store.getState().entries.find((x) => x.id === id);
-      if (!e) return undefined;
-      try {
-        return await open(e);
-      } catch {
-        return undefined;
-      }
+      return e && open(e).catch(() => undefined);
     },
-    async enabled() {
-      const list = store.getState().entries.filter((e) => e.enabled && playable(e));
-      const hide = !!env.hideAdult?.();
-      const out = await Promise.all(
-        list.map(async (e) => {
-          const s = await open(e).catch(() => undefined);
-          return s && hide && s.adult && (await s.adult().catch(() => false)) ? undefined : s;
-        }),
-      );
-      return out.filter((s): s is Source => !!s);
-    },
+    enabled: () => openAll(plays()),
     async withAddons() {
-      const subs = store.getState().entries.filter((e) => e.enabled && !playable(e) && e.offers?.subtitles);
-      const on = subs.concat(store.getState().builtins.filter((b) => b.enabled));
-      const hide = !!env.hideAdult?.();
-      const extra = await Promise.all(
-        on.map(async (b) => {
-          const s = await open(b).catch(() => undefined);
-          return s && hide && s.adult && (await s.adult().catch(() => false)) ? undefined : s;
-        }),
-      );
-      return (await (store as SourcesStore).enabled()).concat(extra.filter((s): s is Source => !!s));
+      const { entries, builtins } = store.getState();
+      const subs = entries.filter((e) => e.enabled && !playable(e) && e.offers?.subtitles);
+      const extra = await openAll([...subs, ...builtins.filter((b) => b.enabled)]);
+      return (await openAll(plays())).concat(extra);
     },
     startSync() {
       quietUntil = Date.now() + STARTUP_MS;
