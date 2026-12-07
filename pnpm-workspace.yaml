@@ -10,3 +10,5 @@ packageExtensions:
   '@react-native-tvos/config-tv@0.1.7':
     dependencies:
       debug: 4.4.3
+patchedDependencies:
+  react-native-video@6.19.3: patches/react-native-video@6.19.3.patch

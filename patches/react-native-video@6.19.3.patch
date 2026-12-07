@@ -1,0 +1,13 @@
+diff --git a/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt b/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
+index 5e36ef25823a1a0ab4c37cfccb9799bb60297955..8842463a29b81864b750fb0543be1eda6a52082e 100644
+--- a/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
++++ b/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
+@@ -117,6 +117,8 @@ object PictureInPictureUtil {
+     }
+ 
+     private fun updatePictureInPictureActions(context: ThemedReactContext, pipParams: PictureInPictureParams) {
++        // MonkTV: the app's PictureInPicture module owns the activity's parameters (shape, auto-enter, buttons).
++        if (true) return
+         if (!isSupportPictureInPictureAction()) return
+         if (!isSupportPictureInPicture(context)) return
+         try {

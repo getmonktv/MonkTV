@@ -3,6 +3,7 @@
 // Expo evaluates this file as CommonJS (its own TypeScript transform): no import.meta; paths are relative to the app.
 import type { ExpoConfig } from 'expo/config';
 import {
+  AndroidConfig,
   type ConfigPlugin,
   withAndroidManifest,
   withPlugins,
@@ -22,12 +23,15 @@ const NIGHT = '#0F0D0B';
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.ts cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
-// TV builds have no player gestures, no portrait lock and no haptics, so no expo-brightness, system-volume (the player's
-// device volume, packages/player/native), expo-screen-orientation or expo-haptics.
+// TV builds have no player gestures, no portrait lock, no haptics and no picture in picture, so no expo-brightness,
+// system-volume (the player's device volume, packages/player/native), picture-in-picture (the activity's, same folder),
+// expo-screen-orientation or expo-haptics.
 const withAndroidExcludes: ConfigPlugin = (config) => {
   const out = [
     'expo-video',
-    ...(tv ? ['expo-brightness', 'system-volume', 'expo-screen-orientation', 'expo-haptics'] : ['@monktv/platform']),
+    ...(tv
+      ? ['expo-brightness', 'system-volume', 'picture-in-picture', 'expo-screen-orientation', 'expo-haptics']
+      : ['@monktv/platform']),
   ]
     .map((m) => `'${m}'`)
     .join(', ');
@@ -90,6 +94,19 @@ const withReactNativeDir: ConfigPlugin = (config) =>
     return c;
   });
 
+// Picture in picture on phones and tablets (packages/player/native/picture-in-picture): the activity may float, and
+// floating (or resizing its window) changes its smallest width, which must not recreate it (the player would close).
+const withPictureInPicture: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (c) => {
+    if (tv) return c;
+    const main = AndroidConfig.Manifest.getMainActivityOrThrow(c.modResults);
+    main.$['android:supportsPictureInPicture'] = 'true';
+    const changes = new Set((main.$['android:configChanges'] ?? '').split('|').filter(Boolean));
+    for (const k of ['orientation', 'screenSize', 'smallestScreenSize', 'screenLayout']) changes.add(k);
+    main.$['android:configChanges'] = [...changes].join('|');
+    return c;
+  });
+
 // Voice search asks for RECORD_AUDIO, which on its own makes Google Play offer the app only to devices with a microphone:
 // most TVs and boxes have none of their own. Without one, Search shows no microphone or the recognizer says so.
 const withOptionalMicrophone: ConfigPlugin = (config) =>
@@ -143,6 +160,10 @@ export default (): AppConfig => ({
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
       NSLocalNetworkUsageDescription: 'MonkTV reaches servers on your home network, such as Jellyfin.',
       ITSAppUsesNonExemptEncryption: false,
+      // Picture in picture (AVKit asks for it): the picture plays on in its window while the app is in the background.
+      // The app is not kept awake otherwise: hidden without a floating picture, the player closes its stream at once
+      // (MpvPlayerView), and with nothing playing iOS suspends it as before.
+      ...(tv ? {} : { UIBackgroundModes: ['audio'] }),
     },
   },
   plugins: [
@@ -216,6 +237,7 @@ export default (): AppConfig => ({
       },
     ],
     withOptionalMicrophone,
+    withPictureInPicture,
     // Secrets are device-bound: Android must not restore them on another install.
     ['expo-secure-store', { configureAndroidBackup: true }],
     // No white strip behind the navigation buttons; `light` = light buttons.
