@@ -16,7 +16,7 @@
 // Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, View } from 'react-native';
 import type { BrowserLimit } from '@monktv/player/types';
 import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -69,6 +69,7 @@ import {
   LiveFull,
   LiveLine,
   PlaybackSheet,
+  pe,
   Position,
   SeekStrip,
   SkipPill,
@@ -213,8 +214,6 @@ function useProgramme(p: Playing | undefined, now: number): { now?: Programme; n
 }
 
 const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
-/** Created styles: react-native-web applies pointerEvents only from StyleSheet.create, not from inline styles. */
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 function failureText(
   t: PlayerStrings,
@@ -1507,8 +1506,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         {failure ? <View style={[fill, { backgroundColor: media.ink }]} /> : null}
         {gestures && touch ? (
           <Gestures
-            useGestures={gestures}
-            t={t}
             onTap={tap}
             active={!isLocked && !card && !failure && !working}
             seekable={seekable}
@@ -1702,7 +1699,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         !working &&
         !channels &&
         !sheet ? (
-          <GestureGuide t={t} live={live} seekable={seekable} />
+          <GestureGuide live={live} seekable={seekable} />
         ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
         {sheet === 'tracks' ? (

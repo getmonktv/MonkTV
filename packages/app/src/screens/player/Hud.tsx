@@ -79,8 +79,8 @@ import {
 } from './model';
 import { strings, type PlayerStrings } from './strings';
 
-/** react-native-web applies pointerEvents only from created styles. */
-const noTouch = StyleSheet.create({ none: { pointerEvents: 'none' } });
+/** react-native-web applies pointerEvents only from created styles, not from inline ones. */
+export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 // ── Bars ──
 
@@ -319,7 +319,7 @@ export const HudIcon = memo(function HudIcon({
       <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
       <Ring u={u} radius={d / 2} on={focused} />
       {focused && !u.stacked ? (
-        <View style={[noTouch.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
+        <View style={[pe.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
           <Text
             variant="caption"
             numberOfLines={1}
@@ -1264,7 +1264,7 @@ export function SkipPill({
         </Text>
         {!u.tv && left < 1 ? (
           // Clipped to the pill's shape apart from the focus ring, which draws outside it.
-          <View style={[noTouch.none, StyleSheet.absoluteFill, { borderRadius: u.radius.pill, overflow: 'hidden' }]}>
+          <View style={[pe.none, StyleSheet.absoluteFill, { borderRadius: u.radius.pill, overflow: 'hidden' }]}>
             <View
               style={{
                 position: 'absolute',

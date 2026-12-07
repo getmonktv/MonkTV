@@ -60,7 +60,7 @@ import { strings } from './strings';
 
 type ListFocusKeyed = ListFocus & { prefix: string };
 
-export interface ChannelsProps {
+interface ChannelsProps {
   /** Where the remote starts: the channel list, or the guide of the channel that plays. */
   start: 'list' | 'pane';
   onClose(): void;
@@ -107,10 +107,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
     (row: LiveRow, catchup?: Programme) => {
       onClose();
       if (!catchup && playsAlready(row.key)) return;
-      void player.playChannel(row.source, row.channel, {
-        zap: latest.current.rows,
-        ...(catchup ? { catchup } : {}),
-      });
+      void player.playChannel(row.source, row.channel, { zap: latest.current.rows, catchup });
     },
     [onClose],
   );
@@ -266,8 +263,8 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       onFocusItem={onFocusRow}
       onExit={onListExit}
       testID="ov-list"
-      {...(!withPane && !u.tv ? { renderAside: renderInfo } : {})}
-      {...(first.current.pos ? { initialIndex: first.current.pos } : {})}
+      renderAside={!withPane && !u.tv ? renderInfo : undefined}
+      initialIndex={first.current.pos}
     />
   ) : (
     <Note text={t.emptyGroup} />
@@ -386,14 +383,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
               onPress={onRailPress}
               onFocusItem={onRailFocus}
               onExit={onRailExit}
-              {...(railId
-                ? {
-                    initialIndex: Math.max(
-                      0,
-                      rail.findIndex((e) => e.id === railId),
-                    ),
-                  }
-                : {})}
+              initialIndex={rail.findIndex((e) => e.id === railId)}
             />
           </View>
         </View>
@@ -608,7 +598,7 @@ function Programmes({
               onFocusItem={onFocus}
               onExit={onProgExit}
               testID="ov-progs"
-              {...(sel > 0 ? { initialIndex: sel } : {})}
+              initialIndex={sel}
             />
           )}
         </View>

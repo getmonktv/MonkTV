@@ -5,7 +5,8 @@
 // slide down ends it). A vertical slide on the left half sets the screen's brightness (native only), on the right half
 // the video's volume (where the platform allows: not in iOS browsers). A horizontal drag scrubs a file (the width is
 // 2 min, 3 min from an hour, at most the file), shows where it goes and seeks once, when the finger lifts; over a live
-// channel a swipe zaps (left: the next channel). Locked, or over the Up Next card or an error, only the tap remains. A screen reader activates the picture as one tap.
+// channel a swipe zaps (left: the next channel). Locked, or over the Up Next card or an error, only the tap remains.
+// A screen reader activates the picture as one tap.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { platform } from '../../platform';
@@ -14,7 +15,8 @@ import { clock, useStrings } from '../../i18n';
 import { shellStrings } from '../../shell/strings';
 import { useHint } from '../../state';
 import { Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
-import type { PlayerStrings } from './strings';
+import { pe } from './Hud';
+import { strings } from './strings';
 
 const SEEK_S = 10;
 /** A drag across the whole width moves this many seconds (at most the file's length). */
@@ -35,7 +37,6 @@ let volume = 1;
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
 /** "+1:05", "−0:40". */
 const signed = (s: number): string => `${s < 0 ? '−' : '+'}${clock(Math.abs(s))}`;
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 const styles = StyleSheet.create({
   top: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: {
@@ -53,8 +54,6 @@ const ACTIVATE = [{ name: 'activate' }];
 type Level = { side: 'left' | 'right'; value: number };
 
 export function Gestures({
-  useGestures,
-  t,
   onTap,
   active,
   seekable,
@@ -64,9 +63,6 @@ export function Gestures({
   onPlayPause,
   onZap,
 }: {
-  /** platform.useGestures: static per build. */
-  useGestures: NonNullable<typeof platform.useGestures>;
-  t: PlayerStrings;
   onTap(): void;
   /** Double taps, the hold and the slides (not locked, no card, no error). */
   active: boolean;
@@ -82,6 +78,7 @@ export function Gestures({
   onScrub(seconds: number | undefined): void;
 }): ReactElement {
   const u = useUi();
+  const t = useStrings(strings);
   const [ripple, setRipple] = useState<{ dir: 1 | -1; total: number; n: number } | undefined>();
   const [level, setLevel] = useState<Level | undefined>();
   /** 2× while held ('held'), kept after a slide up ('kept'). */
@@ -146,7 +143,8 @@ export function Gestures({
     }, LINGER_MS);
   };
 
-  const handlers = useGestures({
+  // Static per build: only touch builds mount this.
+  const handlers = platform.useGestures!({
     width: u.width,
     height: u.height,
     onTap,
@@ -416,16 +414,9 @@ function Ripple({ size, children }: { size: number; children: ReactElement[] }):
 /** The gestures, told once: over the first video this profile plays on a touch screen, until a tap. Labelled as a tip
  *  that shows only this once; each side is drawn as the area a vertical slide uses (where the device lets the app set
  *  that level), the middle says what taps and sideways moves do. */
-export function GestureGuide({
-  t,
-  live,
-  seekable,
-}: {
-  t: PlayerStrings;
-  live: boolean;
-  seekable: boolean;
-}): ReactElement | null {
+export function GestureGuide({ live, seekable }: { live: boolean; seekable: boolean }): ReactElement | null {
   const u = useUi();
+  const t = useStrings(strings);
   const sh = useStrings(shellStrings);
   const enter = useFrom({ opacity: 0 }, 250);
   const [due, seen] = useHint('player-gestures');

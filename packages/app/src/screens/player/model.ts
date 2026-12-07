@@ -20,7 +20,7 @@ export const STEP_MS = 150;
 /** The seek goes out after this much rest without a press (remotes that never send a key release). */
 export const REST_MS = 600;
 
-export interface SeekerDeps {
+interface SeekerDeps {
   seek(seconds: number): void;
   /** The target changed (undefined: nothing pending). */
   onTarget(target: number | undefined): void;
@@ -29,7 +29,7 @@ export interface SeekerDeps {
   clearTimer?(t: unknown): void;
 }
 
-export interface Seeker {
+interface Seeker {
   /** A press (or a repeat) towards `dir`, from `position` (seconds) in a file of `duration` seconds. */
   press(dir: 1 | -1, repeat: boolean, position: number, duration: number): void;
   /** The key was let go: seek now. */
@@ -102,11 +102,11 @@ export function createSeeker(d: SeekerDeps): Seeker {
 /** Behind live by this much (or more), a channel shows Back to live (ARVIO's LIVE_THRESHOLD_MS). */
 export const LIVE_GAP_S = 10;
 /** Back and Forward on a live channel. */
-export const LIVE_STEP_S = 10;
+const LIVE_STEP_S = 10;
 
 type LiveState = Pick<PlaybackState, 'position' | 'behind' | 'back' | 'ahead'>;
 
-export interface LiveButtons {
+interface LiveButtons {
   /** Back 10 s: the stream holds something behind the picture. */
   back: boolean;
   /** Forward 10 s: behind live, with something held ahead. */
@@ -215,7 +215,7 @@ export type UpNextReason = 'ended' | 'credits';
 /** Seconds the card counts down before the next episode plays (with Settings › Play the next episode on). */
 export const UP_NEXT_S = 10;
 
-export interface CountdownDeps {
+interface CountdownDeps {
   seconds: number;
   /** Seconds left: at once, then at every whole second. */
   onTick(left: number): void;
