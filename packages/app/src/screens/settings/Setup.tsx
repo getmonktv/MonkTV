@@ -84,8 +84,8 @@ export function SetupPage({
       ))}
     </View>
   );
-  // As a page's header (Header): the way back on touch (a TV has its remote's Back), the bars beside it, centred
-  // between it and a space as wide; it stays while a long list of sources scrolls under it.
+  // As a page's header (Header): the way back on touch (a TV has its remote's Back) and the step bars on a line of
+  // their own below it; it stays while a long list of sources scrolls under it.
   const top = (
     <View style={{ alignItems: 'center', paddingHorizontal: u.gutter, paddingTop: insets.top }}>
       <View
@@ -98,10 +98,11 @@ export function SetupPage({
           },
         ]}
       >
-        {u.tv ? null : <BackButton onPress={back} testID="setup-back" />}
-        <View style={{ flex: 1, marginHorizontal: u.tv ? 0 : gap }}>{bars}</View>
-        {u.tv ? null : <View style={{ width: c.backSize }} />}
+        {u.tv ? bars : <BackButton onPress={back} testID="setup-back" />}
       </View>
+      {/* On touch the bars get a line of their own under the ‹, never beside it: iOS's glass ‹ draws wider than its
+          box (seen on an iPhone covering the bars' start). */}
+      {u.tv ? null : <View style={[column, { paddingBottom: gap / 2 }]}>{bars}</View>}
     </View>
   );
   return (

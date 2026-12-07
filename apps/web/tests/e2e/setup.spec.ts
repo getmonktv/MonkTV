@@ -116,8 +116,8 @@ test.describe('guided setup', () => {
   });
 });
 
-/** The top of a setup step on touch: the ‹ and the step bars beside it on one row, the monk under them, none on
- *  another. */
+/** The top of a setup step on touch: the ‹, the step bars on their own line under it, the monk under them, none on
+ *  another (with room to spare: iOS's glass ‹ draws wider than its box). */
 async function cleanTop(page: Page): Promise<void> {
   const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
   const back = await box('setup-back');
@@ -126,12 +126,12 @@ async function cleanTop(page: Page): Promise<void> {
   type B = { x: number; y: number; width: number; height: number };
   const apart = (a: B, b: B): boolean =>
     a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-  expect(apart(back, bars), 'the ‹ beside the bars').toBe(true);
+  expect(apart(back, bars), 'the bars under the ‹').toBe(true);
   expect(apart(back, mark), 'the ‹ above the monk').toBe(true);
   expect(apart(bars, mark), 'the bars above the monk').toBe(true);
   expect(back.y).toBeGreaterThanOrEqual(0);
-  // The bars on the ‹'s line.
-  expect(Math.abs(bars.y + bars.height / 2 - (back.y + back.height / 2))).toBeLessThan(1);
+  // The bars on a line of their own, clear of the ‹ by more than its glass can spill.
+  expect(bars.y - (back.y + back.height)).toBeGreaterThanOrEqual(6);
 }
 
 // Small, mid and large iPhones, Day and Night: the ‹ never covers the step bars.

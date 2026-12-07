@@ -354,8 +354,9 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quot
   stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
   screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced
   motion, Animations off and old TVs: a cut from off to Awake, then the fade
-- **Guided setup** (`Setup.tsx`): a header row as every page's: the ‹ (touch only) and the step bars beside it, centred
-  between it and a space as wide. Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
+- **Guided setup** (`Setup.tsx`): a header row as every page's with the ‹ (touch only), the step bars on a line of their
+  own under it (iOS's glass ‹ draws wider than its box: beside it, it covered the bars on an iPhone); a TV shows the
+  bars alone. Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
   draw, today's words
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
   Still 88/176 with the red Play (not an error: he just sleeps), today's words, [Add a source]
@@ -517,13 +518,12 @@ What each component adds to that model (rest · focus · selected; pressed and d
   title page): scrolling never sends a request.
 - **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
   user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
-  then a format the device only may play, then one it cannot). A row is the release name, then `Chip`s: Plays first
-  (strong; the one Play opens by itself, once every source before it answered; not in the player), Last used or
-  Playing (strong), Maybe another title (outline), then the source's details (outline), always in this order:
+  then a format the device only may play, then one it cannot): the list's order is the retry order, so no row is
+  marked as the one Play opens first. A row is the release name, then `Chip`s: Last used or Playing (strong), Maybe another title (outline), then the source's details (outline), always in this order:
   resolution, release, HDR or DV, video codec, audio and channels, languages, subtitles, container, size, bitrate.
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
   moves row by row). Settings › Playback's Automatic pick (lowest and highest quality, largest file; none by default)
-  only moves Plays first; its quality filters hide matching rows on this device. A row picked by hand always plays.
+  only changes which row Play opens by itself; its quality filters hide matching rows on this device. A row picked by hand always plays.
 - **Audio and subtitles sheet** (the player; ARVIO's subtitle and audio menus, `screens/player/tracks.ts`): Lines with
   a note, the one playing checked. A row's name is its language in the app's language ("Italiano", "Inglese"), else its
   title, else "Track 2"; its note says the rest, joined by " · ". Audio, in the stream's order: Commentary, channels
