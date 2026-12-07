@@ -46,7 +46,7 @@ import {
   type IconName,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { Actions, ChoiceSheet, Page, Section, type ChoiceOption } from './controls';
+import { Actions, ChoiceSheet, Page, Section, after, type ChoiceOption } from './controls';
 import { KindPage, SourceForm } from './Form';
 import { LayoutTiles, ModePicker, Swatches, ThemeTiles } from './Looks';
 import {
@@ -311,11 +311,7 @@ function WideRoot({
     hold();
     setSection(id);
     // OK enters the pane (it mounts with the section).
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        void setFocus(PANE);
-      }),
-    );
+    after(() => void setFocus(PANE));
   };
 
   const pane = useFocusable({ focusKey: PANE, trackChildren: true, saveLastFocusedChild: false });
