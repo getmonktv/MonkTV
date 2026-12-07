@@ -79,9 +79,9 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   masters, (100, 80) on the small one. Off: the seal shown.
 - **Wake**: to Awake or One eye open (the first frame, the end of launch, the boot hand-off, each new source tried).
   Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1, scaleY 0.2 → 1, 160 ENTER, from each eye's centre:
-  (76, 120) / (126, 120) on the mid and brush masters, (72, 124) / (128, 124) on the small one. Back to Still (the
-  exit dialog): a 120 ms crossfade, no scale. One eye open re-opens its eye from 0.2 for each source tried. Off: an
-  instant swap.
+  (75, 113.5) / (126, 113.5) on the mid and brush masters, (72, 120) / (128, 120) on the small one. Back to Still
+  (the exit dialog): a 120 ms crossfade, no scale. One eye open re-opens its eye from 0.2 for each source tried. Off:
+  an instant swap.
 - **Bleed**: focus on a TV control or a keyboard-focused button (never a touch press). The new fill appears at once at
   scale 0.94 and grows to 1 in 140 MOVE, under the label, so the label never sits on the old fill; the ring appears at
   once, never animated; unfocus is instant. Off: the fill at once.

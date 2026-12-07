@@ -172,15 +172,20 @@ except icons and labels of 19 px bold and up.
 
 ### The mark
 
-One brush ensō that is a monk's shaved head; two closed lids; on the forehead a carved vermilion seal with the Play
-cut out. Files in `docs/design/mark/`, all in a 200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper; the
-seal stays Seal. Carved lines (the Play, the seal's inner border, the TV hanko's border and letters) are cuts: the
+One brush ensō that is a monk's shaved head; two quiet closed lids; on the forehead a carved vermilion seal with the
+Play cut out. Files in `docs/design/mark/`, all in a 200-unit box, Ink `#1B1713` and Seal: on Night swap Ink for Paper;
+the seal stays Seal. Carved lines (the Play, the seal's inner border, the TV hanko's border and letters) are cuts: the
 ground shows through, on every ground. Every Play cut-out winds against its square, so it holds under `nonzero` and
 `evenodd`.
 
+- **Eyes**: closed, a nearly flat tapered brush line with only a whisper of arch (neither sad nor smiling), heavy at
+  the inner corner, fine at the outer one: 29 units long, at most 5 thick, centres (75, 110) / (126, 110); small
+  master a flatter line at most 9 thick, carved at most 12. The brush master's lids keep that outline and run dry: past
+  the middle they part into three bands that give out one after the other, like the ensō's tail. Open: a domed drop
+  of ink, highest near the inner corner, pointed at the outer one, never a round dot.
 - **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal`, `arc` (Drawing).
-  Origins for Wake and Stamp: mid and brush masters, eyes (76, 120) / (126, 120), seal (100, 79) rotated −3°; small
-  master, eyes (72, 124) / (128, 124), seal an unrotated square at (100, 80) for pixel crispness.
+  Origins for Wake and Stamp: mid and brush masters, eyes (75, 113.5) / (126, 113.5), seal (100, 79) rotated −3°;
+  small master, eyes (72, 120) / (128, 120), seal an unrotated square at (100, 80) for pixel crispness.
 - **Masters by laid-out size** (pt / dp on native, CSS px after `u.px` on wide screens and TVs; never device pixels).
   `ui/Mark.tsx` picks the master from the laid-out size after scaling:
 
@@ -188,7 +193,7 @@ ground shows through, on every ground. Every Play cut-out winds against its squa
   |---|---|---|
   | ≥ 120 | brush | `brush-still`, `brush-awake`, `brush-one-eye-open`, `brush-empty` (splash, store art, banners, big empty states) |
   | 49–119 | mid | `still`, `drawing`, `drawing-pose`, `trying-next`, `one-eye-open`, `refused`, `awake`, `empty` |
-  | 29–48 | small: ring 12.5 %, flat stroked lids, square stamp | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake` |
+  | 29–48 | small: ring 12.5 %, heavier lids and eyes, square stamp | `small-still`, `small-drawing`, `small-trying-next`, `small-one-eye-open`, `small-awake` |
   | ≤ 28 | no face | `ring.svg` (Drawing) or `carved.svg` (icons) |
 
 - **Seal states**: inked (Seal); **uninked** (`empty`: frame and carved border, no Play) when there is nothing to
@@ -230,7 +235,7 @@ ground shows through, on every ground. Every Play cut-out winds against its squa
 | **Still** | lids closed, seal stamped | nothing is asked of you: idle, empty, the app icon |
 | **Drawing** | ring at 20 % with a turning arc, lids closed, no seal | the app is working: opening, syncing, searching |
 | **One eye open** | left lid, right eye open, seal | something went wrong. With the ring turning: trying the next one. Static: your turn |
-| **Awake** | both eyes open (ink almonds), seal | ready, playing, done |
+| **Awake** | both eyes open (domed drops of ink), seal | ready, playing, done |
 
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`); words not quoted are unchanged.
