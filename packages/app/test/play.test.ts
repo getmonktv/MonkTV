@@ -285,6 +285,30 @@ describe('play controller: title walk', () => {
     expect(ctl.getState()).toMatchObject({ working: false, playing: { sourceId: 'b', candidate: { key: 'b1' } } });
   });
 
+  it('says which candidate did not play while the next one opens, and forgets it once one plays', async () => {
+    const a = source('a'),
+      b = source('b');
+    const { ctl, find } = setup(
+      [a, b],
+      { a: { candidates: [cand('gone'), cand('slow')] }, b: { candidates: [cand('b1')] } },
+      { 'a/gone': 'not-found', 'a/slow': 'network' },
+    );
+    const seen: string[] = [];
+    const off = ctl.subscribe((s) => {
+      if (s.retry && s.playing?.kind === 'title')
+        seen.push(`${(s.retry.from as { candidate: { key: string } }).candidate.key}>${s.playing.candidate.key}`);
+    });
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    find.release('b');
+    await done;
+    off();
+    // While a/slow opens, a/gone is the one that did not play; while b/b1 opens, a/slow.
+    expect([...new Set(seen)]).toEqual(['gone>slow', 'slow>b1']);
+    expect(ctl.getState().retry).toBeUndefined();
+  });
+
   it.each(['refused', 'busy', 'offline'] as const)('stops on %s and tells the user', async (reason) => {
     const a = source('a'),
       b = source('b');

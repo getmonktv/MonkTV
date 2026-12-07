@@ -62,6 +62,10 @@ export interface PlayState {
   zapping?: { channel: Channel; sourceName: string };
   /** A title walk or an open is in progress. */
   working: boolean;
+  /** While a title walk opens its next candidate: the one that did not play just before it (not found, a format the
+   *  device cannot read, no answer), and when the next one started opening. The player says so (docs/design.md ›
+   *  Trying the next source); gone with the walk. */
+  retry?: { from: Playing; at: number };
   /** Why playing stopped, and what was playing (or opening) then: screens show it where that item is, and "Try again"
    *  opens it again. `detail` is the player's English diagnostic: for logs, never shown. */
   failure?: PlayFailure;
@@ -395,7 +399,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     cancelZap();
     // A search still waiting for the source list never starts after this request.
     ++searches;
-    store.setState({ working: true, failure: undefined, zapping: undefined, asked: req });
+    store.setState({ working: true, failure: undefined, zapping: undefined, asked: req, retry: undefined });
     return ++gen;
   };
   const fail = (g: number, reason: PlayMessage, detail?: string, browser?: BrowserLimit): PlayOutcome => {
@@ -405,6 +409,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       store.setState({
         working: false,
         playing: undefined,
+        retry: undefined,
         failure: {
           message,
           ...(detail ? { detail } : {}),
@@ -417,7 +422,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     return { ok: false, message };
   };
   const superseded = (g: number): PlayOutcome => {
-    if (g === gen) store.setState({ working: false });
+    if (g === gen) store.setState({ working: false, retry: undefined });
     return { ok: false, superseded: true };
   };
   const open = (resolve: (signal: AbortSignal) => Promise<Stream>): Promise<OpenResult> => {
@@ -438,12 +443,13 @@ export function createPlayController(d: PlayDeps): PlayController {
     item: Playing,
     build: (signal: AbortSignal) => Promise<Stream>,
     unchecked: Set<string>,
+    retry?: PlayState['retry'],
   ): Promise<Checked> {
     let check = !!source.inUse && (d.checkInUse?.() ?? true) && !unchecked.has(source.entry.id);
     for (;;) {
       // An object: TypeScript does not follow assignments made inside the closure.
       const seen: { full?: InUse } = {};
-      store.setState({ playing: item });
+      store.setState(retry ? { playing: item, retry } : { playing: item });
       const res = await open(async (signal) => {
         if (check) {
           const u = await source.inUse!(signal);
@@ -508,6 +514,8 @@ export function createPlayController(d: PlayDeps): PlayController {
       .then(() => results.forEach((x) => x.resolve(null)));
     const startAt = fromStart ? undefined : d.user.resumeAt(userKey);
     const unchecked = new Set<string>();
+    /** The candidate that did not play just before the next one opens. */
+    let failed: Playing | undefined;
     let lastFailure: { reason: FailReason; detail: string; browser?: BrowserLimit } | undefined;
     /** Why nothing opened when no open failed: never "nothing found" for a source that did not search, or found
      *  something it did not play by itself. */
@@ -560,10 +568,11 @@ export function createPlayController(d: PlayDeps): PlayController {
               return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra);
             },
             unchecked,
+            failed && { from: failed, at: now() },
           );
           if (g !== gen) return superseded(g);
           if (res.ok) {
-            store.setState({ working: false });
+            store.setState({ working: false, retry: undefined });
             const lastUsed = { sourceId: source.entry.id, key: c.key, ...(c.group ? { group: c.group } : {}) };
             d.user.setLastUsed(userKey, lastUsed, {
               title,
@@ -577,6 +586,8 @@ export function createPlayController(d: PlayDeps): PlayController {
           if ('cancelled' in res) return fail(g, 'in-use');
           lastFailure = res.failure;
           const reason = res.failure.reason;
+          // Not found, a format it cannot read or no answer: the next candidate (no answer: the next source).
+          if (reason === 'not-found' || reason === 'unsupported' || reason === 'network') failed = playing;
           if (reason === 'not-found' || reason === 'unsupported') continue;
           if (reason === 'network') break;
           // refused, busy, offline: never worked around.
@@ -870,7 +881,14 @@ export function createPlayController(d: PlayDeps): PlayController {
       ++searches;
       dropSearch();
       cancelZap();
-      store.setState({ working: false, playing: undefined, zapping: undefined, failure: undefined, asked: undefined });
+      store.setState({
+        working: false,
+        playing: undefined,
+        zapping: undefined,
+        failure: undefined,
+        asked: undefined,
+        retry: undefined,
+      });
       await d.playback.close();
     },
     clearFailure() {
