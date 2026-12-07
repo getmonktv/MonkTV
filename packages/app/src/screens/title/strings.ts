@@ -49,7 +49,6 @@ export interface TitleStrings {
   notHere: string;
   lastUsed: string;
   /** The candidate Play opens first. */
-  playsFirst: string;
   /** The player's Sources panel: the candidate that plays. */
   playingNow: string;
   possible: string;
@@ -95,7 +94,6 @@ export const strings: Dict<TitleStrings> = {
     found: { one: '{n} found', other: '{n} found' },
     notHere: 'Not found here',
     lastUsed: 'Last used',
-    playsFirst: 'Plays first',
     playingNow: 'Playing',
     possible: 'May be a different title',
     cannotPlay: 'This device cannot play {format} files',
@@ -149,7 +147,6 @@ export const strings: Dict<TitleStrings> = {
     found: { one: '{n} trovato', other: '{n} trovati' },
     notHere: 'Non trovato qui',
     lastUsed: 'Usato di recente',
-    playsFirst: 'Parte per prima',
     playingNow: 'In riproduzione',
     possible: 'Potrebbe essere un altro titolo',
     cannotPlay: 'Questo dispositivo non riproduce i file {format}',

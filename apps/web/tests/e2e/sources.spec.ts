@@ -602,7 +602,6 @@ for (const mode of ['light', 'dark'] as const) {
       expect(s.apiByAction.get_vod_info ?? 0).toBeGreaterThan(0);
       expect(s.streamOpens).toBe(0);
       const first = page.getByTestId('title-src-0-0');
-      await expect(page.getByTestId('title-src-0-0-first')).toContainText('Plays first');
       // Its resolution, codecs and container, from what the panel sends; the chips in their fixed order.
       await expect(first).toContainText(/4K|1080p|720p|SD/);
       await expect(first).toContainText(/H264|HEVC/);
