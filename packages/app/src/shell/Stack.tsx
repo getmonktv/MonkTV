@@ -72,12 +72,12 @@ export function goBack(): void {
 export const Stack = memo(function Stack({
   stack,
   left,
-  top: barH = 0,
+  top: barH,
   shown,
 }: {
   stack: readonly NavEntry[];
   left: number;
-  top?: number;
+  top: number;
   /** The section shown (false: a hidden tab's, kept for when it comes back). */
   shown: boolean;
 }): ReactElement {

@@ -215,7 +215,6 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
     ...(active ? { preferredChildFocusKey: menuKey(active) } : {}),
   });
   const itemH = u.px(76);
-  const fadeW = u.px(240);
   const item = (sec: Section): ReactElement => (
     <RailItem
       key={sec.id}
@@ -229,7 +228,7 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
   return (
     <FocusContext.Provider value={focusKey}>
       {/* Open: the screen steps back, and the labels sit on the page colour, never on the screen's text. */}
-      {open ? <RailCover u={u} fade={fadeW} /> : null}
+      {open ? <RailCover u={u} /> : null}
       <View
         style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: open ? u.railOpen : u.rail, zIndex: 10 }}
         testID="menu"
@@ -281,7 +280,7 @@ const RailItem = memo(function RailItem({
   const u = useUi();
   const onPress = useCallback(() => openSection(section), [section]);
   const { ref, focused, press } = usePress({ focusKey: menuKey(section.id), onPress });
-  // The section shown: an accent pill with an accent bar at the rail's edge; the focus: a lighter pill and the ring.
+  // The section shown: an accent pill (as Settings' tabs) and a bar at the rail's edge; the focus: a lighter pill, the ring.
   const ink = active ? color.accent : focused ? color.bone : color.ash;
   const icon = u.px(34);
   return (
@@ -299,7 +298,6 @@ const RailItem = memo(function RailItem({
         marginBottom: u.px(8),
         borderRadius: u.radius.control,
         paddingLeft: (u.rail - u.px(36) - icon) / 2,
-        // The section shown: an accent pill (as Settings' tabs); the focus adds a lighter pill and the ring.
         backgroundColor: active ? tint(0.14) : focused ? veil(0.1) : 'transparent',
         width: open ? u.railOpen - u.px(36) : u.rail - u.px(36),
       }}
@@ -326,7 +324,7 @@ const RailItem = memo(function RailItem({
 });
 
 /** The open rail: the screen dims and the labels' column fills with the page colour, fading in. */
-function RailCover({ u, fade: w }: { u: Ui; fade: number }): ReactElement {
+function RailCover({ u }: { u: Ui }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fastMs);
   return (
     <MotionView
@@ -343,7 +341,7 @@ function RailCover({ u, fade: w }: { u: Ui; fade: number }): ReactElement {
       <Gradient
         colors={[fade(0.96), fade(0)]}
         direction="right"
-        style={{ position: 'absolute', left: u.railOpen, top: 0, bottom: 0, width: w }}
+        style={{ position: 'absolute', left: u.railOpen, top: 0, bottom: 0, width: u.px(240) }}
       />
     </MotionView>
   );
