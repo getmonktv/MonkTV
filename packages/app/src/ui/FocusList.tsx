@@ -18,8 +18,10 @@ import { revealIndex } from './reveal';
 import type { ListFocus } from './PosterGrid';
 
 interface BaseProps<T> {
-  /** Fixed height of each item, spacing included. */
-  itemHeight: number;
+  /** Fixed height of each item, spacing and its heading included: one for all, or each item's (`items` only). */
+  itemHeight: number | ((item: T) => number);
+  /** Drawn above an item's cell, outside its pressable, within its height: a section's heading. */
+  renderAbove?(item: T, pos: number): ReactNode;
   focus: ListFocus & { prefix: string };
   renderCell(args: { item: T; pos: number; focused: boolean }): ReactNode;
   /** Touch-only controls beside the cell (outside its pressable: a button never sits inside another). */
@@ -112,6 +114,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
     itemHeight,
     focus,
     renderCell,
+    renderAbove,
     renderAside,
     onPress,
     onLongPress,
@@ -154,29 +157,35 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
     }),
     [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit],
   );
+  const heightOf = useCallback(
+    (item: T) => (typeof itemHeight === 'number' ? itemHeight : itemHeight(item)),
+    [itemHeight],
+  );
   const renderAt = useCallback(
-    (item: T, pos: number) => (
-      <View
-        style={{
-          height: itemHeight,
-          paddingLeft: inset,
-          paddingRight: inset,
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <Cell item={item} pos={pos} ctx={ctx} />
+    (item: T, pos: number) => {
+      const cell = (
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Cell item={item} pos={pos} ctx={ctx} />
+          </View>
+          {renderAside ? renderAside(item, pos) : null}
         </View>
-        {renderAside ? renderAside(item, pos) : null}
-      </View>
-    ),
-    [ctx, itemHeight, inset, renderAside],
+      );
+      return (
+        <View style={{ height: heightOf(item), paddingLeft: inset, paddingRight: inset }}>
+          {renderAbove ? renderAbove(item, pos) : null}
+          {cell}
+        </View>
+      );
+    },
+    [ctx, heightOf, inset, renderAbove, renderAside],
   );
   const renderItem = useCallback(({ item, index }: { item: T; index: number }) => renderAt(item, index), [renderAt]);
   // A list of positions: each cell's item is its position.
   const renderRow = useCallback((pos: number) => renderAt(pos as T, pos), [renderAt]);
-  const fixed = useCallback(() => itemHeight, [itemHeight]);
+  const fixed = useCallback((item: T) => heightOf(item), [heightOf]);
+  // A list of positions has one height; the first item's stands for the rest when drawing ahead.
+  const base = typeof itemHeight === 'number' ? itemHeight : items.length ? itemHeight(items[0]!) : 0;
   const start = initialIndex && initialIndex > 0 && initialIndex < count ? initialIndex : 0;
   return (
     <View style={{ flex: 1 }} testID={testID}>
@@ -184,7 +193,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
         <RowList
           ref={rowList}
           count={count}
-          row={itemHeight}
+          row={base}
           renderRow={renderRow}
           initialPos={start}
           pad={ringRoom(u)}
@@ -199,9 +208,9 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           renderItem={renderItem}
           keyExtractor={posKey}
           getFixedItemSize={fixed}
-          estimatedItemSize={itemHeight}
+          estimatedItemSize={base}
           recycleItems={false}
-          drawDistance={itemHeight * 2}
+          drawDistance={base * 2}
           extraData={items}
           style={{ flex: 1 }}
           // Room for the first and the last cell's ring, which the scroll view would clip.

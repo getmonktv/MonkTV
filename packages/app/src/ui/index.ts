@@ -82,5 +82,5 @@ export { Poster, posterOf } from './Poster';
 export { Fade, HeroArt, HeroFades } from './HeroArt';
 export { FocusList, type FocusListProps } from './FocusList';
 export { ReorderList, carried } from './ReorderList';
-export { Line, Switch, lineStyles } from './Line';
+export { Line, LineLook, Switch, lineStyles } from './Line';
 export { EmptyState, Notice } from './EmptyState';
