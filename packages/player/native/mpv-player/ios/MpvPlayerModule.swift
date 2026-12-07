@@ -1,8 +1,44 @@
 import ExpoModulesCore
 
+/// What the player says (gate.ts PipNow).
+struct PipState: Record {
+  @Field var auto: Bool = false
+  @Field var paused: Bool = false
+  @Field var seekable: Bool = false
+  @Field var next: Bool = false
+}
+
 public class MpvPlayerModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MpvPlayer")
+    // Picture in picture (Pip.swift, src/native/pip.ts): the view that plays now owns AVKit's window.
+    Events("pip", "command")
+    OnCreate {
+      #if os(iOS)
+      Pip.emit = { [weak self] name, body in self?.sendEvent(name, body) }
+      #endif
+    }
+    Function("floating") { () -> Bool in
+      #if os(iOS)
+      return Pip.floating
+      #else
+      return false
+      #endif
+    }
+    AsyncFunction("setPip") { (on: Bool, promise: Promise) in
+      #if os(iOS)
+      guard let p = Pip.current else { return promise.resolve(false) }
+      p.set(on) { promise.resolve($0) }
+      #else
+      promise.resolve(false)
+      #endif
+    }.runOnQueue(.main)
+    AsyncFunction("update") { (now: PipState) in
+      #if os(iOS)
+      Pip.now = PipNow(auto: now.auto, paused: now.paused, seekable: now.seekable)
+      Pip.current?.apply()
+      #endif
+    }.runOnQueue(.main)
 
     View(MpvPlayerView.self) {
       Events("onState", "onFailure", "onTime", "onDuration", "onTracks")

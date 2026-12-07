@@ -27,6 +27,10 @@ final class MpvCore {
   private var over = false
   private var whenOver: [() -> Void] = []
   private var width = 0.0, height = 0.0
+  /// The software renderer while the picture floats (Pip.swift): freed before mpv goes.
+  weak var frames: Frames?
+  /// For the software renderer, until mpv goes (read on its queue).
+  var handle: OpaquePointer? { mpv }
 
   /// Main thread only: the players whose file or request may still be open, also of views that are gone.
   private static var alive: [MpvCore] = []
@@ -57,7 +61,7 @@ final class MpvCore {
     mpv_set_option(m, "wid", MPV_FORMAT_INT64, &wid)
     let fixed = [
       ("config", "no"), ("terminal", "no"), ("ytdl", "no"), ("load-scripts", "no"), ("input-default-bindings", "no"),
-      ("vo", "gpu-next"), ("gpu-api", "vulkan"), ("gpu-context", "moltenvk"), ("hwdec", "videotoolbox"),
+      ("vo", "gpu-next"), ("gpu-api", "vulkan"), ("gpu-context", "moltenvk"), ("hwdec", "videotoolbox,videotoolbox-copy"),
       ("idle", "yes"), ("keep-open", "no"), ("cache", "yes"), ("demuxer-max-bytes", "48MiB"), ("demuxer-max-back-bytes", "16MiB"),
       ("network-timeout", "15"),
       // Reconnects belong to the app. HLS never fetches two segments at once, never reconnects after a failed keep-alive
@@ -92,6 +96,11 @@ final class MpvCore {
   func load(_ url: String) { command("loadfile", source == nil ? url : "tuo://source") }
   func seek(_ seconds: Double) { command("seek", String(seconds), "absolute", reply: Self.seekReply) }
   func set(_ name: String, _ value: String) { command("set", name, value) } // asynchronous, as all that the main thread calls
+  /// Waits for mpv's core: never on the main thread (Pip.swift's video output switch).
+  func setNow(_ name: String, _ value: String) {
+    guard let m = mpv else { return }
+    mpv_set_property_string(m, name, value)
+  }
 
   /// A subtitle file on this device, added and selected (mpv's sub-add). Needs a loaded file.
   func addSubtitle(_ path: String, _ title: String, _ lang: String) {
@@ -136,6 +145,7 @@ final class MpvCore {
     source?.cancel()
     queue.async {
       guard let m = self.mpv else { return }
+      self.frames?.release() // a render context must go before its core
       mpv_set_wakeup_callback(m, nil, nil)
       self.mpv = nil
       mpv_terminate_destroy(m) // returns once its threads have ended, so its streams are closed

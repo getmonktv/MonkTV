@@ -25,7 +25,7 @@ Pod::Spec.new do |s|
     Libshaderc_combined lcms2 Libplacebo Libdovi Libunibreak gmp nettle
     hogweed gnutls Libdav1d Libuavs3d
   ]
-  system = %w[IOSurface QuartzCore AudioToolbox CoreVideo CoreFoundation CoreMedia Metal VideoToolbox AVFoundation CoreAudio]
+  system = %w[AVKit IOSurface QuartzCore AudioToolbox CoreVideo CoreFoundation CoreMedia Metal VideoToolbox AVFoundation CoreAudio]
   libs = %w[bz2 iconv expat resolv xml2 z c++]
   flags = (parts + system).map { |f| "-framework #{f}" } + libs.map { |l| "-l#{l}" }
   s.user_target_xcconfig = { 'OTHER_LDFLAGS' => "$(inherited) #{flags.join(' ')}" }

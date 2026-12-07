@@ -84,6 +84,13 @@ final class MpvPlayerView: ExpoView {
   private var subtitles: URL?
   /// The playback paused for an interruption, to go on when it ends (if iOS says so).
   private var resumeAfterInterruption = false
+  /// What mpv reports, for picture in picture's window: paused, where it is.
+  private var mpvPaused = false
+  private var at = 0.0
+  #if os(iOS)
+  /// Picture in picture (Pip.swift): its layer lies under the Metal one, which covers it while the app shows.
+  private var pip: Pip?
+  #endif
 
   required init(appContext: AppContext? = nil) {
     let screen = UIScreen.main, size = screen.nativeBounds.size, scale = screen.nativeScale
@@ -104,6 +111,9 @@ final class MpvPlayerView: ExpoView {
   }
 
   deinit {
+    #if os(iOS)
+    pip?.end()
+    #endif
     NotificationCenter.default.removeObserver(self)
     playlist?.cancel()
     core?.destroy()
@@ -114,6 +124,11 @@ final class MpvPlayerView: ExpoView {
   /// that a background task gives.
   @objc private func wentToBackground() {
     guard started, !stopped else { return }
+    #if os(iOS)
+    // The picture floats (AVKit says so before the app goes to the background): the same stream plays on, and closes
+    // when the window does (Pip.onClosedInBackground).
+    if pip?.on == true { return }
+    #endif
     inBackground = true
     onState(["state": "hidden"])
     let app = UIApplication.shared
@@ -146,6 +161,14 @@ final class MpvPlayerView: ExpoView {
   override func layoutSubviews() {
     super.layoutSubviews()
     place()
+    #if os(iOS)
+    if let p = pip {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      p.layer.frame = bounds
+      CATransaction.commit()
+    }
+    #endif
   }
 
   /// Scales the canvas so that the picture that mpv centred in it fits this view (contain), covers it (cover, the view
@@ -274,6 +297,16 @@ final class MpvPlayerView: ExpoView {
     if s.hls { c.setHeaders(s.headers.filter { $0.key.lowercased() != "user-agent" }) }
     c.load(url)
     onState(["state": "started"])
+    #if os(iOS)
+    let p = Pip(core: { [weak self] in self?.core }, paused: { [weak self] in self?.mpvPaused ?? true },
+                picture: { [weak self] in self?.picture ?? .zero },
+                position: { [weak self] in (self?.at ?? 0, self?.duration ?? 0, self?.source?.live ?? true) })
+    p.onClosedInBackground = { [weak self] in self?.wentToBackground() }
+    p.layer.frame = bounds
+    layer.insertSublayer(p.layer, below: metal)
+    pip = p
+    Pip.current = p
+    #endif
   }
 
   /// What JavaScript is told (video.ios.ts failure()). `error` is mpv's code for a file it could not play.
@@ -366,11 +399,22 @@ final class MpvPlayerView: ExpoView {
     onDuration(["seconds": d])
   }
 
+  private func pipChanged() {
+    #if os(iOS)
+    pip?.invalidate()
+    #endif
+  }
+
   private func handle(_ e: MpvEvent) {
     switch e {
     case .loaded: onState(["state": "loaded"])
-    case .playing: onState(["state": "playing"])
-    case .paused(let v): onState(["state": v ? "paused" : "resumed"])
+    case .playing:
+      onState(["state": "playing"])
+      pipChanged() // the first picture, or a seek that landed
+    case .paused(let v):
+      mpvPaused = v
+      onState(["state": v ? "paused" : "resumed"])
+      pipChanged()
     case .buffering(let v): onState(["state": v ? "buffering" : "buffered"])
     case .httpError(let code):
       status = code
@@ -391,6 +435,7 @@ final class MpvPlayerView: ExpoView {
     // At most 4 a second: the duration of a live channel changes with every frame. The last one is never lost: without
     // it a film has no bar.
     case .time(let t):
+      at = t
       if due(&lastTime) { onTime(["seconds": t]) }
       sendDuration()
     case .duration(let d):

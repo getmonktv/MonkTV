@@ -6,6 +6,7 @@ import { createPlayback } from '../src/gate';
 import { createNativeEngine, type NativeEvent, type NativeVideo, type VideoProps } from '../src/native/engine';
 import { failure as androidFailure, subtitleStyle as androidSubs } from '../src/native/video.android';
 import { failure as iosFailure } from '../src/mpv';
+import { command as pipCommand } from '../src/native/pip';
 import { video as ios } from '../src/native/video.ios';
 import { DEFAULT_SUBTITLE_STYLE, type Stream, StreamError } from '../src/types';
 
@@ -36,8 +37,17 @@ vi.mock('expo', async () => {
     useImperativeHandle(ref, () => mpv.ref);
     return null;
   });
-  const module = { addListener: () => ({ remove: () => undefined }), floating: () => false, setPip: async () => false, update: () => undefined };
-  return { requireNativeModule: () => module, requireOptionalNativeModule: () => null, requireNativeView: () => MpvView };
+  const module = {
+    addListener: () => ({ remove: () => undefined }),
+    floating: () => false,
+    setPip: async () => false,
+    update: () => undefined,
+  };
+  return {
+    requireNativeModule: () => module,
+    requireOptionalNativeModule: () => null,
+    requireNativeView: () => MpvView,
+  };
 });
 vi.mock('react-native', () => ({
   Dimensions: { get: () => ({ width: 844, height: 390 }) },
@@ -346,5 +356,16 @@ describe('native failures', () => {
     expect(iosFailure('player')).toMatchObject({ reason: 'unsupported' });
     // An HLS variant whose sound is a playlist of its own: refused before mpv reads anything (no probe).
     expect(iosFailure('separateAudio')).toMatchObject({ reason: 'unsupported', detail: /separate playlist/ });
+  });
+});
+
+describe('picture in picture on phones (native/pip.ts)', () => {
+  it("maps the window's buttons to the gate's commands and ignores the rest", () => {
+    expect(pipCommand({ kind: 'play' })).toBe('play');
+    expect(pipCommand({ kind: 'next' })).toBe('next');
+    expect(pipCommand({ kind: 'skip', by: -10 })).toEqual({ skip: -10 });
+    expect(pipCommand({ kind: 'skip', by: 0 })).toBeUndefined();
+    expect(pipCommand({ kind: 'skip' })).toBeUndefined();
+    expect(pipCommand({ kind: 'eject' })).toBeUndefined();
   });
 });

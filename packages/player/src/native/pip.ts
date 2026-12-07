@@ -8,10 +8,7 @@ export interface PipModule {
   /** Floats the picture or brings the app back; resolves whether it floats now. */
   setPip(on: boolean): Promise<boolean>;
   update(now: PipNow): void;
-  addListener(
-    event: 'pip',
-    listener: (e: { on: boolean; restored?: boolean }) => void,
-  ): { remove(): void };
+  addListener(event: 'pip', listener: (e: { on: boolean; restored?: boolean }) => void): { remove(): void };
   addListener(event: 'command', listener: (e: { kind: string; by?: number }) => void): { remove(): void };
 }
 
