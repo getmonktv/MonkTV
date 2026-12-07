@@ -84,7 +84,7 @@ export interface GroupPrefs {
 /** The locked groups opened with the PIN this session, by source id (forgotten at restart and on another profile). */
 export type OpenGroups = Readonly<Record<string, readonly string[]>>;
 
-export const DEFAULT_SETTINGS: Settings = {
+const DEFAULT_SETTINGS: Settings = {
   language: 'auto',
   tmdbKey: '',
   showAdult: false,

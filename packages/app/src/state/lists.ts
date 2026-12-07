@@ -10,7 +10,7 @@ import { refreshed, snap, type UserStore } from './user';
 export const WATCHLIST = 'watchlist';
 export const FAVOURITES = 'favourites';
 /** A list's name, at most. */
-export const MAX_NAME = 40;
+const MAX_NAME = 40;
 
 interface ListItem {
   title: Title;

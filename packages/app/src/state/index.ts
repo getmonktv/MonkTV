@@ -32,19 +32,8 @@ export {
   rememberHero,
   finishSetup,
 } from './app';
-export {
-  MAX_CUSTOM,
-  groupHidden,
-  groupShut,
-  moveName,
-  orderNames,
-  type CustomRow,
-  type GroupPrefs,
-  type HomePrefs,
-  type OpenGroups,
-  type Settings,
-} from './settings';
-export { channelKey, minutesLeft, titleKey, type ContinueEntry, type LastUsed, type UserEntry } from './user';
+export { MAX_CUSTOM, moveName, type CustomRow, type HomePrefs, type OpenGroups, type Settings } from './settings';
+export { minutesLeft, titleKey, type ContinueEntry, type UserEntry } from './user';
 export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { playable } from './sources';
 export { lookupHas } from './available';

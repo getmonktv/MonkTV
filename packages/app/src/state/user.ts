@@ -12,7 +12,7 @@ export interface LastUsed {
   group?: string;
 }
 
-export interface ChannelSnap {
+interface ChannelSnap {
   sourceId: string;
   id: string;
   name: string;
@@ -43,7 +43,7 @@ export interface UserEntry {
   next?: NextRef;
 }
 
-export interface NextRef {
+interface NextRef {
   season: number;
   episode: number;
   /** ISO date: Continue watching shows the episode from that day. Unknown: not shown (not aired, or not announced). */
@@ -57,7 +57,7 @@ export interface ContinueEntry extends UserEntry {
 }
 
 /** What an entry is about: the title (the series for an episode), the episode or the channel. */
-export interface About {
+interface About {
   title?: Title;
   season?: number;
   episode?: number;
