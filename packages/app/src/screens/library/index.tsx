@@ -48,7 +48,15 @@ import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../she
 import { usePullSearch } from '../../shell/pull';
 import { openSearch } from '../../shell/sections';
 import { gridFit, posterGrid } from '../browse/model';
-import { SORTS, isDefault, viewTitles, type LibraryKind, type LibrarySort, type LibraryView } from './model';
+import {
+  DEFAULT_VIEW,
+  SORTS,
+  isDefault,
+  viewTitles,
+  type LibraryKind,
+  type LibrarySort,
+  type LibraryView,
+} from './model';
 import { strings } from './strings';
 
 type Section = 'watchlist' | 'favourites' | 'lists';
@@ -90,7 +98,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         .map((l) => {
           const x = l.items.find((i) => i.title.backdrop) ?? l.items[0];
           const art = x?.title.backdrop ?? x?.title.poster;
-          return { list: { id: l.id, name: l.name, fixed: false }, ...(art ? { art } : {}) };
+          return { list: { id: l.id, name: l.name, fixed: false }, art };
         }),
     [stored],
   );
@@ -108,7 +116,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [listId, listId === WATCHLIST ? entries : stored],
   );
   const items = useMemo(() => raw && viewTitles(raw, view, '', lang), [raw, view, lang]);
-  const shownLists = mine;
 
   // ── Sizes ──
   const area = u.width - frame.rail - u.gutter * 2;
@@ -160,9 +167,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const press = useCallback(
     (x: Title, pos: number) => {
       openTitle(x);
-      const keep: LibrarySaved = { section, pos, sort: view.sort, kind: view.kind };
-      if (open) keep.list = open;
-      pushFrom(save, keep, 'title', { id: x.id });
+      pushFrom<LibrarySaved>(save, { section, list: open, pos, sort: view.sort, kind: view.kind }, 'title', {
+        id: x.id,
+      });
     },
     [save, section, open, view],
   );
@@ -184,12 +191,12 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     else if (doesFocusableExist(BACK)) void setFocus(BACK);
   }, [items, focus]);
   const closeList = useCallback(() => {
-    const at = shownLists.findIndex((l) => l.list.id === open);
+    const at = mine.findIndex((l) => l.list.id === open);
     setOpen(undefined);
     setSpot(undefined);
     focus.setState({ focused: -1 });
     coverFocus.want(Math.max(0, at));
-  }, [shownLists, open, focus, coverFocus]);
+  }, [mine, open, focus, coverFocus]);
   // A held poster (touch, OK) or the Menu key: the card's actions. When the title leaves the list shown, the focus goes
   // to the poster that takes its place, else the one before it, else the sections.
   const [actions, setActions] = useState<{ title: Title; pos: number; remote: boolean } | undefined>();
@@ -202,8 +209,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const [naming, setNaming] = useState(false);
   const itemsNow = useRef(items);
   itemsNow.current = items;
-  const listsNow = useRef(shownLists);
-  listsNow.current = shownLists;
+  const listsNow = useRef(mine);
+  listsNow.current = mine;
   useKey((e) => {
     if (e.key !== 'menu' || e.type !== 'down') return false;
     if (e.repeat) return true;
@@ -244,11 +251,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     },
     [actions, listId, regain],
   );
-  const clearAll = useCallback(() => setView({ sort: 'added', kind: 'all' }), []);
+  const clearAll = useCallback(() => setView(DEFAULT_VIEW), []);
   // Back: an open list closes; then the shell (the menu, the exit prompt).
   useBack(() => {
-    if (filters) return false;
-    if (!opened) return false;
+    if (filters || !opened) return false;
     closeList();
     return true;
   });
@@ -260,7 +266,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     if (arrived.current) return;
     if (covers) {
       arrived.current = true;
-      if (shownLists.length) coverFocus.want(Math.min(saved?.pos ?? 0, shownLists.length - 1));
+      if (mine.length) coverFocus.want(Math.min(saved?.pos ?? 0, mine.length - 1));
       else setFirst(`${SECTIONS}-${section}`);
       return;
     }
@@ -268,7 +274,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     arrived.current = true;
     if (saved?.pos !== undefined && items.length) focus.want(Math.min(saved.pos, items.length - 1));
     else setFirst(items.length ? `${CELL}-0` : opened ? BACK : `${SECTIONS}-${section}`);
-  }, [covers, items, shownLists, saved, focus, coverFocus, opened, section]);
+  }, [covers, items, mine, saved, focus, coverFocus, opened, section]);
   useInitialFocus(first, !!first);
 
   const pull = usePullSearch({ top });
@@ -311,11 +317,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     ),
     [boxes.cell, coverH, u],
   );
-  const count = covers
-    ? plural(shownLists.length, lang, t.listCount)
-    : items
-      ? plural(items.length, lang, t.titles)
-      : '';
+  const count = covers ? plural(mine.length, lang, t.listCount) : items ? plural(items.length, lang, t.titles) : '';
   // Nothing left by the search or the filters.
   const noMatch = (
     <EmptyState
@@ -339,7 +341,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     body = mine.length ? (
       <FocusGroup key="covers" focusKey="library-covers" preferred={`${COVER}-0`} style={{ flex: 1 }}>
         <PosterGrid
-          items={shownLists}
+          items={mine}
           cols={boxes.cols}
           cellWidth={boxes.cell}
           rowHeight={coverRow}
@@ -398,9 +400,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           imageOf={posterOf}
           inset={u.gutter}
           scroll={pull.handlers}
-          {...(u.stacked && shown
-            ? { header: <Spotlight title={shown} width={u.width} height={spotH} u={u} onPress={press} /> }
-            : {})}
+          header={
+            u.stacked && shown ? (
+              <Spotlight title={shown} width={u.width} height={spotH} u={u} onPress={press} />
+            ) : undefined
+          }
           testID="library-grid"
         />
       </FocusGroup>
@@ -470,7 +474,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           focusKey="library-reset"
           testID="library-reset"
           onPress={() => {
-            setView({ sort: 'added', kind: 'all' });
+            setView(DEFAULT_VIEW);
             setFilters(false);
           }}
         />
