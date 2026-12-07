@@ -25,6 +25,12 @@ applies it, so both owners and their agents share it.
   library; everything from anywhere else), "Also in" for the rest; no page keeps its own search. On phones a page pulled
   down from its top opens it; no search field or button at the top of pages (Dec 2026).
 
+- **Identity: Ink & seal.** A brush ensō that is a monk's head with closed eyes and a vermilion Play seal on his
+  forehead; his moods (Still, Drawing, One eye open, Awake) are the app's states. Paper by day, Night after dark,
+  vermilion only for Play, pressed and live. ARVIO's layouts, sections and behaviour do not change
+  (`docs/design.md`, `docs/motion.md`) (Dec 2026). Open: theme families and accents, one loop on old TVs (both marked
+  OWNERS' DECISION there).
+
 ## Later (not now: the app comes first)
 
 - **MonkTV account** (paid, optional, external): created and paid on our website through Ko-fi (as ARVIO's

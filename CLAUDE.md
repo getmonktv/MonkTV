@@ -11,7 +11,8 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 - Users order their sources. Play tries them in that order, one at a time. The title page lets users pick any source found.
 - As little setup as possible. The UX follows ARVIO closely ([github.com/ProdigyV21/ARVIO](https://github.com/ProdigyV21/ARVIO),
   Kotlin: read its code before designing): its sections, layouts, behaviour and minimalism, reproduced in our code without
-  its name or logo. Better than ARVIO is welcome; extras that stray from it are not. Every screen follows `docs/design.md`.
+  its name or logo. Better than ARVIO is welcome; extras that stray from it are not. Every screen follows `docs/design.md`
+  and moves as `docs/motion.md` says.
 - Every option exists on every device, adapted to it. Essential features are free in every build.
 - Scrolling must be fast, even on slow TVs.
 
@@ -45,7 +46,9 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 
 - `docs/architecture.md`: where code lives, how platforms are picked, the mechanisms and the traps. Read before changing
   a package, the player or a source.
-- `docs/design.md`: how every screen looks and behaves. Read before any UI change.
+- `docs/design.md`: how every screen looks and behaves (the Ink & seal look, the mark and its moods, components).
+  Read before any UI change. `docs/design/ink.html` is its visual spec, `docs/design/mark/` the mark's files.
+- `docs/motion.md`: how everything moves, per platform, with its budgets. Read before any animation.
 - `docs/platforms.md`: each ecosystem's own conventions (iOS, Android, Apple TV, Android TV, Fire TV, Tizen, webOS,
   VIDAA, desktop, web: back, exit, long press and menus, haptics, focus, safe areas). Read before any interaction
   change; research a new question once and add the answer there.
