@@ -7,10 +7,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type 
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
-import { setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useShowFocus } from './keyRest';
 import { platform } from '../platform';
-import { Pressable, useHeldOk } from './press';
+import { Pressable, useHeldOk, useRowFocusable } from './press';
 import { RingSpace, ringRoom } from './ScrollPage';
 import { RowList, type RowListRef } from './RowList';
 import { motion, useUi } from './theme';
@@ -76,7 +76,8 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
     [ctx, pos],
   );
   const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
-  const { ref } = useFocusable({
+  // A RowList recycles the cell for another position: the focus key follows it.
+  const { ref } = useRowFocusable({
     focusKey: `${ctx.focus.prefix}-${pos}`,
     onFocus,
     onBlur: () => {
@@ -84,7 +85,7 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
       onBlur();
     },
     onArrowPress,
-    onEnterPress: ok.onEnterPress,
+    onEnterPress: (d) => ok.onEnterPress(NONE_PROPS, d),
     onEnterRelease: ok.onEnterRelease,
   });
   useEffect(() => {
@@ -215,3 +216,4 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
 }
 const posKey = (_item: unknown, index: number): string => String(index);
 const NONE: readonly never[] = [];
+const NONE_PROPS = {};

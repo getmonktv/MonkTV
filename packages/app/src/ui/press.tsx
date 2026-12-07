@@ -14,12 +14,14 @@ import {
 import { Pressable as RNPressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import {
   FocusContext,
+  SpatialNavigation,
   doesFocusableExist,
   getCurrentFocusKey,
   setFocus,
   useFocusable,
   type KeyPressDetails,
   type UseFocusableConfig,
+  type UseFocusableResult,
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { LeavingContext } from '../nav/keys';
@@ -28,6 +30,57 @@ import { heldTo, useLift } from './motion';
 import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
+
+export interface RowFocusConfig {
+  focusKey: string;
+  onFocus?(): void;
+  onBlur?(): void;
+  /** True lets the focus move on. */
+  onArrowPress?(direction: string, details: KeyPressDetails): boolean;
+  onEnterPress?(details: KeyPressDetails): void;
+  onEnterRelease?(): void;
+}
+
+const noop = (): void => undefined;
+const NO_KEYS: KeyPressDetails = { pressedKeys: {} };
+
+/** useFocusable for a recycled cell (ui/RowList.tsx), which shows another position as the list scrolls: norigin's hook
+ *  registers a component once under its first key, so here the registration follows `focusKey`. The handlers are read
+ *  when called (no registration per render). */
+export function useRowFocusable(cfg: RowFocusConfig): Pick<UseFocusableResult, 'ref' | 'focused'> {
+  const ref: UseFocusableResult['ref'] = useRef(null);
+  const parentFocusKey = useContext(FocusContext);
+  const [focused, setFocused] = useState(false);
+  const h = useRef(cfg);
+  h.current = cfg;
+  const { focusKey } = cfg;
+  useEffect(() => {
+    SpatialNavigation.addFocusable({
+      focusKey,
+      node: ref.current,
+      parentFocusKey,
+      onEnterPress: (d) => h.current.onEnterPress?.(d ?? NO_KEYS),
+      onEnterRelease: () => h.current.onEnterRelease?.(),
+      onArrowPress: (dir, d) => h.current.onArrowPress?.(dir, d) ?? true,
+      onArrowRelease: noop,
+      onFocus: () => h.current.onFocus?.(),
+      onBlur: () => h.current.onBlur?.(),
+      onUpdateFocus: (on = false) => setFocused(on),
+      onUpdateHasFocusedChild: noop,
+      saveLastFocusedChild: true,
+      trackChildren: false,
+      autoRestoreFocus: true,
+      forceFocus: false,
+      focusable: true,
+      isFocusBoundary: false,
+    });
+    return () => {
+      SpatialNavigation.removeFocusable({ focusKey });
+      setFocused(false);
+    };
+  }, [focusKey, parentFocusKey]);
+  return { ref, focused };
+}
 
 /** Focus keys of controls in a page or an overlay that is fading out: nothing gives the focus back to them. */
 export const leavingFocus = new Set<string>();

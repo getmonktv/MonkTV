@@ -56,6 +56,7 @@ export {
   getCurrentFocusKey,
   setFocus,
   useFocusable,
+  useRowFocusable,
   usePress,
   type FocusableProps,
   type Measurable,

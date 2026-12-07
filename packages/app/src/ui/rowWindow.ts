@@ -1,6 +1,6 @@
 // Which rows a list of same-height rows draws (ui/RowList.tsx): the rows in view, a margin around them, the focused
-// row, and more on the side a fling is heading to. Positions are arithmetic (row i at pad + i × height), so nothing is
-// kept per row: memory is the rows drawn, wherever the list is.
+// row, and more on the side a fling is heading to (drawn when the app is idle). Positions are arithmetic (row i at
+// pad + i × height), so nothing is kept per row: memory is the rows drawn, wherever the list is.
 
 export interface Span {
   /** The first row drawn. */
@@ -49,3 +49,19 @@ export function offsetOf(count: number, row: number, pad: number, height: number
   const max = Math.max(0, count * row + 2 * pad - height);
   return Math.max(0, Math.min(max, pad + pos * row - (height - row) * at));
 }
+
+/** Cells a list recycles (as Compose's LazyColumn and RecyclerView reuse rows): enough for any span it draws in a view
+ *  `height` tall, so a cell is keyed by position % pool and a scroll gives cells other positions. */
+export function poolOf(row: number, height: number): number {
+  return Math.ceil((2 * height) / row) + 2 * MARGIN + 3 * BLOCK + 4;
+}
+
+/** What a scroll frame draws when the rows in view (`need`) are not all drawn: those, keeping the rows already drawn
+ *  ahead on the side it moves to (drawn in idle time), within `pool` rows. */
+export function cover(cur: Span, need: Span, down: boolean, pool: number): Span {
+  if (down) return { from: need.from, to: Math.max(need.to, Math.min(cur.to, need.from + pool)) };
+  return { from: Math.min(need.from, Math.max(cur.from, need.to - pool)), to: need.to };
+}
+
+/** Whether `a` holds every row of `b`. */
+export const holds = (a: Span, b: Span): boolean => b.from >= a.from && b.to <= a.to;

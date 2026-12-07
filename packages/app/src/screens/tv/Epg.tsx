@@ -8,7 +8,7 @@ import { memo, useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
-import { useFocusable, type KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
+import type { KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
 import type { Guide, Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import {
@@ -23,6 +23,7 @@ import {
   motion,
   themed,
   tint,
+  useRowFocusable,
   useShowFocus,
   useUi,
   veil,
@@ -152,14 +153,15 @@ export const GuideRow = memo(function GuideRow({
     hold.current = undefined;
     return true;
   };
-  useEffect(() => () => void unhold(), []);
-  const { ref, focused } = useFocusable({
+  // A held OK belongs to the position it started on (RowList recycles the row for another).
+  useEffect(() => () => void unhold(), [pos]);
+  const { ref, focused } = useRowFocusable({
     focusKey: rowKey(pos),
     onFocus: () => ctx.onFocus(pos),
     onBlur: () => {
       unhold();
     },
-    onEnterPress: (_p: object, d: KeyPressDetails) => {
+    onEnterPress: (d: KeyPressDetails) => {
       if (held(d)) return;
       unhold();
       hold.current = setTimeout(() => {

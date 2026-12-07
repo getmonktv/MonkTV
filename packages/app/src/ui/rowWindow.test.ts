@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offsetOf, spanOf } from './rowWindow';
+import { cover, holds, offsetOf, poolOf, spanOf } from './rowWindow';
 
 const N = 300_000;
 const ROW = 70;
@@ -34,5 +34,27 @@ describe('a list of same-height rows draws only what is near the view', () => {
     expect(offsetOf(N, ROW, 10, 700, 1000, 0.4)).toBe(10 + 1000 * ROW - 252);
     expect(offsetOf(N, ROW, 10, 700, 0, 0.4)).toBe(0);
     expect(offsetOf(N, ROW, 10, 700, N - 1, 0.4)).toBe(N * ROW + 20 - 700);
+  });
+
+  it('recycles a pool of cells that holds any span it draws', () => {
+    const pool = poolOf(ROW, 700);
+    for (const speed of [0, 5, -5])
+      for (const focus of [-1, 1017, 1030]) {
+        const s = spanOf(N, ROW, 0, view(1000 * ROW + 33, speed), focus);
+        expect(s.to - s.from).toBeLessThanOrEqual(pool);
+      }
+  });
+
+  it('a scroll frame draws only the rows in view it misses, keeping those drawn ahead', () => {
+    const need = { from: 1000, to: 1016 };
+    expect(holds({ from: 992, to: 1024 }, need)).toBe(true);
+    expect(holds({ from: 992, to: 1008 }, need)).toBe(false);
+    // Down: the rows behind leave, those ahead stay.
+    expect(cover({ from: 984, to: 1030 }, need, true, 64)).toEqual({ from: 1000, to: 1030 });
+    // Up, and a jump far away: only what is in view.
+    expect(cover({ from: 980, to: 1010 }, need, false, 64)).toEqual({ from: 980, to: 1016 });
+    expect(cover({ from: 50, to: 80 }, need, true, 64)).toEqual(need);
+    // Never more than the pool.
+    expect(cover({ from: 990, to: 2000 }, need, true, 64)).toEqual({ from: 1000, to: 1064 });
   });
 });

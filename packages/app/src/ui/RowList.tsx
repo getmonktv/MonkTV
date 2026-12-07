@@ -1,12 +1,16 @@
 // A virtual list of rows of one height (channels: the guide grid, the phone list, the player's list). Row i sits at
 // pad + i × row in a content as tall as every row, and only the rows in view (with a margin, the focused row, and more
-// ahead of a fling) are drawn (ui/rowWindow.ts). Nothing is kept per row, so memory stays the same wherever the list is,
+// ahead of a fling) are drawn (ui/rowWindow.ts). As ARVIO's LazyColumn (one contentType, compositions reused) and
+// RecyclerView, cells are recycled: a fixed pool keyed by position % pool, so a scroll gives drawn cells other positions
+// (only what changed renders) instead of mounting and unmounting rows; and the rows ahead of a scroll are drawn in idle
+// time, the scroll frame drawing only rows in view that are not drawn yet. Nothing is kept per row, so memory stays the same wherever the list is,
 // 300k channels or 30, and a jump to any row is one scroll. (LegendList keeps a key, a position and sizes for every item
 // it has been given: 300k channels held ~45 MB; ARVIO's growing prefix still grew with every row passed.)
 import {
   forwardRef,
   memo,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -24,7 +28,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { glides, offsetToShow } from './reveal';
-import { GLIDE_ROWS, offsetOf, spanOf, type Span } from './rowWindow';
+import { GLIDE_ROWS, cover, holds, offsetOf, poolOf, spanOf, type Span } from './rowWindow';
 import { useUi } from './theme';
 
 export interface RowListRef {
@@ -84,12 +88,38 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     spanOf(count, row, pad, { y: view.current.y, height: u.height, speed: 0 }, view.current.focus),
   );
   const [shown, setShown] = useState(!placing);
+  // The pool never shrinks (a new size would remount every cell); a span longer than it (never, by poolOf) grows it.
+  const pool = useRef(0);
+  pool.current = Math.max(pool.current, poolOf(row, Math.max(u.height, view.current.height)), span.to - span.from);
+  const drawn = useRef(span);
+  drawn.current = span;
+  const draw = useCallback((next: Span) => {
+    const s = drawn.current;
+    if (s.from === next.from && s.to === next.to) return;
+    drawn.current = next;
+    setSpan(next);
+  }, []);
+  const idle = useRef<number | undefined>(undefined);
+  useEffect(() => () => cancelIdle(idle.current), []);
+  /** Everything the view asks for, ahead of a scroll included: now. */
   const update = useCallback(() => {
     const v = view.current;
     const { count: n, row: h, pad: top } = latest.current;
-    const next = spanOf(n, h, top, v, v.focus);
-    setSpan((s) => (s.from === next.from && s.to === next.to ? s : next));
-  }, []);
+    draw(spanOf(n, h, top, v, v.focus));
+  }, [draw]);
+  /** During a scroll: the rows in view now if one is missing, the rows ahead once the app is idle. */
+  const follow = useCallback(() => {
+    const v = view.current;
+    const { count: n, row: h, pad: top } = latest.current;
+    const need = spanOf(n, h, top, { ...v, speed: 0 }, v.focus);
+    const cur = drawn.current;
+    if (!holds(cur, need)) draw(cover(cur, need, v.speed >= 0, pool.current));
+    cancelIdle(idle.current);
+    idle.current = whenIdle(() => {
+      idle.current = undefined;
+      update();
+    });
+  }, [draw, update]);
   // A new count or row height (another list): draw what it shows.
   const seen = useRef({ count, row });
   if (seen.current.count !== count || seen.current.row !== row) {
@@ -149,14 +179,14 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
       v.y = y;
       v.t = t;
       v.height = e.nativeEvent.layoutMeasurement.height || v.height;
-      update();
+      follow();
     },
-    [update],
+    [follow],
   );
 
   const slots: ReactElement[] = [];
   for (let pos = span.from; pos < span.to; pos++)
-    slots.push(<Slot key={pos} pos={pos} top={pad + pos * row} height={row} render={renderRow} />);
+    slots.push(<Slot key={pos % pool.current} pos={pos} top={pad + pos * row} height={row} render={renderRow} />);
   return (
     <ScrollView
       ref={scroll}
@@ -173,3 +203,16 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     </ScrollView>
   );
 });
+
+type Idle = (cb: () => void, o?: { timeout: number }) => number;
+const ric = (globalThis as { requestIdleCallback?: Idle }).requestIdleCallback;
+const cic = (globalThis as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
+/** After the frame, when the app is idle (at most 100 ms later); a timer where the platform has no idle callback. */
+function whenIdle(cb: () => void): number {
+  return ric ? ric(cb, { timeout: 100 }) : (setTimeout(cb, 16) as unknown as number);
+}
+function cancelIdle(h: number | undefined): void {
+  if (h === undefined) return;
+  if (cic) cic(h);
+  else clearTimeout(h as unknown as ReturnType<typeof setTimeout>);
+}
