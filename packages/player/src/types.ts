@@ -199,13 +199,15 @@ export interface Episodes {
   previous?(): void;
 }
 
-/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player (as ARVIO's;
- *  never by itself).
- *  - 'system': the browser's own window, with its own buttons (play/pause, and 10 s back and forward over a title, from
- *    the Media Session); the page stays as it is.
+/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player (as ARVIO's).
+ *  - 'system': the system's own window, with its own buttons. Browsers: play/pause, and 10 s back and forward over a
+ *    title, from the Media Session; the page stays as it is. Phones and tablets (iPhone, iPad: AVKit's window fed with
+ *    mpv's frames; Android: the activity's own window): also by itself when the user leaves the app while a stream
+ *    plays (not paused), with play/pause and 10 s back and forward over a title, and on Android the next episode.
+ *    Entering it keeps the same stream; closing the window closes it; restoring brings back the full player.
  *  - PipWindow: the app's own window becomes that small window, always on top (desktop); the app draws its few
  *    controls in it.
- *  - false: not on this build (TVs, phones for now, Node). */
+ *  - false: not on this build (TVs, Node). */
 /** A volume, 0–1. `'device'`: the phone's or tablet's media volume, the one its buttons set (iPhone, iPad, Android):
  *  the video plays at its full level under it, so the level shown is the device's. `'video'`: the video's own, under
  *  the system's, where an app cannot set the system's (browsers, TVs, desktop), kept across opens. */

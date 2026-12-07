@@ -1,7 +1,7 @@
 // The native engine: one source per native view. A view never changes its source; the next one is mounted only after
 // the previous one confirmed natively that its requests are closed (video.android.ts / video.ios.ts).
 import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
-import { type Engine, type EngineEvent, videoVolume } from '../gate';
+import { type Engine, type EngineEvent, type EnginePip, videoVolume } from '../gate';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, StreamError } from '../types';
 import type {
   Adjustments,
@@ -57,6 +57,9 @@ export interface NativeVideo {
   closeAll(): Promise<boolean>;
   support(format: Format): Support;
   controls: Controls;
+  /** Picture in picture on phones and tablets (iOS: AVKit's window, Android: the activity's). TV builds leave it out
+   *  (index.ts). */
+  pip?: EnginePip;
 }
 
 /** Copied on every prop change; `box` keeps the native handle across the copies. */
@@ -66,7 +69,7 @@ interface Current {
   box: { handle: VideoHandle | null };
 }
 
-export function createNativeEngine({ Video, allow, closeAll, support, controls }: NativeVideo) {
+export function createNativeEngine({ Video, allow, closeAll, support, controls, pip }: NativeVideo) {
   let cur: Current | null = null;
   let look = DEFAULT_SUBTITLE_STYLE;
   let keys = 0;
@@ -182,6 +185,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls }
     selectText: (id) => update({ textId: id }),
     volume,
     controls,
+    ...(pip ? { pip } : {}),
     adjust: (a) => update({ adjustments: a }),
     style(s) {
       look = s;

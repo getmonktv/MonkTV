@@ -1,6 +1,15 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { behindLive, createPlayback, type Engine, type EngineEvent, notMedia, videoVolume } from '../src/gate';
+import {
+  behindLive,
+  createPlayback,
+  type Engine,
+  type EngineEvent,
+  notMedia,
+  type PipCommand,
+  type PipNow,
+  videoVolume,
+} from '../src/gate';
 import { deviceVolume } from '../src/native/volume';
 import { type Channel, createSlot, fallbackHolder, type Holder, idbHolder } from '../src/web/slot';
 import {
@@ -403,6 +412,113 @@ describe('gate', () => {
     await pb.close();
     expect(log.slice(-3)).toEqual(['land', 'close', 'closed']);
     expect(pb.state().pip).toBe(false);
+  });
+
+  /** A phone's window: the system floats it by itself, draws its own buttons and says when the user came back from it. */
+  function phoneEngine(log: string[]) {
+    let floats = false;
+    let watcher: ((on: boolean, restored?: boolean) => void) | undefined;
+    let press: ((c: PipCommand) => void) | undefined;
+    const updates: PipNow[] = [];
+    const change = (on: boolean, restored?: boolean) => {
+      floats = on;
+      log.push(on ? 'float' : restored ? 'restore' : 'land');
+      watcher?.(on, restored);
+    };
+    const eng = Object.assign(fakeEngine(log), {
+      pip: {
+        set: (on: boolean) => {
+          change(on, !on);
+          return Promise.resolve(on);
+        },
+        floating: () => floats,
+        watch: (h: (on: boolean, restored?: boolean) => void) => {
+          watcher = h;
+        },
+        update: (now: PipNow) => updates.push(now),
+        command: (h: (c: PipCommand) => void) => {
+          press = h;
+        },
+      },
+    });
+    return { eng, change, updates, press: (c: PipCommand) => press?.(c) };
+  }
+
+  it('picture in picture on a phone: it may float by itself only while a stream plays; the window knows its buttons', async () => {
+    const { eng, updates } = phoneEngine([]);
+    const pb = createPlayback(eng, fakePlatform());
+    expect(updates[updates.length - 1]?.auto ?? false).toBe(false);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 10 } });
+    expect(updates[updates.length - 1]).toEqual({ auto: true, paused: false, seekable: true, next: false });
+    pb.setEpisodes({ next: () => undefined });
+    expect(updates[updates.length - 1]).toMatchObject({ next: true });
+    eng.emit({ type: 'state', patch: { status: 'paused' } });
+    expect(updates[updates.length - 1]).toMatchObject({ auto: false, paused: true });
+    await pb.close();
+    expect(updates[updates.length - 1]).toMatchObject({ auto: false, seekable: false });
+    // A live channel: no 10 s buttons.
+    await pb.open(resolveTo(live));
+    eng.emit({ type: 'state', patch: { status: 'playing' } });
+    expect(updates[updates.length - 1]).toMatchObject({ auto: true, seekable: false });
+  });
+
+  it('picture in picture on a phone: floating by itself when the app hides keeps the one stream; coming back from the window keeps it too', async () => {
+    const log: string[] = [];
+    const p = fakePlatform();
+    const { eng, change } = phoneEngine(log);
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 10 } });
+    const before = log.length;
+    change(true); // the system floats it as the user leaves the app
+    p.show(false);
+    await tick();
+    expect(pb.state()).toMatchObject({ status: 'playing', pip: true });
+    change(false, true); // the user taps the window to come back: it stops floating before the app shows
+    await tick();
+    p.show(true);
+    await tick();
+    expect(log.slice(before)).toEqual(['float', 'restore']);
+    expect(eng.opens.length).toBe(1);
+    expect(pb.state()).toMatchObject({ status: 'playing', pip: false });
+  });
+
+  it("picture in picture on a phone: the window's close button closes the stream", async () => {
+    const log: string[] = [];
+    const p = fakePlatform();
+    const { eng, change } = phoneEngine(log);
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo(live));
+    eng.emit({ type: 'state', patch: { status: 'playing' } });
+    change(true);
+    p.show(false);
+    change(false);
+    await tick();
+    expect(pb.state().status).toBe('idle');
+    expect(log.slice(-2)).toEqual(['close', 'closed']);
+  });
+
+  it("picture in picture on a phone: the window's buttons play, pause, skip 10 s over a title and play the next episode", async () => {
+    const { eng, press } = phoneEngine([]);
+    const paused: string[] = [];
+    eng.pause = () => paused.push('pause');
+    eng.resume = () => paused.push('resume');
+    const pb = createPlayback(eng, fakePlatform());
+    const next = vi.fn();
+    pb.setEpisodes({ next });
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 100 } });
+    press('pause');
+    press('play');
+    press({ skip: -10 });
+    await tick();
+    eng.emit({ type: 'seeked' });
+    press({ skip: 10 });
+    press('next');
+    expect(paused).toEqual(['pause', 'resume']);
+    expect(eng.seeks).toEqual([90, 100]);
+    expect(next).toHaveBeenCalledOnce();
   });
 
   it('an app that starts hidden does not play until shown', async () => {

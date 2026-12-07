@@ -4,6 +4,7 @@ import { DEFAULT_SUBTITLE_STYLE, languageKey, NO_ADJUSTMENTS, StreamError } from
 import type {
   Adjustments,
   Controls,
+  Episodes,
   Format,
   OpenResult,
   Playback,
@@ -62,9 +63,27 @@ export interface EnginePip {
   set(on: boolean): Promise<boolean>;
   /** Whether it floats now: read when the app is hidden (a browser may float it by itself, with no event first). */
   floating(): boolean;
-  /** Every change, whoever made it (the user closing the window too). Called once, by the gate. */
-  watch(handler: (on: boolean) => void): void;
+  /** Every change, whoever made it (the user closing the window too, the system floating it by itself). Called once,
+   *  by the gate. `restored`: it stopped because the user brought the app back from it (phones), which shows at once. */
+  watch(handler: (on: boolean, restored?: boolean) => void): void;
+  /** Phones: what the system needs to float the picture by itself and to draw the window's own buttons, sent on every
+   *  change. */
+  update?(now: PipNow): void;
+  /** Phones: a press on one of the window's own buttons. Called once, by the gate. */
+  command?(handler: (c: PipCommand) => void): void;
 }
+
+export interface PipNow {
+  /** A stream plays (not paused): leaving the app floats it. */
+  auto: boolean;
+  paused: boolean;
+  /** A title of known length: the window's 10 s back and forward. */
+  seekable: boolean;
+  /** There is a next episode (Android's window has a button for it). */
+  next: boolean;
+}
+/** The window's own buttons: play, pause, the next episode, and a skip by these seconds (-10, 10). */
+export type PipCommand = 'play' | 'pause' | 'next' | { skip: number };
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
 export interface Slot {
@@ -213,6 +232,24 @@ export function videoVolume(apply: (level: number) => void): Volume & { readonly
 export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
   let state = blank();
   const listeners = new Set<(s: PlaybackState) => void>();
+  /** The app's next and previous episode (setEpisodes). */
+  let episodes: Episodes = {};
+  let pipWas = '';
+  /** Tells the system (phones) whether leaving the app floats the picture and what the window's buttons do. */
+  const pipNow = () => {
+    const update = engine.pip?.update;
+    if (!update) return;
+    const now = {
+      auto: active && (state.status === 'playing' || state.status === 'buffering'),
+      paused: state.status === 'paused',
+      seekable: active && !state.live && state.duration > 0,
+      next: !!episodes.next,
+    };
+    const key = `${now.auto}${now.paused}${now.seekable}${now.next}`;
+    if (key === pipWas) return;
+    pipWas = key;
+    update(now);
+  };
   /** Live: where the wall clock and the picture's clock were together. */
   let anchor: { wall: number; position: number } | undefined;
   const set = (patch: Partial<PlaybackState>, replace = false) => {
@@ -226,6 +263,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       state.behind = b.behind;
     }
     watch();
+    pipNow();
     listeners.forEach((l) => l(state));
   };
   /** Live, paused or waiting: `behind` grows with no event from the engine, so it is read again each second. */
@@ -499,12 +537,26 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     }
   });
 
-  engine.pip?.watch((on) => {
+  engine.pip?.watch((on, restored) => {
     wantPip = on;
     if (on !== state.pip) set({ pip: on });
     // Hidden and no longer floating (it may have floated with no event first): closed as any hidden stream, and kept to
-    // open again when the app shows.
-    if (!on && !platform.visible && playingHere()) hide();
+    // open again when the app shows. Not when the user brought the app back from the window: it shows at once, with the
+    // same stream.
+    if (!on && !restored && !platform.visible && playingHere()) hide();
+  });
+
+  const pause = () => {
+    if (active) engine.pause();
+  };
+  const resume = () => {
+    if (active) engine.resume();
+  };
+  engine.pip?.command?.((c) => {
+    if (c === 'play') resume();
+    else if (c === 'pause') pause();
+    else if (c === 'next') episodes.next?.();
+    else if (active && !state.live && state.duration > 0) playback.seek(Math.max(0, state.position + c.skip));
   });
 
   platform.onNetwork((online) => {
@@ -554,16 +606,12 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     };
   }
 
-  return {
+  const playback: Playback = {
     open,
     close,
     lend,
-    pause: () => {
-      if (active) engine.pause();
-    },
-    resume: () => {
-      if (active) engine.resume();
-    },
+    pause,
+    resume,
     seek(seconds) {
       if (!active || !(seconds >= 0)) return;
       let t: number;
@@ -616,7 +664,11 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
         return now;
       });
     },
-    setEpisodes: () => undefined, // no system controls here: a build that has them wraps this (web/browser.ts)
+    // The phones' window has a next button (engine.pip.update); a browser's controls wrap this (web/browser.ts).
+    setEpisodes(e) {
+      episodes = e;
+      pipNow();
+    },
     state: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -625,4 +677,5 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       };
     },
   };
+  return playback;
 }

@@ -13,7 +13,10 @@ export * from '../types';
  *  '1' in TV builds (EXPO_TV=1). */
 declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
 
-const { engine, VideoSurface } = createNativeEngine(video);
+// TV builds float nothing (tvOS and Android TV have their own rules; the owners leave them out).
+const { engine, VideoSurface } = createNativeEngine(
+  process.env.EXPO_PUBLIC_TV === '1' ? { ...video, pip: undefined } : video,
+);
 export { VideoSurface };
 export const support = video.support;
 export const controls = video.controls;
@@ -50,8 +53,9 @@ export function Trailer(p: TrailerProps) {
   return NativeTrailer ? createElement(Suspense, { fallback: null }, createElement(NativeTrailer, p)) : null;
 }
 export const underPage: boolean = false;
-/** Not yet: Android's (its activity's window) and iOS's (mpv into AVKit's window) are open decisions (docs/decisions.md). */
-export const pip: Pip = false;
+/** Phones and tablets: the system's window (iOS: AVKit's, fed with mpv's frames; Android: the activity's), also by itself
+ *  when the user leaves the app while a stream plays. Never on TVs. */
+export const pip: Pip = engine.pip ? 'system' : false;
 /** Not on slow devices; and not on a TV whose build can only use the WebView (a store phone build on a TV). */
 export const trailers: boolean =
   !!NativeTrailer && !platform.lowEnd && !(process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' && platform.isTV);

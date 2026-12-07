@@ -36,7 +36,8 @@ vi.mock('expo', async () => {
     useImperativeHandle(ref, () => mpv.ref);
     return null;
   });
-  return { requireNativeModule: () => ({}), requireNativeView: () => MpvView };
+  const module = { addListener: () => ({ remove: () => undefined }), floating: () => false, setPip: async () => false, update: () => undefined };
+  return { requireNativeModule: () => module, requireOptionalNativeModule: () => null, requireNativeView: () => MpvView };
 });
 vi.mock('react-native', () => ({
   Dimensions: { get: () => ({ width: 844, height: 390 }) },

@@ -1,15 +1,22 @@
 // Android: Media3 through react-native-video 6.19.3, with the StreamConnections module (native/stream-connections)
 // owning the network of every source: a closed source has none, and a source that opens late gets none.
-import { requireNativeModule } from 'expo';
+import { requireNativeModule, requireOptionalNativeModule } from 'expo';
 import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import { Dimensions, PixelRatio } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
 import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
+import { nativePip, type PipModule } from './pip';
 
 const native = requireNativeModule<{ allow(live: boolean): void; close(): void; closed(): Promise<boolean> }>(
   'StreamConnections',
+);
+/** The activity's picture in picture (native/picture-in-picture): phone and tablet builds only (TV builds link none).
+ *  react-native-video moves its picture over the whole activity while it floats; the module owns the window's
+ *  parameters (the video's shape, floating by itself, its buttons). */
+const pipModule = requireOptionalNativeModule<PipModule & { aspect(width: number, height: number): void }>(
+  'PictureInPicture',
 );
 
 /**
@@ -144,7 +151,10 @@ function Video(p: VideoProps) {
       started.current = true;
     },
     onLoad: (e) => {
-      if (e.naturalSize?.width && e.naturalSize.height) setNatural(e.naturalSize);
+      if (e.naturalSize?.width && e.naturalSize.height) {
+        setNatural(e.naturalSize);
+        pipModule?.aspect(Math.round(e.naturalSize.width), Math.round(e.naturalSize.height));
+      }
       ev({
         type: 'ready',
         duration: e.duration || 0,
@@ -182,6 +192,7 @@ export const video: NativeVideo = {
   allow: (live) => native.allow(live),
   closeAll,
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
+  ...(pipModule ? { pip: nativePip(pipModule) } : {}),
   // react-native-video 6.19.3 has no subtitle or audio delay, and no caption colour or background (see subtitleStyle).
   controls: {
     speed: true,
