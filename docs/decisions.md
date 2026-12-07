@@ -45,7 +45,7 @@ applies it, so both owners and their agents share it.
   Allo (Dec 2026). Eyes and Play: eyes closed when the app is calm or working and asks nothing, closed with the ring
   turning while it works, one eye open when something did not go right, both open when ready, starting or done; the
   Play is vermilion when you can watch and Stone whenever one eye is open (chosen over an always-red Play and over a
-  third, outline Play, now retired), absent while Drawing; no sources is Still with the red Play (Dec 2026). Open:
+  third, outline Play, now retired), absent while Drawing; no sources and nothing found are Still with the red Play, not errors (Dec 2026). Open:
   one loop on old TVs, the parts the board never drew and the trademark check (`docs/handoff.md` › Open decisions).
 
 ## Later (not now: the app comes first)
