@@ -83,24 +83,28 @@ import { strings, type SettingsStrings } from './strings';
 /** Opens another settings page; `from` is the control the focus comes back to. */
 export type Go = (to: { page: string; id?: string }, from: string) => void;
 
-/** The opened Source of an entry. */
-function useSource(entry: SourceEntry | undefined): Source | undefined {
-  const [source, setSource] = useState<Source | undefined>();
+/** What `load` gives, asked again when `deps` change (undefined: not now). The last answer stays meanwhile; a failure
+ *  keeps it. */
+function useLoaded<T>(load: () => Promise<T> | undefined, deps: unknown[]): [T | undefined, (v: T) => void] {
+  const [value, setValue] = useState<T>();
   useEffect(() => {
-    if (!entry) return undefined;
     let live = true;
-    sources.open(entry).then(
-      (s) => {
-        if (live) setSource(s);
+    load()?.then(
+      (v) => {
+        if (live) setValue(v);
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [entry]);
-  return source;
+  }, deps);
+  return [value, setValue];
 }
+
+/** The opened Source of an entry. */
+const useSource = (entry: SourceEntry | undefined): Source | undefined =>
+  useLoaded(() => entry && sources.open(entry), [entry])[0];
 
 /** What `read` (stable) says of each source, read again after every sync. */
 function usePerSource<T>(
@@ -108,45 +112,35 @@ function usePerSource<T>(
   read: (s: Source) => Promise<T | undefined> | undefined,
 ): Readonly<Record<string, T | undefined>> {
   const syncing = useSources((s) => s.syncing);
-  const [values, setValues] = useState<Readonly<Record<string, T | undefined>>>({});
-  useEffect(() => {
-    if (syncing) return undefined;
-    let live = true;
-    void Promise.all(
-      entries.map((e) =>
-        sources
-          .open(e)
-          .then(read)
-          .then(
-            (a) => [e.id, a] as const,
-            () => [e.id, undefined] as const,
-          ),
-      ),
-    ).then((list) => {
-      if (!live) return;
-      const out: Record<string, T | undefined> = {};
-      for (const [id, a] of list) out[id] = a;
-      setValues(out);
-    });
-    return () => {
-      live = false;
-    };
-  }, [entries, syncing, read]);
-  return values;
+  const [values] = useLoaded(
+    () =>
+      syncing
+        ? undefined
+        : Promise.all(
+            entries.map((e) =>
+              sources
+                .open(e)
+                .then(read)
+                .then(
+                  (a) => [e.id, a] as const,
+                  () => [e.id, undefined] as const,
+                ),
+            ),
+          ).then((list) => Object.fromEntries(list)),
+    [entries, syncing, read],
+  );
+  return values ?? NONE;
 }
+const NONE = {};
 
+/** What each source knows about its account (end date, streams allowed). */
 const readAccount = (s: Source): Promise<Account | undefined> | undefined => s.account?.();
-const readGuide = (s: Source): Promise<GuideStatus | undefined> | undefined => s.guideStatus?.();
-/** What each source knows about its account (end date, streams allowed), read again after every sync. */
-const useAccounts = (entries: readonly SourceEntry[]): Readonly<Record<string, Account | undefined>> =>
-  usePerSource(entries, readAccount);
 /** What each source's last sync found of its guide. */
-const useGuides = (entries: readonly SourceEntry[]): Readonly<Record<string, GuideStatus | undefined>> =>
-  usePerSource(entries, readGuide);
+const readGuide = (s: Source): Promise<GuideStatus | undefined> | undefined => s.guideStatus?.();
 
 /** A source's guide status in words: the guide in use, none, or why its link gave none; ember when it needs the
  *  user. */
-export function guideText(
+function guideText(
   g: GuideLine,
   t: SettingsStrings,
   lang: Lang,
@@ -172,7 +166,7 @@ export function useSourcesValue(t: SettingsStrings): { text: string; tone: 'ash'
   const entries = useSources((s) => s.entries);
   const plays = useMemo(() => entries.filter(playable), [entries]);
   const failed = useSources((s) => s.failed);
-  const v = sourcesValue(plays, failed, useAccounts(plays), Date.now());
+  const v = sourcesValue(plays, failed, usePerSource(plays, readAccount), Date.now());
   if (!v.count) return { text: t.sourcesNone, tone: 'ash' };
   if (v.check) return { text: t.sourcesCheck.replace('{n}', String(v.check)), tone: 'ember' };
   return { text: String(v.count), tone: 'ash' };
@@ -234,14 +228,21 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   const failed = useSources((s) => s.failed);
   const plays = useMemo(() => entries.filter(playable), [entries]);
   const extras = useMemo(() => builtins.concat(entries.filter((e) => !playable(e))), [builtins, entries]);
-  const accounts = useAccounts(plays);
-  const guides = useGuides(plays);
+  const accounts = usePerSource(plays, readAccount);
+  const guides = usePerSource(plays, readGuide);
   const builtinIds = useMemo(() => new Set(builtins.map((b) => b.id)), [builtins]);
   const add = (): void => go({ page: 'add' }, ADD_KEY);
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
   const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
   const [setting, setSetting] = useState<SourceEntry | undefined>();
   const note = { marginTop: u.stacked ? -2 : u.px(-6), marginBottom: u.stacked ? 10 : u.px(16) };
+  const playLine = (e: SourceEntry): RowLine =>
+    rowLine(e, t, lang, {
+      syncing: syncing === e.id,
+      failed: !!failed[e.id],
+      account: accounts[e.id],
+      noGuide: noGuide(guides[e.id]),
+    });
   return (
     <View testID="settings-sources">
       <Line icon="plus" label={t.add} chevron focusKey={ADD_KEY} testID={ADD_KEY} onPress={add} />
@@ -257,22 +258,9 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
             items={plays}
             prefix="src"
             words={words}
-            label={(e) =>
-              `${e.name}, ${rowLine(e, t, lang, { syncing: syncing === e.id, failed: !!failed[e.id], account: accounts[e.id], noGuide: noGuide(guides[e.id]) }).text}`
-            }
+            label={(e) => `${e.name}, ${playLine(e).text}`}
             dim={(e) => !e.enabled}
-            renderBody={(e, pos) => (
-              <RowText
-                entry={e}
-                line={rowLine(e, t, lang, {
-                  syncing: syncing === e.id,
-                  failed: !!failed[e.id],
-                  account: accounts[e.id],
-                  noGuide: noGuide(guides[e.id]),
-                })}
-                testID={`src-${pos}-status`}
-              />
-            )}
+            renderBody={(e, pos) => <RowText entry={e} line={playLine(e)} testID={`src-${pos}-status`} />}
             renderAside={(e, pos) => <RowSwitch entry={e} t={t} focusKey={`src-${pos}-on`} onSetUp={setSetting} />}
             onPress={(e, pos) => go({ page: 'source', id: e.id }, `src-${pos}`)}
             onMove={(e, to) => sources.move(e.id, to)}
@@ -459,41 +447,11 @@ const ExtraRow = memo(function ExtraRow({
 // ── One source ──
 
 /** When each source last synced (the sources store keeps it in kv). Read again after every sync. */
-function useLastSync(id: string, syncing: boolean): number | undefined {
-  const [last, setLast] = useState<number | undefined>();
-  useEffect(() => {
-    if (syncing) return undefined;
-    let live = true;
-    platform.kv.get<Record<string, number>>('app:sync').then(
-      (v) => {
-        if (live) setLast(v?.[id]);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [id, syncing]);
-  return last;
-}
-
-/** The source's guide time shift in minutes, and a setter for what the user just picked. */
-function useGuideShift(source: Source | undefined): [number, (m: number) => void] {
-  const [shift, setShift] = useState(0);
-  useEffect(() => {
-    let live = true;
-    source?.guideShift?.().then(
-      (m) => {
-        if (live) setShift(m);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  return [shift, setShift];
-}
+const useLastSync = (id: string, syncing: boolean): number | undefined =>
+  useLoaded(
+    () => (syncing ? undefined : platform.kv.get<Record<string, number>>('app:sync').then((v) => v?.[id])),
+    [id, syncing],
+  )[0];
 
 type Loaded = { state: 'loading' | 'error' | 'ready'; channels?: ChannelList };
 
@@ -535,10 +493,10 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const source = useSource(entry);
   const last = useLastSync(id, syncing);
   const one = useMemo(() => (entry ? [entry] : NO_ENTRIES), [entry]);
-  const account = accountLine(useAccounts(one)[id], Date.now());
-  const guideStatus = useGuides(one)[id];
+  const account = accountLine(usePerSource(one, readAccount)[id], Date.now());
+  const guideStatus = usePerSource(one, readGuide)[id];
   const guide = guideLine(guideStatus, Date.now());
-  const [shift, setShift] = useGuideShift(source);
+  const [shift = 0, setShift] = useLoaded(() => source?.guideShift?.(), [source]);
   const groups = useGroupRows(source, id, syncing);
   const [overlay, setOverlay] = useState<SourceOverlay>();
   const [updating, setUpdating] = useState(false);
@@ -587,6 +545,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const gap = u.stacked ? 4 : u.px(8);
   const close = (): void => setOverlay(undefined);
   const gives = givesText(entry.offers, t, lang);
+  const said = guide && guideText(guide, t, lang, entry.kind);
   return (
     <Page header={{ title: entry.name }} testID="src-page">
       <View style={{ marginBottom: u.stacked ? 16 : u.px(32) }}>
@@ -704,13 +663,22 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
           {source?.setGuide ? (
             <>
-              {guide ? <GuideStatusLine g={guide} t={t} lang={lang} kind={entry.kind} /> : null}
+              {said ? (
+                <Text
+                  variant="body"
+                  tone={said.tone}
+                  style={{ marginBottom: u.stacked ? 6 : u.px(10) }}
+                  testID="src-guide-status"
+                >
+                  {said.text}
+                </Text>
+              ) : null}
               <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
                 {t.guideAbout}
               </Text>
               <Line
                 label={t.guideLink}
-                {...(guideStatus ? { value: t.guideLinkValue[guideLink(guideStatus)!] } : {})}
+                value={guideStatus && t.guideLinkValue[guideLink(guideStatus)!]}
                 chevron
                 focusKey="src-guide"
                 testID="src-guide"
@@ -734,7 +702,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               <Section label={t.channelsSection} />
               <Line
                 label={t.groups}
-                {...(groupsValue ? { value: groupsValue } : {})}
+                value={groupsValue}
                 chevron
                 focusKey="src-groups"
                 testID="src-groups"
@@ -819,27 +787,12 @@ export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
  */
 function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceEntry; onClose(): void }): ReactElement {
   const u = useUi();
-  const [page, setPage] = useState<string | undefined>();
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const ctl = useMemo(() => new AbortController(), []);
   useEffect(() => () => ctl.abort(), [ctl]);
-  useEffect(() => {
-    let live = true;
-    sources
-      .open(entry)
-      .then((s) => s.configure?.())
-      .then(
-        (url) => {
-          if (live) setPage(url);
-        },
-        () => undefined,
-      );
-    return () => {
-      live = false;
-    };
-  }, [entry]);
+  const [page] = useLoaded(() => sources.open(entry).then((s) => s.configure?.()), [entry]);
   const save = (url = link): void => {
     const v = url.trim();
     if (busy) return;
@@ -911,7 +864,7 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
         returnKeyType="go"
         focusKey="setup-link"
         testID="setup-link"
-        {...(error ? { error } : {})}
+        error={error}
         onSubmit={() => save()}
       />
       <Actions stack={u.stacked}>
@@ -974,27 +927,6 @@ function RenameDialog({
   );
 }
 
-/** The Guide section's status line, in words (guideText). */
-function GuideStatusLine({
-  g,
-  t,
-  lang,
-  kind,
-}: {
-  g: GuideLine;
-  t: SettingsStrings;
-  lang: Lang;
-  kind: SourceEntry['kind'];
-}): ReactElement {
-  const u = useUi();
-  const { text, tone } = guideText(g, t, lang, kind);
-  return (
-    <Text variant="body" tone={tone} style={{ marginBottom: u.stacked ? 6 : u.px(10) }} testID="src-guide-status">
-      {text}
-    </Text>
-  );
-}
-
 /** The source's guide link (a secret: never read back). Saving it, or going back to the source's own, syncs again.
  *  Going back is offered only while the user's link is in use (or before a sync said whose it is); with no guide of
  *  the source's own it removes the link. */
@@ -1046,7 +978,7 @@ function GuideDialog({
         focusKey="guide-input"
         testID="guide-input"
         note={t.guideDialogNote}
-        {...(bad ? { error: t.guideBad } : {})}
+        error={bad ? t.guideBad : undefined}
         onSubmit={save}
       />
       <Actions stack={u.stacked}>
@@ -1245,18 +1177,9 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
       header={{
         title: t.groups,
         subtitle: entry.name,
-        ...(customised
-          ? {
-              right: (
-                <Button
-                  label={t.resetAll}
-                  focusKey="groups-reset"
-                  testID="groups-reset"
-                  onPress={() => setReset(true)}
-                />
-              ),
-            }
-          : {}),
+        right: customised ? (
+          <Button label={t.resetAll} focusKey="groups-reset" testID="groups-reset" onPress={() => setReset(true)} />
+        ) : undefined,
       }}
       list
       testID="groups-page"

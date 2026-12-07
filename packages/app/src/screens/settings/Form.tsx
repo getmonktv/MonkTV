@@ -24,10 +24,11 @@ import {
   doesFocusableExist,
   setFocus,
   toast,
+  useUi,
   veil,
 } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
-import { useFrame, useInitialFocus } from '../../shell/screen';
+import { useInitialFocus } from '../../shell/screen';
 import { Actions, AppButton, Page, Section, after } from './controls';
 import { GonePage, givesText } from './Sources';
 import {
@@ -90,7 +91,7 @@ export function KindPage({
   onPick(kind: AddKind, from: string): void;
 }): ReactElement {
   const t = useStrings(strings);
-  const u = useFrame().u;
+  const u = useUi();
   useInitialFocus(focus ?? 'add-kind-link');
   return (
     <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
@@ -111,7 +112,7 @@ export function KindPage({
               label={t.kindName[k]}
               note={t.kindNote[k]}
               {...why}
-              {...(off ? { dim: true } : {})}
+              dim={off}
               focusKey={key}
               testID={key}
               onPress={() => (off ? toast(t.errors['app-only'], 'error') : onPick(k, key))}
@@ -125,8 +126,7 @@ export function KindPage({
 
 /** A kind's form (`kind`), or the form that changes the link and sign-in of source `id` (its own kind's). */
 export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): ReactElement {
-  const frame = useFrame();
-  const u = frame.u;
+  const u = useUi();
   const insets = useSafeAreaInsets();
   const t = useStrings(strings);
   const lang = useLang();
@@ -174,17 +174,19 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
     const n = order[order.indexOf(f) + 1];
     return n ? () => focusField(n, true) : undefined;
   };
+  const edit = (v: Partial<AddForm>): void => {
+    setForm((f) => ({ ...f, ...v }));
+    setError(undefined);
+    // A new link drops the check of the old one.
+    if (v.url !== undefined && busy) {
+      ctl.current?.abort();
+      setBusy(false);
+    }
+  };
   const set =
     (key: keyof AddForm) =>
-    (v: string): void => {
-      setForm((f) => ({ ...f, [key]: v }));
-      setError(undefined);
-      // A new link drops the check of the old one.
-      if (key === 'url' && busy) {
-        ctl.current?.abort();
-        setBusy(false);
-      }
-    };
+    (v: string): void =>
+      edit({ [key]: v });
   const close = (): void => {
     ctl.current?.abort();
     nav.back();
@@ -307,16 +309,11 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
       fields={order.map((f) => ({
         id: f,
         label: f === 'url' ? urlLabel : f === 'epg' ? t.guide : label(f),
-        ...(f === 'pass' ? { secret: true } : {}),
-        ...(f === 'url' || f === 'epg' ? { url: true } : {}),
+        secret: f === 'pass',
+        url: f === 'url' || f === 'epg',
       }))}
       onValues={(v) => {
-        setForm((f) => ({ ...f, ...v }));
-        setError(undefined);
-        if (v.url !== undefined && busy) {
-          ctl.current?.abort();
-          setBusy(false);
-        }
+        edit(v);
         after(() => {
           void setFocus('add-go');
         });
@@ -368,11 +365,11 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
             placeholder={spec.placeholder}
             autoFocus={!entry}
             returnKeyType={nextOf('url') ? 'next' : 'go'}
-            {...(nextOf('url') ? { nextFocus: nextOf('url')! } : {})}
+            nextFocus={nextOf('url')}
             focusKey="add-url"
             testID="add-url"
-            {...(entry ? { note: t.editNote } : link ? { note: t.linkNote } : {})}
-            {...(error === 'empty' ? { error: t.errors.empty } : {})}
+            note={entry ? t.editNote : link ? t.linkNote : undefined}
+            error={error === 'empty' ? t.errors.empty : undefined}
             onSubmit={() => submit()}
           />
           {message ? (
@@ -399,11 +396,11 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
               onChangeText={set(n)}
               secret={n === 'pass'}
               returnKeyType={nextOf(n) ? 'next' : 'go'}
-              {...(nextOf(n) ? { nextFocus: nextOf(n)! } : {})}
+              nextFocus={nextOf(n)}
               focusKey={`add-${n}`}
               testID={`add-${n}`}
-              {...(n === 'mac' ? { placeholder: '00:1A:79:00:00:00' } : {})}
-              {...(missing === n ? { error: t.errors.missing } : {})}
+              placeholder={n === 'mac' ? '00:1A:79:00:00:00' : undefined}
+              error={missing === n ? t.errors.missing : undefined}
               onSubmit={() => submit()}
             />
           ))}
