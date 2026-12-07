@@ -6,12 +6,15 @@ import {
   addSource,
   expectVideoPlays,
   focusedTestId,
+  mock,
   openApp,
   openSection,
+  PASS,
   press,
   resetStats,
   shot,
   stats,
+  USER,
 } from '../e2e/helpers';
 
 /** A remote key by its code, as the TV sends it (Playwright's names have no 427/428). */
@@ -87,4 +90,165 @@ test('V2. a VIDAA remote: an add-on to set up shows its page as a QR code, and t
   await page.getByTestId('setup-link').fill(`${stremio}/config/c0nf/manifest.json`);
   await page.getByTestId('setup-save').click();
   await expect(page.getByTestId('src-0-on')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('V3. a VIDAA remote: Xtream typed on a phone through the computer serving the app fills the form; one answer', async ({
+  page,
+  browser,
+}) => {
+  await openApp(page, '/');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
+  await press(page, 'ArrowDown', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-form')).toContainText('Server address');
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'add-go'; i++) await press(page, 'ArrowDown', 1, 250);
+  for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'phone-input'; i++) await press(page, 'ArrowRight', 1, 250);
+  expect(await focusedTestId(page)).toBe('phone-input');
+  const opened = page.waitForResponse((r) => new URL(r.url()).pathname === '/phone' && r.request().method() === 'POST');
+  await press(page, 'Enter', 1, 600);
+  const { path } = (await (await opened).json()) as { path: string };
+  await expect(page.getByTestId('phone-qr')).toBeVisible();
+  const url = new URL(page.url());
+  await expect(page.getByTestId('phone-url')).toHaveText(url.host);
+  await shot(page, 'V3-tv-qr');
+
+  // The phone opens the code's address: the TV's page, served by the computer, with empty fields.
+  const code = `${url.origin}${path}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(code);
+  await expect(p.getByRole('heading')).toHaveText('Xtream panel');
+  for (const l of ['Server address', 'Username', 'Password']) await expect(p.getByLabel(l)).toHaveValue('');
+  await p.getByLabel('Server address').fill(mock());
+  await p.getByLabel('Username').fill(USER);
+  await p.getByLabel('Password').fill(PASS);
+  await p.getByRole('button', { name: 'Send to the TV' }).tap();
+  await expect(p.getByRole('status')).toHaveText('Sent. Check the TV.');
+  await shot(p, 'V3-phone-sent');
+
+  await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('add-url')).toHaveValue(mock());
+  await expect(page.getByTestId('add-user')).toHaveValue(USER);
+  await expect(page.getByTestId('add-pass')).toHaveValue(PASS);
+  await expect.poll(() => focusedTestId(page)).toBe('add-go');
+  await shot(page, 'V3-tv-filled');
+
+  // The code is gone from the computer: neither the page nor a second answer.
+  expect((await p.request.get(code)).status()).toBe(404);
+  expect((await p.request.post(code, { data: '{"values":{}}' })).status()).toBe(404);
+  await ctx.close();
+
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
+});
+
+test('V4. closing the phone dialog closes the code on the computer', async ({ page }) => {
+  await openApp(page, '/');
+  const r = await page.evaluate(async () => {
+    const open = await fetch('/phone', { method: 'POST', body: '<p>form</p>' });
+    const { path } = (await open.json()) as { path: string };
+    const page = await (await fetch(path)).text();
+    await fetch(path, { method: 'DELETE' });
+    return { page, after: (await fetch(path)).status, answer: (await fetch(`${path}/answer`)).status };
+  });
+  expect(r).toEqual({ page: '<p>form</p>', after: 404, answer: 404 });
+});
+
+/** VIDAA's keyboard, as a U06.12 TV does it: a window over the app that takes the page's focus while it is open and
+ *  sends no keys, then gives the focus back to the field with the whole text (`text`; none when cancelled). */
+/** The control with the focus ring: a text field's input or textarea (inside the ring's parent), else focusedTestId. */
+async function ringOn(page: Page): Promise<string | null> {
+  const field = await page.evaluate(
+    () =>
+      document
+        .querySelector('[data-testid="ring"]')
+        ?.parentElement?.querySelector('input, textarea')
+        ?.getAttribute('data-testid') ?? null,
+  );
+  return field ?? focusedTestId(page);
+}
+
+async function systemKeyboard(page: Page, text?: string): Promise<void> {
+  await page.evaluate((t) => {
+    const el = document.activeElement as HTMLInputElement;
+    el.blur();
+    el.focus();
+    if (t) document.execCommand('insertText', false, t);
+  }, text);
+  await page.waitForTimeout(300);
+}
+
+test("V5. VIDAA's keyboard window: its text fills the field, then the remote has it again; Back never deletes", async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await press(page, 'ArrowDown', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-form')).toContainText('Server address');
+  expect(await ringOn(page)).toBe('add-url');
+  // OK opens the keyboard (the field takes the page's focus); its text comes back and the field lets go.
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('add-url')).toBeFocused();
+  await systemKeyboard(page, 'http://example.com');
+  await expect(page.getByTestId('add-url')).toHaveValue('http://example.com');
+  await expect(page.getByTestId('add-url')).not.toBeFocused();
+  // Down moves to the next field, Back (Backspace, 8) never deletes a character.
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await ringOn(page)).toBe('add-user');
+  await press(page, 'Enter', 1, 300);
+  await systemKeyboard(page);
+  // A cancelled keyboard leaves the field focused: Back lets go of it and stays on the form.
+  await expect(page.getByTestId('add-user')).toBeFocused();
+  await remote(page, BACK);
+  await expect(page.getByTestId('add-user')).not.toBeFocused();
+  await expect(page.getByTestId('settings-form')).toBeVisible();
+  expect(await ringOn(page)).toBe('add-user');
+  // A cancelled keyboard, then Up: the remote moves on.
+  await press(page, 'Enter', 1, 300);
+  await systemKeyboard(page);
+  await press(page, 'ArrowUp', 1, 300);
+  expect(await ringOn(page)).toBe('add-url');
+  await expect(page.getByTestId('add-url')).toHaveValue('http://example.com');
+  // A cancelled keyboard, then OK: the keyboard opens again (the field takes the page's focus once more).
+  await press(page, 'Enter', 1, 300);
+  await systemKeyboard(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __blurs: number };
+    w.__blurs = 0;
+    document.querySelector('[data-testid="add-url"]')!.addEventListener('blur', () => w.__blurs++);
+  });
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('add-url')).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { __blurs: number }).__blurs)).toBe(1);
+  await remote(page, BACK);
+  await shot(page, 'V5-form');
+  // Back with no field typing leaves the form.
+  await remote(page, BACK);
+  await expect(page.getByTestId('settings-form')).toHaveCount(0);
+});
+
+test.describe('a U06.12 TV', () => {
+  // Its engine's numbers (logged on the TV): a 1280×720 page, device pixel ratio 1.5, and that ratio reported again as
+  // the visual viewport's pinch-zoom scale.
+  test.use({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
+
+  test('V6. the layout fits the 1280×720 page, as at a scale of 1', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(VisualViewport.prototype, 'scale', { get: () => 1.5 });
+    });
+    await openApp(page, '/');
+    const menu = await page.getByTestId('menu').boundingBox();
+    // The rail is 112 of 1920 design px: 75 at 1280 (112 at the 1920 the engine's scale would give).
+    expect(Math.round(menu!.width)).toBeLessThan(100);
+    expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1);
+    await shot(page, 'V6-home-1280');
+  });
 });

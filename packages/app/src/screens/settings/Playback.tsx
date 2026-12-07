@@ -1,7 +1,7 @@
 // Settings › Playback, as ARVIO's: the automatic pick's lowest and highest quality and largest file, and the quality
 // filters that hide matching sources on this device (play/pick.ts). A source picked by hand ignores the limits.
-import { useState, type ReactElement } from 'react';
-import { Button, Dialog, Line, TextField } from '../../ui';
+import { useRef, useState, type ReactElement } from 'react';
+import { Button, Dialog, Line, TextField, type TextFieldHandle } from '../../ui';
 import { settings, useSettings } from '../../state';
 import { FILTER_PRESETS, QUALITY_STEPS, SIZE_STEPS_GB, patternOf, type QualityFilter } from '../../play/pick';
 import { Actions, ChoiceSheet, Section, type ChoiceOption } from './controls';
@@ -87,6 +87,7 @@ function FilterDialog({
   const [name, setName] = useState(filter?.name ?? '');
   const [pattern, setPattern] = useState(filter?.pattern ?? '');
   const [bad, setBad] = useState(false);
+  const patternField = useRef<TextFieldHandle>(null);
   const list = (): QualityFilter[] => settings.getState().qualityFilters;
   const put = (f: QualityFilter): void => {
     const all = list();
@@ -131,10 +132,12 @@ function FilterDialog({
         label={t.filterName}
         value={name}
         onChangeText={setName}
+        next={() => patternField.current?.focus()}
         focusKey="settings-filter-name"
         testID="settings-filter-name"
       />
       <TextField
+        ref={patternField}
         label={t.filterPattern}
         value={pattern}
         onChangeText={(v) => {
@@ -142,8 +145,7 @@ function FilterDialog({
           setBad(false);
         }}
         error={bad ? t.filterBad : undefined}
-        returnKeyType="done"
-        onSubmit={save}
+        then="settings-filter-save"
         focusKey="settings-filter-pattern"
         testID="settings-filter-pattern"
       />

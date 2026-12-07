@@ -34,8 +34,11 @@ interface DomTarget {
   speech?: Speech | undefined;
   /** The system's file dialog (`dom/photo`): browsers and the desktop; TVs have none. */
   pickPhoto?: Platform['pickPhoto'];
-  /** The dev server's stand-in for the browser tests (web.ts); no DOM build has one. */
+  /** Typing a form on a phone: VIDAA's relay (vidaa.ts), and the dev server's stand-in for the browser tests (web.ts). */
   phoneInput?: PhoneInput;
+  /** The system keyboard is a window of its own that fills a field without key events (VIDAA): every key the page
+   *  gets is the remote's, even in a field (VIDAA's Back is Backspace). */
+  keyboardOverlay?: boolean;
   /** Browsers only: TVs carry no gesture code. */
   useGestures?: Platform['useGestures'];
   useDragX?: Platform['useDragX'];
@@ -167,7 +170,7 @@ export function domPlatform(t: DomTarget) {
     const onKeyEvent =
       (type: 'down' | 'up') =>
       (ev: KeyboardEvent): void => {
-        const key = toKey(t.keys, ev, typing(ev.target));
+        const key = toKey(t.keys, ev, !t.keyboardOverlay && typing(ev.target));
         if (!key) return;
         if (keys.dispatch({ key, type, repeat: type === 'down' && ev.repeat })) {
           ev.preventDefault();
@@ -208,6 +211,7 @@ export function domPlatform(t: DomTarget) {
     locale: (hasDom && navigator.language) || 'en',
     webSecurity: true,
     ...(t.phoneInput ? { phoneInput: t.phoneInput } : {}),
+    ...(t.keyboardOverlay ? { keyboardOverlay: true } : {}),
     listScroll: {},
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
     ...browserStorage(),

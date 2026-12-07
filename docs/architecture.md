@@ -373,7 +373,10 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   `configure`'s `font(weight)` gives `ui/theme.ts` the face; `font()` is the only way a weight is set
   (`docs/design.md` › Type).
   Tizen and webOS run from `file://` (classic scripts, no `crossorigin`); Tizen loads `$WEBAPIS/webapis/webapis.js`.
-  VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. Packages:
+  VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. That server
+  (`serve:vidaa`, a `vite preview` plugin in `apps/web/vite.config.ts`) is also VIDAA's "Type on your phone": the TV
+  posts the form's page to `/phone`, the phone opens it at a random path and posts one answer, the TV takes it with a
+  held request; one form at a time, in memory, closed on answer, Back or 10 min. Packages:
   `pnpm --filter @monktv/web package:tizen <out.wgt>` and `package:webos <out.ipk>`.
 - **Vega**: storage is Amazon's AsyncStorage (declared in `manifest.toml`), the player is the native engine over
   `react-native-w3cmedia` in URL mode (`deinitialize()` releases it); no request headers (Stalker fails as unsupported);

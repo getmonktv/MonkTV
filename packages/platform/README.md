@@ -85,7 +85,8 @@ Export conditions in [package.json](package.json), one entry each, every one end
 - `web` → `src/web.ts`: browsers
 - `default` → `src/memory.ts`: Node and tests: memory storage, no keys, no images
 
-The DOM entries share `src/dom/`; Android TV's Watch Next and "Type on your phone" are Kotlin modules in
+The DOM entries share `src/dom/`; VIDAA's "Type on your phone" goes through the computer serving the app
+(`serve:vidaa`). Android TV's Watch Next and "Type on your phone" are Kotlin modules in
 [android/](android) ([expo-module.config.json](expo-module.config.json)).
 
 ## Tests

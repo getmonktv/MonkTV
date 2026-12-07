@@ -24,6 +24,7 @@ import {
   SpatialNavigation,
   doesFocusableExist,
   getCurrentFocusKey,
+  navigateByDirection,
   setFocus,
   useFocusable,
   type KeyPressDetails,
@@ -37,7 +38,7 @@ import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
 import { MotionView, heldTo, useFrom, useLift } from './motion';
 import { BRAND, color, motion, usePalette, useUi, type Ui } from './theme';
 
-export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
+export { FocusContext, doesFocusableExist, getCurrentFocusKey, navigateByDirection, setFocus, useFocusable };
 
 export interface RowFocusConfig {
   focusKey: string;

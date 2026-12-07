@@ -19,6 +19,10 @@ const WAKE_LOCK: Marker = ['Wake Lock', /wakeLock/];
 const YOUTUBE: Marker = ['YouTube driver', /iframe_api|youtube-nocookie/];
 // A profile's photo from the system's file dialog: browsers and the desktop; TVs have none.
 const FILE_PHOTO: Marker = ['photo file dialog', /accept=["`]image\/\*["`]/];
+// Typing a form on a phone: Android TV (native/phone-input.ts) and VIDAA (vidaa.ts) carry its page
+// (packages/platform/src/phone-page.ts); only Android TV its native module.
+const PHONE_PAGE: Marker = ['phone input page', /var inputs=C\.fields/];
+const PHONE_INPUT: Marker[] = [PHONE_PAGE, ['phone input module', /MonkPhoneInput/]];
 const MARK: Record<Target, Marker[]> = {
   tizen: [
     ['tizen.tvinputdevice', /tvinputdevice/],
@@ -29,7 +33,7 @@ const MARK: Record<Target, Marker[]> = {
     ['webOS relaunch', /webOSRelaunch/],
     ['webOS Back key', /GoBack|[{,]461:/],
   ],
-  vidaa: [['VIDAA exit', /Hisense_Exit/], YOUTUBE],
+  vidaa: [['VIDAA exit', /Hisense_Exit/], YOUTUBE, PHONE_PAGE],
   // Only the web build has voice search (TVs hide the microphone) and takes the player's touch gestures
   // (react-native-web's PanResponder: nothing else on the DOM uses it).
   web: [
@@ -60,11 +64,6 @@ const NATIVE_MARK: Marker[] = [
 const WEBVIEW: Marker[] = [['react-native-webview', /RNCWebView/]];
 const EXTRACT: Marker[] = [['trailer extraction', /youtubei\/v1\/player/]];
 const TRAILERS: Marker[] = [...WEBVIEW, ...EXTRACT];
-// Typing a form on a phone: Android TV builds only (packages/platform/src/phone-page.ts, native/phone-input.ts).
-const PHONE_INPUT: Marker[] = [
-  ['phone input page', /var inputs=C\.fields/],
-  ['phone input module', /MonkPhoneInput/],
-];
 // Android TV's launcher row (Watch Next): the TV bundle only.
 const LAUNCHER: Marker[] = [['launcher Watch Next', /monktv:\/\/title\//]];
 // The player's gestures set the brightness on phones and tablets; TV builds carry neither (platform's native entry).
@@ -98,7 +97,11 @@ const TARGETS = Object.keys(MARK) as Target[];
 const DENY = Object.fromEntries(
   TARGETS.map((t) => [
     t,
-    [...TARGETS.flatMap((k) => (k === t ? [] : MARK[k].filter((x) => !MARK[t].includes(x)))), ...NATIVE_ONLY, ...VEGA],
+    [
+      ...TARGETS.flatMap((k) => (k === t ? [] : MARK[k].filter((x) => !MARK[t].includes(x)))),
+      ...NATIVE_ONLY.filter((x) => !MARK[t].includes(x)),
+      ...VEGA,
+    ],
   ]),
 ) as Record<Target, Marker[]>;
 DENY.desktop = [...DENY.desktop.filter((m) => m !== WAKE_LOCK), ...WEB_ENGINES];
@@ -152,8 +155,8 @@ const NATIVE_DENY: Marker[] = [
   ['localStorage', /localStorage/],
   ...MARK.tizen,
   ...MARK.webos,
-  // Phones' WebView page loads YouTube's player too.
-  ...MARK.vidaa.filter((m) => m !== YOUTUBE),
+  // Phones' WebView page loads YouTube's player too; the phone page is Android TV's as well (PHONE_INPUT).
+  ...MARK.vidaa.filter((m) => m !== YOUTUBE && m !== PHONE_PAGE),
   ...MARK.desktop,
   ...VEGA,
 ];

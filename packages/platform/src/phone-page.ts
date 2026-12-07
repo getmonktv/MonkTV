@@ -1,6 +1,6 @@
 // The phone side of a TV form (`Platform.phoneInput`): the page a phone opens from the QR code and the answer it
-// sends. Only the Android TV build carries it (native/phone-input.ts), and the dev server's stand-in
-// (web.ts, `?phone=1`) for the browser tests: no shipped build imports it.
+// sends. Only the Android TV and VIDAA builds carry it (native/phone-input.ts, vidaa.ts), and the dev server's
+// stand-in (web.ts, `?phone=1`) for the browser tests.
 import type { PhoneForm } from './types';
 
 /** The page, with the form's labels in it (never a value: links and sign-ins stay on the TV): plain HTML and old-browser JavaScript, nothing loaded from elsewhere. It posts

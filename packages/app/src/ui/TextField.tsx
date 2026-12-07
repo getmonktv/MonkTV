@@ -5,9 +5,11 @@
 // `then`), and the button is what submits. Only a search field's Search key searches. A link field drops every space
 // and line break as it is typed or pasted (nothing to press after a paste) and wraps a long link over up to four lines
 // instead of scrolling it sideways (one line where the platform cannot: `fieldsOneLine`); no field ever keeps a line
-// break. A secret has an eye that shows it. A search field can have a microphone (`onVoice`, where the device has
-// speech to text): the words fill the field while they are spoken; pressing it again ends the phrase early; Back,
-// leaving the page or hiding the app cancel.
+// break. A secret has an eye that shows it. Where the system keyboard is a window of its own (platform.keyboardOverlay:
+// VIDAA), the field is the remote's again once that window closes: the page loses the focus while it is open and gets
+// it back with the text, and that text, or the remote's first key after a cancel, ends the typing. A search field can
+// have a microphone (`onVoice`, where the device has speech to text): the words fill the field while they are spoken;
+// pressing it again ends the phrase early; Back, leaving the page or hiding the app cancel.
 import { useContext, useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
 import { TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
 import type { SpeechSession } from '@monktv/platform/types';
@@ -16,7 +18,7 @@ import { currentLang, useStrings } from '../i18n';
 import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
-import { RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
+import { navigateByDirection, RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
 import { color, scheme, themed, useUi } from './theme';
 import { Text } from './Text';
 import { toast } from './Toast';
@@ -118,6 +120,19 @@ export function TextField(p: TextFieldProps): ReactElement {
   const reveal = useContext(RevealContext);
   const box = useRef<TextInputInstance>(null);
   const openRef = useRef(false);
+  /** keyboardOverlay: OK opened the system's keyboard (asked), whose window then took the focus (away). */
+  const asked = useRef(false);
+  const away = useRef(false);
+  /** The app closes the IME (arrows, Back, Return): not the system keyboard's window taking the focus. */
+  const release = (): void => {
+    asked.current = away.current = false;
+    box.current?.blur();
+  };
+  const openKeyboard = (): void => {
+    asked.current = true;
+    away.current = false;
+    box.current?.focus();
+  };
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   useImperativeHandle(p.ref, () => ({ focus: () => box.current?.focus() }), []);
@@ -126,7 +141,7 @@ export function TextField(p: TextFieldProps): ReactElement {
     focusKey: p.focusKey,
     // OK opens the IME; while it is open OK is the IME's own "done".
     onPress: () => {
-      if (!openRef.current) box.current?.focus();
+      if (!openRef.current) openKeyboard();
     },
     // The microphone sits inside the field's box, where a search by position does not look: Right goes to it.
     onArrow: (dir) => {
@@ -145,9 +160,20 @@ export function TextField(p: TextFieldProps): ReactElement {
   // Back closes the IME first: the newest key handler runs before the screen's and the shell's.
   useKey((e) => {
     if (e.key !== 'back') return false;
-    if (e.type === 'down') box.current?.blur();
+    if (e.type === 'down') release();
     return true;
   }, open);
+  // A cancelled system keyboard's window leaves the field focused, where the input keeps the remote's keys from the
+  // focus system: OK opens the keyboard again, an arrow lets go of the field and moves on.
+  useKey((e) => {
+    const dir = e.key === 'up' || e.key === 'down' || e.key === 'left' || e.key === 'right' ? e.key : undefined;
+    if (e.key !== 'ok' && !dir) return false;
+    if (e.type !== 'down') return true;
+    release();
+    if (dir) void navigateByDirection(dir);
+    else openKeyboard();
+    return true;
+  }, open && !!platform.keyboardOverlay);
   useKey((e) => {
     if (e.key !== 'back') return false;
     if (e.type === 'down') voice?.cancel();
@@ -164,7 +190,11 @@ export function TextField(p: TextFieldProps): ReactElement {
       testID={p.testID}
       accessibilityLabel={p.label}
       value={p.value}
-      onChangeText={(v) => p.onChangeText(cleanField(v, p.keyboard === 'url'))}
+      onChangeText={(v) => {
+        p.onChangeText(cleanField(v, p.keyboard === 'url'));
+        // The system keyboard's window closed with its text: the remote has the field again.
+        if (platform.keyboardOverlay && away.current) release();
+      }}
       secureTextEntry={!!p.secret && !shown}
       autoCapitalize="none"
       autoCorrect={false}
@@ -192,13 +222,17 @@ export function TextField(p: TextFieldProps): ReactElement {
         const node = ref.current as Measurable | null;
         if (reveal && node) reveal(node, u.tv ? 0.3 : 0.5);
       }}
-      onBlur={() => set(false)}
+      onBlur={() => {
+        if (platform.keyboardOverlay && asked.current) away.current = true;
+        set(false);
+      }}
       onSubmitEditing={() => {
         if (p.next) {
+          asked.current = away.current = false;
           p.next();
           return;
         }
-        box.current?.blur();
+        release();
         if (p.onSearch) p.onSearch();
         else if (p.then) void setFocus(p.then);
       }}

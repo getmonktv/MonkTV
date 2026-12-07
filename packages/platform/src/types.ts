@@ -401,9 +401,9 @@ export interface PhoneSession {
 }
 
 /**
- * A form filled from a phone on the same network. A server of the device answers only on its local network address, at
- * a random one-time path, only while the session is open; it serves the page and takes one answer, then stops. The
- * values are never logged.
+ * A form filled from a phone on the same network. A server of the device (on VIDAA: the computer serving the app on the
+ * owner's network) answers at a random one-time path, only while the session is open; it serves the page and takes one
+ * answer, then stops. The values are never logged.
  */
 export interface PhoneInput {
   /** Starts the page (closing any other); undefined when the device has no local network address or no free port.
@@ -453,7 +453,7 @@ export type Haptic = 'impact' | 'select';
 export interface Platform {
   /** Where the system's launcher has a Continue watching row of its own (Android TV builds). */
   readonly launcher?: Launcher;
-  /** Typing a form on a phone: Android TV builds on a TV only, where typing with a remote is slow. */
+  /** Typing a form on a phone: Android TV builds on a TV, and VIDAA (where typing with a remote is slow). */
   readonly phoneInput?: PhoneInput;
   /** For display and diagnostics only. Never branch on it. */
   readonly name: string;
@@ -471,7 +471,8 @@ export interface Platform {
    *  open presses it instead of only closing the keyboard, and a drag closes the keyboard (the rows under it come into
    *  reach). Empty where the list is DOM (a tap always presses). */
   readonly listScroll: { readonly keyboardShouldPersistTaps?: 'handled'; readonly keyboardDismissMode?: 'on-drag' };
-  /** The system keyboard is a full-screen window of its own (Vega): the app makes no room for it. */
+  /** The system keyboard is a window of its own (Vega, VIDAA): the app makes no room for it, and every key the app gets
+   *  is the remote's (the keyboard fills the field without keys): once it closes, the field is the remote's again. */
   readonly keyboardOverlay?: boolean;
   /** A text field cannot wrap what is typed in it (tvOS, whose multiline field is not editable; Vega, whose full-screen
    *  keyboard shows the whole text): a long link scrolls sideways in one line there. */

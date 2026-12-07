@@ -10,11 +10,11 @@ What is verified where, how to build, what the owners must decide, and the traps
 - **iPhone, iPad.** The owners build and use it (Dec 2026). Never run: most features below on a device; see the list.
 - **Android phone, Android TV.** `apk.sh` builds the TV APK (Gradle passes; its last check no longer takes `react-native-webview` for `react-native-web`, not rerun since). Never run: any Android device; no phone APK built.
 - **Apple TV.** `tvos.sh` builds the unsigned IPA; Simulator driven with the Siri Remote: Home, focus, live and films play under mpv, one stream. Never run: a real Apple TV (signing, 4K/HDR, audio), subtitles, the Playback sheet.
-- **VIDAA.** `pnpm e2e:vidaa` (VIDAA user agent, remote key codes); boots in Chromium 88. Key codes come from community ports. Never run: a VIDAA TV.
+- **VIDAA.** `pnpm e2e:vidaa` (VIDAA user agent, remote key codes); boots in Chromium 88. Key codes come from community ports. "Type on your phone" through `serve:vidaa` (Dec 2026): a phone context fills Xtream through the real relay. On a real U06.12 TV (55A56FEVS, Dec 2026), installed as a tile by the DNS installer: the app starts and the remote moves; arrows, OK and Back send 37–40, 13 and 8; its keyboard window (docs/platforms.md) left the remote stuck in a field, now `keyboardOverlay` (V5 replays it; seen working on the TV: after the keyboard the arrows move on). Its engine reported its pixel ratio (1.5) as the visual viewport's pinch-zoom scale, which react-native-web multiplied into the window's size: the layout was drawn for 1920×1080 inside the 1280×720 page (seen with a ruler overlay: the page itself fills the screen; the viewport meta changes nothing). vidaa.ts sets that scale to 1 (V6); not yet seen on the TV.
 - **Desktop.** `app.sh` builds `MonkTV.app` (macOS arm64), driven like a user: live, zaps, films behind redirects, HEVC + AC3 MKV, one stream. Picture in picture (Dec 2026):
   built, never looked at on screen (the small window on top, moving and sizing it, other apps' full-screen Spaces, the
   window's visibility while its flags change). Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.
-- **Vega OS.** Vega Virtual Device: Home, remote, M3U added, live TS/HLS and MP4 play, one stream. Never run: a real Fire TV, every source kind but M3U, MKV, tracks, performance.
+- **Vega OS.** Vega Virtual Device: Home, remote, M3U added, live TS/HLS and MP4 play, one stream. Never run: a real Fire TV, every source kind but M3U, MKV, tracks, performance, a text field since `keyboardOverlay` also hands a field back to the remote when the keyboard closes (Dec 2026).
 
 **Not verified on any device** (built and tested only in browsers or simulators): trailers from the extracted stream
 (expo-video on iOS, react-native-video on Android), player gestures (brightness, volume, 2×, PanResponder under real
@@ -124,7 +124,10 @@ after it was deleted and this one installed (no record names them, so the start-
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.
 - **Google TV Watch Next** shows an app's programs only once Google certifies it.
 - **VIDAA install**: its store takes only partners' hosted HTTPS apps. Without Hisense: serve `dist/vidaa` over http://
-  on the home network and open it in the TV's browser or with a community installer. Needs a VIDAA TV to test.
+  on the home network and open it in the TV's browser or with a community installer. Tried on a U06.12 TV (Dec 2026):
+  the VIDAA DevKit (store search 27753790) installs but needs a `securecode.key` from Hisense (partners only); Sidee
+  (the TV's MQTT control channel) pairs, but the TV ignores its app install, lists apps by placeholder (`url65`) and
+  its launch opens Vewd's about page, not the URL. Left: the DNS installer of stremio-vidaa-tv (tested on U06.29).
 
 ## Traps
 

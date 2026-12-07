@@ -7,7 +7,9 @@
 //   ES2017. webOS: down to webOS 3's Chromium 38, every chunk ES5 (src/webos3-polyfills.ts adds what core-js does not:
 //   fetch, AbortController, ResizeObserver), unminified. VIDAA opens the files from a URL (http://, on the owner's
 //   network: it has no packaged apps).
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import {
   defineConfig,
@@ -139,6 +141,100 @@ const tizenWebapis = (): Plugin => ({
   },
 });
 
+/**
+ * VIDAA's "Type on your phone" (packages/platform/src/vidaa.ts): the computer that serves the VIDAA build on the
+ * owner's network carries a TV form's page to the phone and the phone's answer back, as Android TV's own server does.
+ * One form at a time, in memory only: `POST /phone` (the TV, with the page) opens it at a random path; the phone GETs
+ * the page and POSTs one answer there; the TV takes it from `<path>/answer` (held up to 25 s, then 204) and the form is
+ * gone; `DELETE <path>` closes it, and it closes by itself after 10 minutes. Answers are never logged.
+ */
+const vidaaPhone = (): Plugin => {
+  type Form = { path: string; page: string; answer?: string; waiting?: (body: string | undefined) => void };
+  let form: Form | undefined;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const close = (): void => {
+    const f = form;
+    form = undefined;
+    clearTimeout(expiry);
+    f?.waiting?.(undefined);
+  };
+  const read = (req: IncomingMessage, max: number): Promise<string | undefined> =>
+    new Promise((done) => {
+      let body = '';
+      req.setEncoding('utf8');
+      req.on('data', (c: string) => {
+        body += c;
+        if (body.length > max) req.destroy();
+      });
+      req.on('end', () => done(body));
+      req.on('error', () => done(undefined));
+      req.on('close', () => done(undefined));
+    });
+  const send = (res: ServerResponse, status: number, body = '', type = 'text/plain'): void => {
+    res.writeHead(status, {
+      'Content-Type': `${type}; charset=utf-8`,
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+    });
+    res.end(body);
+  };
+  return {
+    name: 'monktv-vidaa-phone',
+    configurePreviewServer(server) {
+      server.middlewares.use('/phone', (req, res) => {
+        void (async () => {
+          const at = (req.url ?? '/').split('?')[0]!.replace(/\/+$/, '');
+          if (at === '' && req.method === 'POST') {
+            const page = await read(req, 256 * 1024);
+            if (!page) return send(res, 400);
+            close();
+            form = { path: `/phone/${randomUUID()}`, page };
+            expiry = setTimeout(close, 10 * 60_000);
+            return send(res, 200, JSON.stringify({ path: form.path }), 'application/json');
+          }
+          const f = form;
+          const mine = f && `/phone${at}`.startsWith(f.path) ? `/phone${at}`.slice(f.path.length) : undefined;
+          if (!f || mine === undefined) return send(res, 404);
+          if (mine === '' && req.method === 'GET') return send(res, 200, f.page, 'text/html');
+          if (mine === '' && req.method === 'POST') {
+            if (f.answer !== undefined) return send(res, 404);
+            const body = await read(req, 64 * 1024);
+            if (body === undefined || form !== f || f.answer !== undefined) return send(res, 404);
+            f.answer = body;
+            f.waiting?.(body);
+            return send(res, 200);
+          }
+          if (mine === '' && req.method === 'DELETE') {
+            close();
+            return send(res, 204);
+          }
+          if (mine === '/answer' && req.method === 'GET') {
+            const got = (body: string | undefined): void => {
+              clearTimeout(hold);
+              if (f.waiting === got) f.waiting = undefined;
+              if (body === undefined) return send(res, form === f ? 204 : 404);
+              close();
+              send(res, 200, body, 'application/json');
+            };
+            if (f.answer !== undefined) return got(f.answer);
+            f.waiting?.(undefined);
+            const hold = setTimeout(() => got(undefined), 25_000);
+            f.waiting = got;
+            req.on('close', () => {
+              if (f.waiting === got) {
+                f.waiting = undefined;
+                clearTimeout(hold);
+              }
+            });
+            return;
+          }
+          send(res, 404);
+        })();
+      });
+    },
+  };
+};
+
 /** react-native-web packages ship `.web.js` files beside their native ones. */
 const EXTENSIONS = [
   '.web.tsx',
@@ -216,6 +312,7 @@ export default defineConfig(({ mode, command }) => {
         : []),
       ...(target === 'tizen' ? [tizenWebapis()] : []),
       ...(target === 'web' ? [webManifest()] : []),
+      ...(target === 'vidaa' ? [vidaaPhone()] : []),
     ],
     build: {
       outDir: `dist/${target}`,
