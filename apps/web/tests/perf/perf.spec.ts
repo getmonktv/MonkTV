@@ -391,10 +391,12 @@ async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   await settle(page, 600);
   await step(page, 'ArrowRight');
   await waitOwner(page, /^settings-theme-warm$/);
-  // Down to the mode (Auto, Day, Night side by side), then to Day.
+  // Down to the mode (Auto, Day, Night side by side), then to Day. Down lands on the chosen mode, Night from the second
+  // rate on: Left from there (Right past the row's end goes up to the grounds).
   await step(page, 'ArrowDown');
   await waitOwner(page, /^settings-mode-/);
-  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-mode-light'; i++) await step(page, 'ArrowRight');
+  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-mode-light'; i++)
+    await step(page, (await owner(page)) === 'settings-mode-dark' ? 'ArrowLeft' : 'ArrowRight');
   const out: ThemeSwitch[] = [];
   for (const [line, bg] of [
     ['settings-mode-light', 'rgb(242, 235, 221)'],
