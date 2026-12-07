@@ -21,8 +21,8 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
   most 3 rings turn; the others show the pose. Loops stop when the app is hidden and while a picture plays.
 - **Off** with Settings › Animations off and on `lowEnd` devices: webOS ≤ 6 (Chromium ≤ 79), Tizen < 6.5, VIDAA
   (Chromium ≤ 88), native < 1.75 GB (`platform/src/{webos,tizen,vidaa}.ts`, `common.ts`). Vega counts as `lowEnd` for
-  motion until the verbs are measured on a Fire TV Stick 4K Select (`vega/index.ts` hard-codes `lowEnd: false` today:
-  the kit change sets it). Reduced motion keeps only fades.
+  motion until the verbs are measured on a Fire TV Stick 4K Select (its platform stays `lowEnd: false` for the rest;
+  `vega/index.ts` passes `lowEnd` and `clips: false` to the kit). Reduced motion keeps only fades.
 
 ## Tokens (`theme.motion`)
 

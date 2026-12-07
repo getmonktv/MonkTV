@@ -242,14 +242,13 @@ export function AppButton({ testID }: { testID: string }): ReactElement | null {
   );
 }
 
-/** Asks before a change that cannot be undone; the focus starts on Cancel. Test ids `{id}-dialog`, `-confirm`,
- *  `-cancel`. */
+/** Asks before a change that cannot be undone; the focus starts on Cancel. Its action is a primary, never red: its words
+ *  say what is lost (docs/design.md › Danger). Test ids `{id}-dialog`, `-confirm`, `-cancel`. */
 export function Confirm({
   id,
   title,
   body,
   confirm,
-  danger,
   onConfirm,
   onClose,
 }: {
@@ -257,7 +256,6 @@ export function Confirm({
   title: string;
   body?: string;
   confirm: string;
-  danger?: boolean;
   onConfirm(): void;
   onClose(): void;
 }): ReactElement {
@@ -277,8 +275,7 @@ export function Confirm({
       ) : null}
       <Actions top>
         <Button
-          primary={!danger}
-          danger={danger}
+          primary
           label={confirm}
           focusKey={`${id}-confirm`}
           testID={`${id}-confirm`}

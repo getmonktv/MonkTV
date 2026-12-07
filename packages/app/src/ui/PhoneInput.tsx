@@ -157,7 +157,7 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
       ) : (
         <Text
           variant="body"
-          tone={session === null ? 'ash' : 'ember'}
+          tone={session === null ? 'ash' : 'bone'}
           style={{ marginBottom: gap }}
           testID="phone-status"
         >

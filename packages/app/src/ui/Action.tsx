@@ -1,7 +1,8 @@
-// A page's actions as ARVIO's details draw them. With keys (TVs, a keyboard and mouse): ActionButton, an icon alone at
-// rest that fills with the accent and shows its name beside the icon while it has the focus or the mouse; it grows, and
-// has no ring. With touch: ActionPill (the two main actions side by side) and ActionTile (a round icon over a two-line
-// caption, filled when the action is on).
+// A page's actions as ARVIO's details draw them (docs/design.md › Title page action). With keys (TVs, a keyboard and
+// mouse): ActionButton, an icon alone at rest (what plays: a raised fill with its name and the Play glyph) that fills
+// and shows its name beside the icon while it has the focus or the mouse, Seal for what plays and solid for the rest,
+// with the ring and ×1.05. With touch: ActionPill (the two main actions side by side: Play solid with the Play glyph,
+// the other the surface with a line2 edge) and ActionTile (a wash disc over a two-line caption, solid when on).
 import { Fragment, memo, useCallback, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { animation, platform } from '../platform';
@@ -9,7 +10,8 @@ import { Icon, type IconName } from './Icon';
 import { keyRest } from './keyRest';
 import { MotionView, useFrom, useLift, useTo } from './motion';
 import { MotionPressable, Ring, setFocus, usePress } from './press';
-import { accentFill, motion, themed, usePalette, useUi, veil } from './theme';
+import { buttonLook } from './Button';
+import { font, motion, themed, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 const styles = themed((u) => ({
@@ -35,8 +37,7 @@ const styles = themed((u) => ({
     marginLeft: u.px(16),
     fontSize: u.px(24),
     lineHeight: u.px(32),
-    fontWeight: '600' as const,
-    letterSpacing: u.px(0.6),
+    ...font('600'),
   },
   // Touch (pt): MobileDetailsActions.
   pill: {
@@ -45,8 +46,9 @@ const styles = themed((u) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     height: 52,
-    borderRadius: 26,
+    borderRadius: Math.round(0.22 * 52),
     paddingHorizontal: 12,
+    borderWidth: 1,
   },
   pillIcon: 22,
   pillLabel: { flexShrink: 1, marginHorizontal: 8, fontSize: 16, lineHeight: 20, textAlign: 'center' as const },
@@ -78,8 +80,10 @@ export interface ActionProps {
   testID: string;
   /** A toggle that is on (Watched, Watchlist): the caller passes its "on" icon and label. */
   on?: boolean;
-  /** Nothing to do here (no trailer): faded, still focusable, a press does nothing. */
+  /** Nothing to do here (no trailer): text2, still focusable, a press does nothing. */
   off?: boolean;
+  /** It starts watching (Play, Resume): the Play glyph, a Seal fill under the focus. An icon 'play' implies it. */
+  play?: boolean;
 }
 
 /** The label's entrance: it slides in from the icon as it fades in. */
@@ -98,6 +102,7 @@ export const ActionButton = memo(function ActionButton({
   testID,
   on,
   off,
+  play,
 }: ActionProps): ReactElement {
   const u = useUi();
   const p = usePalette();
@@ -107,16 +112,26 @@ export const ActionButton = memo(function ActionButton({
   }, [off, onPress]);
   const { ref, focused, pressed, onPressIn, onPressOut, press, focusKey: key } = usePress({ onPress: run, focusKey });
   const [hovered, setHovered] = useState(false);
-  const open = focused || hovered;
-  const fill = useTo({ opacity: open ? 1 : 0 }, motion.fastMs);
-  const grow = useTo({ scale: pressed ? 0.97 : open && animation.on && !animation.reduced ? 1.05 : 1 }, motion.fastMs);
+  const watch = play || icon === 'play';
+  // What plays always shows its name; the others only while focused.
+  const open = focused || hovered || watch;
+  const lit = focused || hovered;
+  const fill = useTo({ opacity: lit || watch ? 1 : 0 }, motion.fastMs);
+  const grow = useTo({ scale: lit && animation.on && !animation.reduced && !off ? 1.05 : 1 }, motion.fastMs);
   // A TV's pointer moves the remote's focus (docs/platforms.md); a computer's mouse only shows where it is.
   const hoverIn = useCallback(() => {
     if (!platform.isTV) setHovered(true);
     else if (keyRest.getState().pointer) void setFocus(key);
   }, [key]);
   const hoverOut = useCallback(() => setHovered(false), []);
-  const fg = open ? p.onAccent : p.bone;
+  const look = buttonLook(u.tv ? u : { ...u, tv: true }, p, {
+    play: watch,
+    disabled: off,
+    focused: lit,
+    pressed: pressed && !off,
+  });
+  const fg = lit || watch ? look.fg : off ? p.ash : p.bone;
+  const glyph = lit || watch ? look.glyph : fg;
   return (
     <MotionPressable
       ref={ref}
@@ -130,15 +145,18 @@ export const ActionButton = memo(function ActionButton({
       aria-pressed={on}
       aria-disabled={off}
       testID={testID}
-      style={[st.key, open ? st.keyOpen : null, grow as object, off ? { opacity: 0.4 } : null]}
+      style={[st.key, open ? st.keyOpen : null, grow as object]}
     >
       <MotionView
-        testID={focused ? 'ring' : undefined}
-        style={[st.keyFill, accentFill(p), { pointerEvents: 'none' }, fill as object]}
+        style={[
+          st.keyFill,
+          { backgroundColor: look.bg, borderWidth: 1, borderColor: look.edge, pointerEvents: 'none' },
+          fill as object,
+        ]}
       />
       {/* A view of its own: a bare svg paints under the fill on the DOM. */}
       <View>
-        <Icon name={icon} size={st.keyIcon} color={fg} />
+        <Icon name={watch ? 'seal' : icon} size={st.keyIcon} color={glyph} />
       </View>
       {open ? (
         <Slide>
@@ -147,12 +165,13 @@ export const ActionButton = memo(function ActionButton({
           </Text>
         </Slide>
       ) : null}
+      <Ring u={u} radius={u.px(24)} on={focused} />
     </MotionPressable>
   );
 });
 
-/** Touch: one of the two main actions, half the row each. `primary` is the accent (Play); the other is a dark pill
- *  with a hairline edge and a chevron (Sources, which opens a list). */
+/** Touch: one of the two main actions, half the row each. `primary` is Play (solid with the Play glyph); the other is
+ *  the surface with a line2 edge and a chevron (Sources, which opens a list). Held: the pressed fill. */
 export const ActionPill = memo(function ActionPill({
   icon,
   label,
@@ -164,9 +183,9 @@ export const ActionPill = memo(function ActionPill({
   const u = useUi();
   const p = usePalette();
   const st = styles(u);
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey, holds: true });
   const moved = useLift(u, focused, pressed);
-  const fg = primary ? p.onAccent : p.bone;
+  const look = buttonLook(u, p, { play: primary, focused, pressed });
   return (
     <MotionPressable
       ref={ref}
@@ -177,21 +196,13 @@ export const ActionPill = memo(function ActionPill({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      style={[
-        st.pill,
-        primary ? accentFill(p) : { backgroundColor: p.stone, borderWidth: 1, borderColor: veil(0.1, p) },
-        moved as object,
-      ]}
+      style={[st.pill, { backgroundColor: look.bg, borderColor: look.edge }, moved as object]}
     >
-      <Icon name={icon} size={st.pillIcon} color={fg} />
-      <Text
-        variant="heading"
-        numberOfLines={2}
-        style={[st.pillLabel, { color: fg, fontWeight: primary ? '600' : '500' }]}
-      >
+      <Icon name={primary ? 'seal' : icon} size={st.pillIcon} color={look.glyph} />
+      <Text variant="button" numberOfLines={2} style={[st.pillLabel, { color: look.fg }]}>
         {label}
       </Text>
-      {primary ? null : <Icon name="chevron-down" size={16} color={p.ash} />}
+      {primary ? null : <Icon name="chevron-down" size={16} color={pressed ? look.fg : p.ash} />}
       <Ring u={u} radius={st.pill.borderRadius} on={focused} />
     </MotionPressable>
   );
@@ -227,13 +238,13 @@ export const ActionTile = memo(function ActionTile({
       aria-pressed={on}
       aria-disabled={off}
       testID={testID}
-      style={[st.tile, moved as object, off ? { opacity: 0.4 } : null]}
+      style={[st.tile, moved as object]}
     >
-      <View style={[st.disc, { backgroundColor: on ? p.bone : veil(0.09, p) }]}>
-        <Icon name={icon} size={st.tileIcon} color={on ? p.ink : p.bone} />
+      <View style={[st.disc, { backgroundColor: off ? p.card : on ? p.solid : p.wash }]}>
+        <Icon name={icon} size={st.tileIcon} color={off ? p.ash : on ? p.onSolid : p.bone} />
       </View>
       {/* Two lines always: the row keeps its height however the labels wrap. */}
-      <Text variant="caption" tone={on ? 'bone' : 'ash'} numberOfLines={2} style={st.tileLabel}>
+      <Text variant="caption" tone={on && !off ? 'bone' : 'ash'} numberOfLines={2} style={st.tileLabel}>
         {label}
       </Text>
       <Ring u={u} radius={st.tile.borderRadius} on={focused} />

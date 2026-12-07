@@ -19,6 +19,7 @@ import { rowTitle } from '../../i18n/rows';
 import { nav } from '../../nav';
 import { MAX_CUSTOM, moveName, settings, useCatalog, useSettings, type CustomRow, type HomePrefs } from '../../state';
 import {
+  font,
   Button,
   Line,
   Poster,
@@ -96,7 +97,7 @@ function RowName({ row, t }: { row: HomeRow; t: SettingsStrings }): ReactElement
         variant="body"
         tone={row.hidden ? 'ash' : 'bone'}
         numberOfLines={1}
-        style={{ fontWeight: '600', flex: 1, minWidth: 0 }}
+        style={{ ...font('600'), flex: 1, minWidth: 0 }}
       >
         {row.name}
       </Text>
@@ -448,7 +449,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
     } else {
       const ids = homeOrder(builtInRows(catalog), list, home.order).map((e) => e.id);
       saveHome({ custom: list.concat(row), order: orderWith(ids, row.id) });
-      toast(t.rowAdded.replace('{name}', row.name));
+      toast(t.rowAdded.replace('{name}', row.name), 'success');
     }
     nav.back();
   };
@@ -641,7 +642,7 @@ function PreviewStrip({
     return (
       <Text
         variant="body"
-        tone={preview.state === 'failed' ? 'ember' : 'ash'}
+        tone={preview.state === 'failed' ? 'bone' : 'ash'}
         testID={preview.state === 'failed' ? 'row-preview-failed' : 'row-preview-empty'}
       >
         {preview.state === 'failed' ? t[preview.error] : t.previewEmpty}

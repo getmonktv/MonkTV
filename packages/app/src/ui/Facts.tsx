@@ -11,7 +11,7 @@ import { genreName } from '../i18n/genres';
 import { Chip } from './Chip';
 import { MotionView, useSettled, useTo } from './motion';
 import { Text } from './Text';
-import { motion, useUi } from './theme';
+import { font, motion, useUi } from './theme';
 
 const SEASONS: Dict<{ one: string; other: string }> = {
   en: { one: '{n} season', other: '{n} seasons' },
@@ -76,12 +76,12 @@ export const Facts = memo(function Facts({
               marginRight: u.stacked ? 5 : u.px(8),
             }}
           >
-            <Text variant="caption" style={{ color: '#000000', fontWeight: '800' }}>
+            <Text variant="caption" style={{ color: '#000000', ...font('700') }}>
               IMDb
             </Text>
           </View>
           {/* Digits of one width: the place kept for the score is the score's. */}
-          <Text variant="caption" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+          <Text variant="caption" style={{ ...font('700'), fontVariant: ['tabular-nums'] }}>
             {formatNumber(imdb ?? 0, lang, 1)}
           </Text>
         </MotionView>

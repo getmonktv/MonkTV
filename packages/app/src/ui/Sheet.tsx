@@ -3,7 +3,7 @@
 // back to what had it when they close. They are modal: Back closes them, every other key stays with them (`pass` lets
 // some go on to the screen below). On touch a sheet has a close button; on a phone that has sheets of its own (iOS,
 // Android) it also has a grabber that drags it down to close, or closes it on a tap. They are drawn in the device's
-// shapes and material (iOS 26 glass), enter with a short slide or zoom over a cover that fades (none on slow devices)
+// shapes and material (the surface with its line edge; the system's glass on iOS 26), enter with a short slide or zoom over a cover that fades (none on slow devices)
 // and leave at once.
 import { useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
@@ -24,7 +24,7 @@ import { IconButton } from './IconButton';
 import { Portal } from './Layer';
 import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable, leavingFocus } from './press';
-import { dim, motion, panelLight, scheme, themed, useChrome, useUi, veil } from './theme';
+import { color, motion, scheme, themed, useChrome, useUi } from './theme';
 import { Text } from './Text';
 import { ScrollPage } from './ScrollPage';
 
@@ -34,15 +34,15 @@ const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom:
 const sideInset = (u: { px(n: number): number }): number => u.px(24);
 
 const styles = themed((u) => ({
-  // Every solid panel has a light from the top and a hairline edge (an OLED sheet on an OLED page has none otherwise).
+  // A flat surface with its line edge (on a black page it would have no edge otherwise).
   side: {
     flex: 1,
     borderWidth: 1,
-    borderColor: veil(0.12),
+    borderColor: color.hairline,
     paddingHorizontal: u.px(48),
     paddingVertical: u.px(48),
   },
-  bottom: { flexShrink: 1, borderTopWidth: 1, borderTopColor: veil(0.12), padding: 20 },
+  bottom: { flexShrink: 1, borderTopWidth: 1, borderTopColor: color.hairline, padding: 20 },
   dialog: {
     alignSelf: 'center' as const,
     marginTop: 'auto' as const,
@@ -126,11 +126,10 @@ function useOverlayFocus(p: OverlayProps) {
 
 /** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
 function Cover({ children, testID, center }: { children: ReactNode; testID?: string; center?: object }): ReactElement {
-  const c = useChrome();
   const enter = useFrom({ opacity: 0 }, motion.fadeMs);
   return (
     <View style={[FILL, center]} testID={testID}>
-      <MotionView style={[FILL, { backgroundColor: dim(c.cover), pointerEvents: 'none' }, enter as object]} />
+      <MotionView style={[FILL, { backgroundColor: color.cover, pointerEvents: 'none' }, enter as object]} />
       {children}
     </View>
   );
@@ -174,10 +173,9 @@ function SheetBody(p: SheetProps): ReactElement {
           ...(full ? { top: insets.top } : { maxHeight }),
         };
   const box = !u.stacked
-    ? [st.side, c.glass ? { borderWidth: 0 } : panelLight(), { borderRadius: r }]
+    ? [st.side, c.glass ? { borderWidth: 0 } : null, { borderRadius: r }]
     : [
         st.bottom,
-        c.glass ? null : panelLight(),
         full ? { flex: 1 } : null,
         c.glass ? { borderTopWidth: 0 } : null,
         float
@@ -232,7 +230,7 @@ function SheetBody(p: SheetProps): ReactElement {
                         width: g.width,
                         height: g.height,
                         borderRadius: g.height / 2,
-                        backgroundColor: veil(c.idiom === 'material' ? 0.4 : 0.3),
+                        backgroundColor: color.line2,
                       }}
                     />
                   </Pressable>
@@ -285,7 +283,7 @@ function DialogBody(p: DialogProps): ReactElement {
                 borderRadius: c.dialogRadius,
                 padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
               },
-              c.glass ? null : [panelLight(), { borderWidth: 1 }],
+              c.glass ? null : { borderWidth: 1, borderColor: color.hairline },
             ]}
           >
             {p.title ? (

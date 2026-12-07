@@ -104,8 +104,12 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
   `#E3E3E1`, 4.60. Night surface is 5.3 % and raised 12 % of the way to the Paper page; Paper surface 60 % towards
   white, raised 4.5 % (Moss 3.5 %) towards Night. Nothing draws a Stone glyph on raised (disabled uses text2).
   Pigments recolour only the accent role (Play, focus on what plays, pressed, live, NOW): Vermilion `#E0432A` (Night
-  label 4.62), Ochre `#D99A2B` (7.95), Pine `#3E9C74` (5.74), Cobalt `#5B7FD6` (5.04). The mark, the app icon and the
-  splash stay vermilion. Defaults: Warm and Vermilion, Auto on phones, web and desktop, Night on TVs. The guided setup
+  label 4.62), Ochre `#D99A2B` (7.95), Pine `#3E9C74` (5.74), Cobalt `#5B7FD6` (5.04). By day a pigment under 3:1 on a
+  Paper page or raised fill takes a deeper tone that keeps its Night label ≥ 4.5: Ochre `#A57521`, Pine `#388E6A`,
+  Cobalt `#597CD2` (Vermilion stays `#E0432A`). Pressed (Paper on it ≥ 5.15): Vermilion `#B5321B`, Ochre `#805B19`,
+  Pine `#2B6D51`, Cobalt `#445FA1`; accentOnSolid is the pressed tone by night and the day tone by day. On every
+  ground text is the other mode's page (Night) or surface (Paper), text2 stays Ash / Stone-deep. Mode reads Auto, Day,
+  Night in Settings. The mark, the app icon and the splash stay vermilion. Defaults: Warm and Vermilion, Auto on phones, web and desktop, Night on TVs. The guided setup
   asks nothing about the look; Settings › Appearance changes ground, pigment, mode and Pure black on every device.
   Saved choices map without a prompt: Navy → Indigo; Graphite, Nord → Graphite; Forest, Ocean → Moss; Ember, Rosé →
   Warm; gold → Ochre, green → Pine, blue and violet → Cobalt, rose and orange → Vermilion. Per-family corners, glows
@@ -157,8 +161,7 @@ except icons and labels of 19 px bold and up.
   `fontVariant: ['no-common-ligatures']`, or Allo draws a typed `->`, `<-` or `=>` as an arrow.
 - **Files**: the static fonts of the Allo 1.2.4 release (`Allo-1.2.4.zip` on github.com/joshpuckett/allo, the
   four upright weights, unchanged), once in `packages/app/fonts/` with its `OFL.txt`. The npm package `allo-font`
-  holds only the variable font and the obliques, so it is not used. `docs/design/fonts/allo/` is a copy for
-  `ink.html` until `packages/app/fonts/` exists; then the page points there and the copy goes.
+  holds only the variable font and the obliques, so it is not used. `ink.html` loads the same files.
   - Web, desktop, Tizen, webOS, VIDAA: one stylesheet for every web build, `Allo-<Weight>.woff2` for 400 to 700
     (72–84 KB each, 321 KB in all; an engine fetches only the faces it draws), `font-display: swap`. No WOFF, no
     variable font, no `#font` split by build: in the Chromium 38, 53 and 68 snapshots (`scripts/old-engines.ts`'s

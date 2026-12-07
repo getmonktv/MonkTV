@@ -27,6 +27,8 @@ import {
 import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
+  font,
+  color,
   Button,
   Dialog,
   Focusable,
@@ -38,15 +40,13 @@ import {
   ringRoom,
   setFocus,
   toast,
-  tint,
   useUi,
-  veil,
   type IconName,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Actions, ChoiceSheet, Page, Section, after, type ChoiceOption } from './controls';
 import { KindPage, SourceForm } from './Form';
-import { LayoutTiles, ModePicker, Swatches, ThemeTiles } from './Looks';
+import { GroundTiles, LayoutTiles, ModePicker, Swatches } from './Looks';
 import {
   MEDIA_LANGS,
   audioChoice,
@@ -131,15 +131,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   // A kids profile reaches only Profiles, whatever opened Settings (an empty state's Add a source).
   const kids = useKids();
   const page = kids && params.page !== 'profiles' ? undefined : params.page;
-  if (params.page === 'setup')
-    return (
-      <SetupPage
-        t={t}
-        step={saved?.step}
-        save={save}
-        look={<AppearanceBody t={t} keep={(focus) => save({ ...saved, focus })} />}
-      />
-    );
+  if (params.page === 'setup') return <SetupPage t={t} step={saved?.step} save={save} />;
   if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
   if (page === 'row') return <RowForm t={t} id={params.id} />;
   if (page === 'add')
@@ -212,8 +204,8 @@ function PhoneRoot({
     playback: undefined,
     languages: endonym(language) ?? t.deviceLanguage,
     appearance: t.appearanceValue
-      .replace('{theme}', `${t.themes[themeId] ?? t.themes.navy} · ${t.modes[modeId]}`)
-      .replace('{accent}', t.accents[accentId] ?? t.accents.gold),
+      .replace('{theme}', `${t.themes[themeId] ?? t.themes.warm} · ${t.modes[modeId]}`)
+      .replace('{accent}', t.accents[accentId] ?? t.accents.vermilion),
     adult: adult ? t.adultShown : t.adultHidden,
     profiles: profileName(profile, main),
     about: VERSION,
@@ -224,7 +216,7 @@ function PhoneRoot({
       icon={ICONS[id]}
       label={t.sections[id]}
       value={values[id]}
-      valueTone={id === 'sources' ? src.tone : 'ash'}
+      attention={id === 'sources' && src.tone === 'bone'}
       chevron
       focusKey={`settings-go-${id}`}
       testID={`settings-go-${id}`}
@@ -389,18 +381,13 @@ function Tab({
         marginBottom: u.px(8),
         borderRadius: u.radius.control,
         justifyContent: 'center',
-        backgroundColor: selected ? tint(0.12) : 'transparent',
+        backgroundColor: selected ? color.cardFocus : 'transparent',
       }}
-      focusStyle={{ backgroundColor: selected ? tint(0.16) : veil(0.1) }}
+      focusStyle={{ backgroundColor: u.tv ? color.solid : color.cardFocus }}
       onFocus={() => onFocus(id)}
       onPress={() => onPress(id)}
     >
-      <Text
-        variant="heading"
-        tone={selected ? 'accent' : 'ash'}
-        numberOfLines={1}
-        style={{ fontWeight: selected ? '700' : '500' }}
-      >
+      <Text variant="heading" tone={selected ? 'bone' : 'ash'} numberOfLines={1} style={font('500')}>
         {label}
       </Text>
     </Focusable>
@@ -501,7 +488,7 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
   return (
     <View testID="settings-appearance">
       <Section label={t.themeSection} />
-      <ThemeTiles t={t} keep={keep} />
+      <GroundTiles t={t} keep={keep} />
       <Section label={t.modeSection} />
       <ModePicker t={t} keep={keep} />
       <Section label={t.accentSection} />
@@ -622,7 +609,7 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
       title: t.pinNew,
       onDone: (p) => {
         settings.update({ pin: p, showAdult: false });
-        toast(t.pinSaved);
+        toast(t.pinSaved, 'success');
       },
     });
   const change = (): void => setAsk({ title: t.pinEnter, check: pin, onDone: setPin });
@@ -694,6 +681,10 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       <Section label={t.credits} />
       <Text variant="body" tone="ash" testID="settings-attribution">
         {catalog.attribution}
+      </Text>
+      <Section label={t.licences} />
+      <Text variant="body" tone="ash" testID="settings-licences">
+        {t.licenceList}
       </Text>
       {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
     </View>

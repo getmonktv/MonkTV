@@ -1,18 +1,21 @@
-// Short messages at the bottom of the screen. `toast(text)` from anywhere; the shell renders them. `tip` is a one-time
-// hint: labelled as one, and a line under it empties until it goes.
+// Short messages at the bottom of the screen (docs/design.md › Toast): a surface pill with its line edge. `toast(text,
+// tone)` from anywhere; the shell renders them. A success carries the small monk Awake, an error One eye open with
+// the Stone Play, `still` (nothing to play, not an error) Still with the red Play; an info toast carries no mark. `tip`
+// is a one-time hint: labelled as one, and a line under it empties until it goes.
 import { memo, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { Icon } from './Icon';
+import { Mark, type Mood } from './Mark';
 import { MotionView, useFrom, useTo } from './motion';
-import { color, themed, tint, useUi, veil, type Ui } from './theme';
+import { color, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 export interface ToastItem {
   id: number;
   text: string;
-  tone: 'info' | 'error' | 'tip';
+  tone: ToastTone | 'tip';
   /** A tip's label ("Tip"). */
   label?: string;
   /** How long it stays. */
@@ -29,7 +32,15 @@ const SHOW_MS = 4000;
 /** A tip's line moves this often. */
 const STEP_MS = 300;
 
-export function toast(text: string, tone: 'info' | 'error' = 'info'): void {
+export type ToastTone = 'info' | 'success' | 'error' | 'still';
+const MOOD: Record<ToastTone, Mood | undefined> = {
+  info: undefined,
+  success: 'awake',
+  error: 'one-eye-open',
+  still: 'still',
+};
+
+export function toast(text: string, tone: ToastTone = 'info'): void {
   show({ text, tone, ms: SHOW_MS });
 }
 
@@ -65,34 +76,28 @@ const styles = themed((u) => ({
     marginTop: u.stacked ? 8 : u.px(12),
     paddingVertical: u.stacked ? 10 : u.px(18),
     paddingHorizontal: u.stacked ? 16 : u.px(32),
-    borderRadius: u.radius.control,
+    borderRadius: u.radius.panel,
     backgroundColor: color.stone,
     borderWidth: 1,
-    borderColor: veil(0.12),
+    borderColor: color.hairline,
   },
   tip: {
     flexDirection: 'column' as const,
     alignItems: 'stretch' as const,
-    borderColor: tint(0.45),
-    borderRadius: u.radius.panel,
+    borderColor: color.line2,
   },
   tipHead: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.stacked ? 4 : u.px(6) },
-  tipLabel: { color: color.accent, marginLeft: u.stacked ? 6 : u.px(10) },
+  tipLabel: { marginLeft: u.stacked ? 6 : u.px(10) },
   track: {
     height: u.stacked ? 3 : u.px(5),
     marginTop: u.stacked ? 10 : u.px(16),
     borderRadius: 99,
     overflow: 'hidden' as const,
-    backgroundColor: veil(0.1),
+    backgroundColor: color.line2,
   },
-  bar: { flex: 1, backgroundColor: color.accent },
-  dot: {
-    width: u.stacked ? 8 : u.px(12),
-    height: u.stacked ? 8 : u.px(12),
-    borderRadius: 999,
-    backgroundColor: color.ember,
-    marginRight: u.stacked ? 10 : u.px(16),
-  },
+  bar: { flex: 1, backgroundColor: color.bone },
+  mark: u.stacked ? 29 : u.px(48),
+  markGap: { marginRight: u.stacked ? 10 : u.px(16), marginLeft: u.stacked ? -6 : -u.px(12) },
 }));
 
 export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): ReactElement | null {
@@ -120,8 +125,14 @@ function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
         <Tip item={item} u={u} enter={enter} />
       ) : (
         <MotionView style={[st.toast, enter as object]}>
-          {item.tone === 'error' ? <View style={st.dot} /> : null}
-          <Text variant="body">{item.text}</Text>
+          {MOOD[item.tone] ? (
+            <View style={st.markGap}>
+              <Mark mood={MOOD[item.tone]!} size={st.mark} small />
+            </View>
+          ) : null}
+          <Text variant="body" style={{ flexShrink: 1 }}>
+            {item.text}
+          </Text>
         </MotionView>
       )}
     </MotionView>
@@ -143,14 +154,14 @@ function Tip({ item, u, enter }: { item: ToastItem; u: Ui; enter: unknown }): Re
   return (
     <MotionView style={[st.toast, st.tip, enter as object]} testID="toast-tip">
       <View style={st.tipHead}>
-        <Icon name="tip" size={u.stacked ? 16 : u.px(24)} color={color.accent} />
+        <Icon name="tip" size={u.stacked ? 16 : u.px(24)} color={color.bone} />
         <Text variant="label" style={st.tipLabel}>
           {item.label}
         </Text>
       </View>
       <Text variant="body">{item.text}</Text>
       <View style={st.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        <MotionView style={[st.bar, { opacity: 0.8 }, drain as object]} />
+        <MotionView style={[st.bar, drain as object]} />
       </View>
     </MotionView>
   );

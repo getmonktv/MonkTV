@@ -1,11 +1,12 @@
-// A round button with one icon: a translucent disc with a hairline edge (stone over media), tinted with the accent when
-// `on`, a dark scrim over video (`overVideo`).
+// A round button with one icon (docs/design.md › Components): at rest a surface disc with a line edge (raised on a
+// TV), a scrim disc over video; focused, a solid disc with the ring; `on`, a text glyph on washHi; held, the pressed
+// fill. Dimmed: raised with a text2 glyph, still focusable.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
-import { color, scrim, tint, usePalette, useUi } from './theme';
+import { usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 export interface IconButtonProps {
@@ -45,12 +46,31 @@ export const IconButton = memo(function IconButton({
 }: IconButtonProps): ReactElement {
   const u = useUi();
   const p = usePalette();
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey, focusable, onArrow });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
+    onPress,
+    focusKey,
+    focusable,
+    onArrow,
+    holds: !u.tv || on !== undefined,
+  });
   const d = size ?? u.button;
-  const page = p === color && !overVideo;
-  const bg = on ? tint(0.18, p) : overVideo ? scrim(0.55, p) : page ? (focused ? p.cardFocus : p.card) : p.stone;
-  const fg = on ? p.accent : p.bone;
-  const moved = useLift(u, focused, pressed);
+  const held = pressed && !dim;
+  const lit = focused && u.tv && !dim;
+  const bg = held
+    ? p.accentHi
+    : lit
+      ? p.solid
+      : dim
+        ? p.card
+        : on
+          ? p.cardFocus
+          : overVideo
+            ? p.scrim
+            : u.tv
+              ? p.card
+              : p.stone;
+  const fg = held ? p.onPressed : lit ? p.onSolid : dim ? p.ash : p.bone;
+  const moved = useLift(u, focused && !dim, held);
   return (
     <MotionPressable
       ref={ref}
@@ -72,11 +92,9 @@ export const IconButton = memo(function IconButton({
           justifyContent: 'center',
           backgroundColor: bg,
           borderWidth: 1,
-          borderColor: on ? tint(0.5, p) : page ? p.hairline : 'transparent',
+          borderColor: overVideo && !lit && !held ? 'transparent' : p.hairline,
         },
-        // Dimmed stays dimmed under a press.
         moved as object,
-        dim ? { opacity: 0.4 } : null,
       ]}
     >
       <View>

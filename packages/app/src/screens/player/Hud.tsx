@@ -24,6 +24,7 @@ import { getCatalog, settings, useSettings } from '../../state';
 import { orderedSeasons, type EpisodeRef } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
+  font,
   Button,
   Chip,
   FocusGroup,
@@ -45,10 +46,8 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
-  glow,
   lineStyles,
   media,
-  panelLight,
   scrim,
   setFocus,
   themed,
@@ -103,7 +102,8 @@ const bars = themed((u: Ui) => ({
   gap: u.stacked ? 10 : u.px(20),
 }));
 
-/** The line of a file's position: its track, the part played in the accent and a knob that lights when `on`. */
+/** The line of a file's position (docs/design.md › Seek bar): Paper on a line2 track; focused (`on`), the knob, a
+ *  round Seal disc with a Paper edge (you move what plays). */
 const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: boolean }): ReactElement {
   const u = useUi();
   const st = bars(u);
@@ -112,7 +112,7 @@ const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: bo
   const pct = `${Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10}%`;
   return (
     <View style={{ height: Math.max(h, k), justifyContent: 'center' }}>
-      <View style={{ height: h, borderRadius: h, backgroundColor: veil(on ? 0.3 : 0.22, media), overflow: 'hidden' }}>
+      <View style={{ height: h, borderRadius: h, backgroundColor: media.line2, overflow: 'hidden' }}>
         <View
           style={{
             position: 'absolute',
@@ -121,8 +121,7 @@ const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: bo
             bottom: 0,
             width: pct,
             borderRadius: h,
-            backgroundColor: media.accent,
-            opacity: on ? 1 : 0.9,
+            backgroundColor: media.bone,
           }}
         />
       </View>
@@ -135,11 +134,11 @@ const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: bo
             width: k,
             height: k,
             borderRadius: k / 2,
-            backgroundColor: on ? media.accent : media.bone,
-            borderWidth: on ? Math.max(2, u.px(3)) : 0,
+            backgroundColor: media.accent,
+            borderWidth: Math.max(2, u.px(4)),
             borderColor: media.bone,
+            opacity: on ? 1 : 0,
           },
-          on ? glow(u, 0.6, media) : null,
         ]}
       />
     </View>
@@ -315,15 +314,14 @@ export const HudIcon = memo(function HudIcon({
           borderRadius: d / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: lit ? media.accent : big ? scrim(0.45, media) : 'transparent',
+          backgroundColor: lit ? media.solid : big ? media.scrim : 'transparent',
           borderWidth: 1,
-          borderColor: lit ? 'transparent' : big ? veil(0.14, media) : 'transparent',
+          borderColor: lit ? media.solid : big ? media.hairline : 'transparent',
         },
-        lit ? glow(u, 0.35, media) : null,
         moved as object,
       ]}
     >
-      <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
+      <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onSolid : media.bone} />
       <Ring u={u} radius={d / 2} on={focused} />
       {focused && !u.stacked ? (
         <View style={[pe.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
@@ -586,7 +584,7 @@ const EpisodeCell = memo(function EpisodeCell({
         backgroundColor: color.stone,
       }}
     >
-      <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, fontWeight: '500' }}>
+      <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, ...font('500') }}>
         {label}
       </Text>
       <View style={st.check}>{playing ? <Icon name="check" size={st.icon * 0.9} color={color.bone} /> : null}</View>
@@ -816,7 +814,7 @@ function Stepper({
   return (
     <View style={st.line} testID={id}>
       <View style={st.lineText}>
-        <Text variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
+        <Text variant="body" numberOfLines={1} style={font('500')}>
           {label}
         </Text>
       </View>
@@ -870,7 +868,7 @@ function Choice<T extends string>({
     <View style={[st.line, u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null]} testID={id}>
       {/* Beside it (TV), the name keeps its width and the choices give way. */}
       <View style={u.stacked ? { marginBottom: 8 } : [st.lineText, { flexShrink: 0, flexBasis: 'auto' }]}>
-        <Text variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
+        <Text variant="body" numberOfLines={1} style={font('500')}>
           {label}
         </Text>
       </View>
@@ -1071,9 +1069,10 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
           width: u.stacked ? Math.min(u.width - 2 * u.gutter, 440) : u.px(680),
           padding: u.stacked ? 14 : u.px(28),
           borderRadius: u.radius.panel,
-          backgroundColor: scrim(0.9, media),
+          backgroundColor: media.scrim,
+          borderWidth: 1,
+          borderColor: media.hairline,
         },
-        panelLight(media),
       ]}
     >
       <View style={{ flexDirection: 'row' }}>
@@ -1145,9 +1144,9 @@ export const LiveBadge = memo(function LiveBadge(): ReactElement {
   const t = useStrings(strings);
   const behind = usePlayback((s) => (s.status === 'paused' || s.behind >= LIVE_GAP_S ? Math.floor(s.behind) : -1));
   return behind < 0 ? (
-    <Chip label={t.live} tone="ember" testID="player-live" />
+    <Chip label={t.live} tone="live" testID="player-live" />
   ) : (
-    <Text variant="caption" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }} testID="player-behind">
+    <Text variant="caption" style={{ ...font('700'), fontVariant: ['tabular-nums'] }} testID="player-behind">
       {t.behind.replace('{t}', clock(behind))}
     </Text>
   );
@@ -1254,18 +1253,17 @@ export function SkipPill({
             height: u.stacked ? 44 : u.px(68),
             paddingHorizontal: u.stacked ? 18 : u.px(32),
             borderRadius: u.radius.pill,
-            backgroundColor: lit ? media.accent : scrim(0.72, media),
+            backgroundColor: lit ? media.solid : media.scrim,
             borderWidth: 1,
-            borderColor: lit ? 'transparent' : veil(0.22, media),
+            borderColor: lit ? media.solid : media.line2,
           },
-          lit ? glow(u, 0.4, media) : null,
           moved as object,
         ]}
       >
-        <Icon name={icon} size={u.stacked ? 18 : u.px(28)} color={lit ? media.onAccent : media.bone} />
+        <Icon name={icon} size={u.stacked ? 18 : u.px(28)} color={lit ? media.onSolid : media.bone} />
         <Text
-          variant="body"
-          style={{ marginLeft: u.stacked ? 8 : u.px(14), fontWeight: '700', color: lit ? media.onAccent : media.bone }}
+          variant="button"
+          style={{ marginLeft: u.stacked ? 8 : u.px(14), color: lit ? media.onSolid : media.bone }}
         >
           {label}
         </Text>
@@ -1279,7 +1277,8 @@ export function SkipPill({
                 bottom: 0,
                 height: 3,
                 width: `${left * 100}%`,
-                backgroundColor: lit ? media.onAccent : media.accent,
+                backgroundColor: lit ? media.onSolid : media.bone,
+                opacity: 0.24,
               }}
             />
           </View>

@@ -5,6 +5,7 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
 import {
+  font,
   Appear,
   Button,
   FocusGroup,
@@ -104,14 +105,14 @@ const EpisodeRow = memo(function EpisodeRow({
       <Text
         variant={u.stacked ? 'body' : 'heading'}
         tone="ash"
-        style={{ marginRight: u.stacked ? 8 : u.px(16), fontWeight: '600' }}
+        style={{ marginRight: u.stacked ? 8 : u.px(16), ...font('600') }}
       >
         {String(ep.episode)}
       </Text>
       <Text
         variant={u.stacked ? 'body' : 'heading'}
         numberOfLines={u.stacked ? 2 : 1}
-        style={{ flexShrink: 1, fontWeight: '600' }}
+        style={{ flexShrink: 1, ...font('600') }}
       >
         {ep.name}
       </Text>

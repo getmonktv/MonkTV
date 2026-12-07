@@ -14,7 +14,7 @@ import { glides } from './reveal';
 import { Icon } from './Icon';
 import { MotionView, Pulse, Skel, useFrom, useLift } from './motion';
 import { Pressable, Ring, useNextChild, usePress } from './press';
-import { color, motion, themed, useUi, veil, type Ui } from './theme';
+import { font, color, motion, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
@@ -364,7 +364,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
             numberOfLines={1}
             accessibilityRole="header"
             tone={u.tv && p.active === false ? 'ash' : 'bone'}
-            style={shape === 'card' ? { fontWeight: '500' } : undefined}
+            style={shape === 'card' ? font('500') : undefined}
           >
             {title}
           </Text>

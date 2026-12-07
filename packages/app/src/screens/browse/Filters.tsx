@@ -8,6 +8,7 @@ import { ScrollView, View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
 import {
+  font,
   Button,
   Dialog,
   FocusGroup,
@@ -130,7 +131,7 @@ export function Pill(p: {
       <Text
         variant="caption"
         numberOfLines={1}
-        style={{ maxWidth: u.stacked ? 180 : u.px(320), fontWeight: '600', color: on ? color.ink : color.bone }}
+        style={{ maxWidth: u.stacked ? 180 : u.px(320), ...font('600'), color: on ? color.ink : color.bone }}
       >
         {p.label}
       </Text>
@@ -272,11 +273,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
               backgroundColor: on ? veil(0.14) : 'transparent',
             }}
           >
-            <Text
-              variant="caption"
-              numberOfLines={1}
-              style={{ color: on ? color.bone : color.ash, fontWeight: on ? '700' : '600' }}
-            >
+            <Text variant="caption" numberOfLines={1} style={{ color: on ? color.bone : color.ash, ...font('600') }}>
               {t.kinds[k]}
             </Text>
           </Focusable>

@@ -20,7 +20,7 @@ import { MotionView, useFrom, useLift } from './motion';
 import { TitleNote, Watched } from './Poster';
 import { Progress } from './Progress';
 import { Pressable, Ring, SINKS, usePress } from './press';
-import { OnMedia, color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
+import { font, OnMedia, color, media, motion, scrim, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
@@ -255,7 +255,7 @@ export const Card = memo(function Card({
           testID={`open-${focusKey}`}
         />
       ) : null}
-      {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
+      {item.badge ? <Chip label={item.badge} tone="live" style={st.live} /> : null}
       {/* Kept while the card opens: its lookup of the rested title goes on. */}
       {item.of ? (
         <TitleNote of={item.of} u={u} width={size.width} watched={item.watched && !open} focused={focused} top={open} />
@@ -294,9 +294,9 @@ export const Card = memo(function Card({
             style={{
               fontSize: u.poster.height * 0.5,
               lineHeight: u.poster.height * 0.5,
-              fontWeight: '800',
-              color: focused ? color.accent : veil(0.22),
-              fontFamily: u.type.display.fontFamily,
+              ...font('700'),
+              // The numeral role at rest, the text colour on the focused card (never red).
+              color: focused ? color.bone : color.numeral,
               letterSpacing: -u.rank * 0.08,
             }}
           >

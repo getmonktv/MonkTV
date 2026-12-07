@@ -235,7 +235,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         setAskedPlaylist(undefined);
         const name = sources.getState().entries.find((e) => e.id === r.entry.id)?.name ?? r.entry.name;
         if (entry) {
-          toast(t.saved.replace('{name}', name));
+          toast(t.saved.replace('{name}', name), 'success');
           done();
           return;
         }
@@ -354,7 +354,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         onSubmit={() => submit()}
       />
       {message ? (
-        <Text variant="body" tone="ember" testID="add-error" style={{ marginBottom: gap }}>
+        <Text variant="body" testID="add-error" style={{ marginBottom: gap }}>
           {message}
         </Text>
       ) : null}

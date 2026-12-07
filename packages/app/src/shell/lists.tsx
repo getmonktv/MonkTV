@@ -204,7 +204,7 @@ export function ListMenu({
           <View style={{ flexDirection: 'row', marginTop: gap }}>
             <View style={{ marginRight: gap }}>
               <Button
-                danger
+                primary
                 label={t.delete}
                 focusKey="list-delete-confirm"
                 testID="list-delete-confirm"

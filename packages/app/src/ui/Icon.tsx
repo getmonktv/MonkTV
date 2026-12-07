@@ -13,6 +13,8 @@ export type IconName =
   | 'settings'
   | 'gear'
   | 'play'
+  /** The Play glyph (docs/design/mark/seal-glyph.svg): every action that starts watching, in the accent. */
+  | 'seal'
   | 'back'
   | 'plus'
   | 'check'
@@ -136,6 +138,14 @@ function shapes(name: IconName, c: string): ReactElement {
       );
     case 'play':
       return <Path d="M7.5 5v14l11-7z" fill={c} />;
+    case 'seal':
+      return (
+        <Path
+          d="M7.61 3.71L19.71 10.66A1.55 1.55 0 0 1 19.71 13.34L7.61 20.29A1.55 1.55 0 0 1 5.3 18.95L5.3 5.05A1.55 1.55 0 0 1 7.61 3.71Z"
+          fill={c}
+          stroke="none"
+        />
+      );
     case 'back':
       return <Path d="M15 5l-7 7 7 7" />;
     case 'plus':

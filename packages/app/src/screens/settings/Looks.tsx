@@ -1,37 +1,35 @@
-// Appearance's pickers, drawn so a glance says what each choice does: the theme families as small pages in their own
-// colours and shapes, the mode as Auto | Dark | Light, the accents as swatches, the layouts as small Homes in this
-// device's shape (a phone's or a TV's). A tap or OK applies at once; the focus stays on the chosen tile.
+// Appearance's pickers (docs/design.md › Grounds and pigments), drawn so a glance says what each choice does: the
+// grounds as their day and night tones side by side, the pigments as Play buttons in their colour, the mode as Auto |
+// Day | Night with Pure black, the layouts as small Homes in this device's shape (a phone's or a TV's). Every device
+// has every choice. A tap or OK applies at once; the focus stays on the chosen tile.
 import type { ReactElement, ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import {
-  ACCENTS,
-  ACCENT_TONES,
-  FAMILIES,
-  FAMILY,
   Focusable,
+  GROUND,
+  GROUNDS,
   Icon,
   Line,
+  PIGMENT,
+  PIGMENTS,
   Segmented,
   Text,
-  accentFill,
   color,
-  paletteOf,
-  surface,
-  tint,
+  font,
+  groundOf,
+  pigmentOf,
   useUi,
-  veil,
-  type Palette,
   type Ui,
 } from '../../ui';
-import { Gradient } from '../../platform';
 import { settings, useSettings } from '../../state';
 import type { SettingsStrings } from './strings';
 
-const MODES = ['auto', 'dark', 'light'] as const;
+const MODES = ['auto', 'light', 'dark'] as const;
 const LAYOUTS = ['monktv', 'cards'] as const;
 type Keep = (focus: string) => void;
 
-/** A choice drawn as a picture with its name under it; the chosen one has an accent edge and a check. */
+/** A choice drawn as a picture with its name under it (card rules: the ring and ×1.05 under the focus); the chosen one
+ *  has a 1.5 px text edge. */
 function Tile({
   id,
   label,
@@ -50,7 +48,6 @@ function Tile({
 }): ReactElement {
   const u = useUi();
   const pad = u.stacked ? 8 : u.px(12);
-  const check = u.stacked ? 20 : u.px(32);
   return (
     <Focusable
       focusKey={id}
@@ -59,17 +56,15 @@ function Tile({
       role="button"
       checked={on}
       ringRadius={u.radius.panel}
-      style={[
-        surface(),
-        {
-          alignItems: 'center',
-          padding: pad,
-          borderRadius: u.radius.panel,
-          borderWidth: u.stacked ? 2 : u.px(3),
-          ...(on ? { borderColor: color.accent } : {}),
-          width,
-        },
-      ]}
+      style={{
+        alignItems: 'center',
+        padding: pad,
+        borderRadius: u.radius.panel,
+        backgroundColor: color.stone,
+        borderWidth: 1.5,
+        borderColor: on ? color.bone : color.hairline,
+        width,
+      }}
       onPress={onPress}
     >
       {children}
@@ -77,29 +72,10 @@ function Tile({
         variant="caption"
         tone={on ? 'bone' : 'ash'}
         numberOfLines={1}
-        style={{ marginTop: u.stacked ? 6 : u.px(10), fontWeight: on ? '600' : undefined }}
+        style={{ marginTop: u.stacked ? 6 : u.px(10) }}
       >
         {label}
       </Text>
-      {on ? (
-        <View
-          style={[
-            accentFill(),
-            {
-              position: 'absolute',
-              top: pad / 2,
-              right: pad / 2,
-              width: check,
-              height: check,
-              borderRadius: check / 2,
-              alignItems: 'center',
-              justifyContent: 'center',
-            },
-          ]}
-        >
-          <Icon name="check" size={Math.round(check * 0.6)} color={color.onAccent} />
-        </View>
-      ) : null}
     </Focusable>
   );
 }
@@ -107,111 +83,81 @@ function Tile({
 const rowStyle = (u: Ui): ViewStyle => ({ flexDirection: 'row', marginBottom: u.stacked ? 8 : u.px(12) });
 const between = (u: Ui, i: number): ViewStyle => (i ? { marginLeft: u.stacked ? 8 : u.px(16) } : {});
 
-/** Each family as a small page in its colours, in the mode drawn now, with its shape: its corners, its button (a pill
- *  or a rectangle, in its own accent; the chosen one in the accent in use) and its glow. A wide screen: one row; a
- *  phone: four and three. Picking one gives its accent too. */
-export function ThemeTiles({ t, keep }: { t: SettingsStrings; keep: Keep }): ReactElement {
+/** Each ground as its Paper and Night pages side by side, a line of text on each and the Play on the Night one. A
+ *  wide screen: one row; a phone: two and two. */
+export function GroundTiles({ t, keep }: { t: SettingsStrings; keep: Keep }): ReactElement {
   const u = useUi();
-  const id = useSettings((s) => s.theme);
-  const accent = useSettings((s) => s.accent);
+  const id = groundOf(useSettings((s) => s.theme));
   const h = u.stacked ? 52 : u.px(84);
-  const rows = u.stacked ? [FAMILIES.slice(0, 4), FAMILIES.slice(4)] : [FAMILIES];
+  const rows = u.stacked ? [GROUNDS.slice(0, 2), GROUNDS.slice(2)] : [GROUNDS];
   return (
     <>
       {rows.map((row, r) => (
         <View key={r} style={rowStyle(u)}>
-          {row.map((v, i) => {
-            const p = paletteOf({
-              family: v,
-              dark: color.dark,
-              oled: color.oled,
-              accent: v === id ? accent : FAMILY[v].accent,
-            });
-            return (
-              <View key={v} style={[between(u, i), { flex: 1 }]}>
-                <Tile
-                  id={`settings-theme-${v}`}
-                  label={t.themes[v]}
-                  on={id === v}
-                  onPress={() => {
-                    keep(`settings-theme-${v}`);
-                    settings.update({ theme: v, accent: FAMILY[v].accent });
-                  }}
-                >
-                  <ThemePage p={p} h={h} />
-                </Tile>
-              </View>
-            );
-          })}
-          {/* A phone's short row keeps the tiles' width. */}
-          {rows.length > 1 && row.length < rows[0]!.length ? <View style={[between(u, 1), { flex: 1 }]} /> : null}
+          {row.map((v, i) => (
+            <View key={v} style={[between(u, i), { flex: 1 }]}>
+              <Tile
+                id={`settings-theme-${v}`}
+                label={t.themes[v]}
+                on={id === v}
+                onPress={() => {
+                  keep(`settings-theme-${v}`);
+                  settings.update({ theme: v });
+                }}
+              >
+                <GroundPage v={v} h={h} />
+              </Tile>
+            </View>
+          ))}
         </View>
       ))}
     </>
   );
 }
 
-function ThemePage({ p, h }: { p: Palette; h: number }): ReactElement {
-  // The family's corners at this size: its panel radius, scaled to the tile.
-  const r = Math.max(2, Math.round(h * 0.16 * p.round));
-  const pad = Math.round(h * 0.14);
-  const bar = (width: `${number}%`, height: number, c: string): ReactElement => (
-    <View style={{ width, height, borderRadius: height / 2, backgroundColor: c }} />
+function GroundPage({ v, h }: { v: (typeof GROUNDS)[number]; h: number }): ReactElement {
+  const u = useUi();
+  const g = GROUND[v];
+  const pad = Math.round(h * 0.16);
+  const half = (page: string, ink: string, play: boolean): ReactElement => (
+    <View style={{ flex: 1, backgroundColor: page, padding: pad, justifyContent: 'space-between' }}>
+      <View>
+        <View
+          style={{ width: '70%', height: Math.max(3, Math.round(h * 0.09)), borderRadius: 2, backgroundColor: ink }}
+        />
+        <View
+          style={{
+            width: '90%',
+            height: Math.max(2, Math.round(h * 0.06)),
+            borderRadius: 2,
+            marginTop: Math.round(h * 0.08),
+            backgroundColor: ink,
+            opacity: 0.62,
+          }}
+        />
+      </View>
+      {play ? <Icon name="seal" size={Math.round(h * 0.28)} color={PIGMENT[pigmentOf(undefined)].night} /> : null}
+    </View>
   );
-  const button = Math.max(6, Math.round(h * 0.2));
   return (
     <View
       style={{
         alignSelf: 'stretch',
         height: h,
-        borderRadius: r,
-        backgroundColor: p.ink,
-        borderWidth: 1,
-        borderColor: veil(0.14, p),
-        padding: pad,
         flexDirection: 'row',
-        alignItems: 'center',
+        borderRadius: u.radius.poster,
         overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: color.hairline,
       }}
     >
-      {p.glowK ? (
-        <Gradient
-          direction="radial"
-          colors={[tint(Math.min(0.5, 0.3 * p.glowK), p), tint(0, p)]}
-          style={{ position: 'absolute', top: -h * 0.5, right: -h * 0.4, width: h * 1.3, height: h * 1.1 }}
-        />
-      ) : null}
-      <View
-        style={{
-          width: Math.round(h * 0.5),
-          height: '100%',
-          borderRadius: Math.max(2, Math.round(r * 0.6)),
-          backgroundColor: p.stone,
-          borderWidth: 1,
-          borderColor: p.hairline,
-        }}
-      />
-      <View style={{ flex: 1, marginLeft: Math.round(h * 0.12), justifyContent: 'center' }}>
-        {bar('85%', Math.max(4, Math.round(h * 0.1)), p.bone)}
-        <View style={{ height: Math.round(h * 0.07) }} />
-        {bar('60%', Math.max(3, Math.round(h * 0.07)), p.ash)}
-        <View style={{ height: Math.round(h * 0.11) }} />
-        <View
-          style={[
-            accentFill(p),
-            {
-              width: '70%',
-              height: button,
-              borderRadius: p.controls === 'pill' ? button / 2 : Math.max(1, Math.round(button * 0.22 * p.round)),
-            },
-          ]}
-        />
-      </View>
+      {half(g.paper[0]!, g.night[1]!, false)}
+      {half(g.night[0]!, g.paper[0]!, true)}
     </View>
   );
 }
 
-/** Auto, Dark, Light; under them, while the dark mode may show, Pure black. */
+/** Auto, Day, Night; under them, while Night may show, Pure black. */
 export function ModePicker({ t, keep }: { t: SettingsStrings; keep: Keep }): ReactElement {
   const u = useUi();
   const mode = useSettings((s) => s.mode);
@@ -246,61 +192,48 @@ export function ModePicker({ t, keep }: { t: SettingsStrings; keep: Keep }): Rea
   );
 }
 
-/** One round swatch per accent (in this theme's tone), in a row; the chosen one has a check. */
+/** One Play button per pigment, in its colour (its night tone, with a Night label) in a row; the chosen one has a 1.5 px
+ *  text edge. The mark, the app icon and the splash stay vermilion whatever is chosen. */
 export function Swatches({ t, keep }: { t: SettingsStrings; keep: Keep }): ReactElement {
   const u = useUi();
-  const id = useSettings((s) => s.accent);
-  const d = u.stacked ? 40 : u.px(72);
+  const id = pigmentOf(useSettings((s) => s.accent));
+  const h = u.stacked ? 36 : u.px(56);
   return (
-    // A phone: the six share one row.
-    <View
-      style={{ flexDirection: 'row', flexWrap: u.stacked ? 'nowrap' : 'wrap', marginBottom: u.stacked ? 8 : u.px(12) }}
-    >
-      {ACCENTS.map((a) => {
-        const tone = ACCENT_TONES[a][color.dark ? 'dark' : 'light'];
+    <View style={rowStyle(u)}>
+      {PIGMENTS.map((a, i) => {
         const on = a === id;
+        const fill = color.dark ? PIGMENT[a].night : PIGMENT[a].paper;
         return (
-          <Focusable
-            key={a}
-            focusKey={`settings-accent-${a}`}
-            testID={`settings-accent-${a}`}
-            label={t.accents[a]}
-            role="button"
-            checked={on}
-            ringRadius={u.radius.panel}
-            style={{
-              alignItems: 'center',
-              ...(u.stacked ? { flex: 1 } : { width: u.px(132), marginRight: u.px(12) }),
-              paddingVertical: u.stacked ? 8 : u.px(14),
-              borderRadius: u.radius.panel,
-            }}
-            onPress={() => {
-              keep(`settings-accent-${a}`);
-              settings.update({ accent: a });
-            }}
-          >
-            <View
-              style={{
-                width: d,
-                height: d,
-                borderRadius: d / 2,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: tone.accent,
-                backgroundImage: `linear-gradient(to bottom, ${tone.accentHi}, ${tone.accent})`,
+          <View key={a} style={[between(u, i), { flex: 1 }]}>
+            <Tile
+              id={`settings-accent-${a}`}
+              label={t.accents[a]}
+              on={on}
+              onPress={() => {
+                keep(`settings-accent-${a}`);
+                settings.update({ accent: a });
               }}
             >
-              {on ? <Icon name="check" size={Math.round(d * 0.46)} color={tone.onAccent} /> : null}
-            </View>
-            <Text
-              variant="caption"
-              tone={on ? 'bone' : 'ash'}
-              numberOfLines={1}
-              style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-            >
-              {t.accents[a]}
-            </Text>
-          </Focusable>
+              <View
+                style={{
+                  alignSelf: 'stretch',
+                  height: h,
+                  borderRadius: Math.round(0.22 * h),
+                  backgroundColor: fill,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="seal" size={Math.round(h * 0.42)} color={color.onAccent} />
+                {u.stacked ? null : (
+                  <Text variant="caption" style={[{ color: color.onAccent, marginLeft: u.px(8) }, font('600')]}>
+                    {t.play}
+                  </Text>
+                )}
+              </View>
+            </Tile>
+          </View>
         );
       })}
     </View>
@@ -337,7 +270,7 @@ export function LayoutTiles({ t, keep }: { t: SettingsStrings; keep: Keep }): Re
 
 /** A small wireframe of Home: MonkTV = a billboard over rows of small posters (a rail on the left on wide screens);
  *  Cards = rows of large cards, no billboard (a bar along the top on wide screens). A phone has its bar at the bottom in
- *  both. The chosen one is drawn in the accent, the other in the theme's greys. */
+ *  both. The chosen one is drawn in the text colour, the other in the line tones. */
 function MiniHome({
   cards,
   phone,
@@ -353,8 +286,8 @@ function MiniHome({
 }): ReactElement {
   const k = h / 100;
   const r = Math.max(2, Math.round(2.5 * k));
-  const fill = on ? tint(0.45) : veil(0.14);
-  const strong = on ? color.accent : veil(0.3);
+  const fill = on ? color.line2 : color.hairline;
+  const strong = on ? color.bone : color.line2;
   const gap = Math.max(2, Math.round(4 * k));
   const block = (style: ViewStyle, key?: number): ReactElement => (
     <View key={key} style={[{ borderRadius: r, backgroundColor: fill }, style]} />
@@ -382,7 +315,7 @@ function MiniHome({
         borderRadius: phone ? Math.round(10 * k) : Math.round(5 * k),
         backgroundColor: color.ink,
         borderWidth: 1,
-        borderColor: veil(0.16),
+        borderColor: color.hairline,
         overflow: 'hidden',
         flexDirection: phone ? 'column' : 'row',
       }}
@@ -392,7 +325,7 @@ function MiniHome({
         {!phone && cards ? bar({ width: '40%', height: Math.round(5 * k), marginBottom: 0 }) : null}
         {cards
           ? null
-          : block({ height: Math.round((phone ? 36 : 44) * k), backgroundColor: on ? tint(0.7) : veil(0.22) })}
+          : block({ height: Math.round((phone ? 36 : 44) * k), backgroundColor: on ? color.numeral : color.line2 })}
         {posters}
         {posters}
       </View>

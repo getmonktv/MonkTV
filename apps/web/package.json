@@ -3,14 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "imports": {
-    "#font": {
-      "tizen": "./src/font-tv.ts",
-      "webos": "./src/font-tv.ts",
-      "vidaa": "./src/font-tv.ts",
-      "default": "./src/font.ts"
-    }
-  },
   "scripts": {
     "dev": "vite --mode web",
     "build": "pnpm run build:web && pnpm run build:tizen && pnpm run build:webos && pnpm run build:vidaa && pnpm run build:desktop",
@@ -25,8 +17,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/onest": "5.3.1",
-    "@fontsource/onest": "5.3.1",
     "@juggle/resize-observer": "3.4.0",
     "@monktv/app": "workspace:0.1.0",
     "abortcontroller-polyfill": "1.7.8",

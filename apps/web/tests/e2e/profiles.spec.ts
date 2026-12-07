@@ -153,8 +153,8 @@ test.describe('TV', () => {
     await shot(page, 'P1-picker');
     await pickByKeys(page, annaId);
     await expect(page.getByTestId('profile-picker')).toHaveCount(0);
-    // A new profile's first opening: its guided setup (a kids profile's has no sources step).
-    await expect(page.getByTestId('setup-look')).toBeVisible();
+    // A new profile's first opening: its guided setup (a kids profile's has no sources step: only Done).
+    await expect(page.getByTestId('setup-done')).toBeVisible();
     await finishSetup(page);
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
     await shot(page, 'P1-kids-home');

@@ -12,7 +12,7 @@ import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
-import { color, scheme, surface, themed, tint, useUi } from './theme';
+import { color, scheme, themed, useUi } from './theme';
 import { Text } from './Text';
 import { toast } from './Toast';
 
@@ -21,17 +21,20 @@ const styles = themed((u) => ({
   box: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    borderRadius: u.radius.panel,
-    ...surface(color, true),
+    borderRadius: u.radius.control,
+    backgroundColor: color.card,
+    borderWidth: 1.5,
+    borderColor: color.card,
     minHeight: u.button,
   },
-  typing: { backgroundColor: color.cardFocus, borderColor: tint(0.6) },
+  // Typing: the surface with a 1.5 px text edge.
+  typing: { backgroundColor: color.stone, borderColor: color.bone },
   input: {
     ...u.type.body,
     color: color.bone,
     minHeight: u.button,
     flex: 1,
-    borderRadius: u.radius.panel,
+    borderRadius: u.radius.control,
     paddingHorizontal: u.stacked ? 14 : u.px(24),
     // The ring is the focus; the browser draws none.
     ...({ outlineStyle: 'none' } as unknown as TextStyle),
@@ -49,7 +52,7 @@ export interface TextFieldProps {
   placeholder?: string;
   secret?: boolean;
   keyboard?: 'default' | 'url' | 'numeric';
-  /** Shown under the field, in ember. */
+  /** Shown under the field, in words (never red). */
   error?: string;
   note?: string;
   focusKey?: string;
@@ -191,10 +194,10 @@ export function TextField(p: TextFieldProps): ReactElement {
             size={u.stacked ? u.button : u.px(52)}
           />
         ) : null}
-        <Ring u={u} radius={u.radius.panel} on={focused || open} />
+        <Ring u={u} radius={u.radius.control} on={focused || open} />
       </View>
       {p.error ? (
-        <Text variant="caption" tone="ember" style={st.note}>
+        <Text variant="caption" style={st.note}>
           {p.error}
         </Text>
       ) : p.note ? (

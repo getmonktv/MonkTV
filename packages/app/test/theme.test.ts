@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  ACCENTS,
-  FAMILIES,
-  FAMILY,
+  BRAND,
+  GROUND,
+  GROUNDS,
+  PIGMENT,
+  PIGMENTS,
   color,
   fade,
   media,
@@ -10,22 +12,22 @@ import {
   scrim,
   setTheme,
   themed,
-  tint,
   uiFor,
-  veil,
   type Choice,
   type Palette,
 } from '../src/ui/theme';
 
 type Rgb = [number, number, number];
 const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-const rgba = (s: string): [Rgb, number] => {
+/** A colour as rgb and alpha (`#rrggbb` is opaque). */
+const parse = (s: string): [Rgb, number] => {
+  if (s[0] === '#') return [hex(s), 1];
   const n = s.slice(5, -1).split(',').map(Number);
   return [[n[0]!, n[1]!, n[2]!], n[3]!];
 };
-/** `top` (rgba) over `under`. */
+/** `top` over `under`. */
 const over = (top: string, under: Rgb): Rgb => {
-  const [c, a] = rgba(top);
+  const [c, a] = parse(top);
   return c.map((v, i) => v * a + under[i]! * (1 - a)) as Rgb;
 };
 const lum = (c: Rgb): number => {
@@ -40,125 +42,165 @@ const ratio = (a: Rgb, b: Rgb): number => {
   return (x! + 0.05) / (y! + 0.05);
 };
 const WHITE: Rgb = [255, 255, 255];
+const on = (fg: string, bg: Rgb): number => ratio(over(fg, bg), bg);
 
-/** A card's fill over the page (a translucent one, or an opaque one). */
-const card = (p: Palette): Rgb => (p.card[0] === '#' ? hex(p.card) : over(p.card, hex(p.ink)));
-
-/** Every pair the UI draws (text 4.5:1, the ring and progress 3:1). */
+/** Every pair the doc gates (docs/design.md › Colour): text 4.5, shapes 3. */
 function pairs(p: Palette): [string, number, number][] {
-  const m = p.dark ? p : paletteOf({ family: p.family, dark: true, oled: false, accent: p.accentId });
-  return [
-    ['bone on a card', 4.5, ratio(hex(p.bone), card(p))],
-    ['ash on a card', 4.5, ratio(hex(p.ash), card(p))],
-    ['accent text on ink', 4.5, ratio(hex(p.accent), hex(p.ink))],
-    ['accent text on a selected tint', 4.5, ratio(hex(p.accent), over(tint(0.16, p), hex(p.ink)))],
-    ['onAccent on the lit top', 4.5, ratio(hex(p.onAccent), hex(p.accentHi))],
-    ['ring on a card', 3, ratio(hex(p.accent), card(p))],
-    ['bone on ink', 4.5, ratio(hex(p.bone), hex(p.ink))],
-    ['bone on stone', 4.5, ratio(hex(p.bone), hex(p.stone))],
-    ['ash on ink', 4.5, ratio(hex(p.ash), hex(p.ink))],
-    ['ash on stone', 4.5, ratio(hex(p.ash), hex(p.stone))],
-    ['ash on a focus fill over stone', 4.5, ratio(hex(p.ash), over(veil(0.1, p), hex(p.stone)))],
-    ['bone on a focus fill over ink', 4.5, ratio(hex(p.bone), over(veil(0.1, p), hex(p.ink)))],
-    ['ember on ink', 4.5, ratio(hex(p.ember), hex(p.ink))],
-    ['ember on stone', 4.5, ratio(hex(p.ember), hex(p.stone))],
-    ['onAccent on accent', 4.5, ratio(hex(p.onAccent), hex(p.accent))],
-    ['ink on bone', 4.5, ratio(hex(p.ink), hex(p.bone))],
-    ['white on emberFill', 4.5, ratio(WHITE, hex(p.emberFill))],
-    ['ring on ink', 3, ratio(hex(p.accent), hex(p.ink))],
-    ['ring on stone', 3, ratio(hex(p.accent), hex(p.stone))],
-    ['ring inside media', 3, ratio(hex(m.accent), hex(m.ink))],
-    ['progress on its track over ink', 3, ratio(hex(p.accent), over(veil(0.2, p), hex(p.ink)))],
-    ['progress on its track over stone', 3, ratio(hex(p.accent), over(veil(0.2, p), hex(p.stone)))],
-    ['media text on a 0.85 scrim over white art', 4.5, ratio(hex(m.bone), over(scrim(0.85, m), WHITE))],
-    ['media ash on a 0.85 scrim over white art', 4.5, ratio(hex(m.ash), over(scrim(0.85, m), WHITE))],
-    ['a media icon on a 0.55 scrim over white art', 3, ratio(hex(m.bone), over(scrim(0.55, m), WHITE))],
+  const page = hex(p.ink);
+  const grounds: [string, Rgb][] = [
+    ['page', page],
+    ['surface', hex(p.stone)],
+    ['raised', hex(p.card)],
   ];
+  const out: [string, number, number][] = [];
+  for (const [name, g] of grounds) {
+    out.push([`text on ${name}`, 4.5, on(p.bone, g)]);
+    out.push([`text2 on ${name}`, 4.5, on(p.ash, g)]);
+    out.push([`text on wash over ${name}`, 4.5, ratio(hex(p.bone), over(p.wash, g))]);
+    out.push([`text on washHi over ${name}`, 4.5, ratio(hex(p.bone), over(p.cardFocus, g))]);
+    out.push([`ring on ${name}`, 3, on(p.ring, g)]);
+  }
+  const scrimOnWhite = over(media.scrim, WHITE);
+  out.push(
+    ['onAccent on accent', 4.5, ratio(hex(p.onAccent), hex(p.accent))],
+    ['onPressed on pressed', 4.5, ratio(hex(p.onPressed), hex(p.accentHi))],
+    ['onSolid on solid', 4.5, ratio(hex(p.onSolid), hex(p.solid))],
+    ['Paper on the scrim over a white frame', 4.5, ratio(hex(media.bone), scrimOnWhite)],
+    ['accent on page', 3, ratio(hex(p.accent), page)],
+    ['accent on raised', 3, ratio(hex(p.accent), hex(p.card))],
+    ['accentOnSolid on solid', 3, ratio(hex(p.accentOnSolid), hex(p.solid))],
+    ['glyph on page', 3, ratio(hex(p.glyph), page)],
+    ['glyph on surface', 3, ratio(hex(p.glyph), hex(p.stone))],
+    ['the Stone Play on page', 3, ratio(hex(BRAND.stone), page)],
+    ['the Stone Play on surface', 3, ratio(hex(BRAND.stone), hex(p.stone))],
+    ['switch off knob on washHi over surface', 3, ratio(hex(p.ash), over(p.cardFocus, hex(p.stone)))],
+    ['switch off knob on washHi over raised', 3, ratio(hex(p.ash), over(p.cardFocus, hex(p.card)))],
+    ['progress fill on line2 over page', 3, ratio(hex(p.bone), over(p.line2, page))],
+    ['progress fill on line2 over surface', 3, ratio(hex(p.bone), over(p.line2, hex(p.stone)))],
+    ['seek fill on line2, on the scrim over white', 3, ratio(hex(media.bone), over(media.line2, scrimOnWhite))],
+    [
+      'seek fill on buffered (Paper 35 %), on the scrim over white',
+      3,
+      ratio(hex(media.bone), over(`rgba(${media.lineRgb},0.35)`, scrimOnWhite)),
+    ],
+    ['LIVE frame on Night', 3, ratio(hex(media.accent), hex(media.ink))],
+    ['numeral on page', 3, ratio(over(p.numeral, page), page)],
+  );
+  return out;
 }
 
-const NAVY: Choice = { family: 'navy', dark: true, oled: false, accent: 'gold' };
-afterEach(() => setTheme(NAVY));
+const MODES = [
+  [true, false],
+  [true, true],
+  [false, false],
+] as const;
+const START: Choice = { ground: 'warm', dark: true, oled: false, pigment: 'vermilion' };
+afterEach(() => setTheme(START));
 
 describe('themes', () => {
-  it('every pair the UI draws is readable in every family, mode and accent (WCAG 2.2)', () => {
+  it('every pair the doc gates is readable on every ground, pigment and mode (WCAG 2)', () => {
     const low: string[] = [];
-    for (const family of FAMILIES)
-      for (const [dark, oled] of [
-        [true, false],
-        [true, true],
-        [false, false],
-      ] as const)
-        for (const a of ACCENTS) {
-          const p = paletteOf({ family, dark, oled, accent: a });
+    for (const ground of GROUNDS)
+      for (const [dark, oled] of MODES)
+        for (const pigment of PIGMENTS) {
+          const p = paletteOf({ ground, dark, oled, pigment });
+          // media follows the palette as setTheme sets it.
+          setTheme({ ground, dark, oled, pigment });
           for (const [name, min, got] of pairs(p))
-            if (got < min) low.push(`${p.id} ${a}: ${name} ${got.toFixed(2)} < ${min}`);
+            if (got < min) low.push(`${p.id} ${pigment}: ${name} ${got.toFixed(2)} < ${min}`);
         }
     expect(low).toEqual([]);
   });
 
-  it('each family has both modes, its accent and its shape; OLED is its dark mode on black', () => {
-    for (const family of FAMILIES) {
-      const dark = paletteOf({ family, dark: true, oled: false, accent: 'nope' as never });
-      const light = paletteOf({ family, dark: false, oled: true, accent: 'nope' as never });
-      const black = paletteOf({ family, dark: true, oled: true, accent: 'gold' });
-      expect(dark.accentId).toBe(FAMILY[family].accent);
-      expect([dark.dark, light.dark, light.oled]).toEqual([true, false, false]);
-      expect(dark.ink).toBe(FAMILY[family].dark.ink);
-      expect(light.ink).toBe(FAMILY[family].light.ink);
-      expect(black.ink).toBe('#000000');
-      expect(black.pageRgb).toBe('0,0,0');
-      expect(dark.round).toBe(FAMILY[family].shape.round);
-    }
-    // Graphite is flat and sharp; Rosé round with pill controls.
-    setTheme({ family: 'graphite' });
-    const sharp = uiFor(1920, 1080);
-    expect(color.card).toBe(color.cardHi);
-    expect(sharp.radius.control).toBeLessThan(sharp.button / 2);
-    setTheme({ family: 'rose' });
-    const round = uiFor(1920, 1080);
-    expect(round.radius.panel).toBeGreaterThan(sharp.radius.panel);
-    expect(round.radius.control).toBe(999);
+  it('the doc measures Warm and Vermilion as it says', () => {
+    const night = paletteOf(START);
+    const day = paletteOf({ ...START, dark: false });
+    const r = (a: string, b: string): number => Math.round(ratio(hex(a), hex(b)) * 100) / 100;
+    expect(r(night.onAccent, night.accent)).toBe(4.62);
+    expect(r(night.onPressed, night.accentHi)).toBe(5.15);
+    expect(r(day.accent, day.ink)).toBe(3.54);
+    expect(r(day.ash, day.card)).toBe(4.5);
+    expect([night.ink, night.stone, night.card, day.ink, day.stone, day.card]).toEqual([
+      '#0F0D0B',
+      '#1B1713',
+      '#2A241F',
+      '#F2EBDD',
+      '#FAF6EE',
+      '#E8E0D0',
+    ]);
+    // Night's text is Paper, Day's is Ink; the focus ring is the text colour, never the accent.
+    expect([night.bone, day.bone, night.ring, day.ring]).toEqual(['#F2EBDD', '#1B1713', '#F2EBDD', '#1B1713']);
   });
 
-  it('switches the palette in place, keeps media dark, and makes every themed style again', () => {
+  it('each ground has its tones; Pure black only changes the page; pigments change only the accent role', () => {
+    for (const ground of GROUNDS) {
+      const night = paletteOf({ ground, dark: true, oled: false, pigment: 'vermilion' });
+      const black = paletteOf({ ground, dark: true, oled: true, pigment: 'vermilion' });
+      const day = paletteOf({ ground, dark: false, oled: true, pigment: 'vermilion' });
+      expect([night.ink, day.ink, day.oled]).toEqual([GROUND[ground].night[0], GROUND[ground].paper[0], false]);
+      expect(black.ink).toBe('#000000');
+      const { id: _a, ink: _b, oled: _c, pageRgb: _d, ...rest } = black;
+      const { id: _e, ink: _f, oled: _g, pageRgb: _h, ...same } = night;
+      expect(rest).toEqual(same);
+      for (const pigment of PIGMENTS) {
+        const p = paletteOf({ ground, dark: true, oled: false, pigment });
+        expect(p.accent).toBe(PIGMENT[pigment].night);
+        expect({ ...p, accent: '', accentHi: '', accentOnSolid: '', pigment: '' }).toEqual({
+          ...night,
+          accent: '',
+          accentHi: '',
+          accentOnSolid: '',
+          pigment: '',
+        });
+      }
+    }
+    // Unknown names draw the defaults.
+    expect(paletteOf({ ground: 'nope' as never, dark: true, oled: false, pigment: 'nope' as never })).toEqual(
+      paletteOf(START),
+    );
+  });
+
+  it('one shape for every theme: corners, controls and rings come from the input, not the ground', () => {
+    const tv = uiFor(1920, 1080, true);
+    expect(tv.radius).toMatchObject({ poster: 6, panel: 16, chip: 6, sheet: 24, stamp: 2 });
+    expect(tv.radius.control).toBe(Math.round(0.22 * tv.button));
+    expect([tv.ring, tv.ringGap]).toEqual([3, 4]);
+    const phone = uiFor(390, 844, false);
+    expect(phone.radius).toMatchObject({ poster: 4, panel: 12 });
+    expect([phone.ring, phone.ringGap]).toEqual([2, 2]);
+    const desk = uiFor(1920, 1080, false);
+    expect([desk.ring, desk.ringGap]).toEqual([2, 2]);
+    setTheme({ ground: 'graphite', dark: false });
+    expect(uiFor(1920, 1080, true).radius).toEqual(tv.radius);
+  });
+
+  it('switches the palette in place, keeps media Night, and makes every themed style again', () => {
     const styles = themed(() => ({ bg: color.ink }));
-    const navy = uiFor(390, 844);
-    expect(styles(navy).bg).toBe('#0A1020');
+    const warm = uiFor(390, 844);
+    expect(styles(warm).bg).toBe('#0F0D0B');
     setTheme({ dark: false });
-    expect(color.ink).toBe(FAMILY.navy.light.ink);
-    expect(media.ink).toBe(FAMILY.navy.dark.ink);
-    const light = uiFor(390, 844);
-    expect(light).not.toBe(navy);
-    expect(styles(light).bg).toBe(FAMILY.navy.light.ink);
+    expect(color.ink).toBe('#F2EBDD');
+    expect(media.ink).toBe('#0F0D0B');
+    const day = uiFor(390, 844);
+    expect(day).not.toBe(warm);
+    expect(styles(day).bg).toBe('#F2EBDD');
     // The same theme again changes nothing.
     setTheme({ dark: false });
-    expect(uiFor(390, 844)).toBe(light);
-    setTheme({ family: 'ember' });
-    expect(media.ink).toBe(FAMILY.ember.dark.ink);
+    expect(uiFor(390, 844)).toBe(day);
+    setTheme({ ground: 'indigo', pigment: 'cobalt' });
+    expect(media.ink).toBe(GROUND.indigo.night[0]);
+    expect(media.accent).toBe(PIGMENT.cobalt.night);
+    expect(color.accent).toBe(PIGMENT.cobalt.paper);
     setTheme({ dark: true, oled: true });
     expect(media.ink).toBe('#000000');
-    setTheme({ family: 'nope' as never });
-    expect(color.family).toBe('navy');
   });
 
-  it('the accent is chosen apart from the theme, kept across theme changes, and media follow it', () => {
-    setTheme({ accent: 'violet' });
-    const violet = color.accent;
-    expect(color.accentId).toBe('violet');
-    setTheme({ dark: false });
-    expect(color.accentId).toBe('violet');
-    // Darker on a light page; media stay dark with the dark tone.
-    expect(color.accent).not.toBe(violet);
-    expect(media.accent).toBe(violet);
-    setTheme({ accent: 'nope' as never });
-    expect(color.accentId).toBe('gold');
-  });
-
-  it('fades keep the page colour; dim is lighter on a light page', () => {
+  it('fades keep the page colour; scrims are Night', () => {
     setTheme({ dark: false });
     expect(fade(0)).toBe(`rgba(${color.pageRgb},0)`);
-    expect(color.pageRgb).toBe('243,245,249');
-    expect(scrim(0.5)).toBe('rgba(10,16,32,0.5)');
+    expect(color.pageRgb).toBe('242,235,221');
+    expect(scrim(0.5)).toBe('rgba(15,13,11,0.5)');
+    expect(color.scrim).toBe('rgba(15,13,11,0.8)');
     setTheme({ dark: true });
     expect(fade(0.5)).toBe(scrim(0.5));
   });

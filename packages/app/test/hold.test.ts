@@ -3,8 +3,8 @@ import { heldTo } from '../src/ui/motion';
 import { motion } from '../src/ui/theme';
 
 describe('a held press', () => {
-  it('presses in at once where nothing sinks (Android under its ripple, TVs, the web)', () => {
-    expect(heldTo('press', true, true)).toEqual({ scale: 0.97, opacity: 0.9, ms: motion.pressMs });
+  it('presses in at once where nothing sinks (TVs, the web; Android shows its ripple instead)', () => {
+    expect(heldTo('press', true, true)).toEqual({ scale: 0.97, opacity: 1, ms: motion.pressMs });
     expect(heldTo('press', false, true)).toEqual({ scale: 1, opacity: 1, ms: motion.fastMs });
   });
 

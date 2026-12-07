@@ -70,7 +70,7 @@ const Item = memo(function Item({
       onPress={() => (reason ? toast(reason, 'error') : onPick())}
       focusStyle={{ backgroundColor: color.cardFocus }}
       style={{
-        ...surface(color, true),
+        ...surface(color),
         borderRadius: u.radius.panel,
         padding: u.stacked ? 12 : u.px(20),
         marginBottom: u.stacked ? 8 : u.px(14),
@@ -151,7 +151,7 @@ function GroupView({
           {g.source.entry.name}
         </Text>
         {/* A list still loading is no error. */}
-        <Text variant="caption" tone={g.state === 'error' && g.error !== 'not-ready' ? 'ember' : 'ash'}>
+        <Text variant="caption" tone={g.state === 'error' && g.error !== 'not-ready' ? 'bone' : 'ash'}>
           {status}
         </Text>
       </View>
@@ -344,7 +344,7 @@ export function AddSourceSheet({ onClose, onAddSource }: { onClose(): void; onAd
   return (
     <Sheet focusKey="title-add" onClose={onClose} testID="title-add-sheet">
       <EmptyState
-        icon="sources"
+        mood="still"
         title={t.addTitle}
         body={t.addBody}
         action={{

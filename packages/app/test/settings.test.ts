@@ -20,21 +20,29 @@ describe('settings', () => {
     const s = createSettings(kv);
     await s.open('app:settings');
     expect(s.getState()).toMatchObject({
-      theme: 'navy',
-      mode: 'dark',
+      theme: 'warm',
+      accent: 'vermilion',
+      mode: 'auto',
       oled: false,
       motion: true,
       trailers: true,
       home: {},
     });
     const home = { order: ['top10-movie', 'continue'], custom: [] };
-    s.update({ theme: 'nord', mode: 'light', motion: false, trailers: false, home });
+    s.update({ theme: 'moss', accent: 'pine', mode: 'light', motion: false, trailers: false, home });
     const again = createSettings(kv);
     await again.open('app:settings');
-    expect(again.getState()).toMatchObject({ theme: 'nord', mode: 'light', motion: false, trailers: false, home });
+    expect(again.getState()).toMatchObject({
+      theme: 'moss',
+      accent: 'pine',
+      mode: 'light',
+      motion: false,
+      trailers: false,
+      home,
+    });
   });
 
-  it('a theme saved as one of the three old palettes becomes Navy in its mode', async () => {
+  it('a theme saved as one of the three old palettes becomes Indigo in its mode', async () => {
     for (const [old, want] of [
       ['blue', { mode: 'dark', oled: false }],
       ['oled', { mode: 'dark', oled: true }],
@@ -44,7 +52,24 @@ describe('settings', () => {
       await kv.set('app:settings', { theme: old, accent: 'rose' });
       const s = createSettings(kv);
       await s.open('app:settings');
-      expect(s.getState()).toMatchObject({ theme: 'navy', accent: 'rose', ...want });
+      expect(s.getState()).toMatchObject({ theme: 'indigo', accent: 'vermilion', ...want });
+    }
+  });
+
+  it('families and accents saved before Ink & seal become grounds and pigments without a prompt', async () => {
+    const families = { navy: 'indigo', graphite: 'graphite', nord: 'graphite', forest: 'moss', ocean: 'moss' };
+    const more = { ember: 'warm', rose: 'warm', nope: 'warm' };
+    const accents = { gold: 'ochre', green: 'pine', blue: 'cobalt', violet: 'cobalt', rose: 'vermilion' };
+    const pairs = Object.entries({ ...families, ...more });
+    const tones = Object.entries({ ...accents, orange: 'vermilion', nope: 'vermilion' });
+    for (let i = 0; i < Math.max(pairs.length, tones.length); i++) {
+      const [theme, ground] = pairs[i % pairs.length]!;
+      const [accent, pigment] = tones[i % tones.length]!;
+      const kv = testKv();
+      await kv.set('app:settings', { theme, accent, mode: 'light' });
+      const s = createSettings(kv);
+      await s.open('app:settings');
+      expect(s.getState()).toMatchObject({ theme: ground, accent: pigment, mode: 'light' });
     }
   });
 

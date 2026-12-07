@@ -182,7 +182,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           title={t.pinNew}
           onDone={(pin) => {
             profiles.edit(id, { pin });
-            toast(t.pinSaved);
+            toast(t.pinSaved, 'success');
           }}
           onClose={() => setAsk(undefined)}
         />
@@ -192,7 +192,6 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           title={p.removeTitle.replace('{name}', name)}
           body={p.removeBody}
           confirm={t.removeGo}
-          danger
           onConfirm={() => {
             nav.back();
             void removeProfile(id);

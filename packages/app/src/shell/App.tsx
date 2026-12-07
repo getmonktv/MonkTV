@@ -94,11 +94,11 @@ function boot(): void {
 }
 
 type Looks = Pick<SettingsState, 'theme' | 'mode' | 'oled' | 'accent'>;
-/** The theme of these settings: Auto is the device's appearance where it reports one, else dark (TVs). */
+/** The theme of these settings: Auto is the device's appearance where it reports one, else Night (TVs). */
 const drawTheme = (s: Looks, force = false): void => {
   const auto = s.mode === 'auto';
   const dark = auto ? (platform.systemScheme?.dark() ?? true) : s.mode === 'dark';
-  setTheme({ family: s.theme, dark, oled: s.oled, accent: s.accent }, { auto, force });
+  setTheme({ ground: s.theme, dark, oled: s.oled, pigment: s.accent }, { auto, force });
 };
 
 /** The user's theme, accent and Animations switch, now and whenever they change (and the device's appearance, in
@@ -222,7 +222,7 @@ function Shell(): ReactElement {
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
   const fit = useStore(videoBox, (s) => s.fit);
-  const themeId = useStore(theme, (s) => `${s.id}-${s.accent}`);
+  const themeId = useStore(theme, (s) => `${s.id}-${s.pigment}`);
   const picking = !!useProfiles((s) => s.picking);
   // The profile in use is new: its guided setup takes the sections' place (Settings' page, no menu) until it is done.
   // Where Settings is a page of each tab (an iPhone's bar has no Settings tab), it is a page of Home's; a swipe back that
@@ -322,7 +322,7 @@ function Shell(): ReactElement {
             render={render}
             hidden={!menu}
             scheme={scheme()}
-            tint={color.accent}
+            tint={color.bone}
           />
         )}
         {menu && !picking && bar !== 'system' ? <Menu active={active} /> : null}

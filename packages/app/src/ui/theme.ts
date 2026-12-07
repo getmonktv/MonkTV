@@ -1,7 +1,8 @@
-// Tokens, themes and viewport scaling. Sizes are px on a 1920×1080 TV; wide viewports (TV, desktop, tablet) scale them,
-// a small viewport ("stacked": phones) has its own table and scrolls as one page. Colours come from the theme in use:
-// one `color` object, changed in place by setTheme, after which the shell remounts everything themed once. A theme is a
-// family (its colours in a dark and a light mode, and its shape: corners, controls, glows, glass) with an accent.
+// Tokens, themes and viewport scaling (docs/design.md › Look). Sizes are px on a 1920×1080 TV; wide viewports (TV,
+// desktop, tablet) scale them, a small viewport ("stacked": phones) has its own table and scrolls as one page. Colours
+// come from the theme in use: one `color` object, changed in place by setTheme, after which the shell remounts
+// everything themed once. A theme is a ground (Warm, Indigo, Moss, Graphite) by day (Paper) or night (Night, or Pure
+// black) with a pigment that recolours only the accent role. Fills are flat: no glow, glass, blur or gradient.
 import { createContext, useContext } from 'react';
 import { useWindowDimensions, type TextStyle } from 'react-native';
 import { createStore } from 'zustand/vanilla';
@@ -10,285 +11,197 @@ import { platform } from '../platform';
 import { config } from '../config';
 import type { IconName } from './Icon';
 
-/** A theme family: a dark and a light palette, a default accent and a shape (corners, glows, glass). */
-export type FamilyId = 'navy' | 'graphite' | 'nord' | 'ocean' | 'forest' | 'ember' | 'rose';
-export const FAMILIES: readonly FamilyId[] = ['navy', 'graphite', 'nord', 'ocean', 'forest', 'ember', 'rose'];
-export type AccentId = 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
-export const ACCENTS: readonly AccentId[] = ['gold', 'blue', 'violet', 'green', 'rose', 'orange'];
+export type GroundId = 'warm' | 'indigo' | 'moss' | 'graphite';
+export const GROUNDS: readonly GroundId[] = ['warm', 'indigo', 'moss', 'graphite'];
+export type PigmentId = 'vermilion' | 'ochre' | 'pine' | 'cobalt';
+export const PIGMENTS: readonly PigmentId[] = ['vermilion', 'ochre', 'pine', 'cobalt'];
 
-/** What a family changes beyond its colours, all through tokens (Ui.radius, surface(), glow(), PageGlow). */
-interface Shape {
-  /** Corners of art and panels, × the base (sharp 0.45 … round 1.7). */
-  round: number;
-  /** Buttons, chips and choice tracks: pills, or rectangles with the family's corners. */
-  controls: 'pill' | 'rect';
-  /** The page's glows and the focus glow, × (0: none). */
-  glow: number;
-  /** A card's light from the top, × (0: flat cards). */
-  glass: number;
-}
+/** A ground's tones: Night page / surface / raised and Paper page / surface / raised. Text on Night is the Paper page,
+ *  text on Paper the Night surface. */
+export const GROUND: Readonly<Record<GroundId, { night: readonly string[]; paper: readonly string[] }>> = {
+  warm: { night: ['#0F0D0B', '#1B1713', '#2A241F'], paper: ['#F2EBDD', '#FAF6EE', '#E8E0D0'] },
+  indigo: { night: ['#0C1018', '#181C24', '#272B32'], paper: ['#E9EDF1', '#F6F8F9', '#DFE3E7'] },
+  moss: { night: ['#0D110E', '#191D19', '#272B28'], paper: ['#E6EBE4', '#F5F7F4', '#DEE3DD'] },
+  graphite: { night: ['#0E0E0F', '#1A1A1B', '#292929'], paper: ['#EDEDEB', '#F8F8F7', '#E3E3E1'] },
+};
 
-/** One family in one mode with its accent. The accent is the one colour of primary actions, selection, links, progress
- *  and the focus; every other colour is the family's greys. Surfaces are translucent fills with a top light and a
- *  hairline edge over a page with soft glows: glass without blur, cheap on slow TVs. */
-export interface Palette extends Shape {
-  /** family-mode(-oled): what Ui and the themed subtree are keyed on. */
+/** A pigment: the accent by night, by day (a deeper tone where the night one is under 3:1 on a Paper page or raised
+ *  fill) and pressed (Paper on it ≥ 5.15). Labels on the accent are Night in both modes. */
+export const PIGMENT: Readonly<Record<PigmentId, { night: string; paper: string; deep: string }>> = {
+  vermilion: { night: '#E0432A', paper: '#E0432A', deep: '#B5321B' },
+  ochre: { night: '#D99A2B', paper: '#A57521', deep: '#805B19' },
+  pine: { night: '#3E9C74', paper: '#388E6A', deep: '#2B6D51' },
+  cobalt: { night: '#5B7FD6', paper: '#597CD2', deep: '#445FA1' },
+};
+
+/** Brand colours of the identity, whatever the theme: the mark, the app icon and the splash stay vermilion on Night. */
+export const BRAND = {
+  night: '#0F0D0B',
+  ink: '#1B1713',
+  paper: '#F2EBDD',
+  seal: '#E0432A',
+  /** The Play when one eye is open, on both grounds (never on raised or over a picture). */
+  stone: '#7A7166',
+} as const;
+
+/** A ground by name: an unknown one is Warm (saved families map to grounds when settings load, state/settings.ts). */
+export const groundOf = (v: string | undefined): GroundId => (v && v in GROUND ? (v as GroundId) : 'warm');
+/** A pigment by name: an unknown one is Vermilion. */
+export const pigmentOf = (v: string | undefined): PigmentId => (v && v in PIGMENT ? (v as PigmentId) : 'vermilion');
+
+/** One ground in one mode with its pigment: the roles of docs/design.md › Colour (the old field names kept where the
+ *  doc keeps them: page `ink`, surface `stone`, raised `card`, text `bone`, text2 `ash`, line `hairline`, washHi
+ *  `cardFocus`, pressed `accentHi`). */
+export interface Palette {
+  /** ground-mode(-oled): what Ui and the themed subtree are keyed on. */
   id: string;
-  family: FamilyId;
-  accentId: AccentId;
-  /** Dark page: light text, light status-bar icons, the native dark scheme. */
+  ground: GroundId;
+  pigment: PigmentId;
+  /** Night: light text, light status-bar icons, the native dark scheme. */
   dark: boolean;
-  /** The dark mode on a true black page. */
+  /** Night on a true black page (Pure black). */
   oled: boolean;
-  /** Page background; text on bone fills. */
+  /** page: the page background. */
   ink: string;
-  /** Solid surfaces: placeholders, skeletons, art boxes. */
+  /** surface: sheets, dialogs, toasts, the dock, Lines, the TV drawer. */
   stone: string;
-  /** Text, icons. */
+  /** raised: TV controls at rest, disabled fills, text fields, chips at rest on TV, skeletons. */
+  card: string;
+  /** text: all text, icons in buttons. */
   bone: string;
-  /** Secondary text and icons. */
+  /** text2: secondary text, never inside a wash or washHi fill. */
   ash: string;
+  /** Icons at rest only (the rail), the Stone Play. */
+  glyph: string;
+  /** Play at rest on touch, focus fills on TV, inverted rows; onSolid: what sits on them. */
+  solid: string;
+  onSolid: string;
+  /** Red marks on a solid fill (playing bars on an inverted row). */
+  accentOnSolid: string;
+  /** Focus rings. */
+  ring: string;
+  /** line: hairlines, card and sheet edges. line2: secondary button and quality chip edges, every track. */
+  hairline: string;
+  line2: string;
+  /** Mouse hover, a secondary button's fill on touch, past guide cells. */
+  wash: string;
+  /** washHi: a selected chip or segment, the on-air guide cell, ripples, buffered on media. */
+  cardFocus: string;
+  /** Top 10 numerals at rest. */
+  numeral: string;
+  /** HUD lines, discs over video, the title note pill, skip and gesture pills. */
+  scrim: string;
+  /** Play, live, focus on what plays (docs/design.md › One red). */
   accent: string;
-  /** The lit top of the accent's gradient (primary buttons). */
+  /** pressed: every pressed fill. */
   accentHi: string;
-  /** rgb of the accent: tints (selected pills, badges) and the focus glow. */
-  accentRgb: string;
-  /** Text and icons on accent. */
+  /** Labels on the accent. */
   onAccent: string;
-  /** The live dot, the now-line, error text. */
-  ember: string;
-  /** The LIVE chip and a danger button, with ON_EMBER text. */
-  emberFill: string;
-  /** rgb of the page (fade), of dark over media (scrim, dim) and of hairlines (veil). */
+  /** Labels and glyphs on a pressed fill. */
+  onPressed: string;
+  /** Behind dialogs and sheets. */
+  cover: string;
+  /** rgb of the page (fades), of Night (scrims over media) and of the text (lines and washes). */
   pageRgb: string;
   scrimRgb: string;
   lineRgb: string;
-  /** dim(a) = scrim(a · dimK): a lighter modal cover on a light page. */
-  dimK: number;
-  /** A card's fill, the top of its light, a focused card's fill and the hairline around cards. */
-  card: string;
-  cardHi: string;
-  cardFocus: string;
-  hairline: string;
-  /** rgb of the page's neutral glow, and how strong glows are (0 = none). */
-  glowRgb: string;
-  glowK: number;
 }
 
-/** A mode's own colours: the page, solid surfaces, text, secondary text, the neutral glow (rgb) and, light modes, the
- *  opaque card. */
-interface Tones {
-  ink: string;
-  stone: string;
-  bone: string;
-  ash: string;
-  glow: string;
-  card?: string;
-}
-export interface Family {
-  accent: AccentId;
-  dark: Tones;
-  light: Tones;
-  shape: Shape;
-}
-
-/** Each family has a personality: Navy (deep blue, soft, glowing: the default), Graphite (neutral grey, sharp, flat, no
- *  glow), Nord (arctic slate, square controls, faint glow), Ocean (deep teal, the glassiest), Forest (green, rounder),
- *  Ember (warm brown and cream, round, warm glows), Rosé (plum and blush, the roundest). */
-export const FAMILY: Readonly<Record<FamilyId, Family>> = {
-  navy: {
-    accent: 'gold',
-    dark: { ink: '#0A1020', stone: '#151D31', bone: '#F1F4F9', ash: '#9AA7BE', glow: '56,92,168' },
-    light: { ink: '#F3F5F9', stone: '#E9ECF2', bone: '#0B1324', ash: '#4B566B', glow: '120,150,210' },
-    shape: { round: 1, controls: 'pill', glow: 1, glass: 1 },
-  },
-  graphite: {
-    accent: 'violet',
-    dark: { ink: '#101113', stone: '#1C1D20', bone: '#F2F2F3', ash: '#A0A2A8', glow: '90,92,100' },
-    light: { ink: '#F5F5F6', stone: '#E8E8EA', bone: '#121316', ash: '#50525A', glow: '150,150,160' },
-    shape: { round: 0.45, controls: 'rect', glow: 0, glass: 0 },
-  },
-  nord: {
-    accent: 'blue',
-    dark: { ink: '#171A21', stone: '#20242D', bone: '#ECEFF4', ash: '#A9B1C1', glow: '94,129,172' },
-    light: { ink: '#EFF2F6', stone: '#E2E6ED', bone: '#2E3440', ash: '#4A5468', glow: '129,161,193', card: '#F8F9FB' },
-    shape: { round: 0.7, controls: 'rect', glow: 0.5, glass: 0.6 },
-  },
-  ocean: {
-    accent: 'green',
-    dark: { ink: '#05151A', stone: '#0D2329', bone: '#EAF5F6', ash: '#93B1B6', glow: '30,120,140' },
-    light: { ink: '#EFF6F7', stone: '#DFECEE', bone: '#08232A', ash: '#41585C', glow: '110,180,195' },
-    shape: { round: 1.1, controls: 'pill', glow: 1.2, glass: 1.5 },
-  },
-  forest: {
-    accent: 'gold',
-    dark: { ink: '#0A1410', stone: '#14221B', bone: '#EEF3EF', ash: '#9BB0A3', glow: '52,110,80' },
-    light: { ink: '#F1F5F1', stone: '#E3EAE3', bone: '#0F1D15', ash: '#46574C', glow: '120,170,135' },
-    shape: { round: 1.25, controls: 'pill', glow: 0.9, glass: 1 },
-  },
-  ember: {
-    accent: 'orange',
-    dark: { ink: '#150E0C', stone: '#231815', bone: '#F7EFEA', ash: '#B5A197', glow: '160,72,40' },
-    light: { ink: '#FAF5F0', stone: '#EFE6DD', bone: '#24160F', ash: '#5D4B41', glow: '225,150,110', card: '#FFFDFB' },
-    shape: { round: 1.4, controls: 'pill', glow: 1.4, glass: 1.1 },
-  },
-  rose: {
-    accent: 'rose',
-    dark: { ink: '#150D13', stone: '#241722', bone: '#F8EEF3', ash: '#B6A0AD', glow: '150,60,110' },
-    light: { ink: '#FBF4F6', stone: '#F1E5EA', bone: '#27131D', ash: '#614A56', glow: '220,150,180' },
-    shape: { round: 1.7, controls: 'pill', glow: 1.2, glass: 1.2 },
-  },
-};
-
-type Tone = Pick<Palette, 'accent' | 'accentHi' | 'accentRgb' | 'onAccent'>;
 const rgbOf = (h: string): string => {
   const n = parseInt(h.slice(1), 16);
   return `${n >> 16},${(n >> 8) & 255},${n & 255}`;
 };
-const tone = (accent: string, accentHi: string, onAccent: string): Tone => ({
-  accent,
-  accentHi,
-  onAccent,
-  accentRgb: rgbOf(accent),
-});
-/** Each accent on a dark page (dark text on it) and on a light one (darker, white text on it), so both stay legible. */
-export const ACCENT_TONES: Readonly<Record<AccentId, { dark: Tone; light: Tone }>> = {
-  gold: { dark: tone('#E2B45C', '#F0CD85', '#1C1405'), light: tone('#7A530A', '#8C6110', '#FFFFFF') },
-  blue: { dark: tone('#5E9EFF', '#8AB9FF', '#06101F'), light: tone('#1A55BA', '#1F5FCC', '#FFFFFF') },
-  violet: { dark: tone('#A08BFF', '#BDAEFF', '#130B2B'), light: tone('#5B3CC4', '#6646D6', '#FFFFFF') },
-  green: { dark: tone('#3FCB8C', '#6EDDAA', '#04170E'), light: tone('#0F663D', '#127547', '#FFFFFF') },
-  rose: { dark: tone('#F4738F', '#F89AAF', '#2A0710'), light: tone('#A8264B', '#BB2E55', '#FFFFFF') },
-  orange: { dark: tone('#F7802A', '#FFA25C', '#1A0C02'), light: tone('#A8380A', '#B83F0E', '#FFFFFF') },
-};
-/** Text on emberFill, in every theme. */
-export const ON_EMBER = '#FFFFFF';
+const alpha = (hex: string, a: number): string => `rgba(${rgbOf(hex)},${a})`;
 
-/** What is drawn: a family in a mode (OLED: the dark one on black) with an accent. */
+/** What is drawn: a ground in a mode (Pure black: Night on black) with a pigment. */
 export interface Choice {
-  family: FamilyId;
+  ground: GroundId;
   dark: boolean;
   oled: boolean;
-  accent: AccentId;
+  pigment: PigmentId;
 }
 
-const a3 = (n: number): number => Math.round(n * 1000) / 1000;
-/** `hex` darkened toward black by `k`. */
-const darker = (hex: string, k: number): string =>
-  '#' +
-  rgbOf(hex)
-    .split(',')
-    .map((v) =>
-      Math.round(Number(v) * (1 - k))
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')
-    .toUpperCase();
-
-/** The palette of a choice (an unknown family is Navy, an unknown accent the family's). */
-export const paletteOf = ({ family, dark, oled, accent }: Choice): Palette => {
-  const id = FAMILY[family] ? family : 'navy';
-  const f = FAMILY[id];
-  const accentId = ACCENT_TONES[accent] ? accent : f.accent;
+/** The palette of a choice (an unknown ground is Warm, an unknown pigment Vermilion). */
+export const paletteOf = ({ ground, dark, oled, pigment }: Choice): Palette => {
+  const g = groundOf(ground);
+  const pg = pigmentOf(pigment);
+  const { night, paper } = GROUND[g];
+  const tint = PIGMENT[pg];
   const black = dark && oled;
-  const t = dark ? f.dark : f.light;
-  const g = f.shape.glass;
-  const card = a3(0.025 + 0.01 * g + (black ? 0.005 : 0));
-  const white = (a: number): string => `rgba(255,255,255,${a3(a)})`;
+  const [page, surface, raised] = dark ? night : paper;
+  const text = dark ? paper[0]! : night[1]!;
+  const onSolid = dark ? night[0]! : paper[0]!;
+  const accent = dark ? tint.night : tint.paper;
   return {
-    ...f.shape,
-    id: `${id}-${dark ? 'dark' : 'light'}${black ? '-oled' : ''}`,
-    family: id,
-    accentId,
+    id: `${g}-${dark ? 'night' : 'paper'}${black ? '-black' : ''}`,
+    ground: g,
+    pigment: pg,
     dark,
     oled: black,
-    ink: black ? '#000000' : t.ink,
-    stone: black ? darker(t.stone, 0.3) : t.stone,
-    bone: t.bone,
-    ash: t.ash,
-    ...ACCENT_TONES[accentId][dark ? 'dark' : 'light'],
-    ember: dark ? '#F25F5C' : '#B3272D',
-    emberFill: '#C62F35',
-    pageRgb: black ? '0,0,0' : rgbOf(t.ink),
-    scrimRgb: black ? '0,0,0' : rgbOf(f.dark.ink),
-    lineRgb: rgbOf(t.bone),
-    dimK: dark ? 1 : 0.6,
-    ...(dark
-      ? {
-          card: white(card),
-          cardHi: white(card + 0.035 * g),
-          cardFocus: white(card + 0.065 + (black ? 0.005 : 0)),
-          hairline: white(0.08 + 0.02 * Math.max(0, g - 1) + (black ? 0.01 : 0)),
-        }
-      : {
-          card: t.card ?? '#FFFFFF',
-          cardHi: t.card ?? '#FFFFFF',
-          cardFocus: t.card ?? '#FFFFFF',
-          hairline: `rgba(${rgbOf(t.bone)},0.1)`,
-        }),
-    glowRgb: t.glow,
-    glowK: a3(f.shape.glow * (black ? 0.55 : dark ? 1 : 0.8)),
+    ink: black ? '#000000' : page!,
+    stone: surface!,
+    card: raised!,
+    bone: text,
+    ash: dark ? '#A39A8E' : '#6B6359',
+    glyph: BRAND.stone,
+    solid: text,
+    onSolid,
+    accentOnSolid: dark ? tint.deep : accent,
+    ring: text,
+    hairline: alpha(text, dark ? 0.12 : 0.14),
+    line2: alpha(text, dark ? 0.24 : 0.26),
+    wash: alpha(text, dark ? 0.06 : 0.045),
+    cardFocus: alpha(text, dark ? 0.12 : 0.09),
+    numeral: alpha(text, 0.5),
+    scrim: alpha(night[0]!, 0.8),
+    accent,
+    accentHi: tint.deep,
+    onAccent: night[0]!,
+    onPressed: paper[0]!,
+    cover: dark ? alpha(night[0]!, 0.72) : alpha(night[1]!, 0.38),
+    pageRgb: black ? '0,0,0' : rgbOf(page!),
+    scrimRgb: rgbOf(night[0]!),
+    lineRgb: rgbOf(text),
   };
 };
 
-const START: Choice = { family: 'navy', dark: true, oled: false, accent: 'gold' };
+const START: Choice = { ground: 'warm', dark: true, oled: false, pigment: 'vermilion' };
 /** The palette in use: one object, changed in place by setTheme, read as `color.stone`. */
 export const color: Palette = paletteOf(START);
-/** Video and artwork surfaces (the player, previews, channel logo plates, rank badges): always dark (the family's dark
- *  mode, OLED when chosen, with the same accent). */
+/** Video and artwork surfaces (the player, previews, channel logo plates): always the ground's Night (on black with
+ *  Pure black), with the same pigment. */
 export const media: Palette = paletteOf(START);
 
-/** Dark over video or artwork, in every theme (HUD, badges, previews). */
+/** Night at `a`, over video or artwork, in every theme. */
 export const scrim = (a: number, p: Palette = color): string => `rgba(${p.scrimRgb},${a})`;
-/** The page colour at `a`: artwork fading into the page, bars over the page. */
+/** The page colour at `a`: artwork fading into the page. */
 export const fade = (a: number): string => `rgba(${color.pageRgb},${a})`;
-/** A modal cover over the page (sheets, the open rail). */
-export const dim = (a: number): string => `rgba(${color.scrimRgb},${a * color.dimK})`;
-/** Bone at `a`: hairlines and focus fills. */
+/** The text colour at `a` (lines and washes have their own roles: hairline, line2, wash, cardFocus). */
 export const veil = (a: number, p: Palette = color): string => `rgba(${p.lineRgb},${a})`;
-/** The accent at `a`: selected pills, tinted badges, the focus glow. */
-export const tint = (a: number, p: Palette = color): string => `rgba(${p.accentRgb},${a})`;
 /** The theme's appearance as the system draws it: glass, keyboards. */
 export const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
 
-/** A card or panel: its fill with a light from the top and a hairline edge (react-native-web and React Native both
- *  draw `backgroundImage` gradients). `flat`: no light (long lists: one fill per line is cheaper; a flat family). */
-export const surface = (p: Palette = color, flat = false): object => ({
-  backgroundColor: p.card,
-  ...(flat || p.card === p.cardHi ? {} : { backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card})` }),
+/** A surface: its flat fill and line edge (Lines, toasts, the dock, panels). */
+export const surface = (p: Palette = color): { backgroundColor: string; borderWidth: number; borderColor: string } => ({
+  backgroundColor: p.stone,
   borderWidth: 1,
   borderColor: p.hairline,
 });
-/** An opaque panel's light from the top (sheets, dialogs, the open rail), over its own fill; with its hairline edge. */
-export const panelLight = (p: Palette = color): object => ({
-  ...(p.card === p.cardHi
-    ? {}
-    : { backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card} 45%, rgba(${p.lineRgb},0))` }),
-  borderColor: p.hairline,
-});
-/** The primary action's fill: the accent lit from the top. */
-export const accentFill = (p: Palette = color): object => ({
-  backgroundColor: p.accent,
-  backgroundImage: `linear-gradient(to bottom, ${p.accentHi}, ${p.accent})`,
-});
-/** A soft glow under the focus and primary actions, as strong as the family's glows (none on slow devices: one shadow
- *  is cheap, many are not; none in a family without glows). */
-export const glow = (u: Ui, a: number, p: Palette = color): object =>
-  u.low || !p.glow
-    ? {}
-    : { boxShadow: `0 0 ${u.stacked ? 12 : u.px(20)}px rgba(${p.accentRgb},${a3(Math.min(1, a * p.glow))})` };
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);
-/** Inside, primitives draw on the inverted focus card of dense lists (a bone ground, as ARVIO's guide): bone and ink
- *  swap, ash is a softer ink. */
+/** Inside, primitives draw on the inverted row of dense lists (solid fill, onSolid text, as ARVIO's guide). */
 export const Inverted = createContext(false);
 const inverted = new Map<string, Palette>();
-/** `p` for the inverted card (per palette and accent: the palettes change in place with the theme). */
+/** `p` for the inverted row (per palette and pigment: the palettes change in place with the theme). */
 function invert(p: Palette): Palette {
-  const k = `${p === media ? 'm' : 'c'}:${p.id}:${p.accentId}`;
+  const k = `${p === media ? 'm' : 'c'}:${p.id}:${p.pigment}`;
   let out = inverted.get(k);
-  if (!out) inverted.set(k, (out = { ...p, bone: p.ink, ink: p.bone, ash: `rgba(${p.pageRgb},0.62)` }));
+  if (!out) {
+    const on = p.onSolid;
+    out = { ...p, bone: on, ink: p.solid, ash: alpha(on, 0.72), accent: p.accentOnSolid, lineRgb: rgbOf(on) };
+    inverted.set(k, out);
+  }
   return out;
 }
 /** The palette a primitive draws with here: `media` inside OnMedia, else `color`; inverted inside Inverted. */
@@ -297,8 +210,8 @@ export const usePalette = (): Palette => {
   return useContext(Inverted) ? invert(p) : p;
 };
 
-/** Which palette and accent are drawn. The shell keys its themed subtree on them. */
-export const theme = createStore<{ id: string; accent: AccentId }>(() => ({ id: color.id, accent: color.accentId }));
+/** Which palette and pigment are drawn. The shell keys its themed subtree on them. */
+export const theme = createStore<{ id: string; pigment: PigmentId }>(() => ({ id: color.id, pigment: color.pigment }));
 
 let following = false;
 /** Swaps the palette, drops every cached Ui (so every themed() style is made again), tells the platform (system bars,
@@ -306,13 +219,13 @@ let following = false;
  *  remounts its themed subtree. `auto`: the mode follows the device. `force`: at start, to set the system bars once. */
 export function setTheme(choice: Partial<Choice>, { auto = following, force = false } = {}): void {
   const next = paletteOf({
-    family: color.family,
+    ground: color.ground,
     dark: color.dark,
     oled: color.oled,
-    accent: color.accentId,
+    pigment: color.pigment,
     ...choice,
   });
-  const same = next.id === color.id && next.accentId === color.accentId;
+  const same = next.id === color.id && next.pigment === color.pigment;
   if (!force && same && auto === following) return;
   following = auto;
   platform.setAppearance({ dark: next.dark, background: next.ink, auto });
@@ -320,14 +233,25 @@ export function setTheme(choice: Partial<Choice>, { auto = following, force = fa
   Object.assign(color, next);
   Object.assign(
     media,
-    next.dark ? next : paletteOf({ family: next.family, dark: true, oled: false, accent: next.accentId }),
+    next.dark ? next : paletteOf({ ground: next.ground, dark: true, oled: false, pigment: next.pigment }),
   );
   uis.clear();
-  theme.setState({ id: next.id, accent: next.accentId });
+  theme.setState({ id: next.id, pigment: next.pigment });
 }
 
-/** Durations (ms). Every transition is 300 ms or less (a held press's sink lasts its hold); nothing waits for one. */
+/** Durations (ms, docs/motion.md › Tokens). Every transition is 300 ms or less, except the mark's stamp (320) and the
+ *  wipe (its two halves); a held press's sink lasts its hold; nothing waits for one. */
 export const motion = {
+  /** The mark's lids fading as his eyes open. */
+  lidsMs: 80,
+  /** His eyes opening (Wake), the Seal Play fading back over the Stone one. */
+  eyesMs: 160,
+  /** The Play stamped (opacity and scale 1.7 → 1, with an overshoot). */
+  stampMs: 320,
+  /** The ensō revealed: 270 + 300. */
+  wipeMs: 570,
+  /** One lap of the Drawing arc. */
+  lapMs: 1400,
   /** Focus lift and grow, pressed out, rail labels, the segment pill. */
   fastMs: 140,
   /** Pressed in. */
@@ -340,8 +264,8 @@ export const motion = {
   openMs: 280,
   /** The billboard's backdrop crossfade, the longest transition. */
   heroMs: 300,
-  /** The skeleton pulse's period (a loop). */
-  pulseMs: 1000,
+  /** The skeleton wash's period (a loop). */
+  washMs: 1400,
   /** A touch shows "pressed" only when held this long: a fling never flashes it. */
   pressDelayMs: 80,
   /** A touch or an OK held this long is a long press (a card's actions). */
@@ -356,25 +280,34 @@ export const motion = {
   zapRestMs: 350,
 } as const;
 
-/** `label`: a small, spaced, upper-case caption over a group ("GUIDE"). */
-export type TypeName = 'display' | 'title' | 'heading' | 'body' | 'caption' | 'label';
-type Spec = readonly [size: number, line: number, weight: TextStyle['fontWeight']];
+/** docs/design.md › Type. `label`: a small caption over a group (capitals on phones). */
+export type TypeName = 'display' | 'title' | 'heading' | 'button' | 'body' | 'caption' | 'label';
+/** Allo's weights: 400 Regular, 500 Medium, 600 SemiBold, 700 Bold. */
+export type Weight = '400' | '500' | '600' | '700';
+type Spec = readonly [size: number, line: number, weight: Weight, tracking: number];
 const WIDE: Record<TypeName, Spec> = {
-  display: [64, 1.1, '700'],
-  title: [40, 1.15, '600'],
-  heading: [28, 1.25, '600'],
-  body: [22, 1.45, '400'],
-  caption: [18, 1.35, '500'],
-  label: [16, 1.3, '600'],
+  display: [64, 1.1, '700', -0.015],
+  title: [40, 1.15, '600', -0.01],
+  heading: [30, 1.25, '600', 0],
+  button: [24, 1.2, '600', 0],
+  body: [24, 1.45, '400', 0],
+  caption: [22, 1.35, '500', 0],
+  label: [20, 1.3, '600', 0.02],
 };
 const STACKED: Record<TypeName, Spec> = {
-  display: [30, 1.12, '700'],
-  title: [22, 1.2, '600'],
-  heading: [17, 1.3, '600'],
-  body: [15, 1.45, '400'],
-  caption: [13, 1.35, '500'],
-  label: [11, 1.3, '600'],
+  display: [30, 1.12, '700', -0.015],
+  title: [22, 1.2, '600', -0.01],
+  heading: [17, 1.3, '600', 0],
+  button: [15, 1.2, '600', 0],
+  body: [15, 1.45, '400', 0],
+  caption: [13, 1.35, '500', 0],
+  label: [11, 1.3, '600', 0.12],
 };
+
+/** The style that draws `weight` in Allo: the shell's face for it (`configure({ font })`: web builds give the family
+ *  and the weight, native builds the face's own name), else the system font at that weight. Every `fontWeight` in the
+ *  app goes through it. */
+export const font = (weight: Weight): TextStyle => config.font?.(weight) ?? { fontWeight: weight };
 
 export interface Size {
   width: number;
@@ -400,10 +333,10 @@ export interface Ui {
   tabs: number;
   button: number;
   chip: number;
-  /** Corners, in the family's shape: art (posters, stills), panels (cards, lines, sheets, dialogs), controls (buttons,
-   *  chips, choice tracks: a pill or the family's rectangle) and pills (always round: knobs, progress, badges). */
-  radius: { poster: number; panel: number; control: number; pill: number };
-  /** Focus ring width (a thin accent line) and its distance from the element. */
+  /** Corners, one shape for every theme: print (posters, stills), panels (cards, lines, dialogs), controls (22 % of a
+   *  button's height), chips, sheets, stamps (LIVE, NOW) and pills (always round: knobs, progress, discs). */
+  radius: { poster: number; panel: number; control: number; chip: number; sheet: number; stamp: number; pill: number };
+  /** Focus ring width (the ring colour) and its distance from the element. */
   ring: number;
   ringGap: number;
   /** Room kept around a focusable for its focus: the ring, its glow and the growth of a focused element. */
@@ -423,15 +356,14 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
   const px = (n: number): number => Math.round(n * k);
   const type = {} as Ui['type'];
   for (const name of Object.keys(WIDE) as TypeName[]) {
-    const [size, line, fontWeight] = (stacked ? STACKED : WIDE)[name];
+    const [size, line, weight, tracking] = (stacked ? STACKED : WIDE)[name];
     const fontSize = stacked ? size : Math.max(12, px(size));
     type[name] = {
       fontSize,
       lineHeight: Math.round(fontSize * line),
-      fontWeight,
-      ...(config.fontFamily ? { fontFamily: config.fontFamily } : {}),
-      ...(name === 'display' || name === 'title' ? { letterSpacing: -0.015 * fontSize } : {}),
-      ...(name === 'label' ? { letterSpacing: 0.12 * fontSize, textTransform: 'uppercase' as const } : {}),
+      ...font(weight),
+      ...(tracking ? { letterSpacing: Math.round(tracking * fontSize * 100) / 100 } : {}),
+      ...(name === 'label' && stacked ? { textTransform: 'uppercase' as const } : {}),
     };
   }
   return {
@@ -449,13 +381,17 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     button: stacked ? 44 : px(64),
     chip: stacked ? 24 : px(36),
     radius: {
-      poster: Math.max(3, Math.round((stacked ? 8 : Math.max(6, px(12))) * Math.min(color.round, 1.4))),
-      panel: Math.max(4, Math.round((stacked ? 16 : Math.max(12, px(22))) * color.round)),
-      control: color.controls === 'pill' ? 999 : Math.max(4, Math.round((stacked ? 44 : px(64)) * 0.2 * color.round)),
+      poster: stacked ? 4 : Math.max(3, px(6)),
+      panel: stacked ? 12 : Math.max(8, px(16)),
+      control: Math.round(0.22 * (stacked ? 44 : px(64))),
+      chip: stacked ? 6 : Math.max(4, px(6)),
+      sheet: stacked ? 24 : Math.max(12, px(24)),
+      stamp: 2,
       pill: 999,
     },
-    ring: stacked ? 2 : Math.max(2, px(2.5)),
-    ringGap: stacked ? 2 : Math.max(2, px(3)),
+    // A remote's ring is 3 at a 4 gap; touch and keyboard 2 at 2.
+    ring: tv ? Math.max(2, px(3)) : 2,
+    ringGap: tv ? Math.max(2, px(4)) : 2,
     lift: stacked ? 0 : px(6),
     poster: stacked ? { width: 108, height: 162 } : { width: px(200), height: px(300) },
     wide: stacked ? { width: 220, height: 124 } : { width: px(400), height: px(225) },
@@ -468,7 +404,7 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
 const uis = new Map<string, Ui>();
 /** The same object for the same viewport, so styles and memoized components can depend on it. */
 export function uiFor(width: number, height: number, tv = platform.isTV, low = platform.lowEnd): Ui {
-  const key = `${width}x${height}:${tv ? 1 : 0}${low ? 1 : 0}:${color.id}:${color.accentId}`;
+  const key = `${width}x${height}:${tv ? 1 : 0}${low ? 1 : 0}:${color.id}:${color.pigment}`;
   let u = uis.get(key);
   if (!u) {
     if (uis.size > 8) uis.clear(); // a window being resized
@@ -517,11 +453,9 @@ export interface Chrome {
   sheetInset: number;
   grabber: { width: number; height: number; top: number };
   dialogRadius: number;
-  /** Alpha of the cover behind sheets and dialogs. */
-  cover: number;
   switch: 'system' | 'm3' | 'plain';
-  /** Chrome colours, from the theme: bars, sheets (solid, and the glass's tint), the selected tab's indicator,
-   *  outlines. (The ripple: press.tsx.) */
+  /** Chrome colours, from the theme: bars, sheets (the surface, and the glass's tint on iOS 26), the selected tab's
+   *  indicator (washHi), outlines. (The ripple: press.tsx.) */
   colors: { chrome: string; sheet: string; sheetTint: string; indicator: string; outline: string };
 }
 
@@ -539,27 +473,19 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     tabHeight: tabs === 'system' ? 0 : tabs === 'm3' ? 64 : u.tabs,
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,
-    sheetRadius: glass
-      ? 34
-      : material
-        ? 28
-        : idiom === 'apple'
-          ? 16
-          : Math.round((u.stacked ? 20 : u.px(28)) * color.round),
+    sheetRadius: glass ? 34 : u.radius.sheet,
     sheetInset: glass ? 8 : 0,
     // iOS 26's floating sheets: the grabber sits lower under their larger corners.
     grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 9 },
-    dialogRadius: glass || material ? 28 : Math.round((u.stacked ? 20 : u.px(28)) * color.round),
-    cover: glass ? 0.35 : material ? 0.32 : 0.72,
+    dialogRadius: glass ? 34 : u.radius.panel,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
     colors: {
       chrome: color.stone,
-      // Raised above the page as iOS's and Material's dark sheets are: on the page's own colour (black on a true black
-      // page) a sheet had no edge, and the page showed beside a floating one as if it were cut.
-      sheet: color.dark ? color.stone : color.card,
-      sheetTint: `rgba(${rgbOf(color.dark ? color.stone : color.card)},0.9)`,
-      indicator: tint(0.18),
-      outline: color.ash,
+      sheet: color.stone,
+      // iOS 26's glass keeps the system's material; Ink only tints it (docs/design.md › iOS keeps Liquid Glass).
+      sheetTint: alpha(color.stone, 0.6),
+      indicator: color.cardFocus,
+      outline: color.line2,
     },
   };
 }

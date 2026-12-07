@@ -27,16 +27,14 @@ export interface Settings {
   checkInUse: boolean;
   /** Each source's live groups as the user arranged them, by source id. */
   groups: Record<string, GroupPrefs>;
-  /** The theme family: its colours in both modes and its shape (ui/theme.ts FAMILY). An unknown stored value draws
-   *  Navy. */
-  theme: 'navy' | 'graphite' | 'nord' | 'ocean' | 'forest' | 'ember' | 'rose';
-  /** 'auto' follows the device's appearance where it reports one (TVs: dark). */
+  /** The ground (ui/theme.ts GROUND): its Paper and Night tones. A family saved before Ink & seal maps to one. */
+  theme: 'warm' | 'indigo' | 'moss' | 'graphite';
+  /** 'auto' follows the device's appearance where it reports one (TVs: Night); 'light' is Day, 'dark' Night. */
   mode: 'auto' | 'dark' | 'light';
-  /** The dark mode on a true black page (OLED screens). */
+  /** Night on a true black page (Pure black, OLED screens). */
   oled: boolean;
-  /** The one colour of primary actions, selection and the focus; picking a family sets its own. An unknown stored
-   *  value draws the family's. */
-  accent: 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
+  /** The pigment of the accent role (Play, pressed, live). An accent saved before Ink & seal maps to one. */
+  accent: 'vermilion' | 'ochre' | 'pine' | 'cobalt';
   /** Wide screens: 'monktv', the side rail and posters; 'cards', the menu along the top and Home's large landscape
    *  cards, the focused one growing at rest and playing its trailer inside (as ARVIO's TV home). Phones keep their bar
    *  either way. An unknown stored value draws MonkTV. */
@@ -96,10 +94,11 @@ export const DEFAULT_SETTINGS: Settings = {
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   groups: {},
-  theme: 'navy',
-  mode: 'dark',
+  theme: 'warm',
+  // Phones, tablets, web and desktop follow the system; TVs, which report none, start in Night.
+  mode: 'auto',
   oled: false,
-  accent: 'gold',
+  accent: 'vermilion',
   layout: 'monktv',
   motion: true,
   trailers: true,
@@ -150,10 +149,46 @@ function upgradeHome(home: HomePrefs): HomePrefs {
 
 /** Settings saved when a theme was one of three palettes: Navy dark, the same on black, Navy light. */
 const OLD_THEMES: Record<string, Pick<Settings, 'theme' | 'mode' | 'oled'>> = {
-  blue: { theme: 'navy', mode: 'dark', oled: false },
-  oled: { theme: 'navy', mode: 'dark', oled: true },
-  light: { theme: 'navy', mode: 'light', oled: false },
+  blue: { theme: 'indigo', mode: 'dark', oled: false },
+  oled: { theme: 'indigo', mode: 'dark', oled: true },
+  light: { theme: 'indigo', mode: 'light', oled: false },
 };
+/** Families and accents saved before Ink & seal, as grounds and pigments, without a prompt (docs/design.md › Grounds
+ *  and pigments); an unknown one is the default. */
+const GROUNDS: Record<string, Settings['theme']> = {
+  warm: 'warm',
+  indigo: 'indigo',
+  moss: 'moss',
+  graphite: 'graphite',
+  navy: 'indigo',
+  nord: 'graphite',
+  forest: 'moss',
+  ocean: 'moss',
+  ember: 'warm',
+  rose: 'warm',
+};
+const PIGMENTS: Record<string, Settings['accent']> = {
+  vermilion: 'vermilion',
+  ochre: 'ochre',
+  pine: 'pine',
+  cobalt: 'cobalt',
+  gold: 'ochre',
+  green: 'pine',
+  blue: 'cobalt',
+  violet: 'cobalt',
+  rose: 'vermilion',
+  orange: 'vermilion',
+};
+/** The look of saved settings in today's grounds and pigments. */
+function upgradeLook(saved: Partial<Settings>): Pick<Settings, 'theme' | 'accent'> & Partial<Settings> {
+  const old = saved.theme ? OLD_THEMES[saved.theme] : undefined;
+  const theme = String(old?.theme ?? saved.theme ?? '');
+  return {
+    ...old,
+    theme: GROUNDS[theme] ?? DEFAULT_SETTINGS.theme,
+    accent: PIGMENTS[String(saved.accent ?? '')] ?? DEFAULT_SETTINGS.accent,
+  };
+}
 
 export interface SettingsStore extends StoreApi<Settings & { loaded: boolean }> {
   /** Reads the settings kept under `key` (a profile's settingsKey); later updates are written there. */
@@ -197,7 +232,7 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
         ...DEFAULT_SETTINGS,
         ...saved,
         ...(saved && saved.home ? { home: upgradeHome(saved.home) } : {}),
-        ...(saved?.theme ? OLD_THEMES[saved.theme] : undefined),
+        ...(saved ? upgradeLook(saved) : undefined),
         loaded: true,
       });
       // Locked again at every start while a PIN is set.

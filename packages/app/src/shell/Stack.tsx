@@ -24,7 +24,6 @@ import { animation, platform } from '../platform';
 import { EntryContext, nav, PushedContext, type NavEntry } from '../nav';
 import { LeavingContext } from '../nav/keys';
 import { MotionView, enterOf, useFrom, useTo } from '../ui/motion';
-import { PageGlow } from '../ui/Glow';
 import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
@@ -171,13 +170,9 @@ export const Stack = memo(function Stack({
                   isTop && peek ? SHADOW : undefined,
                 ]}
               >
-                {route.video ? null : barH ? (
-                  // The page's colour and light run on under the top bar: one page, no seam.
-                  <View style={[FILL, { top: -barH, backgroundColor: color.ink, pointerEvents: 'none' }]}>
-                    <PageGlow />
-                  </View>
-                ) : (
-                  <PageGlow />
+                {route.video || !barH ? null : (
+                  // The page's colour runs on under the top bar: one page, no seam.
+                  <View style={[FILL, { top: -barH, backgroundColor: color.ink, pointerEvents: 'none' }]} />
                 )}
                 <PushedContext.Provider value={e.key !== stack[0]!.key}>
                   <EntryContext.Provider value={e.key}>

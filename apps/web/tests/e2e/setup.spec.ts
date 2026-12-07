@@ -1,5 +1,5 @@
-// The guided setup: a new device starts with it instead of Home (name and colour, sources with who sees them, theme and
-// accent, done), and every profile made later gets its own the first time it opens. A source is global (every profile)
+// The guided setup: a new device starts with it instead of Home (name and colour, sources with who sees them, done: it
+// asks nothing about the look, which Settings › Appearance has), and every profile made later gets its own the first time it opens. A source is global (every profile)
 // or a profile's own: another profile never sees a personal one. By keys on a TV, by taps on a phone.
 import { expect, test } from './fixtures';
 import { finishSetup, focusedTestId, getKv, openApp, openSettings, panelLink, press, quiet, shot } from './helpers';
@@ -38,11 +38,22 @@ test.describe('guided setup', () => {
     await expect(line).toContainText('Only Marco');
     await expect(page.getByTestId('setup-next')).toContainText(/Continue/);
     await shot(page, 'G1-tv-sources-one');
-    await page.getByTestId('setup-next').click();
+    // By keys: down to Continue, OK.
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'setup-next'; i++) await press(page, 'ArrowDown');
+    await press(page, 'Enter', 1, 400);
 
-    // The look: an accent, the Cards layout by keys (the layouts are tiles side by side, under the accents), then done.
-    await expect(page.getByTestId('setup-look')).toBeVisible();
-    await page.getByTestId('settings-accent-violet').click();
+    // Done at once: the setup asks nothing about the look (docs/decisions.md), the monk wakes; OK on Start watching.
+    await expect(page.getByTestId('setup-done')).toBeVisible();
+    await expect(page.getByTestId('setup-look')).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).toBe('setup-next');
+    await expect(page.getByTestId('mark-awake')).toBeVisible();
+    await shot(page, 'G1-tv-done');
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    // The look lives in Settings › Appearance: a pigment, then the Cards layout by keys.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-appearance').click();
+    await page.getByTestId('settings-accent-pine').click();
     for (let i = 0; i < 8; i++) {
       const at = (await focusedTestId(page)) ?? '';
       if (at.startsWith('settings-layout-')) break;
@@ -52,12 +63,8 @@ test.describe('guided setup', () => {
     expect(await focusedTestId(page)).toBe('settings-layout-cards');
     await press(page, 'Enter', 1, 300);
     await shot(page, 'G1-tv-look');
-    // Down to Continue, OK; OK on Start watching.
-    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'setup-next'; i++) await press(page, 'ArrowDown');
-    await press(page, 'Enter', 1, 400);
-    await expect(page.getByTestId('setup-done')).toBeVisible();
-    await expect.poll(() => focusedTestId(page)).toBe('setup-next');
-    await press(page, 'Enter', 1, 300);
+    // Home from the top bar, the Cards layout's menu.
+    await page.getByTestId('menu-home').click();
     // Home in the Cards layout: the menu along the top, no Play button, large posters.
     await expect(page.getByTestId('screen-home')).toBeVisible();
     await expect(page.getByTestId('menu-home')).toBeVisible();
@@ -71,7 +78,7 @@ test.describe('guided setup', () => {
     const saved = (await getKv(page, 'app:profiles')) as { list: { name: string; setup?: boolean }[] };
     expect(saved.list[0]).toMatchObject({ name: 'Marco' });
     expect(saved.list[0]!.setup).toBeUndefined();
-    expect(await getKv(page, 'app:settings')).toMatchObject({ accent: 'violet', layout: 'cards' });
+    expect(await getKv(page, 'app:settings')).toMatchObject({ accent: 'pine', layout: 'cards' });
 
     // A second profile: its own setup, where Marco's source is not offered; its settings are its own.
     await openSettings(page);

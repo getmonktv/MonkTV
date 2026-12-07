@@ -12,6 +12,7 @@ import type { KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
 import type { Guide, Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import {
+  font,
   Icon,
   Pressable,
   Pulse,
@@ -22,7 +23,6 @@ import {
   color,
   motion,
   themed,
-  tint,
   useRowFocusable,
   useShowFocus,
   useUi,
@@ -279,7 +279,7 @@ export const GuideRow = memo(function GuideRow({
               variant="label"
               tone={tone}
               numberOfLines={1}
-              style={{ width: sz.num, paddingLeft: u.px(22), fontWeight: '500' }}
+              style={{ width: sz.num, paddingLeft: u.px(22), ...font('500') }}
             >
               {row ? String(row.num) : ''}
             </Text>
@@ -289,7 +289,7 @@ export const GuideRow = memo(function GuideRow({
             variant={u.stacked ? 'caption' : 'body'}
             tone={tone}
             numberOfLines={1}
-            style={{ flexShrink: 1, marginLeft: u.stacked ? 6 : u.px(12), fontWeight: '600' }}
+            style={{ flexShrink: 1, marginLeft: u.stacked ? 6 : u.px(12), ...font('600') }}
           >
             {row?.channel.name ?? ''}
           </Text>
@@ -474,7 +474,7 @@ const Cell = memo(function Cell({
               numberOfLines={u.stacked && !timed ? 2 : 1}
               style={{
                 flexShrink: 1,
-                fontWeight: on || when === 'now' ? '600' : '500',
+                ...font('500'),
                 ...(u.stacked ? null : { fontSize: u.px(20), lineHeight: u.px(26) }),
               }}
             >
@@ -488,7 +488,7 @@ const Cell = memo(function Cell({
             tone={on ? 'ink' : 'ash'}
             numberOfLines={1}
             style={{
-              fontWeight: '500',
+              ...font('500'),
               letterSpacing: 0,
               textTransform: 'none',
               lineHeight: u.stacked ? 13 : u.px(20),
@@ -506,7 +506,7 @@ const Cell = memo(function Cell({
               bottom: sz.inset * 2,
               height: Math.max(2, u.px(4)),
               borderRadius: 2,
-              backgroundColor: tint(0.18),
+              backgroundColor: color.cardFocus,
             }}
           >
             <View
@@ -565,7 +565,7 @@ export const Ruler = memo(function Ruler({
       }}
     >
       {line === undefined && now < start ? <Icon name="chevron-left" size={12} color={color.ink} /> : null}
-      <Text variant="caption" tone="ink" style={{ fontWeight: '700' }}>
+      <Text variant="caption" tone="ink" style={font('700')}>
         {formatTime(now, lang)}
       </Text>
       {line === undefined && now >= start ? <Icon name="chevron-right" size={12} color={color.ink} /> : null}
@@ -581,7 +581,7 @@ export const Ruler = memo(function Ruler({
           style={{ width: sz.name, height: sz.ruler, flexDirection: 'row', alignItems: 'center', paddingLeft: 8 }}
           testID="tv-day"
         >
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }}>
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1, ...font('600') }}>
             {dayLabel(day, now, lt, lang)}
           </Text>
           <Icon name="chevron-down" size={12} color={color.ash} />
@@ -591,7 +591,7 @@ export const Ruler = memo(function Ruler({
           variant="caption"
           tone="ash"
           numberOfLines={1}
-          style={{ width: sz.name, paddingLeft: sz.edge + sz.num / 3, fontWeight: '600' }}
+          style={{ width: sz.name, paddingLeft: sz.edge + sz.num / 3, ...font('600') }}
           testID="tv-day"
         >
           {dayLabel(day, now, lt, lang)}

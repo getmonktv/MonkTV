@@ -1,12 +1,15 @@
-// Pill buttons. The accent, lit from the top with a soft glow, only for the screen's main action; ember only for one
-// that deletes; every other button is a translucent pill with a hairline edge (stone over video). Selected (a toggle
-// that is on, the chosen filter) is tinted with the accent and its text is the accent.
+// The one button (docs/design.md › Components), drawn from its props, the tokens and the input only. Variants: `play`
+// (what starts watching: the Play glyph in the accent), `primary` (one per view), secondary (the default), `selected`
+// (a season pill: as a selected chip) and `disabled` (readable and focusable; OK does nothing).
+// Touch and mouse: play and primary solid, secondary the surface with a line2 edge; held past pressDelay the pressed
+// fill (Seal-deep) with onPressed. Keyboard: the same, with a 2 px ring. Remote: raised with a line edge at rest; the
+// focus flips the fill to solid (Seal on play) with the ring and ×1.03, the fill bleeding in; pressed only on `stays`.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
-import { MotionPressable, Ring, usePress, type PressOptions } from './press';
-import { ON_EMBER, accentFill, color, glow, themed, tint, usePalette, useUi } from './theme';
+import { Bleed, MotionPressable, Ring, usePress, type PressOptions } from './press';
+import { themed, usePalette, useUi, type Palette, type Ui } from './theme';
 import { Text } from './Text';
 
 const styles = themed((u) => ({
@@ -17,40 +20,70 @@ const styles = themed((u) => ({
     height: u.button,
     paddingHorizontal: u.stacked ? 18 : u.px(32),
     borderRadius: u.radius.control,
-    backgroundColor: color.card,
     borderWidth: 1,
-    borderColor: color.hairline,
   },
-  icon: { marginRight: u.stacked ? 8 : u.px(14) },
+  icon: { marginRight: u.stacked ? 8 : u.px(12) },
+  iconSize: u.stacked ? 18 : u.px(28),
 }));
 
 export interface ButtonProps extends PressOptions {
   label: string;
   icon?: IconName;
-  /** The main action of the screen: accent. At most one per screen. */
+  /** Starts watching (Play, Resume, Play now): the Play glyph in the accent; Seal-filled under the remote's focus. */
+  play?: boolean;
+  /** The main action of the view: solid. At most one per view. */
   primary?: boolean;
-  /** Deletes something (Remove the source): ember with bone text. */
-  danger?: boolean;
-  /** Selected state of a toggle-like button (a season, a filter). */
+  /** A toggle-like button that is chosen (a season): the selected chip's look. */
   selected?: boolean;
-  /** Does nothing now (a check that is running): faded, still focusable. */
+  /** Does nothing now (a check that is running): raised, text2, still focusable; OK visibly does nothing. */
   disabled?: boolean;
+  /** Its action stays on the page (a toggle, a dialog opener): a held OK shows the pressed fill. */
+  stays?: boolean;
   testID?: string;
+}
+
+interface Look {
+  bg: string;
+  edge: string;
+  edgeWidth?: number;
+  fg: string;
+  glyph: string;
+}
+
+/** The fill, edge and label colours of a state (docs/design.md › Components, per input). */
+export function buttonLook(
+  u: Ui,
+  p: Palette,
+  s: { play?: boolean; primary?: boolean; selected?: boolean; disabled?: boolean; focused: boolean; pressed: boolean },
+): Look {
+  const glyphAtRest = s.play ? p.accent : undefined;
+  if (s.disabled) return { bg: p.card, edge: u.tv ? p.hairline : p.card, fg: p.ash, glyph: p.ash };
+  if (s.pressed) return { bg: p.accentHi, edge: p.accentHi, fg: p.onPressed, glyph: p.onPressed };
+  if (u.tv) {
+    if (s.focused && s.play) return { bg: p.accent, edge: p.accent, fg: p.onAccent, glyph: p.onAccent };
+    if (s.focused) return { bg: p.solid, edge: p.solid, fg: p.onSolid, glyph: p.onSolid };
+    if (s.selected) return { bg: p.cardFocus, edge: p.bone, edgeWidth: 1.5, fg: p.bone, glyph: p.bone };
+    return { bg: p.card, edge: s.primary ? p.line2 : p.hairline, fg: p.bone, glyph: glyphAtRest ?? p.bone };
+  }
+  if (s.play || s.primary) return { bg: p.solid, edge: p.solid, fg: p.onSolid, glyph: glyphAtRest ?? p.onSolid };
+  if (s.selected) return { bg: p.cardFocus, edge: p.bone, edgeWidth: 1.5, fg: p.bone, glyph: p.bone };
+  return { bg: p.stone, edge: p.line2, fg: p.bone, glyph: p.bone };
 }
 
 export const Button = memo(function Button({
   label,
   icon,
+  play,
   primary,
-  danger,
   selected,
   disabled,
+  stays,
   testID,
   ...press
 }: ButtonProps): ReactElement {
   const u = useUi();
   const st = styles(u);
-  const pal = usePalette();
+  const p = usePalette();
   const {
     ref,
     focused,
@@ -60,13 +93,17 @@ export const Button = memo(function Button({
     press: onPress,
   } = usePress({
     ...press,
+    holds: !u.tv || stays,
     onPress: () => {
       if (!disabled) press.onPress?.();
     },
   });
-  const fg = primary ? pal.onAccent : danger ? ON_EMBER : selected ? pal.accent : pal.bone;
-  const moved = useLift(u, focused, pressed);
-  const size = Math.round((u.type.heading.fontSize as number) * 1.05);
+  const held = pressed && !disabled;
+  // Every action that starts watching carries the Play glyph; the transport's play/pause is an IconButton.
+  const watch = play || icon === 'play';
+  const glyph = watch ? 'seal' : icon;
+  const look = buttonLook(u, p, { play: watch, primary, selected, disabled, focused, pressed: held });
+  const moved = useLift(u, focused && !disabled, held);
   return (
     <MotionPressable
       ref={ref}
@@ -81,25 +118,18 @@ export const Button = memo(function Button({
       aria-disabled={disabled}
       style={[
         st.pill,
-        pal !== color ? { backgroundColor: pal.stone } : null,
-        focused && pal === color && !primary && !danger && !selected ? { backgroundColor: pal.cardFocus } : null,
-        primary
-          ? [accentFill(pal), { borderColor: 'transparent' }, glow(u, focused ? 0.45 : 0.22, pal)]
-          : danger
-            ? { backgroundColor: pal.emberFill, borderColor: 'transparent' }
-            : selected
-              ? { backgroundColor: tint(0.16, pal), borderColor: tint(0.5, pal) }
-              : null,
+        { backgroundColor: u.tv && focused && !held && !disabled ? p.card : look.bg, borderColor: look.edge },
+        look.edgeWidth ? { borderWidth: look.edgeWidth } : null,
         moved as object,
-        disabled ? { opacity: 0.5 } : null,
       ]}
     >
-      {icon ? (
+      {u.tv && focused && !held && !disabled ? <Bleed color={look.bg} radius={u.radius.control} /> : null}
+      {glyph ? (
         <View style={st.icon}>
-          <Icon name={icon} size={size} color={fg} />
+          <Icon name={glyph} size={st.iconSize} color={look.glyph} />
         </View>
       ) : null}
-      <Text variant="heading" numberOfLines={1} style={{ color: fg }}>
+      <Text variant="button" numberOfLines={1} style={{ color: look.fg }}>
         {label}
       </Text>
       <Ring u={u} radius={u.radius.control} on={focused} />

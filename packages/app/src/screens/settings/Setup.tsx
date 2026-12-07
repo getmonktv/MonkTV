@@ -1,7 +1,8 @@
 // The guided setup: a new device's first profile, and every profile made later, the first time it opens. It takes the
 // sections' place (no menu) as a page of Settings, so adding a source is the usual kind chooser and form, pushed over it.
-// Steps (the profile itself is made in "Who's watching?", as ARVIO): the sources (global or the profile's own), the
-// look (theme, accent, layout), done. Back (the remote's, Android's, the ‹ on touch) goes to the step before, and from the
+// Steps (the profile itself is made in "Who's watching?", as ARVIO): the sources (global or the profile's own), done.
+// It asks nothing about the look: Settings › Appearance has it (docs/decisions.md). The monk is Still over the
+// sources and wakes, wiped in, at Done. Back (the remote's, Android's, the ‹ on touch) goes to the step before, and from the
 // first to "Who's watching?".
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
@@ -9,28 +10,25 @@ import { useStrings } from '../../i18n';
 import { nav, useBack } from '../../nav';
 import { finishSetup, profiles, useProfile, useSources } from '../../state';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton, Button, Line, ScrollPage, Text, color, surface, tint, useUi } from '../../ui';
+import { BackButton, Button, Line, Mark, ScrollPage, Text, color, surface, useUi } from '../../ui';
 import { pushFrom, useInitialFocus } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { profileName } from '../../shell/Profiles';
 import { Actions } from './controls';
 import type { SettingsStrings } from './strings';
 
-export type SetupStep = 'sources' | 'look' | 'done';
-const STEPS: readonly SetupStep[] = ['sources', 'look', 'done'];
+export type SetupStep = 'sources' | 'done';
+const STEPS: readonly SetupStep[] = ['sources', 'done'];
 
 export function SetupPage({
   t,
   step,
   save,
-  look,
 }: {
   t: SettingsStrings;
   /** Where it was (Back from the add form comes here). */
   step: SetupStep | undefined;
   save(s: { step: SetupStep; focus?: string }): void;
-  /** Settings › Appearance's lines. */
-  look: ReactElement;
 }): ReactElement {
   const u = useUi();
   const s = t.setup;
@@ -91,10 +89,17 @@ export function SetupPage({
                   height: wide ? u.px(6) : 4,
                   borderRadius: 99,
                   marginRight: j < steps.length - 1 ? (wide ? u.px(12) : 8) : 0,
-                  backgroundColor: j <= i ? color.accent : tint(0.15),
+                  backgroundColor: j <= i ? color.bone : color.line2,
                 }}
               />
             ))}
+          </View>
+          <View style={{ alignItems: wide ? 'center' : 'flex-start', marginBottom: gap }}>
+            {at === 'done' ? (
+              <Mark mood="awake" size={wide ? u.px(160) : 96} wipe />
+            ) : (
+              <Mark mood="still" size={wide ? u.px(120) : 72} />
+            )}
           </View>
           <Text variant="display" style={{ textAlign: wide ? 'center' : 'left', marginBottom: wide ? u.px(16) : 8 }}>
             {s[`${at}Title`]}
@@ -131,7 +136,6 @@ export function SetupPage({
                 />
               </View>
             ) : null}
-            {at === 'look' ? look : null}
           </View>
           <View style={{ marginTop: gap * 1.5, alignItems: wide ? 'center' : 'stretch' }}>
             <Actions stack={u.stacked}>

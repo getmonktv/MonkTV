@@ -16,7 +16,7 @@ From `@monktv/app`:
 
 - `App`: the app, as a component with no props
 - `configure(config)`: what the shell knows at build time; call it before the first render
-- `AppConfig`: `version`, `tmdbKey`, `appLink` (browsers), `fontFamily`, `fontsReady`
+- `AppConfig`: `version`, `tmdbKey`, `appLink` (browsers), `font` (Allo's face for a weight), `fontsReady`
 
 A key left out turns its feature off: no TMDB key means Cinemeta.
 
@@ -41,6 +41,62 @@ export const mountNative = (): string => AppRegistry.registerComponent('MonkTV',
 With its imports: [examples/usage.tsx](examples/usage.tsx). The real shells:
 [apps/web/src/main.tsx](../../apps/web/src/main.tsx), [apps/native/index.ts](../../apps/native/index.ts),
 [apps/vega/main.ts](../../apps/vega/main.ts).
+
+## UI kit
+
+`src/ui` (`../../ui` in a screen) is the design system of [docs/design.md](../../docs/design.md): tokens and one
+component per pattern, each deterministic (it draws only from its props, the theme and the platform) with its states
+per input. Screens only compose them.
+
+- Tokens (`ui/theme.ts`): `color` and `media` (the roles: page `ink`, surface `stone`, raised `card`, text `bone`, text2
+  `ash`, `glyph`, `solid` / `onSolid`, `ring`, `hairline`, `line2`, `wash`, washHi `cardFocus`, `scrim`, `cover`,
+  `accent`, pressed `accentHi`, …), `useUi()` (sizes, `type`, `radius`, `ring`), `font(weight)`, `motion`; grounds
+  `GROUND` and pigments `PIGMENT`, `setTheme`
+- `Button` (`play`, `primary`, secondary, `selected`, `disabled`, `stays`), `IconButton`, `ActionButton` /
+  `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`), `Segmented`, `Line` and
+  `Switch`, `TextField`, `Card` / `Poster`, `Row`, `Sheet` / `Dialog`, `Toast` (`info`, `success`, `error`, `still`),
+  `EmptyState` (a `mood` or a list's `icon`), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Focusable` and `Ring`
+- `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` picks the master): the monk, from
+  [docs/design/mark/](../../docs/design/mark); `scripts/mark.ts` writes its paths (`ui/markPaths.ts`)
+- Motion (`ui/motion.tsx`): `useTo`, `useFrom` with a named curve, `useSpin`, `useWipe`, `useLift`
+
+```tsx
+// A screen composes the kit: no colour, size, radius, font or spacing of its own.
+export function NoSources({ onAdd }: { onAdd(): void }): ReactElement {
+  return (
+    <EmptyState
+      mood="still" // not an error: the monk sleeps, his Play red
+      title="No live channels yet"
+      body="Add a source with live channels to watch TV here."
+      action={{ label: 'Add a source', icon: 'plus', focusKey: 'live-add', onPress: onAdd }}
+    />
+  );
+}
+
+export function Actions({ play, saved }: { play(): void; saved: boolean }): ReactElement {
+  const u = useUi();
+  return (
+    <View style={{ flexDirection: 'row', gap: u.gap }}>
+      <Button play label="Resume S1 E3" focusKey="title-play" onPress={play} />
+      <Button
+        label="Watchlist"
+        icon="bookmark"
+        selected={saved}
+        stays
+        focusKey="title-list"
+        onPress={() => toast('Saved', 'success')}
+      />
+      <Chip label="LIVE" tone="live" />
+      <Mark mood="drawing" size={u.stacked ? 24 : u.px(40)} />
+      <Text variant="caption" tone="ash">
+        One stream at a time.
+      </Text>
+    </View>
+  );
+}
+```
+
+With its imports: [examples/ui.tsx](examples/ui.tsx).
 
 ## Platforms
 

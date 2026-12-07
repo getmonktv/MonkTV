@@ -129,11 +129,11 @@ after it was deleted and this one installed (no record names them, so the start-
 - TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
   syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
   silently: react-native-web skips the measure, Legend List the scroll).
-- Chromium reads a variable font (`woff2-variations`) from 62, and the 38 snapshot refuses fontsource's woff2 (today's
-  TV font ships a woff for it, `#font` on TVs). Allo 1.2.4's release WOFF2 and OTF draw in the 38, 53 and 68
-  snapshots (Dec 2026, a test page: the four weights, Italian accents and Cyrillic seen drawn), so Allo (Ink & seal,
-  not yet built) ships WOFF2 only, unchanged. A subset or re-encoded file must pass the three snapshots again. Never
-  seen on a TV.
+- Chromium reads a variable font (`woff2-variations`) from 62, and the 38 snapshot refused fontsource's woff2. Allo
+  1.2.4's release WOFF2 and OTF draw in the 38, 53 and 68 snapshots (Dec 2026, a test page: the four weights, Italian
+  accents and Cyrillic seen drawn), so every web build ships the release's WOFF2 only, unchanged. A subset or
+  re-encoded file must pass the three snapshots again. Never seen on a TV; the OTFs never seen on iOS, Android, Apple
+  TV or Vega (Vega configures no font until then).
 - Fire TV ignores the Android TV launcher banner; its store listing sets one.
 
 **Sources and catalogs**

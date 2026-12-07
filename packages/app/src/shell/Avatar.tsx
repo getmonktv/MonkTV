@@ -10,6 +10,7 @@ import { Gradient, Picture, lru, platform } from '../platform';
 import { AVATAR_COLORS, photoKey, type Profile } from '../state';
 import { AVATAR_CATEGORIES, AVATAR_IMAGES, avatarGradient } from '../ui/avatars';
 import {
+  font,
   Button,
   Dialog,
   FocusGroup,
@@ -99,7 +100,7 @@ export function Avatar({ profile, size, photo }: { profile: Who; size: number; p
   const initial = Array.from(profile.name.trim() || t.main)[0]!.toUpperCase();
   return (
     <View style={[box, { backgroundColor: AVATAR_COLORS[profile.color % AVATAR_COLORS.length] }]}>
-      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.5), lineHeight: size, fontWeight: '700' }}>
+      <Text style={{ color: '#FFFFFF', fontSize: Math.round(size * 0.5), lineHeight: size, ...font('700') }}>
         {initial}
       </Text>
     </View>
@@ -186,9 +187,7 @@ function AvatarRow({
               <View style={tile}>
                 <Gradient colors={id ? avatarGradient(id) : NONE} direction="down" style={FILL} />
                 {id || on ? null : (
-                  <Text
-                    style={{ color: 'rgba(255,255,255,0.7)', fontSize: Math.round(cell * 0.36), fontWeight: '600' }}
-                  >
+                  <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Math.round(cell * 0.36), ...font('600') }}>
                     Aa
                   </Text>
                 )}
@@ -225,7 +224,7 @@ function AvatarRows({ value, onPick }: { value: number; onPick(id: number): void
   return (
     <FocusGroup focusKey="profile-avatars" preferred={avatarKey(value)} testID="profile-avatars">
       {u.stacked ? (
-        <Text variant="body" style={{ fontWeight: '600', marginBottom: 4 }}>
+        <Text variant="body" style={{ ...font('600'), marginBottom: 4 }}>
           {t.chooseAvatar}
         </Text>
       ) : null}

@@ -252,7 +252,8 @@ test.describe('TV', () => {
     await toRows(page);
     await expect(page.getByTestId('tv-drawer')).toHaveCount(0);
     expect((await page.getByTestId('tv-ch-0').boundingBox())!.x).toBeLessThan(drawer.x + 200);
-    // As ARVIO's guide: rows in view never move the list; the focused channel is the inverted card (bone, ink text).
+    // As ARVIO's guide: rows in view never move the list; the focused channel is the inverted row: the solid fill (the
+    // text colour: Paper by night, Ink by day; Warm unless MONKTV_E2E_THEME says otherwise).
     const scrolled = () =>
       page.getByTestId('tv-rows').evaluate((r) => {
         const all = [r, ...Array.from(r.querySelectorAll('*'))] as HTMLElement[];
@@ -267,7 +268,7 @@ test.describe('TV', () => {
     const card = await page
       .getByTestId(`tv-ch-${await focusedRow(page)}`)
       .evaluate((e) => getComputedStyle(e.firstElementChild as HTMLElement).backgroundColor);
-    expect(card).toMatch(/rgb\((2[3-5]\d), (2[3-5]\d), (2[3-5]\d)\)/);
+    expect(card).toMatch(/^rgb\((242, 235, 221|27, 23, 19)\)$/);
     // The band tells the focused channel's programme.
     const name = (await page.getByTestId(`tv-ch-${await focusedRow(page)}`).innerText()).trim();
     await expect(page.getByTestId('tv-summary')).toContainText(name.split('\n').pop()!.trim());

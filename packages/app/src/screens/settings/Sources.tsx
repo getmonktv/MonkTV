@@ -29,6 +29,7 @@ import {
 } from '../../state';
 import { moveName, type GroupPrefs } from '../../state/settings';
 import {
+  font,
   Button,
   Dialog,
   EmptyState,
@@ -145,12 +146,12 @@ function guideText(
   t: SettingsStrings,
   lang: Lang,
   kind: SourceEntry['kind'],
-): { text: string; tone: 'bone' | 'ember' } {
+): { text: string; tone: 'bone' } {
   if (g.key === 'none') return { text: t.guideNone[kind === 'm3u' ? 'playlist' : 'other'], tone: 'bone' };
   if (g.key === 'failed') {
     const why = `${t.guideWho[g.from]}: ${t.guideWhy[g.error]}`;
     const kept = g.kept ? ` · ${t.guideKept.replace('{date}', formatDay(g.kept / 1000, lang, 'short'))}` : '';
-    return { text: why + kept, tone: 'ember' };
+    return { text: why + kept, tone: 'bone' };
   }
   const total = formatNumber(g.channels, lang);
   const cover =
@@ -158,17 +159,17 @@ function guideText(
       ? t.guideCoverAll.replace('{total}', total)
       : plural(g.matched, lang, { one: t.guideCoverOne, other: t.guideCoverOther }).replace('{total}', total);
   const until = t.guideUntil.replace('{day}', formatDay(g.until, lang, 'short'));
-  return { text: [t.guideFrom[g.from], cover, until].join(' · '), tone: g.late ? 'ember' : 'bone' };
+  return { text: [t.guideFrom[g.from], cover, until].join(' · '), tone: g.late ? 'bone' : 'bone' };
 }
 
 /** The root's Sources value: "None", how many play, or "{n} to check" in ember. */
-export function useSourcesValue(t: SettingsStrings): { text: string; tone: 'ash' | 'ember' } {
+export function useSourcesValue(t: SettingsStrings): { text: string; tone: 'ash' | 'bone' } {
   const entries = useSources((s) => s.entries);
   const plays = useMemo(() => entries.filter(playable), [entries]);
   const failed = useSources((s) => s.failed);
   const v = sourcesValue(plays, failed, usePerSource(plays, readAccount), Date.now());
   if (!v.count) return { text: t.sourcesNone, tone: 'ash' };
-  if (v.check) return { text: t.sourcesCheck.replace('{n}', String(v.check)), tone: 'ember' };
+  if (v.check) return { text: t.sourcesCheck.replace('{n}', String(v.check)), tone: 'bone' };
   return { text: String(v.count), tone: 'ash' };
 }
 
@@ -185,7 +186,7 @@ export function givesText(o: Offers | undefined, t: SettingsStrings, lang: Lang)
 }
 
 /** A row's second line; `sync`: it shows the sync's progress instead. */
-type RowLine = { text: string; tone: 'ash' | 'ember'; sync?: boolean };
+type RowLine = { text: string; tone: 'ash' | 'bone'; sync?: boolean };
 
 /** A row's second line: its kind, its end date, then what it gives; syncing (then its progress, RowText), failed and
  *  expired say only that. */
@@ -198,7 +199,7 @@ function rowLine(
   const state = rowState(entry, s, Date.now());
   const kind = s.builtin ? t.tags.builtin : (t.kindsShort[entry.kind] ?? entry.kind);
   const head = entry.owner ? `${kind} · ${t.scopeMe}` : kind;
-  if (entry.offers?.setup && !entry.enabled) return { text: `${head} · ${t.tags.setup}`, tone: 'ember' };
+  if (entry.offers?.setup && !entry.enabled) return { text: `${head} · ${t.tags.setup}`, tone: 'bone' };
   const urgent: Partial<Record<typeof state.key, string>> = {
     syncing: t.rowSyncing,
     failed: t.rowFailed,
@@ -322,7 +323,7 @@ const RowText = memo(function RowText({
           variant="body"
           tone={entry.enabled ? 'bone' : 'ash'}
           numberOfLines={1}
-          style={{ fontWeight: '600', flexShrink: 1 }}
+          style={{ ...font('600'), flexShrink: 1 }}
         >
           {entry.name}
         </Text>
@@ -426,7 +427,7 @@ const ExtraRow = memo(function ExtraRow({
         minHeight: u.stacked ? 64 : u.px(104),
         marginBottom: st.line.marginBottom,
         borderRadius: u.radius.panel,
-        ...surface(color, true),
+        ...surface(color),
       }}
     >
       <Focusable
@@ -479,12 +480,12 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   useInitialFocus(entry ? (focus ?? 'src-use') : 'gone-back');
   if (!entry) return <GonePage t={t} />;
 
-  const sync: { text: string; tone: 'ash' | 'ember' | 'bone' } | undefined = !entry.enabled
+  const sync: { text: string; tone: 'ash' | 'bone' } | undefined = !entry.enabled
     ? { text: t.useOff, tone: 'ash' }
     : syncing
       ? { text: t.syncing, tone: 'ash' }
       : failed
-        ? { text: t.syncFailed.replace('{why}', t.syncErrors[failed]), tone: 'ember' }
+        ? { text: t.syncFailed.replace('{why}', t.syncErrors[failed]), tone: 'bone' }
         : last
           ? {
               text:
@@ -550,7 +551,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         {account ? (
           <View testID="src-page-account">
             {account.expires ? (
-              <Text variant="body" tone={account.expired ? 'ember' : 'bone'} style={{ marginTop: gap }}>
+              <Text variant="body" style={{ marginTop: gap }}>
                 {(account.expired ? t.expired : t.expires).replace('{date}', formatDate(account.expires, lang))}
               </Text>
             ) : null}
@@ -688,7 +689,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           ) : null}
           <View style={{ marginTop: u.stacked ? 24 : u.px(48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
             <Button
-              danger
+              primary
               label={t.removeSource}
               focusKey="src-remove"
               testID="src-remove"
@@ -729,7 +730,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           title={t.removeTitle.replace('{name}', entry.name)}
           body={t.removeBody}
           confirm={t.removeGo}
-          danger
           onConfirm={() => {
             nav.back();
             void sources.remove(id).catch(() => undefined);
@@ -1205,11 +1205,11 @@ const GroupCell = memo(function GroupCell({
         alignItems: 'center',
         paddingHorizontal: pad,
         borderRadius: u.radius.panel,
-        ...surface(color, true),
+        ...surface(color),
       }}
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="body" tone={item.hidden ? 'ash' : 'bone'} numberOfLines={1} style={{ fontWeight: '500' }}>
+        <Text variant="body" tone={item.hidden ? 'ash' : 'bone'} numberOfLines={1} style={font('500')}>
           {item.name}
         </Text>
         <Text variant="caption" tone="ash" numberOfLines={1}>

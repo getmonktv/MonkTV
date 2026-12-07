@@ -22,7 +22,7 @@ import { MotionView, useTo } from './motion';
 import { Focusable, setFocus } from './press';
 import { PageScrollContext } from './ScrollPage';
 import { Text } from './Text';
-import { color, motion, surface, useUi, veil } from './theme';
+import { font, color, motion, surface, useUi, veil } from './theme';
 
 export interface ReorderListProps<T> {
   items: readonly T[];
@@ -229,7 +229,7 @@ function ReorderRowImpl<T>({
           minHeight: u.stacked ? 64 : u.px(104),
           marginBottom: u.stacked ? 8 : u.px(12),
           borderRadius: u.radius.panel,
-          ...surface(color, true),
+          ...surface(color),
         },
         // A remote shows the carried row by its focus; a finger by the row's own edge.
         lifted
@@ -277,7 +277,7 @@ function ReorderRowImpl<T>({
           <Text
             variant="caption"
             tone={lifted ? undefined : dim ? 'ash' : 'bone'}
-            style={[{ fontWeight: '700' }, lifted ? { color: color.onAccent } : null]}
+            style={[font('700'), lifted ? { color: color.onAccent } : null]}
           >
             {String(pos + 1)}
           </Text>

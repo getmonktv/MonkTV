@@ -307,15 +307,20 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   Trap: only a key (or a TV pointer's hover, `ui/keyRest` `userMoves`) moves the focus away from it. The card that
   opened a page goes with the old page, and norigin gives its focus to the new page's first child (300 ms later): the
   Back button, which kept a slow person or title page's first focus.
-- **Themes** (per profile): a family (Navy, Graphite, Nord, Ocean, Forest, Ember, Rosé) with a dark and a light palette,
-  an accent and a shape (corners, controls, glow, glass); mode Auto / Dark / Light; Pure black. `ui/theme.ts`
-  `paletteOf()`; `theme.test.ts` checks contrast for every combination. Ink & seal (`docs/design.md` › Grounds and
-  pigments) is planned: 4 grounds (Warm, Indigo, Moss, Graphite) and 4 pigments (Vermilion, Ochre, Pine, Cobalt),
-  Warm and Vermilion by default, with Mode and Pure black; saved families and accents map to them without a prompt.
-  A change swaps `color` in place and the app tree remounts once under a key (so `ScrollPage keep` restores
-  offsets). The `media` palette keeps video surfaces dark.
-- **Motion**: one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity and transform, 300 ms
-  or less (a held press's sink lasts its hold, 420 ms); off on `lowEnd` and with Animations off. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
+- **Themes** (per profile, Ink & seal: `docs/design.md` › Colour): a ground (Warm, Indigo, Moss, Graphite) by day
+  (Paper) or night (Night, or Pure black) with a pigment (Vermilion, Ochre, Pine, Cobalt) that recolours only the
+  accent role; Warm and Vermilion by default, mode Auto (TVs report no scheme: Night). One shape for every theme; no
+  glow, glass or gradient drawn by the app. `ui/theme.ts` `paletteOf()` gives the doc's roles (the old field names
+  where the doc keeps them); `theme.test.ts` checks the doc's contrast gates for every combination. Saved families
+  and accents become grounds and pigments when settings load (`state/settings.ts`). A change swaps `color` in place
+  and the app tree remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video
+  surfaces Night. The kit (`ui/`) is one deterministic component per pattern; screens compose it
+  (`packages/app/README.md` › UI kit). The monk is `ui/Mark.tsx`, drawn from `ui/markPaths.ts` (written by
+  `scripts/mark.ts` from `docs/design/mark/`): each layer a static Svg in its own animated View.
+- **Motion** (`docs/motion.md`): one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity
+  and transform (translate, scale, scaleY, rotate), named curves, 320 ms or less (the stamp; a held press's sink lasts
+  its hold, 420 ms), loops aside (`useSpin`, one per lap length; the skeleton wash); off on `lowEnd` and with
+  Animations off, and Vega's motion counts as `lowEnd` until measured. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
   overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
   Pages crossfade (shell/Stack.tsx: the old one stays 140 ms, not on top, fading out), except video routes,
   edge-swipe devices and two pages of one screen (they share focus keys; norigin keeps one component per key). On native a value already at its target is never set
@@ -346,12 +351,12 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   http://) lacks Web Locks, Wake Lock, `crypto.subtle`, `randomUUID`, `AbortSignal.any/timeout`: feature-detect.
   webOS 3 and 4 (Chromium 38, 53) also lack `Element.scrollTo`/`scrollBy` with options, `Node.isConnected` and
   `getRootNode`, without which react-native-web never measures (no page follows the focus) and Legend List neither
-  scrolls nor finds its focus: `platform/src/webos.ts` adds them. The font today is picked by build (`#font`, apps/web
-  `imports`: a variable file on web and desktop, static woff2 then woff on TVs, as Chromium 38 refuses that woff2;
-  native and Vega draw the system font). Ink & seal (not yet built) sets all text in Allo instead: the release's
-  static 400–700 once in `packages/app/fonts/` (WOFF2, OTF, `OFL.txt`); every web build loads the same WOFF2 (Chromium
-  38 reads them: no woff, no `#font`), native embeds the OTFs through `expo-font`, Vega copies them to
-  `assets/fonts`, and `configure`'s `font(weight)` gives `ui/theme.ts` the face (`docs/design.md` › Type).
+  scrolls nor finds its focus: `platform/src/webos.ts` adds them. All text is Allo: the release's static 400–700 once
+  in `packages/app/fonts/` (WOFF2, OTF, `OFL.txt`, `allo.css`); every web build loads the same WOFF2 (Chromium 38 reads
+  them: no woff, no per-build font) and emits `licenses/OFL.txt`, native embeds the OTFs through `expo-font` (each face
+  by its PostScript name), Vega's build copies them to `assets/fonts` but configures none until seen on a device, and
+  `configure`'s `font(weight)` gives `ui/theme.ts` the face; `font()` is the only way a weight is set
+  (`docs/design.md` › Type).
   Tizen and webOS run from `file://` (classic scripts, no `crossorigin`); Tizen loads `$WEBAPIS/webapis/webapis.js`.
   VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. Packages:
   `pnpm --filter @monktv/web package:tizen <out.wgt>` and `package:webos <out.ipk>`.

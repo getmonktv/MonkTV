@@ -1,15 +1,16 @@
 // Web, Tizen and webOS: mount the app into #root.
 import { createRoot } from 'react-dom/client';
 import { App, configure } from '@monktv/app';
-import { fontFamily } from '#font';
+import '@monktv/app/fonts/allo.css';
 
-// The first screen waits for the font (no text drawn twice), never more than 1 s; a font that cannot load resolves at
-// once with no face.
+// Allo in every web build (docs/design.md › Type). The first screen waits for its four weights (no text drawn twice),
+// never more than 1 s; a face that cannot load resolves at once with none.
 const fonts = (document as { fonts?: { load(font: string, text?: string): Promise<unknown> } }).fonts;
 const fontsReady = fonts
-  ? Promise.race([fonts.load(`400 1em "${fontFamily}"`, 'Aa'), new Promise((r) => setTimeout(r, 1000))]).catch(
-      () => undefined,
-    )
+  ? Promise.race([
+      Promise.all(['400', '500', '600', '700'].map((w) => fonts.load(`${w} 1em "Allo"`, 'Aa'))),
+      new Promise((r) => setTimeout(r, 1000)),
+    ]).catch(() => undefined)
   : undefined;
 /** The MonkTV app for this device: iPhone and iPad (an iPad says it is a Mac, with touch), Android, else a computer. */
 const appLink = (): string | undefined => {
@@ -23,7 +24,8 @@ configure({
   tmdbKey: __MONKTV_TMDB_KEY__,
   appLink,
   version: __MONKTV_VERSION__,
-  fontFamily,
+  // Greek and Arabic names fall back to the system's sans-serif.
+  font: (fontWeight) => ({ fontFamily: 'Allo, sans-serif', fontWeight }),
   fontsReady,
 });
 createRoot(document.getElementById('root')!).render(<App />);

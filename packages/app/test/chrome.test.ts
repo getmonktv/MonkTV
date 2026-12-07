@@ -19,7 +19,7 @@ describe('chrome', () => {
 
   it("the system's tab bar where it draws one: content ends where its safe area does", () => {
     const c = chromeFor(phone, look('apple', 'glass', true));
-    expect(c).toMatchObject({ tabs: 'system', tabHeight: 0, sheetRadius: 34, sheetInset: 8, dialogRadius: 28 });
+    expect(c).toMatchObject({ tabs: 'system', tabHeight: 0, sheetRadius: 34, sheetInset: 8, dialogRadius: 34 });
     // The tab's safe area holds the bar (and the home indicator).
     expect(tabsBottom(c, 83)).toBe(83);
     expect(chromeFor(phone, look('apple', 'solid', true)).tabs).toBe('system');
@@ -27,7 +27,7 @@ describe('chrome', () => {
     // Glass without the system's bar (the web's preview of the look): the dock.
     expect(chromeFor(phone, look('apple', 'glass'))).toMatchObject({ tabs: 'dock', sheetRadius: 34 });
     const solid = chromeFor(phone, look('apple'));
-    expect(solid).toMatchObject({ tabs: 'dock', sheetRadius: 16, switch: 'system', backSize: 44 });
+    expect(solid).toMatchObject({ tabs: 'dock', sheetRadius: 24, switch: 'system', backSize: 44 });
   });
 
   it("every phone leaves Settings to Home's gear", () => {
@@ -46,7 +46,7 @@ describe('chrome', () => {
 
   it('Material 3 on Android phones', () => {
     const c = chromeFor(phone, look('material'));
-    expect(c).toMatchObject({ tabs: 'm3', backIcon: 'arrow-back', backSize: 48, sheetRadius: 28 });
+    expect(c).toMatchObject({ tabs: 'm3', backIcon: 'arrow-back', backSize: 48, sheetRadius: 24 });
     expect(tabsBottom(c, 24)).toBe(64 + 24);
   });
 

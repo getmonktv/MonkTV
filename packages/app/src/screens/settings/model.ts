@@ -136,12 +136,12 @@ export function rowState(
   entry: Pick<SourceEntry, 'enabled'>,
   s: { syncing: boolean; failed: boolean; account: Account | undefined },
   now: number,
-): { key: RowKey; date?: number; tone: 'ash' | 'ember' } {
+): { key: RowKey; date?: number; tone: 'ash' | 'bone' } {
   if (!entry.enabled) return { key: 'off', tone: 'ash' };
   if (s.syncing) return { key: 'syncing', tone: 'ash' };
-  if (s.failed) return { key: 'failed', tone: 'ember' };
+  if (s.failed) return { key: 'failed', tone: 'bone' };
   const end = s.account?.expires;
-  if (end && end * 1000 < now) return { key: 'expired', date: end, tone: 'ember' };
+  if (end && end * 1000 < now) return { key: 'expired', date: end, tone: 'bone' };
   if (end) return { key: 'expires', date: end, tone: 'ash' };
   return { key: 'none', tone: 'ash' };
 }

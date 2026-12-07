@@ -127,10 +127,11 @@ for (const t of TARGETS) {
   // Its own markers must be there, or the search proves nothing.
   const all = files.map((f) => readFileSync(resolve(dir, f), 'utf8')).join('\n');
   for (const [label, re] of MARK[t]) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
-  // Onest: TVs carry its static weights (apps/web/src/onest-tv.css), the others its variable files.
-  const fonts = readdirSync(dir).filter((f) => f.startsWith('onest-'));
-  const font = ['tizen', 'webos', 'vidaa'].includes(t) ? /-[1-9]00-normal-/ : /-wght-normal-/;
-  if (!fonts.length || !fonts.every((f) => font.test(f))) errs.push(`fonts: ${fonts.join(' ') || 'none'}`);
+  // Allo: every web build carries the same four static WOFF2 (packages/app/fonts/allo.css) and the licence beside them.
+  const fonts = readdirSync(dir).filter((f) => /\.(woff2?|ttf|otf)$/.test(f));
+  const allo = ['Regular', 'Medium', 'SemiBold', 'Bold'].map((w) => new RegExp(`^Allo-${w}-[\\w-]+\\.woff2$`));
+  if (fonts.length !== 4 || !allo.every((re) => fonts.some((f) => re.test(f)))) errs.push(`fonts: ${fonts.join(' ')}`);
+  if (!existsSync(resolve(dir, '../licenses/OFL.txt'))) errs.push('licenses/OFL.txt missing');
   if (errs.length) {
     failed++;
     console.error(`FAIL app ${t}:\n  ${errs.join('\n  ')}`);

@@ -87,8 +87,8 @@ test.describe('TV', () => {
     await expect(page.getByTestId('settings-root')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
     await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(8);
-    // The rail marks Settings while the focus is elsewhere.
-    await expect(page.getByTestId('menu-settings')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    // The rail marks Settings while the focus is elsewhere: its brush mark, never a fill.
+    await expect(page.getByTestId('menu-settings').getByTestId('menu-current')).toBeVisible();
     await shot(page, 'SET10-tv-root');
     // Sources, Home, Playback.
     await press(page, 'ArrowDown', 2, 400);

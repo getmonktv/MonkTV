@@ -7,6 +7,7 @@ import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import { useUser } from '../../state';
 import {
+  font,
   Button,
   Chip,
   FocusGroup,
@@ -210,7 +211,7 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
                     backgroundColor: d === day ? color.bone : color.stone,
                   }}
                 >
-                  <Text variant="caption" style={{ color: d === day ? color.ink : color.bone, fontWeight: '600' }}>
+                  <Text variant="caption" style={{ color: d === day ? color.ink : color.bone, ...font('600') }}>
                     {dayName(d, now, t, lang)}
                   </Text>
                 </Focusable>
@@ -270,7 +271,7 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
                   }}
                   testID="schedule-now"
                 >
-                  <Text variant="caption" style={{ color: color.ink, fontWeight: '700' }}>{`↑ ${t.schedule.now}`}</Text>
+                  <Text variant="caption" style={{ color: color.ink, ...font('700') }}>{`↑ ${t.schedule.now}`}</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -347,7 +348,7 @@ function Panel({
   return (
     <View style={box} testID="schedule-panel">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {onAir ? <Chip label={t.schedule.onNow} tone="ember" style={{ marginRight: s.gap / 2 }} /> : null}
+        {onAir ? <Chip label={t.schedule.onNow} tone="live" style={{ marginRight: s.gap / 2 }} /> : null}
         {note ? (
           <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
             {note}
@@ -426,7 +427,7 @@ export function ProgrammeRow({
               bottom: s.row * 0.2,
               width: Math.max(3, u.px(4)),
               borderRadius: 4,
-              backgroundColor: color.ember,
+              backgroundColor: color.accent,
             }}
           />
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: veil(0.3) }} />
@@ -447,17 +448,12 @@ export function ProgrammeRow({
       <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time }}>
         {formatTime(p.start, lang)}
       </Text>
-      <Text
-        variant="body"
-        tone={past ? 'ash' : 'bone'}
-        numberOfLines={1}
-        style={{ flex: 1, fontWeight: onAir || chosen ? '600' : '400' }}
-      >
+      <Text variant="body" tone={past ? 'ash' : 'bone'} numberOfLines={1} style={{ flex: 1, ...font('400') }}>
         {p.title}
       </Text>
       {onAir ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: s.gap / 2 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.ember, marginRight: 6 }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent, marginRight: 6 }} />
           <Text variant="caption">{t.schedule.onNow}</Text>
         </View>
       ) : keep ? (

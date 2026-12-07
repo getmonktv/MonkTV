@@ -143,11 +143,11 @@ describe('settings model', () => {
     const all = { syncing: true, failed: true, account: { expires: past } };
     expect(rowState({ enabled: false }, all, now)).toEqual({ key: 'off', tone: 'ash' });
     expect(rowState({ enabled: true }, all, now)).toEqual({ key: 'syncing', tone: 'ash' });
-    expect(rowState({ enabled: true }, { ...all, syncing: false }, now)).toEqual({ key: 'failed', tone: 'ember' });
+    expect(rowState({ enabled: true }, { ...all, syncing: false }, now)).toEqual({ key: 'failed', tone: 'bone' });
     expect(rowState({ enabled: true }, { ...all, syncing: false, failed: false }, now)).toEqual({
       key: 'expired',
       date: past,
-      tone: 'ember',
+      tone: 'bone',
     });
     expect(rowState({ enabled: true }, { syncing: false, failed: false, account: { expires: later } }, now)).toEqual({
       key: 'expires',

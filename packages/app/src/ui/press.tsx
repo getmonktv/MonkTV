@@ -26,8 +26,8 @@ import {
 import { animation, platform } from '../platform';
 import { LeavingContext } from '../nav/keys';
 import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
-import { heldTo, useLift } from './motion';
-import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
+import { MotionView, heldTo, useFrom, useLift } from './motion';
+import { color, motion, usePalette, useUi, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
 
@@ -135,7 +135,7 @@ export function Pressable({ ripple, sink = true, ...props }: AppPressableProps):
   const rippled = ripple ?? (long ? 'bounded' : undefined);
   const own = {
     ...(rippled && RIPPLE
-      ? { android_ripple: { color: veil(0.12), borderless: rippled === 'borderless', foreground: true } }
+      ? { android_ripple: { color: color.cardFocus, borderless: rippled === 'borderless', foreground: true } }
       : {}),
     ...(long
       ? {
@@ -202,6 +202,9 @@ export interface PressOptions {
   /** Return false to keep the focus here (a text field that uses the arrows, an explicit exit). */
   onArrow?(direction: string): boolean;
   focusable?: boolean;
+  /** A held OK shows the pressed state until it is released (controls whose action stays on the page, or with a long
+   *  press); a held touch always does. */
+  holds?: boolean;
 }
 
 type Hold = ReturnType<typeof setTimeout> | undefined;
@@ -253,6 +256,8 @@ export function usePress(o: PressOptions) {
   // With a long press, OK down only starts the hold: its release presses, or the hold ends as a long press. A release
   // without a down here (OK held from the screen before) does nothing.
   const ok = useHeldOk(() => latest.current.onPress?.(), o.onLongPress && (() => latest.current.onLongPress?.()));
+  const held = usePressed();
+  const holds = !!o.holds || !!o.onLongPress;
   const host = useRef<{ current: unknown } | null>(null);
   const focus = useCallback(() => {
     // First: it may scroll an inner list, and the page measures after that.
@@ -261,16 +266,28 @@ export function usePress(o: PressOptions) {
     if (reveal && node && focusScrolls()) reveal(node);
   }, [reveal]);
   const { cancel } = ok;
+  const { onKeyDown, onKeyUp } = held;
   const blur = useCallback(() => {
     cancel();
+    onKeyUp();
     latest.current.onBlur?.();
-  }, [cancel]);
+  }, [cancel, onKeyUp]);
   const arrow = useCallback((dir: string) => (latest.current.onArrow ? latest.current.onArrow(dir) : true), []);
   const leaving = useContext(LeavingContext);
   const cfg: UseFocusableConfig = {
     focusable: o.focusable !== false && !leaving,
-    onEnterPress: ok.onEnterPress,
-    onEnterRelease: ok.onEnterRelease,
+    onEnterPress: holds
+      ? (p: object, d: KeyPressDetails) => {
+          if ((d?.pressedKeys?.enter ?? 1) <= 1) onKeyDown();
+          ok.onEnterPress(p, d);
+        }
+      : ok.onEnterPress,
+    onEnterRelease: holds
+      ? () => {
+          onKeyUp();
+          ok.onEnterRelease();
+        }
+      : ok.onEnterRelease,
     onFocus: focus,
     onBlur: blur,
     onArrowPress: arrow,
@@ -286,7 +303,7 @@ export function usePress(o: PressOptions) {
   /** A click or a tap. It does not move the remote's focus: that would scroll its target away from the pointer. */
   const press = useCallback(() => latest.current.onPress?.(), []);
   const show = useShowFocus();
-  const { pressed, onPressIn, onPressOut } = usePressed();
+  const { pressed, onPressIn, onPressOut } = held;
   return {
     ref: f.ref,
     focused: f.focused && show,
@@ -300,8 +317,15 @@ export function usePress(o: PressOptions) {
 }
 
 /** A touch held 80 ms shows "pressed" until it lifts; a fling or a quick tap never flashes it. Spread `onPressIn` and
- *  `onPressOut` on the Pressable. */
-export function usePressed(): { pressed: boolean; onPressIn(): void; onPressOut(): void } {
+ *  `onPressOut` on the Pressable. The key path: OK down (`onKeyDown`) shows it at once, its release (`onKeyUp`) clears
+ *  it, with no minimum duration. */
+export function usePressed(): {
+  pressed: boolean;
+  onPressIn(): void;
+  onPressOut(): void;
+  onKeyDown(): void;
+  onKeyUp(): void;
+} {
   const [pressed, setPressed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const onPressIn = useCallback(() => {
@@ -312,12 +336,13 @@ export function usePressed(): { pressed: boolean; onPressIn(): void; onPressOut(
     clearTimeout(timer.current);
     setPressed(false);
   }, []);
+  const onKeyDown = useCallback(() => setPressed(true), []);
   useEffect(() => () => clearTimeout(timer.current), []);
-  return { pressed, onPressIn, onPressOut };
+  return { pressed, onPressIn, onPressOut, onKeyDown, onKeyUp: onPressOut };
 }
 
-/** The focus: a thin accent line `ringGap` outside the element, with a soft glow of the accent (none on slow devices).
- *  It moves at once (never animated). Tests find the focused control as the parent of the view with testID "ring". */
+/** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element. It moves at once (never
+ *  animated). Tests find the focused control as the parent of the view with testID "ring". */
 export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boolean }): ReactElement | null {
   const p = usePalette();
   if (!on) return null;
@@ -325,22 +350,27 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
   return (
     <View
       testID="ring"
-      style={[
-        {
-          position: 'absolute',
-          top: -out,
-          left: -out,
-          right: -out,
-          bottom: -out,
-          borderWidth: u.ring,
-          borderColor: p.accent,
-          borderRadius: radius + out,
-          pointerEvents: 'none',
-        },
-        glow(u, 0.35, p),
-      ]}
+      style={{
+        position: 'absolute',
+        top: -out,
+        left: -out,
+        right: -out,
+        bottom: -out,
+        borderWidth: u.ring,
+        borderColor: p.ring,
+        borderRadius: radius + out,
+        pointerEvents: 'none',
+      }}
     />
   );
+}
+
+const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' as const };
+/** Bleed (docs/motion.md): the focus fill of a remote's control appears at once at 0.94 and grows to 1 under the
+ *  label. Mount it only while focused (unfocus is instant); first child, so the label sits above it. */
+export function Bleed({ color: fill, radius }: { color: string; radius: number }): ReactElement {
+  const grow = useFrom({ scale: 0.94 }, motion.fastMs, 0, 'move');
+  return <MotionView style={[FILL, { backgroundColor: fill, borderRadius: radius }, grow as ViewStyle]} />;
 }
 
 export interface FocusableProps extends PressOptions {

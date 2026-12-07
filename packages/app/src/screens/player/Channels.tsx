@@ -17,6 +17,7 @@ import { useKey } from '../../nav';
 import { player } from '../../play';
 import { useFrame } from '../../shell/screen';
 import {
+  font,
   FocusGroup,
   FocusList,
   Icon,
@@ -31,8 +32,6 @@ import {
   getCurrentFocusKey,
   setFocus,
   useUi,
-  tint,
-  veil,
   type GridCellArgs,
   type ListFocus,
   MotionView,
@@ -318,7 +317,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
             }}
             testID="channels-groups"
           >
-            <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
+            <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('600') }}>
               {label}
             </Text>
             <Icon name="chevron-down" size={18} color={color.ash} />
@@ -631,12 +630,14 @@ function DayCell({
         justifyContent: 'center',
         paddingHorizontal: u.px(16),
         borderRadius: u.radius.panel,
-        backgroundColor: on ? tint(focused ? 0.2 : 0.16) : focused ? veil(0.1) : 'transparent',
+        backgroundColor: focused ? color.solid : on ? color.cardFocus : color.wash,
+        borderWidth: 1.5,
+        borderColor: on && !focused ? color.bone : 'transparent',
       }}
       testID={`ov-day-${pos}`}
       aria-selected={on}
     >
-      <Text variant="caption" numberOfLines={1} style={{ color: on ? color.accent : color.bone, fontWeight: '600' }}>
+      <Text variant="caption" numberOfLines={1} style={[{ color: focused ? color.onSolid : color.bone }, font('600')]}>
         {label}
       </Text>
       <Ring u={u} radius={u.radius.panel} on={focused} />

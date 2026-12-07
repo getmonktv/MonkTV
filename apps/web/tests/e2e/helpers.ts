@@ -15,31 +15,16 @@ export const panelLink = (toggles?: string): string =>
 
 const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results', 'e2e-shots');
 mkdirSync(SHOTS, { recursive: true });
-/** The theme a run draws in, MONKTV_E2E_THEME=family[-dark|-light][-oled] (navy, graphite-light, ember-dark-oled…;
- *  the old blue|oled|light are Navy's): openApp sets it, and shots carry it in their name. */
+/** The theme a run draws in, MONKTV_E2E_THEME=ground[-day|-night][-black] (warm, indigo-day, moss-night-black…):
+ *  openApp sets it, and shots carry it in their name. Without it: the app's defaults (Warm and Vermilion; Auto, which
+ *  the headless browser reports as Day). */
 export const THEME = process.env.MONKTV_E2E_THEME;
-const OLD_THEMES: Record<string, string> = { blue: 'navy', oled: 'navy-dark-oled', light: 'navy-light' };
-/** Each family's own accent (ui/theme.ts FAMILY), as picking it in Settings gives. */
-const FAMILY_ACCENT: Record<string, string> = {
-  navy: 'gold',
-  graphite: 'violet',
-  nord: 'blue',
-  ocean: 'green',
-  forest: 'gold',
-  ember: 'orange',
-  rose: 'rose',
-};
-/** The settings of a theme id (see THEME), with the family's accent. */
-export function themeSettings(id: string): { theme: string; mode: 'dark' | 'light'; oled: boolean; accent: string } {
-  const [theme = 'navy', ...rest] = (OLD_THEMES[id] ?? id).split('-');
-  return {
-    theme,
-    mode: rest.includes('light') ? 'light' : 'dark',
-    oled: rest.includes('oled'),
-    accent: FAMILY_ACCENT[theme] ?? 'gold',
-  };
+/** The settings of a theme id (see THEME). */
+export function themeSettings(id: string): { theme: string; mode: 'dark' | 'light'; oled: boolean } {
+  const [theme = 'warm', ...rest] = id.split('-');
+  return { theme, mode: rest.includes('day') ? 'light' : 'dark', oled: rest.includes('black') };
 }
-/** The accent a run draws in (MONKTV_E2E_ACCENT=gold|blue|violet|green|rose|orange), like THEME. */
+/** The pigment a run draws in (MONKTV_E2E_ACCENT=vermilion|ochre|pine|cobalt), like THEME. */
 export const ACCENT = process.env.MONKTV_E2E_ACCENT;
 const LOOK = `${THEME ? `-${THEME}` : ''}${ACCENT ? `-${ACCENT}` : ''}`;
 /** Once every animation that ends has ended (the skeleton pulse goes on): what a user sees when the screen rests. */
@@ -256,7 +241,7 @@ export async function makeProfile(page: Page, name: string): Promise<void> {
   await page.getByTestId('profile-add').click();
   await page.getByTestId('profile-maker-name').fill(name);
   await page.getByTestId('profile-maker-ok').click();
-  await expect(page.getByTestId('setup-sources').or(page.getByTestId('setup-look'))).toBeVisible();
+  await expect(page.getByTestId('setup-sources').or(page.getByTestId('setup-done'))).toBeVisible();
 }
 
 /** Through the guided setup as it is (Continue on every step, Start watching at the end), to Home. */

@@ -1,12 +1,13 @@
-// How far a source's sync is, where the app says it is updating: a line of words and a thin bar in the accent (as
-// ARVIO's IPTV progress). Each reads the progress itself, so only it re-renders, at most 4 times a second.
+// How far a source's sync is, where the app says it is updating: a line of words over a text-coloured bar on line2 (as
+// ARVIO's IPTV progress), and the turning ring beside the source's name (docs/design.md › Syncing). Each reads the progress itself, so only it re-renders, at most 4 times a second.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings, useLang } from '../i18n';
 import { useSources } from '../state';
 import { Progress } from './Progress';
 import { syncText, syncWords } from './syncText';
-import { color, panelLight, useUi } from './theme';
+import { Mark } from './Mark';
+import { font, surface, useUi } from './theme';
 import { Text, type Tone } from './Text';
 
 /** The words, and the bar under them; `fallback` until the sync says how far it is. */
@@ -53,9 +54,7 @@ export function SyncNote({ testID }: { testID?: string }): ReactElement | null {
     <View
       style={{
         // Opaque: it sits over a skeleton.
-        backgroundColor: color.stone,
-        ...panelLight(),
-        borderWidth: 1,
+        ...surface(),
         borderRadius: u.radius.panel,
         padding: pad,
         width: u.stacked ? u.width - 2 * u.gutter : u.px(720),
@@ -63,9 +62,14 @@ export function SyncNote({ testID }: { testID?: string }): ReactElement | null {
       }}
       testID={testID}
     >
-      <Text variant="body" numberOfLines={1} style={{ fontWeight: '600', marginBottom: u.stacked ? 4 : u.px(8) }}>
-        {name}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.stacked ? 4 : u.px(8) }}>
+        <Text variant="body" numberOfLines={1} style={[font('600'), { flexShrink: 1 }]}>
+          {name}
+        </Text>
+        <View style={{ marginLeft: u.stacked ? 8 : u.px(12) }}>
+          <Mark mood="drawing" size={u.stacked ? 16 : u.px(24)} />
+        </View>
+      </View>
       <SyncLine id={id} fallback={w.updating} testID={testID ? `${testID}-line` : undefined} />
     </View>
   );

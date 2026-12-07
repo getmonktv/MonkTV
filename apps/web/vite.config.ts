@@ -7,6 +7,7 @@
 //   ES2017. webOS: down to webOS 3's Chromium 38, every chunk ES5 (src/webos3-polyfills.ts adds what core-js does not:
 //   fetch, AbortController, ResizeObserver), unminified. VIDAA opens the files from a URL (http://, on the owner's
 //   network: it has no packaged apps).
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   defineConfig,
@@ -69,6 +70,16 @@ const lowerToEs5 = (): Plugin => ({
       if (file.type === 'chunk') file.code = r.code;
       else file.source = r.code;
     }
+  },
+});
+
+/** The font's licence ships beside the files in every web build (docs/design.md › Type): licenses/OFL.txt. */
+const fontLicence = (): Plugin => ({
+  name: 'monktv-font-licence',
+  apply: 'build',
+  generateBundle() {
+    const source = readFileSync(new URL('../../packages/app/fonts/OFL.txt', import.meta.url), 'utf8');
+    this.emitFile({ type: 'asset', fileName: 'licenses/OFL.txt', source });
   },
 });
 
@@ -138,6 +149,7 @@ export default defineConfig(({ mode, command }) => {
     optimizeDeps: { rolldownOptions: { resolve: { extensions: EXTENSIONS }, shimMissingExports: true } },
     plugins: [
       react(),
+      fontLicence(),
       // webOS 3.x (2016-2017) runs Chromium 38: its build is ES5 from Babel, nothing left to lower.
       ...(target === 'webos'
         ? [

@@ -182,6 +182,13 @@ export default ({ projectRoot }: ConfigContext): AppConfig => ({
     ],
     // The root view is ink: no white flash between the splash and the first screen (then the theme's own colour).
     'expo-system-ui',
+    // Allo, embedded at build (no wait at start), its licence beside it (docs/design.md › Type).
+    [
+      'expo-font',
+      {
+        fonts: ['Regular', 'Medium', 'SemiBold', 'Bold'].map((w) => `../../packages/app/fonts/Allo-${w}.otf`),
+      },
+    ],
     // Cleartext: most IPTV panels are http only and Android blocks it by default.
     ['expo-build-properties', { android: { usesCleartextTraffic: true }, ios: { deploymentTarget: '16.4' } }],
     // Media3 is the Android engine; iOS uses mpv (react-native.config.ts keeps the library out of the iOS build).

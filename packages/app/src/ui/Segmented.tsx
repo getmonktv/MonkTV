@@ -1,5 +1,6 @@
-// A choice between a few views (Channels | Guide): a translucent pill track with a hairline edge (glass where the
-// device has it), the chosen option a lighter pill with bone text or icon, the others ash. Each option is a Focusable as tall as the track (44 pt on touch),
+// A choice between a few views (Channels | Guide), docs/design.md › Segmented: a wash track with a line edge (the
+// system's glass on iOS 26), the chosen option a surface pill with a 1.5 px text edge and text, the others text2; a
+// remote's focus fills the option solid with the ring. Each option is a Focusable as tall as the track (44 pt on touch),
 // so touch, the mouse and the remote pick it the same way. When every option has an icon, the track shows icons only
 // and each label is what assistive technology reads.
 import type { ReactElement } from 'react';
@@ -8,7 +9,7 @@ import { Surface, platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { FocusGroup, Focusable } from './press';
-import { color, scheme, useUi, veil } from './theme';
+import { Inverted, color, font, scheme, useUi } from './theme';
 import { Text } from './Text';
 
 export interface SegmentedOption<T extends string> {
@@ -31,9 +32,9 @@ function Pill({ on, radius }: { on: boolean; radius: number }): ReactElement {
           right: 0,
           bottom: 0,
           borderRadius: radius,
-          backgroundColor: color.dark ? veil(0.12) : color.card,
-          borderWidth: 1,
-          borderColor: color.hairline,
+          backgroundColor: color.stone,
+          borderWidth: 1.5,
+          borderColor: color.bone,
         },
         fade as object,
       ]}
@@ -60,7 +61,7 @@ export function Segmented<T extends string>({
     // The remote enters on the chosen option.
     <FocusGroup focusKey={focusKey} preferred={focusKey && `${focusKey}-${value}`}>
       <Surface
-        fill={color.dark ? color.card : veil(0.05)}
+        fill={color.wash}
         scheme={scheme()}
         style={[
           { flexDirection: 'row', height: h, paddingHorizontal: pad, borderRadius: u.radius.control },
@@ -85,37 +86,48 @@ export function Segmented<T extends string>({
                 label={o.label}
                 ringRadius={u.radius.control}
                 lift={false}
+                holds
+                focusStyle={u.tv ? { backgroundColor: color.solid } : null}
                 testID={o.testID}
                 style={[
                   { paddingVertical: pad, borderRadius: u.radius.control },
                   icons ? { width: u.stacked ? 52 : u.px(88) } : { flex: 1 },
                 ]}
               >
-                <View
-                  style={{
-                    flex: 1,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingHorizontal: icons ? 0 : u.stacked ? 14 : u.px(28),
-                    borderRadius: u.radius.control,
-                  }}
-                >
-                  <Pill on={on} radius={u.radius.control} />
-                  {o.icon && icons ? (
-                    // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
-                    <View>
-                      <Icon name={o.icon} size={u.stacked ? 22 : u.px(32)} color={on ? color.bone : color.ash} />
-                    </View>
-                  ) : (
-                    <Text
-                      variant="caption"
-                      numberOfLines={1}
-                      style={{ color: on ? color.bone : color.ash, fontWeight: on ? '700' : '600' }}
+                {(focused) => (
+                  <Inverted.Provider value={u.tv && focused}>
+                    <View
+                      style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: icons ? 0 : u.stacked ? 14 : u.px(28),
+                        borderRadius: u.radius.control,
+                      }}
                     >
-                      {o.label}
-                    </Text>
-                  )}
-                </View>
+                      <Pill on={on && !(u.tv && focused)} radius={u.radius.control} />
+                      {o.icon && icons ? (
+                        // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
+                        <View>
+                          <Icon
+                            name={o.icon}
+                            size={u.stacked ? 22 : u.px(32)}
+                            color={u.tv && focused ? color.onSolid : on ? color.bone : color.ash}
+                          />
+                        </View>
+                      ) : (
+                        <Text
+                          variant="caption"
+                          tone={on || (u.tv && focused) ? 'bone' : 'ash'}
+                          numberOfLines={1}
+                          style={font('600')}
+                        >
+                          {o.label}
+                        </Text>
+                      )}
+                    </View>
+                  </Inverted.Provider>
+                )}
               </Focusable>
             );
           })}

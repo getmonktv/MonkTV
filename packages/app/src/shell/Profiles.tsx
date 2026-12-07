@@ -7,20 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
 import { nav, useBack } from '../nav';
 import { AVATAR_COLORS, MAX_PROFILES, isDraft, profiles, switchProfile, useProfiles, type Profile } from '../state';
-import {
-  BackButton,
-  Button,
-  Dialog,
-  FocusGroup,
-  Focusable,
-  Icon,
-  PageGlow,
-  Text,
-  TextField,
-  color,
-  useUi,
-  veil,
-} from '../ui';
+import { BackButton, Button, Dialog, FocusGroup, Focusable, Icon, Text, TextField, color, useUi, veil } from '../ui';
 import { Avatar, ProfileDialog } from './Avatar';
 import { useInitialFocus } from './screen';
 import { shellStrings } from './strings';
@@ -115,7 +102,6 @@ export function ProfilePicker(): ReactElement {
       style={{ flex: 1, backgroundColor: color.ink, alignItems: 'center', justifyContent: 'center', padding: gap }}
       testID="profile-picker"
     >
-      <PageGlow />
       {/* From Settings on touch, the way out (a TV has Back). */}
       {closable && !u.tv ? (
         <View style={{ position: 'absolute', top: insets.top + 8, left: 16 }}>

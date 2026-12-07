@@ -1,0 +1,31 @@
+/* Allo 1.2.4 (Josh Puckett, OFL-1.1: OFL.txt beside this file), the release's static WOFF2 in the four weights the app
+   draws (docs/design.md › Type). One stylesheet for every web build: Chromium 38, 53 and 68 read these files, so no
+   WOFF, no variable font and no subset; an engine fetches only the faces it draws. */
+@font-face {
+  font-family: 'Allo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./Allo-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./Allo-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./Allo-SemiBold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Allo';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./Allo-Bold.woff2') format('woff2');
+}

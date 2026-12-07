@@ -1,6 +1,7 @@
 // The section menu the app draws (an iPhone's is the system's: platform `Tabs`). Wide screens: a slim rail of icons on
 // the left that opens with labels while it has the focus, in one group at its middle: Search (everything), the main
-// sections, Settings; the section shown keeps a pill. In the Cards layout a bar along the top instead: the profile's
+// sections, Settings (docs/design.md › Rail: icons in glyph, the focus a solid fill with the ring, the section shown in
+// the text colour with a brush mark beside it). In the Cards layout a bar along the top instead: the profile's
 // avatar on its left (it opens "Who's watching?"), the same items as pills of an icon and a label in its middle,
 // Settings an icon on its right beside the clock. Phones: a bar of four tabs (Home, Browse, TV, Library; Settings is
 // Home's gear) and, apart from it, the round button of Search (Material 3 on Android, the dock elsewhere), as iOS 26
@@ -11,23 +12,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { Gradient } from '../platform';
 import { formatTime, useLang, useStrings } from '../i18n';
+import { Brush } from '../ui/Brush';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom, useLift } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import {
-  DOCK_EDGE,
-  color,
-  dim,
-  fade,
-  motion,
-  panelLight,
-  tint,
-  useChrome,
-  useUi,
-  veil,
-  type Chrome,
-  type Ui,
-} from '../ui/theme';
+import { DOCK_EDGE, color, fade, font, motion, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
 import { profiles, useProfiles } from '../state';
@@ -105,8 +94,8 @@ function TopBar({ active }: { active: SectionId | undefined }): ReactElement {
   );
 }
 
-/** A top bar item: the section shown an accent tint with accent ink; the focus a bone pill with ink, a slight growth
- *  and the ring. */
+/** A top bar item, as a chip: the section shown selected (washHi with a 1.5 px text edge); the focus a solid pill with
+ *  onSolid ink, a slight growth and the ring. */
 const BarItem = memo(function BarItem({
   section,
   label,
@@ -122,7 +111,7 @@ const BarItem = memo(function BarItem({
   const onPress = useCallback(() => openSection(section), [section]);
   const { ref, focused, pressed, press } = usePress({ focusKey: menuKey(section.id), onPress });
   const lift = useLift(u, focused, pressed);
-  const ink = focused ? color.ink : active ? color.accent : color.ash;
+  const ink = focused ? color.onSolid : active ? color.bone : color.ash;
   const h = u.px(60);
   return (
     <Pressable
@@ -144,18 +133,16 @@ const BarItem = memo(function BarItem({
             justifyContent: 'center',
             paddingHorizontal: iconOnly ? 0 : u.px(22),
             borderRadius: u.radius.control,
-            backgroundColor: focused ? color.bone : active ? tint(0.14) : 'transparent',
+            backgroundColor: focused ? color.solid : active ? color.cardFocus : 'transparent',
+            borderWidth: 1.5,
+            borderColor: active && !focused ? color.bone : 'transparent',
           },
           lift as object,
         ]}
       >
         <Icon name={section.icon} size={u.px(28)} color={ink} />
         {iconOnly ? null : (
-          <Text
-            variant="body"
-            numberOfLines={1}
-            style={{ color: ink, marginLeft: u.px(12), fontWeight: active || focused ? '700' : '500' }}
-          >
+          <Text variant="body" numberOfLines={1} style={[{ color: ink, marginLeft: u.px(12) }, font('600')]}>
             {label}
           </Text>
         )}
@@ -280,8 +267,8 @@ const RailItem = memo(function RailItem({
   const u = useUi();
   const onPress = useCallback(() => openSection(section), [section]);
   const { ref, focused, press } = usePress({ focusKey: menuKey(section.id), onPress });
-  // The section shown: an accent pill (as Settings' tabs) and a bar at the rail's edge; the focus: a lighter pill, the ring.
-  const ink = active ? color.accent : focused ? color.bone : color.ash;
+  // The section shown: the text colour and a brush mark at the rail's edge; the focus: a solid pill and the ring.
+  const ink = focused ? color.onSolid : active ? color.bone : color.glyph;
   const icon = u.px(34);
   return (
     <Pressable
@@ -298,64 +285,51 @@ const RailItem = memo(function RailItem({
         marginBottom: u.px(8),
         borderRadius: u.radius.control,
         paddingLeft: (u.rail - u.px(36) - icon) / 2,
-        backgroundColor: active ? tint(0.14) : focused ? veil(0.1) : 'transparent',
+        backgroundColor: focused ? color.solid : 'transparent',
         width: open ? u.railOpen - u.px(36) : u.rail - u.px(36),
       }}
     >
       <Icon name={section.icon} size={icon} color={ink} />
-      {open ? <RailLabel u={u} label={label} tint={ink} active={active} /> : null}
+      {open ? <RailLabel u={u} label={label} tint={ink} /> : null}
       {active ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: -u.px(18),
-            top: height * 0.28,
-            bottom: height * 0.28,
-            width: u.px(4),
-            borderTopRightRadius: 999,
-            borderBottomRightRadius: 999,
-            backgroundColor: color.accent,
-          }}
-        />
+        <View style={{ position: 'absolute', left: -u.px(18), top: (height - u.px(40)) / 2 }} testID="menu-current">
+          <Brush kind="rail" width={u.px(6)} height={u.px(40)} color={color.bone} />
+        </View>
       ) : null}
       <Ring u={u} radius={u.radius.control} on={focused} />
     </Pressable>
   );
 });
 
-/** The open rail: the screen dims and the labels' column fills with the page colour, fading in. */
+/** The open rail: a surface panel over the cover, fading in. */
 function RailCover({ u }: { u: Ui }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fastMs);
   return (
     <MotionView
       style={[pe.none, { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 9 }, enter as object]}
     >
-      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: dim(0.7) }} />
+      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: color.cover }} />
       <View
-        style={[
-          { position: 'absolute', left: 0, top: 0, bottom: 0, width: u.railOpen, backgroundColor: fade(0.97) },
-          panelLight(),
-          { borderRightWidth: 1 },
-        ]}
-      />
-      <Gradient
-        colors={[fade(0.96), fade(0)]}
-        direction="right"
-        style={{ position: 'absolute', left: u.railOpen, top: 0, bottom: 0, width: u.px(240) }}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: u.railOpen,
+          backgroundColor: color.stone,
+          borderRightWidth: 1,
+          borderColor: color.hairline,
+        }}
       />
     </MotionView>
   );
 }
 
-function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: string; active: boolean }): ReactElement {
+function RailLabel({ u, label, tint }: { u: Ui; label: string; tint: string }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fastMs);
   return (
     <MotionView style={enter as object}>
-      <Text
-        variant="heading"
-        numberOfLines={1}
-        style={{ color: tint, marginLeft: u.px(24), fontWeight: active ? '700' : '500' }}
-      >
+      <Text variant="heading" numberOfLines={1} style={[{ color: tint, marginLeft: u.px(24) }, font('600')]}>
         {label}
       </Text>
     </MotionView>
@@ -400,7 +374,6 @@ function TabButton({ s, on, style, children }: { s: Section; on: boolean; style:
 }
 
 function TabLabel({ s, on, size }: { s: Section; on: boolean; size: number }): ReactElement {
-  const u = useUi();
   const t = useStrings(shellStrings);
   return (
     <Text
@@ -408,9 +381,8 @@ function TabLabel({ s, on, size }: { s: Section; on: boolean; size: number }): R
       style={{
         fontSize: size,
         lineHeight: Math.round(size * 1.3),
-        color: on ? color.accent : color.ash,
-        fontFamily: u.type.caption.fontFamily,
-        fontWeight: on ? '700' : '500',
+        color: on ? color.bone : color.ash,
+        ...font('600'),
       }}
     >
       {t.sections[s.id]}
@@ -436,8 +408,8 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
           borderRadius: size / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: 2,
-          borderColor: on ? color.accent : 'transparent',
+          borderWidth: 1.5,
+          borderColor: on ? color.bone : color.hairline,
         },
         style,
       ]}
@@ -486,10 +458,11 @@ function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
               }}
               {...(on ? { testID: 'tabs-indicator' } : {})}
             >
-              <Icon name={s.icon} size={24} color={on ? color.accent : color.ash} />
+              <Icon name={s.icon} size={24} color={on ? color.bone : color.ash} />
             </View>
-            <View style={{ marginTop: 4 }}>
+            <View style={{ marginTop: 4, alignItems: 'center' }}>
               <TabLabel s={s} on={on} size={12} />
+              <Brush kind="tab" width={18} height={4} color={on ? color.bone : 'transparent'} />
             </View>
           </TabButton>
         );
@@ -534,9 +507,10 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
           const on = s.id === tab;
           return (
             <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={s.icon} size={22} color={on ? color.accent : color.ash} />
-              <View style={{ marginTop: 3 }}>
+              <Icon name={s.icon} size={22} color={on ? color.bone : color.ash} />
+              <View style={{ marginTop: 3, alignItems: 'center' }}>
                 <TabLabel s={s} on={on} size={11} />
+                <Brush kind="tab" width={18} height={4} color={on ? color.bone : 'transparent'} />
               </View>
             </TabButton>
           );

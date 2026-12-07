@@ -1,20 +1,29 @@
-// The app's motion, on the platform's kit: only opacity and transform, every transition 300 ms or less, enter-only
-// (closing, popping and unmounting are instant). Off on slow devices and when the user turns animations off.
+// The app's motion (docs/motion.md), on the platform's kit: only opacity and transform, every transition 320 ms or less,
+// enter-only (closing, popping and unmounting are instant). Off on slow devices and when the user turns animations off.
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import type { MotionValues } from '@monktv/platform/types';
+import type { Curve, MotionValues } from '@monktv/platform/types';
 import type { NavState } from '../nav';
-import { animation } from '../platform';
+import { animation, platform } from '../platform';
 import { color, motion, type Ui } from './theme';
 
 /** A View that takes the kit's styles (the Pressable is in press.tsx). */
 export const MotionView = animation.animatable(View);
 
-/** A style that eases to `to` whenever a value changes. */
-export const useTo = (to: MotionValues, ms: number = motion.fastMs): unknown => animation.useTo(to, ms);
-/** A style that plays once at mount from `from` to rest. Undefined: none. */
-export const useFrom = (from: MotionValues | undefined, ms: number = motion.enterMs, delay = 0): unknown =>
-  animation.useFrom(from, ms, delay);
+/** A style that eases to `to` whenever a value changes ('move' by default). */
+export const useTo = (to: MotionValues, ms: number = motion.fastMs, curve?: Curve): unknown =>
+  animation.useTo(to, ms, curve);
+/** A style that plays once at mount from `from` to rest ('enter' by default). Undefined: none. */
+export const useFrom = (
+  from: MotionValues | undefined,
+  ms: number = motion.enterMs,
+  delay = 0,
+  curve?: Curve,
+): unknown => animation.useFrom(from, ms, delay, curve);
+/** A turn every `lapMs` while `active` (one shared loop per lap length). Undefined: show the still pose. */
+export const useSpin = (active: boolean, lapMs: number = motion.lapMs): unknown => animation.useSpin(active, lapMs);
+/** The wipe, when `play` at mount (docs/motion.md › Wipe). */
+export const useWipe = (play: boolean) => animation.useWipe(play);
 
 /** Its children fade in once at mount when `after` (they replace a skeleton or an empty slot); at once otherwise. */
 export function Appear({ after, children }: { after: boolean; children: ReactNode }): ReactElement {
@@ -39,7 +48,10 @@ export function useSettled(ready: boolean): boolean {
   return was.current;
 }
 
-/** A held touch, until it lifts. 'press': it presses in (0.97, dimmed). 'sink' (iOS, on what takes a long press): it
+/** iOS presses in under a finger; Android's ripple shows the press and nothing scales (docs/design.md › Components). */
+const PRESS_SCALES = platform.look.idiom !== 'material';
+
+/** A held touch, until it lifts. 'press': it presses in (×0.97). 'sink' (iOS, on what takes a long press): it
  *  sinks to 0.95 over the rest of the hold, as a context menu's preview does before the menu opens, and eases back when
  *  released early or once the long press fired. Without movement (animations off, reduced motion) nothing sinks. */
 export function heldTo(
@@ -48,7 +60,7 @@ export function heldTo(
   moves: boolean,
 ): { scale: number; opacity: number; ms: number } {
   if (!pressed) return { scale: 1, opacity: 1, ms: motion.fastMs };
-  if (how === 'press') return { scale: 0.97, opacity: 0.9, ms: motion.pressMs };
+  if (how === 'press') return { scale: PRESS_SCALES && moves ? 0.97 : 1, opacity: 1, ms: motion.pressMs };
   // "Pressed" shows pressDelayMs after the touch: the sink ends as the long press fires.
   return { scale: moves ? 0.95 : 1, opacity: 1, ms: motion.longPressMs - motion.pressDelayMs };
 }
@@ -83,7 +95,7 @@ export function Pulse({
   );
 }
 
-/** One skeleton box: stone, the exact size of what it stands for. */
+/** One skeleton box: raised, the exact size of what it stands for. */
 export function Skel({
   w,
   h,
@@ -95,7 +107,7 @@ export function Skel({
   r?: number;
   style?: StyleProp<ViewStyle>;
 }): ReactElement {
-  return <View style={[{ width: w, height: h, borderRadius: r ?? 6, backgroundColor: color.stone }, style]} />;
+  return <View style={[{ width: w, height: h, borderRadius: r ?? 6, backgroundColor: color.card }, style]} />;
 }
 
 /** A released drag of a sheet (dy in px, vy in px/ms): past a quarter of its height, or a flick down, closes it. */

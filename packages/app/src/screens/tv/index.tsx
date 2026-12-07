@@ -42,6 +42,7 @@ import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } fro
 import { moveName, type GroupPrefs } from '../../state/settings';
 import { toggleHidden } from '../settings/model';
 import {
+  font,
   Button,
   Chip,
   Dialog,
@@ -863,7 +864,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     const hidden = data.sources.find((d) => d.list.count && !all.of.get(d.source.entry.id)?.count);
     return (
       <EmptyLive
-        icon="live"
         title={lt.emptyTitle}
         body={hidden ? lt.allHidden.replace('{source}', hidden.source.entry.name) : lt.emptyBody}
         addSource={lt.addSource}
@@ -1250,7 +1250,7 @@ function Band({
             {preview.stopped !== undefined ? (
               <Text
                 variant="caption"
-                tone="ember"
+
                 numberOfLines={4}
                 style={{ textAlign: 'center' }}
                 testID="live-failure"
@@ -1275,7 +1275,7 @@ function Band({
               testID="tv-live-bug"
             >
               <View
-                style={{ width: u.px(16), height: u.px(16), borderRadius: u.px(8), backgroundColor: media.ember }}
+                style={{ width: u.px(16), height: u.px(16), borderRadius: u.px(8), backgroundColor: media.accent }}
               />
               <OnMedia.Provider value={true}>
                 <Text variant="label" style={{ marginLeft: u.px(12) }}>
@@ -1487,7 +1487,7 @@ function PhoneTv(p: {
                           color={color.accent}
                         />
                         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                          <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
+                          <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('600') }}>
                             {e.kind === 'all' ? p.lt.allChannels : e.label}
                           </Text>
                           <Text variant="caption" tone="ash">
@@ -1521,11 +1521,7 @@ function PhoneTv(p: {
                 }}
                 testID={`tv-cat-${item.id}`}
               >
-                <Text
-                  variant="body"
-                  numberOfLines={1}
-                  style={{ flex: 1, fontWeight: item.kind === 'all' ? '700' : '500' }}
-                >
+                <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('500') }}>
                   {item.label}
                 </Text>
                 {item.lock ? (
@@ -1561,7 +1557,7 @@ function PhoneTv(p: {
             style={{ paddingVertical: 8, paddingLeft: 12 }}
             testID="tv-view"
           >
-            <Text variant="caption" tone="accent" style={{ fontWeight: '700' }}>
+            <Text variant="caption" style={font('700')}>
               {p.asGuide ? p.t.showList : p.t.showGuide}
             </Text>
           </Pressable>

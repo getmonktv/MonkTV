@@ -1,12 +1,15 @@
-// What a screen shows when it has nothing yet: an accent icon in a round translucent tile, a title, one ash line saying
-// what to do, and at most one primary button, centred in the space the screen gives it (on the screen's gutter), or in
-// a page, a sheet or a card that has its own.
+// What a screen shows when it has nothing yet (docs/design.md › Moods and states): the monk in a mood (`mood`: No
+// sources is Still with the red Play, not an error) or, for a list's own empty state, ARVIO's icon disc (`icon`: raised
+// fill, line edge, a text-coloured icon); then a title, one text2 line saying what to do and at most one primary
+// button, centred in the space the screen gives it (on the screen's gutter), or in a page, a sheet or a card that has
+// its own. The monk's ensō is wiped in the first time an empty state shows in a session (once per title).
 import type { ReactElement } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
+import { Mark, type Mood } from './Mark';
 import { FocusGroup } from './press';
-import { color, surface, useUi } from './theme';
+import { color, useUi } from './theme';
 import { Text } from './Text';
 
 interface EmptyStateAction {
@@ -17,23 +20,26 @@ interface EmptyStateAction {
   onPress(): void;
 }
 
-interface EmptyStateProps {
+type EmptyStateProps = {
   title: string;
   body?: string;
-  icon: IconName;
   action?: EmptyStateAction;
   /** In a page or a sheet: its height and its gutter are theirs. */
   inline?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
-}
+} & ({ mood: Mood; icon?: undefined } | { icon: IconName; mood?: undefined });
 
 const CENTER = { textAlign: 'center' } as const;
+/** Titles whose empty state already showed this session: the wipe plays once. */
+const shown = new Set<string>();
 
-export function EmptyState({ title, body, icon, action, inline, style, testID }: EmptyStateProps): ReactElement {
+export function EmptyState({ title, body, icon, mood, action, inline, style, testID }: EmptyStateProps): ReactElement {
   const u = useUi();
   const tile = u.stacked ? 88 : u.px(176);
   const space = u.stacked ? 24 : u.px(48);
+  const first = !!mood && !shown.has(title);
+  if (mood) shown.add(title);
   return (
     <View
       style={[
@@ -43,18 +49,25 @@ export function EmptyState({ title, body, icon, action, inline, style, testID }:
       ]}
       testID={testID}
     >
-      <View
-        style={{
-          width: tile,
-          height: tile,
-          borderRadius: tile / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: space,
-          ...surface(),
-        }}
-      >
-        <Icon name={icon} size={tile * 0.44} color={color.accent} />
+      <View style={{ marginBottom: space }}>
+        {mood ? (
+          <Mark mood={mood} size={tile} wipe={first && !u.low} />
+        ) : (
+          <View
+            style={{
+              width: tile,
+              height: tile,
+              borderRadius: tile / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: color.card,
+              borderWidth: 1,
+              borderColor: color.hairline,
+            }}
+          >
+            <Icon name={icon!} size={tile * 0.44} color={color.bone} />
+          </View>
+        )}
       </View>
       <Text variant="title" accessibilityRole="header" style={CENTER}>
         {title}

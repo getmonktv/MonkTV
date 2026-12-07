@@ -23,8 +23,6 @@ import {
   motion,
   useFocusable,
   useFrom,
-  useTo,
-  useShowFocus,
   useUi,
   type Ui,
 } from '../../ui';
@@ -87,22 +85,13 @@ export const Billboard = memo(function Billboard({
       {title.name}
     </Text>
   ) : null;
-  // The buttons step back (half strength) while the remote is in the rows, as the billboard then only shows a title.
-  const { ref, focusKey, hasFocusedChild } = useFocusable({
-    focusKey: `${id}-billboard`,
-    saveLastFocusedChild: true,
-    trackChildren: true,
-  });
-  const showFocus = useShowFocus();
-  const away = !u.stacked && showFocus && !hasFocusedChild;
-  const dimmed = useTo({ opacity: away ? 0.5 : 1 });
+  // The buttons keep full strength while the remote is in the rows: at rest they are the Button's rest state (raised
+  // with full-contrast labels on a TV), never a half-opacity step-back (docs/design.md).
+  const { ref, focusKey } = useFocusable({ focusKey: `${id}-billboard`, saveLastFocusedChild: true });
   // The group's node exists from the first render (norigin measures it); the buttons come with the title.
   const buttons = (
     <FocusContext.Provider value={focusKey}>
-      <MotionView
-        ref={ref}
-        style={[{ flexDirection: 'row', justifyContent: u.stacked ? 'center' : 'flex-start' }, dimmed as object]}
-      >
+      <MotionView ref={ref} style={{ flexDirection: 'row', justifyContent: u.stacked ? 'center' : 'flex-start' }}>
         {title ? (
           <>
             <Button

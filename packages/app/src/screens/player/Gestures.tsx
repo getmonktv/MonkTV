@@ -14,7 +14,7 @@ import { playback, usePlayback } from '../../play';
 import { clock, useStrings } from '../../i18n';
 import { shellStrings } from '../../shell/strings';
 import { useHint } from '../../state';
-import { Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
+import { font, Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
 import { pe } from './Hud';
 import { strings } from './strings';
 
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
   },
-  pillText: { marginLeft: 8, fontWeight: '700' },
+  pillText: { marginLeft: 8, ...font('700') },
 });
 
 /** A screen reader's double tap on the picture (VoiceOver, TalkBack): the tap. */
@@ -283,7 +283,7 @@ export function Gestures({
         >
           <Ripple key={ripple.n} size={big}>
             <Icon name={ripple.dir < 0 ? 'rewind' : 'forward'} size={28} color={media.bone} />
-            <Text variant="caption" style={{ marginTop: 6, fontWeight: '700' }} testID="player-ripple">
+            <Text variant="caption" style={{ marginTop: 6, ...font('700') }} testID="player-ripple">
               {t.seconds.replace('{n}', `${ripple.dir < 0 ? '−' : '+'}${ripple.total}`)}
             </Text>
           </Ripple>
@@ -376,7 +376,7 @@ export function Gestures({
               borderColor: veil(0.12, media),
             }}
           >
-            <Text variant="title" style={{ fontWeight: '700' }} testID="player-scrub-by">
+            <Text variant="title" style={font('700')} testID="player-scrub-by">
               {signed(scrubbing.by)}
             </Text>
             <Text variant="caption" tone="ash" style={{ marginTop: 2 }}>

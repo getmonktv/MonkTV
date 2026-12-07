@@ -12,6 +12,7 @@ import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage
 import { platform, Gradient } from '../../platform';
 import { sources, user, useKids, useSources, useUser } from '../../state';
 import {
+  font,
   Chip,
   EmptyState,
   FocusList,
@@ -39,7 +40,6 @@ import {
   toast,
   usePalette,
   useUi,
-  tint,
   veil,
   type Tone,
   type Ui,
@@ -119,7 +119,7 @@ export const LogoPlate = memo(function LogoPlate({
             numberOfLines={1}
             style={{
               color: media.ash,
-              fontWeight: '700',
+              ...font('700'),
               fontSize: Math.round(height * 0.36),
               lineHeight: Math.round(height * 0.5),
             }}
@@ -167,7 +167,7 @@ export const ChannelName = memo(function ChannelName({
         variant={variant}
         tone={tone}
         numberOfLines={1}
-        style={[{ flexShrink: 1 }, bold ? { fontWeight: '600' } : null, style]}
+        style={[{ flexShrink: 1 }, bold ? font('600') : null, style]}
       >
         {l.name}
       </Text>
@@ -224,7 +224,7 @@ export const HitCell = memo(function HitCell({
       <View style={{ width: sz.num }} />
       <LogoPlate uri={hit.row.channel.logo} name={hit.row.channel.name} {...sz.logo} />
       <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
-        <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={{ fontWeight: '700' }}>
+        <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={font('700')}>
           {p.title}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 2 : u.px(4) }}>
@@ -233,7 +233,7 @@ export const HitCell = memo(function HitCell({
           </Text>
           {onAir ? (
             <>
-              <Chip label={t.onNowBadge} tone="ember" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} />
+              <Chip label={t.onNowBadge} tone="live" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} />
               <View style={{ width: u.stacked ? 48 : u.px(120), marginLeft: u.stacked ? 8 : u.px(14) }}>
                 <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
               </View>
@@ -436,7 +436,7 @@ export const ChannelCell = memo(function ChannelCell({
         <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
-            {playing ? <Chip label={t.live} tone="ember" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
+            {playing ? <Chip label={t.live} tone="live" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
           </View>
           <View style={{ marginTop: u.stacked ? 2 : u.px(2) }} testID={`live-epg-${pos}`}>
             <EpgLines nn={nn} now={now} />
@@ -476,7 +476,7 @@ export const RailCell = memo(function RailCell({
           paddingRight: sz.pad,
           borderRadius: sz.radius,
           // The focus is the inverted card (as ARVIO's category sidebar); the chosen one keeps its accent.
-          backgroundColor: focused ? color.bone : selected ? tint(0.12) : 'transparent',
+          backgroundColor: focused ? color.solid : selected ? color.cardFocus : 'transparent',
         },
         moved,
       ]}
@@ -507,9 +507,9 @@ export const RailCell = memo(function RailCell({
       ) : null}
       <Text
         variant="body"
-        tone={focused ? 'ink' : selected ? 'accent' : 'ash'}
+        tone={focused ? 'ink' : selected ? 'bone' : 'ash'}
         numberOfLines={1}
-        style={{ flex: 1, fontWeight: selected ? '700' : '500' }}
+        style={{ flex: 1, ...font('500') }}
       >
         {entry.label}
       </Text>
@@ -693,16 +693,15 @@ export function GroupSheet({
   );
 }
 
-/** No channels: what to do; while a source syncs (its first channels are not stored yet), how far it is. */
+/** No channels: what to do, under the monk Still with his red Play (not an error); while a source syncs (its first
+ *  channels are not stored yet), how far it is. */
 export function EmptyLive({
-  icon,
   title,
   body,
   addSource,
   loading,
   testID,
 }: {
-  icon: 'live' | 'guide';
   title: string;
   body: string;
   addSource: string;
@@ -750,7 +749,7 @@ export function EmptyLive({
       testID={testID}
     >
       <EmptyState
-        icon={icon}
+        mood="still"
         title={title}
         body={body}
         {...(kids
@@ -910,7 +909,7 @@ export function MiniPlayer({
               <>
                 <Text
                   variant="body"
-                  tone="ember"
+
                   numberOfLines={3}
                   style={{ textAlign: 'center' }}
                   testID="live-failure"
@@ -992,7 +991,7 @@ export function MiniPlayer({
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 }}>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Chip label={t.live} tone="ember" style={{ marginRight: 8 }} />
+                  <Chip label={t.live} tone="live" style={{ marginRight: 8 }} />
                   {num !== undefined ? (
                     <Text variant="body" tone="ash" style={{ marginRight: 6 }}>
                       {String(num)}
@@ -1159,7 +1158,7 @@ export function NumberOverlay({
       {big ? <Text variant="display">{big}</Text> : null}
       <Text
         variant="body"
-        tone={missing && !digits ? 'ember' : 'ash'}
+        tone={missing && !digits ? 'bone' : 'ash'}
         numberOfLines={1}
         style={{ maxWidth: u.stacked ? 220 : u.px(520) }}
       >

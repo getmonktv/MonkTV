@@ -35,10 +35,10 @@ import { liveNow, startLive } from '../live/data';
 import { allOf, createNumberEntry, findByNumber, liveRow } from '../live/model';
 import { ChannelName, NumberOverlay } from '../live/parts';
 import {
+  font,
   Backdrop,
   Button,
   FocusGroup,
-  Icon,
   IconButton,
   Img,
   Logo,
@@ -49,9 +49,8 @@ import {
   Text,
   color,
   media,
-  panelLight,
   scrim,
-  tint,
+  Mark,
   toast,
   useChrome,
   useTo,
@@ -1259,7 +1258,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {titleWide}
       {lockButton ? <View style={{ marginLeft: u.px(24) }}>{lockButton}</View> : null}
       <View style={{ marginLeft: u.px(32), alignItems: 'flex-end' }}>
-        <Text variant="title" style={{ fontWeight: '500' }}>
+        <Text variant="title" style={font('500')}>
           {formatTime(now, lang)}
         </Text>
         {endsShown ? (
@@ -1682,24 +1681,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                       width: u.stacked ? '100%' : u.px(1000),
                       padding: sp(56, 22),
                       borderRadius: u.radius.panel,
-                      backgroundColor: scrim(0.6),
+                      backgroundColor: media.scrim,
+                      borderWidth: 1,
+                      borderColor: media.hairline,
                       alignItems: 'center',
                     },
-                    panelLight(media),
                   ]}
                 >
-                  <View
-                    style={{
-                      width: sp(112, 64),
-                      height: sp(112, 64),
-                      borderRadius: 999,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: tint(0.16, media),
-                      marginBottom: sp(28, 16),
-                    }}
-                  >
-                    <Icon name="info" size={sp(56, 32)} color={media.accent} />
+                  <View style={{ marginBottom: sp(28, 16) }}>
+                    <Mark mood="one-eye-open" size={sp(112, 64)} ink={media.bone} />
                   </View>
                   <Text
                     variant="title"

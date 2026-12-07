@@ -2,7 +2,7 @@ import type { Dict } from '../../i18n';
 import type { GuideError, SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddGroup, AddKind, MediaLang } from './model';
-import type { FamilyId } from '../../ui/theme';
+import type { GroundId, PigmentId } from '../../ui/theme';
 
 export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'profiles' | 'about';
 
@@ -162,8 +162,6 @@ export interface SettingsStrings {
   setup: {
     sourcesTitle: string;
     sourcesBody: string;
-    lookTitle: string;
-    lookBody: string;
     doneTitle: string;
     doneBody: string;
     next: string;
@@ -242,16 +240,21 @@ export interface SettingsStrings {
   keyRejected: string;
   keyUnchecked: string;
   credits: string;
+  licences: string;
+  /** Each third-party work the app ships and its licence, one per line. */
+  licenceList: string;
   // Appearance
   appearanceValue: string;
   themeSection: string;
-  themes: Record<FamilyId, string>;
+  themes: Record<GroundId, string>;
   modeSection: string;
   modes: Record<'auto' | 'dark' | 'light', string>;
   oled: string;
   oledNote: string;
   accentSection: string;
-  accents: Record<'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange', string>;
+  accents: Record<PigmentId, string>;
+  /** The pigment swatches' label. */
+  play: string;
   motionSection: string;
   layoutSection: string;
   layouts: Record<'monktv' | 'cards', string>;
@@ -496,8 +499,6 @@ export const strings: Dict<SettingsStrings> = {
     setup: {
       sourcesTitle: 'Add your sources',
       sourcesBody: 'Playlists, panels, servers or add-ons. Share one with every profile, or keep it for you.',
-      lookTitle: 'Make it yours',
-      lookBody: 'Pick a theme and a colour. You can change them in Settings.',
       doneTitle: 'All set',
       doneBody: 'Enjoy MonkTV.',
       next: 'Continue',
@@ -603,23 +604,19 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB did not accept this key. Check it and try again.',
     keyUnchecked: 'TMDB did not answer. Check your connection and try again.',
     credits: 'Credits',
+    licences: 'Licences',
+    licenceList:
+      'Allo typeface by Josh Puckett: SIL Open Font License 1.1 (OFL.txt ships with the app)\nFluent Emoji (avatars) by Microsoft: MIT License',
     appearanceValue: '{theme} · {accent}',
-    themeSection: 'Theme',
-    themes: {
-      navy: 'Navy',
-      graphite: 'Graphite',
-      nord: 'Nord',
-      ocean: 'Ocean',
-      forest: 'Forest',
-      ember: 'Ember',
-      rose: 'Rosé',
-    },
+    themeSection: 'Ground',
+    themes: { warm: 'Warm', indigo: 'Indigo', moss: 'Moss', graphite: 'Graphite' },
     modeSection: 'Mode',
-    modes: { auto: 'Auto', dark: 'Dark', light: 'Light' },
+    modes: { auto: 'Auto', dark: 'Night', light: 'Day' },
     oled: 'Pure black',
-    oledNote: 'Dark mode on true black, for OLED screens',
-    accentSection: 'Accent',
-    accents: { gold: 'Gold', blue: 'Blue', violet: 'Violet', green: 'Green', rose: 'Rose', orange: 'Orange' },
+    oledNote: 'Night on true black, for OLED screens',
+    accentSection: 'Pigment',
+    accents: { vermilion: 'Vermilion', ochre: 'Ochre', pine: 'Pine', cobalt: 'Cobalt' },
+    play: 'Play',
     motionSection: 'Motion',
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Cards' },
@@ -887,8 +884,6 @@ export const strings: Dict<SettingsStrings> = {
     setup: {
       sourcesTitle: 'Aggiungi le tue sorgenti',
       sourcesBody: 'Playlist, pannelli, server o add-on. Condividine una con tutti i profili, o tienila per te.',
-      lookTitle: 'Rendila tua',
-      lookBody: 'Scegli un tema e un colore. Puoi cambiarli nelle Impostazioni.',
       doneTitle: 'Tutto pronto',
       doneBody: 'Buona visione.',
       next: 'Continua',
@@ -995,23 +990,19 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB non ha accettato questa chiave. Controllala e riprova.',
     keyUnchecked: 'TMDB non ha risposto. Controlla la connessione e riprova.',
     credits: 'Crediti',
+    licences: 'Licenze',
+    licenceList:
+      'Carattere Allo di Josh Puckett: SIL Open Font License 1.1 (OFL.txt è incluso nell’app)\nFluent Emoji (avatar) di Microsoft: licenza MIT',
     appearanceValue: '{theme} · {accent}',
-    themeSection: 'Tema',
-    themes: {
-      navy: 'Blu notte',
-      graphite: 'Grafite',
-      nord: 'Nord',
-      ocean: 'Oceano',
-      forest: 'Foresta',
-      ember: 'Brace',
-      rose: 'Rosé',
-    },
+    themeSection: 'Fondo',
+    themes: { warm: 'Caldo', indigo: 'Indaco', moss: 'Muschio', graphite: 'Grafite' },
     modeSection: 'Modalità',
-    modes: { auto: 'Auto', dark: 'Scuro', light: 'Chiaro' },
+    modes: { auto: 'Auto', dark: 'Notte', light: 'Giorno' },
     oled: 'Nero assoluto',
-    oledNote: 'Modalità scura su nero, per schermi OLED',
-    accentSection: 'Colore',
-    accents: { gold: 'Oro', blue: 'Blu', violet: 'Viola', green: 'Verde', rose: 'Rosa', orange: 'Arancio' },
+    oledNote: 'Notte su nero, per schermi OLED',
+    accentSection: 'Pigmento',
+    accents: { vermilion: 'Vermiglio', ochre: 'Ocra', pine: 'Pino', cobalt: 'Cobalto' },
+    play: 'Riproduci',
     motionSection: 'Movimento',
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Schede' },
