@@ -240,7 +240,10 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
   // The grid that replaces the skeleton fades in; a list known at once shows at once.
   const skeleton = useRef(false);
   const moreKey = `${id}-more`;
-  const more = p.more ? (
+  const moreButton = p.more ? (
+    <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
+  ) : undefined;
+  const more = moreButton ? (
     <FocusGroup
       style={{
         flexDirection: 'row',
@@ -249,7 +252,7 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
         paddingBottom: u.stacked ? 24 : u.px(48),
       }}
     >
-      <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
+      {moreButton}
     </FocusGroup>
   ) : undefined;
   const { onExit } = p;
@@ -300,17 +303,9 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
           <Text variant="body" tone="ash" testID={`${id}-empty`}>
             {p.emptyText}
           </Text>
-          {p.more || p.onReset ? (
+          {moreButton || p.onReset ? (
             <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
-              {p.more ? (
-                <Button
-                  icon="refresh"
-                  label={p.more.label}
-                  focusKey={moreKey}
-                  testID={moreKey}
-                  onPress={p.more.onPress}
-                />
-              ) : (
+              {moreButton ?? (
                 <Button icon="restart" label={p.resetLabel} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
               )}
             </FocusGroup>

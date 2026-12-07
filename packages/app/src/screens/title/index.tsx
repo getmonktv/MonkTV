@@ -88,7 +88,7 @@ import { strings, type TitleStrings } from './strings';
 
 /** Restore state in this page's nav entry. `sources` (set by another screen, e.g. the player's "Other sources", with
  *  nav.save before nav.back) opens the sources panel once, for that episode when it names one. */
-export interface TitleSaved {
+interface TitleSaved {
   focus?: string;
   season?: number;
   sources?: { season?: number; episode?: number };

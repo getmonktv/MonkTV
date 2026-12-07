@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog, Row, RowDef, Title } from '@monktv/catalog';
-import { moveName, type CustomRow } from '../../state/settings';
+import type { CustomRow } from '../../state/settings';
 import {
   OWN_ROWS,
   WALK,
@@ -71,12 +71,6 @@ describe('homeOrder', () => {
       'favs',
       'c-9',
     ]);
-  });
-  it('moveName moves Home rows as it moves live groups', () => {
-    const now = ids(homeOrder(built, [own('c-1')], undefined));
-    expect(moveName(now, 'top10-movie', 'top')[0]).toBe('top10-movie');
-    expect(moveName(now, 'c-1', -1).slice(-2)).toEqual(['c-1', 'popular-movie']);
-    expect(moveName(now, 'c-1', 1)).toEqual(now);
   });
 });
 

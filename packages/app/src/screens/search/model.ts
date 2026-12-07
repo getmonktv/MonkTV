@@ -9,7 +9,7 @@ import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '.
 /** As ARVIO: one letter is searched too. */
 export const DEBOUNCE_MS = 260;
 export const CHANNEL_LIMIT = 30;
-export const RECENT_MAX = 8;
+const RECENT_MAX = 8;
 
 export type Outcome<T> = { value: T } | { failed: true };
 

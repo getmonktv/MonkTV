@@ -1,9 +1,9 @@
 // The sources panel: every candidate the user's sources have for this title (or episode), grouped by source in the
 // user's order, each group in the order Play tries it (so the list's order is the retry order), the last used one
-// pinned on top; each row its name and its chips (what the source says of it). Searching opens no stream; picking one plays
-// it, whatever the automatic pick's limits. The search is the
-// play controller's (`found`): the player's Sources panel shows what was found for what plays, pinned as playing,
-// without searching again. Also the sheet that asks for a first source.
+// pinned on top; each row its name and its chips (what the source says of it). Searching opens no stream; picking one
+// plays it, whatever the automatic pick's limits. The search is the play controller's (`found`): the player's Sources
+// panel shows what was found for what plays, pinned as playing, without searching again. Also the sheet that asks for
+// a first source.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
@@ -217,8 +217,8 @@ export function SourcesSheet({
   const [open, setOpen] = useState<Readonly<Record<number, boolean>>>({});
   /** Bumped when a sync ends while a source had no lists yet: the search runs again. */
   const [round, setRound] = useState(0);
-  const season = ep?.season,
-    episode = ep?.episode;
+  const season = ep?.season;
+  const episode = ep?.episode;
   const key = titleKey(title, season, episode);
   const found = usePlay((s) => (s.found && s.found.userKey === key ? s.found : undefined));
   useEffect(() => {
