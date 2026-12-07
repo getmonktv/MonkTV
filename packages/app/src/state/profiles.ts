@@ -3,7 +3,7 @@
 // keys; only global sources are shared. A device that had no profiles has one, 'main', whose data is the single
 // user's as it was: nothing is copied. A new device starts with the guided setup (`setup`) instead of the sections.
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Kv } from '@monktv/platform/types';
+import type { Kv, SecretStore } from '@monktv/platform/types';
 
 export interface Profile {
   /** 'main' for the first one; else 'p-' + base36 time + 4 random characters. */
@@ -118,6 +118,26 @@ export const listsKey = (id: string): string => (id === MAIN ? 'app:lists' : `ap
 
 /** The kv key of a profile's recent searches, kept the same way. */
 export const recentKey = (id: string): string => (id === MAIN ? 'app:search:recent' : `app:search:recent:${id}`);
+
+/** Earlier builds linked a profile to accounts elsewhere: kv 'app:accounts<scope>' named each one, its token was in the
+ *  secret store ('account<scope>:<name>') and its last sync in kv ('app:accounts<scope>:<name>'); the scope is '' for
+ *  the main profile, ':<id>' for another. The app no longer owns these keys: each profile's go at start, the record
+ *  last, so a start cut short finds them again. The names come from the record (the secret store cannot list). */
+export async function dropOldAccounts(kv: Kv, secrets: SecretStore, ids: readonly string[]): Promise<void> {
+  const quiet = (p: Promise<void>): Promise<void> => p.catch(() => undefined);
+  await Promise.all(
+    ids.map(async (id) => {
+      const scope = id === MAIN ? '' : `:${id}`;
+      const record = await kv.get<Record<string, unknown>>(`app:accounts${scope}`).catch(() => undefined);
+      if (record === undefined) return;
+      const names = record && typeof record === 'object' ? Object.keys(record) : [];
+      await Promise.all(
+        names.flatMap((n) => [quiet(secrets.del(`account${scope}:${n}`)), quiet(kv.del(`app:accounts${scope}:${n}`))]),
+      );
+      await quiet(kv.del(`app:accounts${scope}`));
+    }),
+  );
+}
 /** Search's scopes other than everything keep their recent searches under `recentKey` + `:<scope>`
  *  (shell/scope.ts `recentSuffix`). */
 const RECENT_SCOPES = ['movie', 'series', 'channels', 'library'] as const;

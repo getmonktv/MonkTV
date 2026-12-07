@@ -159,6 +159,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
+  Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
+  (`dropOldAccounts`).
   - **Avatars** (as ARVIO's): a profile shows its photo, else one of ARVIO's 84 avatars (`Profile.avatar`, its ids and
     order: Fluent Emoji 3D, MIT, `ui/avatars/`: 160 px WebP files, never inlined by Vite, each on ARVIO's dark gradient),
     else its initial on its colour. Older profiles' emoji become the nearest image at load (`migrateProfile`). One

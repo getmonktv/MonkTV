@@ -7,7 +7,7 @@ import { playback } from '@monktv/player';
 import { addSource, builtinAddons, offersOf, openSource, removeSource } from '@monktv/sources';
 import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
-import { createProfiles, listsKey, settingsKey, userKey } from './profiles';
+import { createProfiles, dropOldAccounts, listsKey, settingsKey, userKey } from './profiles';
 import { createLists } from './lists';
 import { createSettings, orderNames, type OpenGroups } from './settings';
 import { createSources } from './sources';
@@ -125,6 +125,8 @@ export function startApp(): Promise<void> {
     preread = platform.kv.get('catalog').catch(() => undefined);
     await Promise.all([
       Promise.all([profiles.load(freshDevice), sources.load()]).then(() => {
+        const ids = profiles.getState().list.map((p) => p.id);
+        void dropOldAccounts(platform.kv, platform.secrets, ids);
         const id = profiles.getState().current;
         sources.setProfile(id);
         return Promise.all([settings.open(settingsKey(id)), user.open(userKey(id)), lists.open(listsKey(id))]);
