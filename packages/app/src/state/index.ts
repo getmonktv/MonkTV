@@ -49,7 +49,17 @@ export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { playable } from './sources';
 export { lookupHas } from './available';
 export type { Entry as SourceItem } from './sources';
-export { AVATAR_COLORS, MAX_PROFILES, isDraft, photoKey, recentKey, type Profile } from './profiles';
+export {
+  AVATAR_COLORS,
+  AVATAR_GROUPS,
+  AVATAR_IDS,
+  MAX_PROFILES,
+  type AvatarId,
+  isDraft,
+  photoKey,
+  recentKey,
+  type Profile,
+} from './profiles';
 
 export function useSettings<T>(selector: (s: Settings) => T): T {
   return useStore(settings, selector);

@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
 import { createRecent } from '../src/screens/search/model';
+import { AVATAR_ART_IDS } from '../src/ui/avatars';
 import {
   createProfiles,
   dropOldAccounts,
   MAIN,
   migrateProfile,
+  AVATAR_IDS,
+  avatarOfNumber,
   photoKey,
   recentKey,
   userKey,
@@ -41,20 +44,37 @@ describe('profiles', () => {
     expect(kv.data.get('app:user')).toBe(stored);
   });
 
-  it('an emoji avatar of before becomes the nearest image; a photo is kept apart and leaves with its profile', async () => {
+  it('every avatar has its drawing, in the picker’s order', () => {
+    expect(AVATAR_ART_IDS).toEqual(AVATAR_IDS);
+  });
+
+  it('an avatar of before (a number, an emoji) becomes one of today’s; a photo is kept apart and leaves with its profile', async () => {
     expect(migrateProfile({ id: 'a', name: 'A', color: 1, avatar: '🦊' as never })).toEqual({
       id: 'a',
       name: 'A',
       color: 1,
-      avatar: 3,
+      avatar: 'fox',
     });
+    // The numbered images: the same category at the same place (modulo six); a character, any of today's.
+    expect([1, 3, 6, 13, 30, 24, 84, 7, 40].map(avatarOfNumber)).toEqual([
+      'cat',
+      'fox',
+      'koi',
+      'popcorn',
+      'koi',
+      'bonsai',
+      'mountain',
+      'cat',
+      'popcorn',
+    ]);
+    expect(migrateProfile({ id: 'n', name: 'N', color: 0, avatar: 85 as never }).avatar).toBeUndefined();
     // One with no image like it: its initial on its colour.
     expect(migrateProfile({ id: 'b', name: 'B', color: 2, avatar: '🫠' as never })).toEqual({
       id: 'b',
       name: 'B',
       color: 2,
     });
-    const today = { id: 'c', name: 'C', color: 0, avatar: 84 };
+    const today = { id: 'c', name: 'C', color: 0, avatar: 'crane' as const };
     expect(migrateProfile(today)).toBe(today);
 
     const kv = testKv();
@@ -67,7 +87,7 @@ describe('profiles', () => {
     });
     const profiles = createProfiles(kv);
     await profiles.load();
-    expect(profiles.getState().list.map((p) => p.avatar)).toEqual([13, 6]);
+    expect(profiles.getState().list.map((p) => p.avatar)).toEqual(['popcorn', 'koi']);
 
     await profiles.setPhoto('p-1', 'data:image/jpeg;base64,AAAA');
     expect(kv.data.get(photoKey('p-1'))).toBeDefined();

@@ -94,7 +94,8 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 - **`Text` tones**: `bone`, `ash`, `ink`, `onAccent`. `accent` and `ember` go.
 - **Retired**: `ember`, `emberFill` (live is Seal, errors are words), `glowRgb`, `glowK`, `cardHi`, `glass`,
   `PageGlow`, `accentFill()`'s gradient (fills are flat) and every accent tint used for selection.
-- **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars.
+- **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars
+  (Avatars).
 - **Pure black** (Settings › Appearance, Night only): the page becomes `#000000`; every other token stays.
 - **Grounds and pigments** (owners' choice, Dec 2026): the 7 families become 4 grounds and the accent picker becomes 4
   pigments. Mode (Auto, Day, Night) and Pure black stay. Grounds (Night page / surface / raised; Paper page / surface /
@@ -218,6 +219,27 @@ except icons and labels of 19 px bold and up.
 - **Live**: the playing bars (also the icon of Back to live) and the LIVE and NOW stamps are Seal; on a solid fill the
   bars take accentOnSolid. No live square.
 - No other coloured icon. Watched is a check in a solid disc (text colour), never red.
+
+### Avatars
+
+The profile avatars are the app's own (owners, Dec 2026: no set taken from another app or an emoji font). 18 brush
+subjects in three rows of six, Animals (cat, hare in the moon, fox, owl, crane, koi), Cinema (popcorn, clapperboard,
+film reel, ticket, lantern, film camera) and Nature (bamboo, wave, mountain, cherry blossom, ginkgo leaf, bonsai), in
+`packages/app/src/ui/avatars/` (SVG files, README, path data) and drawn by `AvatarArt`; `scripts/avatars.ts` writes
+them.
+
+- **Drawing**: one simple subject in ink (Ink on a light ground, Paper on a dark one) on a disc of its ground 9 %
+  towards the ink, in a 100-unit square. Brush strokes with pressed widths, rough edges and dry tails, all fixed
+  shapes (Texture): no filter, mask, stroke or randomness at run time. Closed lids where a face has eyes (the cat, the
+  fox), as the monk's; the monk himself is never an avatar (one monk per screen, and he speaks only for the app).
+- **Colour**: fixed in every theme, outside the palette. Grounds: ochre `#E4CD9C`, clay `#E0B9A2`, sage `#C7D2BC`,
+  indigo wash `#CAD3DF`, stone `#D9D0BF`; night `#211C17`, indigo `#1A2231`, moss `#1C271F`, clay night `#38231C`.
+  Light and dark alternate along each row. Seal only as a small accent on four: the crane's crown, the koi's patches,
+  the popcorn's stripes, the mountain's sun.
+- **Legible** at 48 pt (the picker on a phone) and 36 round (the menu): one silhouette, no detail under 2 units.
+- **Shape**: the holder clips the square, a rounded square (radius 0.18 of the side) on tiles and in the picker, a
+  circle in the menu. The picker's "none" tile is a flat `#2E2925` with "Aa"; an initial sits on its AVATAR_COLORS.
+- **Older avatars** map on load without a prompt (the README beside the files: same category, same place).
 
 ### The mark
 

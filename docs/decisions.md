@@ -29,6 +29,8 @@ applies it, so both owners and their agents share it.
   phones (the activity's PiP through react-native-video) and iPhone (mpv cannot feed AVKit's window without a patched
   libmpv) wait for the owners.
 
+- **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
+  avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.
 - **Identity: Ink & seal.** A brush ensō that is a monk's head with closed eyes and a vermilion Play triangle on his
   forehead; his moods (Still, Drawing, One eye open, Awake) are the app's states. Paper by day, Night after dark,
   vermilion only for Play, pressed and live. ARVIO's layouts, sections and behaviour do not change (`docs/design.md`,

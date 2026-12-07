@@ -227,8 +227,6 @@ export default defineConfig(({ mode, command }) => {
       outDir: `dist/${target}`,
       emptyOutDir: true,
       sourcemap: !tv,
-      // The profile avatars stay files (packages/app/src/ui/avatars): inlined, all 84 would sit in the code's memory.
-      assetsInlineLimit: (file: string) => (/[\\/]avatars[\\/]/.test(file) ? false : undefined),
       // The minifier writes modern syntax (template literals, arrows) back into Babel's ES5.
       ...(target === 'webos' ? { minify: false } : {}),
       rolldownOptions: { shimMissingExports: true },

@@ -1,22 +1,16 @@
-// A profile's picture, as ARVIO's: its own photo, else one of the 84 avatars on its gradient, else the name's initial
-// on its colour. The profile dialog (a new profile; Settings › a profile › Avatar) as ARVIO's: the preview with Upload,
-// Change and Remove photo, the name, the avatars in a row per category (a "none" first) and Create / Cancel. Wide
-// screens put the preview, name and buttons on the left and the rows on the right; phones stack them. A row draws only
-// the avatars in and next to its view, so only those are decoded.
+// A profile's picture, as ARVIO's: its own photo, else one of the app's brush avatars (ui/avatars), else the name's
+// initial on its colour. The profile dialog (a new profile; Settings › a profile › Avatar) as ARVIO's: the preview with
+// Upload, Change and Remove photo, the name, the avatars in a row per category (a "none" first) and Create / Cancel.
+// Wide screens put the preview, name and buttons on the left and the rows on the right; phones stack them, with
+// Create and Cancel kept above the keyboard.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStrings } from '../i18n';
-import { Gradient, Picture, lru, platform } from '../platform';
-import { AVATAR_COLORS, photoKey, type Profile } from '../state';
+import { Picture, lru, platform } from '../platform';
+import { AVATAR_COLORS, AVATAR_GROUPS, photoKey, type AvatarId, type Profile } from '../state';
+import { AVATAR_INK, AVATAR_INK_SOFT, NO_AVATAR, avatarArt } from '../ui/avatars';
 import {
-  AVATAR_CATEGORIES,
-  AVATAR_IMAGES,
-  AVATAR_INK,
-  AVATAR_INK_SOFT,
-  NO_AVATAR,
-  avatarGradient,
-} from '../ui/avatars';
-import {
+  AvatarArt,
   font,
   Button,
   Dialog,
@@ -78,13 +72,23 @@ const tileOf = (size: number) =>
 
 type Who = Pick<Profile, 'name' | 'color' | 'avatar'> & Partial<Pick<Profile, 'id' | 'photo'>>;
 
-/** The profile's photo, avatar or initial in a rounded square of side `size`. `photo`: a photo not stored yet (a
- *  dialog's preview); null: none, whatever is stored. */
-export function Avatar({ profile, size, photo }: { profile: Who; size: number; photo?: string | null }): ReactElement {
+/** The profile's photo, avatar or initial in a rounded square of side `size` (a circle: `round`, the menu's). `photo`:
+ *  a photo not stored yet (a dialog's preview); null: none, whatever is stored. */
+export function Avatar({
+  profile,
+  size,
+  photo,
+  round,
+}: {
+  profile: Who;
+  size: number;
+  photo?: string | null;
+  round?: boolean;
+}): ReactElement {
   const t = useStrings(shellStrings).profiles;
   const stored = usePhoto(photo === undefined ? profile.id : undefined, profile.photo);
   const shown = photo ?? (photo === null ? undefined : stored);
-  const box = tileOf(size);
+  const box = { ...tileOf(size), ...(round ? { borderRadius: size / 2 } : {}) };
   if (shown)
     return (
       <View style={box}>
@@ -92,13 +96,12 @@ export function Avatar({ profile, size, photo }: { profile: Who; size: number; p
       </View>
     );
   const id = profile.avatar;
-  const image = id ? AVATAR_IMAGES[id - 1] : undefined;
-  if (id && image !== undefined) {
-    const pad = Math.round(size * 0.09);
+  if (avatarArt(id)) {
     return (
       <View style={box}>
-        <Gradient colors={avatarGradient(id)} direction="down" style={FILL} />
-        <Picture uri={image} width={size - 2 * pad} height={size - 2 * pad} fit="contain" fade={false} />
+        <AvatarArt id={id!} size={size} />
+        {/* A line edge, as a card's: a dark ground stays apart from a Night surface, a light one from Paper. */}
+        <View style={[FILL, { borderRadius: box.borderRadius, borderWidth: 1, borderColor: color.hairline }]} />
       </View>
     );
   }
@@ -112,7 +115,9 @@ export function Avatar({ profile, size, photo }: { profile: Who; size: number; p
   );
 }
 
-const avatarKey = (id: number): string => (id ? `avatar-${id}` : 'avatar-none');
+/** The picker's value: an avatar, or '' for none (the initial). */
+type Choice = AvatarId | '';
+const avatarKey = (id: Choice): string => (id ? `avatar-${id}` : 'avatar-none');
 
 /** One category's avatars in a row that scrolls sideways (the first row starts with "none": the initial). */
 function AvatarRow({
@@ -121,10 +126,10 @@ function AvatarRow({
   value,
   onPick,
 }: {
-  ids: readonly number[];
+  ids: readonly AvatarId[];
   none: boolean;
-  value: number;
-  onPick(id: number): void;
+  value: Choice;
+  onPick(id: Choice): void;
 }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
@@ -133,17 +138,9 @@ function AvatarRow({
   const pad = u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4);
   const step = cell + gap;
   const tile = tileOf(cell);
-  const items = none ? [0, ...ids] : ids;
+  const items: readonly Choice[] = none ? ['', ...ids] : ids;
   const scroll = useRef<ScrollViewInstance>(null);
   const view = useRef({ x: 0, w: 0 });
-  // The avatars drawn: those in view and a view's width either side; the others are their gradient.
-  const [range, setRange] = useState<[number, number]>([0, -1]);
-  const measure = (): void => {
-    const { x, w } = view.current;
-    const from = Math.max(0, Math.floor((x - pad - w) / step));
-    const to = Math.ceil((x - pad + 2 * w) / step);
-    if (from !== range[0] || to !== range[1]) setRange([from, to]);
-  };
   const reveal = (i: number): void => {
     if (!focusScrolls()) return;
     const v = view.current;
@@ -151,7 +148,6 @@ function AvatarRow({
     if (Math.abs(to - v.x) < 1) return;
     v.x = to;
     scroll.current?.scrollTo({ x: to, animated: glides() });
-    measure();
   };
   return (
     <ScrollView
@@ -161,11 +157,9 @@ function AvatarRow({
       scrollEventThrottle={64}
       onLayout={(e) => {
         view.current.w = e.nativeEvent.layout.width;
-        measure();
       }}
       onScroll={(e) => {
         view.current.x = e.nativeEvent.contentOffset.x;
-        measure();
       }}
       contentContainerStyle={{ padding: pad }}
     >
@@ -173,22 +167,21 @@ function AvatarRow({
         const on = id === value;
         return (
           <Focusable
-            key={id}
+            key={id || 'none'}
             focusKey={avatarKey(id)}
-            testID={`profile-avatar-${id}`}
-            label={id ? `${t.avatar} ${id}` : t.noAvatar}
+            testID={`profile-avatar-${id || 'none'}`}
+            label={id ? t.avatars[id] : t.noAvatar}
             checked={on}
             ringRadius={tile.borderRadius + u.ringGap}
             onFocus={() => reveal(i)}
             onPress={() => onPick(id)}
             style={{ width: cell, height: cell, marginRight: i < items.length - 1 ? gap : 0 }}
           >
-            {id && i >= range[0] && i <= range[1] ? (
+            {id ? (
               <Avatar profile={{ name: '', color: 0, avatar: id }} size={cell} photo={null} />
             ) : (
-              <View style={tile}>
-                <Gradient colors={id ? avatarGradient(id) : NO_AVATAR} direction="down" style={FILL} />
-                {id || on ? null : (
+              <View style={[tile, { backgroundColor: NO_AVATAR }]}>
+                {on ? null : (
                   <Text style={{ color: AVATAR_INK_SOFT, fontSize: Math.round(cell * 0.36), ...font('600') }}>Aa</Text>
                 )}
               </View>
@@ -208,7 +201,7 @@ function AvatarRow({
 }
 
 /** "Choose an avatar": a labelled row per category, as ARVIO's. */
-function AvatarRows({ value, onPick }: { value: number; onPick(id: number): void }): ReactElement {
+function AvatarRows({ value, onPick }: { value: Choice; onPick(id: Choice): void }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
   return (
@@ -218,23 +211,23 @@ function AvatarRows({ value, onPick }: { value: number; onPick(id: number): void
           {t.chooseAvatar}
         </Text>
       ) : null}
-      {AVATAR_CATEGORIES.map((c, i) => (
-        <View key={c.id} style={{ marginTop: i && u.stacked ? 4 : 0 }}>
+      {(Object.keys(AVATAR_GROUPS) as (keyof typeof AVATAR_GROUPS)[]).map((c, i) => (
+        <View key={c} style={{ marginTop: i && u.stacked ? 4 : 0 }}>
           <Text variant="caption" tone="ash" style={{ marginLeft: u.stacked ? 2 : u.px(8) }}>
-            {t.categories[c.id]}
+            {t.categories[c]}
           </Text>
-          <AvatarRow ids={c.avatars} none={i === 0} value={value} onPick={onPick} />
+          <AvatarRow ids={AVATAR_GROUPS[c]} none={i === 0} value={value} onPick={onPick} />
         </View>
       ))}
     </FocusGroup>
   );
 }
 
-/** What the dialog gives back: the name (when it asks for one), the avatar (0: none) and the photo (a new one, null
+/** What the dialog gives back: the name (when it asks for one), the avatar ('': none) and the photo (a new one, null
  *  when removed, undefined when kept). */
 interface ProfileChoice {
   name: string;
-  avatar: number;
+  avatar: AvatarId | undefined;
   photo: string | null | undefined;
 }
 
@@ -259,7 +252,7 @@ export function ProfileDialog({
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
   const [name, setName] = useState(profile.name);
-  const [avatar, setAvatar] = useState(profile.avatar ?? 0);
+  const [avatar, setAvatar] = useState<Choice>(profile.avatar ?? '');
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | undefined>();
   const hasPhoto = photo ? true : photo === null ? false : !!profile.photo;
@@ -270,7 +263,7 @@ export function ProfileDialog({
       setError(t.nameNeeded);
       return;
     }
-    onDone({ name: n, avatar, photo });
+    onDone({ name: n, avatar: avatar || undefined, photo });
   };
   const pick = async (): Promise<void> => {
     if (!platform.pickPhoto) {
@@ -282,14 +275,14 @@ export function ProfileDialog({
       if (!got) return;
       // As ARVIO: a photo takes the avatar's place, and an avatar the photo's.
       setPhoto(got);
-      setAvatar(0);
+      setAvatar('');
     } catch {
       toast(t.photoFailed, 'error');
     }
   };
   const preview = (
     <Avatar
-      profile={{ ...profile, name: name || t.main, avatar }}
+      profile={{ ...profile, name: name || t.main, ...(avatar ? { avatar } : { avatar: undefined }) }}
       size={u.stacked ? 80 : u.px(200)}
       {...(photo !== undefined ? { photo } : {})}
     />

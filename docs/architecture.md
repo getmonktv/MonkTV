@@ -161,11 +161,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
   Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
   (`dropOldAccounts`).
-  - **Avatars** (as ARVIO's): a profile shows its photo, else one of ARVIO's 84 avatars (`Profile.avatar`, its ids and
-    order: Fluent Emoji 3D, MIT, `ui/avatars/`: 160 px WebP files, never inlined by Vite, each on ARVIO's dark gradient),
-    else its initial on its colour. Older profiles' emoji become the nearest image at load (`migrateProfile`). One
-    dialog (`shell/Avatar.tsx`) makes a profile and edits its avatar: preview with Upload / Change / Remove photo, the
-    name, a sideways row per category that draws only the avatars in and beside its view. A photo replaces the avatar
+  - **Avatars** (the dialog as ARVIO's, the drawings our own): a profile shows its photo, else one of the 18 brush
+    avatars (`Profile.avatar`, an id of `AVATAR_IDS`; `ui/avatars/`: SVG files and the path data `AvatarArt` draws with
+    react-native-svg, both written by `scripts/avatars.ts`), else its initial on its colour. Older profiles' numbered
+    or emoji avatars map at load (`migrateProfile`, `avatarOfNumber`; the README there). One dialog
+    (`shell/Avatar.tsx`) makes a profile and edits its avatar: preview with Upload / Change / Remove photo, the name, a
+    sideways row per category; on a phone Create stays above the keyboard (`Dialog`'s `actions`). A photo replaces the avatar
     and an avatar the photo. `platform.pickPhoto` (docs/platforms.md) gives the centre square at 256 px as a JPEG data
     URL (`squareCrop`; native decodes a camera photo at twice that at most), kept in kv `app:photo:<id>`;
     `Profile.photo` is when it was chosen, and the profiles on screen keep their photo (6 at most).

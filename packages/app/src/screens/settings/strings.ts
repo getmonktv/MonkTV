@@ -605,8 +605,7 @@ export const strings: Dict<SettingsStrings> = {
     keyUnchecked: 'TMDB did not answer. Check your connection and try again.',
     credits: 'Credits',
     licences: 'Licences',
-    licenceList:
-      'Allo typeface by Josh Puckett: SIL Open Font License 1.1 (OFL.txt ships with the app)\nFluent Emoji (avatars) by Microsoft: MIT License',
+    licenceList: 'Allo typeface by Josh Puckett: SIL Open Font License 1.1 (OFL.txt ships with the app)',
     appearanceValue: '{theme} · {accent}',
     themeSection: 'Ground',
     themes: { warm: 'Warm', indigo: 'Indigo', moss: 'Moss', graphite: 'Graphite' },
@@ -991,8 +990,7 @@ export const strings: Dict<SettingsStrings> = {
     keyUnchecked: 'TMDB non ha risposto. Controlla la connessione e riprova.',
     credits: 'Crediti',
     licences: 'Licenze',
-    licenceList:
-      'Carattere Allo di Josh Puckett: SIL Open Font License 1.1 (OFL.txt è incluso nell’app)\nFluent Emoji (avatar) di Microsoft: licenza MIT',
+    licenceList: 'Carattere Allo di Josh Puckett: SIL Open Font License 1.1 (OFL.txt è incluso nell’app)',
     appearanceValue: '{theme} · {accent}',
     themeSection: 'Fondo',
     themes: { warm: 'Caldo', indigo: 'Indaco', moss: 'Muschio', graphite: 'Grafite' },

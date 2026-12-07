@@ -18,7 +18,7 @@ test.describe('guided setup', () => {
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('profile-maker')).toBeVisible();
     await page.getByTestId('profile-maker-name').fill('Marco');
-    await page.getByTestId('profile-avatar-2').click();
+    await page.getByTestId('profile-avatar-rabbit').click();
     await shot(page, 'G1-tv-maker');
     await page.getByTestId('profile-maker-ok').click();
 

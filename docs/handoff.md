@@ -105,10 +105,9 @@ after it was deleted and this one installed (no record names them, so the start-
 - **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
-  needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing (the avatars' MIT licence sits beside
-  them in `packages/app/src/ui/avatars/LICENSE`). Allo is OFL-1.1: its `OFL.txt` ships beside the font files
+  needs mpv `-Dgpl=false` and an LGPL FFmpeg). Third-party notices are missing. Allo is OFL-1.1: its `OFL.txt` ships beside the font files
   (`licenses/` in the web builds, `packages/app/fonts/` for native, `assets/fonts` for Vega) and Settings › About ›
-  Licences lists it and the avatars. TMDB's free API is non-commercial
+  Licences lists it (the avatars are the app's own drawings). TMDB's free API is non-commercial
   and needs attribution.
 - **Signing**: Android uses the debug key (a release key is needed); desktop needs Developer ID + notarization (Mac)
   and a code-signing certificate (Windows); Apple TV and TestFlight need the paid team.
