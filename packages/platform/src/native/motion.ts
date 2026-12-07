@@ -1,27 +1,41 @@
 // The animation kit of the native builds: React Native's Animated, always on the native driver, so a busy JS thread
-// never stalls an animation. Only opacity and transform; ≤ 300 ms; nothing waits for an animation.
+// never stalls an animation. Only opacity and transform; ≤ 320 ms; nothing waits for an animation. Loops share one
+// value per lap length and stop while the app is in the background.
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { AccessibilityInfo, Animated, Easing, PanResponder } from 'react-native';
-import type { AnimationKit, Pan, PanOptions } from '../types';
+import { AccessibilityInfo, Animated, AppState, Easing, PanResponder } from 'react-native';
+import { CURVES, MAX_MS, WIPE, noWipe } from '../common';
+import type { AnimationKit, Curve, Pan, PanOptions } from '../types';
 
-const MOVE = Easing.bezier(0.2, 0, 0, 1);
-const ENTER = Easing.bezier(0.05, 0.7, 0.1, 1);
+const EASE: Record<Curve, (t: number) => number> = {
+  linear: Easing.linear,
+  move: Easing.bezier(...CURVES.move),
+  enter: Easing.bezier(...CURVES.enter),
+  wipeIn: Easing.bezier(...CURVES.wipeIn),
+  wipeOut: Easing.bezier(...CURVES.wipeOut),
+  stamp: Easing.bezier(...CURVES.stamp),
+  lap: Easing.bezier(...CURVES.lap),
+};
 const OUT = Easing.out(Easing.cubic);
-const MAX_MS = 300;
 /** `useTo` only: a held press sinks for the whole hold (the app's `motion.longPressMs`). */
 const HOLD_MS = 500;
 const SETTLE_MS = 200;
-const KEYS = ['opacity', 'x', 'y', 'scale'] as const;
+const KEYS = ['opacity', 'x', 'y', 'scale', 'scaleY', 'rotate'] as const;
 type K = (typeof KEYS)[number];
-const REST: Record<K, number> = { opacity: 1, x: 0, y: 0, scale: 1 };
+const REST: Record<K, number> = { opacity: 1, x: 0, y: 0, scale: 1, scaleY: 1, rotate: 0 };
 
 type Values = Partial<Record<K, Animated.Value>>;
-/** One style over the values: opacity when there is one; translateX, translateY and scale together. */
+const deg = (v: Animated.Value) => v.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] });
+/** One style over the values: opacity when there is one; translate, rotate, scale and scaleY together. */
 function styleOf(v: Values): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (v.opacity) out.opacity = v.opacity;
-  if (v.x || v.y || v.scale)
-    out.transform = [{ translateX: v.x ?? 0 }, { translateY: v.y ?? 0 }, { scale: v.scale ?? 1 }];
+  if (v.x || v.y || v.scale || v.scaleY || v.rotate) {
+    const t: object[] = [{ translateX: v.x ?? 0 }, { translateY: v.y ?? 0 }];
+    if (v.rotate) t.push({ rotate: deg(v.rotate) });
+    t.push({ scale: v.scale ?? 1 });
+    if (v.scaleY) t.push({ scaleY: v.scaleY });
+    out.transform = t;
+  }
   return out;
 }
 const timing = (
@@ -33,7 +47,8 @@ const timing = (
   max = MAX_MS,
 ) => Animated.timing(v, { toValue, duration: Math.min(duration, max), easing, delay, useNativeDriver: true });
 
-export function createAnimation(lowEnd: boolean): AnimationKit {
+/** Vega: whether nested `overflow: hidden` clips rotated children is not yet seen on a device (`clips` false). */
+export function createAnimation(lowEnd: boolean, clips = true): AnimationKit {
   let off = false;
   let reduced = false;
   AccessibilityInfo.isReduceMotionEnabled().then(
@@ -55,6 +70,31 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
 
   const animated = new WeakMap<object, unknown>();
 
+  // The app in the foreground: loops stop in the background and start again on return.
+  let active = AppState.currentState !== 'background';
+  const watchers = new Set<(a: boolean) => void>();
+  AppState.addEventListener('change', (s) => {
+    const a = s !== 'background';
+    if (a === active) return;
+    active = a;
+    for (const w of watchers) w(a);
+  });
+  const useActive = (): boolean => {
+    const [a, setA] = useState(active);
+    useEffect(() => {
+      watchers.add(setA);
+      setA(active);
+      return () => void watchers.delete(setA);
+    }, []);
+    return a;
+  };
+
+  // One rotation per lap length, running while at least one view turns.
+  const spins = new Map<
+    number,
+    { v: Animated.Value; style: object; users: number; loop?: Animated.CompositeAnimation }
+  >();
+
   return {
     get on() {
       return on();
@@ -62,6 +102,7 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
     get reduced() {
       return reduced;
     },
+    clips,
     setOff(v) {
       off = v;
     },
@@ -76,7 +117,7 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
     // A value that is already where it should be is never set or animated again: on Fabric every native animation that
     // ends, and every setValue, re-renders its component (React Native syncs the props back), so a card that mounts
     // with its rest values, or a kept page shown again (its effects run again), would cost a commit per value.
-    useTo(to, ms) {
+    useTo(to, ms, curve = 'move') {
       const r = useRef<{ v: Values; style: unknown; at: Partial<Record<K, number>> } | null>(null);
       if (!r.current) {
         const v: Values = {};
@@ -96,7 +137,7 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
             v.setValue(target);
             cur.at[k] = target;
           } else {
-            runs.push(timing(v, target, ms, MOVE, 0, HOLD_MS));
+            runs.push(timing(v, target, ms, EASE[curve], 0, HOLD_MS));
             // Somewhere on the way until it ends: stopped half way, the next effect takes it on.
             delete cur.at[k];
             moving.push([k, target]);
@@ -108,10 +149,10 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
           if (finished) for (const [k, target] of moving) cur.at[k] = target;
         });
         return () => a.stop();
-      }, [to.opacity, to.x, to.y, to.scale, ms]);
+      }, [to.opacity, to.x, to.y, to.scale, to.scaleY, to.rotate, ms]);
       return r.current.style;
     },
-    useFrom(from, ms, delay = 0) {
+    useFrom(from, ms, delay = 0, curve = 'enter') {
       const r = useRef<{ v: Values; style: unknown; done: boolean } | null>(null);
       // The values start at `from` once, on the first render that asks: an effect that runs again (a hidden page
       // shown again) eases from where they are to rest, or does nothing once they have reached it.
@@ -129,7 +170,7 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
           const v = cur.v[k];
           if (!v) continue;
           if (reduced && k !== 'opacity') v.setValue(REST[k]);
-          else runs.push(timing(v, REST[k], reduced ? Math.min(ms, 200) : ms, ENTER, delay));
+          else runs.push(timing(v, REST[k], reduced ? Math.min(ms, 200) : ms, EASE[reduced ? 'move' : curve], delay));
         }
         const a = Animated.parallel(runs);
         a.start(({ finished }) => {
@@ -140,21 +181,22 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
       return r.current?.style;
     },
     usePulse() {
-      const active = on() && !reduced;
+      const shown = useActive();
+      const running = on() && !reduced && shown;
       useEffect(() => {
-        if (!active) return undefined;
+        if (!running) return undefined;
         if (pulsing++ === 0) {
           loop = Animated.loop(
             Animated.sequence([
               Animated.timing(pulse, {
                 toValue: 0.55,
-                duration: 500,
+                duration: 700,
                 easing: Easing.inOut(Easing.ease),
                 useNativeDriver: true,
               }),
               Animated.timing(pulse, {
                 toValue: 1,
-                duration: 500,
+                duration: 700,
                 easing: Easing.inOut(Easing.ease),
                 useNativeDriver: true,
               }),
@@ -168,8 +210,70 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
           loop = undefined;
           pulse.setValue(1);
         };
-      }, [active]);
-      return active ? pulseStyle : undefined;
+      }, [running]);
+      return running ? pulseStyle : undefined;
+    },
+    useSpin(want, lapMs) {
+      const shown = useActive();
+      const running = want && on() && !reduced && shown;
+      let s = spins.get(lapMs);
+      if (!s) {
+        const v = new Animated.Value(0);
+        s = { v, style: { transform: [{ rotate: deg(v) }] }, users: 0 };
+        spins.set(lapMs, s);
+      }
+      const spin = s;
+      useEffect(() => {
+        if (!running) return undefined;
+        if (spin.users++ === 0) {
+          spin.v.setValue(0);
+          spin.loop = Animated.loop(
+            Animated.timing(spin.v, { toValue: 360, duration: lapMs, easing: EASE.lap, useNativeDriver: true }),
+          );
+          spin.loop.start();
+        }
+        return () => {
+          if (--spin.users > 0) return;
+          spin.loop?.stop();
+          spin.loop = undefined;
+        };
+      }, [running]);
+      return running ? spin.style : undefined;
+    },
+    useWipe(play) {
+      const r = useRef<{ v: Animated.Value; styles: Omit<ReturnType<AnimationKit['useWipe']>, 'running'> } | null>(
+        null,
+      );
+      const [running, setRunning] = useState(() => play && clips && on() && !reduced);
+      if (running && !r.current) {
+        const v = new Animated.Value(0);
+        const half = (from: number, to: number, sign: number) =>
+          v.interpolate({
+            inputRange: [from, to],
+            outputRange: ['0deg', `${sign * 180}deg`],
+            extrapolate: 'clamp',
+          });
+        r.current = {
+          v,
+          styles: {
+            rotor1: { transform: [{ rotate: half(0, 1, 1) }] },
+            inner1: { transform: [{ rotate: half(0, 1, -1) }] },
+            rotor2: { transform: [{ rotate: half(1, 2, 1) }] },
+            inner2: { transform: [{ rotate: half(1, 2, -1) }] },
+          },
+        };
+      }
+      useEffect(() => {
+        const cur = r.current;
+        if (!running || !cur) return undefined;
+        const a = Animated.sequence([
+          Animated.timing(cur.v, { toValue: 1, duration: WIPE[0], easing: EASE.wipeIn, useNativeDriver: true }),
+          Animated.timing(cur.v, { toValue: 2, duration: WIPE[1], easing: EASE.wipeOut, useNativeDriver: true }),
+        ]);
+        a.start(() => setRunning(false));
+        return () => a.stop();
+      }, []);
+      return running && r.current ? { running, ...r.current.styles } : noWipe();
     },
     usePan(o: PanOptions): Pan {
       const latest = useRef(o);

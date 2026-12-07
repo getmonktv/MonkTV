@@ -128,6 +128,26 @@ export interface MotionValues {
   x?: number;
   y?: number;
   scale?: number;
+  /** Vertical scale alone (the mark's eyes opening), × `scale`. */
+  scaleY?: number;
+  /** Degrees, clockwise. Its origin is the view's `transformOrigin`, a static style. */
+  rotate?: number;
+}
+
+/** The named curves (docs/motion.md › Curves): 'enter' what arrives, 'move' state changes, 'stamp' lands with an
+ *  overshoot, 'wipeIn' / 'wipeOut' the wipe's halves, 'lap' each lap of the Drawing arc, 'linear' the lids' fade. Each
+ *  kit maps them to its own (CSS `cubic-bezier` strings, `Easing.bezier`). */
+export type Curve = 'enter' | 'move' | 'stamp' | 'wipeIn' | 'wipeOut' | 'lap' | 'linear';
+
+/** The wipe's styles (`AnimationKit.useWipe`): each half is a clip (the caller's half-box with `overflow: hidden`)
+ *  holding a rotor that turns 0 → 180°, which holds the drawing counter-rotated so it stays still. */
+export interface Wipe {
+  /** False once the wipe ended (or never ran): the caller draws the plain layer instead. */
+  readonly running: boolean;
+  readonly rotor1: unknown;
+  readonly inner1: unknown;
+  readonly rotor2: unknown;
+  readonly inner2: unknown;
 }
 
 export interface PanOptions {
@@ -163,9 +183,10 @@ export interface Pan {
 }
 
 /**
- * The one animation kit. Only opacity and transform animate, every transition is 300 ms or less (a held press's sink
- * lasts its hold, 500 ms at most), and nothing waits
- * for an animation (enter-only: closing, popping and unmounting are instant).
+ * The one animation kit (docs/motion.md). Only opacity and transform (translate, scale, scaleY, rotate) animate; every
+ * transition is 320 ms or less (the mark's stamp; a held press's sink lasts its hold, 500 ms at most), loops aside;
+ * nothing waits for an animation (enter-only: closing, popping and unmounting are instant). Curves come by name.
+ * Loops (`useSpin`, `usePulse`) stop while the app is hidden and under reduced motion.
  */
 export interface AnimationKit {
   /** False on slow devices (lowEnd) or when the user turned animations off. */
@@ -176,14 +197,24 @@ export interface AnimationKit {
   setOff(off: boolean): void;
   /** The component, able to take the styles below (native: Animated.createAnimatedComponent; DOM: itself). */
   animatable<P extends object>(c: ComponentType<P>): ComponentType<P>;
-  /** Hook: a style that eases to `to` whenever a value changes (≤ 300 ms; a held press's sink ≤ 500 ms). Off: the
-   *  values at once. */
-  useTo(to: MotionValues, ms: number): unknown;
-  /** Hook: a style that plays once at mount from `from` to rest (opacity 1, no offset, scale 1). Key the element to
-   *  play it again; a hidden page shown again does not replay it. Undefined `from` or off: no style. */
-  useFrom(from: MotionValues | undefined, ms: number, delay?: number): unknown;
-  /** Hook: the skeleton pulse for one container. Off or reduced: no style. */
+  /** Whether a view with `overflow: hidden` clips its rotated children (the wipe needs it): false on Vega until seen on
+   *  a device; the wipe is then a fade. */
+  readonly clips: boolean;
+  /** Hook: a style that eases to `to` whenever a value changes (≤ 320 ms; a held press's sink ≤ 500 ms), on `curve`
+   *  ('move' by default). Off: the values at once. Reduced motion: only opacity moves. */
+  useTo(to: MotionValues, ms: number, curve?: Curve): unknown;
+  /** Hook: a style that plays once at mount from `from` to rest (opacity 1, no offset, scale 1, no turn), on `curve`
+   *  ('enter' by default). Key the element to play it again; a hidden page shown again does not replay it. Undefined
+   *  `from` or off: no style. Reduced motion: only opacity, ≤ 200 ms. */
+  useFrom(from: MotionValues | undefined, ms: number, delay?: number, curve?: Curve): unknown;
+  /** Hook: the skeleton wash for one container (1400 ms a period; every container in phase). Off or reduced: no style. */
   usePulse(): unknown;
+  /** Hook: a turn of 360° every `lapMs` on the 'lap' curve, while `active`; one shared loop per lap length, so any
+   *  number of views count as one. Off, reduced or inactive: undefined (the caller shows its still pose). */
+  useSpin(active: boolean, lapMs: number): unknown;
+  /** Hook: the wipe (docs/motion.md › Wipe) when `play` is true at mount: half 1 270 ms 'wipeIn', half 2 300 ms
+   *  'wipeOut'. Off, reduced, not clipping or `play` false: not running. */
+  useWipe(play: boolean): Wipe;
   /** Hook: a view the finger drags on one axis (native touch only; inert on DOM and in Node). */
   usePan(o: PanOptions): Pan;
 }

@@ -86,7 +86,9 @@ export const platform = {
   ready: noop,
 } satisfies Platform;
 
-export const animation = createAnimation(platform.lowEnd);
+// Motion counts as lowEnd on Vega until the verbs are measured on a Fire TV Stick 4K Select, and its clipping of rotated
+// children is not yet seen on a device (docs/motion.md).
+export const animation = createAnimation(true, false);
 export const Root = nativeRoot(platform.lowEnd, noop);
 export { Gradient, Picture, Surface } from './picture';
 export { SelectedTab as Tabs };

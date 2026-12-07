@@ -22,7 +22,8 @@ From `@monktv/platform`:
 - `Gradient`: a linear or radial gradient
 - `Surface`: the material floating chrome is drawn on (glass where the device has it)
 - `Tabs`: the sections, in the system's own tab bar where there is one (iPhone)
-- `animation`: the one animation kit: `useTo`, `useFrom`, `usePulse`, `usePan`; off on `lowEnd`
+- `animation`: the one animation kit: `useTo`, `useFrom` (named curves: `Curve`), `usePulse`, `useSpin`, `useWipe`,
+  `usePan`, `clips`; off on `lowEnd` (Vega's motion counts as `lowEnd` until measured)
 - `lru`: the one bounded in-memory cache
 
 Optional features are `undefined` where a build has none, so the app shows no control for them: `speech`,

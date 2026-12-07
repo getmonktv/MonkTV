@@ -1,6 +1,7 @@
 // Code every target shares: the key dispatcher, listener sets and the value encoding of kv stores.
 import type {
   AnimationKit,
+  Curve,
   Key,
   KeyEvent,
   Kv,
@@ -10,6 +11,7 @@ import type {
   PanOptions,
   SecretStore,
   TabsComponent,
+  Wipe,
 } from './types';
 
 /** Slow device by its RAM: the 1 and 1.5 GB sticks (Fire TV Stick Lite and 3rd gen, Chromecast HD, Fire TV Stick 4K),
@@ -47,10 +49,38 @@ export const SelectedTab: TabsComponent = (p) => p.render(p.selected);
 export function restStyle(to: MotionValues): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (to.opacity !== undefined) out.opacity = to.opacity;
-  if (to.x !== undefined || to.y !== undefined || to.scale !== undefined)
-    out.transform = [{ translateX: to.x ?? 0 }, { translateY: to.y ?? 0 }, { scale: to.scale ?? 1 }];
+  if (moves(to)) out.transform = transformOf(to);
   return out;
 }
+
+/** Whether `v` has a transform. */
+export const moves = (v: MotionValues): boolean =>
+  v.x !== undefined || v.y !== undefined || v.scale !== undefined || v.scaleY !== undefined || v.rotate !== undefined;
+
+/** React Native's transform list for `v`, in one order: translate, rotate, scale. */
+export function transformOf(v: MotionValues): object[] {
+  const t: object[] = [{ translateX: v.x ?? 0 }, { translateY: v.y ?? 0 }];
+  if (v.rotate !== undefined) t.push({ rotate: `${v.rotate}deg` });
+  t.push({ scale: v.scale ?? 1 });
+  if (v.scaleY !== undefined) t.push({ scaleY: v.scaleY });
+  return t;
+}
+
+/** The cubic-bezier points of each named curve (docs/motion.md › Curves); 'linear' has none. */
+export const CURVES: Record<Exclude<Curve, 'linear'>, readonly [number, number, number, number]> = {
+  move: [0.2, 0, 0, 1],
+  enter: [0.05, 0.7, 0.1, 1],
+  wipeIn: [0.4, 0, 1, 1],
+  wipeOut: [0.25, 0.5, 0.25, 1],
+  stamp: [0.3, 1.6, 0.5, 1],
+  lap: [0.45, 0.05, 0.35, 1],
+};
+/** The longest transition: the mark's stamp. */
+export const MAX_MS = 320;
+/** The wipe's halves (ms). */
+export const WIPE = [270, 300] as const;
+const NO_WIPE: Wipe = { running: false, rotor1: undefined, inner1: undefined, rotor2: undefined, inner2: undefined };
+export const noWipe = (): Wipe => NO_WIPE;
 
 /** No finger drags anything here: a slide ends at once. */
 export function inertPan(o: PanOptions): Pan {
@@ -64,8 +94,11 @@ export const stillKit: AnimationKit = {
   setOff: () => undefined,
   animatable: (c) => c,
   useTo: (to) => restStyle(to),
+  clips: true,
   useFrom: () => undefined,
   usePulse: () => undefined,
+  useSpin: () => undefined,
+  useWipe: noWipe,
   usePan: inertPan,
 };
 

@@ -19,6 +19,7 @@ vi.mock('react-native', () => {
   }
   return {
     AccessibilityInfo: { isReduceMotionEnabled: () => Promise.resolve(false), addEventListener: () => undefined },
+    AppState: { currentState: 'active', addEventListener: () => undefined },
     Animated: {
       Value,
       timing: (v: Value, c: { toValue: number }) => ({

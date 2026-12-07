@@ -1,19 +1,25 @@
 // The animation kit of the DOM targets: CSS transitions and keyframes, which the compositor runs (no Animated here,
 // so the TV bundles carry none). react-native-web compiles keyframes only through StyleSheet.create, so each distinct
-// keyframe style is made once and kept.
+// keyframe style is made once and kept. Loops are one keyframe style each, so every view that uses one turns in phase;
+// a hidden page draws no frames, so they stop there with nothing to do.
+import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { inertPan, restStyle } from '../common';
-import type { AnimationKit, MotionValues } from '../types';
+import { CURVES, MAX_MS, WIPE, inertPan, moves, noWipe, restStyle } from '../common';
+import type { AnimationKit, Curve, MotionValues } from '../types';
 
-const MOVE = 'cubic-bezier(0.2, 0, 0, 1)';
-const ENTER = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
-const MAX_MS = 300;
 /** `useTo` only: a held press sinks for the whole hold (the app's `motion.longPressMs`). */
 const HOLD_MS = 500;
+const ease = (c: Curve): string => (c === 'linear' ? 'linear' : `cubic-bezier(${CURVES[c].join(', ')})`);
 
-const frame = (v: MotionValues, moves: boolean): Record<string, unknown> => ({
+const css = (v: MotionValues, move: boolean): Record<string, unknown> => ({
   opacity: v.opacity ?? 1,
-  ...(moves ? { transform: `translate3d(${v.x ?? 0}px,${v.y ?? 0}px,0) scale(${v.scale ?? 1})` } : null),
+  ...(move
+    ? {
+        transform:
+          `translate3d(${v.x ?? 0}px,${v.y ?? 0}px,0) rotate(${v.rotate ?? 0}deg) scale(${v.scale ?? 1})` +
+          (v.scaleY !== undefined ? ` scaleY(${v.scaleY})` : ''),
+      }
+    : null),
 });
 
 export function createAnimation(lowEnd: boolean): AnimationKit {
@@ -33,6 +39,15 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
     }
     return s;
   };
+  const turn = (from: number, to: number, ms: number, delay: number, c: Curve, count = '1'): unknown =>
+    once(`turn|${from}|${to}|${ms}|${delay}|${c}|${count}`, {
+      animationKeyframes: [{ from: { transform: `rotate(${from}deg)` }, to: { transform: `rotate(${to}deg)` } }],
+      animationDuration: `${ms}ms`,
+      animationDelay: `${delay}ms`,
+      animationTimingFunction: ease(c),
+      animationIterationCount: count,
+      animationFillMode: 'both',
+    });
   return {
     get on() {
       return on();
@@ -40,42 +55,63 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
     get reduced() {
       return reduced();
     },
+    clips: true,
     setOff(v) {
       off = v;
     },
     animatable: (c) => c,
-    useTo(to, ms) {
+    useTo(to, ms, curve = 'move') {
       const rest = restStyle(to);
       if (!on()) return rest;
       return {
         ...rest,
         transitionProperty: reduced() ? 'opacity' : 'opacity, transform',
         transitionDuration: `${Math.min(ms, HOLD_MS)}ms`,
-        transitionTimingFunction: MOVE,
+        transitionTimingFunction: ease(curve),
       };
     },
-    useFrom(from, ms, delay = 0) {
+    useFrom(from, ms, delay = 0, curve = 'enter') {
       if (!from || !on()) return undefined;
-      const moves = !reduced() && (from.x !== undefined || from.y !== undefined || from.scale !== undefined);
+      const move = !reduced() && moves(from);
       const d = Math.min(ms, reduced() ? 200 : MAX_MS);
-      const keyframes = { from: frame(from, moves), to: frame({}, moves) };
+      const keyframes = { from: css(from, move), to: css({}, move) };
       // 'backwards': the first frame holds `from` (also during the delay); afterwards nothing stays on the element.
-      return once(`${JSON.stringify(keyframes)}|${d}|${delay}`, {
+      return once(`${JSON.stringify(keyframes)}|${d}|${delay}|${curve}`, {
         animationKeyframes: [keyframes],
         animationDuration: `${d}ms`,
         animationDelay: `${delay}ms`,
-        animationTimingFunction: ENTER,
+        animationTimingFunction: ease(curve === 'stamp' && reduced() ? 'move' : curve),
         animationFillMode: 'backwards',
       });
     },
     usePulse() {
       if (!on() || reduced()) return undefined;
-      return once('pulse', {
+      return once('wash', {
         animationKeyframes: [{ '0%': { opacity: 1 }, '50%': { opacity: 0.55 }, '100%': { opacity: 1 } }],
-        animationDuration: '1000ms',
+        animationDuration: '1400ms',
         animationTimingFunction: 'ease-in-out',
         animationIterationCount: 'infinite',
       });
+    },
+    useSpin(active, lapMs) {
+      if (!active || !on() || reduced()) return undefined;
+      return turn(0, 360, lapMs, 0, 'lap', 'infinite');
+    },
+    useWipe(play) {
+      const [running, setRunning] = useState(() => play && on() && !reduced());
+      useEffect(() => {
+        if (!running) return undefined;
+        const t = setTimeout(() => setRunning(false), WIPE[0] + WIPE[1]);
+        return () => clearTimeout(t);
+      }, []);
+      if (!running) return noWipe();
+      return {
+        running,
+        rotor1: turn(0, 180, WIPE[0], 0, 'wipeIn'),
+        inner1: turn(0, -180, WIPE[0], 0, 'wipeIn'),
+        rotor2: turn(0, 180, WIPE[1], WIPE[0], 'wipeOut'),
+        inner2: turn(0, -180, WIPE[1], WIPE[0], 'wipeOut'),
+      };
     },
     usePan: inertPan,
   };
