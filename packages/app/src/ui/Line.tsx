@@ -157,7 +157,7 @@ export const Line = memo(function Line({
 }: LineProps): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
-  const a11y = checked !== undefined ? `${label}` : value ? `${label}: ${value}` : label;
+  const a11y = value && checked === undefined ? `${label}: ${value}` : label;
   return (
     <Focusable
       // A switch ticks as it turns, as the system's own do.
@@ -169,10 +169,10 @@ export const Line = memo(function Line({
       focusStyle={st.focused}
       label={a11y}
       role={checked !== undefined ? 'switch' : 'button'}
-      {...(checked !== undefined ? { checked } : {})}
-      {...(selected !== undefined ? { selected } : {})}
-      {...(focusKey ? { focusKey } : {})}
-      {...(testID ? { testID } : {})}
+      checked={checked}
+      selected={selected}
+      focusKey={focusKey}
+      testID={testID}
     >
       {icon ? (
         <View style={{ marginRight: st.gap + (u.stacked ? 2 : u.px(4)) }}>

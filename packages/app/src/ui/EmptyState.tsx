@@ -37,14 +37,7 @@ export interface EmptyStateProps {
 const CENTER = { textAlign: 'center' } as const;
 
 const button = (a: EmptyStateAction, primary: boolean): ReactElement => (
-  <Button
-    primary={primary}
-    label={a.label}
-    focusKey={a.focusKey}
-    onPress={a.onPress}
-    {...(a.icon ? { icon: a.icon } : {})}
-    {...(a.testID ? { testID: a.testID } : {})}
-  />
+  <Button primary={primary} label={a.label} focusKey={a.focusKey} onPress={a.onPress} icon={a.icon} testID={a.testID} />
 );
 
 export function EmptyState({

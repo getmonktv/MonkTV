@@ -61,9 +61,9 @@ export const Img = memo(function Img(p: ImgProps): ReactElement | null {
       fit={p.fit ?? 'cover'}
       position={p.position ?? 'center'}
       fade={p.fade !== false && animation.on}
-      {...(p.crossfade ? { crossfade: true } : {})}
-      {...(p.priority ? { priority: p.priority } : {})}
-      {...(p.onLoad ? { onLoad: p.onLoad } : {})}
+      crossfade={p.crossfade}
+      priority={p.priority}
+      onLoad={p.onLoad}
       onError={() => {
         noteFailed(shown);
         failedNow();

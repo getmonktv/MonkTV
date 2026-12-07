@@ -22,8 +22,8 @@ export function QrCode({
   const qr = useMemo(() => qrPath(text), [text]);
   return (
     <View
-      {...(testID ? { testID } : {})}
-      {...(label ? { accessibilityLabel: label } : {})}
+      testID={testID}
+      accessibilityLabel={label}
       style={{ backgroundColor: '#FFFFFF', padding: u.stacked ? 12 : u.px(20), borderRadius: u.radius.panel }}
     >
       <Svg width={side} height={side} viewBox={`0 0 ${qr.size} ${qr.size}`}>

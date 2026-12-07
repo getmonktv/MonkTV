@@ -60,7 +60,7 @@ export function BackButton({
         focusKey={focusKey}
         testID={testID}
         size={44}
-        {...(overArt ? { overVideo: true } : {})}
+        overVideo={overArt}
       />
     );
   return (
@@ -120,7 +120,7 @@ export function ChromeButton({
           fill={c.colors.chrome}
           interactive
           scheme={scheme()}
-          {...(overArt ? { tint: scrim(0.25) } : {})}
+          tint={overArt ? scrim(0.25) : undefined}
           style={round}
         />
       ) : overArt ? (
@@ -170,7 +170,7 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
     >
       {deep || onBack ? (
         <View style={{ marginRight: u.stacked ? 8 : u.px(16) }}>
-          <BackButton {...(close ? { close } : {})} {...(onBack ? { onPress: onBack } : {})} />
+          <BackButton close={close} onPress={onBack} />
         </View>
       ) : null}
       <View style={{ flex: 1 }}>

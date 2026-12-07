@@ -83,7 +83,7 @@ export function TextField(p: TextFieldProps): ReactElement {
   useImperativeHandle(p.ref, () => ({ focus: () => input.current?.focus() }), []);
   const voice = useVoice(p);
   const { ref, focused } = usePress({
-    ...(p.focusKey ? { focusKey: p.focusKey } : {}),
+    focusKey: p.focusKey,
     // OK opens the IME; while it is open OK is the IME's own "done".
     onPress: () => {
       if (!openRef.current) input.current?.focus();
@@ -145,8 +145,8 @@ export function TextField(p: TextFieldProps): ReactElement {
           // The focus engine never gives the input the system focus: the IME stays closed until OK.
           tabIndex={-1}
           autoFocus={!!p.autoFocus && !u.tv}
-          {...(p.returnKeyType ? { returnKeyType: p.returnKeyType } : {})}
-          {...(p.nextFocus ? { submitBehavior: 'submit' as const } : {})}
+          returnKeyType={p.returnKeyType}
+          submitBehavior={p.nextFocus ? 'submit' : undefined}
           style={st.input}
           onFocus={() => {
             set(true);
@@ -170,8 +170,8 @@ export function TextField(p: TextFieldProps): ReactElement {
             icon={shown ? 'eye-off' : 'eye'}
             label={shown ? t.hidePassword : t.showPassword}
             onPress={() => setShown(!shown)}
-            {...(p.testID ? { testID: `${p.testID}-eye` } : {})}
-            {...(p.focusKey ? { focusKey: `${p.focusKey}-eye` } : {})}
+            testID={p.testID && `${p.testID}-eye`}
+            focusKey={p.focusKey && `${p.focusKey}-eye`}
             on={shown}
             size={u.stacked ? u.button : u.px(52)}
           />
@@ -184,8 +184,9 @@ export function TextField(p: TextFieldProps): ReactElement {
               input.current?.blur();
               voice.toggle();
             }}
-            {...(p.testID ? { testID: `${p.testID}-mic` } : {})}
-            {...(p.focusKey ? { focusKey: `${p.focusKey}-mic`, onArrow: micArrow } : {})}
+            testID={p.testID && `${p.testID}-mic`}
+            focusKey={p.focusKey && `${p.focusKey}-mic`}
+            onArrow={micArrow}
             on={voice.listening}
             size={u.stacked ? u.button : u.px(52)}
           />

@@ -58,7 +58,7 @@ export function Segmented<T extends string>({
   const pad = u.stacked ? 3 : u.px(4);
   return (
     // The remote enters on the chosen option.
-    <FocusGroup {...(focusKey ? { focusKey, preferred: `${focusKey}-${value}` } : {})}>
+    <FocusGroup focusKey={focusKey} preferred={focusKey && `${focusKey}-${value}`}>
       <Surface
         fill={color.dark ? color.card : veil(0.05)}
         scheme={scheme()}
@@ -74,7 +74,7 @@ export function Segmented<T extends string>({
             return (
               <Focusable
                 key={o.id}
-                {...(focusKey ? { focusKey: `${focusKey}-${o.id}` } : {})}
+                focusKey={focusKey && `${focusKey}-${o.id}`}
                 onPress={() => {
                   if (on) return;
                   platform.haptic?.('select');
@@ -85,7 +85,7 @@ export function Segmented<T extends string>({
                 label={o.label}
                 ringRadius={u.radius.control}
                 lift={false}
-                {...(o.testID ? { testID: o.testID } : {})}
+                testID={o.testID}
                 style={[
                   { paddingVertical: pad, borderRadius: u.radius.control },
                   icons ? { width: u.stacked ? 52 : u.px(88) } : { flex: 1 },

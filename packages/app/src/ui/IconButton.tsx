@@ -50,12 +50,7 @@ export const IconButton = memo(function IconButton({
 }: IconButtonProps): ReactElement {
   const u = useUi();
   const p = usePalette();
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
-    onPress,
-    ...(focusKey ? { focusKey } : {}),
-    ...(focusable === false ? { focusable } : {}),
-    ...(onArrow ? { onArrow } : {}),
-  });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey, focusable, onArrow });
   const d = size ?? u.button;
   const page = p === color && !overVideo;
   const bg = on ? tint(0.18, p) : overVideo ? scrim(0.55, p) : page ? (focused ? p.cardFocus : p.card) : p.stone;

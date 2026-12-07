@@ -10,7 +10,7 @@ import { platform } from '../platform';
 import { atRest, focusScrolls, useShowFocus } from './keyRest';
 import { glides } from './reveal';
 import { Pressable, useHeldOk } from './press';
-import { motion, useUi } from './theme';
+import { useUi } from './theme';
 
 export interface ListFocus extends StoreApi<{ focused: number }> {
   /** Set by the mounted list: brings a position into view. */
@@ -158,9 +158,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     <Pressable
       ref={ref}
       onPress={() => ctx.onPress(item, pos)}
-      {...(ctx.onLongPress
-        ? { onLongPress: () => ctx.onLongPress?.(item, pos), delayLongPress: motion.longPressMs }
-        : {})}
+      onLongPress={ctx.onLongPress && (() => ctx.onLongPress?.(item, pos))}
       style={{ width: ctx.width, marginRight: ctx.gap }}
       accessibilityRole="button"
       testID={`${ctx.focus.prefix}-${pos}`}
@@ -263,9 +261,9 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       onPress,
       nearEnd,
       ahead,
-      ...(onLongPress ? { onLongPress } : {}),
-      ...(onFocusItem ? { onFocusItem } : {}),
-      ...(onExit ? { onExit } : {}),
+      onLongPress,
+      onFocusItem,
+      onExit,
     }),
     // `items`, not only its length: an item changed in place (a list renamed) draws again.
     [focus, cols, items, cellWidth, gap, renderCell, onPress, onLongPress, onFocusItem, onExit, nearEnd, ahead],

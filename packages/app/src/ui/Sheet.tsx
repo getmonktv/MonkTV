@@ -87,7 +87,7 @@ function useOverlayFocus(p: OverlayProps) {
     focusable: !leaving,
     isFocusBoundary: true,
     saveLastFocusedChild: true,
-    ...(p.initialFocus ? { preferredChildFocusKey: p.initialFocus } : {}),
+    preferredChildFocusKey: p.initialFocus,
   });
   const before = useRef<string | undefined>(undefined);
   // The focus goes back where it was once, as the overlay closes (its exit runs after).
@@ -201,19 +201,19 @@ function SheetBody(p: SheetProps): ReactElement {
   );
   const g = c.grabber;
   return (
-    <Cover {...(p.testID ? { testID: p.testID } : {})}>
+    <Cover testID={p.testID}>
       <Pressable style={{ flex: 1 }} onPress={p.onClose} accessibilityLabel={t.close} />
       <FocusContext.Provider value={focusKey}>
         <MotionView
           ref={ref}
           style={[frame, enter as object]}
           accessibilityRole="none"
-          {...(drag ? { onLayout: (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height) } : {})}
+          onLayout={drag ? (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height) : undefined}
         >
           {/* The view the finger moves (the panel above enters on its own). */}
           <MotionView
             style={[{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null, drag ? (pan.style as object) : null]}
-            {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
+            pointerEvents={pan.busy ? 'none' : undefined}
           >
             <Surface fill={c.colors.sheet} scheme={scheme()} tint={c.colors.sheetTint} style={box}>
               {drag ? (
@@ -262,7 +262,7 @@ function DialogBody(p: DialogProps): ReactElement {
     // Centred in the safe area: clear of the notch, the home indicator and (the layer's padding) the keyboard.
     <Cover
       center={{ justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }}
-      {...(p.testID ? { testID: p.testID } : {})}
+      testID={p.testID}
     >
       <FocusContext.Provider value={focusKey}>
         {/* At most the room it has (above the keyboard too): what does not fit scrolls, never under the keyboard. */}
@@ -301,18 +301,14 @@ function DialogBody(p: DialogProps): ReactElement {
   );
 }
 
-export function Sheet(p: SheetProps): ReactElement {
-  return (
-    <Portal>
-      <SheetBody {...p} />
-    </Portal>
-  );
-}
-
-export function Dialog(p: DialogProps): ReactElement {
-  return (
-    <Portal>
-      <DialogBody {...p} />
-    </Portal>
-  );
-}
+// In the layer: the bodies' focus belongs to it.
+export const Sheet = (p: SheetProps): ReactElement => (
+  <Portal>
+    <SheetBody {...p} />
+  </Portal>
+);
+export const Dialog = (p: DialogProps): ReactElement => (
+  <Portal>
+    <DialogBody {...p} />
+  </Portal>
+);
