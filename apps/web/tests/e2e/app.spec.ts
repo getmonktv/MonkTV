@@ -261,8 +261,8 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await openSection(page, 'settings');
   await expect(page.getByTestId('screen-settings')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
-  // Tabs: Down moves through the categories (Sources, Home, Playback, Languages…), Right enters the pane.
-  await press(page, 'ArrowDown', 3, 400);
+  // Tabs: Down moves through the categories (Sources, Playback, Languages…), Right enters the pane.
+  await press(page, 'ArrowDown', 2, 400);
   await expect(page.getByTestId('settings-languages')).toBeVisible();
   expect(await focusedTestId(page)).toBe('settings-tab-languages');
   await press(page, 'ArrowRight', 1, 300);

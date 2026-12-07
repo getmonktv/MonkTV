@@ -69,12 +69,13 @@ import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from '.
 import { strings, type CategoryId, type SettingsStrings } from './strings';
 import { SetupPage, type SetupStep } from './Setup';
 
+/** ARVIO's order where it has the same: sources, playback, languages, appearance, then the catalog (Home rows). */
 const ALL: readonly CategoryId[] = [
   'sources',
-  'home',
   'playback',
   'languages',
   'appearance',
+  'home',
   'adult',
   'profiles',
   'about',
