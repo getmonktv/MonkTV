@@ -24,7 +24,9 @@ TV's Watch Next row and "Type on your phone", haptics (expo-haptics: iOS generat
 held press's sink on iOS (seen only in a browser with `?look=apple`), reordering by drag on native (PanResponder inside a ScrollView), an add-on's Set up QR code scanned from a real TV, Liquid Glass and the system tab bar (its four tabs and its search tab: `role: 'search'` set apart, iOS 27's prominent tab, and Search started from the tab left), the phones' pull-down to Search (iOS's rubber band offset and haptic, Android's drag heuristic under its stretch: only the DOM's touches in Chromium), Browse's pager under a real finger (its rows and hero swipe inside it), the edge swipe, sheet drag, Android
 predictive back and ripple, `setAppearance`, voice search (no real recognizer in tests), profiles' PIN entry on a TV
 or iPhone keyboard, the Cards layout on a real TV, the start-up deletion of earlier builds' linked accounts
-(dropOldAccounts) on a device that had one, MDBList rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), a profile's photo from the system
+(dropOldAccounts) on a device that had one, MDBList rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), the tracks sheet's notes from
+real files (mpv's `forced`, `hearing-impaired`, `codec` and `demux-channel-count`, Media3's MIME type, HLS renditions'
+CHARACTERISTICS and CHANNELS; `pnpm e2e` S19 covers add-on files only), a profile's photo from the system
 picker (expo-image-picker and expo-image-manipulator on iPhone, Android and Android TV; Qt WebEngine's file dialog),
 the avatars' WebP on Vega (Amazon does not list its Image's formats), the film redirect reuse in
 `HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read

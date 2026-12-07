@@ -495,6 +495,17 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
   moves row by row). Settings › Playback's Automatic pick (lowest and highest quality, largest file; none by default)
   only moves Plays first; its quality filters hide matching rows on this device. A row picked by hand always plays.
+- **Audio and subtitles sheet** (the player; ARVIO's subtitle and audio menus, `screens/player/tracks.ts`): Lines with
+  a note, the one playing checked. A row's name is its language in the app's language ("Italiano", "Inglese"), else its
+  title, else "Track 2"; its note says the rest, joined by " · ". Audio, in the stream's order: Commentary, channels
+  (Mono, Stereo, 5.1, 7.1), codec (ARVIO's names: E-AC3, AAC, TrueHD…), and the track's or rendition's own title when
+  it says more. Subtitles: where the file comes from ("In the file", else the add-on's or server's name), Forced, SDH,
+  then the title or release when it says more (a file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else
+  "File 2" among the same add-on's untitled files. Order: Off; the profile's languages in order of preference (the
+  file's tracks, then the add-ons'); tracks with no language; then "Other languages", every other language the file
+  and the add-ons have, by name. A language with more than 4 rows shows 3 (and the one playing) and "Show all (n)"
+  (a down chevron), which opens it in place. Nothing is left out. The same rows on phones (the sheet) and TVs (the side
+  panel), the focus starting on the subtitle that plays; only the rows in view are mounted (`FocusList`).
 
 ## Menu and search
 

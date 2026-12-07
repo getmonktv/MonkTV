@@ -41,11 +41,15 @@ function headers(h: Record<string, string> = {}): Record<string, string> {
   return out;
 }
 
-const tracks = (list: ReadonlyArray<{ index: number; title?: string; language?: string }> = []): Track[] =>
+/** Media3 gives a track's title, language and MIME type (audio/eac3: its codec). */
+const tracks = (
+  list: ReadonlyArray<{ index: number; title?: string; language?: string; type?: string | null }> = [],
+): Track[] =>
   list.map((t) => ({
     id: String(t.index),
-    label: t.title || t.language || `Track ${t.index + 1}`,
+    label: t.title || '',
     ...(t.language ? { language: t.language } : {}),
+    ...(t.type?.startsWith('audio/') ? { codec: t.type.slice(6) } : {}),
   }));
 
 const RESIZE: Record<Fit, 'contain' | 'cover' | 'stretch'> = { contain: 'contain', cover: 'cover', fill: 'stretch' };

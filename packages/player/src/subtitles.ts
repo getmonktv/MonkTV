@@ -5,7 +5,12 @@ import type { Subtitle, Track } from './types';
 export const SUB_MAX = 5 * 1024 * 1024;
 
 export const sidecarTracks = (subs: readonly Subtitle[] = []): Track[] =>
-  subs.map((s, i) => ({ id: `x${i}`, label: s.label, ...(s.language ? { language: s.language } : {}) }));
+  subs.map((s, i) => ({
+    id: `x${i}`,
+    label: s.label,
+    ...(s.language ? { language: s.language } : {}),
+    from: s.from ?? '',
+  }));
 
 /** UTF-8, else Windows-1252 (common for subtitles), else Latin-1 where that decoder is missing (Hermes). */
 function decode(buf: ArrayBuffer): string {

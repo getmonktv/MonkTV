@@ -17,7 +17,7 @@ import type { Episode, Season, Segment, Title } from '@monktv/catalog';
 import type { Adjustments, Fit, PlaybackState, SubtitleStyle, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n';
-import { controls, playback, usePlayback, type NextEpisode } from '../../play';
+import { controls, playback, subtitleLanguages, usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
 import { videoBox } from '../../shell/video';
 import { getCatalog, settings, useSettings } from '../../state';
@@ -37,10 +37,12 @@ import {
   Pressable,
   Img,
   Line,
+  LineLook,
   Progress,
   Ring,
   ScrollPage,
   Segmented,
+  ringRoom,
   Sheet,
   Text,
   color,
@@ -75,7 +77,8 @@ import {
   untilNextMinute,
   type Steps,
 } from './model';
-import { strings, type PlayerStrings } from './strings';
+import { strings } from './strings';
+import { trackItems, trackTitle, type Item } from './tracks';
 
 /** react-native-web applies pointerEvents only from created styles, not from inline ones. */
 export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
@@ -420,40 +423,33 @@ export function useHasTracks(): boolean {
   return usePlayback((s) => s.audio.length > 1 || s.text.length > 0);
 }
 
-function languageName(code: string | undefined, lang: string): string | undefined {
-  if (!code) return undefined;
-  try {
-    const DN = (
-      Intl as unknown as {
-        DisplayNames?: new (l: string[], o: { type: string }) => { of(c: string): string | undefined };
-      }
-    ).DisplayNames;
-    if (DN) {
-      const n = new DN([lang], { type: 'language' }).of(code);
-      if (n && n !== code) return n.charAt(0).toUpperCase() + n.slice(1);
-    }
-  } catch {
-    /* unknown code or no locale data */
-  }
-  return code;
-}
-
-/** A track's name: its label, else its language's, else "Track 2". */
-const trackName = (tr: Track, i: number, lang: string, t: PlayerStrings): string =>
-  tr.label || languageName(tr.language, lang) || t.track.replace('{n}', String(i + 1));
-
-/** A heading in the player's sheets; `first`: at the top, no space above. */
-const heading = (u: Ui, text: string, first = false): ReactNode => (
+/** A heading in the player's sheets; `first`: at the top, no space above. `height`: a list's fixed room for it (the text
+ *  sits at its bottom). */
+const heading = (u: Ui, text: string, first = false, height?: number): ReactNode => (
   <Text
     variant="heading"
     tone="ash"
-    style={{ marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }}
+    numberOfLines={height ? 1 : undefined}
+    style={
+      height
+        ? { height, paddingTop: first ? 0 : u.stacked ? 14 : u.px(32), marginBottom: 0 }
+        : { marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }
+    }
   >
     {text}
   </Text>
 );
 
-/** The audio and subtitle tracks. `pass`: keys that go on to the player under it (CH± over a channel). */
+/** Heights of the tracks sheet's rows (a Line with its note, spacing included) and of a heading above one. */
+const trackSizes = (u: Ui) => ({
+  row: u.stacked ? 64 : u.px(112),
+  gap: u.stacked ? 8 : u.px(12),
+  head: u.stacked ? 44 : u.px(80),
+});
+
+/** The audio and subtitle tracks (docs/design.md › Audio and subtitles): every row names its language, its kind and
+ *  where it comes from; the profile's languages first, the others after, a long one collapsed. Only the rows in view
+ *  are mounted (FocusList). `pass`: keys that go on to the player under it (CH± over a channel). */
 export function TrackSheet({
   onClose,
   onUse,
@@ -467,52 +463,74 @@ export function TrackSheet({
   const t = useStrings(strings);
   const lang = useLang();
   const s = usePlayback(trackState, sameTracks);
-  const name = (tr: Track, i: number): string => trackName(tr, i, lang, t);
-  const audioSel = s.audioId ?? s.audio[0]?.id;
+  const textLanguages = useSettings((x) => x.textLanguages);
+  const audioLanguages = useSettings((x) => x.audioLanguages);
+  const langs = useMemo(() => subtitleLanguages({ textLanguages, audioLanguages }), [textLanguages, audioLanguages]);
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const items = useMemo(() => trackItems(s, langs, lang, t, open), [s, langs, lang, t, open]);
+  const focus = useMemo(() => createListFocus('player-track'), []);
+  const sz = trackSizes(u);
+  const first = useRef(-1);
+  if (first.current < 0)
+    first.current = Math.max(
+      0,
+      items.findIndex((x) => x.type === 'track' && x.kind === 'text' && x.selected),
+    );
+  useEffect(() => focus.want(first.current), [focus]);
+  const heightOf = useCallback((x: Item) => sz.row + (x.head ? sz.head : 0), [sz.row, sz.head]);
+  const renderAbove = useCallback(
+    (x: Item, pos: number) => (x.head ? heading(u, x.head, pos === 0, sz.head) : null),
+    [u, sz.head],
+  );
+  const renderCell = useCallback(
+    ({ item, focused }: { item: Item; focused: boolean }) => (
+      <View style={{ height: sz.row, paddingBottom: sz.gap }}>
+        <LineLook
+          label={item.title}
+          {...(item.note ? { note: item.note } : {})}
+          {...(item.type === 'track' ? { selected: item.selected } : { chevron: 'down' as const })}
+          focused={focused}
+          height={sz.row - sz.gap}
+        />
+      </View>
+    ),
+    [sz.row, sz.gap],
+  );
+  const onPress = useCallback(
+    (x: Item) => {
+      if (x.type === 'more') {
+        setOpen((o) => new Set(o).add(x.group));
+        return;
+      }
+      if (x.kind === 'audio') playback.selectAudio(x.id!);
+      else playback.selectText(x.id);
+      onUse();
+    },
+    [onUse],
+  );
   return (
-    <Sheet title={t.tracks} focusKey="player-tracks-sheet" onClose={onClose} pass={pass} testID="player-tracks-sheet">
-      <View style={u.stacked ? { height: Math.round(u.height * 0.5) } : { flex: 1 }}>
-        <ScrollPage fit>
-          {s.audio.length > 1 ? heading(u, t.audio, true) : null}
-          {s.audio.length > 1
-            ? s.audio.map((a, i) => (
-                <Line
-                  key={a.id}
-                  label={name(a, i)}
-                  selected={a.id === audioSel}
-                  focusKey={`player-audio-${i}`}
-                  onPress={() => {
-                    playback.selectAudio(a.id);
-                    onUse();
-                  }}
-                />
-              ))
-            : null}
-          {heading(u, t.subtitles, s.audio.length <= 1)}
-          <Line
-            label={t.off}
-            selected={!s.textId}
-            focusKey="player-text-off"
-            testID="player-text-off"
-            onPress={() => {
-              playback.selectText(null);
-              onUse();
-            }}
-          />
-          {s.text.map((x, i) => (
-            <Line
-              key={x.id}
-              label={name(x, i)}
-              selected={x.id === s.textId}
-              focusKey={`player-text-${i}`}
-              testID={`player-text-${i}`}
-              onPress={() => {
-                playback.selectText(x.id);
-                onUse();
-              }}
-            />
-          ))}
-        </ScrollPage>
+    <Sheet
+      title={t.tracks}
+      focusKey="player-tracks-sheet"
+      initialFocus={`player-track-${first.current}`}
+      onClose={onClose}
+      pass={pass}
+      testID="player-tracks-sheet"
+    >
+      {/* Into the sheet's padding by the ring's room, which the list keeps around its rows: they line up with the
+          title, and the focus ring is not clipped. */}
+      <View style={[u.stacked ? { height: Math.round(u.height * 0.5) } : { flex: 1 }, { margin: -ringRoom(u) }]}>
+        <FocusList
+          items={items}
+          itemHeight={heightOf}
+          focus={focus}
+          renderAbove={renderAbove}
+          renderCell={renderCell}
+          onPress={onPress}
+          initialIndex={first.current}
+          inset={ringRoom(u)}
+          testID="player-tracks-list"
+        />
       </View>
     </Sheet>
   );
@@ -525,7 +543,7 @@ export function TrackChips({ onTracks, onPlayback }: { onTracks(): void; onPlayb
   const lang = useLang();
   const s = usePlayback(trackState, sameTracks);
   const speed = usePlayback((x) => (controls.speed && !x.live && x.duration > 0 ? x.adjustments.speed : undefined));
-  const name = (tr: Track | undefined, i: number): string => (tr ? trackName(tr, i, lang, t) : '');
+  const name = (tr: Track | undefined, i: number): string => (tr ? trackTitle(tr, i, lang, t) : '');
   const ai = Math.max(
     0,
     s.audio.findIndex((a) => a.id === s.audioId),

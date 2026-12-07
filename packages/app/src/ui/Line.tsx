@@ -7,7 +7,7 @@ import { Switch as RNSwitch, View } from 'react-native';
 import { platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
-import { Focusable } from './press';
+import { Focusable, Ring } from './press';
 import { Inverted, color, font, surface, themed, useChrome, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
@@ -133,8 +133,8 @@ export interface LineProps {
   value?: string;
   /** The value needs checking: text colour, weight 600, after the info icon; never a colour. */
   attention?: boolean;
-  /** It opens a page or a dialog: a chevron on the right. */
-  chevron?: boolean;
+  /** It opens a page or a dialog: a chevron on the right; 'down': it shows more rows here. */
+  chevron?: boolean | 'down';
   /** Nothing happens now (an update that is running): text2, still focusable; OK visibly does nothing. */
   dim?: boolean;
   /** A switch on the right. */
@@ -196,6 +196,31 @@ export const Line = memo(function Line({
   );
 });
 
+/** A Line's look without its own press, for a list that presses its cells (FocusList): `height` fixed, one line of
+ *  label and one of note, `focused` drawn as the remote's focus. */
+export const LineLook = memo(function LineLook({
+  focused,
+  height,
+  ...body
+}: Omit<LineProps, 'onPress' | 'focusKey' | 'testID' | 'checked'> & {
+  focused: boolean;
+  height: number;
+}): ReactElement {
+  const u = useUi();
+  const st = lineStyles(u);
+  const on = focused && !body.dim;
+  return (
+    <View
+      style={[st.line, { height, minHeight: 0, marginBottom: 0, paddingVertical: 0 }, u.tv && on ? st.focused : null]}
+    >
+      <Inverted.Provider value={u.tv && on}>
+        <LineBody {...body} oneLine />
+      </Inverted.Provider>
+      <Ring u={u} radius={u.radius.panel} on={focused} />
+    </View>
+  );
+});
+
 function LineBody({
   label,
   note,
@@ -206,7 +231,8 @@ function LineBody({
   dim,
   checked,
   selected,
-}: Omit<LineProps, 'onPress' | 'focusKey' | 'testID'>): ReactElement {
+  oneLine,
+}: Omit<LineProps, 'onPress' | 'focusKey' | 'testID'> & { oneLine?: boolean }): ReactElement {
   const u = useUi();
   const p = usePalette();
   const st = lineStyles(u);
@@ -218,11 +244,16 @@ function LineBody({
         </View>
       ) : null}
       <View style={st.lineText}>
-        <Text variant="body" tone={dim ? 'ash' : 'bone'} numberOfLines={2} style={font('500')}>
+        <Text variant="body" tone={dim ? 'ash' : 'bone'} numberOfLines={oneLine ? 1 : 2} style={font('500')}>
           {label}
         </Text>
         {note ? (
-          <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 2 : u.px(4) }}>
+          <Text
+            variant="caption"
+            tone="ash"
+            numberOfLines={oneLine ? 1 : undefined}
+            style={{ marginTop: u.stacked ? 2 : u.px(4) }}
+          >
             {note}
           </Text>
         ) : null}
@@ -242,7 +273,7 @@ function LineBody({
       ) : null}
       {chevron ? (
         <View style={{ marginLeft: st.gap / 2, marginRight: u.stacked ? -4 : -u.px(6) }}>
-          <Icon name="chevron-right" size={st.chevron} color={p.ash} />
+          <Icon name={chevron === 'down' ? 'chevron-down' : 'chevron-right'} size={st.chevron} color={p.ash} />
         </View>
       ) : null}
       {checked !== undefined ? <Switch on={checked} /> : null}

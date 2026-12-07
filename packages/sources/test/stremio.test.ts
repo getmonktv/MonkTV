@@ -186,6 +186,7 @@ describe('subtitles and catalogs', () => {
       ['eng', 'srt'],
       ['deu', 'srt'],
       ['pob', 'srt'],
+      ...['eng', 'eng', 'eng', 'eng', 'fre', 'spa', 'spa', 'jpn', 'ara'].map((l) => [l, 'srt']),
     ]);
     expect(await subs.subtitles!(film, signal())).toEqual(files);
     expect(m.count('opensubs', 'subtitles')).toBe(1);

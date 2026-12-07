@@ -273,21 +273,29 @@ function deferred<T>(): Deferred<T> {
 /** How long a stream waits for the add-ons' subtitles, from when they were asked. */
 const SUBS_MS = 4000;
 
-/** At most this many subtitle files of one language. */
-const PER_LANGUAGE = 3;
-
-/** The subtitles worth listing: those in `languages` (the user's, in order of preference), at most PER_LANGUAGE each,
- *  in that order. An add-on such as OpenSubtitles answers dozens in every language. */
-export function pickSubtitles(all: readonly Subtitle[], languages: readonly string[]): Subtitle[] {
+/** Every subtitle file the add-ons answered, once each (by URL): the languages in `languages` (the user's, in order of
+ *  preference) first, then the rest in the add-ons' order. Nothing is left out: the sheet groups and collapses them
+ *  (screens/player/tracks.ts), and a file is fetched only once chosen. */
+export function orderSubtitles(all: readonly Subtitle[], languages: readonly string[]): Subtitle[] {
   const keys = languages.map(languageKey).filter((k, i, a) => !!k && a.indexOf(k) === i);
-  const out: Subtitle[] = [];
-  for (const k of keys) out.push(...all.filter((s) => languageKey(s.language) === k).slice(0, PER_LANGUAGE));
-  return out;
+  const rank = (s: Subtitle): number => {
+    const r = keys.indexOf(languageKey(s.language));
+    return r < 0 ? keys.length : r;
+  };
+  const seen = new Set<string>();
+  return all
+    .filter((s) => !seen.has(s.url) && !!seen.add(s.url))
+    .map((s, i) => ({ s, i, r: rank(s) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.s);
 }
 
-/** The stream with the add-ons' subtitles after its own. */
-const withSubtitles = (s: Stream, extra: Subtitle[]): Stream =>
-  extra.length && !s.live ? { ...s, subtitles: (s.subtitles ?? []).concat(extra) } : s;
+/** The stream with the add-ons' subtitles after its own, which say they come from its source. */
+const withSubtitles = (s: Stream, extra: Subtitle[], from: string): Stream => {
+  if (s.live) return s;
+  const own = (s.subtitles ?? []).map((x) => (x.from ? x : { ...x, from }));
+  return own.length || extra.length ? { ...s, subtitles: own.concat(extra) } : s;
+};
 
 export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): TitleQuery {
   const aka = (t as TitleDetail).aka ?? [];
@@ -569,7 +577,7 @@ export function createPlayController(d: PlayDeps): PlayController {
             playing,
             async (signal) => {
               const [s, extra] = await Promise.all([source.stream(c.key, signal), subs]);
-              return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra);
+              return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name);
             },
             unchecked,
             failed && { from: failed, at: now() },
@@ -798,7 +806,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         source,
         async (signal) => {
           const [s, extra] = await Promise.all([source.stream(candidate.key, signal), subs]);
-          return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra);
+          return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name);
         },
         () => {
           const lastUsed = {
