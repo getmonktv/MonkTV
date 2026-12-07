@@ -7,7 +7,7 @@ it once per target, each with only its own code (`vite build --mode <target>` pi
 | --------- | -------------- | --------------------------------------------------------------------------------------- |
 | `web`     | `dist/web`     | Current browsers (ES modules); over `http://` for IPTV (https pages block http streams) |
 | `tizen`   | `dist/tizen`   | Samsung TVs, from `file://` (classic scripts for Chromium 68, ES2017)                   |
-| `webos`   | `dist/webos`   | LG TVs, from `file://` (the same, down to Chromium 38)                                  |
+| `webos`   | `dist/webos`   | LG TVs, from `file://`, down to webOS 3 (Chromium 38: ES5, unminified)                  |
 | `vidaa`   | `dist/vidaa`   | Hisense TVs: served over `http://` on the user's network, never by us                   |
 | `desktop` | `dist/desktop` | The page inside the [desktop app](../desktop/README.md)                                 |
 

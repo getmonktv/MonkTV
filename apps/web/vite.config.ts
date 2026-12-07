@@ -2,9 +2,11 @@
 // conditions ([mode, ...defaults]); 'react-native' is react-native-web.
 // - web: ES modules for current browsers.
 // - desktop: the same, for the Qt WebEngine page of apps/desktop (run from file://).
-// - tizen/webos/vidaa: classic scripts for Chromium 68 (plugin-legacy with usage-based core-js polyfills), base './', no
-//   crossorigin attributes (a file: page has origin "null"), every chunk lowered to ES2017, no source maps. VIDAA opens
-//   the same files from a URL (http://, on the owner's network: it has no packaged apps).
+// - tizen/webos/vidaa: classic scripts (plugin-legacy with usage-based core-js polyfills), base './', no crossorigin
+//   attributes (a file: page has origin "null"), no source maps. Tizen and VIDAA: Chromium 68, every chunk lowered to
+//   ES2017. webOS: down to webOS 3's Chromium 38, every chunk ES5 (src/webos3-polyfills.ts adds what core-js does not:
+//   fetch, AbortController, ResizeObserver), unminified. VIDAA opens the files from a URL (http://, on the owner's
+//   network: it has no packaged apps).
 import { fileURLToPath } from 'node:url';
 import {
   defineConfig,
@@ -50,6 +52,23 @@ const lowerToEs2017 = (): Plugin => ({
       sourcemap: false,
     });
     return { code: r.code, map: null };
+  },
+});
+
+/** webOS 3.x (Chromium 38): Babel's chunks are ES5, but plugin-legacy's polyfill chunk carries Rolldown's runtime
+ *  (arrow functions). Every legacy file is lowered to ES5 once the bundle is complete. */
+const lowerToEs5 = (): Plugin => ({
+  name: 'monktv-lower-es5',
+  apply: 'build',
+  enforce: 'post',
+  async generateBundle(_, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (!/-legacy[-.].*\.js$/.test(file.fileName)) continue;
+      const code = file.type === 'chunk' ? file.code : String(file.source);
+      const r = await transformWithEsbuild(code, file.fileName, { loader: 'js', target: 'es5', sourcemap: false });
+      if (file.type === 'chunk') file.code = r.code;
+      else file.source = r.code;
+    }
   },
 });
 
@@ -122,7 +141,22 @@ export default defineConfig(({ mode, command }) => {
     optimizeDeps: { rolldownOptions: { resolve: { extensions: EXTENSIONS }, shimMissingExports: true } },
     plugins: [
       react(),
-      ...(tv ? [legacy({ targets: ['chrome 68'], renderModernChunks: false }), noCrossorigin(), lowerToEs2017()] : []),
+      // webOS 3.x (2016-2017) runs Chromium 38: its build is ES5 from Babel, nothing left to lower.
+      ...(target === 'webos'
+        ? [
+            legacy({
+              targets: ['chrome 38'],
+              renderModernChunks: false,
+              additionalLegacyPolyfills: [fileURLToPath(new URL('./src/webos3-polyfills.ts', import.meta.url))],
+            }),
+            noCrossorigin(),
+            lowerToEs5(),
+          ]
+        : []),
+      // Tizen and VIDAA: Chromium 68.
+      ...(target === 'tizen' || target === 'vidaa'
+        ? [legacy({ targets: ['chrome 68'], renderModernChunks: false }), noCrossorigin(), lowerToEs2017()]
+        : []),
       ...(target === 'tizen' ? [tizenWebapis()] : []),
     ],
     build: {
@@ -131,6 +165,8 @@ export default defineConfig(({ mode, command }) => {
       sourcemap: !tv,
       // The profile avatars stay files (packages/app/src/ui/avatars): inlined, all 84 would sit in the code's memory.
       assetsInlineLimit: (file: string) => (/[\\/]avatars[\\/]/.test(file) ? false : undefined),
+      // The minifier writes modern syntax (template literals, arrows) back into Babel's ES5.
+      ...(target === 'webos' ? { minify: false } : {}),
       rolldownOptions: { shimMissingExports: true },
       ...(tv ? {} : { target: ['chrome87', 'edge88', 'firefox78', 'safari15'] }),
     },

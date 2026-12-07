@@ -102,7 +102,7 @@ microphone key opens Google's assistant, not the app.
 
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or
   `Cookie`, so no Stalker.
-- TV builds target Chromium 68 from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
+- TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
   syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
   silently: react-native-web skips the measure, Legend List the scroll).
 - Chromium reads a variable font (`woff2-variations`) from 62, and 38 skips woff2: TVs ship Onest's static woff2 and
