@@ -154,6 +154,15 @@ export async function askPhoto(t: ShellStrings['profiles']): Promise<string | 'f
   }
 }
 
+/** A row's tile, the space between tiles and the room kept round them (a TV's ring and lift). */
+const rowSizes = (u: ReturnType<typeof useUi>) => ({
+  cell: u.size(48, 104),
+  gap: u.size(8, 16),
+  pad: u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4),
+});
+/** The widest row: six tiles. */
+const MOST = Math.max(...Object.values(AVATAR_GROUPS).map((g) => g.length));
+
 /** One labelled row of tiles that scrolls sideways where it does not fit (a phone's six fit at 48 pt). */
 function AvatarRow({
   label,
@@ -169,9 +178,7 @@ function AvatarRow({
   tile(c: AvatarChoice, cell: number): { label: string; art: ReactElement };
 }): ReactElement {
   const u = useUi();
-  const cell = u.size(48, 104);
-  const gap = u.size(8, 16);
-  const pad = u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4);
+  const { cell, gap, pad } = rowSizes(u);
   const step = cell + gap;
   const tile = tileOf(cell);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -277,8 +284,16 @@ export function AvatarRows({
     };
   };
   const pick = (c: AvatarChoice): void => (c === 'photo' ? onPhoto() : onPick(c));
+  // On phones the rows are as wide as the widest and centred, under a centred picture and title.
+  const { cell, gap, pad } = rowSizes(u);
+  const width = u.stacked ? { width: MOST * cell + (MOST - 1) * gap + 2 * pad, maxWidth: '100%' as const } : null;
   return (
-    <FocusGroup focusKey="profile-avatars" preferred={avatarKey(value)} testID="profile-avatars">
+    <FocusGroup
+      focusKey="profile-avatars"
+      preferred={avatarKey(value)}
+      testID="profile-avatars"
+      style={width ? { ...width, alignSelf: 'center' } : undefined}
+    >
       {(Object.keys(AVATAR_GROUPS) as (keyof typeof AVATAR_GROUPS)[]).map((c, i) => (
         <View key={c} style={{ marginTop: i && u.stacked ? 4 : 0 }}>
           <AvatarRow label={t.categories[c]} items={AVATAR_GROUPS[c]} value={value} onPick={pick} tile={draw} />
