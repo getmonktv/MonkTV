@@ -189,7 +189,6 @@ export const platform = {
   noteImageFailed,
   useGestures: gestures?.useGestures,
   useDragX: gestures?.useDragX,
-  useSwipeX: gestures?.useSwipeX,
   useDragY: gestures?.useDragY,
   usePullDown: gestures?.usePullDown,
   haptic: touch ? (require('./haptic') as typeof import('./haptic')).haptic : undefined,
