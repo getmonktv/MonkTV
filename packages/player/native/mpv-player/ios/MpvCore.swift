@@ -76,6 +76,8 @@ final class MpvCore {
       // Off, mpv would not open what a playlist points to: only HLS needs it.
       ("access-references", source == nil ? "yes" : "no"),
       ("tls-verify", "yes"), ("tls-ca-file", Certificates.file),
+      // snapshot(): the decoded frame, read and converted by the CPU, never a GPU read back (Pip.swift).
+      ("screenshot-sw", "yes"),
     ]
     for (k, v) in fixed + options { mpv_set_option_string(m, k, v) }
     guard mpv_initialize(m) >= 0 else { mpv_terminate_destroy(m); mpv = nil; return nil }
@@ -105,8 +107,10 @@ final class MpvCore {
 
   struct SnapshotFailure: Error { let detail: String }
 
-  /// The picture shown now, without subtitles (mpv's `screenshot-raw video bgra`), scaled to at most `width` pixels wide
-  /// (Pip.swift: AVKit's layer needs a picture before it floats). On mpv's queue, where mpv is never destroyed meanwhile.
+  /// The picture shown now, without subtitles (mpv's `screenshot-raw video bgra`; with `screenshot-sw` the decoded frame,
+  /// copied and converted by the CPU, no GPU), scaled to at most `width` pixels wide (Pip.swift: AVKit's layer needs a
+  /// picture before it floats, and the window opens on the picture of that moment). On mpv's queue, where mpv is never
+  /// destroyed meanwhile.
   func snapshot(width: Int, _ done: @escaping (Result<CVPixelBuffer, SnapshotFailure>) -> Void) {
     queue.async { [self] in
       guard let m = mpv else { return done(.failure(.init(detail: "no player"))) }
@@ -175,6 +179,15 @@ final class MpvCore {
     if let s = source { both.enter(); s.whenClosed { both.leave() }; s.cancel() }
     both.notify(queue: .main) { self.closed(); done() }
     command("stop")
+  }
+
+  /// `done` on mpv's queue once every event mpv has sent so far went to `onEvent` (Pip.swift: what follows the video
+  /// output switch).
+  func afterEvents(_ done: @escaping () -> Void) {
+    queue.async { [self] in
+      drain()
+      done()
+    }
   }
 
   /// Ends mpv off the main thread (it waits for its own threads).

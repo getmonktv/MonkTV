@@ -1,6 +1,7 @@
 import AVFoundation
 import ExpoModulesCore
 import Libmpv
+import Metal
 import QuartzCore
 import UIKit
 
@@ -26,6 +27,38 @@ private final class Canvas: CAMetalLayer {
   override var drawableSize: CGSize {
     get { super.drawableSize }
     set { if newValue.width > 1, newValue.height > 1 { super.drawableSize = newValue } }
+  }
+  private let lock = NSLock()
+  private var waits: [(left: Int, done: () -> Void)] = []
+  /// `done` once, on the main thread, when the `n`th picture mpv draws here from now is on screen (Pip.swift, back from
+  /// picture in picture). MoltenVK takes one drawable per picture; the drawable's presented handler says when it shows.
+  /// The Simulator's SDK has no presented handler: there, when MoltenVK asks for the third picture after it.
+  func whenDrawn(_ n: Int, _ done: @escaping () -> Void) {
+    lock.lock()
+    #if targetEnvironment(simulator)
+    waits.append((n + 3, done))
+    #else
+    waits.append((n, done))
+    #endif
+    lock.unlock()
+  }
+  override func nextDrawable() -> CAMetalDrawable? {
+    let d = super.nextDrawable()
+    lock.lock()
+    var due: [() -> Void] = []
+    waits = waits.compactMap { w in
+      if w.left > 1 { return (w.left - 1, w.done) }
+      due.append(w.done)
+      return nil
+    }
+    lock.unlock()
+    for done in due {
+      #if !targetEnvironment(simulator)
+      if let d = d { d.addPresentedHandler { _ in DispatchQueue.main.async(execute: done) }; continue }
+      #endif
+      DispatchQueue.main.async(execute: done)
+    }
+    return d
   }
   // tvOS has no EDR on a layer: the Apple TV switches the TV's mode itself (Match Content).
   #if !os(tvOS)
@@ -88,7 +121,8 @@ final class MpvPlayerView: ExpoView {
   private var mpvPaused = false
   private var at = 0.0
   #if os(iOS)
-  /// Picture in picture (Pip.swift): its layer lies under the Metal one, which covers it while the app shows.
+  /// Picture in picture (Pip.swift): its layer lies under the Metal one, which covers it while the app shows; its `still`
+  /// lies over it, shown only back from the window until Metal has drawn again.
   private var pip: Pip?
   #endif
 
@@ -166,6 +200,7 @@ final class MpvPlayerView: ExpoView {
       CATransaction.begin()
       CATransaction.setDisableActions(true)
       p.layer.frame = bounds
+      p.still.frame = bounds
       CATransaction.commit()
     }
     #endif
@@ -192,6 +227,9 @@ final class MpvPlayerView: ExpoView {
     metal.position = CGPoint(x: bounds.midX, y: bounds.midY)
     // A transform of 0 cannot be inverted.
     metal.setAffineTransform(CGAffineTransform(scaleX: max(sx, 0.001), y: max(sy, 0.001)))
+    #if os(iOS)
+    pip?.still.contentsGravity = fit == "cover" ? .resizeAspectFill : fit == "fill" ? .resize : .resizeAspect
+    #endif
     CATransaction.commit()
   }
 
@@ -300,11 +338,15 @@ final class MpvPlayerView: ExpoView {
     #if os(iOS)
     let p = Pip(view: self, core: { [weak self] in self?.core }, paused: { [weak self] in self?.mpvPaused ?? true },
                 picture: { [weak self] in self?.picture ?? .zero },
-                position: { [weak self] in (self?.at ?? 0, self?.duration ?? 0, self?.source?.live ?? true) })
+                position: { [weak self] in (self?.at ?? 0, self?.duration ?? 0, self?.source?.live ?? true) },
+                canvas: metal, drawn: { [weak self] n, done in self?.metal.whenDrawn(n, done) })
     p.onClosedInBackground = { [weak self] in self?.wentToBackground() }
     p.layer.frame = bounds
+    p.still.frame = bounds
     layer.insertSublayer(p.layer, below: metal)
+    layer.insertSublayer(p.still, above: metal)
     pip = p
+    place()
     Pip.current = p
     #endif
   }
@@ -410,6 +452,9 @@ final class MpvPlayerView: ExpoView {
     case .loaded: onState(["state": "loaded"])
     case .playing:
       onState(["state": "playing"])
+      #if os(iOS)
+      pip?.restarted()
+      #endif
       pipChanged() // the first picture, or a seek that landed
     case .paused(let v):
       mpvPaused = v

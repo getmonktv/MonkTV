@@ -24,8 +24,17 @@ struct PipNow {
 ///
 /// AVKit says the window is possible (`isPictureInPicturePossible`) only once that layer holds a frame: a layer that
 /// never got one is never floated, by the button or by leaving the app. So while the stream plays in the app the layer
-/// (under the Metal one, unseen) gets mpv's picture once a second (`screenshot-raw`, at most 960 wide), and once more at
-/// every pause and seek; the window opens on that picture while mpv switches its output.
+/// (under the Metal one, unseen) gets mpv's picture once a second (`screenshot-raw`, the decoded frame read by the CPU,
+/// at most 960 wide), and once more at every pause and seek.
+///
+/// No picture from the past, both ways. mpv's `vo` change rebuilds the decoder and seeks exactly to where it is (it
+/// decodes from the keyframe before, unseen): the first frame of the new output comes after that. So the window opens
+/// on the frame of that moment, taken just before the switch (the button takes one before asking, as AVKit animates
+/// the layer out at once), never on the once-a-second one. Back in the app, the Metal layer still holds its last
+/// picture from before the window: `still` (over it) shows the frames' last one, up to the switch back, until Metal has
+/// drawn again. Not the frames' layer itself: AVKit draws its "playing in picture in picture" placeholder on it, and
+/// fades it out only after the window has gone. While the window floats the Metal layer is hidden: back in the app
+/// from its icon, the player shows that placeholder (as AVKit's own players), not the picture from before.
 final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
   /// The view that plays now (main thread), and what JavaScript last said.
   static weak var current: Pip?
@@ -36,12 +45,28 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   static var floating: Bool { current?.on ?? false }
 
   let layer = AVSampleBufferDisplayLayer()
+  /// Over the Metal layer, back from the window: the frames' last picture (MpvPlayerView places it).
+  let still = CALayer()
+  /// The frames' last picture (kept: the pool must not draw into it while it shows), and whether `still` shows it.
+  private var last: CVPixelBuffer?
+  private var covering = false
+  /// Back from the window, once mpv's output switched back: whether its playback restarted, whether its first picture
+  /// is on screen.
+  private var backSwitched = false
+  private var backRestarted = false
+  private var backShown = false
+  /// Which return the Metal layer's callbacks belong to (one may still wait from the one before).
+  private var backs = 0
   private var controller: AVPictureInPictureController?
   private weak var view: UIView?
   private let core: () -> MpvCore?
   private let paused: () -> Bool
   private let picture: () -> CGSize
   private let position: () -> (at: Double, duration: Double, live: Bool)
+  /// Calls back once the nth picture mpv draws on its Metal layer from now is on screen.
+  private let drawn: (Int, @escaping () -> Void) -> Void
+  /// mpv's Metal layer: hidden while the picture floats, as it holds the picture from before the window.
+  private weak var canvas: CALayer?
   /// From willStart to didStop: the stream must stay open while the app is in the background.
   private(set) var on = false
   private var restored = false
@@ -59,6 +84,8 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   /// The once-a-second picture while the stream plays in the app, and whether one is being taken.
   private var ticker: Timer?
   private var shooting = false
+  /// Waiting for the picture being taken.
+  private var afterShot: [() -> Void] = []
   /// Pictures the layer got from the app, and why the last one failed (the refusal says it).
   private var shots = 0
   private var shotFailed: String?
@@ -66,15 +93,20 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   private static let patience: TimeInterval = 2
 
   init(view: UIView, core: @escaping () -> MpvCore?, paused: @escaping () -> Bool, picture: @escaping () -> CGSize,
-       position: @escaping () -> (at: Double, duration: Double, live: Bool)) {
+       position: @escaping () -> (at: Double, duration: Double, live: Bool),
+       canvas: CALayer, drawn: @escaping (Int, @escaping () -> Void) -> Void) {
     self.view = view
     self.core = core
     self.paused = paused
     self.picture = picture
     self.position = position
+    self.drawn = drawn
+    self.canvas = canvas
     super.init()
     layer.videoGravity = .resizeAspect
     layer.backgroundColor = UIColor.black.cgColor
+    still.isHidden = true
+    still.contentsGravity = .resizeAspect
     var tb: CMTimebase?
     CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &tb)
     if let tb = tb { layer.controlTimebase = tb; timebase = tb }
@@ -125,8 +157,9 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     let limit = DispatchWorkItem { [weak self] in self?.gaveUp() }
     waiting = limit
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.patience, execute: limit)
-    // Possible once the layer holds a frame: else one now, and AVKit says when (possibleChanged).
-    if c.isPictureInPicturePossible { possibleChanged() } else { snapshot() }
+    // The window flies out of the layer at once: it gets the picture of now first. Possible once the layer holds a
+    // frame: AVKit says when (possibleChanged).
+    snapshot { [weak self] in self?.possibleChanged() }
   }
 
   /// The view goes: the window closes with it.
@@ -138,6 +171,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     possible = nil
     controller?.stopPictureInPicture()
     stopFrames(back: false)
+    cover(false)
   }
 
   private func reply(_ v: Any) {
@@ -225,19 +259,20 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     }
   }
 
-  /// mpv's picture now, onto the layer. Only in the foreground (the picture is read back from the GPU) and not while the
-  /// window shows mpv's own frames.
-  private func snapshot() {
-    guard controller != nil, !shooting, !on, frames == nil, UIApplication.shared.applicationState == .active,
-          let c = core() else { return }
+  /// mpv's picture now, onto the layer, then `then` (also when there is none). Never while the window shows mpv's own
+  /// frames. No GPU: mpv reads its decoded frame (`screenshot-sw`), so also while the app goes to the background.
+  private func snapshot(then: (() -> Void)? = nil) {
+    if let t = then { afterShot.append(t) }
+    guard !shooting else { return }
+    guard controller != nil, frames == nil, let c = core() else { return shot() }
     shooting = true
-    c.snapshot(width: 960) { [weak self] shot in
+    c.snapshot(width: 960) { [weak self] result in
       DispatchQueue.main.async {
         guard let self = self else { return }
         self.shooting = false
-        switch shot {
+        switch result {
         case .success(let buffer):
-          guard !self.on, self.frames == nil else { return }
+          guard self.frames == nil else { break }
           var format: CMVideoFormatDescription?
           Frames.show(buffer, on: self.layer, format: &format)
           self.shots += 1
@@ -245,25 +280,99 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
         case .failure(let e):
           self.shotFailed = e.detail
         }
+        self.shot()
       }
     }
+  }
+
+  private func shot() {
+    let all = afterShot
+    afterShot = []
+    all.forEach { $0() }
+  }
+
+  /// `still` over the Metal layer, on the frames' last picture (`true`), or gone.
+  private func cover(_ on: Bool) {
+    covering = on
+    if !on { last = nil; backSwitched = false; backRestarted = false; backShown = false }
+    show(on ? last : nil)
+  }
+
+  private func show(_ picture: CVPixelBuffer?) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    still.contents = picture.flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
+    still.isHidden = picture == nil
+    CATransaction.commit()
+  }
+
+  /// Every frame of the window, on the main thread (also the last ones, drawn while the output switches back).
+  private func framed(_ picture: CVPixelBuffer) {
+    guard frames != nil || covering else { return }
+    last = picture
+    if covering { show(picture) }
   }
 
 // MARK: frames
 
   private func startFrames() {
     guard frames == nil, let c = core() else { return }
+    cover(false) // a window again before Metal drew
+    // Back in the app while it floats (its icon), the player shows AVKit's "playing in picture in picture" on the
+    // frames' layer, as AVKit's own players, not Metal's picture from before the window.
+    showCanvas(false)
     let shape = picture()
-    let f = Frames(core: c, layer: layer, size: Self.fit(shape.width > 0 ? shape : CGSize(width: 16, height: 9), target))
+    let f = Frames(core: c, layer: layer, size: Self.fit(shape.width > 0 ? shape : CGSize(width: 16, height: 9), target)) {
+      [weak self] picture in DispatchQueue.main.async { self?.framed(picture) }
+    }
     frames = f
     f.start()
   }
 
-  /// `back`: the Metal output returns (the app shows); else the frames just stop (the stream closes anyway).
+  /// `back`: the Metal output returns (the app shows), and `still`, on the frames' last picture, covers the Metal layer
+  /// until mpv has drawn there again; else the frames just stop (the stream closes anyway).
   private func stopFrames(back: Bool) {
     guard let f = frames else { return }
     frames = nil
-    f.stop(back: back)
+    guard back else { return f.stop(back: false) }
+    cover(true)
+    showCanvas(true) // under `still` until it has drawn
+    f.stop(back: true) { [weak self] in
+      // mpv's `vo` change ends with an exact seek to where it is: its restart comes with the first frame after it, as
+      // that frame is being drawn, before it is on screen (seen: uncovered then, the Metal layer showed black for a
+      // frame). So both: the restart, and the new output's first picture on screen.
+      guard let self = self, self.frames == nil, self.covering else { return }
+      self.backSwitched = true
+      self.backs += 1
+      let back = self.backs
+      self.drawn(1) { [weak self] in
+        guard let self = self, self.backSwitched, self.backs == back else { return }
+        self.backShown = true
+        if self.backRestarted { self.uncover() }
+      }
+      // A seek mpv could not do restarts nothing: four pictures on screen then.
+      self.drawn(4) { [weak self] in if self?.backs == back { self?.uncover() } }
+    }
+  }
+
+  private func showCanvas(_ on: Bool) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    canvas?.isHidden = !on
+    CATransaction.commit()
+  }
+
+  /// mpv's playback restarted (MpvPlayerView: a seek landed, its first frame drawn).
+  func restarted() {
+    guard backSwitched else { return }
+    backRestarted = true
+    if backShown { uncover() }
+  }
+
+  private func uncover() {
+    guard frames == nil, covering else { return }
+    backSwitched = false
+    cover(false)
   }
 
   /// The picture's shape in the window's size, even sides, at most 1280 wide: the CPU draws every pixel.
@@ -279,8 +388,14 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     on = true
     restored = false
     trickle()
-    startFrames()
+    // The window shows the frame of the moment mpv switches its output, then the new output's frames from there.
+    snapshot { [weak self] in if self?.on == true { self?.startFrames() } }
     Self.emit?("pip", ["on": true])
+  }
+
+  func pictureInPictureControllerWillStopPictureInPicture(_ c: AVPictureInPictureController) {
+    // The window may fly back into the app: the Metal layer must not show its picture from before.
+    if frames != nil { cover(true) }
   }
 
   func pictureInPictureControllerDidStartPictureInPicture(_ c: AVPictureInPictureController) {
@@ -300,6 +415,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   func pictureInPictureController(_ c: AVPictureInPictureController,
                                   restoreUserInterfaceForPictureInPictureStopWithCompletionHandler done: @escaping (Bool) -> Void) {
     restored = true
+    if frames != nil { cover(true) }
     done(true)
   }
 
@@ -360,12 +476,14 @@ final class Frames {
   private var size: CGSize
   private var pool: CVPixelBufferPool?
   private var format: CMVideoFormatDescription?
-  private var due = false
+  /// Every picture drawn, on `queue`.
+  private let drawn: (CVPixelBuffer) -> Void
 
-  init(core: MpvCore, layer: AVSampleBufferDisplayLayer, size: CGSize) {
+  init(core: MpvCore, layer: AVSampleBufferDisplayLayer, size: CGSize, drawn: @escaping (CVPixelBuffer) -> Void) {
     self.core = core
     self.layer = layer
     self.size = size
+    self.drawn = drawn
   }
 
   func start() {
@@ -400,12 +518,16 @@ final class Frames {
     }
   }
 
-  /// `back`: mpv draws on its Metal layer again (only in the foreground: the background may not use the GPU).
-  func stop(back: Bool) {
+  /// `back`: mpv draws on its Metal layer again (only in the foreground: the background may not use the GPU), and
+  /// `switched` runs on the main thread after every event mpv sent before its output changed.
+  func stop(back: Bool, switched: (() -> Void)? = nil) {
     // The switch waits for mpv's core, which may wait for a frame to be drawn: it runs on another queue while `queue`
     // goes on drawing, and the context is freed after it.
     DispatchQueue.global(qos: .userInitiated).async { [self] in
-      if back { core.setNow("vo", "gpu-next") }
+      if back {
+        core.setNow("vo", "gpu-next")
+        if let s = switched { core.afterEvents { DispatchQueue.main.async(execute: s) } }
+      }
       release() // with `back` false and mpv still on it, video stops: the stream is closing
       if #available(iOS 17.0, tvOS 17.0, *) { layer.sampleBufferRenderer.flush(removingDisplayedImage: !back, completionHandler: nil) }
       else { layer.flushAndRemoveImage() }
@@ -456,6 +578,7 @@ final class Frames {
     }
     CVPixelBufferUnlockBaseAddress(buffer, [])
     enqueue(buffer)
+    drawn(buffer)
   }
 
   private func enqueue(_ buffer: CVPixelBuffer) { Self.show(buffer, on: layer, format: &format) }
