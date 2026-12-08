@@ -82,9 +82,10 @@ test.describe('pages', () => {
       putKv(page, 'app:user', [{ key: quartz.id, at: now, fav: true, favAt: now, title: quartz }]),
     );
     await addPanel(page);
-    // Off (the default): fourth in Home's and Browse's trending films, found by Search.
+    // Off (the default): fourth in Home's Top 10 films and Browse's trending films (the mock's every 4th of a films'
+    // list; Home's Trending today mixes films and series), found by Search.
     await page.getByTestId('menu-home').click();
-    const home = (pos: number) => page.getByTestId(`card-home-trending-${pos}`);
+    const home = (pos: number) => page.getByTestId(`card-home-top10-movie-${pos}`);
     await expect(home(3)).toHaveAttribute('aria-label', 'Quartz Meridian');
     const homeNext = (await home(4).getAttribute('aria-label')) ?? '';
     await page.getByTestId('menu-browse').click();
@@ -108,7 +109,7 @@ test.describe('pages', () => {
     // Home: the row goes on with the panel's next film; My list keeps it.
     await page.getByTestId('menu-home').click();
     await expect(home(3)).toHaveAttribute('aria-label', homeNext);
-    await expect(page.locator(`[data-testid^="card-home-trending-"][aria-label="Quartz Meridian"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-testid^="card-home-top10-movie-"][aria-label="Quartz Meridian"]`)).toHaveCount(0);
     await expect(page.getByTestId('card-home-list-0')).toHaveAttribute('aria-label', 'Quartz Meridian');
     await shot(page, 'SET20-phone-home');
     // Browse: the same.

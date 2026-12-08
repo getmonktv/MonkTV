@@ -361,7 +361,7 @@ test('S16. cards say a release still to come and a title none of the sources has
 /** The titles of the mock's public lists that are in no library (fixtures/iptv/lib/meta.ts OUTSIDE). */
 const OUTSIDE = /Quartz Meridian|The Paper Lighthouse|Vela Nona|Zephyr Protocol|Kumquat Season/;
 
-test('S17. Hide unavailable with a remote: Movies shows without what the panel lacks, never a card that goes once shown; a title opened from the row comes back to the same card; no stream', async ({
+test('S20. Hide unavailable with a remote: Movies shows without what the panel lacks, never a card that goes once shown; a title opened from the row comes back to the same card; no stream', async ({
   page,
 }) => {
   await openApp(page);
@@ -384,7 +384,7 @@ test('S17. Hide unavailable with a remote: Movies shows without what the panel l
   await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'false');
   await press(page, 'Enter', 1, 300);
   await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'true');
-  await shot(page, 'S17-tv-hide-on');
+  await shot(page, 'S20-tv-hide-on');
   // Movies: the row shows its titles once known, the missing ones never among them (watched while it loads).
   await openSection(page, 'movies');
   const cards = page.locator('[data-testid^="card-browse-"]');
@@ -402,7 +402,7 @@ test('S17. Hide unavailable with a remote: Movies shows without what the panel l
   seen.push(...(await labels()));
   expect(seen.filter((l) => OUTSIDE.test(l))).toEqual([]);
   await expect(page.getByTestId('no-source')).toHaveCount(0);
-  await shot(page, 'S17-tv-movies-hidden');
+  await shot(page, 'S20-tv-movies-hidden');
   // The fourth card by keys, its page, Back: the same card has the focus.
   for (let i = 0; i < 6 && !/^card-browse-trending-/.test((await focusedTestId(page)) ?? ''); i++)
     await press(page, 'ArrowDown');
