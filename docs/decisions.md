@@ -29,6 +29,8 @@ applies it, so both owners and their agents share it.
   phones and tablets as other apps do (owners, Dec 2026): the button, and by itself when the user leaves the app while
   a video plays; play/pause, ±10 s and the next episode in the window where the system has the button (Android);
   the same stream while it floats, closed with the window, the full player back where it was on restore.
+- **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
+  so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
 
 - **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
   avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.
