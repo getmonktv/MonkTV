@@ -221,8 +221,8 @@ function SheetBody(p: SheetProps): ReactElement {
   const away = u.stacked ? sheetDrop(at.top, at.height, u.height) : u.px(720) + inset;
   const enter = useFrom(from, motion.enterMs);
   const leave = useTo(sheetAt(u.stacked, away, leaving, animation.reduced), motion.exitMs, 'exit');
-  // Phones and tablets: on the left, right and bottom edges, rounded only at the top, its content clear of the home
-  // indicator (glass too: no floating sheet). Wide screens: a panel inside the right edge.
+  // Phones (stacked): on the left, right and bottom edges, rounded only at the top, its content clear of the home
+  // indicator (glass too: no floating sheet). Wide screens (tablets included) and TVs: a panel inside the right edge.
   const frame = !u.stacked
     ? { position: 'absolute' as const, top: inset, right: inset, bottom: inset, width: u.px(720) }
     : {

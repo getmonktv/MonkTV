@@ -137,6 +137,10 @@ after it was deleted and this one installed (no record names them, so the start-
   only lays the mark beside the word; the brand kit's `lockup-stacked-*.svg` draws it); the Play glyph on buttons (the mark's Play at 24 grid).
   `docs/design/mark/options/v2-n1/` keeps the later N1 eyes (compared and not chosen: the first board's closed eyes
   stay).
+- **Sheets on tablets**: an iPad, like most Android tablets, is a wide screen, so a sheet there is the side panel, 24 pt
+  inside the top, right and bottom edges and rounded all round, not the phone's bottom sheet attached to the edges.
+  Should tablets get the attached bottom sheet too? It would be Sheet.tsx's frame and box choice, not `u.stacked`,
+  which lays out the whole phone UI.
 - **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app

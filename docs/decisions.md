@@ -58,10 +58,11 @@ applies it, so both owners and their agents share it.
 - **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a
   remote or keys on the words elsewhere); a sideways swipe across the page scrolls a row or turns the billboard and
   never changes the side, since a swipe that sometimes scrolls and sometimes switches confused (owners, 8 Dec 2026).
-- **Sheets touch the screen's edges** on phones and tablets, as classic bottom sheets (owners, 8 Dec 2026): attached
-  to the left, right and bottom edges, rounded only at the top, with no margin around them; iOS 26's glass sheet no
-  longer floats inside the screen. They slide up from below the screen to open and down off it to close, however
-  they close (wide screens' side sheet: in from the right edge and out to it).
+- **Sheets touch the screen's edges** on phones (narrow screens), as classic bottom sheets (owners, 8 Dec 2026):
+  attached to the left, right and bottom edges, rounded only at the top, with no margin around them; iOS 26's glass
+  sheet no longer floats inside the screen. They slide up from below the screen to open and down off it to close,
+  however they close (wide screens, tablets included, and TVs: the side panel, in from the right edge and out to it;
+  whether tablets get the bottom sheet too is open, docs/handoff.md).
 - **One-time tips stay until closed** (owners, 8 Dec 2026): a card at the bottom with the bulb, the text and a ✕; a
   tap anywhere on it (or a swipe down, or a click) closes it, and the touch never passes to what is under it. No timer
   and no draining line: it is never missed, and it counts as seen only once closed. One at a time, never under a sheet
