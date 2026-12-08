@@ -311,9 +311,11 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   the rows; any explicit choice (Popular too) is a filter, though Popular shares the unset list's id. `filterDef` → `RowDef` 'discover' → `discoverQuery`
   (TMDB discover: titles out by today, 50 votes unless chosen; anime is series with TMDB's animation genre and "anime"
   keyword; genres remapped between films and series). Age ratings are films only, by the catalog's country (`CERTS`).
-  Hide watched (films watched, series started: `watchedIds`) filters after loading and skips at most 5 pages of
-  watched titles per step (`useGridList`). Grids page to TMDB's 500th page; a failed page keeps the titles and ends
-  with Retry. A row and its grid share one id, so the kept first page shows at once.
+  Hide watched (films watched, series started: `watchedIds`) filters after loading; with it, or Hide unavailable,
+  a grid pages until it shows something new (Hide watched, as ARVIO's) or a view's worth (`posterGrid` `fill`, Hide
+  unavailable) and waits for Load more after 5 pages in a row that show nothing (`useGridList`, `scanStep`); `useLists`
+  gives every list as it shows (`listGone`: nothing left to show). Grids page to TMDB's 500th page; a failed page keeps
+  the titles and ends with Retry. A row and its grid share one id, so the kept first page shows at once.
 - **Search** (`screens/search`, as ARVIO's): the field empty, recent searches (kept once a query found something, on
   submit or when a result opens: `createRecentRule`), the filter chips and five Discover rows of the chosen type, which
   give way to the filtered grid once a filter or sort is set (as Browse). A query hides the chips (as ARVIO's) and keeps

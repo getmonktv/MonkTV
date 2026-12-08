@@ -17,6 +17,38 @@ export interface ListData {
   done: boolean;
   /** The next page did not load: Retry asks for it again. */
   failed?: boolean;
+  /** Hide unavailable may have left titles out (state `shownList`); `asking`: some are still being asked. */
+  trimmed?: boolean;
+  asking?: boolean;
+}
+
+/** A list with nothing to show: it ended empty, failed, or Hide unavailable left out all it holds. */
+export const listGone = (d: ListData): boolean =>
+  !d.titles.length && (d.done || !!d.failed || (!!d.trimmed && !d.asking));
+
+/** Where a grid that leaves titles out (Hide watched, Hide unavailable) is in its paging: the titles it wants to show
+ *  (`need`), the most it showed, and pages loaded since that grew. */
+export interface Scan {
+  id: string;
+  need: number;
+  seen: number;
+  tries: number;
+}
+/** Pages in a row that add nothing to show before the grid waits for Load more (as ARVIO's Discover). */
+export const SCAN = 5;
+
+/** The next step of such a grid showing `shown` titles: the next page until it shows `need` (a view's worth, or more
+ *  once its end was reached), none at the list's end or after a failed page, a pause (Load more) after SCAN pages in
+ *  a row that showed nothing new. */
+export function scanStep(s: Scan, shown: number, list: Pick<ListData, 'done' | 'failed'>): 'load' | 'pause' | 'stop' {
+  if (shown > s.seen) {
+    s.seen = shown;
+    s.tries = 0;
+  }
+  if (shown >= s.need || list.done || list.failed) return 'stop';
+  if (s.tries >= SCAN) return 'pause';
+  s.tries++;
+  return 'load';
 }
 
 /** Columns of at least `min` px in `area` px with `gap` between them, and the width that fills the area. */
@@ -30,7 +62,10 @@ export function gridFit(area: number, min: number, gap: number): { cols: number;
 export function posterGrid(u: Ui, rail: number) {
   const fit = gridFit(u.width - rail - u.gutter * 2, u.stacked ? u.poster.width : u.px(180), u.gap);
   const posterH = Math.round(fit.cell * 1.5);
-  return { ...fit, posterH, rowH: u.ring + u.ringGap + u.lift + posterH + (u.stacked ? u.gap : u.px(28)) };
+  const rowH = u.ring + u.ringGap + u.lift + posterH + (u.stacked ? u.gap : u.px(28));
+  /** Titles that fill the view and a row more: what a grid that leaves titles out pages for. */
+  const fill = fit.cols * (Math.ceil(u.height / rowH) + 1);
+  return { ...fit, posterH, rowH, fill };
 }
 
 /** `old` with page `page` added. Titles already in the list are skipped; a page with nothing new ends it. A ranked list

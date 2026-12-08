@@ -15,7 +15,10 @@ import {
   filtersSet,
   forKind,
   gridFit,
+  listGone,
   rowSpecs,
+  SCAN,
+  scanStep,
   watchedIds,
   withMax,
   withMin,
@@ -182,5 +185,32 @@ describe('browse model', () => {
       'genre-53',
     ]);
     expect(rowSpecs('series')[2]).toEqual({ key: 'airing', row: 'on-the-air' });
+  });
+
+  it('a grid that leaves titles out pages until it shows a view, stops at the end, pauses after pages of nothing', () => {
+    const s = { id: 'x', need: 12, seen: -1, tries: 0 };
+    const open = { done: false };
+    // Page 1 shows 4 of its 20: the next page, and the next, while each adds something.
+    expect(scanStep(s, 4, open)).toBe('load');
+    expect(scanStep(s, 9, open)).toBe('load');
+    expect(scanStep(s, 12, open)).toBe('stop');
+    // Its end reached (the grid wants a view more): pages of nothing, then Load more.
+    s.need = 24;
+    const steps: string[] = [];
+    for (let i = 0; i <= SCAN; i++) steps.push(scanStep(s, 12, open));
+    expect(steps).toEqual([...Array<string>(SCAN).fill('load'), 'pause']);
+    // Something new starts the count again; the list's end or a failed page stops it.
+    expect(scanStep(s, 13, open)).toBe('load');
+    expect(scanStep(s, 13, { done: true })).toBe('stop');
+    expect(scanStep(s, 13, { done: false, failed: true })).toBe('stop');
+  });
+
+  it('a list with nothing to show goes: ended empty, failed, or all of it hidden once known', () => {
+    expect(listGone({ titles: [], page: 1, done: true })).toBe(true);
+    expect(listGone({ titles: [], page: 0, done: false, failed: true })).toBe(true);
+    expect(listGone({ titles: [], page: 1, done: false })).toBe(false);
+    expect(listGone({ titles: [], page: 1, done: false, trimmed: true })).toBe(true);
+    expect(listGone({ titles: [], page: 1, done: false, trimmed: true, asking: true })).toBe(false);
+    expect(listGone({ titles: [t(1)], page: 1, done: true, trimmed: true })).toBe(false);
   });
 });

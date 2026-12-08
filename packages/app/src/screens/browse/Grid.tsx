@@ -89,10 +89,10 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   // A row that is not there (once the genres answered): the page says so.
   const missing = !row && (!rowId || genres !== undefined);
   const watched = useWatched();
-  const grid = useGridList(lists, row, false, watched);
+  const { cols, cell, posterH, rowH, fill } = posterGrid(u, frame.rail);
+  const grid = useGridList(lists, row, false, watched, fill);
 
   const focus = useMemo(() => createListFocus(CELL), []);
-  const { cols, cell, posterH, rowH } = posterGrid(u, frame.rail);
   const items = missing ? [] : grid.titles;
   const renderCell = usePosterCell(cell, posterH, row?.style === 'top10', watched);
   const onPress = useCallback(

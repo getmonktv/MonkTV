@@ -16,7 +16,7 @@ import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
 import { platform } from '../../platform';
-import { openTitle, perCatalog, recentHeroes, useCatalog, user, useUser } from '../../state';
+import { openTitle, perCatalog, recentHeroes, useAvailable, useCatalog, user, useUser } from '../../state';
 import {
   Text,
   PageTitle,
@@ -44,7 +44,7 @@ import { strings as homeStrings } from '../home/strings';
 import { discoverRow, pageRows, useGenres, useGridList, useLists, useWatched, type PageRow } from './data';
 import { FilterChips, FilterDialog, type FilterId } from './Filters';
 import Grid, { GridArea, usePosterCell, type GridSaved } from './Grid';
-import { NO_FILTERS, filtersSet, posterGrid, type Filters, type ListData } from './model';
+import { NO_FILTERS, filtersSet, listGone, posterGrid, type Filters, type ListData } from './model';
 import { strings } from './strings';
 
 export default function Browse(props: ScreenProps<Params, unknown>): ReactElement {
@@ -228,9 +228,9 @@ function Rows({
     () => (filtered ? discoverRow(catalog, type, filters) : undefined),
     [filtered, catalog, type, filters],
   );
-  const grid = useGridList(lists, gridRow, !!filters.hide, watched);
-  const gridFocus = useMemo(() => createListFocus(`${pre}-cell`), [pre]);
   const fit = posterGrid(u, frame.rail);
+  const grid = useGridList(lists, gridRow, !!filters.hide, watched, fit.fill);
+  const gridFocus = useMemo(() => createListFocus(`${pre}-cell`), [pre]);
   const renderCell = usePosterCell(fit.cell, fit.posterH, false, watched);
   const onFilters = useCallback(
     (f: Filters) => {
@@ -263,8 +263,8 @@ function Rows({
     for (const r of rows) {
       const d: ListData | undefined = lists.get(r.row);
       const title = named(r);
-      // A genre waits for its name; a list that ended empty or failed goes away.
-      if (!title || (d && (d.done || d.failed) && !d.titles.length)) continue;
+      // A genre waits for its name; a list that ended empty, failed or has nothing to show goes away.
+      if (!title || (d && listGone(d))) continue;
       out.push({
         id: `${pre}-${r.key}`,
         title,
@@ -308,10 +308,11 @@ function Rows({
 
   // ── The hero: the visit's pick from the first row (Trending), once it has answered ──
   const firstList = rows[0] ? lists.get(rows[0].row) : undefined;
-  const pages = useMemo(() => {
+  const avail = useAvailable();
+  const visit = useMemo(() => {
     const known = visitsOf(catalog)[type];
     if (known) return known;
-    if (!firstList || (!firstList.titles.length && !firstList.done)) return undefined;
+    if (!firstList || (!firstList.titles.length && !firstList.done && !listGone(firstList))) return undefined;
     const pool = heroPool([firstList.titles]);
     const pick = pickHero(pool, recentHeroes());
     if (!pick) return undefined;
@@ -319,6 +320,8 @@ function Rows({
     visitsOf(catalog)[type] = out;
     return out;
   }, [catalog, type, firstList]);
+  // Picked before Hide unavailable was turned on: without what it hides.
+  const pages = useMemo(() => visit && avail.shown(visit), [visit, avail]);
   const {
     hero,
     heroNow,
@@ -451,7 +454,9 @@ function Rows({
     if (saved?.pos !== undefined && !saved.row) gridFocus.want(Math.min(saved.pos, items.length - 1));
     else setGridFirst(`${pre}-cell-0`);
   }, [items, saved, gridFocus, pre]);
-  const settled = !rows[0] || (!!firstList && (firstList.done || !!firstList.failed || firstList.titles.length > 0));
+  const settled =
+    !rows[0] ||
+    (!!firstList && (firstList.done || !!firstList.failed || firstList.titles.length > 0 || listGone(firstList)));
   const firstAt = hero || (hasHero && !settled) ? -1 : firstRow(blocks.length, (i) => blocks[i]!.items, mounted);
   useInitialFocus(
     onGrid

@@ -2,7 +2,7 @@
 // per catalog, so Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lru } from '../../platform';
-import { perCatalog, useUser } from '../../state';
+import { perCatalog, shownList, useAvailable, useUser } from '../../state';
 import type { Catalog, MediaType, Option, Row as CatalogRow, Title } from '@monktv/catalog';
 import {
   addPage,
@@ -10,10 +10,12 @@ import {
   filterDef,
   filterId,
   rowSpecs,
+  scanStep,
   watchedIds,
   type Filters,
   type Kind,
   type ListData,
+  type Scan,
 } from './model';
 
 /** Titles kept per catalog (about 1 KB each), newest list first: a screen of rows, or a grid paged about 100 deep. The
@@ -33,7 +35,8 @@ const fromStore = (r: CatalogRow): ListData | undefined => {
 
 const NONE: ReadonlyMap<string, ListData> = new Map();
 
-/** The pages of every list the screen asks for. `load(row, more)`: its first page, or (`more`) the next one. */
+/** The pages of every list the screen asks for. `get`: a list as it shows, without what Hide unavailable leaves out
+ *  (undefined while its titles are asked). `load(row, more)`: its first page, or (`more`) the next one. */
 export function useLists(catalog: Catalog): {
   get(r: CatalogRow): ListData | undefined;
   load(r: CatalogRow, more: boolean): void;
@@ -77,7 +80,14 @@ export function useLists(catalog: Catalog): {
     },
     [catalog],
   );
-  const get = useCallback((r: CatalogRow) => known(r.id) ?? fromStore(r), [known, data]);
+  const avail = useAvailable();
+  const get = useCallback(
+    (r: CatalogRow) => {
+      const d = known(r.id) ?? fromStore(r);
+      return d && shownList(d, avail);
+    },
+    [known, data, avail],
+  );
   const load = useCallback(
     (r: CatalogRow, more: boolean, retry = false) => {
       const cur = known(r.id) ?? fromStore(r);
@@ -184,17 +194,17 @@ export function useWatched(): ReadonlySet<string> {
   return useMemo(() => new Set(key ? key.split(' ') : []), [key]);
 }
 
-/** Pages one step of Hide watched may skip (titles all watched) before it waits for Load more (as ARVIO). */
-const SCAN = 5;
-
-/** A grid's list: its first page loads at once, the next ones near its end; Hide watched leaves out what `watched`
- *  holds and skips pages that are all watched. `more`: what the end of the grid offers (Retry a failed page, Load
- *  more after SCAN pages skipped). `failed`: the first page did not load. */
+/** A grid's list: its first page loads at once, the next ones near its end. Hide watched leaves out what `watched`
+ *  holds, Hide unavailable what none of the sources has (`useLists`); while either is on, pages load until the grid
+ *  shows enough (`scanStep`: something new for Hide watched, as ARVIO's; `fill`, a view's worth, for Hide unavailable)
+ *  or the list ends, and pages that show nothing wait for Load more. `more`: what the end of the grid offers (Retry a
+ *  failed page, Load more). `failed`: the first page did not load. */
 export function useGridList(
   lists: ReturnType<typeof useLists>,
   row: CatalogRow | undefined,
   hide: boolean,
   watched: ReadonlySet<string>,
+  fill: number,
 ): {
   titles: readonly Title[] | undefined;
   failed: boolean;
@@ -209,43 +219,43 @@ export function useGridList(
   }, [row, list, load]);
   const all = list?.titles;
   const titles = useMemo(() => (all && hide ? all.filter((x) => !watched.has(x.id)) : all), [all, hide, watched]);
-  const scan = useRef({ id: '', seen: -1, tries: 0 });
+  const trims = useAvailable().on;
+  const filtering = hide || trims;
+  const step = trims ? fill : 1;
+  const scan = useRef<Scan>({ id: '', need: 0, seen: -1, tries: 0 });
   const [paused, setPaused] = useState('');
   useEffect(() => {
-    if (!row || !list || !titles || !hide) return;
+    // Titles still asked: their answers come first.
+    if (!row || !list || !titles || !filtering || list.asking) return;
     const s = scan.current;
-    if (s.id !== row.id) Object.assign(s, { id: row.id, seen: -1, tries: 0 });
-    if (titles.length > s.seen) {
-      // Something to show: this step is done.
-      s.seen = titles.length;
-      s.tries = 0;
-      if (titles.length) return;
-    }
-    if (list.done || list.failed) return;
-    if (s.tries >= SCAN) {
-      setPaused(row.id);
-      return;
-    }
-    s.tries++;
-    load(row, true);
-  }, [row, list, titles, hide, load]);
+    if (s.id !== row.id) Object.assign(s, { id: row.id, need: step, seen: -1, tries: 0 });
+    const next = scanStep(s, titles.length, list);
+    if (next === 'pause') setPaused(row.id);
+    else if (next === 'load') load(row, true);
+  }, [row, list, titles, filtering, step, load]);
+  const shown = titles ? titles.length : 0;
   const onEndReached = useCallback(() => {
-    if (row) load(row, true);
-  }, [row, load]);
+    if (!row) return;
+    const s = scan.current;
+    if (s.id === row.id) s.need = Math.max(s.need, shown + step);
+    load(row, true);
+  }, [row, load, shown, step]);
   const onMore = useCallback(() => {
     if (!row) return;
     if (list?.failed) retry(row);
     else {
-      scan.current.tries = 0;
+      const s = scan.current;
+      s.tries = 0;
+      if (s.id === row.id) s.need = Math.max(s.need, shown + step);
       setPaused('');
       load(row, true);
     }
-  }, [row, list, retry, load]);
+  }, [row, list, retry, load, shown, step]);
   const failed = !!list?.failed && !list.titles.length;
   return {
     titles: failed ? [] : titles,
     failed,
-    more: list?.failed ? 'retry' : hide && row && paused === row.id && !list?.done ? 'more' : undefined,
+    more: list?.failed ? 'retry' : filtering && row && paused === row.id && !list?.done ? 'more' : undefined,
     onEndReached,
     onMore,
   };

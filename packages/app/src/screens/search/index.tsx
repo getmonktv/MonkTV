@@ -65,6 +65,7 @@ import {
   filtersSet,
   forKind,
   genreType,
+  listGone,
   posterGrid,
   type Filters,
   type Kind,
@@ -323,7 +324,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     () => (filtered ? catalog.customRow(filterId(kind, filters), filterDef(kind, filters, catalog.region)) : undefined),
     [filtered, catalog, kind, filters],
   );
-  const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched);
+  const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched, posterGrid(u, frame.rail).fill);
   const { load } = lists;
   useEffect(() => {
     if (query || filtered || !browsing) return;
@@ -648,7 +649,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       const out: Block[] = [];
       for (const r of rowsOfKind) {
         const d = lists.get(r.row);
-        if (d && (d.done || d.failed) && !d.titles.length) continue;
+        if (d && listGone(d)) continue;
         const titles = d?.titles.slice(0, 20);
         out.push({
           id: `search-${r.key}`,
