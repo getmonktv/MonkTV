@@ -106,7 +106,7 @@ export function KindList({
   const u = useUi();
   useInitialFocus(focus ?? 'add-kind-link');
   return (
-    <View testID="add-kinds">
+    <View>
       {ADD_KINDS.map((k, i) => {
         const group = ADD_GROUP[k];
         const off = k === 'stalker' && !PORTALS;
