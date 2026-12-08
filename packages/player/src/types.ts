@@ -226,7 +226,7 @@ export interface Volume {
 export type Pip = 'system' | PipWindow | false;
 /** Why the system did not float the picture (iPhone, iPad), for the user: 'unsupported' (the device has none),
  *  'backgroundMode' (the build lacks UIBackgroundModes audio), 'audioSession' (the sound cannot be made the app's own),
- *  'notShown' (the video is not on screen), 'noPicture' (no frame of the video reached the window), 'notPossible'
+ *  'notShown' (the video is not on screen), 'noPicture' (the window's layer displayed no frame yet), 'notPossible'
  *  (everything is ready and the system still says no: another app's window, as FaceTime's), 'failed' (it said yes,
  *  then failed). `detail`: codes for a report, never a link. */
 export interface PipRefusal {

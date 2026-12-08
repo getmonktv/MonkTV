@@ -22,10 +22,12 @@ struct PipNow {
 /// AVSampleBufferDisplayLayer. mpv keeps the same file and the same requests: the switch is mpv's own runtime `vo`
 /// change (it seeks to where it is, inside what it holds). Back in the app the Metal output returns.
 ///
-/// AVKit says the window is possible (`isPictureInPicturePossible`) only once that layer holds a frame: a layer that
-/// never got one is never floated, by the button or by leaving the app. So while the stream plays in the app the layer
-/// (under the Metal one, unseen) gets mpv's picture once a second (`screenshot-raw`, the decoded frame read by the CPU,
-/// at most 960 wide), and once more at every pause and seek.
+/// The system floats only a layer that shows a picture: the window takes its size from the picture the layer displays,
+/// and a start without one is refused (PGPegasusErrorDomain -1003, "invalid preferredContentSize {0, 0}" in
+/// SpringBoard's log), by the button or by leaving the app. AVKit's `isPictureInPicturePossible` does not wait for one
+/// (it says yes before the first picture). So while the stream plays in the app the layer (under the Metal one, unseen)
+/// gets mpv's picture once a second (`screenshot-raw`, at most 960 wide), and once more at every pause and seek; the
+/// button asks AVKit only once the layer displays a picture (`shown`).
 ///
 /// No picture from the past, both ways. mpv's `vo` change rebuilds the decoder and seeks exactly to where it is (it
 /// decodes from the keyframe before, unseen): the first frame of the new output comes after that. So the window opens
@@ -77,6 +79,8 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   /// startPictureInPicture was called for it.
   private var asked = false
   private var possible: NSKeyValueObservation?
+  /// The layer's readyForDisplay changes (iOS 17.4+).
+  private var ready: NSObjectProtocol?
   private var frames: Frames?
   private var timebase: CMTimebase?
   /// The window's size in pixels (AVKit says it), for the frames.
@@ -117,7 +121,17 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     possible = c.observe(\.isPictureInPicturePossible, options: [.new]) { [weak self] _, _ in
       DispatchQueue.main.async { self?.possibleChanged() }
     }
+    if #available(iOS 17.4, *) {
+      ready = NotificationCenter.default.addObserver(forName: .AVSampleBufferDisplayLayerReadyForDisplayDidChange,
+                                                     object: layer, queue: .main) { [weak self] _ in self?.possibleChanged() }
+    }
     apply()
+  }
+
+  /// The layer displays a picture, so the window has a size. Before iOS 17.4 (no readyForDisplay): one was enqueued.
+  private var shown: Bool {
+    if #available(iOS 17.4, *) { return layer.isReadyForDisplay }
+    return shots > 0
   }
 
   /// Floats only while a stream plays (not paused): as other players, leaving the app floats it by itself.
@@ -157,8 +171,8 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     let limit = DispatchWorkItem { [weak self] in self?.gaveUp() }
     waiting = limit
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.patience, execute: limit)
-    // The window flies out of the layer at once: it gets the picture of now first. Possible once the layer holds a
-    // frame: AVKit says when (possibleChanged).
+    // The window flies out of the layer at once: it gets the picture of now first. Then AVKit is asked once it says
+    // possible and the layer displays a picture (possibleChanged, from either signal).
     snapshot { [weak self] in self?.possibleChanged() }
   }
 
@@ -169,6 +183,8 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     waiting?.cancel()
     waiting = nil
     possible = nil
+    if let r = ready { NotificationCenter.default.removeObserver(r) }
+    ready = nil
     controller?.stopPictureInPicture()
     stopFrames(back: false)
     cover(false)
@@ -184,19 +200,19 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   }
 
   private func possibleChanged() {
-    guard let c = controller, answer != nil, !asked, c.isPictureInPicturePossible else { return }
+    guard let c = controller, answer != nil, !asked, c.isPictureInPicturePossible, shown else { return }
     asked = true
     c.startPictureInPicture()
   }
 
-  /// AVKit never said it was possible: why, as precisely as can be told (the toast shows it).
+  /// AVKit was never asked, or never answered: why, as precisely as can be told (the toast shows it).
   private func gaveUp() {
     waiting = nil
     if on { return } // under way: didStart answers
     if asked { return reply(Self.refusal("failed", "no answer")) }
     if let e = layerError { return reply(Self.refusal("noPicture", "layer \(e)")) }
-    if shots == 0 { return reply(Self.refusal("noPicture", shotFailed ?? "none yet")) }
-    // The layer has a picture and everything else is right: another app's window (FaceTime), or AVKit's own reason.
+    if !shown { return reply(Self.refusal("noPicture", shotFailed ?? (shots == 0 ? "none yet" : "not displayed"))) }
+    // The layer shows a picture and everything else is right: another app's window (FaceTime), or AVKit's own reason.
     reply(Self.refusal("notPossible"))
   }
 
@@ -260,13 +276,21 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   }
 
   /// mpv's picture now, onto the layer, then `then` (also when there is none). Never while the window shows mpv's own
-  /// frames. No GPU: mpv reads its decoded frame (`screenshot-sw`), so also while the app goes to the background.
+  /// frames. In the foreground mpv's renderer draws it (the GPU), as it draws the video: the CPU cannot read a frame
+  /// VideoToolbox decoded (mpv: "Input image format videotoolbox not supported by libswscale"), and an iPhone decodes
+  /// nearly every video so. In the background (iOS refuses GPU work there) and on the Simulator (its Metal driver crashes
+  /// on the read back) only the CPU: a frame decoded by FFmpeg itself.
   private func snapshot(then: (() -> Void)? = nil) {
     if let t = then { afterShot.append(t) }
     guard !shooting else { return }
     guard controller != nil, frames == nil, let c = core() else { return shot() }
     shooting = true
-    c.snapshot(width: 960) { [weak self] result in
+    #if targetEnvironment(simulator)
+    let gpu = false
+    #else
+    let gpu = UIApplication.shared.applicationState == .active
+    #endif
+    c.snapshot(width: 960, gpu: gpu) { [weak self] result in
       DispatchQueue.main.async {
         guard let self = self else { return }
         self.shooting = false
@@ -406,7 +430,9 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     on = false
     stopFrames(back: UIApplication.shared.applicationState != .background)
     let e = error as NSError
-    reply(Self.refusal("failed", "\(e.domain) \(e.code)"))
+    // -1003: the system got no picture size from the layer (it displayed none).
+    let noPicture = e.domain == "PGPegasusErrorDomain" && e.code == -1003
+    reply(Self.refusal(noPicture ? "noPicture" : "failed", "\(e.domain) \(e.code)"))
     trickle()
     Self.emit?("pip", ["on": false])
     if UIApplication.shared.applicationState == .background { onClosedInBackground?() }

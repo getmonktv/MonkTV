@@ -93,19 +93,27 @@ float by itself, paused, a title of known length, a next episode) and turns the 
   into a pixel buffer of the window's size (at most 1280 wide, `sw-fast`) and enqueued to display at once; back in the
   app `vo=gpu-next` returns and the render context is freed after it. Same file, same requests: mpv's runtime `vo`
   change seeks to where it is inside what it holds. `didEnterBackground` does not close a floating stream; the window's
-  ✕ in the background closes it natively (JavaScript may be suspended). AVKit calls the window possible only once
-  its layer holds a frame (the likely cause, not yet seen on a device: until Dec 2026 it got none before `willStart`, and the button always said
-  "not available"). So while a stream plays in the app the layer, under the Metal one, gets mpv's picture once a second
-  (`screenshot-raw video bgra` with `screenshot-sw`: the decoded frame copied and converted by the CPU, never a GPU read
-  back; on mpv's queue, scaled to 960 wide with vImage: about 10 ms of CPU a second at 1080p, an estimate) and at every
-  pause and seek; the button waits for `isPictureInPicturePossible` (KVO) and starts, or after
-  2 s says why not (`PipRefusal`: the device, the build's background mode, the audio session, the view off screen, no
-  frame, the system's no, a failed start with its code), and the player's toast shows it. `UIBackgroundModes` audio
+  ✕ in the background closes it natively (JavaScript may be suspended). The system floats only a layer that displays
+  a picture: the window's size is the picture's (AVKit's content size, the layer's video rect), and a start without one
+  is refused with PGPegasusErrorDomain -1003 (SpringBoard logs "invalid preferredContentSize {0, 0}"; read in Pegasus's
+  code), by the button and by leaving the app alike. AVKit's `isPictureInPicturePossible` does not wait for a picture (it
+  says yes before the first one). So while a stream plays in the app the layer, under the Metal one, gets mpv's picture
+  once a second (`screenshot-raw video bgra`, on mpv's queue, scaled to 960 wide with vImage) and at every pause and
+  seek; the button waits for both `isPictureInPicturePossible` (KVO) and the layer's `readyForDisplay` (its notification;
+  before iOS 17.4, a picture enqueued) and starts, or after 2 s says why not (`PipRefusal`: the device, the build's
+  background mode, the audio session, the view off screen, no picture, the system's no, a failed start with its code;
+  -1003 is "no picture"), and the player's toast shows it. The picture: in the foreground mpv's renderer draws it
+  (`screenshot-sw=no`, mpv's default: the GPU, as the video), because the CPU path cannot read a VideoToolbox frame
+  ("Input image format videotoolbox not supported by libswscale", seen on the Simulator with an HEVC Main 10 film) and an
+  iPhone decodes nearly everything so: with the CPU path alone (Dec 2026, f89ea43e) no picture ever reached the layer and
+  the button said -1003. In the background (iOS refuses GPU work) and on the Simulator (its Metal driver crashes on
+  `pl_tex_download`) only the CPU, which reads frames FFmpeg decoded itself. `UIBackgroundModes` audio
   (AVKit needs it). The audio session must be `.playback` without `.mixWithOthers`: mpv sets it so, but expo-video
   (trailers) sets `.mixWithOthers` whenever none of its players is heard, so the button and auto-float set it back to
   mpv's. No picture from the past (Dec 2026, the owner saw older scenes at both ends): the window opens on a picture
   taken at the moment of the switch (at `willStart`, and by the button before it asks: AVKit flies the layer's picture
-  out at once), never on the once-a-second one; mpv's `vo` change then rebuilds the decoder and seeks exactly where it
+  out at once), never on the once-a-second one (except leaving the app with a VideoToolbox frame: no longer in the
+  foreground, the CPU cannot read it, so the window opens on the last in-app picture, up to 1 s old); mpv's `vo` change then rebuilds the decoder and seeks exactly where it
   is (hr-seek: the frames before are decoded unseen), so the window goes on from there. While it floats the Metal layer
   is hidden: it holds its last picture from before the window (seen: 12 s old on return), so the app, opened again from
   its icon, shows AVKit's "playing in picture in picture" on the frames' layer, as AVKit's own players. Back from the
@@ -114,8 +122,8 @@ float by itself, paused, a title of known length, a next episode) and turns the 
   one black frame) and the drawable's presented handler (`Canvas.whenDrawn`; the Simulator's SDK has none: three
   drawables later). Nothing renders more than before: the `still` shows the frames' own pixel buffers. Traps: freeing
   the render context while mpv uses it disables video; every render call on one queue; the switch back waits for mpv's
-  core (never on the main thread); no GPU read back (`screenshot-sw`: the Simulator's Metal driver crashes on
-  `pl_tex_download`); not the frames' layer as the cover (AVKit draws its placeholder on it until the window has
+  core (never on the main thread); no GPU read back in the background or on the Simulator; never ask AVKit to start
+  before the layer displays a picture; not the frames' layer as the cover (AVKit draws its placeholder on it until the window has
   gone).
 - **Android** (`native/picture-in-picture`, phone builds only): the module owns the activity's parameters (the
   video's shape, `setAutoEnterEnabled` on 12+, `onUserLeaveHint` before, RemoteActions: 10 s back, play/pause, 10 s

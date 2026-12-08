@@ -76,7 +76,7 @@ final class MpvCore {
       // Off, mpv would not open what a playlist points to: only HLS needs it.
       ("access-references", source == nil ? "yes" : "no"),
       ("tls-verify", "yes"), ("tls-ca-file", Certificates.file),
-      // snapshot(): the decoded frame, read and converted by the CPU, never a GPU read back (Pip.swift).
+      // snapshot() sets it each time: the CPU, or mpv's renderer (Pip.swift).
       ("screenshot-sw", "yes"),
     ]
     for (k, v) in fixed + options { mpv_set_option_string(m, k, v) }
@@ -107,13 +107,15 @@ final class MpvCore {
 
   struct SnapshotFailure: Error { let detail: String }
 
-  /// The picture shown now, without subtitles (mpv's `screenshot-raw video bgra`; with `screenshot-sw` the decoded frame,
-  /// copied and converted by the CPU, no GPU), scaled to at most `width` pixels wide (Pip.swift: AVKit's layer needs a
-  /// picture before it floats, and the window opens on the picture of that moment). On mpv's queue, where mpv is never
+  /// The picture shown now, without subtitles (mpv's `screenshot-raw video bgra`), scaled to at most `width` pixels wide
+  /// (Pip.swift: the system floats only a layer that displays a picture, and the window opens on the picture of that
+  /// moment). `gpu`: mpv's renderer draws it (mpv falls back to the CPU by itself); else the CPU copies and converts the
+  /// decoded frame (`screenshot-sw`), which it cannot do for a VideoToolbox frame. On mpv's queue, where mpv is never
   /// destroyed meanwhile.
-  func snapshot(width: Int, _ done: @escaping (Result<CVPixelBuffer, SnapshotFailure>) -> Void) {
+  func snapshot(width: Int, gpu: Bool, _ done: @escaping (Result<CVPixelBuffer, SnapshotFailure>) -> Void) {
     queue.async { [self] in
       guard let m = mpv else { return done(.failure(.init(detail: "no player"))) }
+      mpv_set_property_string(m, "screenshot-sw", gpu ? "no" : "yes")
       let words = ["screenshot-raw", "video", "bgra"]
       var args: [UnsafePointer<CChar>?] = words.map { UnsafePointer(strdup($0)) }
       args.append(nil)
