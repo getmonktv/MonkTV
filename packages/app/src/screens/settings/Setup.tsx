@@ -365,7 +365,7 @@ function Frame({
           <View
             onLayout={onGuide}
             style={{
-              width: u.px(560),
+              width: u.px(720),
               flexShrink: 1,
               paddingTop: Math.max(safe, Math.round(tall / 2 - markSize - u.px(16))),
             }}
@@ -375,7 +375,7 @@ function Frame({
             {help}
             {subject ? <View style={{ marginTop: u.px(32) }}>{subject}</View> : null}
           </View>
-          <View style={{ width: u.px(880), flexShrink: 1, marginLeft: u.px(96) }}>
+          <View style={{ width: u.px(720), flexShrink: 1, marginLeft: u.px(96) }}>
             {/* Keyed by the step: each answer starts at its top. Wider by the focus ring's room, which it insets. */}
             <ScrollPage
               key={step}

@@ -58,6 +58,13 @@ async function watchSweep(page: Page): Promise<() => Promise<{ same: boolean; dr
     });
 }
 
+/** How many lines the step's question takes (one on wide screens: no word left alone on a second line). */
+const questionLines = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const el = document.querySelector('[data-testid^="setup-step-"] [role="heading"]') as HTMLElement;
+    return Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+  });
+
 /** Down (or Up) until the focus is on `id`, as a remote would. */
 async function keysTo(page: Page, id: string, key = 'ArrowDown', most = 8): Promise<void> {
   for (let i = 0; i < most && (await focusedTestId(page)) !== id; i++) await press(page, key);
@@ -74,6 +81,7 @@ test.describe('first run', () => {
     await expect(page.getByTestId('menu-home')).toHaveCount(0);
     await expect(page.getByTestId('setup-step-name')).toContainText('What should I call you?');
     await expect(page.getByTestId('mark-drawn-1')).toBeVisible();
+    expect(await questionLines(page)).toBe(1);
     await quiet(page);
     await shot(page, 'G1-name');
     // The field has the keyboard's focus: the name types at once; Return is Done and Continue takes the focus.
@@ -90,6 +98,7 @@ test.describe('first run', () => {
     await expect(page.getByTestId('mark-drawn-2')).toBeVisible();
     expect((await sweep()).same).toBe(true);
     expect((await sweep()).drawn).toBeGreaterThan(0);
+    expect(await questionLines(page)).toBe(1);
     await expect.poll(() => focusedTestId(page)).toBe('profile-avatar-cat');
     await press(page, 'ArrowRight', 2);
     await expect.poll(() => focusedTestId(page)).toBe('profile-avatar-rabbit');
@@ -105,6 +114,7 @@ test.describe('first run', () => {
     await expect(page.getByTestId('setup-step-list')).toContainText('Add your first source');
     await expect(page.getByTestId('mark-drawn-3')).toBeVisible();
     await expect(page.getByTestId('setup-next')).toContainText('Later');
+    expect(await questionLines(page)).toBe(1);
     await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
     await shot(page, 'G1-list');
     // The chooser and Later are taller than 1080 with the TV safe area: only the answer's column scrolls to Later, the

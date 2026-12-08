@@ -549,8 +549,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 - **Centred.** Single-purpose pages (sign-in, dialogs, empty states, forms on wide screens) sit in a centred
   column with a title on top. Phones use the full width. The first run is the exception on wide screens and TVs: two
-  columns side by side (the guide's, 560: the monk, the question, its help line and subject, standing still with the
-  monk at the same place on every step, his foot just over the middle; 96 apart, the answer's, 880, with its button
+  columns side by side (the guide's, 720, wide enough for each question on one line in English and Italian: the monk, the question, its help line and subject, standing still with the
+  monk at the same place on every step, his foot just over the middle; 96 apart, the answer's, 720, with its button
   under it, centred, the only one that scrolls when it does not fit, inside the TV safe area, 60 top and bottom),
   since the avatar rows and the kind chooser do not fit under the monk in 1080 px; on phones one column, the monk and
   the question in a fixed band over the answer.
