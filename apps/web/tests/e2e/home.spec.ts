@@ -108,7 +108,10 @@ test.describe('phone', () => {
     const lines = await sheet
       .locator('[data-testid^="home-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(lines.filter((x) => x !== 'home-actions').slice(0, 2)).toEqual(['home-restart', 'home-details']);
+    expect(lines.filter((x) => x !== 'home-actions' && x !== 'home-actions-panel').slice(0, 2)).toEqual([
+      'home-restart',
+      'home-details',
+    ]);
     await expect(page.getByTestId('home-details')).toContainText('More info');
     await shot(page, 'H10-phone-actions');
     await page.getByTestId('home-details').click();
