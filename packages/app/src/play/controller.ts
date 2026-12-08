@@ -175,7 +175,7 @@ export interface PlayDeps {
   /** Runs right before every open (stops a sync). */
   beforeOpen?(): void;
   catalog?(): Catalog;
-  /** Settings › Playback "Full account warning". Read at every open. Default: true. */
+  /** Settings › Playback "Warn if the account is busy". Read at every open. Default: true. */
   checkInUse?(): boolean;
   /** Settings › Playback's limits of the automatic pick and its quality filters. Read at every walk. Default: none. */
   pick?(): PickPrefs;

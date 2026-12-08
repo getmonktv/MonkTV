@@ -493,7 +493,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   on the still's bottom scrim (Night 0 → 80 %, its lower 40 %) (OK plays) · progress.
 - **Row end tile** ("View all"): raised + line edge, text label · solid, ring, ×1.05.
 - **Line** (settings row): surface + line edge, radius panel · solid fill, onSolid text, ring, no lift · check in text
-  colour; Switch. **Wide Settings category list**: selected washHi + text.
+  colour; Switch. Its note: caption, text2, under the name, wrapping (the value keeps at most half the row).
+  **Section** (`Section`, settings): the caption in label type, text2; its note, when the whole group shares one, a
+  caption in text2 right under it. **Wide Settings category list**: selected washHi + text.
 - **Dense row** (guide, channel and category lists): flat, no edge · inverted: solid fill, onSolid text, playing bars
   accentOnSolid; snaps while a key is held · current category: washHi. Pressed: none, OK acts at once.
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
@@ -588,7 +590,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   is every title in progress, the most recent first, drawn as Home's row: 16:9 cards (`WideCell`, card rules) with
   the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a held card has Home's menu;
   no Filters (its order is the point); empty: its own quiet line ("Nothing to continue"). Home keeps its row.
-- **Hide unavailable** (Settings › Sources, a switch under the Play order, "Titles none of your sources has"; per
+- **Hide unavailable** (Settings › Sources, a switch under the Play order, "Hide unavailable titles"; per
   profile, off by default, on every device): catalog lists leave out the titles the device knows none of the sources
   has, wherever titles show (Home's rows and billboard, Movies and Series with View all and the filtered grid, Search
   and Discover, a person, a service, the title page's saga and More like this), never the Library, My list or Continue
@@ -601,7 +603,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   marked as the one Play opens first. A row is the release name, then `Chip`s: Last used or Playing (strong), Maybe another title (outline), then the source's details (outline), always in this order:
   resolution, release, HDR or DV, video codec, audio and channels, languages, subtitles, container, size, bitrate.
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
-  moves row by row). Settings › Playback's Automatic pick (lowest and highest quality, largest file; none by default)
+  moves row by row). Settings › Playback's automatic pick ("When you press Play": lowest and highest quality, largest file; none by default)
   only changes which row Play opens by itself; its quality filters hide matching rows on this device. A row picked by hand always plays.
 - **The player's panels** (`screens/player/Panels.tsx`; ARVIO's phone player; owners chose it on 8 Dec 2026): what
   plays has three controls, each opening only its own panel, and the gear the rest; each control lives in one place.
@@ -642,12 +644,13 @@ What each component adds to that model (rest · focus · selected; pressed and d
     as Settings') and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
     languages; ✕, the cover and Back on the languages close it.
   - **Speed**: one Segmented row, 0.5× 0.75× 1× 1.25× 1.5× 2×.
-  - **The gear** (Playback, ARVIO's More settings): Picture (Fit, Stretch, Zoom), Next episode and Skip intros and
-    recaps (the same settings as Settings › Playback). No speed, subtitle look or delay.
-- **Settings › Audio and subtitles** (in place of Languages): Languages (Audio, Subtitles: the languages a video
-  starts with, each a choice sheet), then Subtitle appearance: a sample line over the backdrop of the last title Home
-  showed, then size, colour, background and position (only those the engine can change). The app's language is in
-  Appearance; Playback keeps the episodes, the stream check, trailers, the automatic pick and the quality filters.
+  - **The gear** (Playback, ARVIO's More settings): Picture (Fit, Stretch, Zoom), Next episode automatically and Skip
+    intros automatically (the same settings as Settings › Playback, with the same names and notes). No speed, subtitle
+    look or delay.
+- **Settings › Audio and subtitles** (in place of Languages): Languages (Audio language, Subtitle language: the
+  languages a video starts with, each a choice sheet), then Subtitle appearance: a sample line over the backdrop of the
+  last title Home showed, then size, colour, background and position (only those the engine can change). The app's
+  language is in Appearance; Playback keeps the episodes, the stream check, trailers, the automatic pick and the quality filters.
 
 ## Menu and search
 
@@ -731,10 +734,14 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
 - A visual rework keeps today's strings; a new state brings its line in both languages.
-- **Settings read like settings** (as ARVIO's): a row's title is the thing it sets, in 1–3 words, never a sentence
-  ("Max quality", "Subtitle language", "Background"); the value sits on the right ("No limit", "Italiano", "Warm") or
-  a switch, and a choice opens a dialog. A subtitle only where the title alone is ambiguous, at most 6 words, no full
-  stop, never how it works ("Plays by itself", "For OLED screens"). No paragraphs, notes or tutorials on a Settings
-  page; a dialog keeps one line only where its action deletes something or is truly not obvious ("Its lists and
-  sign-in are deleted from this device."). Section names as short as ARVIO's, buttons one or two words ("Save",
-  "Remove"). Italian is written as Italian ("Qualità massima", "Lingua sottotitoli", "Sfondo"), not translated.
+- **Settings say what they do** (owners, Dec 2026: names alone were misread, "Skip intros and recaps" read as the
+  only way to skip): a row's title names what it does in a few words ("Skip intros automatically", "Max quality",
+  "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice opens a
+  dialog. Every setting whose name could leave a doubt has a note under its title: what happens, in one short sentence
+  or two very short ones, and for a switch what stays when it is off where that is the doubt ("Skips intros and recaps
+  with no press. Off, the Skip button stays."). A group the same rule covers says it once under its section ("A source you pick yourself
+  ignores these limits."). Actions (Add, Remove, Move) and rows whose value says it all (Name, Avatar) have none. No
+  paragraphs or tutorials; a dialog keeps one line only where its action deletes something or is truly not obvious
+  ("Its lists and sign-in are deleted from this device."). A setting has the same name and note wherever it shows
+  (Settings, the player's gear). Buttons one or two words ("Save", "Remove"). Italian is written as Italian
+  ("Salta sigle in automatico", "Qualità massima", "Lingua sottotitoli"), not translated.

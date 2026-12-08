@@ -609,7 +609,7 @@ interface UpNextProps {
   art: string | undefined;
   /** The show's name. */
   show: string;
-  /** Count down from UP_NEXT_S and play at 0 (Settings › Playback › Next episode). */
+  /** Count down from UP_NEXT_S and play at 0 (Settings › Playback › Next episode automatically). */
   countdown: boolean;
   onPlay(): void;
   onCancel(): void;

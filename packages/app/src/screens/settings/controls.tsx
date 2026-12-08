@@ -131,10 +131,10 @@ export function KeyBar({ children }: { children: ReactNode }): ReactElement {
   );
 }
 
-/** A caption over a group of lines ("GUIDE"). */
-export function Section({ label, testID }: { label: string; testID?: string }): ReactElement {
+/** A caption over a group of lines ("GUIDE"), and `note`, one short line under it on what applies to all of them. */
+export function Section({ label, note, testID }: { label: string; note?: string; testID?: string }): ReactElement {
   const u = useUi();
-  return (
+  const caption = (
     <Text
       variant="label"
       tone="ash"
@@ -142,12 +142,26 @@ export function Section({ label, testID }: { label: string; testID?: string }): 
       testID={testID}
       style={{
         marginTop: u.size(16, 32),
-        marginBottom: u.size(8, 14),
+        marginBottom: note ? u.size(2, 4) : u.size(8, 14),
         marginLeft: u.size(4, 8),
       }}
     >
       {label}
     </Text>
+  );
+  if (!note) return caption;
+  return (
+    <>
+      {caption}
+      <Text
+        variant="caption"
+        tone="ash"
+        testID={testID && `${testID}-note`}
+        style={{ marginBottom: u.size(8, 14), marginHorizontal: u.size(4, 8) }}
+      >
+        {note}
+      </Text>
+    </>
   );
 }
 

@@ -135,6 +135,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
       />
       <Line
         label={profile.pin ? t.pinChange : t.pinSet}
+        note={p.pinNote}
         focusKey="settings-profile-pin"
         testID="settings-profile-pin"
         onPress={() => setAsk('pin')}

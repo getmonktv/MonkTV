@@ -73,6 +73,9 @@ applies it, so both owners and their agents share it.
   billboard, View all, the filtered grid), Search and its Discover, a person's page, the title page's saga and More
   like this; never the Library (the user's own lists), My list or Continue watching. Titles whose availability the
   device cannot know (an add-on, Jellyfin, no source, before a first sync) stay visible (owners, 8 Dec 2026).
+- **Settings say what they do** (owners, Dec 2026): every setting gets a clear name and a short note on what happens
+  (for a switch, what stays when it is off: Skip intros automatically still leaves the Skip button), in Italian and
+  English, the same in Settings and the player's gear; the owners approved the Italian wording (docs/design.md › Words).
 - **First run: three questions, then in** — a new device and every profile added later answer Name, Avatar and,
   optionally, a first source (today's kind chooser, or Later), one full-screen question each, the monk above them
   drawing his ensō by thirds; the last answer stamps his Play and wakes him into Home. No empty picker, no creation

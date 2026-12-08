@@ -11,7 +11,7 @@
 // - Up Next (`offerNext`): an episode with a next one ends, or reaches its credits, on a card: Play now, a 10 s
 //   countdown or OK plays it through playNext; Back or Cancel leaves for the title page.
 // - Skip segments (`findSegments`, by catalog ids only): a Skip button while one plays, alone (holding OK and Back) for
-//   15 s at most with the HUD hidden. Settings › Skip intros and recaps skips those once each per playback.
+//   15 s at most with the HUD hidden. Settings › Skip intros automatically skips those once each per playback.
 // - Touch builds: gestures on the picture (Gestures.tsx), and a lock that leaves only "Tap to unlock".
 // Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
@@ -651,7 +651,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   useEffect(() => {
     if (skipAlone) focusSoon(SKIP);
   }, [skipAlone]);
-  // Settings › Skip intros and recaps: each one once per playback, only while it plays (not paused or opening).
+  // Settings › Skip intros automatically: each one once per playback, only while it plays (not paused or opening).
   const autoSkipped = useRef(new Set<Segment>());
   useEffect(() => {
     if (!seg || seg.kind === 'credits' || !autoSkip || autoSkipped.current.has(seg)) return;

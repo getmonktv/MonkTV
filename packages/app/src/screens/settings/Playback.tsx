@@ -8,6 +8,11 @@ import { Actions, ChoiceSheet, Section, type ChoiceOption } from './controls';
 import type { SettingsStrings } from './strings';
 
 type Limit = 'autoMinQuality' | 'autoMaxQuality' | 'autoMaxSizeGb';
+const NOTE: Record<Limit, 'minQualityNote' | 'maxQualityNote' | 'maxSizeNote'> = {
+  autoMinQuality: 'minQualityNote',
+  autoMaxQuality: 'maxQualityNote',
+  autoMaxSizeGb: 'maxSizeNote',
+};
 
 const qualityName = (v: number, none: string): string => (!v ? none : v >= 2160 ? '4K' : `${v}p`);
 const sizeName = (v: number, none: string): string => (v ? `${v} GB` : none);
@@ -41,6 +46,7 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
   const line = (name: Limit, shown: string): ReactElement => (
     <Line
       label={choices[name].title}
+      note={t[NOTE[name]]}
       value={shown}
       chevron
       focusKey={`settings-${name}`}
@@ -51,7 +57,7 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
   const c = open && choices[open];
   return (
     <>
-      <Section label={t.autoPick} />
+      <Section label={t.autoPick} note={t.autoPickNote} />
       {line('autoMinQuality', qualityName(min, t.anyQuality))}
       {line('autoMaxQuality', qualityName(max, t.noLimit))}
       {line('autoMaxSizeGb', sizeName(size, t.noLimit))}
@@ -198,7 +204,7 @@ export function QualityFilters({ t }: { t: SettingsStrings }): ReactElement {
       ))}
       <Line
         label={t.addFilter}
-        note={t.filtersNote}
+        note={t.addFilterNote}
         icon="plus"
         focusKey="settings-filter-add"
         testID="settings-filter-add"

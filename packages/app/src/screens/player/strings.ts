@@ -22,10 +22,9 @@ export interface PlayerStrings {
   oneAudio: string;
   /** A panel's list is still while it is open: the tracks found since ({n}), and a press shows them. */
   fresh: string;
-  /** The gear's panel (its button and title) and its rows; the subtitles' look (a page of the Subtitles panel). */
+  /** The gear's panel (its button and title; its switches take Settings' names and notes); the subtitles' look (a page
+   *  of the Subtitles panel). */
   playback: string;
-  autoplay: string;
-  autoSkip: string;
   look: string;
   /** The look's sample line. */
   sample: string;
@@ -141,8 +140,6 @@ export const strings: Dict<PlayerStrings> = {
     oneAudio: 'This file has one audio track',
     fresh: '{n} new · Show',
     playback: 'Playback',
-    autoplay: 'Next episode',
-    autoSkip: 'Skip intros and recaps',
     look: 'Appearance',
     sample: 'Subtitles will look like this',
     speed: 'Speed',
@@ -310,8 +307,6 @@ export const strings: Dict<PlayerStrings> = {
     oneAudio: 'Questo file ha una sola traccia audio',
     fresh: '{n} nuove · Mostra',
     playback: 'Riproduzione',
-    autoplay: 'Episodio successivo',
-    autoSkip: 'Salta sigle e riassunti',
     look: 'Aspetto',
     sample: 'I sottotitoli saranno così',
     speed: 'Velocità',

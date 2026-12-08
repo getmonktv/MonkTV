@@ -260,7 +260,7 @@ test("the browser's own controls (its picture-in-picture window, media keys): 10
   await expectEpisode(page, 'S1 E1');
 });
 
-test('Settings › Skip intros and recaps: the intro goes by with no press', async ({ page }) => {
+test('Settings › Skip intros automatically: the intro goes by with no press', async ({ page }) => {
   test.setTimeout(120_000);
   await openApp(page);
   await addPanel(page);

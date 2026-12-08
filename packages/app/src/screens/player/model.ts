@@ -213,7 +213,7 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
 
 export type UpNextReason = 'ended' | 'credits';
 
-/** Seconds the card counts down before the next episode plays (with Settings › Playback › Next episode on). */
+/** Seconds the card counts down before the next episode plays (with Settings › Playback › Next episode automatically on). */
 export const UP_NEXT_S = 10;
 
 interface CountdownDeps {

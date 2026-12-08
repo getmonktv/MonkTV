@@ -38,6 +38,7 @@ import {
 } from '../../ui';
 import { AUDIO_DELAY, SPEEDS, SUB_POSITION, SUB_SIZE, TEXT_DELAY, canStep, delayText, step, type Steps } from './model';
 import { strings } from './strings';
+import { strings as settingsStrings } from '../settings/strings';
 import {
   audioLabel,
   audioRows,
@@ -685,12 +686,23 @@ export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   );
 }
 
-/** A setting that is on or off, as Settings › Playback's. */
-function Toggle({ name, label, id }: { name: 'autoplayNext' | 'autoSkip'; label: string; id: string }) {
+/** A setting that is on or off, as Settings › Playback's (its name and note too). */
+function Toggle({
+  name,
+  label,
+  note,
+  id,
+}: {
+  name: 'autoplayNext' | 'autoSkip';
+  label: string;
+  note: string;
+  id: string;
+}) {
   const on = useSettings((s) => s[name]);
   return (
     <Line
       label={label}
+      note={note}
       checked={on}
       focusKey={id}
       testID={id}
@@ -704,6 +716,7 @@ function Toggle({ name, label, id }: { name: 'autoplayNext' | 'autoSkip'; label:
 export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
+  const st = useStrings(settingsStrings);
   const fit = useStore(videoBox, (s) => s.fit);
   return (
     <Sheet
@@ -726,8 +739,8 @@ export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElemen
               onUse();
             }}
           />
-          <Toggle name="autoplayNext" label={t.autoplay} id="player-autoplay" />
-          <Toggle name="autoSkip" label={t.autoSkip} id="player-auto-skip" />
+          <Toggle name="autoplayNext" label={st.autoplay} note={st.autoplayNote} id="player-autoplay" />
+          <Toggle name="autoSkip" label={st.autoSkip} note={st.autoSkipNote} id="player-auto-skip" />
         </ScrollPage>
       </View>
     </Sheet>
