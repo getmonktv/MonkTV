@@ -145,9 +145,6 @@ export interface SettingsStrings {
   scopeLabel: string;
   scopeAll: string;
   scopeMe: string;
-  /** A source's line: who sees it. */
-  scopeGlobal: string;
-  scopePersonal: string;
   /** The first run (Setup.tsx). `listShared` takes {names}; `step` {n} and {of}. */
   setup: {
     nameTitle: string;
@@ -489,8 +486,6 @@ export const strings: Dict<SettingsStrings> = {
     scopeLabel: 'Available to',
     scopeAll: 'All profiles',
     scopeMe: 'Only me',
-    scopeGlobal: 'All profiles',
-    scopePersonal: 'Only {name}',
     setup: {
       nameTitle: 'What should I call you?',
       nameTitleAdded: 'Who’s joining?',
@@ -868,8 +863,6 @@ export const strings: Dict<SettingsStrings> = {
     scopeLabel: 'Disponibile per',
     scopeAll: 'Tutti i profili',
     scopeMe: 'Solo io',
-    scopeGlobal: 'Tutti i profili',
-    scopePersonal: 'Solo {name}',
     setup: {
       nameTitle: 'Come ti chiamo?',
       nameTitleAdded: 'Chi si aggiunge?',
