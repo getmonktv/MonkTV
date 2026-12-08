@@ -816,9 +816,10 @@ for (const device of ['phone', 'tv'] as const) {
       'OpenSubtitles v3 · Matches this source · BluRay · MOCKRG',
     );
     if (device === 'tv') {
-      // The focus starts on what plays: a key moves it from there.
+      // The focus starts on what plays: a key moves it from there, even while the panel slides in. Only my
+      // languages: Off and English, then the switch right under them (not the farther Delay).
       await press(page, 'ArrowDown');
-      await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-2');
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-filter');
       await press(page, 'ArrowUp');
       await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
       await press(page, 'Enter', 1, 400);
@@ -887,6 +888,134 @@ test('S22. phone: the Subtitles panel stays where the finger leaves it: scrolled
   // The last language is in view: the whole list was reached.
   await expect(page.getByTestId('player-sub-lang-40')).toBeInViewport();
   await shot(page, 'S22-subtitles-scrolled-phone');
+});
+
+for (const device of ['phone', 'tv'] as const) {
+  for (const mode of ['light', 'dark'] as const) {
+    test(`S23. ${device}, ${mode === 'light' ? 'Day' : 'Night'}: only my languages: the Subtitles panel shows the profile's first and second subtitle languages, its switch shows them all, and Settings sets both languages and the switch`, async ({
+      page,
+    }) => {
+      if (device === 'phone') await page.setViewportSize({ width: 390, height: 844 });
+      const day = `${device}-${mode === 'light' ? 'day' : 'night'}`;
+      await openApp(page);
+      // Italian first, English second; the switch is on by default.
+      await saveSettings(page, { mode, textLanguages: ['it', 'en'] });
+      await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
+        const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/polyglot/`);
+        await r.fulfill({ response: await r.fetch({ url }) });
+      });
+      await addSource(page, `${stremio()}/simple/manifest.json`);
+      await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+      await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+      await playFromSources(page);
+      await expectVideoPlays(page, 1);
+      await page.evaluate(() => document.querySelector('video')!.pause());
+      await showHud(page);
+      await page.getByTestId('player-subtitles').click();
+      const sheet = page.getByTestId('player-subtitles-sheet');
+      const names = (): Promise<string[]> =>
+        page.evaluate(() =>
+          Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="player-sub-lang-"]'))
+            .filter((e) => /^player-sub-lang-\d+$/.test(e.dataset.testid ?? ''))
+            .map((e) => (e.innerText.split('\n')[0] ?? '').trim()),
+        );
+      // 40 languages answered: Off, then Italian (it plays, the profile's first) and English, nothing else.
+      await expect(page.getByTestId('player-sub-lang-1')).toContainText('Italian');
+      expect(await names()).toEqual(['Off', 'Italian', 'English']);
+      await expect(sheet).not.toContainText('Other languages');
+      const filter = page.getByTestId('player-sub-filter');
+      await expect(filter).toContainText('Only my languages');
+      await expect(filter).toContainText('Shows only the subtitles in the languages you chose.');
+      await shot(page, `S23-subtitles-mine-${day}`);
+      // Its switch, one press (Down past the rows on a TV): every language, by name after the profile's.
+      if (device === 'tv') {
+        await press(page, 'ArrowDown');
+        await expect.poll(() => focusedTestId(page)).not.toBe('player-sub-lang-1');
+        for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'player-sub-filter'; i++)
+          await press(page, 'ArrowDown');
+        await expect.poll(() => focusedTestId(page)).toBe('player-sub-filter');
+        await press(page, 'Enter', 1, 400);
+      } else await filter.click();
+      if (device === 'tv') {
+        // The rows came above the switch: the list scrolled to its end, the switch keeps the focus in view.
+        await expect(filter).toBeInViewport();
+        await expect.poll(names).toContain('Vietnamese');
+      } else {
+        await expect(sheet).toContainText('Other languages');
+        await expect.poll(async () => (await names()).slice(0, 4)).toEqual(['Off', 'Italian', 'English', 'Arabic']);
+      }
+      await shot(page, `S23-subtitles-all-${day}`);
+      // On again: the profile's two.
+      if (device === 'tv') await press(page, 'Enter', 1, 400);
+      else await filter.click();
+      await expect.poll(names).toEqual(['Off', 'Italian', 'English']);
+      await press(page, 'Escape', 1, 400);
+      await expect(sheet).toHaveCount(0);
+
+      // Settings › Audio and subtitles: the second language under the first, then the switch, the same setting.
+      for (let i = 0; i < 3 && (await page.getByTestId('screen-player').count()); i++)
+        await press(page, 'Escape', 1, 400);
+      await expect(page.getByTestId('screen-player')).toHaveCount(0);
+      await openSettings(page);
+      const go = page.getByTestId('settings-go-tracks');
+      if (await go.count()) await go.click();
+      else await page.getByTestId('settings-tab-tracks').click();
+      await expect(page.getByTestId('settings-subtitles')).toContainText('Italian');
+      const second = page.getByTestId('settings-subtitles-second');
+      await expect(second).toContainText('Second subtitle language');
+      await expect(second).toContainText('Used when the first is missing.');
+      await expect(second).toContainText('English');
+      await expect(page.getByTestId('settings-subtitle-filter')).toContainText('Only my languages');
+      await shot(page, `S23-settings-${day}`);
+      // A second language: its choices leave out the first.
+      await second.click();
+      await expect(page.getByTestId('settings-choice')).toBeVisible();
+      await expect(page.getByTestId('choice-it')).toHaveCount(0);
+      await page.getByTestId('choice-fr').click();
+      await expect(second).toContainText('French');
+      // Off: no subtitles, so no second language either.
+      await page.getByTestId('settings-subtitles').click();
+      await page.getByTestId('choice-off').click();
+      await expect(second).toHaveCount(0);
+      await expect(page.getByTestId('settings-subtitle-filter')).toBeVisible();
+    });
+  }
+}
+
+test('S24. phone: only my languages with none of them answered shows every language, and the switch only where it changes the list', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  // Swahili and Welsh: none of the 40 languages answered.
+  await saveSettings(page, { textLanguages: ['sw', 'cy'] });
+  await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
+    const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/polyglot/`);
+    await r.fulfill({ response: await r.fetch({ url }) });
+  });
+  await addSource(page, `${stremio()}/simple/manifest.json`);
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+  await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+  await playFromSources(page);
+  await expectVideoPlays(page, 1);
+  await page.evaluate(() => document.querySelector('video')!.pause());
+  await showHud(page);
+  await page.getByTestId('player-subtitles').click();
+  const sheet = page.getByTestId('player-subtitles-sheet');
+  await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
+  await expect(sheet).toContainText('Other languages');
+  await expect(page.getByTestId('player-sub-filter')).toBeAttached();
+  await press(page, 'Escape', 1, 400);
+  await expect(sheet).toHaveCount(0);
+  // Subtitles off in Settings: no languages to keep to, no switch in the panel.
+  await saveSettings(page, { textLanguages: 'off' });
+  await playFromSources(page);
+  await expectVideoPlays(page, 1);
+  await page.evaluate(() => document.querySelector('video')!.pause());
+  await showHud(page);
+  await page.getByTestId('player-subtitles').click();
+  await expect(sheet).toContainText('Other languages');
+  await expect(page.getByTestId('player-sub-filter')).toHaveCount(0);
 });
 
 /** Shows the player's controls when they hid. */

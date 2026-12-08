@@ -7,6 +7,7 @@ import {
   codecName,
   detailOf,
   kindOf,
+  mySubtitles,
   newTracks,
   subtitleLabel,
   subtitleRows,
@@ -285,5 +286,29 @@ describe('a frozen list', () => {
     // An empty list has nothing on screen to move: it takes what came.
     expect(newTracks([], b)).toBe(-1);
     expect(newTracks([], [])).toBe(0);
+  });
+});
+
+describe('only my languages', () => {
+  const ids = (l: readonly Track[]) => l.map((t) => t.id);
+  const addons = [os('a', 'eng'), os('b', 'pob'), os('c', 'fre'), os('d', 'spa'), os('e', 'eng')];
+  it('shows only the first language, with its regions, when there is one', () => {
+    expect(ids(mySubtitles(addons, ['en']))).toEqual(['a', 'e']);
+    expect(ids(mySubtitles(addons, ['pt']))).toEqual(['b']);
+  });
+  it('shows the second language when the first is missing, and both when both are there', () => {
+    expect(ids(mySubtitles(addons, ['it', 'fr']))).toEqual(['c']);
+    expect(ids(mySubtitles(addons, ['en', 'es']))).toEqual(['a', 'd', 'e']);
+  });
+  it('shows them all when none is in those languages, or when there are none to keep to', () => {
+    expect(mySubtitles(addons, ['it', 'de'])).toBe(addons);
+    expect(mySubtitles(addons, [])).toBe(addons);
+  });
+  it("keeps the file's own tracks and the one that plays", () => {
+    const all = [...file, ...addons];
+    expect(ids(mySubtitles(all, ['en']))).toEqual(['1', '2', '3', 'a', 'e']);
+    expect(ids(mySubtitles(all, ['en'], 'd'))).toEqual(['1', '2', '3', 'a', 'd', 'e']);
+    // The file's Italian is the profile's: the add-ons' others go.
+    expect(ids(mySubtitles(all, ['it']))).toEqual(['1', '2', '3']);
   });
 });

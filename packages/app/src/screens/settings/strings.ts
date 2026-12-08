@@ -203,6 +203,13 @@ export interface SettingsStrings {
   appLanguage: string;
   audioLanguage: string;
   subtitleLanguage: string;
+  /** ARVIO's secondary subtitle language: when the first is missing. */
+  secondSubtitleLanguage: string;
+  secondSubtitleNote: string;
+  secondNone: string;
+  /** ARVIO's Filter subtitles by language (also the player's Subtitles panel). */
+  subtitleFilter: string;
+  subtitleFilterNote: string;
   subtitlesOff: string;
   deviceLanguage: string;
   // Adult content
@@ -571,6 +578,11 @@ export const strings: Dict<SettingsStrings> = {
     appLanguage: 'App language',
     audioLanguage: 'Audio language',
     subtitleLanguage: 'Subtitle language',
+    secondSubtitleLanguage: 'Second subtitle language',
+    secondSubtitleNote: 'Used when the first is missing.',
+    secondNone: 'None',
+    subtitleFilter: 'Only my languages',
+    subtitleFilterNote: 'Shows only the subtitles in the languages you chose. If there are none, it shows them all.',
     subtitlesOff: 'Off',
     deviceLanguage: 'Device language',
     showAdult: 'Show adult content',
@@ -961,6 +973,11 @@ export const strings: Dict<SettingsStrings> = {
     appLanguage: 'Lingua dell’app',
     audioLanguage: 'Lingua audio',
     subtitleLanguage: 'Lingua sottotitoli',
+    secondSubtitleLanguage: 'Seconda lingua sottotitoli',
+    secondSubtitleNote: 'Usata se manca la prima.',
+    secondNone: 'Nessuna',
+    subtitleFilter: 'Solo le mie lingue',
+    subtitleFilterNote: 'Mostra solo i sottotitoli nelle lingue scelte. Se non ce ne sono, li mostra tutti.',
     subtitlesOff: 'Disattivati',
     deviceLanguage: 'Lingua del dispositivo',
     showAdult: 'Mostra contenuti per adulti',

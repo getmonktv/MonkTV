@@ -14,7 +14,8 @@ What is verified where, how to build, what the owners must decide, and the traps
   Picture, Next episode and Skip only. The Subtitles panel's long list stays where the finger leaves it (9 Dec, iPhone
   17 Simulator upright, iOS 27.2, Release signed for the Simulator, real OpenSubtitles' 40-odd languages): slow drags
   before the fix were pulled back (two of six ended where they began), after it eight in a row moved it on, the video
-  playing; `pnpm e2e` S22 in Chromium. Never on an iPhone. Not seen there: the look's page, the "new" pill, Settings › Audio and subtitles
+  playing; `pnpm e2e` S22 in Chromium. Never on an iPhone. Only my languages and Second subtitle language (9 Dec):
+  `pnpm e2e` S23 (phone and TV by keys, Day and Night) and S24 in Chromium only; never on a device. Not seen there: the look's page, the "new" pill, Settings › Audio and subtitles
   (only in Chromium); never on an iPhone. Language names from CLDR (8 Dec, iPhone 16 Simulator, iOS 27.2, Release
   signed for the Simulator, the Stremio mock's subtitles): Hermes named sin, urd, fas, spl and pob in English and
   Italian ("Singalese", "Urdu", "Persiano", "Spagnolo (America Latina)", "Portoghese (Brasile)"), Spanish's two files

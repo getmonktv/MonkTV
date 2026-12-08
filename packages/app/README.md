@@ -60,7 +60,7 @@ per input. Screens only compose them.
   cleans and wraps a link; `big`: a page's one answer in the display type over the brush rule), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row`, `Sheet` / `Dialog`
   (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard; a sheet's `onBack`: a
   page inside it, Back and a ‹ before its title go back; a sheet slides up from below the screen and off it) in
-  `Portal` (the layer; `exitMs`: the overlay plays its own exit), `FocusList` (`footer`: controls after the rows), `AvatarArt` (a profile
+  `Portal` (the layer; `exitMs`: the overlay plays its own exit), `FocusList` (`footer`: controls after the rows, brought into view by the remote), `AvatarArt` (a profile
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,
   `error`, `still`; a one-time tip, `wantTip`, stays until closed: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over

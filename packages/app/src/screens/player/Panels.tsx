@@ -42,6 +42,7 @@ import { strings as settingsStrings } from '../settings/strings';
 import {
   audioLabel,
   audioRows,
+  mySubtitles,
   newTracks,
   subtitleLabel,
   subtitleRows,
@@ -77,17 +78,26 @@ export function usePanels(): { audio: boolean; subtitles: boolean; speed: boolea
 }
 
 /** The tracks of `kind` as they were when the panel opened (the selection stays live): what arrives later never moves
- *  a row on screen. `fresh`: how many came since; `show()` takes them in. An empty list, or one that lost a track
- *  (another stream), takes what there is at once. */
-function useFrozen(kind: 'audio' | 'text'): { s: TrackLists; fresh: number; show(): void } {
+ *  a row on screen. `fresh`: how many came since that the panel would show (`shown`: what it shows of a list; all of
+ *  it by default); `show()` takes them in. An empty list, or one that lost a track (another stream), takes what there
+ *  is at once. */
+function useFrozen(
+  kind: 'audio' | 'text',
+  shown: (list: readonly Track[], s: TrackLists) => readonly Track[] = all,
+): { s: TrackLists; fresh: number; show(): void } {
   const live = usePlayback(trackState, sameTracks);
   const [frozen, setFrozen] = useState(() => live[kind]);
   const n = newTracks(frozen, live[kind]);
   if (n < 0) setFrozen(live[kind]);
   const list = n < 0 ? live[kind] : frozen;
-  const s = useMemo(() => ({ ...live, [kind]: list }), [live, list, kind]);
-  return { s, fresh: Math.max(0, n), show: () => setFrozen(live[kind]) };
+  const s = useMemo(() => ({ ...live, [kind]: shown(list, live) }), [live, list, kind, shown]);
+  const had = new Set(list.map((t) => t.id));
+  const fresh = n > 0 ? shown(live[kind], live).filter((t) => !had.has(t.id)).length : 0;
+  return { s, fresh, show: () => setFrozen(live[kind]) };
 }
+
+const NO_LANGS: readonly string[] = [];
+const all = (list: readonly Track[]): readonly Track[] => list;
 
 /** "1.25×", "1,25×". */
 const speedText = (v: number, lang: Lang): string => `${lang === 'it' ? String(v).replace('.', ',') : v}×`;
@@ -567,9 +577,17 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
   const u = useUi();
   const t = useStrings(strings);
   const lang = useLang();
-  const { s, fresh, show } = useFrozen('text');
+  const st = useStrings(settingsStrings);
   const textLanguages = useSettings((x) => x.textLanguages);
   const audioLanguages = useSettings((x) => x.audioLanguages);
+  const filter = useSettings((x) => x.subtitleFilter);
+  // Only my languages (ARVIO's filter): the profile's subtitle languages, its first and second.
+  const mine = textLanguages === 'off' ? NO_LANGS : textLanguages;
+  const shown = useCallback(
+    (list: readonly Track[], x: TrackLists) => (filter ? mySubtitles(list, mine, x.textId) : list),
+    [filter, mine],
+  );
+  const { s, fresh, show } = useFrozen('text', shown);
   const langs = useMemo(() => subtitleLanguages({ textLanguages, audioLanguages }), [textLanguages, audioLanguages]);
   /** A language's page, or the look's. */
   const [page, setPage] = useState<{ key: string; title: string } | 'look' | undefined>();
@@ -593,10 +611,14 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
     onClose();
   };
   const look = hasLook();
+  // The switch shows where it can change the list: the profile has subtitle languages.
   const footer =
-    look || controls.textDelay ? (
+    mine.length || look || controls.textDelay ? (
       <>
         <Divider />
+        {mine.length ? (
+          <Toggle name="subtitleFilter" label={st.subtitleFilter} note={st.subtitleFilterNote} id="player-sub-filter" />
+        ) : null}
         {look ? (
           <Line
             label={t.look}
@@ -693,7 +715,7 @@ function Toggle({
   note,
   id,
 }: {
-  name: 'autoplayNext' | 'autoSkip';
+  name: 'autoplayNext' | 'autoSkip' | 'subtitleFilter';
   label: string;
   note: string;
   id: string;

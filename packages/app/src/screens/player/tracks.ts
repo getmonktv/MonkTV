@@ -242,6 +242,23 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
   return out;
 }
 
+/** The subtitles the panel shows when the profile keeps to its languages (ARVIO's filterSubsByPreferredLanguage): the
+ *  ones in `langs` (the profile's subtitle languages, its first and second: a region is its language's), the file's
+ *  own (the device has them anyway) and the one that plays; all of them when none is in those languages, or when
+ *  there are no languages to keep to. */
+export function mySubtitles(
+  text: readonly Track[],
+  langs: readonly string[],
+  textId?: string | null,
+): readonly Track[] {
+  const keys = keysOf(langs);
+  if (!keys.length) return text;
+  const mine = (t: Track): boolean => keys.indexOf(languageKey(t.language)) >= 0;
+  if (!text.some(mine)) return text;
+  const out = text.filter((t) => mine(t) || t.from === undefined || t.id === textId);
+  return out.length === text.length ? text : out;
+}
+
 /** A language's page: its versions, the file's first, then the add-ons' (best timed to the source first). Each is
  *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else
  *  "File 2". */

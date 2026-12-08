@@ -20,6 +20,8 @@ import {
   sourcesFocus,
   sourcesValue,
   syncDay,
+  secondChoice,
+  secondPatch,
   textChoice,
   textPatch,
   toggleHidden,
@@ -252,7 +254,16 @@ describe('settings model', () => {
     expect(audioPatch('')).toEqual({ audioLanguages: [] });
     expect(textChoice({ textLanguages: 'off' })).toBe('off');
     expect(textChoice({ textLanguages: ['en'] })).toBe('en');
-    expect(textPatch('off')).toEqual({ textLanguages: 'off' });
+    expect(textPatch('off', { textLanguages: ['en', 'it'] })).toEqual({ textLanguages: 'off' });
+    // A second subtitle language, as ARVIO's secondary: kept when the first changes, dropped when they meet.
+    expect(secondChoice({ textLanguages: 'off' })).toBe('');
+    expect(secondChoice({ textLanguages: ['it', 'en'] })).toBe('en');
+    expect(textPatch('fr', { textLanguages: ['it', 'en'] })).toEqual({ textLanguages: ['fr', 'en'] });
+    expect(textPatch('en', { textLanguages: ['it', 'en'] })).toEqual({ textLanguages: ['en'] });
+    expect(textPatch('it', { textLanguages: 'off' })).toEqual({ textLanguages: ['it'] });
+    expect(secondPatch('en', { textLanguages: ['it'] })).toEqual({ textLanguages: ['it', 'en'] });
+    expect(secondPatch('', { textLanguages: ['it', 'en'] })).toEqual({ textLanguages: ['it'] });
+    expect(secondPatch('it', { textLanguages: ['it'] })).toEqual({ textLanguages: ['it'] });
     expect(withCurrent(['', 'en'], 'ja')).toEqual(['', 'en', 'ja']);
     expect(withCurrent(['', 'en'], 'en')).toEqual(['', 'en']);
   });

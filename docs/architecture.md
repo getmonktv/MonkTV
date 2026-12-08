@@ -302,7 +302,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts; every file is kept, each says the add-on
   that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the Subtitles panel groups
-  them by language, `screens/player/tracks.ts`). What OpenSubtitles says a file was made for (`subtitleFileName`,
+  them by language, `screens/player/tracks.ts`; Only my languages, `Settings.subtitleFilter`, keeps the profile's
+  `textLanguages` there: `mySubtitles`, all when none matches). The player picks the first of `textLanguages` the
+  stream has, so a second one (Settings' Second subtitle language) is ARVIO's secondary. What OpenSubtitles says a file was made for (`subtitleFileName`,
   else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`, `sdh`; its `m` and `g`
   are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is chosen,
   `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from the
@@ -482,7 +484,10 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   scrolling happens only on TV or after a key (`focusScrolls()`), a list's cell taking the focus included (FocusList,
   PosterGrid). Trap: a list mounts only the rows near the view, so a finger's scroll unmounts the focused row, norigin
   gives the focus to another row, and a cell that followed its focus pulled the list back under the finger (the
-  player's Subtitles panel, a long list of languages, jumped up again and again on iPhone).
+  player's Subtitles panel, a long list of languages, jumped up again and again on iPhone). A FocusList's `footer`
+  (a panel's Delay, Appearance, a switch) is the list's end, one focus container: Down from the last row enters it at
+  its first control (norigin's geometry across the list picked Delay while a sheet slid in), a control there reached
+  by the remote scrolls the list to its end (`RevealContext`) and stays in view while rows come or go above it.
   A screen's first focus (`useInitialFocus`) is taken once, so a screen passes its real target or nothing until it
   knows it: Play once the hero is known, else the first row in order once the rows before it answered (`firstRow`).
   Trap: a provisional target (the first row that answered, then Play) moved the focus twice, and the row it scrolled

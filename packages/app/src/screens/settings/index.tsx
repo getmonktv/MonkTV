@@ -59,6 +59,8 @@ import {
   audioPatch,
   isAddKind,
   sourcesFocus,
+  secondChoice,
+  secondPatch,
   textChoice,
   textPatch,
   withCurrent,
@@ -469,7 +471,7 @@ function Toggle({
   note,
   id,
 }: {
-  name: 'autoplayNext' | 'autoSkip' | 'checkInUse' | 'trailers' | 'motion';
+  name: 'autoplayNext' | 'autoSkip' | 'checkInUse' | 'trailers' | 'motion' | 'subtitleFilter';
   label: string;
   note?: string;
   id: string;
@@ -540,11 +542,13 @@ type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v:
 function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   const audio = useSettings(audioChoice);
   const text = useSettings(textChoice);
+  const second = useSettings(secondChoice);
   const [choice, setChoice] = useState<Choice | undefined>();
   const art = useSampleArt();
   const lang = useLang();
   const name = (v: string): string => (v ? (languageName(v, lang) ?? v) : t.deviceLanguage);
   const textName = (v: string): string => (v === 'off' ? t.subtitlesOff : name(v));
+  const secondName = (v: string): string => (v ? name(v) : t.secondNone);
   return (
     <View testID="settings-tracks">
       <Section label={t.languagesSection} />
@@ -576,9 +580,36 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
             title: t.subtitleLanguage,
             options: withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) })),
             value: text,
-            onPick: (v) => settings.update(textPatch(v)),
+            onPick: (v) => settings.update(textPatch(v, settings.getState())),
           })
         }
+      />
+      {text === 'off' ? null : (
+        <Line
+          label={t.secondSubtitleLanguage}
+          note={t.secondSubtitleNote}
+          value={secondName(second)}
+          chevron
+          focusKey="settings-subtitles-second"
+          testID="settings-subtitles-second"
+          onPress={() =>
+            setChoice({
+              title: t.secondSubtitleLanguage,
+              options: withCurrent([''].concat(MEDIA_LANGS.filter((v) => v !== text)), second).map((v) => ({
+                value: v,
+                label: secondName(v),
+              })),
+              value: second,
+              onPick: (v) => settings.update(secondPatch(v, settings.getState())),
+            })
+          }
+        />
+      )}
+      <Toggle
+        name="subtitleFilter"
+        label={t.subtitleFilter}
+        note={t.subtitleFilterNote}
+        id="settings-subtitle-filter"
       />
       {hasLook() ? (
         <>

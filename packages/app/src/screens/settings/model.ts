@@ -293,7 +293,21 @@ export const audioPatch = (v: string): Pick<Settings, 'audioLanguages'> => ({ au
 /** 'off' or a language. */
 export const textChoice = (s: Pick<Settings, 'textLanguages'>): string =>
   s.textLanguages === 'off' ? 'off' : (s.textLanguages[0] ?? 'off');
-export const textPatch = (v: string): Pick<Settings, 'textLanguages'> => ({ textLanguages: v === 'off' ? 'off' : [v] });
+/** The second subtitle language (ARVIO's secondary: when the first is missing); '' for none. */
+export const secondChoice = (s: Pick<Settings, 'textLanguages'>): string =>
+  s.textLanguages === 'off' ? '' : (s.textLanguages[1] ?? '');
+/** The first language `v` ('off': no subtitles, and no second either); the second stays unless it is the same. */
+export function textPatch(v: string, s: Pick<Settings, 'textLanguages'>): Pick<Settings, 'textLanguages'> {
+  if (v === 'off') return { textLanguages: 'off' };
+  const second = secondChoice(s);
+  return { textLanguages: second && second !== v ? [v, second] : [v] };
+}
+/** The second language `v` ('' for none), after the first. */
+export function secondPatch(v: string, s: Pick<Settings, 'textLanguages'>): Pick<Settings, 'textLanguages'> {
+  const first = textChoice(s);
+  if (first === 'off') return { textLanguages: 'off' };
+  return { textLanguages: v && v !== first ? [first, v] : [first] };
+}
 
 /** A choice list that also shows a saved value we do not offer (set elsewhere). */
 export function withCurrent(options: readonly string[], current: string): string[] {

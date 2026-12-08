@@ -76,6 +76,11 @@ applies it, so both owners and their agents share it.
 - **Settings say what they do** (owners, Dec 2026): every setting gets a clear name and a short note on what happens
   (for a switch, what stays when it is off: Skip intros automatically still leaves the Skip button), in Italian and
   English, the same in Settings and the player's gear; the owners approved the Italian wording (docs/design.md › Words).
+- **Only my languages, as ARVIO's** ("tale e quale ad ARVIO", owner, 8 Dec 2026): no search in the Subtitles panel;
+  a per-profile switch, on by default, shows only the subtitles in the profile's subtitle languages (a first and, as
+  ARVIO's secondary, a second one), the file's own and what plays, all of them when none is in those languages or
+  subtitles are off. Settings › Audio and subtitles has the second language and the switch; the panel has the same
+  switch under its rows (ARVIO's Filter by App Language in the player's subtitle settings). Our own words, not ARVIO's.
 - **First run: three questions, then in** — a new device and every profile added later answer Name, Avatar and,
   optionally, a first source (today's kind chooser, or Later), one full-screen question each, the monk above them
   drawing his ensō by thirds; the last answer stamps his Play and wakes him into Home. No empty picker, no creation

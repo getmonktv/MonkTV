@@ -7,14 +7,14 @@ import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type 
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { FocusContext, doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { focusScrolls, useShowFocus } from './keyRest';
 import { platform } from '../platform';
-import { Pressable, useHeldOk, useRowFocusable } from './press';
+import { Pressable, RevealContext, useHeldOk, useRowFocusable } from './press';
 import { RingSpace, ringRoom } from './ScrollPage';
 import { RowList, type RowListRef } from './RowList';
 import { motion, useUi } from './theme';
-import { revealIndex } from './reveal';
+import { glides, revealIndex } from './reveal';
 import type { ListFocus } from './PosterGrid';
 
 interface BaseProps<T> {
@@ -57,6 +57,8 @@ interface Ctx<T> {
   onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
   onExit?: BaseProps<T>['onExit'];
+  /** The footer's focus key, when there is one. */
+  footer?: string;
 }
 
 function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }): ReactElement {
@@ -76,7 +78,14 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
     (dir: string) => {
       const edge =
         dir === 'left' || dir === 'right' || (dir === 'up' && pos === 0) || (dir === 'down' && pos === ctx.count - 1);
-      if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
+      if (edge && ctx.onExit?.(dir as 'up', pos)) return false;
+      // Down from the last row: the footer's first control, by position within it (norigin's geometry across the list
+      // picked a farther one while a sheet slid in).
+      if (edge && dir === 'down' && ctx.footer && doesFocusableExist(ctx.footer)) {
+        void setFocus(ctx.footer);
+        return false;
+      }
+      if (edge) return true;
       // Up and Down go to the next position (it is mounted: the list draws around the focus).
       void setFocus(`${ctx.focus.prefix}-${dir === 'up' ? pos - 1 : pos + 1}`);
       return false;
@@ -139,6 +148,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
   useEffect(() => {
     // Once per position change: in view nothing moves, a cut-off row comes in (reveal.ts).
     const show = (pos: number): void => {
+      inFooter.current = false;
       if (pos === last.current) return;
       const first = last.current < 0;
       last.current = pos;
@@ -150,7 +160,21 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       if (focus.reveal.current === show) focus.reveal.current = undefined;
     };
   }, [focus, rows]);
+  // The footer's controls (a panel's Appearance, Delay, a switch) come into view when the remote reaches them (their
+  // press reveals through RevealContext, only when the focus scrolls): the footer is the list's end. While the focus is
+  // there, rows that come or go above it (a switch that filters them) keep it in view.
+  const inFooter = useRef(false);
+  const footerReveal = useCallback(() => {
+    inFooter.current = true;
+    void list.current?.scrollToEnd({ animated: glides() });
+  }, []);
+  useEffect(() => {
+    if (!inFooter.current || !focusScrolls() || focus.getState().focused >= 0) return undefined;
+    const raf = requestAnimationFrame(() => void list.current?.scrollToEnd({ animated: false }));
+    return () => cancelAnimationFrame(raf);
+  }, [items, focus]);
   const count = p.rows ?? items.length;
+  const hasFooter = !!p.footer;
   const ctx = useMemo<Ctx<T>>(
     () => ({
       focus,
@@ -160,8 +184,9 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       ...(onLongPress ? { onLongPress } : {}),
       ...(onFocusItem ? { onFocusItem } : {}),
       ...(onExit ? { onExit } : {}),
+      ...(hasFooter ? { footer: `${focus.prefix}-footer` } : {}),
     }),
-    [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit],
+    [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit, hasFooter],
   );
   const heightOf = useCallback(
     (item: T) => (typeof itemHeight === 'number' ? itemHeight : itemHeight(item)),
@@ -224,7 +249,9 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           ListFooterComponent={
             p.footer ? (
               <View style={{ paddingHorizontal: inset }}>
-                {p.footer}
+                <Footer focusKey={`${focus.prefix}-footer`} reveal={footerReveal}>
+                  {p.footer}
+                </Footer>
                 <RingSpace />
               </View>
             ) : (
@@ -238,6 +265,26 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
         />
       )}
     </View>
+  );
+}
+/** The footer's controls in one focus container (Down from the last row enters it at its first), revealed as the
+ *  list's end. */
+function Footer({
+  focusKey,
+  reveal,
+  children,
+}: {
+  focusKey: string;
+  reveal(): void;
+  children: ReactNode;
+}): ReactElement {
+  const { ref, focusKey: key } = useFocusable({ focusKey, saveLastFocusedChild: false });
+  return (
+    <FocusContext.Provider value={key}>
+      <View ref={ref}>
+        <RevealContext.Provider value={reveal}>{children}</RevealContext.Provider>
+      </View>
+    </FocusContext.Provider>
   );
 }
 const posKey = (_item: unknown, index: number): string => String(index);

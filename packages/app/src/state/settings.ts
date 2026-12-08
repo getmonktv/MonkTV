@@ -20,8 +20,11 @@ export interface Settings extends PickPrefs {
   autoSkip: boolean;
   /** BCP 47, in order of preference. Empty: the device language. */
   audioLanguages: string[];
-  /** BCP 47 in order of preference, or 'off'. */
+  /** BCP 47 in order of preference, or 'off': Settings sets the first and, as ARVIO's secondary, a second one. */
   textLanguages: string[] | 'off';
+  /** The Subtitles panel shows only the subtitles in `textLanguages` (and the file's own, and what plays), all of them
+   *  when none is in those languages (ARVIO's Filter subtitles by language, on by default). */
+  subtitleFilter: boolean;
   /** How text subtitles look (the player's Playback sheet), on every stream. */
   subtitleStyle: SubtitleStyle;
   /** IPTV accounts with a stream limit: when the provider counts every stream in use, ask before opening. Off: open at
@@ -96,6 +99,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoSkip: false,
   audioLanguages: [],
   textLanguages: 'off',
+  subtitleFilter: true,
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   hideMissing: false,
