@@ -248,8 +248,9 @@ bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and dr
   turn): its letter Allo 700 in Ink on a light ground, in the body colour on a dark one, with the tiles' line edge;
   never a stock bright colour or a red.
 - **Choosing** (`AvatarRows`, the first run's Avatar step and Settings › a profile › Avatar alike): a captioned row per
-  category (six each, so a phone's 48 pt tiles fit with no sideways scroll; on phones the rows are as wide as six and
-  centred, under the centred picture and title), then **Yours**: **Initial**, the name's
+  category (six each, so a phone's six fit with no sideways scroll: 48 pt tiles, smaller down to 40 where the room is
+  narrower, as the edit dialog's card; on phones the rows are as wide as six and centred, under the centred picture
+  and title), then **Yours**: **Initial**, the name's
   first letter on the profile's colour (what you get, never "Aa"), and **Photo**, which picks one each time it is
   pressed and then shows it; any other tile removes the photo (as ARVIO). Where the device has no photo picker Photo
   stays, dimmed, and says why.

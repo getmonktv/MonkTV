@@ -355,3 +355,27 @@ test.describe('phone', () => {
     await expect(page.getByTestId('settings-profile-page')).toHaveCount(0);
   });
 });
+
+// The edit dialog's card is narrower than a page: its six tiles a row shrink to fit, with no sideways scroll.
+for (const [w, h] of [
+  [375, 667],
+  [390, 844],
+] as const)
+  test.describe(`phone ${w}×${h}`, () => {
+    test.use({ ...PHONE, viewport: { width: w, height: h } });
+
+    test(`P4. @phone the avatar dialog holds six tiles a row (${w}×${h})`, async ({ page }) => {
+      await openApp(page);
+      await openSettings(page);
+      await page.getByTestId('settings-go-profiles').click();
+      await page.getByTestId('settings-profile-main').click();
+      await page.getByTestId('settings-profile-avatar').click();
+      await expect(page.getByTestId('profile-avatar-dialog')).toBeVisible();
+      const rows = (await page.getByTestId('profile-avatar-dialog').getByTestId('profile-avatars').boundingBox())!;
+      const tiles = page.getByTestId('profile-avatars').locator('[data-testid^="profile-avatar-"]');
+      expect(await tiles.count()).toBeGreaterThanOrEqual(20);
+      for (const b of await tiles.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right)))
+        expect(b).toBeLessThanOrEqual(rows.x + rows.width + 0.5);
+      await shot(page, `P4-avatar-dialog-${w}`);
+    });
+  });
