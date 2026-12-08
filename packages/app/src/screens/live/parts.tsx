@@ -36,6 +36,7 @@ import {
   Pressable,
   Progress,
   Ring,
+  SealNumber,
   Sheet,
   Text,
   TextField,
@@ -87,7 +88,9 @@ export const sizes = themed((u) => ({
   row: u.size(72, 100),
   railRow: u.size(52, 60),
   logo: u.stacked ? { width: 64, height: 40 } : { width: u.px(120), height: u.px(72) },
-  num: u.size(28, 76),
+  /** The number's column and its square. */
+  num: u.size(36, 76),
+  badge: u.size(24, 44),
   radius: u.size(8, 10),
   pad: u.size(8, 20),
 }));
@@ -354,14 +357,10 @@ const ChannelCell = memo(function ChannelCell({
       testID={`live-row-${pos}`}
     >
       <Inverted.Provider value={focused}>
-        <Text
-          variant={u.stacked ? 'caption' : 'heading'}
-          tone={playing ? 'bone' : 'ash'}
-          numberOfLines={1}
-          style={{ width: sz.num, textAlign: u.stacked ? 'center' : 'left' }}
-        >
-          {String(row.num)}
-        </Text>
+        {/* The number in a square; the channel on air has it sealed (live: docs/design.md › One red). */}
+        <View style={{ width: sz.num, alignItems: 'flex-start' }}>
+          <SealNumber n={row.num} size={sz.badge} sealed={playing} testID={`live-num-${pos}`} />
+        </View>
         <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
         <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.size(4, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>

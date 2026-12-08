@@ -21,6 +21,7 @@ import { Poster, TitleNote, Watched } from './Poster';
 import { Progress } from './Progress';
 import { CardFocus, Pressable, SINKS, usePress } from './press';
 import { font, OnMedia, color, media, motion, themed, useUi, type Ui } from './theme';
+import { SealNumber } from './SealNumber';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
@@ -90,6 +91,13 @@ const styles = themed((u) => {
       alignItems: 'flex-end' as const,
       justifyContent: 'flex-end' as const,
       marginRight: -u.rank * 0.14,
+    },
+    // The rank's visible part is 0.86 of it (the poster covers the rest): the seal sits in it with a small gap.
+    seal: {
+      position: 'absolute' as const,
+      right: Math.round(u.rank * 0.14) + u.size(4, 8),
+      bottom: Math.round(u.poster.height * 0.05),
+      width: Math.round(u.rank * 0.86) - u.size(6, 12),
     },
   };
 });
@@ -302,13 +310,19 @@ export const Card = memo(function Card({
               fontSize: u.poster.height * 0.5,
               lineHeight: u.poster.height * 0.5,
               ...font('700'),
-              // The numeral role at rest, the text colour on the focused card (never red).
+              // The numeral role at rest, the text colour on the focused card; pressed, it gives way to its seal.
               color: focused ? color.bone : color.numeral,
               letterSpacing: -u.rank * 0.08,
+              opacity: pressed ? 0 : 1,
             }}
           >
             {pos + 1}
           </Text>
+          {/* Pressed (a finger held, OK held), the numeral is sealed: a Seal box in the rank's visible part, the
+              poster's edge clear. Nothing else moves (docs/design.md › One red). */}
+          <View style={st.seal}>
+            <SealNumber n={pos + 1} size={st.seal.width} sealed={pressed} bare testID={`${focusKey}-rank`} />
+          </View>
         </View>
       ) : null}
       <MotionView style={moved as object}>

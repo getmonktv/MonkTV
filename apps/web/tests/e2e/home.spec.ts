@@ -125,6 +125,13 @@ test.describe('phone', () => {
     await expect(page.getByTestId('title-name')).toContainText(name);
     await expect(page.getByTestId('title-season-2')).toHaveAttribute('aria-selected', 'true');
     await shot(page, 'H10-phone-info');
+    // The episode Play resumes (S2 E5) has its number sealed on its still; the others a plain square.
+    const resumed = page.getByTestId('title-ep-4-n');
+    await resumed.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('title-ep-4-n-seal')).toBeVisible();
+    await expect(page.getByTestId('title-ep-3-n')).toHaveText('4');
+    await expect(page.locator('[data-testid^="title-ep-"][data-testid$="-n-seal"]')).toHaveCount(1);
+    await shot(page, 'H10-phone-episodes');
     await page.goBack();
     await expect(page.getByTestId('card-home-continue-0')).toBeVisible();
   });
@@ -279,6 +286,32 @@ test.describe('phone', () => {
     await moves();
     await swipeScrolls();
   });
+
+  test('H13. @phone a Top 10 card held: its numeral is sealed while the finger is down, plain again once it lifts; nothing moves', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const card = page.getByTestId('card-home-top10-movie-0');
+    await expect(card).toBeVisible();
+    await card.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const seal = page.getByTestId('home-top10-movie-0-rank-seal');
+    await expect(seal).toHaveCount(0);
+    await shot(page, 'H13-phone-top10-rest');
+    const next = page.getByTestId('card-home-top10-movie-1');
+    const before = await next.boundingBox();
+    const box = (await card.boundingBox())!;
+    const t = { identifier: 1, clientX: box.x + box.width * 0.7, clientY: box.y + box.height / 2 };
+    await card.dispatchEvent('touchstart', { touches: [t], targetTouches: [t], changedTouches: [t] });
+    // Pressed (80 ms on): the Seal box, the numeral gone; taken before the long press (500 ms) opens the menu.
+    await expect.poll(() => seal.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    await shot(page, 'H13-phone-top10-pressed', false);
+    expect(await next.boundingBox()).toEqual(before);
+    // The finger leaves without a tap: plain again, nothing opened.
+    await card.dispatchEvent('touchcancel', { touches: [], targetTouches: [], changedTouches: [t] });
+    await expect(seal).toHaveCount(0);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect(page.getByTestId('home-actions')).toHaveCount(0);
+  });
 });
 
 test.describe('TV size', () => {
@@ -351,5 +384,37 @@ test.describe('TV size', () => {
     await shot(page, 'H11-tv-title');
     await press(page, 'Escape', 1, 600);
     await expect.poll(() => focusedTestId(page)).toBe('card-home-continue-1');
+  });
+
+  test('H14. TV keys: OK held on a Top 10 card seals its numeral until it is released; nothing moves', async ({
+    page,
+  }) => {
+    await openApp(page);
+    for (let i = 0; i < 12 && !/^card-home-top10-/.test((await focusedTestId(page)) ?? ''); i++)
+      await press(page, 'ArrowDown', 1, 400);
+    expect(await focusedTestId(page)).toBe('card-home-top10-movie-0');
+    const seal = page.getByTestId('home-top10-movie-0-rank-seal');
+    await expect(seal).toHaveCount(0);
+    await shot(page, 'H14-tv-top10-focused');
+    const next = page.getByTestId('card-home-top10-movie-1');
+    const before = await next.boundingBox();
+    // OK down: pressed at once, sealed while it is held; the long press opens the card's menu, which takes the focus
+    // and ends the press: plain again.
+    await page.keyboard.down('Enter');
+    await expect.poll(() => seal.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    await shot(page, 'H14-tv-top10-pressed', false);
+    expect(await next.boundingBox()).toEqual(before);
+    await expect(page.getByTestId('home-actions')).toBeVisible();
+    await expect(seal).toHaveCount(0);
+    await page.keyboard.up('Enter');
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('home-actions')).toHaveCount(0);
+    expect(await focusedTestId(page)).toBe('card-home-top10-movie-0');
+    // A short OK: sealed while down, plain from its release, which opens the title.
+    await page.keyboard.down('Enter');
+    await expect(seal).toHaveCount(1);
+    await page.keyboard.up('Enter');
+    await expect(seal).toHaveCount(0);
+    await expect(page.getByTestId('screen-title')).toBeVisible();
   });
 });

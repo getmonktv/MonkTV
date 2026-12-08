@@ -24,6 +24,7 @@ import {
   Line,
   Progress,
   Ring,
+  SealNumber,
   ScrollPage,
   Sheet,
   Text,
@@ -368,17 +369,22 @@ const SEASON = 'player-season';
 /** Keys of the sheet's own controls (the focus is inside when it is on one). */
 const inSheet = (k: string | undefined): k is string => !!k && (k.indexOf(`${EP}-`) === 0 || k.indexOf(SEASON) === 0);
 
-/** One episode in the list: fixed height (the list mounts only the rows around what shows), checked when it plays. */
+/** One episode in the list: fixed height (the list mounts only the rows around what shows), its number in a square,
+ *  sealed on the one that plays (docs/design.md › One red). */
 const EpisodeCell = memo(function EpisodeCell({
+  n,
   label,
   playing,
   focused,
   height,
+  testID,
 }: {
+  n: number;
   label: string;
   playing: boolean;
   focused: boolean;
   height: number;
+  testID: string;
 }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
@@ -393,10 +399,12 @@ const EpisodeCell = memo(function EpisodeCell({
         backgroundColor: color.stone,
       }}
     >
+      <View style={{ marginRight: st.check.marginLeft }}>
+        <SealNumber n={n} size={u.size(28, 44)} sealed={playing} testID={testID} />
+      </View>
       <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, ...font('500') }}>
         {label}
       </Text>
-      <View style={st.check}>{playing ? <Icon name="check" size={st.icon * 0.9} color={color.bone} /> : null}</View>
       <Ring u={u} radius={u.radius.panel} on={focused} />
     </View>
   );
@@ -495,18 +503,18 @@ export function EpisodesSheet({
   const gap = u.size(8, 16);
   const rowH = lineStyles(u).line.minHeight;
   const renderCell = useCallback(
-    ({ item, focused }: { item: Episode; focused: boolean }) => {
-      const code = episodeCode(item.season, item.episode);
-      return (
-        <EpisodeCell
-          label={item.name ? `${code}   ${item.name}` : code}
-          playing={item.season === at.season && item.episode === at.episode}
-          focused={focused}
-          height={rowH}
-        />
-      );
-    },
-    [t, at.season, at.episode, rowH],
+    ({ item, pos, focused }: { item: Episode; pos: number; focused: boolean }) => (
+      <EpisodeCell
+        n={item.episode}
+        // The season is the line above (or the show has one): the number says the episode.
+        label={item.name || episodeCode(item.season, item.episode)}
+        playing={item.season === at.season && item.episode === at.episode}
+        focused={focused}
+        height={rowH}
+        testID={`${EP}-n-${pos}`}
+      />
+    ),
+    [at.season, at.episode, rowH],
   );
   const pick = useCallback((e: Episode) => onPick({ season: e.season, episode: e.episode }), [onPick]);
   const rows = choosing ? seasons.length : (list ? Math.max(1, list.length) : 2) + (multi ? 1 : 0);

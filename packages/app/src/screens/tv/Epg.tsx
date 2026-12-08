@@ -17,7 +17,9 @@ import {
   Icon,
   Pressable,
   Pulse,
+  Inverted,
   Ring,
+  SealNumber,
   ringRoom,
   Skel,
   Text,
@@ -72,7 +74,9 @@ export const sizes = themed((u) => ({
   edge: u.stacked ? 1 : ringRoom(u),
   radius: u.size(3, 6),
   logo: u.stacked ? { width: 40, height: 28 } : { width: u.px(48), height: u.px(48) },
-  num: u.px(64),
+  /** The number's column (wide screens) and its square. */
+  num: u.px(72),
+  badge: u.px(36),
   video: { width: u.px(608), height: u.px(294) },
 }));
 
@@ -252,14 +256,14 @@ export const GuideRow = memo(function GuideRow({
           {u.stacked ? (
             <View style={{ width: 10 }} />
           ) : (
-            <Text
-              variant="label"
-              tone={tone}
-              numberOfLines={1}
-              style={{ width: sz.num, paddingLeft: u.px(22), ...font('500') }}
-            >
-              {row ? String(row.num) : ''}
-            </Text>
+            // The number in a square; the channel on air has it sealed (live: docs/design.md › One red).
+            <View style={{ width: sz.num, paddingLeft: u.px(12), alignItems: 'flex-start' }}>
+              {row ? (
+                <Inverted.Provider value={chOn}>
+                  <SealNumber n={row.num} size={sz.badge} sealed={playing} testID={`tv-num-${pos}`} />
+                </Inverted.Provider>
+              ) : null}
+            </View>
           )}
           <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
           <Text

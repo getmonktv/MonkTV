@@ -64,7 +64,7 @@ per input. Screens only compose them.
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,
   `error`, `still`; a one-time tip, `wantTip`, stays until closed: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
-  video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `Focusable` and `Ring`;
+  video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `SealNumber` (a number in a square, `sealed`: the Seal box for what plays or is pressed; `on="art"`, `bare`), `ReorderList`, `Focusable` and `Ring`;
   a pressable under a mouse shows a wash
 - `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` only scales the one drawing; `drawn`: the first run's ensō by thirds, 1 to 3, no Play; `bare`: the ring
   alone) and `Busy` (work running: the bare ring after 400 ms, on a scrim disc over a picture): the monk, from

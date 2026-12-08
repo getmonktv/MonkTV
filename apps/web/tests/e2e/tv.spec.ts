@@ -156,6 +156,11 @@ test.describe('phone', () => {
       await expect(page.getByTestId('live-row-2')).toContainText('Live', { timeout: 15_000 });
       await expectVideoPlays(page, 1);
       await oneStream();
+      // The channel on air has its number sealed; the others keep a plain square.
+      await expect(page.getByTestId('live-num-2-seal')).toBeVisible();
+      await expect(page.getByTestId('live-num-1')).toBeVisible();
+      await expect(page.locator('[data-testid^="live-num-"][data-testid$="-seal"]')).toHaveCount(1);
+      await shot(page, 'T1-sealed');
     });
 
     await test.step('the preview goes full screen and Back comes back to it, with the same stream', async () => {
@@ -367,7 +372,14 @@ test.describe('TV', () => {
     expect((await stats()).streamOpens).toBe(1);
     // The playing bars stay at the end of its cell, focused or not (accentOnSolid on the inverted cell).
     await expect(page.getByTestId('tv-ch-1').getByTestId('tv-playing')).toHaveCount(1);
+    // Its number is sealed (on the inverted cell too); the others keep a plain square.
+    await expect(page.getByTestId('tv-num-1-seal')).toBeVisible();
+    await expect(page.getByTestId('tv-num-0')).toBeVisible();
+    await expect(page.locator('[data-testid^="tv-num-"][data-testid$="-seal"]')).toHaveCount(1);
     await shot(page, 'T11-band');
+    await press(page, 'ArrowDown', 1, 300);
+    await shot(page, 'T11-sealed-unfocused');
+    await press(page, 'ArrowUp', 1, 300);
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('screen-player')).toBeVisible();
     await press(page, 'Escape', 1, 300);

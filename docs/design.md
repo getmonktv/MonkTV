@@ -21,7 +21,8 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
   still's, tvOS's focus shadow (Components) and the first board's soft light on its brand art (the dark app icon, the
   TV tile, the Night lockup in store art: The mark).
 - **One red.** Seal vermilion means three things: **Play, pressed, live**. That covers the focused seek knob (you move
-  what plays) and a held reorder number (pressed). Never selection, progress, links, errors or a focus ring. At rest
+  what plays) and the Seal number (Components): a held reorder row's number and a held Top 10 card's numeral
+  (pressed), the number of the channel on air (live) and of the episode that plays or that Play resumes (Play). Never selection, progress, links, errors or a focus ring. At rest
   the only red on a page is the Play glyph inside Play and a LIVE stamp. System-drawn menus and alerts (UIMenu,
   Android's system dialogs) keep their own destructive style; our own dialogs never use red.
 - **Errors are never red.** The monk's One eye open, his Play in Stone, and plain words carry them.
@@ -117,7 +118,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
   and glass are retired.
 
 Contrast (WCAG 2): `test/theme.test.ts` is the gate, on every ground. Text ≥ 4.5: text and text2 on page, surface
-and raised; text on wash and washHi over each of them; onAccent on accent; onPressed on pressed; onSolid on solid;
+and raised; text on wash and washHi over each of them; onAccent on accent (on an inverted row: its label on accentOnSolid); onPressed on pressed; onSolid on solid;
 Paper on the scrim over a white frame (9.07). Shapes ≥ 3: the ring on page, surface and raised; accent on page and
 raised; accentOnSolid on solid; glyph (the rail's icons, the Stone Play) on page and surface; the switch's off knob (text2) on washHi over surface and raised; a
 progress fill on line2; the seek fill on line2 and on buffered, on the scrim over white; the LIVE frame on Night;
@@ -178,7 +179,7 @@ except icons and labels of 19 px bold and up.
   - Licence: Allo is OFL-1.1. Its `OFL.txt` ships beside the files in every build (`licenses/` on the web builds,
     the native assets, Vega's `assets/fonts`) and is listed in Settings › About › Licences.
 - **Numbers**: tabular figures (Allo's `tnum`) in the HUD, the guide and sync lines. Top 10 numerals: Allo 700,
-  numeral at rest, text when their card is focused.
+  numeral at rest, text when their card is focused, sealed while it is pressed (Seal number).
 - One line of help at most under a title.
 
 ### Texture
@@ -490,14 +491,19 @@ What each component adds to that model (rest · focus · selected; pressed and d
   the side (text2 where there is no picker) · once chosen, the photo itself. **Initial**: the name's first letter, Allo
   700 white, on its colour.
 - **Episode row**: still + title · ring + ×1.05 and the Play glyph 24 px / 16 pt at the still's bottom left, 8 inset,
-  on the still's bottom scrim (Night 0 → 80 %, its lower 40 %) (OK plays) · progress.
+  on the still's bottom scrim (Night 0 → 80 %, its lower 40 %) (OK plays) · progress. The episode's number is a Seal
+  number on the still's top left, 8 inset (22 pt / 40 px, on art), sealed on the episode Play resumes (one in
+  progress); the title line has no number of its own. The player's Episodes panel: Line-like rows, the number
+  (28 pt / 44 px) before the name, sealed on the episode that plays (no check).
 - **Row end tile** ("View all"): raised + line edge, text label · solid, ring, ×1.05.
 - **Line** (settings row): surface + line edge, radius panel · solid fill, onSolid text, ring, no lift · check in text
   colour; Switch. Its note: caption, text2, under the name, wrapping (the value keeps at most half the row).
   **Section** (`Section`, settings): the caption in label type, text2; its note, when the whole group shares one, a
   caption in text2 right under it. **Wide Settings category list**: selected washHi + text.
 - **Dense row** (guide, channel and category lists): flat, no edge · inverted: solid fill, onSolid text, playing bars
-  accentOnSolid; snaps while a key is held · current category: washHi. Pressed: none, OK acts at once.
+  accentOnSolid; snaps while a key is held · current category: washHi. Pressed: none, OK acts at once. A channel's
+  number is a Seal number (24 pt / 44 px in the channel lists, 36 px in the guide's channel cell; a phone's guide has
+  no room for it and shows none), sealed on the channel on air, which keeps its playing bars.
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
@@ -542,8 +548,15 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current, line2 others.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
-- **Reorder row**: surface, number in a raised square · held: the number becomes a small Seal box (−3°, like the
-  wordmark's TV box, the number onAccent), 'select' haptic on drop.
+- **Reorder row**: surface, its number a Seal number (28 pt / 48 px) · held: sealed; 'select' haptic on drop.
+- **Seal number** (`SealNumber`: `n`, `size`, `sealed`): the number (Allo 700, tabular, 0.46 of the side, never under
+  the label type) in a square of `size`, wider for a long number. At rest: raised + line edge, radius chip, text (text2
+  on a dimmed row); over art (`on="art"`): the scrim + Paper 24 % edge, Paper; on an inverted row: onSolid 12 % + 14 %
+  edge, onSolid. Sealed: a solid Seal box over it, −3°, radius 0.18 of the side, the number onAccent, as the
+  wordmark's TV box; on an inverted row accentOnSolid with onPressed by night (Night on Seal-deep reads 2.92).
+  `bare`: no square at rest (a Top 10 numeral, which its card draws): pressed, the Seal box fills the rank's visible
+  part (0.86 of it, 4 pt / 8 px clear of the poster), the numeral hidden. Only for what plays now or what is pressed
+  (One red): never for a chosen language, season or filter.
 - **Library Spotlight, CoverCard and WideCell**: card rules. **Looks tiles** (ThemePage, LayoutTiles): card rules; chosen: a
   1.5 px text edge.
 - **Skeleton**: raised boxes, one pulse per group.

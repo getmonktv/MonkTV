@@ -76,8 +76,9 @@ native splash's in-app copy. Phase 2: the screens compose the kit and write no c
 from the play store's `retry`, the first frame's wake, buffering on its disc, the failure card, Up Next's Play now,
 the account-in-use dialog, Crash, the exit dialog, Home's and Browse's failed catalogue, the Sources sheet's Nothing
 found and its searching ring, the profile picker's lockup, toasts by what happened); the brush rule under page titles
-(a line on TVs); the grain on the Paper ground; the guide's cells, NOW stamp and playing bars; the reorder number's
-Seal box; the episode still's Play glyph; the mouse's hover wash; the ring hidden while a TV's pointer shows; tvOS's
+(a line on TVs); the grain on the Paper ground; the guide's cells, NOW stamp and playing bars; the Seal number
+(reorder rows, the channel on air, the episode that plays or Play resumes, a pressed Top 10 card; Chromium and WebKit
+iPhone); the episode still's Play glyph; the mouse's hover wash; the ring hidden while a TV's pointer shows; tvOS's
 23 pt floor and card shadow; at most 3 turning rings on TVs; Apple TV's layered icon; the web manifest; iOS's Night
 icon for Any appearance. Seen only in Chromium: the web build (`pnpm e2e`, phone and 1080p, Day and Night) and the
 webOS build as a current TV (a Chrome/120 user agent, Day and Night); nothing of it has run on a device, a simulator

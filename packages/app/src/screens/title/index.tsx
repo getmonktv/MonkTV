@@ -739,6 +739,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                     onSeason={setPicked}
                     episodes={episodes}
                     marks={marks}
+                    resumes={target.resume ? target.ep : undefined}
                     mountLimit={limit}
                     imagesFrom={win.from}
                     imagesTo={win.to}

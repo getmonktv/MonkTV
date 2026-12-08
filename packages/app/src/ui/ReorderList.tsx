@@ -22,8 +22,9 @@ import { platform } from '../platform';
 import { MotionView, useTo } from './motion';
 import { Focusable, setFocus } from './press';
 import { PageScrollContext } from './ScrollPage';
+import { SealNumber } from './SealNumber';
 import { Text } from './Text';
-import { font, color, motion, surface, useUi } from './theme';
+import { color, motion, surface, useUi } from './theme';
 
 export interface ReorderListProps<T> {
   items: readonly T[];
@@ -267,28 +268,9 @@ function ReorderRowImpl<T>({
           if (to >= 0 && to < count) p.onMove(item, to);
         }}
       >
-        <View
-          // A raised square; held, it is pressed: a small Seal box tilted like the wordmark's TV box.
-          style={{
-            width: badge,
-            height: badge,
-            borderRadius: lifted ? Math.round(0.18 * badge) : u.radius.chip,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginRight: pad,
-            backgroundColor: lifted ? color.accent : color.card,
-            borderWidth: lifted ? 0 : 1,
-            borderColor: color.hairline,
-            transform: lifted ? [{ rotate: '-3deg' }] : [],
-          }}
-        >
-          <Text
-            variant="caption"
-            tone={lifted ? undefined : dim ? 'ash' : 'bone'}
-            style={[font('700'), lifted ? { color: color.onAccent } : null]}
-          >
-            {String(pos + 1)}
-          </Text>
+        {/* A raised square; held, it is pressed: sealed. */}
+        <View style={{ marginRight: pad }}>
+          <SealNumber n={pos + 1} size={badge} sealed={lifted} dim={dim} testID={`${key}-n`} />
         </View>
         <View style={{ flex: 1, minWidth: 0, paddingRight: pad }}>{p.renderBody(item, pos)}</View>
         {lifted ? (

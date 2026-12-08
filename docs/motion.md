@@ -166,6 +166,11 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   changes in place: the old one fades out drifting up 8 pt (220 MOVE), the new one fades in from 8 pt below (220
   ENTER); each stays mounted (its scroll, filters and focus). Only the words switch (no swipe), and never a
   sideways slide. Reduced motion: the stroke moves at once, the pages only fade; Animations off and `lowEnd`: at once.
+- **Seal number** (`ui/SealNumber`): turning sealed (a reorder row lifted, a Top 10 card pressed, a channel or an
+  episode starting to play) the square's fill goes at once and the Seal box, already tilted, fades in over it,
+  opacity 0 → 1, `press` 100 MOVE; a Top 10 numeral hides at once. Unsealed: gone at once. Sealed as it mounts (a list
+  scrolled to what plays, a panel opened on it) and while a key is held: at once. Reduced motion: the same fade;
+  Animations off and `lowEnd`: at once.
 - **A press** shows only the pressed state (`docs/design.md`): no stamp, no bleed. Haptics follow `docs/platforms.md`
   (none for a plain press).
 - **Success toast**: the toast enters as today (y 12 → 0 + fade, 200) with the mark already Awake: no second animation.

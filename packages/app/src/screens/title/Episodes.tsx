@@ -18,6 +18,7 @@ import {
   Progress,
   Pulse,
   Ring,
+  SealNumber,
   Skel,
   Text,
   color,
@@ -55,6 +56,8 @@ interface RowProps {
   ep: Episode;
   pos: number;
   mark: EpisodeMark;
+  /** What Play resumes: its number is sealed. */
+  sealed: boolean;
   images: boolean;
   u: Ui;
   onPlay(pos: number): void;
@@ -67,6 +70,7 @@ const EpisodeRow = memo(function EpisodeRow({
   ep,
   pos,
   mark,
+  sealed,
   images,
   u,
   onPlay,
@@ -95,6 +99,10 @@ const EpisodeRow = memo(function EpisodeRow({
   const art = (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
       <Img uri={ep.still} ready={images} width={still.width} height={still.height} />
+      {/* Its number at the top left; sealed on the episode Play resumes (docs/design.md › One red). */}
+      <View style={{ position: 'absolute', left: 8, top: 8 }}>
+        <SealNumber n={ep.episode} size={u.size(22, 40)} sealed={sealed} on="art" testID={`title-ep-${pos}-n`} />
+      </View>
       {/* Focused, OK plays: the Play glyph at its bottom left, on the still's own bottom scrim. */}
       {focused ? (
         <>
@@ -116,9 +124,6 @@ const EpisodeRow = memo(function EpisodeRow({
   );
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Text variant={u.stacked ? 'body' : 'heading'} tone="ash" style={{ marginRight: u.size(8, 16), ...font('600') }}>
-        {String(ep.episode)}
-      </Text>
       <Text
         variant={u.stacked ? 'body' : 'heading'}
         numberOfLines={u.stacked ? 2 : 1}
@@ -174,7 +179,7 @@ const EpisodeRow = memo(function EpisodeRow({
             onPressIn={onPressIn}
             onPressOut={onPressOut}
             accessibilityRole="button"
-            accessibilityLabel={ep.name}
+            accessibilityLabel={`${ep.episode}. ${ep.name}`}
             testID={`title-ep-${pos}`}
             style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }, moved]}
           >
@@ -213,7 +218,7 @@ const EpisodeRow = memo(function EpisodeRow({
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={ep.name}
+        accessibilityLabel={`${ep.episode}. ${ep.name}`}
         testID={`title-ep-${pos}`}
         style={[{ flex: 1, flexDirection: 'row' }, moved]}
       >
@@ -247,6 +252,8 @@ interface EpisodesProps {
   /** Undefined while loading, null when it failed. */
   episodes: readonly Episode[] | undefined | null;
   marks: readonly EpisodeMark[];
+  /** The episode Play resumes (one in progress), if any. */
+  resumes?: EpisodeRef | undefined;
   /** Rows mounted (grows only; the parent owns it). */
   mountLimit: number;
   /** Rows whose stills may load. */
@@ -426,6 +433,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
                   ep={ep}
                   pos={pos}
                   mark={marks[pos] ?? NONE}
+                  sealed={!!p.resumes && ep.season === p.resumes.season && ep.episode === p.resumes.episode}
                   images={pos >= imagesFrom && pos <= imagesTo}
                   u={u}
                   onPlay={onPlay}

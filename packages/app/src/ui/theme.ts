@@ -199,13 +199,22 @@ export const OnMedia = createContext(false);
 /** Inside, primitives draw on the inverted row of dense lists (solid fill, onSolid text, as ARVIO's guide). */
 export const Inverted = createContext(false);
 const inverted = new Map<string, Palette>();
-/** `p` for the inverted row (per palette and pigment: the palettes change in place with the theme). */
-function invert(p: Palette): Palette {
+/** `p` for the inverted row (per palette and pigment: the palettes change in place with the theme). Its red is
+ *  accentOnSolid, and labels on it are onPressed by night (it is the pressed tone there: Night on it reads 2.92). */
+export function invert(p: Palette): Palette {
   const k = `${p === media ? 'm' : 'c'}:${p.id}:${p.pigment}`;
   let out = inverted.get(k);
   if (!out) {
     const on = p.onSolid;
-    out = { ...p, bone: on, ink: p.solid, ash: alpha(on, 0.72), accent: p.accentOnSolid, lineRgb: rgbOf(on) };
+    out = {
+      ...p,
+      bone: on,
+      ink: p.solid,
+      ash: alpha(on, 0.72),
+      accent: p.accentOnSolid,
+      onAccent: p.dark ? p.onPressed : p.onAccent,
+      lineRgb: rgbOf(on),
+    };
     inverted.set(k, out);
   }
   return out;

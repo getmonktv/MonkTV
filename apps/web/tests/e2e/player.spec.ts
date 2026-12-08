@@ -468,6 +468,23 @@ async function focusHudButton(page: Page, id: string): Promise<void> {
   expect(await focusedTestId(page)).toBe(id);
 }
 
+test('Episodes panel by remote: the episode that plays has its number sealed, the others a plain square', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addPanel(page);
+  await playFirstEpisode(page, true);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E1');
+  await pause(page);
+  await focusHudButton(page, 'player-episodes');
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('player-episodes-sheet')).toBeVisible();
+  await expect(page.getByTestId('player-ep-n-0-seal')).toBeVisible();
+  await expect(page.getByTestId('player-ep-n-1')).toHaveText('2');
+  await expect(page.locator('[data-testid^="player-ep-n-"][data-testid$="-seal"]')).toHaveCount(1);
+  await shot(page, 'player-episodes-panel');
+});
+
 test('Sources panel by remote: what the search found, the one that plays pinned; another source opens after the first closes', async ({
   page,
 }) => {

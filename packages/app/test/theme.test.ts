@@ -4,6 +4,7 @@ import {
   GROUND,
   GROUNDS,
   PIGMENT,
+  invert,
   PIGMENTS,
   color,
   fade,
@@ -69,6 +70,8 @@ function pairs(p: Palette): [string, number, number][] {
     ['accent on page', 3, ratio(hex(p.accent), page)],
     ['accent on raised', 3, ratio(hex(p.accent), hex(p.card))],
     ['accentOnSolid on solid', 3, ratio(hex(p.accentOnSolid), hex(p.solid))],
+    // A Seal number or a LIVE stamp on an inverted row.
+    ['onAccent on accent, inverted', 4.5, ratio(hex(invert(p).onAccent), hex(invert(p).accent))],
     ['glyph on page', 3, ratio(hex(p.glyph), page)],
     ['glyph on surface', 3, ratio(hex(p.glyph), hex(p.stone))],
     ['the Stone Play on page', 3, ratio(hex(BRAND.stone), page)],
