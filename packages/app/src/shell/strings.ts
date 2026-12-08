@@ -166,7 +166,7 @@ export const shellStrings: Dict<typeof en> = {
         bonsai: 'Bonsai',
       },
       avatar: 'Avatar',
-      yours: 'Tue',
+      yours: 'Le tue',
       initial: 'Iniziale',
       photo: 'Foto',
       noPicker: 'Questo dispositivo non ha un selettore di foto. Scegli un avatar.',
