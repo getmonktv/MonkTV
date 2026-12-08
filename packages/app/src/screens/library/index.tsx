@@ -25,6 +25,7 @@ import {
   Line,
   Logo,
   Poster,
+  asTitle,
   posterOf,
   PosterGrid,
   Pressable,
@@ -402,6 +403,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           onFocusItem={onFocusItem}
           onExit={onExit}
           imageOf={posterOf}
+          titleOf={asTitle}
           inset={u.gutter}
           scroll={pull.handlers}
           header={

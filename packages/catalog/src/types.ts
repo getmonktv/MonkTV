@@ -162,6 +162,9 @@ export interface Catalog {
   genreRows(type: MediaType, signal: AbortSignal): Promise<Row[]>;
   /** Accepts every id form either provider produces ('tmdb:movie:603', 'tmdb:tv:1399', 'imdb:tt0133093'). */
   title(id: string, signal: AbortSignal): Promise<TitleDetail>;
+  /** The logo `title` would give this id (the same pick, at the same size), from TMDB's light images answer (a few KB,
+   *  where a detail is 50-90 KB); undefined when it has none. As ARVIO's card logos. Cached. */
+  logo(id: string, signal: AbortSignal): Promise<string | undefined>;
   /** The title's IMDb score (0..10) from Cinemeta, by its IMDb id (as ARVIO); undefined when IMDb has none. Only the
    *  catalog's ids are sent. Cached. */
   imdbRating(t: Title, signal: AbortSignal): Promise<number | undefined>;
@@ -171,6 +174,8 @@ export interface Catalog {
   knownTitle(id: string): TitleDetail | undefined;
   /** The same for `episodes`: the 30 most recent seasons. */
   knownEpisodes(id: string, season: number): Episode[] | undefined;
+  /** The logo `logo` or `title` found for this id in the last 30 minutes (the 300 most recent), without a request. */
+  knownLogo(id: string): string | undefined;
   /** A person by TMDB id (`Person.id`), in one request. Rejects with 404 on Cinemeta, which has no people. */
   person(id: number, signal: AbortSignal): Promise<PersonDetail>;
   /** Titles of one type when `type` is given, else of both. */

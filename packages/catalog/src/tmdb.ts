@@ -78,6 +78,7 @@ const worksOf = (r: { combined_credits?: { cast?: Item[]; crew?: Item[] } }): { 
 type Kind = 'movie' | 'tv';
 type TmdbDef = Extract<RowDef, { kind: 'tmdb' }>;
 type Path = string | null | undefined;
+type Logos = { file_path?: string; iso_639_1?: string | null }[];
 
 interface Item {
   id: number;
@@ -128,7 +129,7 @@ interface Detail extends Item {
   };
   recommendations?: Page;
   similar?: Page;
-  images?: { logos?: { file_path?: string; iso_639_1?: string | null }[] };
+  images?: { logos?: Logos };
   translations?: {
     translations?: {
       iso_639_1?: string;
@@ -384,12 +385,28 @@ export function createTmdb(key: string, language: string): Provider {
     throw fail(`TMDB: no title for ${id}`, 404);
   }
 
+  /** A title's logo: in the app's language, else English, else one without text language. */
+  const pickLogo = (logos: Logos): string | undefined => {
+    const l = [lang, 'en', null]
+      .map((k) => logos.find((x) => (x.iso_639_1 || null) === k && x.file_path))
+      .filter((x) => !!x)[0];
+    return l ? img(l.file_path, size.logo) : undefined;
+  };
+  const imageLangs = `include_image_language=${lang},en,null`;
+
+  async function logo(id: string, signal: AbortSignal): Promise<string | undefined> {
+    const [kind, n] = await resolve(id, signal);
+    // The detail's own images, alone: the same list in the same order.
+    const r = await get<{ logos?: Logos }>(`${kind}/${n}/images?${imageLangs}`, signal, false);
+    return pickLogo(r.logos || []);
+  }
+
   async function title(id: string, signal: AbortSignal): Promise<TitleDetail> {
     const [kind, n] = await resolve(id, signal);
     const type = typeOf(kind);
     const d = await get<Detail>(
       `${kind}/${n}?${lp}&append_to_response=external_ids,credits,recommendations,similar,images,translations,videos,watch/providers,` +
-        `${kind === 'movie' ? 'release_dates' : 'content_ratings'}&include_image_language=${lang},en,null` +
+        `${kind === 'movie' ? 'release_dates' : 'content_ratings'}&${imageLangs}` +
         `&include_video_language=${lang === 'en' ? 'en' : `${lang},en`},null`,
       signal,
       false,
@@ -414,10 +431,6 @@ export function createTmdb(key: string, language: string): Provider {
     const enName = enData.title || enData.name;
     const orig = d.original_title || d.original_name;
     const name = my.title || my.name || (d.original_language === lang ? orig : undefined) || enName || t.name;
-    const logos = (d.images && d.images.logos) || [];
-    const logo = [lang, 'en', null]
-      .map((l) => logos.find((x) => (x.iso_639_1 || null) === l && x.file_path))
-      .filter((x) => !!x)[0];
     const seasons: Season[] = (d.seasons || [])
       .filter((s) => s.episode_count)
       .map((s) => ({
@@ -434,7 +447,7 @@ export function createTmdb(key: string, language: string): Provider {
       name,
       overview: t.overview || my.overview || enData.overview || undefined,
       imdb: (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || undefined,
-      logo: logo ? img(logo.file_path, size.logo) : undefined,
+      logo: pickLogo((d.images && d.images.logos) || []),
       // Every name TMDB sent: a provider names titles in its own language, whatever the app's (sources match by name).
       aka: [enName, orig, t.name]
         .concat(tr.map((x) => x.data && (x.data.title || x.data.name)))
@@ -711,6 +724,7 @@ export function createTmdb(key: string, language: string): Provider {
         );
     },
     title,
+    logo,
     person,
     async imdbRating(t, signal) {
       let imdb = t.imdb;

@@ -30,6 +30,7 @@ export {
   openedTitle,
   warmTitle,
   coolTitle,
+  warmCards,
   recentHeroes,
   rememberHero,
   finishSetup,

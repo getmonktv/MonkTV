@@ -7,7 +7,7 @@ import type { Catalog, Row, Title } from './types';
 /** `keep` false: the answer is not cached raw (a big one whose mapped value the catalog keeps instead). */
 export type Get = <T>(path: string, signal: AbortSignal, keep?: boolean) => Promise<T>;
 /** What TMDB and Cinemeta implement: createCatalog adds the memory of recent details. */
-export type Provider = Omit<Catalog, 'knownTitle' | 'knownEpisodes'>;
+export type Provider = Omit<Catalog, 'knownTitle' | 'knownEpisodes' | 'knownLogo'>;
 
 const TTL_MS = 30 * 60_000;
 /** Raw answers kept: list pages, searches, genres (tens of KB each); details and seasons are kept mapped. */

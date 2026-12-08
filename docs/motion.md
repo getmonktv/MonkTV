@@ -55,7 +55,8 @@ Curves:
 | STAMP    | `cubic-bezier(0.3, 1.6, 0.5, 1)`    | the stamp, the first board's: lands with an overshoot |
 | LAP      | `cubic-bezier(0.45, 0.05, 0.35, 1)` | each lap of the Drawing arc                           |
 
-`pressDelay` 80, `longPress` 500 and the key-rest timings stay as today.
+`pressDelay` 80, `longPress` 500 and the key-rest timings stay as today; a list rests 250 ms after its last scroll
+(`viewRestMs`: the cards in view then warm their title page).
 
 ## Kit additions
 

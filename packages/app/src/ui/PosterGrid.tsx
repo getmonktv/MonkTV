@@ -3,13 +3,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
+import type { Title } from '@monktv/catalog';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
 import { atRest, focusScrolls, useShowFocus } from './keyRest';
 import { glides } from './reveal';
-import { HeldCell } from './Poster';
+import { HeldCell, noteScroll, showInView } from './Poster';
 import { Pressable, useHeldOk, usePressed } from './press';
 import { useUi } from './theme';
 
@@ -67,6 +68,8 @@ export interface PosterGridProps<T> {
   onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
   /** Called when the focus or the scroll gets near the end (load the next page). */
   onEndReached?(): void;
+  /** The title a cell shows: those in view warm their page once the list rests (ui/Poster.tsx `showInView`). */
+  titleOf?(item: T): Title | undefined;
   /** The image a cell shows: when the focus moves to another row, the row after the drawn one is prefetched at rest. */
   imageOf?(item: T): string | undefined;
   /** Horizontal padding of each row. */
@@ -255,6 +258,32 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     },
     [cols],
   );
+  // The titles in view (the first 8 of each row), as the list says what is in view: once it rests, their pages' logos
+  // and backdrops start (as ARVIO's card logos). Not on a TV (the focused card is warmed there).
+  const titleOf = useRef(p.titleOf);
+  titleOf.current = p.titleOf;
+  const warms = !!p.titleOf && !platform.isTV;
+  const onViewable = useCallback(
+    ({ viewableItems }: { viewableItems: { item: number }[] }) => {
+      const of = titleOf.current;
+      if (!of) return;
+      const all = itemsNow.current;
+      showInView(
+        focus.prefix,
+        viewableItems.flatMap((v) => all.slice(v.item, v.item + Math.min(cols, 8)).map(of)),
+      );
+    },
+    [focus, cols],
+  );
+  useEffect(() => () => showInView(focus.prefix, undefined), [focus]);
+  const scrollProps = p.scroll as { onScroll?(e: unknown): void } | undefined;
+  const onScroll = useCallback(
+    (e: unknown) => {
+      noteScroll();
+      scrollProps?.onScroll?.(e);
+    },
+    [scrollProps],
+  );
   const ctx = useMemo<CellContext<T>>(
     () => ({
       focus,
@@ -318,6 +347,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
         // A tap on a card or on the header (Search's results on a phone) while the keyboard is open presses it.
         {...platform.listScroll}
         {...p.scroll}
+        {...(warms ? { onViewableItemsChanged: onViewable, onScroll } : null)}
       />
     </View>
   );

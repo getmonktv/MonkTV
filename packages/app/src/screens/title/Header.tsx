@@ -4,7 +4,7 @@
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
-import { useImdbRating } from '../../state';
+import { useCatalog, useImdbRating } from '../../state';
 import { useLang } from '../../i18n';
 import {
   ActionButton,
@@ -100,7 +100,9 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const d = detail && detail.id === title.id ? detail : undefined;
   // Asked at once with the IMDb id (the detail brings it): no lookup of ours first.
   const imdb = useImdbRating(d ?? (title.imdb ? title : undefined), 0);
-  const logo = d?.logo;
+  // Until the detail answers, the logo the card in view found (state's warmCards): the same URL, maybe in memory already.
+  const catalog = useCatalog();
+  const logo = d ? d.logo : catalog.knownLogo(title.id);
   const overview = d?.overview || title.overview;
   // As ARVIO's: Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state.
   const play: ActionProps = {

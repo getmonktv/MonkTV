@@ -29,6 +29,10 @@ applies it, so both owners and their agents share it.
   phones and tablets as other apps do (owners, Dec 2026): the button, and by itself when the user leaves the app while
   a video plays; play/pause, ±10 s and the next episode in the window where the system has the button (Android);
   the same stream while it floats, closed with the window, the full player back where it was on restore.
+- **Logos of the cards in view**, as ARVIO's card logos (owners, 8 Dec 2026): once a phone's (or a mouse's) view stops
+  scrolling, the cards in view (at most 8 a row) get their title page's logo (TMDB's images) and backdrop ahead, so
+  a tap opens the page complete. Only at rest, only the catalog: never while scrolling or with a key held, never a
+  source. A TV keeps warming the card the focus rests on.
 - **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
 

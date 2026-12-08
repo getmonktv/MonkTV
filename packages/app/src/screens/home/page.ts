@@ -8,7 +8,7 @@ import { nav } from '../../nav';
 import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { playable, rememberHero, sources, type ContinueEntry } from '../../state';
-import { atRest, focusScrolls, glides, keyRest, motion, toast } from '../../ui';
+import { atRest, focusScrolls, glides, keyRest, motion, noteScroll, toast } from '../../ui';
 import { mountedRows } from './model';
 
 /** The billboard's hero: on a phone the page swiped to, on a wide screen the title focused at rest (`rest`; a button's
@@ -136,6 +136,7 @@ export function useRowWindow(
   const onScroll = useCallback(
     (e: { nativeEvent: { contentOffset: { y: number } } }) => {
       y.current = e.nativeEvent.contentOffset.y;
+      noteScroll();
       if (followed.current && Date.now() - followed.current.at > 300) followed.current = undefined;
       look();
     },

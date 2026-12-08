@@ -66,7 +66,7 @@ export { Progress } from './Progress';
 export { SyncLine, SyncNote } from './SyncProgress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
-export { Poster, posterOf } from './Poster';
+export { Poster, asTitle, noteScroll, posterOf } from './Poster';
 export { Fade, HeroArt, HeroFades } from './HeroArt';
 export { FocusList } from './FocusList';
 export { ReorderList, carried } from './ReorderList';

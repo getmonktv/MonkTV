@@ -1,19 +1,20 @@
 // A poster as a grid shows it: 2:3 art on stone with the name as a fallback, an optional rank, no shadow, radius 6, the
 // ring and a slight lift when focused. The grid cell around it is the focusable; this only shows. `children` go under
 // the art (captions).
-import { createContext, memo, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, memo, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { upcomingDate, useLang, useStrings } from '../i18n';
 import { askHas, availability, knownHas, lookupHas, onHas } from '../state/available';
-import { coolTitle, warmTitle } from '../state';
+import { coolTitle, warmCards, warmTitle } from '../state';
+import { platform } from '../platform';
 import { Icon } from './Icon';
 import { atRest } from './keyRest';
 import { Img } from './Image';
 import { MotionView, useLift } from './motion';
 import { CardFocus } from './press';
-import { OnMedia, color, media, useUi, type Ui } from './theme';
+import { OnMedia, color, media, motion, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 /** The watched tick's size and its inset from the art's edges. */
@@ -108,6 +109,49 @@ function useWarm(t: Title, on: boolean): void {
   }, [t, on]);
 }
 
+// The cards in view, once the view rests (as ARVIO's card logos): a phone never rests on a card (a tap is not a rest),
+// so their title pages' logos and backdrops start before the tap (state's `warmCards`). Each list says which of its
+// titles are in view, at most 8 a row (a row's, each grid row's); they warm once no list has scrolled for
+// `motion.viewRestMs` and the keys rest, and stop when the view moves. Never on a TV: the card the focus rests on is
+// warmed there (`useWarm`), and a slow TV's rest is the next key's time.
+const inView = new Map<string, readonly Title[]>();
+let viewTimer: ReturnType<typeof setTimeout> | undefined;
+let viewOff = (): void => undefined;
+function viewMoved(): void {
+  if (viewTimer !== undefined) clearTimeout(viewTimer);
+  viewOff();
+  viewOff = () => undefined;
+  warmCards([]);
+  viewTimer = setTimeout(() => {
+    viewTimer = undefined;
+    viewOff = atRest(() => warmCards([...inView.values()].flat()));
+  }, motion.viewRestMs);
+}
+/** A list of cards scrolled (a finger, a wheel): the view is not at rest. */
+export function noteScroll(): void {
+  if (!platform.isTV) viewMoved();
+}
+/** The titles `list` shows in view now (at most 8 of each of its rows), or none. */
+export function showInView(list: string, titles: readonly (Title | undefined)[] | undefined): void {
+  if (platform.isTV) return;
+  const shown = (titles ?? []).filter((t): t is Title => !!t);
+  const was = inView.get(list);
+  if (was && was.length === shown.length && was.every((t, i) => t.id === shown[i]!.id)) return;
+  if (shown.length) inView.set(list, shown);
+  else if (!inView.delete(list)) return;
+  viewMoved();
+}
+/** `showInView` for a mounted list: none once it unmounts. */
+export function useInView(list: string, titles: readonly (Title | undefined)[]): void {
+  const now = useRef(titles);
+  now.current = titles;
+  const key = titles.map((t) => (t ? t.id : '')).join(' ');
+  useEffect(() => {
+    showInView(list, now.current);
+  }, [list, key]);
+  useEffect(() => () => showInView(list, undefined), [list]);
+}
+
 /** What a title's card says at the bottom left of its art: the date of a release still to come ("12 mar", as ARVIO's
  *  card date), else "No source" when none of the user's sources has it. Nothing otherwise. Inside the art's box; it
  *  leaves room for the watched tick. */
@@ -171,6 +215,8 @@ export const TitleNote = memo(function TitleNote({
 
 /** A title's poster: what a grid of titles prefetches (PosterGrid's `imageOf`). */
 export const posterOf = (t: { poster?: string }): string | undefined => t.poster;
+/** A grid of titles' `titleOf`: its cells in view warm their page. */
+export const asTitle = (t: Title): Title => t;
 
 interface PosterProps {
   name: string;

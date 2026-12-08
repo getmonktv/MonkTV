@@ -13,6 +13,7 @@ import { atRest } from './keyRest';
 import { glides } from './reveal';
 import { Icon } from './Icon';
 import { MotionView, Pulse, Skel, useFrom, useLift } from './motion';
+import { noteScroll, useInView } from './Poster';
 import { Pressable, Ring, useNextChild, usePress } from './press';
 import { font, color, motion, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
@@ -100,6 +101,8 @@ function Skeleton({
   );
 }
 
+const NONE: readonly never[] = [];
+
 export interface RowProps {
   /** Stable id: the row's focus key is `row-<id>`, its cards' are `<focusPrefix>-<pos>`. */
   id: string;
@@ -112,6 +115,8 @@ export interface RowProps {
   mounted: boolean;
   /** The view has rested here: images may load. */
   images: boolean;
+  /** In the page's rested view: the titles of its cards in view warm their page (ui/Poster.tsx `showInView`). */
+  inView?: boolean;
   /** Left padding of the heading and the first card. */
   inset: number;
   /** Mount at least this many cards (a restored focus further right). */
@@ -282,6 +287,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       .filter((x): x is string => !!x);
     return urls.length ? atRest(() => platform.prefetchImages(urls)) : undefined;
   }, [images, ready, first, items, visible]);
+  // The titles in view, once the row and the page rest: their pages' logos and backdrops start (as ARVIO's card logos).
+  useInView(focusPrefix, ready && p.inView ? items.slice(first, first + Math.min(visible, 8)).map((x) => x.of) : NONE);
   // Left and Right go to the neighbour by position (it is mounted: the limit runs ahead of the focus), never by a
   // geometry search over every card; Up and Down leave the row. A row entered for the first time starts at its first card.
   const next = useCallback(
@@ -313,6 +320,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
         { paddingLeft: inset, paddingRight: inset + room },
       ]}
       onScroll={(e) => {
+        noteScroll();
         const pos = Math.max(0, Math.floor(e.nativeEvent.contentOffset.x / step));
         if (pos !== first) at(pos);
       }}

@@ -76,6 +76,8 @@ export function createCatalog(options: CatalogOptions): Catalog {
 
 const KNOWN_MAX = 30;
 const KNOWN_MS = 30 * 60_000;
+/** Logos of the cards in view (a URL, '' for none): a few rows' worth. */
+const LOGOS_MAX = 300;
 
 /** Recent details and seasons, mapped (a TMDB detail is 100-400 KB raw, a few KB mapped; the raw answer is not kept):
  *  the one copy the title page, the player and Home share. A title is kept under each id it answers to (the one asked,
@@ -83,8 +85,20 @@ const KNOWN_MS = 30 * 60_000;
 function remembered(inner: Provider): Catalog {
   const titles = lru<string, TitleDetail>(KNOWN_MAX * 2, { ttl: KNOWN_MS });
   const seasons = lru<string, Episode[]>(KNOWN_MAX, { ttl: KNOWN_MS });
+  const logos = lru<string, string>(LOGOS_MAX, { ttl: KNOWN_MS });
+  const knownLogo = (id: string): string | undefined => {
+    const t = titles.get(id);
+    return t ? (t.logo ?? '') : logos.get(id);
+  };
   return {
     ...inner,
+    async logo(id, signal) {
+      const known = knownLogo(id);
+      if (known !== undefined) return known || undefined;
+      const u = await inner.logo(id, signal);
+      logos.set(id, u ?? '');
+      return u;
+    },
     async title(id, signal) {
       const known = titles.get(id);
       if (known) return known;
@@ -102,6 +116,7 @@ function remembered(inner: Provider): Catalog {
     },
     knownTitle: (id) => titles.get(id),
     knownEpisodes: (id, season) => seasons.get(`${id}|${season}`),
+    knownLogo: (id) => knownLogo(id) || undefined,
   };
 }
 

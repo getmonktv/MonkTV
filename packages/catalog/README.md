@@ -21,7 +21,8 @@ From `@monktv/catalog`:
 - `CatalogError`: what a request rejects with (an abort is an `AbortError`); `status` is the HTTP status, 404 for an
   unknown id or page, 501 for what the provider or build cannot do
 
-A `Catalog` gives `rows(type?)`, `genreRows`, `title`, `episodes`, `knownTitle` / `knownEpisodes` (no request),
+A `Catalog` gives `rows(type?)`, `genreRows`, `title`, `logo` (the detail's logo from TMDB's light images answer),
+`episodes`, `knownTitle` / `knownEpisodes` / `knownLogo` (no request),
 `person`, `search`, `searchPeople`, `imdbRating`, `customRow`, `supports`, `preview`, `genres`, `providers`, `services`,
 `region`, `attribution` and `ready()`. A `Row` has `id`, `title`, `load(page, signal)` and `cached()`. Types: `Title`,
 `TitleDetail`, `Episode`, `Season`, `Person`, `PersonDetail`, `PersonHit`, `Credit`, `RowDef`, `ListLink`, `Option`,

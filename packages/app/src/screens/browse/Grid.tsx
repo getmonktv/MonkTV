@@ -14,6 +14,7 @@ import {
   Button,
   FocusGroup,
   Poster,
+  asTitle,
   posterOf,
   PosterGrid,
   Pulse,
@@ -186,7 +187,7 @@ interface GridAreaProps<T> {
   header?: ReactElement;
 }
 
-export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaProps<T>): ReactElement {
+export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
   const { u, items, cols, cell, posterH, rowH, inset, id } = p;
   // The grid that replaces the skeleton fades in; a list known at once shows at once.
   const skeleton = useRef(false);
@@ -284,6 +285,7 @@ export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaP
           onExit={exit}
           onEndReached={p.onEndReached}
           imageOf={posterOf}
+          titleOf={asTitle}
           inset={inset}
           header={p.header}
           footer={more}

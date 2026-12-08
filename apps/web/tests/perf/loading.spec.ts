@@ -2,9 +2,10 @@
 // front stands in for TMDB's API (proxied to the mock, +150 ms) and its image CDN (SVG art of ~20 KB, cached for a
 // year like the real CDN, +100 ms; logos 404); every other host fails to resolve, so nothing leaves this machine.
 // - phone (web build, 390×844, touch): cold start, warm start (hard: no list request before the first card), a fling
-//   (hard: images requested while it moves), a sideways swipe, a tap on a card (title name, backdrop request), and a
-//   logo that 404s (hard: asked once); the title page's opening (CPU 4×, logos served, a finger held 100 ms): ms to its
-//   first frame and to the last change in view, what moved, came late or was swapped (reported, no budget);
+//   (hard: images requested while it moves, no logo asked until it rests), a sideways swipe, a tap on a card (title
+//   name, backdrop request), and a logo that 404s (hard: asked once); the title page's opening (CPU 4×, logos served, a
+//   finger held 100 ms on a card in view at rest): ms to its first frame and to the last change in view, what moved,
+//   came late or was swapped (reported, no budget);
 // - TV (webOS build, 1920×1080, CPU 6×): the next rows' posters are requested before the key that shows them (hard),
 //   and a held key requests no image, prefetch included (hard); the title page's opening after OK on a card focused at
 //   rest, as on the phone.
@@ -385,25 +386,26 @@ test.describe('phone', () => {
       // The page names it from the detail, in the app's language: the mock's English translation is "English <name>".
       await expect(page.getByTestId('title-name')).toContainText(name ?? '');
       const P = await load(page);
-      // A resource entry shows once its load ends.
+      // The page's backdrop: asked at the tap, or before it (the card was in view at rest: warmed, a negative ms). A
+      // resource entry shows once its load ends.
       const backdrop = await page
         .waitForFunction(
-          (from) =>
-            performance
-              .getEntriesByType('resource')
-              .filter((e) => e.name.indexOf('https://image.tmdb.org/t/p/w1280/') === 0 && e.startTime >= from)
-              .map((e) => e.startTime)[0],
-          P.tapAt,
+          () => {
+            const imgs = document.querySelectorAll('[data-testid="title-box"] img');
+            const img = imgs[imgs.length - 1] as HTMLImageElement | undefined;
+            return img && performance.getEntriesByName(img.src)[0]?.startTime;
+          },
+          undefined,
           { timeout: 5000, polling: 50 },
         )
         .then(
           (h) => h.jsonValue() as Promise<number>,
-          () => -1,
+          () => undefined,
         );
       results.phoneTapTitleMs = Math.round(P.titleAt - P.tapAt);
-      results.phoneTapBackdropMs = backdrop >= 0 ? Math.round(backdrop - P.tapAt) : -1;
+      results.phoneTapBackdropMs = backdrop === undefined ? null : Math.round(backdrop - P.tapAt);
       soft(results.phoneTapTitleMs as number, 150, 'tap → title name');
-      expect(backdrop, 'the backdrop is asked for at the tap').toBeGreaterThanOrEqual(0);
+      expect(backdrop, 'the backdrop is asked for').toBeDefined();
       soft(results.phoneTapBackdropMs as number, 30, 'tap → backdrop request');
       await page.waitForTimeout(800);
       await shot(page, 'phone-title');
@@ -435,6 +437,7 @@ test.describe('phone', () => {
     await test.step('fling', async () => {
       await page.waitForTimeout(1000);
       const from = await page.evaluate(() => performance.now());
+      const fromAt = Date.now();
       await cdp.send('Input.synthesizeScrollGesture', {
         x: 195,
         y: 650,
@@ -447,6 +450,13 @@ test.describe('phone', () => {
       const P = await load(page);
       results.phoneFlingImagesDuring = await imagesIn(page, from, P.lastScroll);
       expect(results.phoneFlingImagesDuring, 'images asked while the list moves').toBeGreaterThanOrEqual(1);
+      // The cards in view warm their title page (logos: TMDB's images answer) only once the list rests.
+      const restAt = Date.now() - (await page.evaluate(() => performance.now() - window.__load.lastScroll));
+      await page.waitForTimeout(1500);
+      const logos = hits.filter((h) => h.host === 'api.themoviedb.org' && /\/images\?/.test(h.path));
+      results.phoneFlingLogoAsksDuring = logos.filter((h) => h.at >= fromAt && h.at <= restAt).length;
+      results.phoneFlingLogoAsksAtRest = logos.filter((h) => h.at > restAt).length;
+      expect(results.phoneFlingLogoAsksDuring, 'logos asked while the list moves').toBe(0);
       soft(results.phoneFlingPaintMs as number, 250, 'phone fling: last scroll → posters painted');
       await shot(page, 'phone-fling');
     });
@@ -492,6 +502,8 @@ test.describe('phone', () => {
     results.phoneTitleHeaderMs = median(runs.map((r) => r.header));
     results.phoneTitleCompleteMs = median(runs.map((r) => r.complete));
     results.phoneTitleShifts = runs.reduce((n, r) => n + r.shifts.length, 0);
+    // A card in view at rest: its logo and backdrop are in the page's first frame (the cards in view were warmed).
+    results.phoneTitleArtLate = runs.flatMap((r) => r.late.filter((l) => /^(backdrop|logoShown|title-logo) /.test(l)));
   });
 });
 

@@ -258,6 +258,31 @@ describe('TMDB', () => {
     expect(urls.map(pathOf)).toEqual(['find/tt1000001', 'movie/10003']);
   });
 
+  it("logo: the detail's pick from the light images answer, kept; a known detail asks nothing", async () => {
+    const c = tmdb();
+    expect(c.knownLogo('tmdb:movie:10003')).toBeUndefined();
+    const logo = await c.logo('tmdb:movie:10003', signal());
+    expect(urls.map(pathOf)).toEqual(['movie/10003/images']);
+    expect(new URL(urls[0]!).searchParams.get('include_image_language')).toBe('it,en,null');
+    expect(c.knownLogo('tmdb:movie:10003')).toBe(logo);
+    expect(await c.logo('tmdb:movie:10003', signal())).toBe(logo);
+    expect(urls.length).toBe(1);
+    // The same URL the detail gives the page.
+    expect((await c.title('tmdb:movie:10003', signal())).logo).toBe(logo);
+    // No logo: known as none, not asked again.
+    local['movie/10006/images'] = { id: 10006, logos: [] };
+    expect(await c.logo('tmdb:movie:10006', signal())).toBeUndefined();
+    urls = [];
+    expect(await c.logo('tmdb:movie:10006', signal())).toBeUndefined();
+    expect(urls).toEqual([]);
+    // A title already detailed answers from its detail.
+    const other = tmdb();
+    const d = await other.title('tmdb:movie:10003', signal());
+    urls = [];
+    expect(await other.logo('tmdb:movie:10003', signal())).toBe(d.logo);
+    expect(urls).toEqual([]);
+  });
+
   it('more like this: recommendations first, else similar; the director once, first; each actor once', async () => {
     patch = (p, j) =>
       p === 'movie/10006'

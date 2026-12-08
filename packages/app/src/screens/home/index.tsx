@@ -678,6 +678,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           inset={inset}
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= imagesTo}
+          inView={i >= rested.from && i <= rested.to}
           active={inRows ? focusedRow === b.id : undefined}
           opens={large ? !notTitles(b) : u.tv}
           logo={(u.tv || large) && focusedRow === b.id ? heroLogo : undefined}

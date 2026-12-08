@@ -242,6 +242,36 @@ export function coolTitle(id: string): void {
   warm.ctl.abort();
   warm = undefined;
 }
+let cards = new Map<string, AbortController>();
+/** The titles of the cards in view once the view rests (touch and mouse: `ui/Poster.tsx` `showInView`), as ARVIO's
+ *  card logos: the backdrop their page shows first (the card's) and, by night, their logo (`catalog.logo`, TMDB's
+ *  light images answer, kept by the catalog) start into the device's image cache, so a tap opens the page with them.
+ *  A title no longer given stops (its request with it). Never a detail, a stream or a source. */
+export function warmCards(titles: readonly Title[]): void {
+  const next = new Map<string, AbortController>();
+  const art: string[] = [];
+  const catalog = getCatalog();
+  for (const t of titles) {
+    if (next.has(t.id)) continue;
+    const had = cards.get(t.id);
+    if (had) {
+      next.set(t.id, had);
+      continue;
+    }
+    const ctl = new AbortController();
+    next.set(t.id, ctl);
+    if (t.backdrop) art.push(t.backdrop);
+    // A logo shows only by night (ui/Logo.tsx).
+    if (color.dark)
+      catalog.logo(t.id, ctl.signal).then(
+        (u) => u && !ctl.signal.aborted && platform.prefetchImages([u]),
+        () => undefined,
+      );
+  }
+  for (const [id, ctl] of cards) if (!next.has(id)) ctl.abort();
+  cards = next;
+  if (art.length) platform.prefetchImages(art);
+}
 /** A title the user opened this session, as the card showed it. */
 export function openedTitle(id: string): Title | undefined {
   return opened.get(id);

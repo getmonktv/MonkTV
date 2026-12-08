@@ -623,7 +623,7 @@ function searchSeries(cat: Catalog, q: Query) {
 }
 
 /** TMDB v3 route: path after '/3/', query. Returns {status, json}. */
-export function tmdb(cat: Catalog, path: string, q: Query) {
+export function tmdb(cat: Catalog, path: string, q: Query): { status: number; json: unknown } {
   if (q.get('api_key') !== TMDB_KEY)
     return {
       status: 401,
@@ -813,6 +813,11 @@ export function tmdb(cat: Catalog, path: string, q: Query) {
   if ((m = /^tv\/(\d+)$/.exec(path))) {
     const s = cat.seriesOfTmdb(Number(m[1]));
     return s < 0 || s % 10 === 9 ? nf : { status: 200, json: tvRecord(cat, s, lng, app) };
+  }
+  // A title's images alone: what append_to_response=images adds to its record.
+  if ((m = /^(movie|tv)\/(\d+)\/images$/.exec(path))) {
+    const r = tmdb(cat, `${m[1]}/${m[2]}`, { get: (k) => (k === 'append_to_response' ? 'images' : q.get(k)) });
+    return r.status === 200 ? { status: 200, json: { id: Number(m[2]), ...(r.json as { images: object }).images } } : r;
   }
   if ((m = /^tv\/(\d+)\/season\/(\d+)$/.exec(path))) {
     const s = cat.seriesOfTmdb(Number(m[1])),

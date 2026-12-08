@@ -271,6 +271,8 @@ export const motion = {
   billboardRestMs: 420,
   /** Images get their source only after this much key rest. */
   imageRestMs: 120,
+  /** A list rests once it has not scrolled for this long: the cards in view warm their title page (ui/Poster.tsx). */
+  viewRestMs: 250,
   /** A category rail applies the focused entry after this much rest. */
   railRestMs: 200,
   /** CH± presses become one open after this much rest. */

@@ -176,6 +176,11 @@ export function createCinemeta(language: string): Provider {
       );
     },
     title,
+    // Cinemeta's meta names its logo on metahub by IMDb id: no request.
+    logo: (id) => {
+      const imdb = imdbOf(id);
+      return Promise.resolve(imdb ? `https://images.metahub.space/logo/medium/${imdb}/img` : undefined);
+    },
     services: () => Promise.resolve([]),
     searchPeople: () => Promise.resolve([]),
     person: (id) => Promise.reject(fail(`Cinemeta: no person ${id}`, 404)),

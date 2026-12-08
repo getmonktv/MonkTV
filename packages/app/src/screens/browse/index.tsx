@@ -492,6 +492,7 @@ function Rows({
           inset={u.gutter}
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= rested.to + 1}
+          inView={i >= rested.from && i <= rested.to}
           active={inRows ? focusedRow === b.id : undefined}
           opens={u.tv}
           logo={u.tv && focusedRow === b.id ? heroLogo : undefined}

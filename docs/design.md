@@ -523,12 +523,15 @@ What each component adds to that model (rest · focus · selected; pressed and d
   known: the card's backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the
   actions; what comes later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the
   logo), so nothing moves. The title the user rests on (a TV card focused at rest, a card a finger holds) or opens
-  starts its detail, backdrop and logo at once, so on a TV the page usually opens with them all.
+  starts its detail, backdrop and logo at once, so on a TV the page usually opens with them all. A phone, a tablet or
+  a mouse rests on no card: as ARVIO's card logos, the cards in view once the page and its rows stop scrolling (at most
+  8 a row) start their backdrop and (by night) logo, so a tap usually opens the page with them.
 - **Card notes.** A title's card says one thing at the bottom left of its art, in a small Night pill: the date of a
   release still to come ("12 mar", with the year when it is not this one; ARVIO's card date), else "No source" when
   none of the user's sources has it. Nothing on Continue watching or channels; an opened TV card has it top left. An
   add-on or a server is asked only about the title the user rests on (a TV card focused at rest, a held card, the
-  title page): scrolling never sends a request.
+  title page): scrolling never sends a request. Once a phone's or a mouse's view rests, the catalog alone is asked
+  about the cards in view (their logos: TMDB's images, at most 8 a row), never a source.
 - **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
   user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
   then a format the device only may play, then one it cannot): the list's order is the retry order, so no row is

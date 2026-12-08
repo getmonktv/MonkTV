@@ -307,7 +307,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (never a poster swapped for a backdrop); a series' season bar and episodes are skeletons until the detail.
   An image that fails (a logo that 404s), prefetched or shown, is not asked again for 10 minutes: one memory in the
   platform (`noteImageFailed` / `imageFailed`), read by `ui/Image.tsx` `failedLately` and by every `prefetchImages`;
-  an opened title's page asks for its logo itself, so a failing logo is asked once.
+  an opened title's page asks for its logo itself, so a failing logo is asked once. A phone or a mouse rests on no card, so, as ARVIO's card logos, the cards in view warm
+  too (`ui/Poster.tsx` `showInView`: each `Row` in its page's rested view and each `PosterGrid` with `titleOf` names
+  its titles in view, 8 a row at most; never on a TV): once no list scrolled for `motion.viewRestMs` and the keys
+  rest, `state` `warmCards` prefetches their card backdrop and, by night, their logo (`catalog.logo`: TMDB's
+  `/images` answer, 6-14 KB gzipped where a detail is 43-92 KB, the same pick as the detail's; Cinemeta's metahub
+  URL), and gives up whatever the next scroll or an unmount leaves out. The page shows `knownLogo` until its detail.
   `loading.spec.ts` measures tap / OK → the page complete and what moved or came late.
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
@@ -353,7 +358,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   grid on screen or under the title page); an older list's first page comes back from the catalog's store. Catalog
   answers: 30 raw ones per provider (list pages, searches; 30 min); TMDB details and seasons are kept only mapped, once
   for every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas;
-  the title warmed for the page is one at a time (`warmTitle`), its images in the device's image cache.
+  the title warmed for the page is one at a time (`warmTitle`), its images in the device's image cache. Logos of the
+  cards in view: 300 URLs (`knownLogo`, 30 min); the cards warmed are only those in view (`warmCards`).
   Sources keep the answers of their last 10 titles each (`memoRecent`): an add-on's streams and subtitles, a panel's
   or portal's episodes of a series. Cards keep the last 300 "has a source" answers from the device and 200 asked of
   add-ons or servers (30 min). Also the last 10 people, 300 IMDb scores and 20 trailer streams; Home keeps the rows it
