@@ -374,6 +374,12 @@ test.describe('phone', () => {
     await shot(page, 'N3-phone-pull-hint', false);
     // It stays until closed, and takes the tap: nothing under it opens. Seen only then, never again.
     expect(((await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints ?? []).includes('pull-search')).toBe(false);
+    // Only the card takes the touch: beside it, the page gets it.
+    const beside = await tip.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return !!document.elementFromPoint(r.left / 2, r.top + r.height / 2)?.closest('[aria-live]');
+    });
+    expect(beside).toBe(false);
     await tip.tap();
     await expect(tip).toHaveCount(0);
     await expect(page.getByTestId('screen-home')).toBeVisible();
