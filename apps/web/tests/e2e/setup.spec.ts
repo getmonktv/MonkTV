@@ -43,6 +43,21 @@ async function watchFor(page: Page, id: string): Promise<() => Promise<boolean>>
   return () => page.evaluate((id) => !!(window as unknown as Record<string, boolean>)[`seen:${id}`], id);
 }
 
+/** From now on, whether the monk shown now draws his ring: the same node (not one mounted anew, which shows the new
+ *  third at once) starts an animation. */
+async function watchSweep(page: Page): Promise<() => Promise<{ same: boolean; drawn: number }>> {
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="setup-mark"]') as HTMLElement & { seen?: number };
+    el.seen = 0;
+    el.addEventListener('animationstart', () => (el.seen! += 1));
+  });
+  return () =>
+    page.evaluate(() => {
+      const el = document.querySelector('[data-testid="setup-mark"]') as (HTMLElement & { seen?: number }) | null;
+      return { same: el?.seen !== undefined, drawn: el?.seen ?? 0 };
+    });
+}
+
 /** Down (or Up) until the focus is on `id`, as a remote would. */
 async function keysTo(page: Page, id: string, key = 'ArrowDown', most = 8): Promise<void> {
   for (let i = 0; i < most && (await focusedTestId(page)) !== id; i++) await press(page, key);
@@ -66,11 +81,15 @@ test.describe('first run', () => {
     await press(page, 'Enter');
     await expect.poll(() => focusedTestId(page)).toBe('setup-next');
     await shot(page, 'G1-name-typed');
+    const sweep = await watchSweep(page);
     await press(page, 'Enter', 1, 400);
 
-    // Avatar: two thirds; the remote starts on the picture shown (the first profile's: the cat).
+    // Avatar: two thirds, drawn by the monk who stays (not cut in); the remote starts on the picture shown (the first
+    // profile's: the cat).
     await expect(page.getByTestId('setup-step-avatar')).toBeVisible();
     await expect(page.getByTestId('mark-drawn-2')).toBeVisible();
+    expect((await sweep()).same).toBe(true);
+    expect((await sweep()).drawn).toBeGreaterThan(0);
     await expect.poll(() => focusedTestId(page)).toBe('profile-avatar-cat');
     await press(page, 'ArrowRight', 2);
     await expect.poll(() => focusedTestId(page)).toBe('profile-avatar-rabbit');

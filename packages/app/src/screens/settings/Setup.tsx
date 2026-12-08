@@ -336,8 +336,9 @@ function Frame({
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
       <View style={{ flex: 1 }} testID={`setup-step-${step}`}>
+        {/* Not keyed by the step: the guide's column, the monk with it, stays mounted and draws the next third (the
+            answer has its own key). */}
         <ScrollPage
-          key={step}
           contentStyle={{
             minHeight: height,
             alignItems: 'center',

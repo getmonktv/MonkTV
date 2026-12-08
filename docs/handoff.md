@@ -38,7 +38,9 @@ a channel) failed once under load, then passed alone three times (102 passed bef
 skipped (setup.spec G2 at 375×667, 390×844, 430×932, Day and Night); looked at again headless as a user: WebKit as an
 iPhone through every step on a new device in Day and Night, an added profile, the picker, a kids profile at Avatar;
 Chromium at 1920×1080 by keys and 1440×900 / 1024×700 by mouse; the thirds, the avatar stamp and the hand-off frame by
-frame (slowed 10×); reduced motion. Never run on a device: the iOS keyboard bar and glass ‹, Android's back (leaving from Name) and IME, the
+frame (slowed 10×); reduced motion. The thirds were looked at on phones only: wide screens and TVs mounted the monk
+anew at each step and cut to the next third, until the guide's column was kept (setup.spec G1 now checks the same monk
+draws it; looked at frame by frame at 1920×1080, 1440×900 and 1280×720). Never run on a device: the iOS keyboard bar and glass ‹, Android's back (leaving from Name) and IME, the
 tvOS keyboard, the Tizen, webOS and VIDAA IME on the big field (webOS's lower third), Vega's clips, the hand-off and the
 sweep on the native driver, the avatar stamp and haptic on native, the exit dialog over Name on a Samsung, LG or VIDAA set.
 
