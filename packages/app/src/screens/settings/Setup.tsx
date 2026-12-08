@@ -33,6 +33,7 @@ import {
   Text,
   TextField,
   motion,
+  ringRoom,
   setFocus,
   useChrome,
   useFrom,
@@ -55,9 +56,9 @@ export interface SetupSaved {
 
 const NAME_MAX = 40;
 
-/** Where the monk is in the window, measured as each step lays out (his place in the band, or at the top of the guide's
- *  column, which each step lays out anew): the hand-off starts there, also after a form's pop that ends the first run
- *  before List draws again. */
+/** Where the monk is in the window, measured as he and the guide's column lay out (his place in the band, or at the top
+ *  of the guide's column, neither of which scrolls): the hand-off starts there, also after a form's pop that ends the
+ *  first run before List draws again. */
 let markAt: { x: number; y: number; size: number } | undefined;
 let handoffs = 0;
 
@@ -267,6 +268,8 @@ export function SetupPage({
       step={step}
       back={backButton}
       mark={mark}
+      markSize={size}
+      onGuide={measure}
       question={question}
       help={helpLine}
       subject={u.stacked ? null : subject}
@@ -277,12 +280,15 @@ export function SetupPage({
 }
 
 /** The page: on phones one centred column, a fixed band (the ‹ row, the monk, the question) over the answer, which
- *  scrolls, and the main button in a bar on the keyboard; on wide screens and TVs two columns centred together, the
- *  guide's (the monk, the question, the help line, the subject) and the answer's with its button under it. */
+ *  scrolls, and the main button in a bar on the keyboard; on wide screens and TVs two columns side by side, the
+ *  guide's (the monk, the question, the help line, the subject), which stands still, and the answer's with its button
+ *  under it, which alone scrolls. */
 function Frame({
   step,
   back,
   mark,
+  markSize,
+  onGuide,
   question,
   help,
   subject,
@@ -292,6 +298,9 @@ function Frame({
   step: SetupStep;
   back: ReactNode;
   mark: ReactNode;
+  markSize: number;
+  /** The guide's column laid out (wide): the monk's place in the window is measured again. */
+  onGuide(): void;
   question: ReactNode;
   help: ReactNode;
   subject: ReactNode;
@@ -301,7 +310,7 @@ function Frame({
   const u = useUi();
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  // The page has the whole screen (no menu): the columns centred in it, the page scrolling only when they do not fit.
+  // The page has the whole screen (no menu).
   const { height } = useWindowDimensions();
   if (u.stacked)
     return (
@@ -333,34 +342,51 @@ function Frame({
         </KeyboardAvoidingView>
       </View>
     );
+  // Wide: the guide's column stands still, the monk at the same place on every step (his foot just over the middle,
+  // the question from just under it), and never scrolls; only the answer's column does, when it does not fit, inside
+  // the TV safe area (60 pt tvOS, 27 dp Android TV, 5 % webOS and Tizen), centred while it fits.
+  const tall = height - insets.top - insets.bottom;
+  const safe = u.px(60);
+  const room = ringRoom(u);
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
-      <View style={{ flex: 1 }} testID={`setup-step-${step}`}>
-        {/* Not keyed by the step: the guide's column, the monk with it, stays mounted and draws the next third (the
-            answer has its own key). */}
-        <ScrollPage
-          contentStyle={{
-            minHeight: height,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: u.gutter,
-            paddingTop: insets.top + u.size(24, 48),
-            paddingBottom: insets.bottom + u.size(24, 48),
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', width: u.px(1536), maxWidth: '100%' }}>
-            <View style={{ width: u.px(560), flexShrink: 1 }}>
-              {mark}
-              <View style={{ marginTop: u.px(32) }}>{question}</View>
-              {help}
-              {subject ? <View style={{ marginTop: u.px(32) }}>{subject}</View> : null}
-            </View>
-            <View style={{ width: u.px(880), flexShrink: 1, marginLeft: u.px(96) }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingHorizontal: u.gutter,
+        }}
+        testID={`setup-step-${step}`}
+      >
+        <View style={{ flex: 1, flexDirection: 'row', width: u.px(1536), maxWidth: '100%' }}>
+          {/* Not keyed by the step: the monk stays mounted and draws the next third. */}
+          <View
+            onLayout={onGuide}
+            style={{
+              width: u.px(560),
+              flexShrink: 1,
+              paddingTop: Math.max(safe, Math.round(tall / 2 - markSize - u.px(16))),
+            }}
+          >
+            {mark}
+            <View style={{ marginTop: u.px(32) }}>{question}</View>
+            {help}
+            {subject ? <View style={{ marginTop: u.px(32) }}>{subject}</View> : null}
+          </View>
+          <View style={{ width: u.px(880), flexShrink: 1, marginLeft: u.px(96) }}>
+            {/* Keyed by the step: each answer starts at its top. Wider by the focus ring's room, which it insets. */}
+            <ScrollPage
+              key={step}
+              style={{ marginHorizontal: -room }}
+              contentStyle={{ minHeight: tall, justifyContent: 'center', paddingVertical: safe }}
+            >
               {answer}
               <View style={{ marginTop: u.size(16, 32), alignItems: 'flex-start' }}>{button}</View>
-            </View>
+            </ScrollPage>
           </View>
-        </ScrollPage>
+        </View>
         {/* The way back on touch and with a mouse, as every page's header; a TV has its remote's Back. */}
         {u.tv || !back ? null : (
           <View style={{ position: 'absolute', top: insets.top + 8, left: u.gutter }}>{back}</View>

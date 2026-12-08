@@ -107,6 +107,15 @@ test.describe('first run', () => {
     await expect(page.getByTestId('setup-next')).toContainText('Later');
     await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
     await shot(page, 'G1-list');
+    // The chooser and Later are taller than 1080 with the TV safe area: only the answer's column scrolls to Later, the
+    // monk and the question stand still (the hand-off starts where he is).
+    const still = async () => (await page.getByTestId('setup-mark').boundingBox())!.y;
+    const was = await still();
+    await keysTo(page, 'setup-next');
+    expect(await still()).toBe(was);
+    const later = (await page.getByTestId('setup-next').boundingBox())!;
+    expect(later.y + later.height).toBeLessThanOrEqual(1080 - 54);
+    await keysTo(page, 'add-kind-link', 'ArrowUp');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('settings-form')).toBeVisible();
     await page.getByTestId('add-scope-me').click();

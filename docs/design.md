@@ -549,9 +549,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 - **Centred.** Single-purpose pages (sign-in, dialogs, empty states, forms on wide screens) sit in a centred
   column with a title on top. Phones use the full width. The first run is the exception on wide screens and TVs: two
-  columns centred together (the guide's, 560: the monk, the question, its help line and subject; 96 apart, the
-  answer's, 880, with its button under it), since the avatar rows and the kind chooser do not fit under the monk in
-  1080 px; on phones one column, the monk and the question in a fixed band over the answer.
+  columns side by side (the guide's, 560: the monk, the question, its help line and subject, standing still with the
+  monk at the same place on every step, his foot just over the middle; 96 apart, the answer's, 880, with its button
+  under it, centred, the only one that scrolls when it does not fit, inside the TV safe area, 60 top and bottom),
+  since the avatar rows and the kind chooser do not fit under the monk in 1080 px; on phones one column, the monk and
+  the question in a fixed band over the answer.
 - **Content first.** Posters, backdrops and video take the space; chrome stays small and fades while watching.
 - **Choices and confirmations are centred dialogs**, as ARVIO (about 230 dialogs, a handful of side panels). A side
   panel only where what is behind it must stay visible: over a playing video (tracks, episodes, sources, the live
