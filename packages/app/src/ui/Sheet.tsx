@@ -82,12 +82,15 @@ interface SheetProps extends OverlayProps {
   /** 'full': from the status bar to the bottom on phones (a long list with a filter at the top); the side sheet
    *  elsewhere. Default: as tall as its content. */
   size?: 'auto' | 'full';
+  /** A page inside the sheet (a language's subtitles): Back, and on touch an arrow before its title, do this; ✕, the
+   *  cover and a drag still close the sheet. */
+  onBack?(): void;
 }
 
 /** Where a closing overlay is giving the focus back, until the next frame. */
 let handedTo: string | undefined;
 
-function useOverlayFocus(p: OverlayProps) {
+function useOverlayFocus(p: OverlayProps & { onBack?(): void }) {
   const leaving = useContext(LeavingContext);
   const { ref, focusKey, focusSelf } = useFocusable({
     focusKey: p.focusKey,
@@ -108,22 +111,40 @@ function useOverlayFocus(p: OverlayProps) {
     });
     void setFocus(to);
   }, []);
+  const initial = useRef(p.initialFocus);
   useEffect(() => {
     // An overlay that opens as another closes (a menu's choice asks a PIN) gives the focus back where that one would:
     // the focus has not moved there yet.
     before.current = handedTo ?? getCurrentFocusKey();
-    focusSelf();
-    return restore;
+    // The child asked for may mount a few frames late (a list's rows): the focus waits for it, rather than going to
+    // whatever is there first (norigin would pick by position, later, over the row's own focus).
+    const want = initial.current;
+    let raf = 0,
+      n = 0;
+    const tick = (): void => {
+      if (want && doesFocusableExist(want)) void setFocus(want);
+      else if (want && ++n < 30) raf = requestAnimationFrame(tick);
+      else focusSelf();
+    };
+    if (want && !doesFocusableExist(want)) raf = requestAnimationFrame(tick);
+    else focusSelf();
+    return () => {
+      cancelAnimationFrame(raf);
+      restore();
+    };
   }, [focusSelf, restore]);
   useEffect(() => {
     if (leaving) restore();
   }, [leaving, restore]);
   const close = useRef(p.onClose);
   close.current = p.onClose;
-  // Modal: Back closes it, every other key goes to the focus system (or on, for `pass`).
+  const back = useRef(p.onBack ?? p.onClose);
+  back.current = p.onBack ?? p.onClose;
+  // Modal: Back closes it (or goes back from a page inside), every other key goes to the focus system (or on, for
+  // `pass`).
   useKey((e) => {
     if (e.key === 'back') {
-      if (e.type === 'down' && !e.repeat) close.current();
+      if (e.type === 'down' && !e.repeat) back.current();
       return true;
     }
     return p.pass && p.pass.indexOf(e.key) >= 0 ? false : 'focus';
@@ -214,6 +235,18 @@ function SheetBody(p: SheetProps): ReactElement {
     ) : null
   ) : (
     <View style={st.head}>
+      {p.onBack ? (
+        <View style={{ marginRight: 12 }}>
+          <IconButton
+            icon="chevron-left"
+            label={t.back}
+            onPress={p.onBack}
+            testID="sheet-back"
+            size={44}
+            focusable={false}
+          />
+        </View>
+      ) : null}
       <Text variant="title" numberOfLines={2} style={{ flex: 1 }}>
         {p.title ?? ''}
       </Text>

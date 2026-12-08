@@ -38,6 +38,8 @@ interface BaseProps<T> {
   inset?: number;
   /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
   scroll?: object;
+  /** Drawn after the last item, in the scroll (`items` only): controls that go with the list (a panel's delay). */
+  footer?: ReactNode;
   testID?: string;
 }
 export type FocusListProps<T> = BaseProps<T> &
@@ -217,7 +219,16 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           style={{ flex: 1 }}
           // Room for the first and the last cell's ring, which the scroll view would clip.
           ListHeaderComponent={RingSpace}
-          ListFooterComponent={RingSpace}
+          ListFooterComponent={
+            p.footer ? (
+              <View style={{ paddingHorizontal: inset }}>
+                {p.footer}
+                <RingSpace />
+              </View>
+            ) : (
+              RingSpace
+            )
+          }
           // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
           {...platform.listScroll}
           {...p.scroll}

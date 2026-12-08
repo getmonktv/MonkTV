@@ -64,6 +64,8 @@ export type IconName =
   | 'profile'
   | 'upload'
   | 'pip'
+  /** Speed: a dial. */
+  | 'speed'
   /** Live: the playing bars (a channel that plays, Back to live), in the accent (accentOnSolid on a solid fill). */
   | 'playing';
 
@@ -260,6 +262,13 @@ function shapes(name: IconName, c: string): ReactElement {
       );
     case 'close':
       return <Path d="M6 6l12 12M18 6L6 18" />;
+    case 'speed':
+      return (
+        <>
+          <Path d="M4.5 17a7.5 7.5 0 1 1 15 0" />
+          <Path d="M12 17l3.5-4.5" />
+        </>
+      );
     case 'pip':
       return (
         <>
