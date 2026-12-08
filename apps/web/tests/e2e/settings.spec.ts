@@ -188,6 +188,69 @@ test.describe('TV', () => {
     await shot(page, 'SET10-tv-sources');
   });
 
+  test('SET21. Hide unavailable: a Home row with none of its titles stays hidden while the rows around it page on', async ({
+    page,
+  }) => {
+    // Popular movies' first page: only films no library has (the mock's outsiders), with more pages to come.
+    const outside = ['Quartz Meridian', 'The Paper Lighthouse', 'Vela Nona', 'Zephyr Protocol', 'Kumquat Season'];
+    await page.route(/^https:\/\/api\.themoviedb\.org\/3\/movie\/popular\?/, (r) =>
+      r.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: {
+          page: 1,
+          total_pages: 3,
+          total_results: 60,
+          results: outside.map((title, k) => ({
+            id: 900001 + k,
+            title,
+            original_title: title,
+            release_date: `${k === 1 ? new Date().getUTCFullYear() + 1 : 2020 + k}-03-15`,
+            adult: false,
+            vote_average: 6.5,
+            vote_count: 100,
+          })),
+        },
+      }),
+    );
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('src-hide-missing').click();
+    await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'true');
+    // A new start with the setting on: the rows come from the device's store, their titles asked again.
+    await page.reload();
+    await expect(page.getByTestId('row-popular-series')).toBeAttached();
+    await expect(page.getByTestId('row-popular-movie')).toHaveCount(0);
+    // Down to the rows below it by the remote: they load, and it is known to have none.
+    await press(page, 'ArrowDown', 1, 400);
+    await expect.poll(() => focusedTestId(page)).toBe('card-home-trending-0');
+    for (let i = 0; i < 12 && (await focusedTestId(page)) !== 'card-home-on-the-air-0'; i++)
+      await press(page, 'ArrowDown', 1, 400);
+    expect(await focusedTestId(page)).toBe('card-home-on-the-air-0');
+    await page.waitForTimeout(800);
+    // From here, Home's height and the focused row's place, frame by frame.
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: string[] };
+      w.seen = [];
+      const look = (): void => {
+        const row = document.querySelector('[data-testid="row-on-the-air"]')!;
+        let el = row.parentElement;
+        while (el && el.scrollHeight <= el.clientHeight + 4) el = el.parentElement;
+        const now = `${el?.scrollHeight} ${Math.round(row.getBoundingClientRect().top)}`;
+        if (now !== w.seen[w.seen.length - 1]) w.seen.push(now);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    // That row to its end: its next pages load, one after another.
+    await press(page, 'ArrowRight', 30, 150);
+    await page.waitForTimeout(800);
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    // Nothing above it came back: Home's height and the row's place never changed.
+    expect(seen).toHaveLength(1);
+    await expect(page.getByTestId('row-popular-movie')).toHaveCount(0);
+    await shot(page, 'SET21-tv-home');
+  });
+
   test('SET12. the account check off: CH+ opens at once and the provider decides', async ({ page }) => {
     await openApp(page);
     await addPanel(page, 'click', 'maxcons=1;maxconn=1;tslag=4000');

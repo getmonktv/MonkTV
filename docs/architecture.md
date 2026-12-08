@@ -257,8 +257,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   old answer until the new one is known. Off, every list is the same object as before. Lists of the user's own (Library,
   Watchlist row, Continue watching) are never filtered. One mechanism, applied as data where each screen reads its
   lists: `useLists().get` (Movies, Series, View all, Search's Discover rows and grid), Home's rows and heroes
-  (`shownList` over its row data), and `shown` on Search's results, a person's, a service's and the title page's titles;
-  a visit's heroes picked before the setting was on are filtered too.
+  (`shownList` over its row data; a row it leaves empty keeps its data, as `onlyRows` keeps every row Home holds, drawn
+  or not, so it stays hidden and never comes back as a skeleton), and `shown` on Search's results, a person's, a
+  service's and the title page's titles; a visit's heroes picked before the setting was on are filtered too.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use

@@ -210,7 +210,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     }
     return out;
   }, [data, avail]);
-  /** The ids of the catalog rows Home shows (set below, once the blocks are known): only those stay loaded. */
+  /** The ids of the catalog rows Home holds, those left empty too (set below, with the blocks): only those stay loaded. */
   const shown = useRef<ReadonlySet<string> | undefined>(undefined);
   const setData = useCallback(
     (f: (d: Readonly<Record<string, RowData>>) => Readonly<Record<string, RowData>>) => {
@@ -307,7 +307,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       })),
     [mine, large, watchedSet],
   );
-  const blocks = useMemo(() => {
+  // `held`: the catalog rows Home holds, drawn or not (a row Hide unavailable leaves empty keeps its data, so it stays
+  // settled and hidden, and is not loaded again).
+  const { blocks, held } = useMemo(() => {
     // The user's rows and the services: shown when they have cards (the services also while they load).
     const own: Record<string, Omit<Block, 'id'>> = {
       continue: { kind: 'continue', title: t.continueWatching, shape: large ? 'card' : 'wide', items: contItems },
@@ -316,6 +318,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       favs: { kind: 'favs', title: t.favouriteChannels, shape: large ? 'card' : 'wide', items: favItems },
     };
     const out: Block[] = [];
+    const ids: string[] = [];
     for (const e of order) {
       if (out.length >= ROW_LIMIT) break;
       const o = own[e.id];
@@ -325,6 +328,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       }
       const row = e.custom ? custom.get(e.id) : (builtIn.get(e.id) ?? addons.get(e.id));
       if (!row) continue;
+      ids.push(row.id);
       const d = view[row.id];
       if (d && rowSettled(d) && !d.titles.length) continue;
       const style = e.custom ? e.custom.style : row.style;
@@ -358,7 +362,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         items,
       });
     }
-    return out;
+    return { blocks: out, held: ids };
   }, [order, contItems, favItems, mineItems, serviceItems, builtIn, addons, custom, view, lang, t, large, watchedSet]);
   const failed =
     builtIn.size > 0 &&
@@ -390,10 +394,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     () => heroRows(order.flatMap((e) => (e.custom || !builtIn.has(e.id) ? [] : [builtIn.get(e.id)!]))),
     [order, builtIn],
   );
-  shown.current = useMemo(
-    () => new Set(blocks.flatMap((b) => (b.row ? [b.row.id] : [])).concat(heroFrom.map((r) => r.id))),
-    [blocks, heroFrom],
-  );
+  shown.current = useMemo(() => new Set(held.concat(heroFrom.map((r) => r.id))), [held, heroFrom]);
   // Picked before Hide unavailable was turned on: without what it hides.
   const visit = visitOf(catalog, heroFrom, view);
   const pages = useMemo(() => visit && avail.shown(visit), [visit, avail]);

@@ -48,7 +48,7 @@ the avatars' WebP on Vega (Amazon does not list its Image's formats), the film r
 page by page from storage (measured only in Chromium, up to the mock's 300k channels; never on a TV's IndexedDB, the
 native SQLite store or Vega's AsyncStorage), and the cards' release dates and "No source" (seen only in Chromium, phone
 and TV sizes; Hermes' and Vega's `Intl` short months never checked), and Hide unavailable (Dec 2026: vitest, e2e SET20 in
-Chromium and WebKit as an iPhone, S20 by keys in Chromium at 1920×1080, and a headless look at phone and TV sizes; never
+Chromium and WebKit as an iPhone, S20 and SET21 by keys in Chromium at 1920×1080, and a headless look at phone and TV sizes; never
 on a device, never a big panel's index on a slow TV), and the guide status (only the mock's guides
 in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a browser's CORS refusal of a guide), and the live controls (pause, ±10 s, Back to live, the media keys: only
 in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel holding a paused stream, mpv, Media3 or

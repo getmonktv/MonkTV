@@ -64,7 +64,8 @@ export const rowSettled = (d: RowData): boolean => d.done || (!!d.trimmed && !d.
 
 export const loadedRows = new WeakMap<Catalog, Readonly<Record<string, RowData>>>();
 
-/** The loaded rows Home still shows (`ids`): a list removed, an add-on gone or a row hidden leaves memory. */
+/** The loaded rows Home still holds (`ids`, those Hide unavailable leaves empty too): a list removed, an add-on gone or
+ *  a row hidden leaves memory. */
 export function onlyRows(
   rows: Readonly<Record<string, RowData>>,
   ids: ReadonlySet<string>,
