@@ -1,8 +1,9 @@
 // A short list whose rows the user puts in order, in place (sources' Play order, Home's rows). Each row is numbered.
 // Remote: OK held lifts the focused row ("Moving"), Up and Down carry it (the numbers follow), OK or Back drops it where
-// it is. Touch: a row held lifts and follows the finger; its number is a grip that drags at once; the page scrolls at
-// its edges. One `onMove` per drop, never per step. Rows are keyed and focus-keyed by position (`<prefix>-<pos>`), so a
-// carried row's focus follows it to each new position. Not virtualized: for lists of tens of rows in a ScrollPage.
+// it is. Touch: a row held lifts and follows the finger; its number is a grip that drags at once; while a row is carried
+// the page scrolls only at its edges. One `onMove` per drop, never per step. Rows are keyed and focus-keyed by position
+// (`<prefix>-<pos>`), so a carried row's focus follows it to each new position. Not virtualized: for lists of tens of
+// rows in a ScrollPage.
 import {
   memo,
   useCallback,
@@ -153,6 +154,9 @@ export function ReorderList<T>(p: ReorderListProps<T>): ReactElement {
       },
     };
     function set(k: Carry | undefined): void {
+      // While a row is carried the page does not scroll under the finger (only at its edges, `by`): a native scroll
+      // view's own pan would move the page with the row.
+      if (DRAGS && !k !== !c.carry) ref.current.scroll?.lock(!!k);
       c.carry = k;
       setCarryState(k);
     }

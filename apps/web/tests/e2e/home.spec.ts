@@ -19,6 +19,7 @@ import {
   putKv,
   restartWith,
   shot,
+  touchDrag,
 } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
@@ -90,6 +91,12 @@ async function openHomeRows(page: Page): Promise<void> {
   else await page.getByTestId('settings-tab-home').click();
   await expect(page.getByTestId('settings-home')).toBeVisible();
 }
+/** The list with the item at `from` put at `to`. */
+const carried = <T>(xs: readonly T[], from: number, to: number): T[] => {
+  const out = xs.slice();
+  out.splice(to, 0, ...out.splice(from, 1));
+  return out;
+};
 const rowLine = (page: Page, name: string | RegExp) =>
   page.locator('[data-testid^="home-row-"][role="button"]').filter({ hasText: name });
 
@@ -183,6 +190,94 @@ test.describe('phone', () => {
     await page.getByTestId('menu-home').click();
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     expect((await homeRows(page)).filter((r) => r.indexOf('c-') === 0)).toEqual([]);
+  });
+  test("H12. @phone a carried row moves alone: the page stays still under the finger (a held row, the number), scrolls at the window's edge, and scrolls again after the drop", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openHomeRows(page);
+    const names = (): Promise<string[]> =>
+      page
+        .locator('[data-testid^="home-row-"][role="button"]')
+        .evaluateAll((els) =>
+          els
+            .filter((e) => /^home-row-\d+$/.test(e.getAttribute('data-testid')!))
+            .map((e) => e.getAttribute('aria-label')!.replace(/^\d+\. /, '')),
+        );
+    // The page's scroll view (13 rows: longer than the screen), set midway; every touchmove noted, cancelled or not.
+    const top = (): Promise<number> =>
+      page.evaluate(() => (window as unknown as { scroller: HTMLElement }).scroller.scrollTop);
+    await page.evaluate(() => {
+      let e = document.querySelector('[data-testid="home-rows"]') as HTMLElement | null;
+      while (e && !(e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)))
+        e = e.parentElement;
+      const w = window as unknown as { scroller: HTMLElement; moves: boolean[] };
+      w.scroller = e!;
+      w.moves = [];
+      window.addEventListener('touchmove', (m) => w.moves.push(m.defaultPrevented));
+      e!.scrollTop = 150;
+    });
+    const moves = async (): Promise<boolean[]> =>
+      page.evaluate(() => (window as unknown as { moves: boolean[] }).moves.splice(0));
+    const chromium = page.context().browser()?.browserType().name() === 'chromium';
+    /** A finger swiped up the rows' middle (a row's body) scrolls the page; nothing cancels its moves (WebKit's
+     *  dispatched touches scroll nothing), and the page goes back to 150. */
+    const swipeScrolls = async (): Promise<void> => {
+      // The finger rests before it lifts: no fling goes on scrolling under the next touch.
+      await touchDrag(page, 200, 560, 400, { held: () => page.waitForTimeout(300) });
+      if (chromium) expect(await top()).not.toBe(150);
+      expect((await moves()).some(Boolean)).toBe(false);
+      await page.evaluate(() => ((window as unknown as { scroller: HTMLElement }).scroller.scrollTop = 150));
+      await expect.poll(top).toBe(150);
+      // Its scroll event has passed before the next touch (a page scrolling under a held finger ends the hold).
+      await page.waitForTimeout(300);
+    };
+    await expect.poll(top).toBe(150);
+    await swipeScrolls();
+    const before = await names();
+    const box = async (pos: number) => (await page.getByTestId(`home-row-row-${pos}`).boundingBox())!;
+    const mid = async (pos: number) => {
+      const b = await box(pos);
+      return b.y + b.height / 2;
+    };
+    const step = (await mid(5)) - (await mid(4));
+
+    // A row held lifts; the finger carries it two places down. The page does not move with it.
+    const from = await mid(4);
+    await touchDrag(page, 200, from, from + 2 * step, {
+      hold: 800,
+      held: async () => {
+        await expect(page.getByTestId('home-row-6-moving')).toBeVisible();
+        await shot(page, 'H12-phone-carried');
+      },
+    });
+    expect(await top()).toBe(150);
+    expect((await moves()).every(Boolean)).toBe(true);
+    await expect(page.getByTestId('home-row-6-moving')).toHaveCount(0);
+    expect(await names()).toEqual(carried(before, 4, 6));
+
+    // The number drags at once: back up two places, the page still.
+    const grip = (await box(6)).x + 16;
+    await touchDrag(page, grip, await mid(6), (await mid(6)) - 2 * step);
+    expect(await top()).toBe(150);
+    expect((await moves()).every(Boolean)).toBe(true);
+    expect(await names()).toEqual(before);
+
+    // Near the window's bottom edge the page scrolls by itself while the finger rests there.
+    const h = page.viewportSize()!.height;
+    await touchDrag(page, grip, await mid(8), h - 20, {
+      held: async () => {
+        await expect.poll(top).toBeGreaterThan(250);
+      },
+    });
+    await expect(page.locator('[data-testid$="-moving"]')).toHaveCount(0);
+    expect((await names())[8]).not.toBe(before[8]);
+    await moves();
+
+    // After the drop a finger scrolls the page again.
+    await page.evaluate(() => ((window as unknown as { scroller: HTMLElement }).scroller.scrollTop = 150));
+    await moves();
+    await swipeScrolls();
   });
 });
 

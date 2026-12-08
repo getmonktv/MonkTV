@@ -520,11 +520,17 @@ export async function holdTouch(page: Page, testId: string, ms = 800): Promise<v
   await page.waitForTimeout(ms);
   await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t] });
 }
-/** A finger dragged down the middle of a phone's page from `from` to `to` (y, CSS px), `held` run before it lets go:
- *  past the threshold from a page's top, the pull-down to Search. Chromium's touches come through CDP; WebKit (the
- *  iPhone project) has none, so the same touches are dispatched in the page on what is under the finger. */
-export async function pullDown(page: Page, from: number, to: number, held?: () => Promise<void>): Promise<void> {
-  const x = (page.viewportSize()?.width ?? 390) / 2;
+/** A finger put down at (`x`, `from`), held `hold` ms, moved to `to` in `steps`, `held` run before it lets go. Chromium's
+ *  touches come through CDP (the browser scrolls under them as under a finger); WebKit (the iPhone project) has none, so
+ *  the same touches are dispatched in the page on what is under the finger (nothing scrolls by itself there: a spec
+ *  checks the moves were cancelled, which is what keeps Safari from scrolling). */
+export async function touchDrag(
+  page: Page,
+  x: number,
+  from: number,
+  to: number,
+  { hold = 0, steps = 8, held }: { hold?: number; steps?: number; held?: () => Promise<void> } = {},
+): Promise<void> {
   const cdp =
     page.context().browser()?.browserType().name() === 'chromium'
       ? await page.context().newCDPSession(page)
@@ -542,10 +548,16 @@ export async function pullDown(page: Page, from: number, to: number, held?: () =
     await under!.dispatchEvent(type.toLowerCase(), { touches: on, targetTouches: on, changedTouches: [t] });
   };
   await touch('touchStart', from);
-  for (let i = 1; i <= 8; i++) await touch('touchMove', from + ((to - from) * i) / 8);
+  if (hold) await page.waitForTimeout(hold);
+  for (let i = 1; i <= steps; i++) await touch('touchMove', from + ((to - from) * i) / steps);
   if (held) await held();
   await touch('touchEnd', to);
   await cdp?.detach();
+}
+/** A finger dragged down the middle of a phone's page from `from` to `to` (y, CSS px), `held` run before it lets go:
+ *  past the threshold from a page's top, the pull-down to Search. */
+export async function pullDown(page: Page, from: number, to: number, held?: () => Promise<void>): Promise<void> {
+  await touchDrag(page, (page.viewportSize()?.width ?? 390) / 2, from, to, { held });
 }
 /** OK held like a remote's: down, `ms`, up. */
 export async function holdOk(page: Page, ms = 800): Promise<void> {

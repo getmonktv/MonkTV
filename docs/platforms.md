@@ -104,6 +104,11 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 - **Alerts.** Rare, and never at launch. Buttons have one or two words. A destructive action comes with Cancel, and Cancel is never the default. (…/alerts)
 - **Controls.** Switches only inside list rows. Segmented controls have at most about five segments on iPhone. (…/toggles, …/segmented-controls)
 - **Lists.** A swipe on a row shows its actions; a long press shows more. (…/lists-and-tables)
+- **Reordering.** A carried row moves alone: the list does not scroll under the finger, only by itself while the row
+  is held near its top or bottom (UITableView's reorder control). In React Native a UIScrollView's pan is UIKit's
+  gesture, not JavaScript's responder: a PanResponder that holds the touch does not stop it, and the page moves with
+  the row. The page turns `scrollEnabled` off while a row is carried (`ScrollPage`'s `PageScroll.lock`); its
+  `scrollTo` still works.
 - **Search.** Recent searches before typing, suggestions while typing. (…/searching)
 - **Pull down to search.** iOS's own pattern (Mail, Notes, Settings: a pull at the top reveals search). The rubber
   band is the system's; the threshold gets a selection haptic, as UIRefreshControl ticks. React Native reports the
@@ -246,6 +251,9 @@ M3 component rules come from Material 3. Its pages did not render for the resear
   reports no offset while it stretches, and it takes the touch from React at its slop (`onInterceptTouchEvent` →
   touch cancel): only the first moves, `onScrollBeginDrag` / `onScrollEndDrag` reach JavaScript. Material's own pull
   gesture is swipe-to-refresh (SwipeRefreshLayout, RN's `RefreshControl`): a spinner, so not used for search.
+- **Reordering.** As on iOS, a carried row moves alone. A JavaScript responder blocks the ScrollView's intercept
+  (`requestDisallowInterceptTouchEvent`), but only once it holds the touch; the page's `scrollEnabled` off while a row
+  is carried covers the moves before.
 - **Haptics.** `View.performHapticFeedback(HapticFeedbackConstants.X)`: it needs no permission and follows the user's setting. [haptic feedback](https://developer.android.com/develop/ui/views/haptics/haptic-feedback)
   - `LONG_PRESS` on a long press.
   - `CONFIRM` / `REJECT` for a result.
@@ -526,6 +534,10 @@ No official documentation could be read; the store takes only partners' hosted H
     A tab hidden with its video floating fires `visibilitychange` hidden like any hidden tab. ([Fullscreen](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API), [PiP](https://developer.mozilla.org/en-US/docs/Web/API/Picture-in-Picture_API))
 - **Media Session**: metadata plus play, pause, seekbackward, seekforward, seekto and stop handlers. ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API))
 - **Scrolling**: `scroll-snap-type: … proximity`, never mandatory, and `overscroll-behavior: contain` on rows so a sideways swipe does not go Back. ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior))
+- **Touch drags**: `touch-action` is read at `touchstart`, so a drag that starts later (a row held, then carried)
+  cancels its own `touchmove`s instead, from a non-passive listener and only while it drags: a listener that cancels
+  every move keeps the finger from scrolling the page at all. Safari scrolls only moves nobody cancelled.
+  ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/touch-action))
 - **Preferences**: `prefers-reduced-motion` swaps slides and zooms for fades; `prefers-color-scheme` is followed in Auto.
 
 ### MonkTV must

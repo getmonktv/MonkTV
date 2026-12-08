@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -39,6 +40,9 @@ export function RingSpace(): ReactElement {
 export interface PageScroll {
   /** Scrolls by `dy` px within the content; returns how far it went. */
   by(dy: number): number;
+  /** The finger's scrolling off (`true`, while a row is carried: the finger moves the row alone) or back on; `by`
+   *  scrolls either way. */
+  lock(on: boolean): void;
 }
 export const PageScrollContext = createContext<PageScroll | undefined>(undefined);
 
@@ -91,6 +95,7 @@ export function ScrollPage({
   const height = useRef(0);
   /** A control focused before the page knew its height (the first focus of a page): revealed on the first layout. */
   const pending = useRef<Measurable | undefined>(undefined);
+  const [locked, lock] = useState(false);
   const pageScroll = useMemo<PageScroll>(
     () => ({
       by(dy) {
@@ -101,6 +106,7 @@ export function ScrollPage({
         scroll.current?.scrollTo({ y, animated: false });
         return went;
       },
+      lock,
     }),
     [],
   );
@@ -137,6 +143,7 @@ export function ScrollPage({
       contentOffset={start ? { x: 0, y: start } : undefined}
       // A tap on a button while the keyboard is open presses it, instead of only closing the keyboard.
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={!locked}
       onContentSizeChange={(_w, h) => {
         content.current = h;
       }}

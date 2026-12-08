@@ -179,30 +179,33 @@ export function useDragX(o: DragXOptions): DragX {
   return { ...made, scrollEnabled: RN.OS === 'web' ? undefined : !dragging };
 }
 
-/** The DOM's document, as far as a drag needs it (this file also builds without the DOM's types). */
-interface TouchDoc {
-  addEventListener(type: 'touchmove', h: (e: { cancelable: boolean; preventDefault(): void }) => void, o: object): void;
-  removeEventListener(type: 'touchmove', h: (e: { cancelable: boolean; preventDefault(): void }) => void): void;
+/** The DOM's window, as far as a drag needs it (this file also builds without the DOM's types). */
+type Cancelable = { cancelable: boolean; preventDefault(): void };
+interface TouchWindow {
+  addEventListener(type: 'touchmove', h: (e: Cancelable) => void, o: object): void;
+  removeEventListener(type: 'touchmove', h: (e: Cancelable) => void): void;
 }
 
-/** Hook: a row dragged up and down while `armed` (its grip at once, the row after a long press). The drag is taken from
- *  the views under the finger and from the page's scroll: on the DOM a touch that moves while armed is kept from
- *  scrolling the page (a grip already says so with touch-action). */
+/** Hook: a row dragged up and down while `armed` (its grip at once, the row after a long press). The drag takes the
+ *  touch from the views under the finger, never from the page's scroll view: on native a scroll view's own pan is not
+ *  JavaScript's responder and moves the page with the finger, so the page must turn its scrolling off while a row is
+ *  carried. On the DOM the touch's moves are cancelled while it drags (a grip also says so with touch-action), and only
+ *  then: every other touch scrolls. */
 export function useDragY(o: DragYOptions): DragY {
   const latest = useRef(o);
   latest.current = o;
+  const on = useRef(false);
   const handlers = useMemo(() => {
-    let on = false;
     const end = (): void => {
-      if (!on) return;
-      on = false;
+      if (!on.current) return;
+      on.current = false;
       latest.current.onEnd();
     };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: () => latest.current.armed(),
       onMoveShouldSetPanResponderCapture: () => latest.current.armed(),
       onPanResponderGrant: () => {
-        on = true;
+        on.current = true;
         latest.current.onStart();
       },
       onPanResponderMove: (_e, s) => latest.current.onMove(s.dy, s.moveY),
@@ -212,13 +215,14 @@ export function useDragY(o: DragYOptions): DragY {
     }).panHandlers;
   }, []);
   useEffect(() => {
-    const doc = RN.OS === 'web' ? (globalThis as { document?: TouchDoc }).document : undefined;
-    if (!doc) return undefined;
-    const stop = (e: { cancelable: boolean; preventDefault(): void }): void => {
-      if (latest.current.armed() && e.cancelable) e.preventDefault();
+    // On the window, after react-native-web's responder (on the document) has granted the drag the same move.
+    const win = RN.OS === 'web' ? (globalThis as unknown as Partial<TouchWindow>) : undefined;
+    if (!win?.addEventListener) return undefined;
+    const stop = (e: Cancelable): void => {
+      if (on.current && e.cancelable) e.preventDefault();
     };
-    doc.addEventListener('touchmove', stop, { passive: false });
-    return () => doc.removeEventListener('touchmove', stop);
+    win.addEventListener('touchmove', stop, { passive: false });
+    return () => win.removeEventListener!('touchmove', stop);
   }, []);
   return { handlers, gripStyle: RN.OS === 'web' ? { touchAction: 'none', cursor: 'grab' } : undefined };
 }

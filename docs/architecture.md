@@ -516,7 +516,11 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   are: expo-image's downscaling runs on the main thread at every load.
 - **Ordered lists** (Play order, Home rows) are a `ReorderList`, numbered and moved in place: OK held carries a row,
   OK or Back drops it; on touch the number drags at once and a held row follows the finger (`Platform.useDragY`). One
-  write per drop. The item's page has "Order · n of N" for remotes without a held OK.
+  write per drop. The item's page has "Order · n of N" for remotes without a held OK. While a row is carried the page
+  scrolls only at the window's edges (`PageScroll.by`). Trap: the drag's responder does not stop a native scroll
+  view's own pan, so the page moved with the row on iOS: `ScrollPage` turns `scrollEnabled` off while a row is carried
+  (`PageScroll.lock`). On the DOM a drag cancels its touch's moves only while it drags; one that cancelled every move
+  while its grip was armed (always) kept the finger from scrolling the page.
 - **Forms** are full-screen pages; `KeyboardAvoidingView` wraps the form and the layer. Phone touch targets: 44 pt.
 - Shells call `configure({ tmdbKey, version, … })` before mounting `App`. Keys come from the
   repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed. The web target also takes
