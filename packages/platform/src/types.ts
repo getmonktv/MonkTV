@@ -134,10 +134,10 @@ export interface MotionValues {
   rotate?: number;
 }
 
-/** The named curves (docs/motion.md › Curves): 'enter' what arrives, 'move' state changes, 'stamp' lands with an
- *  overshoot, 'wipeIn' / 'wipeOut' the wipe's halves, 'lap' each lap of the Drawing arc, 'linear' the lids' fade. Each
- *  kit maps them to its own (CSS `cubic-bezier` strings, `Easing.bezier`). */
-export type Curve = 'enter' | 'move' | 'stamp' | 'wipeIn' | 'wipeOut' | 'lap' | 'linear';
+/** The named curves (docs/motion.md › Curves): 'enter' what arrives, 'exit' what leaves (a sheet sliding off), 'move'
+ *  state changes, 'stamp' lands with an overshoot, 'wipeIn' / 'wipeOut' the wipe's halves, 'lap' each lap of the
+ *  Drawing arc, 'linear' the lids' fade. Each kit maps them to its own (CSS `cubic-bezier` strings, `Easing.bezier`). */
+export type Curve = 'enter' | 'exit' | 'move' | 'stamp' | 'wipeIn' | 'wipeOut' | 'lap' | 'linear';
 
 /** The wipe's styles (`AnimationKit.useWipe`): each half is a clip (the caller's half-box with `overflow: hidden`)
  *  holding a rotor that turns 0 → 180°, which holds the drawing counter-rotated so it stays still. */

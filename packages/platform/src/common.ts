@@ -70,6 +70,7 @@ function transformOf(v: MotionValues): object[] {
 export const CURVES: Record<Exclude<Curve, 'linear'>, readonly [number, number, number, number]> = {
   move: [0.2, 0, 0, 1],
   enter: [0.05, 0.7, 0.1, 1],
+  exit: [0.3, 0, 1, 1],
   wipeIn: [0.4, 0, 1, 1],
   wipeOut: [0.25, 0.5, 0.25, 1],
   stamp: [0.3, 1.6, 0.5, 1],

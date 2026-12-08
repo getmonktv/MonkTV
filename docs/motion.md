@@ -50,6 +50,7 @@ Curves:
 | linear   | `linear`                            | the lids' fade                                        |
 | MOVE     | `cubic-bezier(0.2, 0, 0, 1)`        | state changes (focus, press, bleed)                   |
 | ENTER    | `cubic-bezier(0.05, 0.7, 0.1, 1)`   | what arrives (eyes, dialogs, toasts)                  |
+| EXIT     | `cubic-bezier(0.3, 0, 1, 1)`        | what leaves (a sheet sliding off: M3's accelerate)    |
 | WIPE_IN  | `cubic-bezier(0.4, 0, 1, 1)`        | the wipe's first half                                 |
 | WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)`  | the wipe's second half, the brush lifting             |
 | STAMP    | `cubic-bezier(0.3, 1.6, 0.5, 1)`    | the stamp, the first board's: lands with an overshoot |
@@ -62,8 +63,8 @@ Curves:
 
 Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same commit.
 
-- `useFrom(from, ms, delay?, curve?)` and `useTo` take a curve by name: `'enter' | 'move' | 'stamp' | 'wipeIn' |
-  'wipeOut' | 'lap' | 'linear'`, mapped to CSS `cubic-bezier` strings on the DOM and `Easing.bezier` on native, so
+- `useFrom(from, ms, delay?, curve?)` and `useTo` take a curve by name: `'enter' | 'exit' | 'move' | 'stamp' |
+  'wipeIn' | 'wipeOut' | 'lap' | 'linear'`, mapped to CSS `cubic-bezier` strings on the DOM and `Easing.bezier` on native, so
   neither kit imports the other's types. Every duration stays ≤ 320 (`MAX_MS`, the stamp).
 - Per-key timing comes from nesting views, never a per-key API: lids and eyes are separate views (the lids fade in 80
   linear while the eyes grow in 160 ENTER); the Play's opacity and scale share one 320 STAMP transition, and the Seal

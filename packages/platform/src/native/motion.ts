@@ -10,6 +10,7 @@ const EASE: Record<Curve, (t: number) => number> = {
   linear: Easing.linear,
   move: Easing.bezier(...CURVES.move),
   enter: Easing.bezier(...CURVES.enter),
+  exit: Easing.bezier(...CURVES.exit),
   wipeIn: Easing.bezier(...CURVES.wipeIn),
   wipeOut: Easing.bezier(...CURVES.wipeOut),
   stamp: Easing.bezier(...CURVES.stamp),
