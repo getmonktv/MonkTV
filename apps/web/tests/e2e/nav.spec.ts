@@ -1,9 +1,9 @@
 // Navigation as a user meets it: the phone bar (Home, Browse, TV, Library and Search apart at its end, drawn per device:
 // the dock on the web, Material 3 under ?look=material; the system's own on iOS 26.1+, which cannot be drawn here:
-// ?look=apple-glass draws the dock iPhones use before it), Browse's Movies | Series switch keeping each side, the one
-// Search (its button always on everything; a phone page pulled down from its top scopes it: its removable chip, "Also
-// in", recent searches per scope), the TV rail (Search on top, Settings at the bottom), by taps on a phone and by keys
-// on a TV; the Discover filters by keys in Movies and in Search; the first focus of a
+// ?look=apple-glass draws the dock iPhones use before it), Browse's Movies | Series words keeping each side (a swipe
+// never switches), the one Search (its button always on everything; a phone page pulled down from its top scopes it:
+// its removable chip, "Also in", recent searches per scope), the TV rail (Search on top, Settings at the bottom), by
+// taps on a phone and by keys on a TV; the Discover filters by keys in Movies and in Search; the first focus of a
 // section whose catalog is slow. Mocks only; nothing here opens a stream.
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
@@ -59,7 +59,7 @@ async function seedLibraryList(page: Page): Promise<void> {
 test.describe('phone', () => {
   test.use(PHONE);
 
-  test('N1. @phone the bar: Home, Browse, TV, Library and Search apart; Browse switches Movies | Series and keeps each side', async ({
+  test('N1. @phone the bar: Home, Browse, TV, Library and Search apart; Browse switches Movies | Series only with its words and keeps each side', async ({
     page,
     browserName,
   }) => {
@@ -96,7 +96,40 @@ test.describe('phone', () => {
     await shot(page, 'N1-phone-browse-series');
     await page.getByTestId('browse-to-movie').click();
     await shows('movie');
-    // Movies scrolled down, a sideways swipe to Series (from its top), and back: Movies where it was left.
+    // Only the words switch sides: a finger swiping sideways anywhere on the page (the words' band, the billboard's
+    // art, a row's posters), either way, never changes the side, and a row keeps its own swipe. Touch gestures come
+    // only through Chromium's CDP: WebKit (e2e:iphone) checks the words alone.
+    const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+    /** A finger across the page at y: to the left (towards Series, as the old swipe went) or to the right. */
+    const swipe = async (y: number, way: 'left' | 'right') => {
+      await cdp!.send('Input.synthesizeScrollGesture', {
+        x: way === 'left' ? 330 : 60,
+        y: Math.round(y),
+        xDistance: way === 'left' ? -270 : 270,
+        speed: 2000,
+        gestureSourceType: 'touch',
+        preventFling: true,
+      });
+      await page.waitForTimeout(400);
+    };
+    /** A third of the way down a side's billboard: its art, above the title and the buttons. */
+    const artY = async (side: 'movie' | 'series') => {
+      const b = (await page.getByTestId(`browse-${side}-billboard`).boundingBox())!;
+      return b.y + b.height / 3;
+    };
+    if (cdp) {
+      const card = movies.getByTestId('card-browse-movie-trending-0');
+      await expect(card).toBeInViewport();
+      const box = (await card.boundingBox())!;
+      for (const y of [20, await artY('movie')]) {
+        await swipe(y, 'left');
+        await shows('movie');
+      }
+      await swipe(box.y + box.height / 2, 'left');
+      await shows('movie');
+      expect((await card.boundingBox())!.x).toBeLessThan(box.x - 50);
+    }
+    // Movies scrolled down, the words to Series (from its top), and back: Movies where it was left.
     await page.waitForTimeout(800);
     await scroller('movie').evaluate((el) => {
       el.scrollTop = 900;
@@ -104,44 +137,21 @@ test.describe('phone', () => {
     await page.waitForTimeout(300);
     const kept = await scroller('movie').evaluate((el) => el.scrollTop);
     expect(kept).toBeGreaterThan(500);
-    // A finger swiping across the words' band (a row's posters and the billboard's pages keep their own swipe). Touch
-    // events come only through Chromium's CDP: WebKit (e2e:iphone) taps the words instead.
-    const finger = browserName === 'chromium';
-    const cdp = finger ? await page.context().newCDPSession(page) : undefined;
-    const swipe = async (to: 'movie' | 'series', y = 20) => {
-      if (!cdp) return page.getByTestId(`browse-to-${to}`).click();
-      const [from, end] = to === 'series' ? [330, 60] : [60, 330];
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
-      for (let i = 1; i <= 8; i++)
-        await cdp.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x: from + ((end - from) * i) / 8, y }],
-        });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    };
-    // The middle of a poster in view on that side.
-    const posterY = (side: 'movie' | 'series') =>
-      page.getByTestId(`browse-side-${side}`).evaluate((el) => {
-        const cards = Array.from(el.querySelectorAll('[data-testid^="card-browse-"]')).map((c) =>
-          c.getBoundingClientRect(),
-        );
-        const r = cards.find((c) => c.top > 200 && c.bottom < 700)!;
-        return r.top + r.height / 2;
-      });
-    await swipe('series');
+    await page.getByTestId('browse-to-series').click();
     await shows('series');
     expect(await scroller('series').evaluate((el) => el.scrollTop)).toBe(0);
-    await swipe('movie');
+    if (cdp) {
+      // The other way, from Series: still the side shown.
+      for (const y of [20, await artY('series')]) {
+        await swipe(y, 'right');
+        await shows('series');
+      }
+    }
+    await page.getByTestId('browse-to-movie').click();
     await shows('movie');
     expect(await scroller('movie').evaluate((el) => el.scrollTop)).toBe(kept);
-    // A sideways swipe on a row's posters scrolls the row: the side stays.
-    if (finger) {
-      await swipe('series', await posterY('movie'));
-      await page.waitForTimeout(400);
-      await shows('movie');
-    }
     // Back from a title: the side and its place.
-    await swipe('series');
+    await page.getByTestId('browse-to-series').click();
     await shows('series');
     await series.getByTestId('card-browse-series-trending-1').click();
     await expect(page.getByTestId('screen-title')).toBeVisible();

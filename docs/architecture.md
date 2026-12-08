@@ -270,8 +270,7 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `WordPage`: each mounted once shown and kept, the hidden one see-through and untouchable, so it keeps its scroll; its
   own focus and test ids `browse-movie-*` / `browse-series-*`) under one `WordSwitch` (`browse-to-movie` /
   `browse-to-series`) on a band of page colour; the rows' billboard runs under the band, a grid starts below it
-  (`room`). A sideways swipe is `platform.useSwipeX`: bubbling, so rows and the billboard's pager keep theirs (native
-  scroll views take the touch back; on the DOM it ignores a finger on anything that scrolls sideways). The nav entry
+  (`room`). Only the words switch: a sideways swipe stays the rows' and the billboard pager's. The nav entry
   keeps the side and both places; the side saved is the one that leaves (only the side shown can be touched).
 - **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
   floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs

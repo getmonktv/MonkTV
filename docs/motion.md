@@ -138,7 +138,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   new one, both from left to right at once, `open` 280 WIPE_OUT: a clip of the word's width (`overflow: hidden`) slides
   right by its width over the static `word.svg`, which slides back as far, so only translates move. The page under it
   changes in place: the old one fades out drifting up 8 pt (220 MOVE), the new one fades in from 8 pt below (220
-  ENTER); each stays mounted (its scroll, filters and focus), and a sideways swipe plays the same change. Never a
+  ENTER); each stays mounted (its scroll, filters and focus). Only the words switch (no swipe), and never a
   sideways slide. Reduced motion: the stroke moves at once, the pages only fade; Animations off and `lowEnd`: at once.
 - **A press** shows only the pressed state (`docs/design.md`): no stamp, no bleed. Haptics follow `docs/platforms.md`
   (none for a plain press).

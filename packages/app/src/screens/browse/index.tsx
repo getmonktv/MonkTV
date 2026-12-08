@@ -6,8 +6,9 @@
 // Clear brings the rows back. Searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to
 // the same card.
 // A phone's Browse (no `type`): both pages in one place, the words Film | Series over them (ui/WordSwitch: the chosen
-// one underlined by a brush stroke), a sideways swipe from one to the other; the old page fades out, the new one fades
-// in, and each keeps its place. Pulled down from its top, a phone's page opens Search.
+// one underlined by a brush stroke), which alone switch sides: a sideways swipe scrolls a row or turns the billboard,
+// never the side. The old page fades out, the new one fades in, and each keeps its place. Pulled down from its top, a
+// phone's page opens Search.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import type { MediaType, Title } from '@monktv/catalog';
@@ -67,11 +68,8 @@ const SIDES: readonly MediaType[] = ['movie', 'series'];
 /** The side last shown: Browse opened again from the bar (from its start) shows it. */
 let lastSide: MediaType = 'movie';
 
-/** Touch builds only: a sideways swipe across the page. */
-const useSwipeX = platform.useSwipeX ?? ((): object => ({}));
-
 /** Movies and Series on one page (a phone's Browse): the two pages in one place, each mounted once it was shown and
- *  kept, so a switch keeps its scroll, its hero and its rows; the words and a sideways swipe move between them. */
+ *  kept, so a switch keeps its scroll, its hero and its rows; only the words move between them. */
 function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElement {
   const frame = useFrame();
   const shell = useStrings(shellStrings);
@@ -105,14 +103,6 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
     }),
     [],
   );
-  const swipe = useSwipeX({
-    onSwipe: (way) => {
-      const to: MediaType = way === 'left' ? 'series' : 'movie';
-      if (to === side) return;
-      platform.haptic?.('select');
-      setSide(to);
-    },
-  });
   const options = useMemo(
     () =>
       SIDES.map((s): WordOption<MediaType> => ({
@@ -124,7 +114,7 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
   );
   const room = wordSwitchHeight(frame.u, frame.top);
   return (
-    <View style={{ flex: 1 }} testID="screen-browse" {...swipe}>
+    <View style={{ flex: 1 }} testID="screen-browse">
       {SIDES.map((s) => (
         <WordPage key={s} shown={side === s} testID={`browse-side-${s}`}>
           {opened.has(s) ? (

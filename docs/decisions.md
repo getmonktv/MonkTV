@@ -35,6 +35,9 @@ applies it, so both owners and their agents share it.
   source. A TV keeps warming the card the focus rests on.
 - **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
+- **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a
+  remote or keys on the words elsewhere); a sideways swipe across the page scrolls a row or turns the billboard and
+  never changes the side, since a swipe that sometimes scrolls and sometimes switches confused (owners, 8 Dec 2026).
 
 - **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
   avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.

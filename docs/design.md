@@ -556,9 +556,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 - **Phones**: a bar of four sections, Home, Browse, TV and Library, and Search apart at its end as a round button
   (iOS 26's search tab: the system's own bar on an iPhone; Material 3 on Android; the dock elsewhere). Settings is
-  Home's gear. Browse is Movies and Series on one page: the words Film | Series at its top (Word switch), a sideways swipe
-  between them (rows and the billboard's pages keep their own swipe), each side kept where it was left (its filters
-  too).
+  Home's gear. Browse is Movies and Series on one page: the words Film | Series at its top (Word switch) are the only
+  way between them (a sideways swipe scrolls a row or turns the billboard's page, never the side), each side kept where
+  it was left (its filters too).
 - **Browse and Search follow one rule**: with no filter set, rows (Browse: the billboard, then its rows; Search: its
   Discover rows); once any filter or sort is chosen (Popular picked by hand too), one endless grid of what matches, no
   billboard. Clear filters × (the first chip once one is set) brings the rows back. The filter chips are the only
