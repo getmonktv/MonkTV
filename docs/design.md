@@ -244,7 +244,9 @@ bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and dr
 - **Legible** at 48 pt (the picker on a phone) and 36 round (the menu): one silhouette; what must be seen is at least
   2 units wide (whiskers, mouths and veins may fade).
 - **Shape**: the holder clips the square, a rounded square (radius 0.18 of the side) on tiles and in the picker, a
-  circle in the menu. An initial sits on its AVATAR_COLORS.
+  circle in the menu. An initial (`AVATAR_COLORS`) sits on one of the same grounds (all but stone, light and dark in
+  turn): its letter Allo 700 in Ink on a light ground, in the body colour on a dark one, with the tiles' line edge;
+  never a stock bright colour or a red.
 - **Choosing** (`AvatarRows`, the first run's Avatar step and Settings › a profile › Avatar alike): a captioned row per
   category (six each, so a phone's 48 pt tiles fit with no sideways scroll), then **Yours**: **Initial**, the name's
   first letter on the profile's colour (what you get, never "Aa"), and **Photo**, which picks one each time it is

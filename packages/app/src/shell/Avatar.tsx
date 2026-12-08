@@ -7,7 +7,7 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStrings } from '../i18n';
 import { Picture, lru, platform } from '../platform';
 import { AVATAR_COLORS, AVATAR_GROUPS, photoKey, profiles, type AvatarId, type Profile } from '../state';
-import { AVATAR_INK, avatarArt } from '../ui/avatars';
+import { avatarArt } from '../ui/avatars';
 import {
   AvatarArt,
   font,
@@ -96,22 +96,25 @@ export function Avatar({
         <Picture uri={shown} width={size} height={size} fit="cover" fade={false} />
       </View>
     );
+  // A line edge, as a card's: a dark ground stays apart from a Night surface, a light one from Paper.
+  const edge = <View style={[FILL, { borderRadius: box.borderRadius, borderWidth: 1, borderColor: color.hairline }]} />;
   const id = profile.avatar;
   if (avatarArt(id)) {
     return (
       <View style={box}>
         <AvatarArt id={id!} size={size} />
-        {/* A line edge, as a card's: a dark ground stays apart from a Night surface, a light one from Paper. */}
-        <View style={[FILL, { borderRadius: box.borderRadius, borderWidth: 1, borderColor: color.hairline }]} />
+        {edge}
       </View>
     );
   }
   const initial = Array.from(profile.name.trim() || t.main)[0]!.toUpperCase();
+  const tint = AVATAR_COLORS[profile.color % AVATAR_COLORS.length]!;
   return (
-    <View style={[box, { backgroundColor: AVATAR_COLORS[profile.color % AVATAR_COLORS.length] }]}>
-      <Text style={{ color: AVATAR_INK, fontSize: Math.round(size * 0.5), lineHeight: size, ...font('700') }}>
+    <View style={[box, { backgroundColor: tint.ground }]}>
+      <Text style={{ color: tint.letter, fontSize: Math.round(size * 0.5), lineHeight: size, ...font('700') }}>
         {initial}
       </Text>
+      {edge}
     </View>
   );
 }

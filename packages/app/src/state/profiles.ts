@@ -128,16 +128,17 @@ export function migrateProfile(p: Profile): Profile {
   return out;
 }
 
-/** Avatar colours (fixed in every theme: white initials on them). */
-export const AVATAR_COLORS: readonly string[] = [
-  '#2F6FED',
-  '#E5484D',
-  '#30A46C',
-  '#F76B15',
-  '#8E4EC6',
-  '#D6409F',
-  '#12A594',
-  '#6E56CF',
+/** An initial's tiles (docs/design.md › Avatars): the avatars' own grounds, fixed in every theme, the letter in Ink on a
+ *  light ground and in the avatars' body colour on a dark one. Alternating, so profiles side by side differ. */
+export const AVATAR_COLORS: readonly { ground: string; letter: string }[] = [
+  { ground: '#E0B9A2', letter: '#1B1713' },
+  { ground: '#1A2231', letter: '#FAF5EA' },
+  { ground: '#C7D2BC', letter: '#1B1713' },
+  { ground: '#38231C', letter: '#FAF5EA' },
+  { ground: '#CAD3DF', letter: '#1B1713' },
+  { ground: '#1C271F', letter: '#FAF5EA' },
+  { ground: '#E4CD9C', letter: '#1B1713' },
+  { ground: '#211C17', letter: '#FAF5EA' },
 ];
 
 export const MAIN = 'main';

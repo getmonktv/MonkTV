@@ -12,6 +12,3 @@ export const avatarArt = (id: string | undefined): AvatarArtData | undefined => 
 
 /** The ids drawn, in the generator's order (a test checks they are state's AVATAR_IDS). */
 export const AVATAR_ART_IDS: readonly string[] = AVATAR_ART.map((a) => a.id);
-
-/** The letters on an initial's tile: white on every AVATAR_COLORS colour, in every theme. */
-export const AVATAR_INK = '#FFFFFF';
