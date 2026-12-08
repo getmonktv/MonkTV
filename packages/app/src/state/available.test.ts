@@ -1,9 +1,21 @@
-// A card's notes: a release still to come (a calendar day in any time zone) and whether a source has the title.
-import { afterEach, describe, expect, it } from 'vitest';
+// A card's notes: a release still to come (a calendar day in any time zone) and whether a source has the title; lists
+// that leave out the titles none of the sources has (Hide unavailable).
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
 import type { Source, SourceEntry, TitleQuery } from '@monktv/sources';
 import { upcomingDate } from '../i18n';
-import { anyHas, hasTitle, lookupTitle } from './available';
+import {
+  ALL_TITLES,
+  anyHas,
+  availability,
+  hasTitle,
+  hiding,
+  lookupHas,
+  lookupTitle,
+  shownList,
+  shownTitles,
+} from './available';
+import { sources } from './app';
 
 // Node's: TZ set at run time applies to the dates made after it. (The app's tsconfig has no Node types.)
 declare const process: { env: Record<string, string | undefined> };
@@ -108,5 +120,96 @@ describe('whether a source has a title', () => {
     expect(await lookupTitle([panel, failing], film, ctl.signal)).toBeUndefined();
     ctl.abort();
     await expect(lookupTitle([panel, addon(false)], film, ctl.signal)).rejects.toThrow();
+  });
+});
+
+describe('lists without the titles none of the sources has', () => {
+  const film = (n: number): Title => ({ id: `tmdb:movie:${n}`, type: 'movie', tmdb: n, name: `Film ${n}` });
+  /** A list source whose index holds the films `has` says, counting what it is asked. */
+  const panel = (has: (n: number) => boolean | undefined, asked: number[] = []): Source =>
+    ({
+      entry: { id: 'p', kind: 'xtream', name: 'p', enabled: true, offers: { video: true, films: true } },
+      has: async (q: TitleQuery) => (asked.push(q.tmdb!), has(q.tmdb!)),
+    }) as unknown as Source;
+  /** The sources are these, every answer forgotten (as a source added or removed does). */
+  const use = (list: Source[]): void => {
+    vi.spyOn(sources, 'enabled').mockResolvedValue(list);
+    sources.setState({ entries: list.map((s) => ({ ...s.entry })) });
+  };
+  const answered = (): Promise<void> => new Promise((go) => setTimeout(go, 5));
+  const ids = (list: readonly Title[] | undefined): number[] | undefined => list?.map((t) => t.tmdb!);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('waits for the device, then leaves out only what it knows none has; unknown stays', async () => {
+    use([panel((n) => (n === 3 ? undefined : n % 2 === 0))]);
+    const list = [1, 2, 3, 4].map(film);
+    // Nothing known yet: the list waits (its skeleton), every title asked at once.
+    expect(shownTitles(list)).toBeUndefined();
+    await answered();
+    const shown = shownTitles(list);
+    expect(ids(shown)).toEqual([2, 3, 4]);
+    // The same answer again: rows keep their cards.
+    expect(shownTitles(list)).toBe(shown);
+    // Nothing left out: the list itself.
+    const all = [2, 4].map(film);
+    expect(shownTitles(all)).toBe(all);
+  });
+
+  it('a list that grows shows what it knew while its new page is asked, each title asked once', async () => {
+    const asked: number[] = [];
+    use([panel((n) => n !== 2, asked)]);
+    const first = [1, 2, 3].map(film);
+    shownTitles(first);
+    await answered();
+    const grown = first.concat([4, 5].map(film));
+    const view = shownList({ titles: grown, done: false }, hiding());
+    expect(ids(view?.titles)).toEqual([1, 3]);
+    expect(view?.asking).toBe(true);
+    await answered();
+    const known = shownList({ titles: grown, done: false }, hiding());
+    expect(ids(known?.titles)).toEqual([1, 3, 4, 5]);
+    expect(known?.asking).toBe(false);
+    expect(known?.trimmed).toBe(true);
+    expect(asked.sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('a network answer never hides: only the device does', async () => {
+    const addon = {
+      entry: { id: 'a', kind: 'stremio', name: 'a', enabled: true, offers: { video: true } },
+      lookup: async () => false,
+    } as unknown as Source;
+    use([addon]);
+    const list = [{ ...film(7), imdb: 'tt7' }];
+    expect(await lookupHas(list[0]!, new AbortController().signal)).toBe(false);
+    shownTitles(list);
+    await answered();
+    expect(shownTitles(list)).toBe(list);
+  });
+
+  it('asks again when a sync ends, showing the old answer until the new one is known', async () => {
+    let has = (n: number): boolean => n !== 1;
+    const asked: number[] = [];
+    use([panel((n) => has(n), asked)]);
+    const list = [1, 2].map(film);
+    shownTitles(list);
+    await answered();
+    const before = shownTitles(list);
+    expect(ids(before)).toEqual([2]);
+    const gen = availability.getState().gen;
+    has = (n) => n !== 2;
+    sources.setState({ syncing: 'p' });
+    sources.setState({ syncing: undefined });
+    expect(availability.getState().gen).toBeGreaterThan(gen);
+    expect(shownTitles(list)).toBe(before);
+    await answered();
+    expect(ids(shownTitles(list))).toEqual([1]);
+    expect(asked).toEqual([1, 2, 1, 2]);
+  });
+
+  it('off: every list as it is, the same object, nothing asked', () => {
+    const spy = vi.spyOn(sources, 'enabled');
+    const list = { titles: [film(9)], page: 1 };
+    expect(shownList(list, ALL_TITLES)).toBe(list);
+    expect(spy).not.toHaveBeenCalled();
   });
 });

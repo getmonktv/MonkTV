@@ -1,12 +1,15 @@
-// Whether the user's sources have a title, for a card's "No source". Two levels:
-// - every mounted card: what the device stores (Source.has: a list's index), never a request; a source that cannot
-//   tell that way (an add-on, Jellyfin) leaves the answer unknown. Batched in one idle moment, so a first screen paints
-//   first. The last 300 answers are kept.
+// Whether the user's sources have a title, for a card's "No source" and for lists that hide what none has. Two levels:
+// - every mounted card, and every title of a list while Hide unavailable is on: what the device stores (Source.has: a
+//   list's index), never a request; a source that cannot tell that way (an add-on, Jellyfin) leaves the answer unknown.
+//   Batched in one idle moment, so a first screen paints first (a list waiting for its titles, at once). The last 4000
+//   answers are kept (a Home of rows and a grid paged deep).
 // - the one title the user rests on (a TV card focused at rest, a card held for its menu, the title page): those
 //   sources are asked too (Source.lookup: an add-on's list of streams, the server's items; never a stream), cancelled
 //   when the user moves on. The last 200 answers are kept 30 minutes.
 // Having no source is unknown too. Every answer is forgotten when the sources, the lists they store or the adult setting
 // change (`availability.gen` then tells the cards to ask again); one new answer is told only to its title's cards.
+import { useMemo } from 'react';
+import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { Title } from '@monktv/catalog';
 import type { Source, TitleQuery } from '@monktv/sources';
@@ -59,15 +62,15 @@ export async function lookupTitle(
   return anyHas(far);
 }
 
-const near = lru<string, { has: Has }>(300);
+const near = lru<string, { has: Has }>(4000);
 const far = lru<string, { has: Has }>(200, { ttl: 30 * 60_000 });
 const asking = new Map<string, Promise<Has>>();
 const told = new Map<string, Set<() => void>>();
 let enabled: Promise<Source[]> | undefined;
 let queue: Array<() => void> = [];
 
-/** Bumped when every answer is forgotten. */
-export const availability = createStore<{ gen: number }>(() => ({ gen: 0 }));
+/** `gen`: bumped when every answer is forgotten. `known`: bumped when answers a list waits for have come. */
+export const availability = createStore<{ gen: number; known: number }>(() => ({ gen: 0, known: 0 }));
 
 let watching = false;
 function watch(): void {
@@ -77,6 +80,7 @@ function watch(): void {
     near.clear();
     far.clear();
     asking.clear();
+    waited.clear();
     enabled = undefined;
     availability.setState((s) => ({ gen: s.gen + 1 }));
   };
@@ -96,6 +100,21 @@ const idle = (f: () => void): void => {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 2000 });
   else setTimeout(f, 50);
 };
+const flush = (): void => {
+  const q = queue;
+  queue = [];
+  q.forEach((f) => f());
+};
+let soon = false;
+/** A list waits: the batch goes now, not at the next idle moment. */
+function flushSoon(): void {
+  if (soon) return;
+  soon = true;
+  setTimeout(() => {
+    soon = false;
+    flush();
+  }, 0);
+}
 
 /** The kept answer: null when not asked yet. */
 export function knownHas(t: Title): Has | null {
@@ -117,17 +136,12 @@ export function onHas(id: string, fn: () => void): () => void {
 /** From the device only, once per title until the answers are forgotten. */
 export function askHas(t: Title): Promise<Has> {
   watch();
-  const kept = knownHas(t);
-  if (kept !== null) return Promise.resolve(kept);
+  const kept = near.get(t.id);
+  if (kept) return Promise.resolve(kept.has);
   let p = asking.get(t.id);
   if (!p) {
     const mine = (p = new Promise<void>((go) => {
-      if (!queue.length)
-        idle(() => {
-          const q = queue;
-          queue = [];
-          q.forEach((f) => f());
-        });
+      if (!queue.length) idle(flush);
       queue.push(go);
     })
       .then(list)
@@ -138,6 +152,7 @@ export function askHas(t: Title): Promise<Has> {
         if (asking.get(t.id) === mine) {
           asking.delete(t.id);
           near.set(t.id, { has: a });
+          if (waited.delete(t.id)) wake();
         }
         return a;
       }));
@@ -161,4 +176,103 @@ export async function lookupHas(t: Title, signal: AbortSignal): Promise<Has> {
   far.set(t.id, { has: a });
   told.get(t.id)?.forEach((f) => f());
   return a;
+}
+
+// ── Lists without the titles none of the sources has (Settings › Sources › Hide unavailable) ──
+// A list is filtered as data, before it shows: it asks the device about every title it holds (not only the cards
+// drawn) and shows them once they are known, so no card goes once shown. Only the device's answers hide; a title the
+// device cannot tell about (an add-on, a server, no source, before a first sync) stays, and an answer from the network
+// (lookupHas, the title rested on) never takes a card from under the focus or the finger.
+
+/** Titles some list waits for: their answers wake the lists (`known`), once per batch. */
+const waited = new Set<string>();
+let waking = false;
+function wake(): void {
+  if (waking) return;
+  waking = true;
+  setTimeout(() => {
+    waking = false;
+    availability.setState((s) => ({ known: s.known + 1 }));
+  }, 0);
+}
+
+/** Each list's answer, by the list itself, with the answers' generation. */
+const shownOf = new WeakMap<readonly Title[], { gen: number; out: readonly Title[] }>();
+/** Answers shown while some of their list's titles are still asked. */
+const partial = new WeakSet<readonly Title[]>();
+
+/** `titles` without those the device knows none of the sources has: the same array when none is left out; while some
+ *  are still asked, those before the first of them (a list that grew: its new page comes when known), or the list's
+ *  answer from before the answers were forgotten (a sync, a source changed), else undefined. Asks about those not
+ *  known. */
+export function shownTitles(titles: readonly Title[]): readonly Title[] | undefined {
+  watch();
+  const gen = availability.getState().gen;
+  const kept = shownOf.get(titles);
+  if (kept && kept.gen === gen) return kept.out;
+  let out: Title[] | undefined;
+  let i = 0;
+  for (; i < titles.length; i++) {
+    const a = near.get(titles[i]!.id);
+    if (!a) break;
+    if (a.has === false) out ??= titles.slice(0, i);
+    else out?.push(titles[i]!);
+  }
+  if (i === titles.length) {
+    const done = out ?? titles;
+    shownOf.set(titles, { gen, out: done });
+    partial.delete(done);
+    return done;
+  }
+  for (let j = i; j < titles.length; j++) {
+    const t = titles[j]!;
+    if (near.get(t.id)) continue;
+    waited.add(t.id);
+    void askHas(t);
+  }
+  flushSoon();
+  const shown = kept ? kept.out : (out ?? titles.slice(0, i));
+  if (!shown.length) return undefined;
+  partial.add(shown);
+  return shown;
+}
+
+/** How lists show their titles: `shown` leaves out what none of the sources has while the setting is on, else gives
+ *  the titles as they are. */
+export interface Available {
+  on: boolean;
+  shown(titles: readonly Title[]): readonly Title[] | undefined;
+  /** An answer of `shown` whose list still has titles being asked (a grid waits for them before it pages on). */
+  asking(shown: readonly Title[]): boolean;
+}
+/** The setting off: every list as it is. */
+export const ALL_TITLES: Available = { on: false, shown: (t) => t, asking: () => false };
+/** The setting on (a new object each time: lists render again with new answers). */
+export const hiding = (): Available => ({ on: true, shown: shownTitles, asking: (x) => partial.has(x) });
+
+/** The lists' filter of this profile's setting: a new one when the setting or the answers change, the same otherwise
+ *  (off: never). */
+export function useAvailable(): Available {
+  const on = useStore(settings, (s) => s.hideMissing);
+  const ver = useStore(availability, (s) => (on ? `${s.gen}:${s.known}` : ''));
+  return useMemo(() => (on && ver ? hiding() : ALL_TITLES), [on, ver]);
+}
+
+const views = new WeakMap<object, { titles: readonly Title[]; asking: boolean; view: object }>();
+
+/** `list` with its titles as `a` shows them: the same object when nothing is left out or asked, else one that says
+ *  so (`trimmed`, `asking`), kept per list; undefined while none of its titles shows yet. */
+export function shownList<L extends { titles: readonly Title[] }>(
+  list: L,
+  a: Available,
+): (L & { trimmed?: boolean; asking?: boolean }) | undefined {
+  const titles = a.shown(list.titles);
+  if (!titles) return undefined;
+  const waiting = a.asking(titles);
+  if (titles === list.titles && !waiting) return list;
+  const v = views.get(list);
+  if (v && v.titles === titles && v.asking === waiting) return v.view as L & { trimmed: boolean; asking: boolean };
+  const view = { ...list, titles, trimmed: true, asking: waiting };
+  views.set(list, { titles, asking: waiting, view });
+  return view;
 }

@@ -247,6 +247,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   rest, a held card's menu, the title page) also asks `Source.lookup` of the others, with the catalog's detail (a list
   title has no IMDb id), cancelled when the focus moves. Unknown (no note) while a source cannot say, with no source
   or before a first sync. Answers are forgotten when the sources, a sync or the adult setting change.
+- **Hide unavailable** (Settings › Sources, per profile, off by default; `state/available.ts` `useAvailable`): catalog
+  lists leave out the titles the device knows none of the sources has, as data before they render: a list asks
+  `Source.has` about every title it holds (not only the cards drawn), at once in one batch, and shows once they are
+  known (the skeleton meanwhile); `shownTitles` keeps each list's answer by the list, so a render costs nothing per
+  card. Unknown stays (an add-on, a server, no source, before a first sync); `lookupHas` (the network, the title rested
+  on) never hides, so no card leaves the focus or the finger. A list that grew shows what it knew while its new page is
+  asked; when the answers are forgotten (`availability.gen`) it shows the old answer until the new one is known. Off,
+  every list is the same object as before. Lists of the user's own (Library, Watchlist row, Continue watching) are
+  never filtered.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
@@ -408,7 +417,7 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   the title warmed for the page is one at a time (`warmTitle`), its images in the device's image cache. Logos of the
   cards in view: 300 URLs (`knownLogo`, 30 min); the cards warmed are only those in view (`warmCards`).
   Sources keep the answers of their last 10 titles each (`memoRecent`): an add-on's streams and subtitles, a panel's
-  or portal's episodes of a series. Cards keep the last 300 "has a source" answers from the device and 200 asked of
+  or portal's episodes of a series. Cards and lists keep the last 4000 "has a source" answers from the device and 200 asked of
   add-ons or servers (30 min). Also the last 10 people, 300 IMDb scores and 20 trailer streams; Home keeps the rows it
   shows (3 pages each). A sync holds one downloaded list at a time (Data and flows, Sources). Live keeps each source's
   channel header and guide index (typed arrays: no object per channel) with their few pages.

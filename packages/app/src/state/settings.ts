@@ -27,6 +27,9 @@ export interface Settings extends PickPrefs {
   /** IPTV accounts with a stream limit: when the provider counts every stream in use, ask before opening. Off: open at
    *  once and let the provider decide (a refusal is shown, never retried). */
   checkInUse: boolean;
+  /** Settings › Sources › Hide unavailable: catalog lists leave out the titles the device knows none of the sources has
+   *  (state/available.ts `useAvailable`); never the user's own lists or Continue watching. */
+  hideMissing: boolean;
   /** Each source's live groups as the user arranged them, by source id. */
   groups: Record<string, GroupPrefs>;
   /** The ground (ui/theme.ts GROUND): its Paper and Night tones. A family saved before Ink & seal maps to one. */
@@ -95,6 +98,7 @@ const DEFAULT_SETTINGS: Settings = {
   textLanguages: 'off',
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
+  hideMissing: false,
   // ARVIO's defaults: no limit, no filter.
   autoMinQuality: 0,
   autoMaxQuality: 0,
