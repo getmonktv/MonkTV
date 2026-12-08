@@ -2,10 +2,10 @@
 // so the TV bundles carry none). react-native-web compiles keyframes only through StyleSheet.create, so each distinct
 // keyframe style is made once and kept. Loops are one keyframe style each, so every view that uses one turns in phase;
 // a hidden page draws no frames, so they stop there with nothing to do.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { CURVES, MAX_MS, WIPE, inertPan, moves, noWipe, restStyle } from '../common';
-import type { AnimationKit, Curve, MotionValues } from '../types';
+import { CURVES, MAX_MS, heldSweep, inertPan, moves, noSweep, restStyle, sweepAngle, sweepLegs } from '../common';
+import type { AnimationKit, Curve, MotionValues, Sweep } from '../types';
 
 /** `useTo` only: a held press sinks for the whole hold (the app's `motion.longPressMs`). */
 const HOLD_MS = 500;
@@ -97,21 +97,45 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
       if (!active || !on() || reduced()) return undefined;
       return turn(0, 360, lapMs, 0, 'lap', 'infinite');
     },
-    useWipe(play) {
-      const [running, setRunning] = useState(() => play && on() && !reduced());
+    useSweep(deg, from = deg) {
+      // The turn under way (or the last one): from where to where. A new angle starts a new turn, or snaps down.
+      const to = sweepAngle(deg);
+      const at = useRef<{ from: number; to: number } | null>(null);
+      const moving = on() && !reduced();
+      if (!at.current) at.current = { from: moving ? sweepAngle(from) : to, to };
+      else if (at.current.to !== to) at.current = { from: moving && to > at.current.to ? at.current.to : to, to };
+      const now = at.current;
+      const legs = sweepLegs(now.from, now.to);
+      // The whole ring once drawn: the plain layer (a timer: a hidden tab runs no animation to its end).
+      const [ended, setEnded] = useState<object | null>(null);
+      const whole = now.to >= 360;
       useEffect(() => {
-        if (!running) return undefined;
-        const t = setTimeout(() => setRunning(false), WIPE[0] + WIPE[1]);
+        if (!whole || !legs.length) return undefined;
+        const last = legs[legs.length - 1]!;
+        const t = setTimeout(() => setEnded(now), last.delay + last.ms);
         return () => clearTimeout(t);
-      }, []);
-      if (!running) return noWipe();
-      return {
-        running,
-        rotor1: turn(0, 180, WIPE[0], 0, 'wipeIn'),
-        inner1: turn(0, -180, WIPE[0], 0, 'wipeIn'),
-        rotor2: turn(0, 180, WIPE[1], WIPE[0], 'wipeOut'),
-        inner2: turn(0, -180, WIPE[1], WIPE[0], 'wipeOut'),
+      }, [now]);
+      if (whole && (!legs.length || ended === now)) return noSweep();
+      const held = heldSweep(now.to);
+      const leg = (half: 0 | 1): { rotor: unknown; inner: unknown } | undefined => {
+        const l = legs.find((x) => x.half === half);
+        return (
+          l && {
+            rotor: turn(l.from, l.to, l.ms, l.delay, l.curve),
+            inner: turn(-l.from, -l.to, l.ms, l.delay, l.curve),
+          }
+        );
       };
+      const one = leg(0);
+      const two = leg(1);
+      const out: Sweep = {
+        clipped: true,
+        rotor1: one?.rotor ?? held.rotor1,
+        inner1: one?.inner ?? held.inner1,
+        rotor2: two?.rotor ?? held.rotor2,
+        inner2: two?.inner ?? held.inner2,
+      };
+      return out;
     },
     usePan: inertPan,
   };

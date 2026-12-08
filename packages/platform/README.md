@@ -22,7 +22,7 @@ From `@monktv/platform`:
 - `Gradient`: a linear or radial gradient
 - `Surface`: the material floating chrome is drawn on (glass where the device has it)
 - `Tabs`: the sections, in the system's own tab bar where there is one (iPhone)
-- `animation`: the one animation kit: `useTo`, `useFrom` (named curves: `Curve`), `usePulse`, `useSpin`, `useWipe`,
+- `animation`: the one animation kit: `useTo`, `useFrom` (named curves: `Curve`), `usePulse`, `useSpin`, `useSweep`,
   `usePan`, `clips`; off on `lowEnd` (Vega's motion counts as `lowEnd` until measured)
 - `lru`: the one bounded in-memory cache
 

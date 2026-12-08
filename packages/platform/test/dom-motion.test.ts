@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_MS, heldSweep, sweepLegs } from '../src/common';
 import { createAnimation } from '../src/dom/motion';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -54,6 +55,45 @@ describe('DOM animation kit', () => {
     // The slide is dropped: the same keyframes as a plain fade.
     expect(a.useFrom({ x: 24, opacity: 0 }, 220)).toBe(a.useFrom({ opacity: 0 }, 220));
     expect(a.usePulse()).toBeUndefined();
+  });
+
+  it('the sweep: the wipe is the whole ring in its two halves; a third is 240 ms split by angle', () => {
+    const plan = (a: number, b: number) => sweepLegs(a, b).map((l) => [l.half, l.from, l.to, l.ms, l.delay, l.curve]);
+    expect(plan(0, 360)).toEqual([
+      [0, 0, 180, 270, 0, 'wipeIn'],
+      [1, 0, 180, 300, 270, 'wipeOut'],
+    ]);
+    expect(plan(0, 120)).toEqual([[0, 0, 120, 240, 0, 'wipeOut']]);
+    // ⅓ → ⅔ crosses 180°: 60° + 60°, 120 + 120 ms, back to back.
+    expect(plan(120, 240)).toEqual([
+      [0, 120, 180, 120, 0, 'wipeOut'],
+      [1, 0, 60, 120, 120, 'wipeOut'],
+    ]);
+    // A kids profile's ⅓ → whole: 60° + 180°, 60 + 180 ms.
+    expect(plan(120, 360)).toEqual([
+      [0, 120, 180, 60, 0, 'wipeOut'],
+      [1, 0, 180, 180, 60, 'wipeOut'],
+    ]);
+    expect(plan(240, 360)).toEqual([[1, 60, 180, 240, 0, 'wipeOut']]);
+    // Down or nowhere: nothing turns (a smaller angle snaps).
+    expect(plan(240, 120)).toEqual([]);
+    expect(plan(120, 120)).toEqual([]);
+    for (const [a, b] of [
+      [0, 360],
+      [0, 120],
+      [120, 240],
+      [120, 360],
+      [240, 360],
+      [0, 240],
+    ] as const)
+      for (const l of sweepLegs(a, b)) expect(l.ms).toBeLessThanOrEqual(MAX_MS);
+    // Held: each half's rotor at its own angle, the drawing turned back inside it.
+    expect(heldSweep(240)).toMatchObject({
+      clipped: true,
+      rotor1: { transform: [{ rotate: '180deg' }] },
+      inner1: { transform: [{ rotate: '-180deg' }] },
+      rotor2: { transform: [{ rotate: '60deg' }] },
+    });
   });
 
   it('a pan is inert: a slide ends at once', () => {

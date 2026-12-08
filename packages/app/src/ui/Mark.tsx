@@ -7,7 +7,7 @@ import { View, type ViewStyle } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { animation } from '../platform';
 import { MARK_PATHS as paths, WORDMARK } from './markPaths';
-import { MotionView, useFrom, useSpin, useTo, useWipe } from './motion';
+import { MotionView, useFrom, useSpin, useSweep, useTo } from './motion';
 import { BRAND, motion, usePalette } from './theme';
 
 const WORD_BOX = WORDMARK.box.split(' ').map(Number) as [number, number, number, number];
@@ -97,9 +97,9 @@ export const Mark = memo(function Mark({
       <Shape d={paths.pose} fill={fill} size={size} />
     )
   ) : (
-    <Wiped play={!!wipe && !bare} size={size}>
+    <Swept deg={360} play={!!wipe && !bare} size={size}>
       <Shape d={paths.enso} fill={fill} size={size} />
-    </Wiped>
+    </Swept>
   );
   return (
     <View
@@ -225,12 +225,23 @@ function Stamp({
   return <MotionView style={[FILL, { transformOrigin: origin }, from as ViewStyle]}>{children}</MotionView>;
 }
 
-/** The ensō, wiped in clockwise from the brush start when `play` (two half-disc clips, each a rotor turning 180° with
- *  the drawing counter-rotated inside it); a 180 ms fade where rotated children are not clipped; at once otherwise. */
-function Wiped({ play, size, children }: { play: boolean; size: number; children: ReactNode }): ReactElement {
-  const w = useWipe(play && animation.clips);
+/** The ensō through two half-disc clips held at `deg` clockwise from the brush start (each a rotor with the drawing
+ *  counter-rotated inside it): `useSweep` turns them to a larger `deg`, and from 0 at mount when `play` (the wipe).
+ *  Whole and still: the plain layer. Where rotated children are not clipped: the whole ensō, `play` a 180 ms fade. */
+function Swept({
+  deg,
+  play,
+  size,
+  children,
+}: {
+  deg: number;
+  play: boolean;
+  size: number;
+  children: ReactNode;
+}): ReactElement {
+  const w = useSweep(deg, play ? 0 : deg);
   const fade = useFrom(play && !animation.clips ? { opacity: 0 } : undefined, motion.fadeMs);
-  if (!w.running) return <MotionView style={[FILL, fade as ViewStyle]}>{children}</MotionView>;
+  if (!w.clipped) return <MotionView style={[FILL, fade as ViewStyle]}>{children}</MotionView>;
   const half = size / 2;
   const turned = { transform: [{ rotate: `${START}deg` }] };
   const back = { transform: [{ rotate: `${-START}deg` }] };

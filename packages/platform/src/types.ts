@@ -139,11 +139,13 @@ export interface MotionValues {
  *  Drawing arc, 'linear' the lids' fade. Each kit maps them to its own (CSS `cubic-bezier` strings, `Easing.bezier`). */
 export type Curve = 'enter' | 'exit' | 'move' | 'stamp' | 'wipeIn' | 'wipeOut' | 'lap' | 'linear';
 
-/** The wipe's styles (`AnimationKit.useWipe`): each half is a clip (the caller's half-box with `overflow: hidden`)
- *  holding a rotor that turns 0 → 180°, which holds the drawing counter-rotated so it stays still. */
-export interface Wipe {
-  /** False once the wipe ended (or never ran): the caller draws the plain layer instead. */
-  readonly running: boolean;
+/** The sweep's styles (`AnimationKit.useSweep`): the ensō revealed clockwise from its brush start through two
+ *  half-disc clips (the caller's half-boxes with `overflow: hidden`), each holding a rotor turned 0 → 180°, which holds
+ *  the drawing counter-rotated so it stays still. Half 1 shows the first 180°, half 2 the rest. */
+export interface Sweep {
+  /** False when the ensō shows whole without the clips (held at 360° once there, or `clips` false): the caller draws
+   *  the plain layer instead. */
+  readonly clipped: boolean;
   readonly rotor1: unknown;
   readonly inner1: unknown;
   readonly rotor2: unknown;
@@ -197,8 +199,8 @@ export interface AnimationKit {
   setOff(off: boolean): void;
   /** The component, able to take the styles below (native: Animated.createAnimatedComponent; DOM: itself). */
   animatable<P extends object>(c: ComponentType<P>): ComponentType<P>;
-  /** Whether a view with `overflow: hidden` clips its rotated children (the wipe needs it): false on Vega until seen on
-   *  a device; the wipe is then a fade. */
+  /** Whether a view with `overflow: hidden` clips its rotated children (the sweep needs it): false on Vega until seen
+   *  on a device; the sweep then shows the whole ensō. */
   readonly clips: boolean;
   /** Hook: a style that eases to `to` whenever a value changes (≤ 320 ms; a held press's sink ≤ 500 ms), on `curve`
    *  ('move' by default). Off: the values at once. Reduced motion: only opacity moves. */
@@ -212,9 +214,12 @@ export interface AnimationKit {
   /** Hook: a turn of 360° every `lapMs` on the 'lap' curve, while `active`; one shared loop per lap length, so any
    *  number of views count as one. Off, reduced or inactive: undefined (the caller shows its still pose). */
   useSpin(active: boolean, lapMs: number): unknown;
-  /** Hook: the wipe (docs/motion.md › Wipe) when `play` is true at mount: half 1 270 ms 'wipeIn', half 2 300 ms
-   *  'wipeOut'. Off, reduced, not clipping or `play` false: not running. */
-  useWipe(play: boolean): Wipe;
+  /** Hook: the ensō's two clips held at `deg` (0–360) clockwise from the brush start (docs/motion.md › Wipe). `from`,
+   *  read at mount: the angle it turns from then (the wipe: 0 to 360); later a larger `deg` turns from the angle it
+   *  was at, a smaller one snaps. A turn of the whole ring (0 → 360) is the wipe: half 1 270 ms 'wipeIn', half 2 300 ms
+   *  'wipeOut'; any other is a third drawn: 240 ms on 'wipeOut', split between the halves by angle (`sweepLegs`).
+   *  Off or reduced: held at `deg` at once, as still frames. At 360 once there: not clipped (the plain layer). */
+  useSweep(deg: number, from?: number): Sweep;
   /** Hook: a view the finger drags on one axis (native touch only; inert on DOM and in Node). */
   usePan(o: PanOptions): Pan;
 }

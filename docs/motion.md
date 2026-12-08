@@ -76,9 +76,13 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   a static style.
 - `useSpin(active, lapMs)`: one shared rotation loop per lap length (native `Animated.loop`; DOM keyframes). It stops
   when `active` is false, when the app is hidden and under reduced motion.
-- `useWipe(play)`: the two-half wipe below; it unmounts itself when done and leaves the plain layer.
+- `useSweep(deg, from?)`: the ensō's two half-disc clips held at `deg` (0–360) from the brush start; a larger `deg`
+  turns them there, a smaller one snaps, and `from` at mount turns from there (the wipe: 0 → 360). The whole ring
+  turned is the wipe below (270 + 300); any other turn is a third drawn, 240 ms WIPE_OUT split between the halves by
+  angle (`sweepLegs` in `platform/src/common.ts`). At 360 once there it unmounts its clips and leaves the plain
+  layer. Off and reduced: the clips held at `deg` as static views, so every third still shows.
 - `animation.clips`: whether nested `overflow: hidden` clips rotated children; false on Vega until verified. When
-  false, `useWipe` is a 180 ms fade of the full ensō.
+  false, `useSweep` shows the whole ensō at every angle (the wipe a 180 ms fade of it).
 - `usePressed` gains a key path: `onEnterPress` sets pressed and `onEnterRelease` clears it, with no minimum duration.
 - `ui/Mark.tsx` (not `Logo.tsx`, which is the title-logo slot): `<Mark mood size />` stacks the layers of the one drawing
   in `docs/design/mark/` as absolutely positioned views in the 200-unit box, only scaled to `size`, with one set of

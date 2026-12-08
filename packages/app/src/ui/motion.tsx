@@ -39,8 +39,9 @@ export function useSpin(active: boolean, lapMs: number = motion.lapMs): unknown 
   const allowed = useStore(turning, (s) => !platform.isTV || s.indexOf(id) < TV_RINGS);
   return animation.useSpin(active && allowed, lapMs);
 }
-/** The wipe, when `play` at mount (docs/motion.md › Wipe). */
-export const useWipe = (play: boolean) => animation.useWipe(play);
+/** The ensō's clips held at `deg`, turned there from `from` at mount and from the last angle after (docs/motion.md ›
+ *  Wipe): the wipe is 0 → 360 at mount, the first run's thirds 120, 240 and 360. */
+export const useSweep = (deg: number, from?: number) => animation.useSweep(deg, from);
 
 /** Its children fade in once at mount when `after` (they replace a skeleton or an empty slot); at once otherwise. */
 export function Appear({ after, children }: { after: boolean; children: ReactNode }): ReactElement {

@@ -3,8 +3,8 @@
 // value per lap length and stop while the app is in the background.
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, PanResponder } from 'react-native';
-import { CURVES, MAX_MS, WIPE, noWipe } from '../common';
-import type { AnimationKit, Curve, Pan, PanOptions } from '../types';
+import { CURVES, MAX_MS, noSweep, sweepAngle, sweepLegs } from '../common';
+import type { AnimationKit, Curve, Pan, PanOptions, Sweep } from '../types';
 
 const EASE: Record<Curve, (t: number) => number> = {
   linear: Easing.linear,
@@ -241,40 +241,60 @@ export function createAnimation(lowEnd: boolean, clips = true): AnimationKit {
       }, [running]);
       return running ? spin.style : undefined;
     },
-    useWipe(play) {
-      const r = useRef<{ v: Animated.Value; styles: Omit<ReturnType<AnimationKit['useWipe']>, 'running'> } | null>(
-        null,
-      );
-      const [running, setRunning] = useState(() => play && clips && on() && !reduced);
-      if (running && !r.current) {
-        const v = new Animated.Value(0);
-        const half = (from: number, to: number, sign: number) =>
+    useSweep(deg, from = deg) {
+      // One value in degrees (0–360); each half's rotor is a clamped interpolation of it.
+      const to = sweepAngle(deg);
+      const r = useRef<{ v: Animated.Value; at: number; styles: Sweep } | null>(null);
+      if (!r.current) {
+        const start = on() && !reduced ? sweepAngle(from) : to;
+        const v = new Animated.Value(start);
+        const half = (lo: number, sign: number) =>
           v.interpolate({
-            inputRange: [from, to],
+            inputRange: [lo, lo + 180],
             outputRange: ['0deg', `${sign * 180}deg`],
             extrapolate: 'clamp',
           });
         r.current = {
           v,
+          at: start,
           styles: {
-            rotor1: { transform: [{ rotate: half(0, 1, 1) }] },
-            inner1: { transform: [{ rotate: half(0, 1, -1) }] },
-            rotor2: { transform: [{ rotate: half(1, 2, 1) }] },
-            inner2: { transform: [{ rotate: half(1, 2, -1) }] },
+            clipped: true,
+            rotor1: { transform: [{ rotate: half(0, 1) }] },
+            inner1: { transform: [{ rotate: half(0, -1) }] },
+            rotor2: { transform: [{ rotate: half(180, 1) }] },
+            inner2: { transform: [{ rotate: half(180, -1) }] },
           },
         };
       }
+      const [whole, setWhole] = useState(r.current.at >= 360);
       useEffect(() => {
-        const cur = r.current;
-        if (!running || !cur) return undefined;
-        const a = Animated.sequence([
-          Animated.timing(cur.v, { toValue: 1, duration: WIPE[0], easing: EASE.wipeIn, useNativeDriver: true }),
-          Animated.timing(cur.v, { toValue: 2, duration: WIPE[1], easing: EASE.wipeOut, useNativeDriver: true }),
-        ]);
-        a.start(() => setRunning(false));
+        const cur = r.current!;
+        const was = cur.at;
+        cur.at = to;
+        const legs = on() && !reduced ? sweepLegs(was, to) : [];
+        if (!legs.length) {
+          cur.v.setValue(to);
+          setWhole(to >= 360);
+          return undefined;
+        }
+        setWhole(false);
+        cur.v.setValue(was);
+        const a = Animated.sequence(
+          legs.map((l) =>
+            Animated.timing(cur.v, {
+              toValue: 180 * l.half + l.to,
+              duration: l.ms,
+              easing: EASE[l.curve],
+              useNativeDriver: true,
+            }),
+          ),
+        );
+        a.start(({ finished }) => {
+          if (finished && to >= 360) setWhole(true);
+        });
         return () => a.stop();
-      }, []);
-      return running && r.current ? { running, ...r.current.styles } : noWipe();
+      }, [to]);
+      return !clips || whole ? noSweep() : r.current.styles;
     },
     usePan(o: PanOptions): Pan {
       const latest = useRef(o);

@@ -10,8 +10,8 @@ import type {
   Pan,
   PanOptions,
   SecretStore,
+  Sweep,
   TabsComponent,
-  Wipe,
 } from './types';
 
 /** Slow device by its RAM: the 1 and 1.5 GB sticks (Fire TV Stick Lite and 3rd gen, Chromecast HD, Fire TV Stick 4K),
@@ -78,10 +78,51 @@ export const CURVES: Record<Exclude<Curve, 'linear'>, readonly [number, number, 
 };
 /** The longest transition: the mark's stamp. */
 export const MAX_MS = 320;
-/** The wipe's halves (ms). */
+/** The wipe's halves (ms): a sweep of the whole ring. */
 export const WIPE = [270, 300] as const;
-const NO_WIPE: Wipe = { running: false, rotor1: undefined, inner1: undefined, rotor2: undefined, inner2: undefined };
-export const noWipe = (): Wipe => NO_WIPE;
+/** Any other sweep (a third drawn), whatever its angle (ms). */
+export const SWEEP_MS = 240;
+
+/** A turn's part in one half of the sweep: that half's rotor from `from` to `to` (0–180°), after `delay`. */
+export interface SweepLeg {
+  half: 0 | 1;
+  from: number;
+  to: number;
+  ms: number;
+  delay: number;
+  curve: Curve;
+}
+/** An angle of the sweep, 0–360. */
+export const sweepAngle = (deg: number): number => Math.min(360, Math.max(0, deg));
+/** A half's own angle (0–180) when the sweep is at `deg`. */
+const inHalf = (deg: number, half: 0 | 1): number => Math.min(180, Math.max(0, deg - 180 * half));
+/** The turn from `from` to `to` (a larger angle), half 1 then half 2: the wipe's timing for the whole ring, else
+ *  SWEEP_MS split by angle on 'wipeOut' (60° + 60°: 120 + 120 ms). Empty when nothing turns. */
+export function sweepLegs(from: number, to: number): SweepLeg[] {
+  const a = sweepAngle(from);
+  const b = sweepAngle(to);
+  if (b <= a) return [];
+  const wipe = a === 0 && b === 360;
+  const legs: SweepLeg[] = [];
+  let delay = 0;
+  for (const half of [0, 1] as const) {
+    const x = inHalf(a, half);
+    const y = inHalf(b, half);
+    if (y <= x) continue;
+    const ms = wipe ? WIPE[half] : half === 1 && delay ? SWEEP_MS - delay : Math.round((SWEEP_MS * (y - x)) / (b - a));
+    legs.push({ half, from: x, to: y, ms, delay, curve: wipe && half === 0 ? 'wipeIn' : 'wipeOut' });
+    delay += ms;
+  }
+  return legs;
+}
+/** The rotors held at `deg`: static styles, as still frames. */
+export function heldSweep(deg: number): Sweep {
+  const turn = (half: 0 | 1, sign: number) => ({ transform: [{ rotate: `${sign * inHalf(deg, half)}deg` }] });
+  return { clipped: true, rotor1: turn(0, 1), inner1: turn(0, -1), rotor2: turn(1, 1), inner2: turn(1, -1) };
+}
+const NO_SWEEP: Sweep = { clipped: false, rotor1: undefined, inner1: undefined, rotor2: undefined, inner2: undefined };
+/** The ensō whole: the plain layer. */
+export const noSweep = (): Sweep => NO_SWEEP;
 
 /** No finger drags anything here: a slide ends at once. */
 export function inertPan(o: PanOptions): Pan {
@@ -99,7 +140,7 @@ export const stillKit: AnimationKit = {
   useFrom: () => undefined,
   usePulse: () => undefined,
   useSpin: () => undefined,
-  useWipe: noWipe,
+  useSweep: (deg) => (sweepAngle(deg) >= 360 ? NO_SWEEP : heldSweep(sweepAngle(deg))),
   usePan: inertPan,
 };
 
