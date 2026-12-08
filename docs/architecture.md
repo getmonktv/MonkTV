@@ -353,13 +353,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
   are Settings' Home rows). "Add to list" (`shell/lists.tsx`, as ARVIO's ListPickerMenu) ticks every list holding the
   title and stays open; from the title page and the card actions.
-- **Library** (`screens/library`): Watchlist, Favourites and My lists (covers; held or Menu: Rename, Delete). No
-  request. Sort and Movies / Series work on the titles shown (`model.ts`); they live in the nav entry. Its search is
-  Search's My library scope (`viewTitles` with the query over every list).
+- **Library** (`screens/library`): Continue watching (first, the section it opens on), Watchlist, Favourites and My
+  lists (covers; held or Menu: Rename, Delete). No request. Continue watching is `user.continueWatching(Infinity)`
+  drawn as Home's row (`shell/continue.tsx`: its cards, `ContinueMenu`; `ui` `WideCell` in the grid); a tap plays
+  (`useStartTitle`). Sort and Movies / Series work on the other sections' titles (`model.ts`); they live in the nav
+  entry. Its search is Search's My library scope (`viewTitles` with the query over Continue watching and every list).
 - **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
   on a Continue watching card that resumes (the title page's Play resumes; it has no Start over, as ARVIO). A Continue
-  watching card (its tap plays; `shell/continue.tsx`: its cards, `ContinueMenu`) also has More info, second as ARVIO's Details: `titlePage` opens it complete
+  watching card (its tap plays) also has More info, second as ARVIO's Details: `titlePage` opens it complete
   (`openTitle`), a series' on the episode's season (`params.season`); its lines are `<id>-details`, since `home-info`
   is the billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the

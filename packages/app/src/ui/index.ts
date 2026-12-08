@@ -47,7 +47,7 @@ export { Button } from './Button';
 export { ActionButton, ActionPill, ActionRows, ActionTile, type ActionProps } from './Action';
 export { Icon, LiveBars, type IconName } from './Icon';
 export { Img, Backdrop } from './Image';
-export { cardSize, type CardItem, type CardShape } from './Card';
+export { WideCell, cardSize, wideCellHeight, type CardItem, type CardShape } from './Card';
 export { Row, rowHeight } from './Row';
 export { PosterGrid, createListFocus, type ListFocus, type GridCellArgs } from './PosterGrid';
 export { TextField, type TextFieldHandle } from './TextField';

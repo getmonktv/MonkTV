@@ -14,6 +14,9 @@ applies it, so both owners and their agents share it.
   native or desktop app for that device. It never just says "unsupported".
 - **The Library's lists are the user's own**, kept on the device: Watchlist, Favourites and the lists the user makes,
   only to keep titles in order. They never appear on Home; Home's rows live in Settings, a separate thing (Dec 2026).
+- **Continue watching is in the Library too** (owners, 8 Dec 2026; ARVIO's Library has none): a fixed section, first
+  and the one the Library opens on, beside Watchlist and Favourites; every title in progress, newest first, as Home's
+  row (a tap plays, the same held menu). Home keeps its row.
 - **More info from a Continue watching card** (owners, 8 Dec 2026): its tap plays, so its held menu has More info,
   second as ARVIO's Details, opening the title page (a series' on that episode's season). Cards whose tap opens the
   page do not repeat it.

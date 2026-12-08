@@ -17,7 +17,7 @@ import { Img } from './Image';
 import { atRest } from './keyRest';
 import { Logo } from './Logo';
 import { MotionView, useFrom, useLift } from './motion';
-import { TitleNote, Watched } from './Poster';
+import { Poster, TitleNote, Watched } from './Poster';
 import { Progress } from './Progress';
 import { CardFocus, Pressable, SINKS, usePress } from './press';
 import { font, OnMedia, color, media, motion, themed, useUi, type Ui } from './theme';
@@ -335,6 +335,47 @@ export const Card = memo(function Card({
     </Pressable>
   );
 });
+
+/** A wide card in a grid (the Library's Continue watching): a wide card's look at `width`, 16:9, without a press of its
+ *  own (the grid's cell has it): the art with its progress, the title and `sub` under it. */
+export const WideCell = memo(function WideCell({
+  item,
+  width,
+  focused,
+}: {
+  item: CardItem;
+  width: number;
+  focused: boolean;
+}): ReactElement {
+  const u = useUi();
+  const st = styles(u);
+  const height = wideCellArt(width);
+  return (
+    <Poster name={item.title} image={cardArt(item.image)} width={width} height={height} focused={focused}>
+      {item.progress ? (
+        <View style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+          <View style={st.track}>
+            <Progress value={item.progress} onArt />
+          </View>
+        </View>
+      ) : null}
+      <View style={st.caption}>
+        <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text variant="caption" tone="ash" numberOfLines={1}>
+          {item.sub ?? ' '}
+        </Text>
+      </View>
+    </Poster>
+  );
+});
+
+/** A WideCell's art height at `width`. */
+const wideCellArt = (width: number): number => Math.round((width * 9) / 16);
+/** A WideCell's height at `width`: its art and its two caption lines. */
+export const wideCellHeight = (u: Ui, width: number): number =>
+  wideCellArt(width) + u.size(6, 12) + (u.type.caption.lineHeight as number) * 2;
 
 /** An opened card's art: the backdrop, a scrim, the logo (else the name) and, for a poster, the synopsis, fading in
  *  once; a large poster's trailer over the backdrop, under its logo, once it plays. */

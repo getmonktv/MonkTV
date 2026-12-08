@@ -505,7 +505,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
 - **Reorder row**: surface, number in a raised square · held: the number becomes a small Seal box (−3°, like the
   wordmark's TV box, the number onAccent), 'select' haptic on drop.
-- **Library Spotlight and CoverCard**: card rules. **Looks tiles** (ThemePage, LayoutTiles): card rules; chosen: a
+- **Library Spotlight, CoverCard and WideCell**: card rules. **Looks tiles** (ThemePage, LayoutTiles): card rules; chosen: a
   1.5 px text edge.
 - **Skeleton**: raised boxes, one pulse per group.
 
@@ -534,11 +534,18 @@ What each component adds to that model (rest · focus · selected; pressed and d
   about the cards in view (their logos: TMDB's images, at most 8 a row), never a source.
 - **Card menus** (a held card, a held OK or the Menu key; ARVIO's MediaContextMenu): a sheet on phones, a centred
   dialog elsewhere, titled with the title's name; what the card's tap does is not repeated. A Continue watching card
-  (Home's row), whose tap plays: Start over (when it resumes), More info (the info icon and the
+  (Home's row, the Library's section), whose tap plays: Start over (when it resumes), More info (the info icon and the
   billboard's words; second, as ARVIO's Details after Play; the title page complete, a series' on that episode's
   season), Watchlist, watched (films), Add to list…, Remove from Continue watching (focused first on a remote). Every
   other title card, whose tap opens the title page: Watchlist, watched, Add to list…. Search's results have no menu,
   as ARVIO's. Back from what the menu opened comes to the held card.
+- **Library** (as ARVIO's, with one section of the owners'): the sections Continue watching, Watchlist, Favourites and
+  My lists as a Segmented, each label whole (a phone scrolls them sideways when they do not fit, as ARVIO's compact
+  tabs); it opens on Continue watching, and the nav entry keeps the section, the list and the card. Continue
+  watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are the user's. Continue watching
+  is every title in progress, the most recent first, drawn as Home's row: 16:9 cards (`WideCell`, card rules) with
+  the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a held card has Home's menu;
+  no Filters (its order is the point); empty: its own quiet line ("Nothing to continue"). Home keeps its row.
 - **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
   user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
   then a format the device only may play, then one it cannot): the list's order is the retry order, so no row is
@@ -603,7 +610,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   tab, desktop's and the web's) always searches everything, whatever page is shown, with everything's recent
   searches; pressed on a scoped Search it takes the scope away and keeps the query. A scope is a chip under the field
   that × takes away: Movies or Series (Browse's side), Channels (TV's categories; "Channels · Sport" from a category's
-  page, a typed number first), My library (Library). The scope's results come first, then one row "Also in: Series 3 ·
+  page, a typed number first), My library (Library: Continue watching and every list). The scope's results come first, then one row "Also in: Series 3 ·
   Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
 - **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
   scopes it): every page of a section's root, empty or not (an empty Library tab, My lists, a TV category's channels

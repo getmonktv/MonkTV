@@ -1,18 +1,29 @@
-// Library, as ARVIO's: the Watchlist, Favourites and My lists (the lists the user makes, as
+// Library, as ARVIO's: Continue watching (the owners' own, first: every title in progress, newest first, as Home's row:
+// a tap plays, a held card has Home's menu), the Watchlist, Favourites and My lists (the lists the user makes, as
 // covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
 // and the count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
 // grid under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote
-// starts on the first poster; Up from the grid goes to the sections (or the open list's way back). Back closes an open
+// starts on the first card; Up from the grid goes to the sections (or the open list's way back). Back closes an open
 // list, then leaves; the section, the list and the poster come back with the nav entry. A held cover (or Menu) renames
 // or deletes its list. Searching is Search's: a phone's page pulled down from its top (any section, empty or not, the
 // lists too) opens it scoped to My library (shell/scope.ts, shell/pull.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
-import type { Title } from '@monktv/catalog';
+import { ScrollView, View } from 'react-native';
+import { cardArt, type Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
-import { useBack, useKey, type Params } from '../../nav';
-import { FAVOURITES, WATCHLIST, lists, openTitle, useLists, useUser, type ListInfo } from '../../state';
+import { nav, useBack, useKey, type Params } from '../../nav';
+import {
+  FAVOURITES,
+  WATCHLIST,
+  lists,
+  openTitle,
+  useLists,
+  user,
+  useUser,
+  type ContinueEntry,
+  type ListInfo,
+} from '../../state';
 import {
   PageTitle,
   Button,
@@ -32,6 +43,7 @@ import {
   Segmented,
   Sheet,
   Text,
+  WideCell,
   atRest,
   color,
   createListFocus,
@@ -41,14 +53,17 @@ import {
   type GridCellArgs,
   type SegmentedOption,
   type Ui,
+  wideCellHeight,
 } from '../../ui';
 import { OnMedia, media } from '../../ui/theme';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
+import { ContinueMenu, titlePage, useContinueCards } from '../../shell/continue';
 import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { usePullSearch } from '../../shell/pull';
 import { openSearch } from '../../shell/sections';
 import { gridFit, posterGrid } from '../browse/model';
+import { useStartTitle } from '../home/page';
 import {
   DEFAULT_VIEW,
   SORTS,
@@ -60,13 +75,13 @@ import {
 } from './model';
 import { strings } from './strings';
 
-type Section = 'watchlist' | 'favourites' | 'lists';
+type Section = 'continue' | 'watchlist' | 'favourites' | 'lists';
 
 interface LibrarySaved {
   section: Section;
   /** The open list (My lists). */
   list?: string;
-  /** The focused poster or cover. */
+  /** The focused card, poster or cover. */
   pos?: number;
   sort?: LibrarySort;
   kind?: LibraryKind;
@@ -76,6 +91,11 @@ const SECTIONS = 'library-sections';
 const BACK = 'library-back';
 const CELL = 'library-cell';
 const COVER = 'library-list';
+
+const NO_CONT: readonly ContinueEntry[] = [];
+const titleOfEntry = (e: ContinueEntry): Title | undefined => e.title;
+/** What a Continue watching card loads (its WideCell). */
+const backdropOf = (e: ContinueEntry): string | undefined => cardArt(e.title?.backdrop ?? e.title?.poster);
 
 /** A user list's cover: its name and the art of its newest title that has one. */
 interface Cover {
@@ -90,7 +110,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const lang = useLang();
   const entries = useUser((s) => s.entries);
   const stored = useLists((s) => s.lists);
-  const [section, setSection] = useState<Section>(saved?.section ?? 'watchlist');
+  const [section, setSection] = useState<Section>(saved?.section ?? 'continue');
   const [open, setOpen] = useState<string | undefined>(saved?.list);
   const mine = useMemo<Cover[]>(
     () =>
@@ -117,6 +137,13 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [listId, listId === WATCHLIST ? entries : stored],
   );
   const items = useMemo(() => raw && viewTitles(raw, view, '', lang), [raw, view, lang]);
+  // Continue watching: every title in progress, newest first, as Home's row draws them.
+  const resuming = section === 'continue';
+  const cont = useMemo(() => (resuming ? user.continueWatching(Infinity) : NO_CONT), [resuming, entries]);
+  const contCards = useContinueCards(cont);
+  const contTitles = useMemo(() => cont.map((e) => e.title!), [cont]);
+  /** The titles the grid shows, in its order. */
+  const shownTitles = resuming ? contTitles : items;
 
   // ── Sizes ──
   const area = u.width - frame.rail - u.gutter * 2;
@@ -124,6 +151,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const boxes = useMemo(() => gridFit(area, u.stacked ? area : u.px(440), u.gap), [area, u]);
   const coverH = Math.round(boxes.cell / 2.2);
   const coverRow = u.ring + u.ringGap + u.lift + coverH + (u.stacked ? u.gap : u.px(28));
+  const wides = useMemo(() => gridFit(area, u.stacked ? 160 : u.wide.width, u.gap), [area, u]);
+  const wideRow = u.ring + u.ringGap + u.lift + wideCellHeight(u, wides.cell) + (u.stacked ? u.gap : u.px(28));
   const spotH = u.px(330);
 
   // ── Focus ──
@@ -152,7 +181,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     rest.current();
     rest.current = atRest(() => setSpot(x));
   }, []);
-  const shown = items && items.length ? (spot && items.indexOf(spot) >= 0 ? spot : items[0]) : undefined;
+  const onFocusEntry = useCallback((e: ContinueEntry) => onFocusItem(e.title!), [onFocusItem]);
+  const shown =
+    shownTitles && shownTitles.length ? (spot && shownTitles.indexOf(spot) >= 0 ? spot : shownTitles[0]) : undefined;
 
   // ── Choices ──
   const choose = useCallback(
@@ -173,6 +204,35 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       });
     },
     [save, section, open, view],
+  );
+  // Continue watching: a tap plays (as Home's row), More info opens the title page; Back comes to the same card.
+  const place = useRef(0);
+  const leave = useCallback(
+    () => save({ section, pos: place.current, sort: view.sort, kind: view.kind }),
+    [save, section, view],
+  );
+  const startTitle = useStartTitle(leave);
+  const pressEntry = useCallback(
+    (e: ContinueEntry, pos: number) => {
+      place.current = pos;
+      startTitle(e.title!, e);
+    },
+    [startTitle],
+  );
+
+  // The phone's spotlight: the title page.
+  const pressSpot = useCallback(
+    (x: Title) => {
+      const at = cont.findIndex((e) => e.title === x);
+      if (!resuming || at < 0) {
+        press(x, 0);
+        return;
+      }
+      place.current = at;
+      leave();
+      nav.push('title', titlePage(cont[at]!));
+    },
+    [cont, resuming, press, leave],
   );
   // A list opened: its first poster takes the focus, else its way back.
   const toGrid = useRef(false);
@@ -200,16 +260,41 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   }, [mine, open, focus, coverFocus]);
   // A held poster (touch, OK) or the Menu key: the card's actions. When the title leaves the list shown, the focus goes
   // to the poster that takes its place, else the one before it, else the sections.
-  const [actions, setActions] = useState<{ title: Title; pos: number; remote: boolean } | undefined>();
+  const [actions, setActions] = useState<
+    { title: Title; pos: number; remote: boolean; entry?: ContinueEntry } | undefined
+  >();
   const onLongPress = useCallback((x: Title, pos: number) => {
     setActions({ title: x, pos, remote: getCurrentFocusKey() === `${CELL}-${pos}` });
   }, []);
+  const onLongPressEntry = useCallback((e: ContinueEntry, pos: number) => {
+    setActions({ title: e.title!, pos, entry: e, remote: getCurrentFocusKey() === `${CELL}-${pos}` });
+  }, []);
+  // The menu's Start over and More info: Back comes to the held card.
+  const playEntry = useCallback(
+    (e: ContinueEntry, fromStart: boolean) => {
+      if (actions) place.current = actions.pos;
+      startTitle(e.title!, e, fromStart);
+    },
+    [actions, startTitle],
+  );
+  const openEntry = useCallback(
+    (p: Params) => {
+      if (actions) place.current = actions.pos;
+      leave();
+      nav.push('title', p);
+    },
+    [actions, leave],
+  );
   // A held cover (or Menu on it): the list's own menu.
   const [listMenu, setListMenu] = useState<{ list: ListInfo; pos: number } | undefined>();
   const onLongPressCover = useCallback((l: Cover, pos: number) => setListMenu({ list: l.list, pos }), []);
   const [naming, setNaming] = useState(false);
-  const itemsNow = useRef(items);
-  itemsNow.current = items;
+  const itemsNow = useRef(shownTitles);
+  itemsNow.current = shownTitles;
+  const contNow = useRef(cont);
+  contNow.current = cont;
+  const resumingNow = useRef(resuming);
+  resumingNow.current = resuming;
   const listsNow = useRef(mine);
   listsNow.current = mine;
   useKey((e) => {
@@ -217,6 +302,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     if (e.repeat) return true;
     const key = getCurrentFocusKey() ?? '';
     const m = /^library-cell-(\d+)$/.exec(key);
+    const held = m && resumingNow.current ? contNow.current[Number(m[1])] : undefined;
+    if (held) {
+      onLongPressEntry(held, Number(m![1]));
+      return true;
+    }
     const x = m ? itemsNow.current?.[Number(m[1])] : undefined;
     if (x) {
       onLongPress(x, Number(m![1]));
@@ -228,7 +318,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     onLongPressCover(l, Number(c![1]));
     return true;
   }, !actions && !listMenu);
-  useCardHint(top && !!items?.length);
+  useCardHint(top && !!shownTitles?.length);
   // A title or a list that left what shows through a dialog: once the dialogs gave the focus back (the next frame), a
   // focus left on nothing goes to what took its place, else the one before it, else the way up.
   const toSectionsNow = useRef(toSections);
@@ -247,7 +337,13 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const onAction = useCallback(
     (what: 'watchlist' | 'watched' | 'lists') => {
-      if (!actions?.remote || what === 'watched' || !listId) return;
+      if (!actions?.remote) return;
+      // A film marked watched leaves Continue watching.
+      if (actions.entry) {
+        if (what === 'watched') regain('cell', actions.pos);
+        return;
+      }
+      if (what === 'watched' || !listId) return;
       if (!lists.has(listId, actions.title.id)) regain('cell', actions.pos);
     },
     [actions, listId, regain],
@@ -271,11 +367,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       else setFirst(`${SECTIONS}-${section}`);
       return;
     }
-    if (!items) return;
+    if (!shownTitles) return;
     arrived.current = true;
-    if (saved?.pos !== undefined && items.length) focus.want(Math.min(saved.pos, items.length - 1));
-    else setFirst(items.length ? `${CELL}-0` : opened ? BACK : `${SECTIONS}-${section}`);
-  }, [covers, items, mine, saved, focus, coverFocus, opened, section]);
+    if (saved?.pos !== undefined && shownTitles.length) focus.want(Math.min(saved.pos, shownTitles.length - 1));
+    else setFirst(shownTitles.length ? `${CELL}-0` : opened ? BACK : `${SECTIONS}-${section}`);
+  }, [covers, shownTitles, mine, saved, focus, coverFocus, opened, section]);
   useInitialFocus(first, !!first);
 
   const pull = usePullSearch({ top });
@@ -291,6 +387,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const sectionOptions = useMemo<SegmentedOption<Section>[]>(
     () => [
+      { id: 'continue', label: t.continueWatching, testID: 'library-continue' },
       { id: 'watchlist', label: t.watchlist, testID: 'library-watchlist' },
       { id: 'favourites', label: t.favourites, testID: 'library-favourites' },
       { id: 'lists', label: t.lists, testID: 'library-lists' },
@@ -312,13 +409,23 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     ),
     [posters.cell, posters.posterH, entries],
   );
+  const renderWide = useCallback(
+    ({ pos, focused }: GridCellArgs<ContinueEntry>) => (
+      <WideCell item={contCards[pos]!} width={wides.cell} focused={focused} />
+    ),
+    [contCards, wides.cell],
+  );
   const renderCover = useCallback(
     ({ item, focused }: GridCellArgs<Cover>) => (
       <CoverCard cover={item} focused={focused} width={boxes.cell} height={coverH} u={u} />
     ),
     [boxes.cell, coverH, u],
   );
-  const count = covers ? plural(mine.length, lang, t.listCount) : items ? plural(items.length, lang, t.titles) : '';
+  const count = covers
+    ? plural(mine.length, lang, t.listCount)
+    : shownTitles
+      ? plural(shownTitles.length, lang, t.titles)
+      : '';
   // Nothing left by the search or the filters.
   const noMatch = (
     <EmptyState
@@ -338,7 +445,36 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   };
 
   let body: ReactElement;
-  if (covers) {
+  if (resuming) {
+    body = cont.length ? (
+      <FocusGroup key="continue" focusKey="library-grid" preferred={`${CELL}-0`} style={{ flex: 1 }}>
+        <PosterGrid
+          items={cont}
+          cols={wides.cols}
+          cellWidth={wides.cell}
+          rowHeight={wideRow}
+          focus={focus}
+          renderCell={renderWide}
+          onPress={pressEntry}
+          onLongPress={onLongPressEntry}
+          onFocusItem={onFocusEntry}
+          onExit={onExit}
+          imageOf={backdropOf}
+          titleOf={titleOfEntry}
+          inset={u.gutter}
+          scroll={pull.handlers}
+          header={
+            u.stacked && shown ? (
+              <Spotlight title={shown} width={u.width} height={spotH} u={u} onPress={pressSpot} />
+            ) : undefined
+          }
+          testID="library-continue-grid"
+        />
+      </FocusGroup>
+    ) : (
+      pull.area(<EmptyState icon="play" title={t.emptyCont} body={t.emptyContBody} testID="library-empty" />)
+    );
+  } else if (covers) {
     body = mine.length ? (
       <FocusGroup key="covers" focusKey="library-covers" preferred={`${COVER}-0`} style={{ flex: 1 }}>
         <PosterGrid
@@ -417,7 +553,17 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     );
   }
 
-  const menu = actions ? (
+  const menu = actions?.entry ? (
+    <ContinueMenu
+      id="library-card"
+      entry={actions.entry}
+      play={playEntry}
+      open={openEntry}
+      onClose={() => setActions(undefined)}
+      onDone={onAction}
+      onRemove={actions.remote ? () => regain('cell', actions.pos) : undefined}
+    />
+  ) : actions ? (
     <CardMenu id="library-card" title={actions.title} onClose={() => setActions(undefined)} onDone={onAction} />
   ) : listMenu ? (
     <ListMenu
@@ -428,17 +574,29 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   ) : naming ? (
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
-  const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} />;
-  const filtersButton = covers ? null : (
-    <Button
-      icon="list"
-      label={t.filters}
-      selected={!isDefault(view)}
-      focusKey="library-filters"
-      testID="library-filters"
-      onPress={() => setFilters(true)}
-    />
+  // Phones: the sections scroll sideways when they do not fit (as ARVIO's compact tabs).
+  const sections = u.stacked ? (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: u.gutter }}
+    >
+      <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />
+    </ScrollView>
+  ) : (
+    <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />
   );
+  const filtersButton =
+    covers || resuming ? null : (
+      <Button
+        icon="list"
+        label={t.filters}
+        selected={!isDefault(view)}
+        focusKey="library-filters"
+        testID="library-filters"
+        onPress={() => setFilters(true)}
+      />
+    );
   const newButton =
     covers && mine.length ? (
       <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
@@ -509,7 +667,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: u.gutter }}>
           <PageTitle title={t.title} />
         </View>
-        <View style={{ paddingHorizontal: u.gutter, marginBottom: 12 }}>{sections}</View>
+        <View style={{ marginBottom: 12 }}>{sections}</View>
         <View
           style={{
             flexDirection: 'row',
@@ -546,7 +704,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           marginBottom: u.px(12),
         }}
       >
-        <View style={{ width: u.px(760) }}>{sections}</View>
+        {sections}
         <View style={{ flex: 1 }} />
         <Text variant="body" tone="ash" testID="library-count">
           {count}

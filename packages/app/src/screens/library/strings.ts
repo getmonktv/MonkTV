@@ -3,6 +3,9 @@ import type { Dict } from '../../i18n';
 /** `titles` and `lists` take {n}; `count` forms are plural. */
 export const strings: Dict<{
   title: string;
+  continueWatching: string;
+  emptyCont: string;
+  emptyContBody: string;
   watchlist: string;
   favourites: string;
   lists: string;
@@ -30,6 +33,9 @@ export const strings: Dict<{
 }> = {
   en: {
     title: 'Library',
+    continueWatching: 'Continue watching',
+    emptyCont: 'Nothing to continue',
+    emptyContBody: 'What you start watching shows here, from where you stopped.',
     watchlist: 'Watchlist',
     favourites: 'Favourites',
     lists: 'My lists',
@@ -63,6 +69,9 @@ export const strings: Dict<{
   },
   it: {
     title: 'Libreria',
+    continueWatching: 'Continua a guardare',
+    emptyCont: 'Niente da continuare',
+    emptyContBody: 'Quello che inizi a guardare compare qui, dal punto in cui l’hai lasciato.',
     watchlist: 'Da guardare',
     favourites: 'Preferiti',
     lists: 'Le mie liste',
