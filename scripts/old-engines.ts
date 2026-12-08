@@ -338,7 +338,7 @@ const TOURS = new Map(
     title: ['title', 'right*3', 'down*6', 'up*6'],
     sources: ['title', 'right', 'ok', 'down*2', 'back'],
     browse: ['movies', 'down*7', 'right*12', 'up*7'],
-    grid: ['movies', 'down', 'right*25', 'ok', 'down*5'],
+    grid: ['movies', 'up', 'right', 'ok', 'ok', 'back', 'down', 'right*3', 'down*4'],
     search: ['search', 'down*6'],
     library: ['library', 'down*3', 'right*3'],
     tv: ['tv', 'right', 'down*12', 'right', 'down*3', 'left*2'],

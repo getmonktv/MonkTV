@@ -530,15 +530,18 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   await expect(page.locator('[data-testid^="open-"]')).toHaveCount(1);
   await page.screenshot({ path: join(OUT, `home-${rate}x.png`) });
 
-  // ── Movies: its grid (Up to the chips, Left to Genre, Right to Sort, OK, OK on Popular: the page is the grid; Back
-  //    closes the dialog, Down) ──
+  // ── Movies: its grid (Up to the chips, Left to Genre, Right to Sort, OK, OK on Popular: the page is the grid; the
+  //    remote's Back closes the dialog (webOS has no Escape), on Sort; Down) ──
   await openSection(page, 'movies');
   await waitOwner(page, /^browse-play$/, 120_000);
   await step(page, 'ArrowUp');
   while ((await owner(page)) !== 'browse-f-genre') if (!(await step(page, 'ArrowLeft', 2000))) break;
   for (const key of ['ArrowRight', 'Enter']) await step(page, key);
+  expect(await owner(page)).toBe('browse-sort-popular');
   await step(page, 'Enter', 2000);
-  for (const key of ['Escape', 'ArrowDown']) await step(page, key);
+  await back(page);
+  await waitOwner(page, /^browse-f-sort$/);
+  await step(page, 'ArrowDown');
   await waitOwner(page, /^browse-cell-\d+$/, 120_000);
   await settle(page, 1500);
   let gd = 'ArrowDown';
