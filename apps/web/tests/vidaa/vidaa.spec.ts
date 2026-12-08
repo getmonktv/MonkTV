@@ -6,12 +6,14 @@ import {
   addSource,
   expectVideoPlays,
   focusedTestId,
+  getKv,
   mock,
   openApp,
   openSection,
   PASS,
   press,
   resetStats,
+  saveSettings,
   shot,
   stats,
   USER,
@@ -233,6 +235,48 @@ test("V5. VIDAA's keyboard window: its text fills the field, then the remote has
   // Back with no field typing leaves the form.
   await remote(page, BACK);
   await expect(page.getByTestId('settings-form')).toHaveCount(0);
+});
+
+test('V7. the live keys’ tip comes once a channel plays full screen and stays through a stall and a pause', async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  await addPanel(page);
+  await saveSettings(page, { hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'pull-search'] });
+  await resetStats();
+  await openSection(page, 'tv');
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await press(page, 'ArrowRight', 1, 400);
+  await press(page, 'Enter', 1, 300);
+  await expectVideoPlays(page, 1);
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  const tip = page.getByTestId('toast-tip');
+  await expect(tip).toContainText('Left opens the channel list');
+  // The same card all along: marked, it is never taken away and brought in again.
+  await tip.evaluate((el) => el.setAttribute('data-e2e', 'first'));
+  const video = (what: 'waiting' | 'playing' | 'pause' | 'play') =>
+    page.evaluate((w) => {
+      const v = document.querySelector('video')!;
+      if (w === 'pause') v.pause();
+      else if (w === 'play') void v.play();
+      else v.dispatchEvent(new Event(w));
+    }, what);
+  for (const [from, to] of [
+    ['waiting', 'playing'],
+    ['pause', 'play'],
+  ] as const) {
+    await video(from);
+    await page.waitForTimeout(500);
+    await expect(tip).toHaveAttribute('data-e2e', 'first');
+    await video(to);
+    await page.waitForTimeout(500);
+    await expect(tip).toHaveAttribute('data-e2e', 'first');
+  }
+  await shot(page, 'V7-live-keys-tip');
+  expect(((await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints ?? []).includes('live-keys')).toBe(false);
+  expect((await stats()).maxStreams).toBe(1);
 });
 
 test.describe('a U06.12 TV', () => {

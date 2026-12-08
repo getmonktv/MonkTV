@@ -288,8 +288,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const canBack = live && (liveBits & 1) > 0;
   const canForward = live && (liveBits & 2) > 0;
   const canToLive = channelItem && (liveBits & 4) > 0;
-  // The live keys a remote could not guess, said once: the first live channel full screen on a TV.
-  useHintToast('live-keys', t.liveKeysHint, u.tv && live && status === 'playing');
+  // The live keys a remote could not guess, said once: the first live channel full screen on a TV, once it has played.
+  // Asked from then on while a live channel shows, not while it plays: a stall, a pause or a zap would take the tip
+  // away and bring it in again (its key's second starting over). The error screen or another kind of item ends it.
+  const liveOn = u.tv && live && !failure;
+  const [livePlayed, setLivePlayed] = useState(false);
+  if (livePlayed ? !liveOn : liveOn && status === 'playing') setLivePlayed(!livePlayed);
+  useHintToast('live-keys', t.liveKeysHint, liveOn && livePlayed);
   const previous = usePlay((s) => s.previous);
   const asked = usePlay((s) => s.asked);
   // Number entry needs the channels.
