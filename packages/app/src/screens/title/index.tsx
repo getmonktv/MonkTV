@@ -28,6 +28,7 @@ import {
   useSettings,
   user,
   useUser,
+  useAvailable,
 } from '../../state';
 import {
   Appear,
@@ -511,11 +512,15 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     return () => ctl.abort();
   }, [catalog, sagaId]);
   const sagaTitles = saga && saga.id === sagaId ? saga.titles : undefined;
-  const sagaItems = useMemo(() => posterCards(sagaTitles), [sagaTitles]);
-  const similar = useMemo(() => posterCards(detail?.similar), [detail]);
+  // Without the titles none of the sources has (Hide unavailable): a row shows once its answers are known.
+  const avail = useAvailable();
+  const sagaShown = sagaTitles && avail.shown(sagaTitles);
+  const similarShown = detail?.similar && avail.shown(detail.similar);
+  const sagaItems = useMemo(() => posterCards(sagaShown), [sagaShown]);
+  const similar = useMemo(() => posterCards(similarShown), [similarShown]);
   // A card of the saga or More like this (row ids 'collection', 'similar') opens its title.
   const rowTitles = useRef<Record<string, readonly Title[] | undefined>>({});
-  rowTitles.current = { collection: sagaTitles, similar: detail?.similar };
+  rowTitles.current = { collection: sagaShown, similar: similarShown };
   const onPressTitle = useCallback(
     (row: string, pos: number) => {
       const next = rowTitles.current[row]?.[pos];
@@ -628,7 +633,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     retry: failed && !detail,
     episodes: series && (season !== undefined || seasonsPending),
     cast: cast.length > 0 || castLoading,
-    collection: sagaItems.length > 1,
+    // A saga of more than this film, with another one to show.
+    collection: !!sagaTitles && sagaTitles.length > 1 && sagaItems.some((x) => x.id !== id),
     similar: similar.length > 0,
   };
   const sections = SECTIONS.filter((s) => on[s]);

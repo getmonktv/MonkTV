@@ -36,6 +36,7 @@ import {
   useLists as useUserLists,
   useSources,
   useUser,
+  useAvailable,
   user,
 } from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
@@ -454,10 +455,15 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 
   // ── Results ──
   const shown = result && result.q === query && 'value' in result.outcome ? result.outcome.value : undefined;
-  const current = !!result && result.q === query;
+  // Without the titles none of the sources has (Hide unavailable): the results wait for their answers.
+  const avail = useAvailable();
+  const titlesFound = shown ? avail.shown(shown.titles) : undefined;
+  const typedFound = shown?.typed ? avail.shown(shown.typed.titles) : undefined;
+  const answering = !!shown && (!titlesFound || (!!shown.typed && !typedFound));
+  const current = !!result && result.q === query && !answering;
   const failed = current && !!result && 'failed' in result.outcome;
   const loading = !!query && !current;
-  const ranked = useMemo(() => (shown ? rankTitles(query, shown.titles) : []), [shown, query]);
+  const ranked = useMemo(() => (titlesFound ? rankTitles(query, titlesFound) : []), [titlesFound, query]);
   const people = shown ? shown.people : NO_PEOPLE;
   // People TMDB names no titles for: their own page's, asked for 2 s at most, added when they come (as ARVIO).
   const [credits, setCredits] = useState<{ q: string; of: Record<number, Title[]> }>({ q: '', of: {} });
@@ -480,7 +486,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     };
   }, [people, catalog, query]);
   const known = (p: PersonHit): readonly Title[] =>
-    p.knownFor.length ? p.knownFor : credits.q === query ? (credits.of[p.id] ?? NONE) : NONE;
+    avail.shown(p.knownFor.length ? p.knownFor : credits.q === query ? (credits.of[p.id] ?? NONE) : NONE) ?? NONE;
   const channelsFound = query && live.data.loaded && chans && chans.q === query ? chans.v : NO_CHANNELS;
   const inCat = useMemo(() => {
     const f = scope.kind === 'channels' && scope.cat ? inCategory(scope.cat) : undefined;
@@ -531,8 +537,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     const sk = scope.kind;
     if (sk !== 'movie' && sk !== 'series') return NONE;
     const typed = shown?.typed;
-    return typed && typed.type === sk ? rankTitles(query, typed.titles) : ranked.filter((x) => x.type === sk);
-  }, [scope.kind, shown, query, ranked]);
+    return typed && typed.type === sk && typedFound
+      ? rankTitles(query, typedFound)
+      : ranked.filter((x) => x.type === sk);
+  }, [scope.kind, shown, typedFound, query, ranked]);
   const also = query
     ? alsoIn(scope.kind, {
         movie: scope.kind === 'movie' ? typedList.length : movieHits,
@@ -802,8 +810,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       ? [...liveFirst, ...titles, laterRow, categoryRow]
       : [titles[0], nowRow, channelRow, ...titles.slice(1), laterRow, categoryRow];
     return out.filter((b): b is Block => !!b);
-    // `known` reads `credits`.
+    // `known` reads `credits` and `avail`.
   }, [
+    avail,
     query,
     filtered,
     browsing,

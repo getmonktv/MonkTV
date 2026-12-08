@@ -2,13 +2,13 @@
 // PersonModal: the photo, name, birth and place, the biography, then their best known titles and every title they
 // made, newest first. A title opens its page; Back returns to the same card. On a wide screen the photo and facts sit
 // on the left of the biography; on a phone everything is stacked and centred.
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';
 import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { lru } from '../../platform';
-import { openTitle, perCatalog, useCatalog } from '../../state';
+import { openTitle, perCatalog, useAvailable, useCatalog } from '../../state';
 import {
   BackPage,
   Button,
@@ -73,20 +73,28 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     return () => ctl.abort();
   }, [catalog, id, tries]);
 
-  const knownFor = useMemo(() => cards(person?.knownFor ?? [], t.director), [person, t]);
-  const credits = useMemo(() => cards(person?.credits ?? [], t.director), [person, t]);
-  useInitialFocus(saved?.focus ?? (knownFor.length ? 'person-known-0' : 'person-all-0'), !!person);
+  // Without the titles none of the sources has (Hide unavailable): the rows wait for their answers.
+  const avail = useAvailable();
+  const knownList = person ? avail.shown(person.knownFor) : undefined;
+  const creditList = person ? avail.shown(person.credits) : undefined;
+  const knownFor = useMemo(() => cards(knownList ?? [], t.director), [knownList, t]);
+  const credits = useMemo(() => cards(creditList ?? [], t.director), [creditList, t]);
+  const listed = !!knownList && !!creditList;
+  useInitialFocus(saved?.focus ?? (knownFor.length ? 'person-known-0' : 'person-all-0'), listed);
 
+  const lists = useRef({ knownList, creditList });
+  lists.current = { knownList, creditList };
   const onPress = useCallback(
     (row: string, pos: number) => {
-      const c = person && (row === 'person-known' ? person.knownFor : person.credits)[pos];
+      const { knownList: k, creditList: c0 } = lists.current;
+      const c = (row === 'person-known' ? k : c0)?.[pos];
       if (!c) return;
       const focus = getCurrentFocusKey();
       save(focus ? { focus } : {});
       openTitle(c);
       nav.push('title', { id: c.id });
     },
-    [person, save],
+    [save],
   );
 
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
@@ -183,7 +191,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     </Pulse>
   );
 
-  const loading = !person && !failed;
+  const loading = (!person && !failed) || (!!person && !listed);
   const row = (key: 'known' | 'all', title: string, items: CardItem[]): ReactElement | null =>
     loading || items.length ? (
       // Across the whole width: the page's ring room is the row's own.

@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import type { MediaType, Row as CatalogRow, Title } from '@monktv/catalog';
 import { useStrings } from '../../i18n';
 import { nav, type Params } from '../../nav';
-import { openTitle, useCatalog } from '../../state';
+import { openTitle, useAvailable, useCatalog } from '../../state';
 import {
   BackPage,
   Button,
@@ -113,12 +113,23 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
     for (const r of rows) load(r.key, false);
   }, [rows, load, tries]);
 
+  // Without the titles none of the sources has (Hide unavailable): a row's skeleton stays until its answers are known.
+  const avail = useAvailable();
+  const shown = useMemo(() => {
+    const out: Record<string, readonly Title[]> = {};
+    for (const r of ROWS) {
+      const d = data[r.key];
+      const titles = d && avail.shown(d.titles);
+      if (titles) out[r.key] = titles;
+    }
+    return out;
+  }, [data, avail]);
   const items = useMemo(() => {
     const out: Record<string, CardItem[]> = {};
     for (const r of ROWS) {
-      const d = data[r.key];
+      const d = shown[r.key];
       if (d)
-        out[r.key] = d.titles.map((x) => ({
+        out[r.key] = d.map((x) => ({
           id: x.id,
           title: x.name,
           of: x,
@@ -126,7 +137,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
         }));
     }
     return out;
-  }, [data]);
+  }, [shown]);
   const failed = ROWS.every((r) => data[r.key] === null);
   // The first row with titles, once the rows before it answered (a failed one is skipped).
   const firstAt = firstRow(ROWS.length, (i) => (data[ROWS[i]!.key] === null ? [] : items[ROWS[i]!.key]));
@@ -135,14 +146,14 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
 
   const onPress = useCallback(
     (rowId: string, pos: number) => {
-      const title = data[rowId.slice('service-'.length)]?.titles[pos];
+      const title = shown[rowId.slice('service-'.length)]?.[pos];
       if (!title) return;
       const focus = getCurrentFocusKey();
       save(focus ? { focus } : {});
       openTitle(title);
       nav.push('title', { id: title.id });
     },
-    [data, save],
+    [shown, save],
   );
   const onEnd = useCallback((rowId: string) => load(rowId.slice('service-'.length), true), [load]);
   const noop = useCallback(() => undefined, []);
@@ -203,7 +214,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
         </View>
       ) : (
         ROWS.map((r) =>
-          data[r.key] === null || (data[r.key] && !items[r.key]?.length) ? null : (
+          data[r.key] === null || (items[r.key] && !items[r.key]!.length) ? null : (
             // Across the whole width: the page's ring room is the row's own.
             <View key={r.key} style={{ marginTop: u.size(12, 24), marginHorizontal: -ringRoom(u) }}>
               <Row

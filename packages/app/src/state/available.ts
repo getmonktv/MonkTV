@@ -205,12 +205,12 @@ const partial = new WeakSet<readonly Title[]>();
  *  are still asked, those before the first of them (a list that grew: its new page comes when known), or the list's
  *  answer from before the answers were forgotten (a sync, a source changed), else undefined. Asks about those not
  *  known. */
-export function shownTitles(titles: readonly Title[]): readonly Title[] | undefined {
+export function shownTitles<T extends Title>(titles: readonly T[]): readonly T[] | undefined {
   watch();
   const gen = availability.getState().gen;
-  const kept = shownOf.get(titles);
+  const kept = shownOf.get(titles) as { gen: number; out: readonly T[] } | undefined;
   if (kept && kept.gen === gen) return kept.out;
-  let out: Title[] | undefined;
+  let out: T[] | undefined;
   let i = 0;
   for (; i < titles.length; i++) {
     const a = near.get(titles[i]!.id);
@@ -241,7 +241,7 @@ export function shownTitles(titles: readonly Title[]): readonly Title[] | undefi
  *  the titles as they are. */
 export interface Available {
   on: boolean;
-  shown(titles: readonly Title[]): readonly Title[] | undefined;
+  shown<T extends Title>(titles: readonly T[]): readonly T[] | undefined;
   /** An answer of `shown` whose list still has titles being asked (a grid waits for them before it pages on). */
   asking(shown: readonly Title[]): boolean;
 }
