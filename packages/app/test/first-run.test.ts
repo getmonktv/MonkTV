@@ -53,4 +53,17 @@ describe('first run', () => {
     expect(await cancelProfile()).toBeUndefined();
     expect(profiles.getState().list.map((p) => p.id)).toEqual([MAIN, anna]);
   });
+
+  it('one profile is added at a time: a second Add while the first loads makes no second draft', async () => {
+    const before = profiles.getState().list.length;
+    const back = profiles.getState().current;
+    const [one, two] = await Promise.all([startProfile('settings'), startProfile('settings')]);
+    expect([one, two]).toEqual([true, false]);
+    expect(profiles.getState().list.length).toBe(before + 1);
+    // Nor once it is in use, until its first run ends or is cancelled.
+    expect(await startProfile('settings')).toBe(false);
+    expect(await cancelProfile()).toBe('settings');
+    expect(profiles.getState()).toMatchObject({ current: back });
+    expect(profiles.getState().list.length).toBe(before);
+  });
 });

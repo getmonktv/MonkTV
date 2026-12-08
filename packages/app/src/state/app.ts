@@ -203,17 +203,25 @@ export type AddedFrom = 'start' | 'closable' | 'settings';
 /** The profile being added and what was in use before it, while its first run lasts (memory only: a draft left unnamed
  *  is dropped at the next start). */
 let adding: { id: string; back: string; from: AddedFrom; restore: (() => void) | undefined } | undefined;
+/** A draft made and its data still loading (it is not the profile in use yet). */
+let starting = false;
 
 /** Add profile: a draft (no name yet: a free colour, another avatar) is made and becomes the profile in use with its
  *  empty data, so its first run shows at Name and a source added there is its own. `restart`: the screens start over
- *  (as a pick's); `restore`: puts them back as they were, for a cancel (Settings › Profiles). False when there is no
- *  room for another. */
+ *  (as a pick's); `restore`: puts them back as they were, for a cancel (Settings › Profiles). One at a time: false
+ *  while another is being added (a second press while the draft's data loads), and when there is no room for another. */
 export async function startProfile(from: AddedFrom, restart?: () => void, restore?: () => void): Promise<boolean> {
+  if (starting || isAdding()) return false;
   const s = profiles.getState();
   const draft = profiles.add(draftOf(s.list));
   if (!draft) return false;
   adding = { id: draft.id, back: s.current, from, restore };
-  await switchProfile(draft.id, restart);
+  starting = true;
+  try {
+    await switchProfile(draft.id, restart);
+  } finally {
+    starting = false;
+  }
   return true;
 }
 

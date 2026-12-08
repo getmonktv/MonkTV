@@ -269,8 +269,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `<key>:<id>`. A new device or profile starts with its first run (`screens/settings/Setup.tsx`): `Profile.setup` is
   the step it is on (`'name' | 'avatar' | 'list'`; a kids profile has no List, `stepsOf`), kept at each change, forward
   and back, and absent once done (`finishSetup`); a stored `true` of before resumes on List once named, else on Name.
-  A new device's one profile (`main`, `draftOf([])`) is kept at once. Add profile (`startProfile(from)`) adds a draft
-  (`draftOf`: no name, a free colour, another avatar) and switches to it, so the draft is the profile in use and a
+  A new device's one profile (`main`, `draftOf([])`) is kept at once. Add profile (`startProfile(from)`, one at a time:
+  nothing while a draft loads or is in use) adds a draft (`draftOf`: no name, a free colour, another avatar) and
+  switches to it, so the draft is the profile in use and a
   source added on its List is its own; Back on its Name (`cancelProfile`) switches back to the one before and removes
   the draft with its keys; where Add was pressed on "Who's watching?", the picker comes back in the same update as the
   one before (`use(id, picking)`), so its Home never draws, nor skips its PIN (memory only: `adding`).
