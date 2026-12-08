@@ -11,7 +11,10 @@ What is verified where, how to build, what the owners must decide, and the traps
   Simulator sideways, iOS 27.2, Release signed for the Simulator, the Stremio mock's film under mpv, real
   OpenSubtitles): the three chips under the bar, Audio with its one track checked and its line, Subtitles with English
   once ("10 ›") and its page and Back, a pick closing the panel and the chip saying it, Speed alone, the gear with
-  Picture, Next episode and Skip only. Not seen there: the look's page, the "new" pill, Settings › Audio and subtitles
+  Picture, Next episode and Skip only. The Subtitles panel's long list stays where the finger leaves it (9 Dec, iPhone
+  17 Simulator upright, iOS 27.2, Release signed for the Simulator, real OpenSubtitles' 40-odd languages): slow drags
+  before the fix were pulled back (two of six ended where they began), after it eight in a row moved it on, the video
+  playing; `pnpm e2e` S22 in Chromium. Never on an iPhone. Not seen there: the look's page, the "new" pill, Settings › Audio and subtitles
   (only in Chromium); never on an iPhone. Language names from CLDR (8 Dec, iPhone 16 Simulator, iOS 27.2, Release
   signed for the Simulator, the Stremio mock's subtitles): Hermes named sin, urd, fas, spl and pob in English and
   Italian ("Singalese", "Urdu", "Persiano", "Spagnolo (America Latina)", "Portoghese (Brasile)"), Spanish's two files

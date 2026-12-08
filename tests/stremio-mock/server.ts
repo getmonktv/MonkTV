@@ -90,6 +90,9 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   }),
   // Subtitles only, as OpenSubtitles v3.
   opensubs: base('opensubs', { resources: ['subtitles'], idPrefixes: ['tt'] }),
+  // Subtitles only, one file in each of many languages, as OpenSubtitles answers for a popular film: a list longer
+  // than the player's panel, whose rows mount only in view.
+  polyglot: base('polyglot', { resources: ['subtitles'], idPrefixes: ['tt'] }),
   invalid: { id: 'org.example.invalid', name: 'No resources' },
   huge: base('huge', { description: 'x'.repeat(2 * 1024 * 1024) }),
 };
@@ -102,6 +105,12 @@ const SUB_RELEASES = [
   RELEASE,
   'Mock.Film.2024.HDTV.x264-TVGRP',
 ];
+
+/** The 'polyglot' add-on's languages, in OpenSubtitles' codes: 40 languages, English and Italian among them. */
+const POLYGLOT = (
+  'ara bul cze dan dut ell eng est fin fre ger heb hrv hun ind ita jpn kor lit lav ' +
+  'nor pol por pob rum rus slo slv spa srp swe tha tur ukr vie chi zht may per hin'
+).split(' ');
 
 function answer(name: string, origin: string, n: number): Record<string, unknown> {
   const file = {
@@ -336,6 +345,10 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
     if (resource === 'catalog') {
       const extra = seg.length - at > 3 ? Object.fromEntries(new URLSearchParams(last.slice(0, -5))) : {};
       json(catalogPage(decodeURIComponent(seg[at + 2]!.replace(/\.json$/, '')), extra));
+      return;
+    }
+    if (resource === 'subtitles' && name === 'polyglot') {
+      json({ subtitles: POLYGLOT.map((lang, i) => ({ id: `p${i}`, url: `${origin}/media/subs.srt?p=${i}`, lang })) });
       return;
     }
     if (resource === 'subtitles') {

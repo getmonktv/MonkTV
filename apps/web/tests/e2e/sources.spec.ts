@@ -848,6 +848,47 @@ for (const device of ['phone', 'tv'] as const) {
   });
 }
 
+test('S22. phone: the Subtitles panel stays where the finger leaves it: scrolled past the rows it draws, it never moves back by itself', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  // The built-in OpenSubtitles answers 40 languages, as for a popular film: far longer than the panel, whose rows
+  // mount only near the view.
+  await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
+    const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/polyglot/`);
+    await r.fulfill({ response: await r.fetch({ url }) });
+  });
+  await addSource(page, `${stremio()}/simple/manifest.json`);
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+  await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+  await playFromSources(page);
+  await expectVideoPlays(page, 1);
+  await page.evaluate(() => document.querySelector('video')!.pause());
+  await showHud(page);
+  await page.getByTestId('player-subtitles').click();
+  await expect(page.getByTestId('player-sub-lang-0')).toContainText('Off');
+  // Scrolled down step by step to the end, as a finger does: each offset holds. Before, the row with the focus (Off)
+  // unmounted once out of the drawn rows, norigin gave its focus to another row, and the list scrolled to that one.
+  const moved = await page.evaluate(async () => {
+    const list = document.querySelector('[data-testid="player-sub-lang-list"]')!;
+    const el = Array.from(list.querySelectorAll<HTMLElement>('div')).find((e) => e.scrollHeight > e.clientHeight + 4)!;
+    for (let n = 0; n < 60 && el.scrollTop + el.clientHeight < el.scrollHeight - 2; n++) {
+      el.scrollTop += 80;
+      const at = el.scrollTop;
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (Math.abs(el.scrollTop - at) > 1) return `${at} → ${el.scrollTop}`;
+      }
+    }
+    return '';
+  });
+  expect(moved).toBe('');
+  // The last language is in view: the whole list was reached.
+  await expect(page.getByTestId('player-sub-lang-40')).toBeInViewport();
+  await shot(page, 'S22-subtitles-scrolled-phone');
+});
+
 /** Shows the player's controls when they hid. */
 async function showHud(page: Page): Promise<void> {
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))

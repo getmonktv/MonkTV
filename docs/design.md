@@ -626,7 +626,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   the controls' row (Audio, Subtitles, Speed) open the same panels on the right. A panel's title says what it is and
   stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
   rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
-  pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. The focus and the check
+  pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. It stays where the finger leaves it: only a key or a TV scrolls it. The focus and the check
   start on what plays; only the rows in view are mounted (`FocusList`). A pick plays it and closes the panel, as
   ARVIO's. Rows (`screens/player/tracks.ts`): Lines with a note joined by " · ", named by their language in the app's
   language ("Italiano", "Inglese"), with the region or script that reads differently in brackets, so it sorts next to

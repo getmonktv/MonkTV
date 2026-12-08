@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
-import { useShowFocus } from './keyRest';
+import { focusScrolls, useShowFocus } from './keyRest';
 import { platform } from '../platform';
 import { Pressable, useHeldOk, useRowFocusable } from './press';
 import { RingSpace, ringRoom } from './ScrollPage';
@@ -64,7 +64,9 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
   const focused = useStore(ctx.focus, (s) => s.focused === pos) && show;
   const onFocus = useCallback(() => {
     ctx.focus.setState({ focused: pos });
-    ctx.focus.reveal.current?.(pos);
+    // Only a focus the user moves scrolls (a TV, a key): on touch or a TV's pointer, a cell scrolled out of the drawn
+    // rows unmounts, norigin gives its focus to another row, and following it would pull the list back under the finger.
+    if (focusScrolls()) ctx.focus.reveal.current?.(pos);
     ctx.onFocusItem?.(item, pos);
   }, [ctx, pos, item]);
   const onBlur = useCallback(() => {

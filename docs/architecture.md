@@ -479,7 +479,10 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
 - **Focus** is norigin everywhere. Screen keys go through `platform.onKey` (newest first); the shell's Back ladder is
   the oldest: pop, menu, then the device's root Back (`platform.rootBack`, docs/platforms.md): Samsung, LG and Hisense ask in a dialog where only Exit leaves; Android, Android TV, Fire TV and Apple TV leave at once; web and desktop stay. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven
-  scrolling happens only on TV or after a key (`focusScrolls()`).
+  scrolling happens only on TV or after a key (`focusScrolls()`), a list's cell taking the focus included (FocusList,
+  PosterGrid). Trap: a list mounts only the rows near the view, so a finger's scroll unmounts the focused row, norigin
+  gives the focus to another row, and a cell that followed its focus pulled the list back under the finger (the
+  player's Subtitles panel, a long list of languages, jumped up again and again on iPhone).
   A screen's first focus (`useInitialFocus`) is taken once, so a screen passes its real target or nothing until it
   knows it: Play once the hero is known, else the first row in order once the rows before it answered (`firstRow`).
   Trap: a provisional target (the first row that answered, then Play) moved the focus twice, and the row it scrolled
