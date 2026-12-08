@@ -33,7 +33,14 @@ describe('first run', () => {
 
   it('from "Who\'s watching?", Back shows it again; a first run done cannot be cancelled', async () => {
     expect(await startProfile('start')).toBe(true);
+    // The one before never shows without the picker over it (its PIN is asked there), not even for one update.
+    const shown: string[] = [];
+    const stop = profiles.subscribe((s) => {
+      if (s.current === MAIN && !s.picking) shown.push(s.current);
+    });
     expect(await cancelProfile()).toBe('start');
+    stop();
+    expect(shown).toEqual([]);
     expect(profiles.getState()).toMatchObject({ current: MAIN, picking: 'start' });
     profiles.pick(false);
 

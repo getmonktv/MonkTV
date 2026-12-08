@@ -272,7 +272,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   A new device's one profile (`main`, `draftOf([])`) is kept at once. Add profile (`startProfile(from)`) adds a draft
   (`draftOf`: no name, a free colour, another avatar) and switches to it, so the draft is the profile in use and a
   source added on its List is its own; Back on its Name (`cancelProfile`) switches back to the one before and removes
-  the draft with its keys, then "Who's watching?" shows again where Add was pressed there (memory only: `adding`).
+  the draft with its keys; where Add was pressed on "Who's watching?", the picker comes back in the same update as the
+  one before (`use(id, picking)`), so its Home never draws, nor skips its PIN (memory only: `adding`).
   At start a profile left unnamed beside others (the app closed on its Name step) is dropped with its keys
   (`load`), and the first profile takes its place if it was in use. The first run is a page of Settings without the
   menu (`page: 'setup'`), shown by the shell while the profile in use has a step, as the root of its section (Home's

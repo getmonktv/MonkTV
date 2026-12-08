@@ -219,8 +219,9 @@ export interface ProfilesStore extends StoreApi<ProfilesState> {
   setPhoto(id: string, photo: string | undefined): Promise<void>;
   /** Removes a profile and its user data; never the one in use or the last one. */
   remove(id: string): Promise<void>;
-  /** Marks `id` as the profile in use and closes the picker (the caller loads its data first). */
-  use(id: string): void;
+  /** Marks `id` as the profile in use and closes the picker, or keeps it up (`picking`) in the same update, so nothing of
+   *  that profile draws before one is chosen (the caller loads its data first). */
+  use(id: string, picking?: ProfilesState['picking']): void;
   pick(how: 'start' | 'closable' | false): void;
 }
 
@@ -294,8 +295,8 @@ export function createProfiles(kv: Kv): ProfilesStore {
       save();
       await dropData(id);
     },
-    use(id) {
-      store.setState({ current: id, picking: false });
+    use(id, picking = false) {
+      store.setState({ current: id, picking });
       save();
     },
     pick(how) {

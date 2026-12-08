@@ -172,8 +172,9 @@ function warmHome(catalog: Catalog): void {
 }
 
 /** Another profile becomes the one in use: its data is read, and adult content and locked groups lock again. `restart`
- *  (the screens starting over) runs once the data is in, before the picker closes. */
-export async function switchProfile(id: string, restart?: () => void): Promise<void> {
+ *  (the screens starting over) runs once the data is in, in the same tick as the picker closes, or stays up with
+ *  `picking` (nothing of the profile draws until one is chosen there). */
+export async function switchProfile(id: string, restart?: () => void, picking?: 'start' | 'closable'): Promise<void> {
   if (!profiles.getState().list.some((p) => p.id === id)) return;
   if (id !== profiles.getState().current) {
     if (settings.getState().pin && settings.getState().showAdult) settings.update({ showAdult: false });
@@ -182,7 +183,7 @@ export async function switchProfile(id: string, restart?: () => void): Promise<v
   await Promise.all([user.open(userKey(id)), settings.open(settingsKey(id)), lists.open(listsKey(id))]);
   sources.setProfile(id);
   restart?.();
-  profiles.use(id);
+  profiles.use(id, picking);
 }
 
 /** Removes a profile and all its data: progress, searches, settings and its own sources (never the one in use). */
@@ -225,9 +226,10 @@ export async function cancelProfile(restart?: () => void): Promise<AddedFrom | u
   const a = adding;
   if (!a || !isAdding()) return undefined;
   adding = undefined;
-  await switchProfile(a.back, a.restore ?? restart);
+  // The picker comes back in the same update as the one before (whose PIN is asked there at start): its Home never
+  // draws in between, while the draft's keys go.
+  await switchProfile(a.back, a.restore ?? restart, a.from === 'settings' ? undefined : a.from);
   await removeProfile(a.id);
-  if (a.from !== 'settings') profiles.pick(a.from);
   return a.from;
 }
 
