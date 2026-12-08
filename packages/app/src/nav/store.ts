@@ -143,8 +143,9 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
         const type = root.params.type;
         stacks[k] = [entry(root.screen, type !== undefined ? { type } : NONE)];
       }
+      // Home starts from Home, whatever its root was (a first run's page, where Settings is a page of Home's).
       const home = stackKey(screen, params);
-      stacks[home] = stacks[home] ?? [entry(screen, params)];
+      stacks[home] = [entry(screen, params)];
       store.setState({ section: home, stacks, exitPrompt: false, last: 'reset' });
     },
     back(): BackResult {

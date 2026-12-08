@@ -227,16 +227,16 @@ function Shell(): ReactElement {
   const fit = useStore(videoBox, (s) => s.fit);
   const themeId = useStore(theme, (s) => `${s.id}-${s.pigment}`);
   const picking = !!useProfiles((s) => s.picking);
-  // The profile in use is new: its guided setup takes the sections' place (Settings' page, no menu) until it is done.
-  // Where Settings is a page of each tab (an iPhone's bar has no Settings tab), it is a page of Home's; a swipe back that
-  // left it brings it back.
+  // The profile in use is new: its first run takes the sections' place (Settings' page, no menu) until it is done, as
+  // the root of its section, so Back on its first step is the root's (the exit dialog, leaving). Where Settings is a
+  // page of each tab (an iPhone's bar has no Settings tab), it is Home's root until then.
   const setup = useProfiles((s) => !s.picking && s.loaded && !!s.list.find((p) => p.id === s.current)?.setup);
   const inSetup = top.screen === 'settings';
   useEffect(() => {
     if (!setup || inSetup) return;
     if (gear) {
       nav.reset('home');
-      nav.push('settings', { page: 'setup' });
+      nav.replace('settings', { page: 'setup' });
     } else nav.reset('settings', { page: 'setup' });
   }, [setup, inSetup, gear]);
   const t = useStrings(shellStrings);

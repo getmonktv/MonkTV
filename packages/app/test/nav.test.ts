@@ -166,4 +166,14 @@ describe('nav stack', () => {
     expect(s.stacks.search![0]!.params).toEqual({});
     expect(s.stacks['browse:movie']![0]!.params).toEqual({ type: 'movie' });
   });
+
+  it('restart: Home starts from Home even where a first run was its root (Settings a page of Home)', () => {
+    const nav = createNav('home');
+    nav.replace('settings', { page: 'setup' });
+    // The first run is the root: Back there is the root's, not a pop to Home.
+    expect(nav.back()).toBe('prompt');
+    nav.dismissExit();
+    nav.restart();
+    expect(nav.getState().stacks.home!.map((e) => [e.screen, e.params])).toEqual([['home', {}]]);
+  });
 });
