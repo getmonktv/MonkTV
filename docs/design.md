@@ -270,7 +270,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
   before are kept in `mark/options/retired/cuts/` and are not used. Files: `still`, `awake`, `one-eye-open`,
   `drawing`, `drawing-pose`, `trying-next`.
 - **Play states**: **inked** (Seal): you can watch; **Stone** (`#7A7166` on both grounds, 3.56 or more on every page
-  and surface, never on raised or over a picture) every time he has one eye open (`one-eye-open`); **absent** while the ring turns (Drawing and `trying-next`), so the
+  and surface, never on raised or over a picture) every time he has one eye open (`one-eye-open`); **absent** while the ring turns (Drawing and `trying-next`) and while the first run's ring is drawn by thirds, so the
   loader is never the logo and a ring and a triangle never read as replay or record. No outline (uninked) Play.
   `seal.svg` is the Play alone.
 - **Ring** (Drawing): the ensō at 20 % under its own first third (the board's draw at 34 %), which turns; still frame:
@@ -345,6 +345,12 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
 | **Drawing**      | the ensō at 20 % under its own first third, turning; lids closed, no Play | the app is working: opening, syncing, searching, busy lists                               |
 | **One eye open** | left lid, right eye open, the Play in Stone                               | something did not go right. With the ring turning: trying the next one. Static: your turn |
 | **Awake**        | both eyes open (domed drops of ink), the Play inked                       | ready, starting, done                                                                     |
+
+**The first run's frame** (`Mark drawn={1 | 2 | 3}`) is no new mood: Still's lids, the ensō drawn clockwise from the
+brush start to a third, two thirds or whole over its own 20 % ring (the ring Drawing shows), and no Play: you are on
+your way and cannot watch yet. The thirds are the hero ensō seen through the wipe's two half-disc clips held at 120°,
+240° or whole (no new trace: its rough edges, and the dry tail with the last third). A wrong answer there is One eye
+open with its Stone Play. The Play is stamped only as he wakes into Home.
 
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, tv)` picks one); words not quoted are unchanged.

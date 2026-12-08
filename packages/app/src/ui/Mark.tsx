@@ -24,8 +24,12 @@ export interface MarkProps {
   bare?: boolean;
   /** Ink colour: the text colour by default (Paper by night, Ink by day); `media`'s over video. */
   ink?: string;
-  /** The ensō is wiped in once at mount (the setup's Done, an empty state's first mount). */
+  /** The ensō is wiped in once at mount (an empty state's first mount). */
   wipe?: boolean;
+  /** The first run's frame (docs/design.md › Moods and states): the ensō drawn to this third (1 ⅓, 2 ⅔, 3 whole) over
+   *  its 20 % ring, and no Play (you cannot watch yet; One eye open keeps its Stone one). A larger third is drawn
+   *  (240 ms), a smaller one snaps. */
+  drawn?: 1 | 2 | 3;
   /** Changes each time a source is tried: One eye open re-opens its eye. */
   blink?: number;
   /** Off (the launch's first frame, as the OS splash draws it): the ink at .4 and the Play Stone. Turning false lights
@@ -57,6 +61,7 @@ export const Mark = memo(function Mark({
   bare,
   ink,
   wipe,
+  drawn,
   blink = 0,
   off,
   testID,
@@ -74,14 +79,17 @@ export const Mark = memo(function Mark({
   if (wasOff.current && !off) lit.current += 1;
   wasOff.current = off;
   const one = mood === 'one-eye-open' || mood === 'trying-next';
-  // The Play: Seal when you can watch, Stone with one eye open or off, absent while the ring turns.
+  // The Play: Seal when you can watch, Stone with one eye open or off, absent while the ring turns and while the first
+  // run's ring is on its way.
   const play: 'seal' | 'stone' | 'none' = bare
     ? 'none'
     : mood === 'drawing' || mood === 'trying-next'
       ? 'none'
       : one || off
         ? 'stone'
-        : 'seal';
+        : drawn
+          ? 'none'
+          : 'seal';
   const body = working ? (
     spin ? (
       <>
@@ -97,14 +105,14 @@ export const Mark = memo(function Mark({
       <Shape d={paths.pose} fill={fill} size={size} />
     )
   ) : (
-    <Swept deg={360} play={!!wipe && !bare} size={size}>
+    <Swept deg={drawn ? drawn * 120 : 360} play={!!wipe && !bare} faint={!!drawn} size={size}>
       <Shape d={paths.enso} fill={fill} size={size} />
     </Swept>
   );
   return (
     <View
       style={{ width: size, height: size }}
-      testID={testID ?? `mark-${mood}`}
+      testID={testID ?? (drawn && mood === 'still' ? `mark-drawn-${drawn}` : `mark-${mood}`)}
       aria-hidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -227,15 +235,18 @@ function Stamp({
 
 /** The ensō through two half-disc clips held at `deg` clockwise from the brush start (each a rotor with the drawing
  *  counter-rotated inside it): `useSweep` turns them to a larger `deg`, and from 0 at mount when `play` (the wipe).
- *  Whole and still: the plain layer. Where rotated children are not clipped: the whole ensō, `play` a 180 ms fade. */
+ *  `faint`: the whole ensō at 20 % under the clips (the first run's ring still to draw). Whole and still: the plain
+ *  layer. Where rotated children are not clipped: the whole ensō, `play` a 180 ms fade. */
 function Swept({
   deg,
   play,
+  faint,
   size,
   children,
 }: {
   deg: number;
   play: boolean;
+  faint?: boolean;
   size: number;
   children: ReactNode;
 }): ReactElement {
@@ -256,6 +267,7 @@ function Swept({
   const whole = (left: number): ViewStyle => ({ position: 'absolute', top: 0, left, width: size, height: size });
   return (
     <View style={[FILL, turned]}>
+      {faint ? <View style={[FILL, back, { opacity: 0.2 }]}>{children}</View> : null}
       {/* Half 1: the right half, its rotor's left half sweeping into it. */}
       <View style={clip(half)}>
         <MotionView style={[whole(-half), w.rotor1 as ViewStyle]}>

@@ -66,7 +66,7 @@ per input. Screens only compose them.
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
   video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `Focusable` and `Ring`;
   a pressable under a mouse shows a wash
-- `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` only scales the one drawing; `bare`: the ring
+- `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` only scales the one drawing; `drawn`: the first run's ensō by thirds, 1 to 3, no Play; `bare`: the ring
   alone) and `Busy` (work running: the bare ring after 400 ms, on a scrim disc over a picture): the monk, from
   [docs/design/mark/](../../docs/design/mark); `scripts/mark.ts` writes its paths (`ui/markPaths.ts`)
 - Motion (`ui/motion.tsx`): `useTo`, `useFrom` with a named curve, `useSpin`, `useSweep` (the wipe and the first run's thirds), `useLift`
