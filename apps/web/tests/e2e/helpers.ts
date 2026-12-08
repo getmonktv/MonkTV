@@ -1,5 +1,5 @@
 // What the tests share: the app opened offline, a remote's keys, the mock's counters and screenshots.
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type ElementHandle, type Page, type Route } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import type { MockStats } from '../../../../tests/iptv-mock/server.ts';
 import { join } from 'node:path';
@@ -521,19 +521,31 @@ export async function holdTouch(page: Page, testId: string, ms = 800): Promise<v
   await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t] });
 }
 /** A finger dragged down the middle of a phone's page from `from` to `to` (y, CSS px), `held` run before it lets go:
- *  past the threshold from a page's top, the pull-down to Search. */
+ *  past the threshold from a page's top, the pull-down to Search. Chromium's touches come through CDP; WebKit (the
+ *  iPhone project) has none, so the same touches are dispatched in the page on what is under the finger. */
 export async function pullDown(page: Page, from: number, to: number, held?: () => Promise<void>): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
   const x = (page.viewportSize()?.width ?? 390) / 2;
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
-  for (let i = 1; i <= 8; i++)
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: from + ((to - from) * i) / 8 }],
-    });
+  const cdp =
+    page.context().browser()?.browserType().name() === 'chromium'
+      ? await page.context().newCDPSession(page)
+      : undefined;
+  let under: ElementHandle | undefined;
+  const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', y: number): Promise<void> => {
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      return;
+    }
+    if (type === 'touchStart')
+      under = (await page.evaluateHandle(([x, y]) => document.elementFromPoint(x, y)!, [x, y] as const)).asElement()!;
+    const t = { identifier: 1, clientX: x, clientY: y, pageX: x, pageY: y };
+    const on = type === 'touchEnd' ? [] : [t];
+    await under!.dispatchEvent(type.toLowerCase(), { touches: on, targetTouches: on, changedTouches: [t] });
+  };
+  await touch('touchStart', from);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', from + ((to - from) * i) / 8);
   if (held) await held();
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await cdp.detach();
+  await touch('touchEnd', to);
+  await cdp?.detach();
 }
 /** OK held like a remote's: down, `ms`, up. */
 export async function holdOk(page: Page, ms = 800): Promise<void> {

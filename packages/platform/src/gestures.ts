@@ -236,10 +236,11 @@ type TouchEvent = {
     changedTouches?: ArrayLike<{ pageY: number }>;
   };
 };
-/** The finger's y: React Native's events carry it, the DOM's in their touches. */
+/** The finger's y, from its touch: React Native's events carry it in their touches too, and WebKit's TouchEvent has a
+ *  pageY of its own that is always 0 (UIEvent's legacy one). */
 const fingerY = (e: TouchEvent): number | undefined => {
   const n = e.nativeEvent;
-  return typeof n.pageY === 'number' ? n.pageY : (n.touches?.[0]?.pageY ?? n.changedTouches?.[0]?.pageY);
+  return (n.touches?.[0] ?? n.changedTouches?.[0])?.pageY ?? n.pageY;
 };
 
 /** Hook: a page's vertical scroll view pulled down from its top. iOS: the rubber band's offset passes −PULL (`onArm`,
