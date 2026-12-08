@@ -67,6 +67,7 @@ interface OverlayProps {
   initialFocus?: string;
   /** Keys that go on to the screen below (CH± over the account dialog). Every other key stays here. */
   pass?: readonly Key[];
+  /** The overlay over the screen; a sheet's panel is `<testID>-panel`. */
   testID?: string;
 }
 
@@ -273,6 +274,7 @@ function SheetBody(p: SheetProps): ReactElement {
           ref={ref}
           style={[frame, enter as object]}
           accessibilityRole="none"
+          testID={p.testID ? `${p.testID}-panel` : undefined}
           onLayout={
             u.stacked
               ? (e: LayoutChangeEvent) => setAt({ top: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height })

@@ -563,6 +563,28 @@ test.describe('phone', () => {
     const go = (await page.getByTestId('title-add-go').boundingBox())!;
     expect(go.y + go.height).toBeLessThanOrEqual(844);
     await shot(page, '09-phone-add-sheet');
+    // On the screen's left, right and bottom edges, as classic bottom sheets (owners, 8 Dec 2026).
+    const panel = (await page.getByTestId('title-add-sheet-panel').boundingBox())!;
+    expect([panel.x, panel.width, panel.y + panel.height]).toEqual([0, 390, 844]);
+    // ✕ slides it down off the screen, never back up first; Play opens it again.
+    await page.evaluate(() => {
+      const w = window as unknown as { tops: number[] };
+      w.tops = [];
+      const step = (): void => {
+        const x = document.querySelector('[data-testid="title-add-sheet"] [data-testid="sheet-close"]');
+        if (!x) return;
+        w.tops.push(x.getBoundingClientRect().top);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    await page.getByTestId('sheet-close').click();
+    await expect(page.getByTestId('title-add-sheet')).toHaveCount(0);
+    const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops);
+    expect(tops.every((y, i) => !i || y >= tops[i - 1]!)).toBe(true);
+    expect(tops[tops.length - 1]!).toBeGreaterThan(tops[0]! + 50);
+    await page.getByTestId('title-play').click();
+    await expect(page.getByTestId('title-add-sheet')).toBeVisible();
     await page.getByTestId('title-add-go').click();
     // The chooser and the form are pages of their own, over the title: no tabs.
     await expect(page.getByTestId('settings-chooser')).toBeVisible();
