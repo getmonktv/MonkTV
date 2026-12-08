@@ -47,16 +47,16 @@ Durations (ms; hero, wipe and wash are the platform kit's own):
 
 Curves:
 
-| Name     | Curve                               | For                                                   |
-| -------- | ----------------------------------- | ----------------------------------------------------- |
-| linear   | `linear`                            | the lids' fade                                        |
-| MOVE     | `cubic-bezier(0.2, 0, 0, 1)`        | state changes (focus, press, bleed)                   |
-| ENTER    | `cubic-bezier(0.05, 0.7, 0.1, 1)`   | what arrives (eyes, dialogs, toasts)                  |
-| EXIT     | `cubic-bezier(0.3, 0, 1, 1)`        | what leaves (a sheet sliding off: M3's accelerate)    |
-| WIPE_IN  | `cubic-bezier(0.4, 0, 1, 1)`        | the wipe's first half                                 |
-| WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)`  | the wipe's second half, the brush lifting             |
-| STAMP    | `cubic-bezier(0.3, 1.6, 0.5, 1)`    | the stamp, the first board's: lands with an overshoot |
-| LAP      | `cubic-bezier(0.45, 0.05, 0.35, 1)` | each lap of the Drawing arc                           |
+| Name     | Curve                               | For                                                           |
+| -------- | ----------------------------------- | ------------------------------------------------------------- |
+| linear   | `linear`                            | the lids' fade                                                |
+| MOVE     | `cubic-bezier(0.2, 0, 0, 1)`        | state changes (focus, press, bleed)                           |
+| ENTER    | `cubic-bezier(0.05, 0.7, 0.1, 1)`   | what arrives (eyes, dialogs, toasts)                          |
+| EXIT     | `cubic-bezier(0.3, 0, 0.8, 0.15)`   | what leaves (a sheet sliding off: M3's emphasized accelerate) |
+| WIPE_IN  | `cubic-bezier(0.4, 0, 1, 1)`        | the wipe's first half                                         |
+| WIPE_OUT | `cubic-bezier(0.25, 0.5, 0.25, 1)`  | the wipe's second half, the brush lifting                     |
+| STAMP    | `cubic-bezier(0.3, 1.6, 0.5, 1)`    | the stamp, the first board's: lands with an overshoot         |
+| LAP      | `cubic-bezier(0.45, 0.05, 0.35, 1)` | each lap of the Drawing arc                                   |
 
 `pressDelay` 80, `longPress` 500 and the key-rest timings stay as today; a list rests 250 ms after its last scroll
 (`viewRestMs`: the cards in view then warm their title page).
