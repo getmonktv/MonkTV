@@ -50,11 +50,17 @@ export function orderWith(ids: readonly string[], id: string): string[] {
 }
 
 export interface RowData {
-  titles: Title[];
+  titles: readonly Title[];
   page: number;
   done: boolean;
   failed?: boolean;
+  /** Hide unavailable may have left titles out (state `shownList`); `asking`: some are still being asked. */
+  trimmed?: boolean;
+  asking?: boolean;
 }
+
+/** A row's titles are all known: it ended, or Hide unavailable has the answers of every title it holds. */
+export const rowSettled = (d: RowData): boolean => d.done || (!!d.trimmed && !d.asking);
 
 export const loadedRows = new WeakMap<Catalog, Readonly<Record<string, RowData>>>();
 

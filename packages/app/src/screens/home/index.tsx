@@ -25,7 +25,9 @@ import { animation, platform } from '../../platform';
 import {
   openTitle,
   recentHeroes,
+  shownList,
   sources,
+  useAvailable,
   useCatalog,
   user,
   useSettings,
@@ -69,6 +71,7 @@ import {
   loadedRows,
   onlyRows,
   pickHero,
+  rowSettled,
   shortOverview,
   visitHeroes,
   type RowData,
@@ -102,7 +105,8 @@ const notTitles = (b: Block | undefined): boolean => !!b && (b.kind === 'favs' |
 /** The streaming services of each catalog, once asked: Back to Home shows them at once. */
 const servicesOf = new WeakMap<Catalog, Option[]>();
 
-/** The visit's heroes, picked once per catalog when the rows they come from have answered (or failed). */
+/** The visit's heroes, picked once per catalog when the rows they come from have answered (or failed), from the rows
+ *  as they show (`data`). */
 function visitOf(
   catalog: Catalog,
   from: readonly CatalogRow[],
@@ -110,7 +114,7 @@ function visitOf(
 ): Title[] | undefined {
   const known = visitHeroes.get(catalog);
   if (known) return known;
-  if (!from.length || !from.every((r) => data[r.id] && (data[r.id]!.titles.length || data[r.id]!.done)))
+  if (!from.length || !from.every((r) => data[r.id] && (data[r.id]!.titles.length || rowSettled(data[r.id]!))))
     return undefined;
   const pool = heroPool(from.map((r) => data[r.id]!.titles));
   const pick = pickHero(pool, recentHeroes());
@@ -194,6 +198,18 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const data = state.catalog === catalog ? state.rows : cachedRows(catalog, extra);
   const dataNow = useRef(data);
   dataNow.current = data;
+  // The rows as they show: without what Hide unavailable leaves out, and absent while their titles are asked (their
+  // skeleton). Loading reads `data`.
+  const avail = useAvailable();
+  const view = useMemo(() => {
+    if (!avail.on) return data;
+    const out: Record<string, RowData> = {};
+    for (const id of Object.keys(data)) {
+      const v = shownList(data[id]!, avail);
+      if (v) out[id] = v;
+    }
+    return out;
+  }, [data, avail]);
   /** The ids of the catalog rows Home shows (set below, once the blocks are known): only those stay loaded. */
   const shown = useRef<ReadonlySet<string> | undefined>(undefined);
   const setData = useCallback(
@@ -256,7 +272,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
 
   // ── Blocks ──
   // Per row's titles, the watched set and the layout: a row's cards keep their identity until one changes.
-  const cards = useRef(new WeakMap<Title[], { seen: Set<string>; large: boolean; items: CardItem[] }>());
+  const cards = useRef(new WeakMap<readonly Title[], { seen: Set<string>; large: boolean; items: CardItem[] }>());
   const contItems = useContinueCards(cont, large);
   const favItems = useMemo(
     () =>
@@ -309,8 +325,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       }
       const row = e.custom ? custom.get(e.id) : (builtIn.get(e.id) ?? addons.get(e.id));
       if (!row) continue;
-      const d = data[row.id];
-      if (d && d.done && !d.titles.length) continue;
+      const d = view[row.id];
+      if (d && rowSettled(d) && !d.titles.length) continue;
       const style = e.custom ? e.custom.style : row.style;
       const shape: CardShape = large ? 'card' : style === 'top10' ? 'top10' : style === 'wide' ? 'wide' : 'poster';
       let items: CardItem[] | undefined;
@@ -343,7 +359,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       });
     }
     return out;
-  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, addons, custom, data, lang, t, large, watchedSet]);
+  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, addons, custom, view, lang, t, large, watchedSet]);
   const failed =
     builtIn.size > 0 &&
     [...builtIn.values()].every((r) => {
@@ -378,7 +394,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     () => new Set(blocks.flatMap((b) => (b.row ? [b.row.id] : [])).concat(heroFrom.map((r) => r.id))),
     [blocks, heroFrom],
   );
-  const pages = visitOf(catalog, heroFrom, data);
+  // Picked before Hide unavailable was turned on: without what it hides.
+  const visit = visitOf(catalog, heroFrom, view);
+  const pages = useMemo(() => visit && avail.shown(visit), [visit, avail]);
 
   // Rows load when they mount, and the next three below the rested view load their data ahead of their cards (from
   // the device's store on a warm start); the hero's rows load wherever they are.
@@ -406,15 +424,15 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // ── Billboard: phones show the page swiped to; TV the focused title after a rest, else the pick ──
   // No pick (the hero's rows have no art): the first title Home has.
   const first = useMemo(() => {
-    if (!heroFrom.every((r) => data[r.id])) return undefined;
+    if (!heroFrom.every((r) => view[r.id])) return undefined;
     for (const b of blocks) {
       if (b.kind === 'catalog' && b.row) {
-        const d = data[b.row.id];
+        const d = view[b.row.id];
         if (d && d.titles[0]) return d.titles[0];
       }
     }
     return cont[0]?.title;
-  }, [heroFrom, blocks, data, cont]);
+  }, [heroFrom, blocks, view, cont]);
   const {
     hero,
     heroNow,
@@ -445,8 +463,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   }, [large, trailerOn, top, overlay, busy, heroId, heroTrailers, focusedRow, blocks, cont]);
 
   // ── Actions ──
-  const latest = useRef({ blocks, data, cont, favs, mine, services: serviceList });
-  latest.current = { blocks, data, cont, favs, mine, services: serviceList };
+  const latest = useRef({ blocks, data: view, cont, favs, mine, services: serviceList });
+  latest.current = { blocks, data: view, cont, favs, mine, services: serviceList };
   const place = useRef<{ row?: string; pos?: number }>({});
   // Left from a held card's menu (Start over, More info): Back comes to that card, not to the menu's line.
   const leave = useCallback(() => {
