@@ -376,7 +376,7 @@ test('slow-TV TV and Search', async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.addInitScript(probe);
   await offline(page);
-  // A first run with the guided setup done: the source is added from Settings.
+  // A first run done: the source is added from Settings.
   await page.goto('/icon.png');
   await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
   await putKv(page, 'app:settings', SEEN_HINTS);

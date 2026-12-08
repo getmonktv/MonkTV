@@ -17,7 +17,6 @@ import {
   Focusable,
   Icon,
   Text,
-  TextField,
   color,
   focusScrolls,
   glides,
@@ -119,7 +118,9 @@ export function Avatar({
 
 /** A choice of picture: one of the avatars, '' for the initial on its colour, or 'photo' (the profile's own). */
 export type AvatarChoice = AvatarId | '' | 'photo';
-const avatarKey = (c: AvatarChoice): string => (c === 'photo' ? 'avatar-photo' : c ? `avatar-${c}` : 'avatar-initial');
+/** The focus key of a choice's tile. */
+export const avatarKey = (c: AvatarChoice): string =>
+  c === 'photo' ? 'avatar-photo' : c ? `avatar-${c}` : 'avatar-initial';
 
 /** A profile's picture as it is now. */
 export const choiceOf = (p: Who): AvatarChoice => (p.photo ? 'photo' : (p.avatar ?? ''));
@@ -290,18 +291,16 @@ const YOURS: readonly AvatarChoice[] = ['', 'photo'];
 
 /** What the dialog gives back: the picture chosen, and a photo just picked with 'photo'. */
 interface ProfileChoice {
-  name: string;
   choice: AvatarChoice;
   photo?: string;
 }
 
 /** A profile's picture (Settings › a profile › Avatar), as ARVIO's profile dialog: the preview and the same rows as
- *  the first run's Avatar step; Save / Cancel. `askName`: a new profile's name too. */
+ *  the first run's Avatar step; Save / Cancel. */
 export function ProfileDialog({
   title,
   confirm,
   profile,
-  askName,
   onDone,
   onClose,
   testID,
@@ -309,43 +308,18 @@ export function ProfileDialog({
   title: string;
   confirm: string;
   profile: Who;
-  askName?: boolean;
   onDone(c: ProfileChoice): void;
   onClose(): void;
   testID: string;
 }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
-  const [name, setName] = useState(profile.name);
-  const [error, setError] = useState<string | undefined>();
   const [choice, setChoice] = useState<AvatarChoice>(choiceOf(profile));
   const [photo, setPhoto] = useState<string | undefined>();
   const gap = u.size(12, 20);
-  const done = (): void => {
-    const n = name.trim().slice(0, 40);
-    if (askName && !n) {
-      setError(t.nameNeeded);
-      return;
-    }
-    onDone({ name: n, choice, ...(choice === 'photo' && photo ? { photo } : {}) });
-  };
-  const nameField = askName ? (
-    <TextField
-      label={t.name}
-      value={name}
-      onChangeText={(v) => {
-        setName(v);
-        setError(undefined);
-      }}
-      focusKey={`${testID}-name`}
-      testID={`${testID}-name`}
-      then={`${testID}-ok`}
-      {...(error ? { error } : {})}
-    />
-  ) : null;
+  const done = (): void => onDone({ choice, ...(choice === 'photo' && photo ? { photo } : {}) });
   const shown: Who = {
     ...profile,
-    name: name || t.main,
     avatar: choice && choice !== 'photo' ? choice : choice === 'photo' ? profile.avatar : undefined,
     photo: choice === 'photo' ? profile.photo : undefined,
   };
@@ -383,24 +357,22 @@ export function ProfileDialog({
     <Dialog
       title={title}
       focusKey={testID}
-      initialFocus={askName ? `${testID}-name` : `${testID}-ok`}
+      initialFocus={`${testID}-ok`}
       onClose={onClose}
       testID={testID}
       wide
-      // A phone: Save stays under the rows, above the keyboard and the home indicator.
+      // A phone: Save stays under the rows, above the home indicator.
       {...(u.stacked ? { actions: buttons } : {})}
     >
       {u.stacked ? (
         <View>
           <View style={{ alignItems: 'center', marginBottom: gap }}>{preview}</View>
-          {nameField}
           {rows}
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View style={{ width: u.px(400), marginRight: u.px(48), alignItems: 'stretch' }}>
             <View style={{ alignItems: 'center', marginBottom: gap }}>{preview}</View>
-            {nameField}
             {buttons}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>{rows}</View>

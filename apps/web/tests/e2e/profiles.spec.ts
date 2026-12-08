@@ -1,5 +1,6 @@
 // Profiles as a user meets them: the single user's Continue watching kept in the first profile, a second profile
-// added in Settings › Profiles (kids, a photo then an avatar, its own empty Continue watching), an avatar of before
+// added in Settings › Profiles through its first run (then kids, a photo then an avatar, its own empty Continue
+// watching), an avatar of before
 // (an emoji) shown as its image, "Who's watching?" at start with a remote, a
 // kids profile's Settings (Switch profile only), switching back from Settings, a profile's PIN (taps on a phone, at
 // every start), what a kids profile never sees (adult groups, source buttons), recent searches kept per profile and a
@@ -72,7 +73,7 @@ async function pickByKeys(page: Page, id: string): Promise<void> {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('P1. the single user’s data stays in the first profile; a kids profile of its own; the picker by keys', async ({
+  test('P1. the single user’s data stays in the first profile; a profile added in Settings, made kids; the picker by keys', async ({
     page,
   }) => {
     await openApp(page);
@@ -86,9 +87,20 @@ test.describe('TV', () => {
     await expect(page.getByTestId('settings-profile-main')).toContainText('Me');
     await expect(page.getByTestId('settings-profile-main')).toContainText('In use');
     await expect(page.getByTestId('settings-profile-switch')).toHaveCount(0);
+    // Add profile: Anna's first run (her name, the picture shown, Later), ending in her own Home.
     await page.getByTestId('settings-profile-add').click();
-    await page.getByTestId('profile-maker-name').fill('Anna');
-    await page.getByTestId('profile-maker-ok').click();
+    await page.getByTestId('setup-name').fill('Anna');
+    await finishSetup(page);
+    await expect(page.getByTestId('card-home-continue-0')).toHaveCount(0);
+    // Me again, through the picker; Anna is made kids from Me's Settings.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-profiles').click();
+    await page.getByTestId('settings-profile-switch').click();
+    await expect(page.getByTestId('profile-picker')).toBeVisible();
+    await page.getByTestId('profile-main').click();
+    await expect(page.getByTestId('card-home-continue-0')).toBeVisible();
+    await openSettings(page);
+    await page.getByTestId('settings-tab-profiles').click();
     const anna = page.locator('[data-testid^="settings-profile-p-"]');
     await expect(anna).toContainText('Anna');
     const annaId = (await anna.getAttribute('data-testid'))!.slice('settings-profile-'.length);
@@ -154,9 +166,9 @@ test.describe('TV', () => {
     await shot(page, 'P1-picker');
     await pickByKeys(page, annaId);
     await expect(page.getByTestId('profile-picker')).toHaveCount(0);
-    // A new profile's first opening: its guided setup (a kids profile's has no sources step: only Done).
-    await expect(page.getByTestId('setup-done')).toBeVisible();
-    await finishSetup(page);
+    // Her first run was done when she was added: her Home at once.
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await expect(page.getByTestId('setup-step-name')).toHaveCount(0);
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
     await shot(page, 'P1-kids-home');
 

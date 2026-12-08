@@ -47,7 +47,7 @@ export const routes: Readonly<Record<ScreenId, Route>> = {
   tv: route(() => import('../screens/tv'), { video: 'box' }),
   search: route(() => import('../screens/search')),
   player: route(() => import('../screens/player'), { video: 'full', menu: false }),
-  // Forms have the whole screen: a source's (add, edit), a Home row's and the guided setup.
+  // Forms have the whole screen: a source's (add, edit), a Home row's and the first run.
   settings: route(() => import('../screens/settings'), {
     menu: (p) => p.page !== 'add' && p.page !== 'edit' && p.page !== 'row' && p.page !== 'setup',
   }),

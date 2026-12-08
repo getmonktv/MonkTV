@@ -49,6 +49,11 @@ wherever an app can set it, so the slide and the hardware buttons move one level
 - **TVs (all), desktop**: no slide (no touch gestures); the remote's or the system's volume keys set the device's.
   The desktop page's player keeps mpv's own volume.
 
+**First run** (docs/design.md › First run): the iOS edge swipe does nothing (one page without the menu, as forms);
+Back steps back (Android back, a TV's Back, Apple TV's Menu, Esc on the web and desktop, which closes the field's
+typing first); the first step's Back is the root's on a new device (Android leaves, Samsung, LG and VIDAA ask, Apple
+TV goes to the Home Screen, the web and desktop do nothing), and cancels an added profile.
+
 **One-time tips** (docs/design.md › Told once; `ui/Toast.tsx`) close the way each device is used, and only a closed
 tip counts as seen:
 

@@ -53,10 +53,7 @@ const en = {
     locked: 'Locked with a PIN',
     enter: 'PIN of {name}',
     add: 'Add profile',
-    addTitle: 'New profile',
     name: 'Name',
-    nameNeeded: 'Give it a name.',
-    create: 'Create',
     cancel: 'Cancel',
     categories: { animals: 'Animals', media: 'Cinema', nature: 'Nature' },
     /** Each avatar's name, for screen readers. */
@@ -145,10 +142,7 @@ export const shellStrings: Dict<typeof en> = {
       locked: 'Protetto da PIN',
       enter: 'PIN di {name}',
       add: 'Aggiungi profilo',
-      addTitle: 'Nuovo profilo',
       name: 'Nome',
-      nameNeeded: 'Dagli un nome.',
-      create: 'Crea',
       cancel: 'Annulla',
       categories: { animals: 'Animali', media: 'Cinema', nature: 'Natura' },
       avatars: {

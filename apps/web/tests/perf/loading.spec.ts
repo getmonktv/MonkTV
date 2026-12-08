@@ -290,7 +290,7 @@ async function settledPaint(page: Page): Promise<number> {
   const P = await load(page);
   return Math.round(Math.max(0, P.okSince - P.lastScroll));
 }
-/** The guided setup done, before the app's first start: the budgets measure Home's rows as a returning user sees them.
+/** The first run done, before the app's first start: the budgets measure Home's rows as a returning user sees them.
  *  `origin`: a page of the app's origin that is not the app. */
 const skipGetStarted = async (page: Page, origin: string): Promise<void> => {
   await page.goto(`${origin}icon.png`);

@@ -236,17 +236,17 @@ export async function mockSegments(page: Page, segs: MockSegments): Promise<stri
   return asked;
 }
 
-/** A new profile from "Who's watching?" (Add profile: its name, the avatar shown first), into its guided setup. */
+/** A new profile from "Who's watching?": Add profile, its name, Continue past the avatar shown first, Later, Home. */
 export async function makeProfile(page: Page, name: string): Promise<void> {
   await page.getByTestId('profile-add').click();
-  await page.getByTestId('profile-maker-name').fill(name);
-  await page.getByTestId('profile-maker-ok').click();
-  await expect(page.getByTestId('setup-sources').or(page.getByTestId('setup-done'))).toBeVisible();
+  await page.getByTestId('setup-name').fill(name);
+  await finishSetup(page);
 }
 
-/** Through the guided setup as it is (Continue on every step, Start watching at the end), to Home. */
+/** Through the first run as it is (Continue on every step with the name it has, Later or Start watching at the end),
+ *  to Home. */
 export async function finishSetup(page: Page): Promise<void> {
-  for (let i = 0; i < 6 && (await page.getByTestId('setup-next').count()); i++) {
+  for (let i = 0; i < 4 && (await page.getByTestId('setup-next').count()); i++) {
     await page.getByTestId('setup-next').click();
     await quiet(page);
   }
@@ -259,12 +259,12 @@ export const SEEN_HINTS = {
   hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys', 'pull-search'],
 };
 
-/** The device's one profile, its guided setup done: a returning user with nothing else saved. */
+/** The device's one profile, its first run done: a returning user with nothing else saved. */
 export const SET_UP = { list: [{ id: 'main', name: '', color: 0 }], current: 'main' };
 
-/** A first run with the guided setup done: no other saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it
- *  is set). `path`: the page's URL ('/?look=apple' draws a phone's chrome under the dev server). `setup`: a new device,
- *  the guided setup shows instead of Home. */
+/** A first run done: no other saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it is set). `path`:
+ *  the page's URL ('/?look=apple' draws a phone's chrome under the dev server). `setup`: a new device, the first run's
+ *  Name shows instead of Home. */
 export async function openApp(page: Page, path = '/', { setup = false } = {}): Promise<void> {
   await offline(page);
   if (!setup) {
@@ -275,7 +275,7 @@ export async function openApp(page: Page, path = '/', { setup = false } = {}): P
   }
   await page.goto(path);
   if (setup) {
-    await expect(page.getByTestId('profile-add')).toBeVisible();
+    await expect(page.getByTestId('setup-name')).toBeVisible();
     return;
   }
   await expect(page.getByTestId('home-play')).toBeVisible();

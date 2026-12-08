@@ -1,140 +1,252 @@
-// The guided setup: a new device starts with it instead of Home (name and colour, sources with who sees them, done: it
-// asks nothing about the look, which Settings › Appearance has), and every profile made later gets its own the first time it opens. A source is global (every profile)
-// or a profile's own: another profile never sees a personal one. By keys on a TV, by taps on a phone.
+// The first run: three questions, then in. A new device opens on it (no "Who's watching?"), and every profile added
+// later (from the picker or Settings › Profiles) answers the same: Name, Avatar, List (a first source, or Later), the
+// monk's ensō drawn by thirds above them. It resumes where it was left; Back steps back, and on an added profile's Name
+// it cancels the profile. A source added there is the profile's own or every profile's; another profile never sees a
+// personal one. By keys on a wide screen, by taps on a phone.
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
   SEEN_HINTS,
-  finishSetup,
+  addSource,
   focusedTestId,
   getKv,
   offline,
   openApp,
   openSettings,
+  openSources,
   panelLink,
   press,
   putKv,
   quiet,
+  restartWith,
   shot,
   themeSettings,
+  waitSynced,
 } from './helpers';
 
-test.describe('guided setup', () => {
-  test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile', async ({
-    page,
-  }) => {
-    await openApp(page, '/', { setup: true });
-    await expect(page.getByTestId('menu-home')).toHaveCount(0);
-    // "Who's watching?" with only Add profile, as ARVIO on a new device; the remote starts on it.
-    await quiet(page);
-    await press(page, 'ArrowDown');
-    await expect.poll(() => focusedTestId(page)).toBe('profile-add');
-    await shot(page, 'G1-tv-picker');
-    await press(page, 'Enter', 1, 300);
-    await expect(page.getByTestId('profile-maker')).toBeVisible();
-    await page.getByTestId('profile-maker-name').fill('Marco');
-    await page.getByTestId('profile-avatar-rabbit').click();
-    await shot(page, 'G1-tv-maker');
-    await page.getByTestId('profile-maker-ok').click();
+type Stored = {
+  list: { id: string; name: string; avatar?: string; setup?: string; kids?: boolean }[];
+  current: string;
+};
+const profilesKv = (page: Page) => getKv<Stored>(page, 'app:profiles');
 
-    // Sources: none yet (Skip for now), then one only Marco sees.
-    await expect(page.getByTestId('setup-sources')).toBeVisible();
-    await expect(page.getByTestId('setup-next')).toContainText(/Skip/);
-    await shot(page, 'G1-tv-sources-empty');
-    await page.getByTestId('setup-add').click();
-    await page.getByTestId('add-kind-link').click();
-    await page.getByTestId('add-scope-me').click();
-    await shot(page, 'G1-tv-add-scope');
-    await page.getByTestId('add-url').fill(panelLink());
-    await page.getByTestId('add-go').click();
-    await expect(page.getByTestId('setup-sources')).toBeVisible({ timeout: 20_000 });
-    const line = page.locator('[data-testid^="setup-source-"]');
-    await expect(line).toHaveCount(1);
-    await expect(line).toContainText('Only Marco');
-    await expect(page.getByTestId('setup-next')).toContainText(/Continue/);
-    await shot(page, 'G1-tv-sources-one');
-    // By keys: down to Continue, OK.
-    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'setup-next'; i++) await press(page, 'ArrowDown');
+/** Down (or Up) until the focus is on `id`, as a remote would. */
+async function keysTo(page: Page, id: string, key = 'ArrowDown', most = 8): Promise<void> {
+  for (let i = 0; i < most && (await focusedTestId(page)) !== id; i++) await press(page, key);
+  expect(await focusedTestId(page)).toBe(id);
+}
+
+test.describe('first run', () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test('G1. keys: a new device answers Name, Avatar and a personal source, then is in Home', async ({ page }) => {
+    await openApp(page, '/', { setup: true });
+    // No picker and no menu: the first question at once, the monk's ring a third drawn.
+    await expect(page.getByTestId('profile-picker')).toHaveCount(0);
+    await expect(page.getByTestId('menu-home')).toHaveCount(0);
+    await expect(page.getByTestId('setup-step-name')).toContainText('What should I call you?');
+    await expect(page.getByTestId('mark-drawn-1')).toBeVisible();
+    await quiet(page);
+    await shot(page, 'G1-name');
+    // The field has the keyboard's focus: the name types at once; Return is Done and Continue takes the focus.
+    await page.keyboard.type('Marco', { delay: 40 });
+    await press(page, 'Enter');
+    await expect.poll(() => focusedTestId(page)).toBe('setup-next');
+    await shot(page, 'G1-name-typed');
     await press(page, 'Enter', 1, 400);
 
-    // Done at once: the setup asks nothing about the look (docs/decisions.md), the monk wakes; OK on Start watching.
-    await expect(page.getByTestId('setup-done')).toBeVisible();
-    await expect(page.getByTestId('setup-look')).toHaveCount(0);
-    await expect.poll(() => focusedTestId(page)).toBe('setup-next');
-    await expect(page.getByTestId('setup-done').getByTestId('mark-awake')).toBeVisible();
-    await shot(page, 'G1-tv-done');
+    // Avatar: two thirds; the remote starts on the picture shown (the first profile's: the cat).
+    await expect(page.getByTestId('setup-step-avatar')).toBeVisible();
+    await expect(page.getByTestId('mark-drawn-2')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('profile-avatar-cat');
+    await press(page, 'ArrowRight', 2);
+    await expect.poll(() => focusedTestId(page)).toBe('profile-avatar-rabbit');
     await press(page, 'Enter', 1, 300);
-    await expect(page.getByTestId('screen-home')).toBeVisible();
-    // The look lives in Settings › Appearance: a pigment, then the Cards layout by keys.
-    await openSettings(page);
-    await page.getByTestId('settings-tab-appearance').click();
-    await page.getByTestId('settings-accent-pine').click();
-    for (let i = 0; i < 8; i++) {
-      const at = (await focusedTestId(page)) ?? '';
-      if (at.startsWith('settings-layout-')) break;
-      await press(page, /^settings-(theme|mode|oled|accent)/.test(at) ? 'ArrowDown' : 'ArrowUp');
-    }
-    if ((await focusedTestId(page)) === 'settings-layout-monktv') await press(page, 'ArrowRight');
-    expect(await focusedTestId(page)).toBe('settings-layout-cards');
-    await press(page, 'Enter', 1, 300);
-    await shot(page, 'G1-tv-look');
-    // Home from the top bar, the Cards layout's menu.
-    await page.getByTestId('menu-home').click();
-    // Home in the Cards layout: the menu along the top, no Play button, large posters.
-    await expect(page.getByTestId('screen-home')).toBeVisible();
-    await expect(page.getByTestId('menu-home')).toBeVisible();
-    expect((await page.getByTestId('menu-home').boundingBox())!.y).toBeLessThan(100);
-    await expect(page.locator('[data-testid^="card-home-"]').first()).toBeVisible({ timeout: 10_000 });
-    expect(await page.getByTestId('home-play').count()).toBe(0);
-    // A card the focus is not on (the focused one widens to its backdrop once the remote rests).
-    const card = page.getByTestId('card-home-trending-1');
-    await expect.poll(async () => ((b) => b.height / b.width)((await card.boundingBox())!)).toBeGreaterThan(1.4);
-    await shot(page, 'G1-tv-home-cards', false);
-    const saved = (await getKv(page, 'app:profiles')) as { list: { name: string; setup?: boolean }[] };
-    expect(saved.list[0]).toMatchObject({ name: 'Marco' });
-    expect(saved.list[0]!.setup).toBeUndefined();
-    expect(await getKv(page, 'app:settings')).toMatchObject({ accent: 'pine', layout: 'cards' });
+    await expect(page.getByTestId('profile-avatar-rabbit').getByTestId('avatar-chosen')).toBeVisible();
+    await expect(page.getByTestId('profile-avatar-cat').getByTestId('avatar-chosen')).toHaveCount(0);
+    await expect.poll(async () => (await profilesKv(page))?.list[0]?.avatar).toBe('rabbit');
+    await shot(page, 'G1-avatar');
+    await keysTo(page, 'setup-next');
+    await press(page, 'Enter', 1, 400);
 
-    // A second profile: its own setup, where Marco's source is not offered; its settings are its own.
+    // List: the ring whole, still no Play; the chooser as Settings has it, from Paste any link.
+    await expect(page.getByTestId('setup-step-list')).toContainText('Add your first source');
+    await expect(page.getByTestId('mark-drawn-3')).toBeVisible();
+    await expect(page.getByTestId('setup-next')).toContainText('Later');
+    await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
+    await shot(page, 'G1-list');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('settings-form')).toBeVisible();
+    await page.getByTestId('add-scope-me').click();
+    await page.getByTestId('add-url').fill(panelLink());
+    await page.getByTestId('add-go').click();
+
+    // A source added: straight into Home, its toast over it (the sync goes on there).
+    await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('setup-step-list')).toHaveCount(0);
+    await expect(page.getByText(/Added/).first()).toBeVisible();
+    await shot(page, 'G1-home', false);
+    const saved = (await profilesKv(page))!;
+    expect(saved.list).toHaveLength(1);
+    expect(saved.list[0]).toMatchObject({ id: 'main', name: 'Marco', avatar: 'rabbit' });
+    expect(saved.list[0]!.setup).toBeUndefined();
+    const sources = (await getKv<{ owner?: string }[]>(page, 'app:sources'))!;
+    expect(sources.map((e) => e.owner)).toEqual(['main']);
+  });
+
+  test('G3. a first run cut short resumes at its step; a kids profile left at List goes to Home', async ({ page }) => {
+    await offline(page);
+    await page.goto('/icon.png');
+    await putKv(page, 'app:profiles', {
+      list: [{ id: 'main', name: 'Marco', color: 0, avatar: 'rabbit', setup: 'avatar' }],
+      current: 'main',
+    });
+    await putKv(page, 'app:settings', SEEN_HINTS);
+    await page.goto('/');
+    await expect(page.getByTestId('setup-step-avatar')).toBeVisible();
+    await expect(page.getByTestId('profile-avatar-rabbit').getByTestId('avatar-chosen')).toBeVisible();
+    await expect(page.getByTestId('setup-picture')).toContainText('Marco');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('setup-step-list')).toBeVisible();
+    await expect.poll(async () => (await profilesKv(page))?.list[0]?.setup).toBe('list');
+    await page.reload();
+    await expect(page.getByTestId('setup-step-list')).toBeVisible();
+    // Back from List: Avatar, as it was.
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('setup-step-avatar')).toBeVisible();
+    await expect(page.getByTestId('mark-drawn-2')).toBeVisible();
+
+    // A kids profile has no List: one left there (made kids meanwhile) is done at once.
+    await restartWith(
+      page,
+      () =>
+        putKv(page, 'app:profiles', {
+          list: [{ id: 'main', name: 'Kid', color: 0, kids: true, setup: 'list' }],
+          current: 'main',
+        }),
+      false,
+    );
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await expect(page.getByTestId('setup-step-list')).toHaveCount(0);
+    await expect.poll(async () => (await profilesKv(page))?.list[0]?.setup).toBeUndefined();
+  });
+
+  test("G4. Add from the picker: Back on its Name drops it; it never sees another's personal source", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // Marco's sources: one every profile sees, one his own.
+    await addSource(page, panelLink());
+    await waitSynced(page);
+    const global = (await getKv<{ id: string; name: string }[]>(page, 'app:sources'))![0]!;
+    await restartWith(
+      page,
+      async () => {
+        await putKv(page, 'app:sources', [
+          global,
+          { ...global, id: `${global.id}-own`, name: 'Marco only', owner: 'main' },
+        ]);
+        await putKv(page, 'app:profiles', {
+          list: [
+            { id: 'main', name: 'Marco', color: 0 },
+            { id: 'p-luca', name: 'Luca', color: 1 },
+          ],
+          current: 'main',
+        });
+      },
+      false,
+    );
+    await expect(page.getByTestId('profile-picker')).toBeVisible();
+
+    // Add, then Back on its Name: "Who's watching?" again, and the draft is gone.
+    await page.getByTestId('profile-add').click();
+    await expect(page.getByTestId('setup-step-name')).toContainText('Who’s joining?');
+    await expect.poll(async () => (await profilesKv(page))?.list.length).toBe(3);
+    await shot(page, 'G4-name-added');
+    // Esc closes the field's typing first (it has the keyboard), then goes back.
+    await press(page, 'Escape', 2, 400);
+    await expect(page.getByTestId('profile-picker')).toBeVisible();
+    await expect.poll(async () => (await profilesKv(page))?.list.length).toBe(2);
+    expect((await profilesKv(page))!.current).toBe('main');
+
+    // Add Anna; Back from Avatar keeps her name.
+    await page.getByTestId('profile-add').click();
+    await page.getByTestId('setup-name').fill('Anna');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('setup-step-avatar')).toBeVisible();
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('setup-name')).toHaveValue('Anna');
+    await page.getByTestId('setup-next').click();
+    await page.getByTestId('setup-next').click();
+    // List: Marco's source for every profile is already here; his own is not.
+    await expect(page.getByTestId('setup-step-list')).toContainText('Add one of your own');
+    await expect(page.getByTestId('setup-help')).toContainText(`Already here: ${global.name}`);
+    await expect(page.getByTestId('setup-help')).not.toContainText('Marco only');
+    await shot(page, 'G4-list-shared');
+    await expect(page.getByTestId('setup-next')).toContainText('Start watching');
+    await page.getByTestId('setup-next').click();
+
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    const saved = (await profilesKv(page))!;
+    const anna = saved.list.find((p) => p.name === 'Anna')!;
+    expect(saved.current).toBe(anna.id);
+    expect(anna.setup).toBeUndefined();
+    await openSources(page);
+    await expect(page.getByTestId('src-0')).toBeVisible();
+    await expect(page.getByTestId('src-1')).toHaveCount(0);
+  });
+
+  test('G5. Add from Settings › Profiles ends in the new profile; ✕ on its Name comes back to Add profile', async ({
+    page,
+  }) => {
+    await openApp(page);
     await openSettings(page);
     await page.getByTestId('settings-tab-profiles').click();
     await page.getByTestId('settings-profile-add').click();
-    await page.getByTestId('profile-maker-name').fill('Anna');
-    await page.getByTestId('profile-maker-ok').click();
-    // Stored, then the app opened again.
-    await expect.poll(async () => ((await getKv(page, 'app:profiles')) as { list: unknown[] }).list.length).toBe(2);
-    await page.reload();
-    await expect(page.getByTestId('profile-picker')).toBeVisible();
-    await page.locator('[data-testid^="profile-p-"]').click();
-    await expect(page.getByTestId('setup-sources')).toBeVisible();
-    await expect(page.locator('[data-testid^="setup-source-"]')).toHaveCount(0);
-    await shot(page, 'G1-tv-second-sources');
-    await finishSetup(page);
+    await expect(page.getByTestId('setup-step-name')).toContainText('Who’s joining?');
+    await page.getByTestId('setup-name').fill('Anna');
+    await page.getByTestId('setup-next').click();
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('setup-next')).toContainText('Later');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    const saved = (await profilesKv(page))!;
+    const anna = saved.list.find((p) => p.name === 'Anna')!;
+    expect(saved.current).toBe(anna.id);
+
+    // Again, then ✕ on its Name: Settings › Profiles as it was, in Anna, the remote on Add profile.
     await openSettings(page);
-    await page.getByTestId('settings-tab-sources').click();
-    await expect(page.locator('[data-testid^="src-0"]')).toHaveCount(0);
+    await page.getByTestId('settings-tab-profiles').click();
+    await page.getByTestId('settings-profile-add').click();
+    await expect(page.getByTestId('setup-step-name')).toBeVisible();
+    await page.getByTestId('setup-back').click();
+    await expect(page.getByTestId('settings-profiles')).toBeVisible();
+    await expect(page.getByTestId('setup-step-name')).toHaveCount(0);
+    await expect.poll(async () => (await profilesKv(page))?.list.length).toBe(2);
+    expect((await profilesKv(page))!.current).toBe(anna.id);
+    // A key shows the focus: on Add profile, the pane's last line (Down goes nowhere).
+    await press(page, 'ArrowDown');
+    await expect.poll(() => focusedTestId(page)).toBe('settings-profile-add');
   });
 });
 
-/** The top of a setup step on touch: the ‹, the step bars on their own line under it, the monk under them, none on
- *  another (with room to spare: iOS's glass ‹ draws wider than its box). */
-async function cleanTop(page: Page): Promise<void> {
+/** The top of a first-run step on a phone: the header row (‹ or empty) and the monk apart and in view. */
+async function cleanTop(page: Page, back: boolean): Promise<void> {
   const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-  const back = await box('setup-back');
-  const bars = await box('setup-steps');
   const mark = await box('setup-mark');
-  type B = { x: number; y: number; width: number; height: number };
-  const apart = (a: B, b: B): boolean =>
-    a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-  expect(apart(back, bars), 'the bars under the ‹').toBe(true);
-  expect(apart(back, mark), 'the ‹ above the monk').toBe(true);
-  expect(apart(bars, mark), 'the bars above the monk').toBe(true);
-  expect(back.y).toBeGreaterThanOrEqual(0);
-  // The bars on a line of their own, clear of the ‹ by more than its glass can spill.
-  expect(bars.y - (back.y + back.height)).toBeGreaterThanOrEqual(6);
+  expect(mark.y).toBeGreaterThanOrEqual(0);
+  await expect(page.getByTestId('setup-steps')).toHaveCount(0);
+  if (!back) {
+    await expect(page.getByTestId('setup-back')).toHaveCount(0);
+    return;
+  }
+  const b = await box('setup-back');
+  expect(b.y).toBeGreaterThanOrEqual(0);
+  // The monk under the ‹, clear of what iOS's glass can spill past its box.
+  expect(mark.y - (b.y + b.height)).toBeGreaterThanOrEqual(6);
 }
 
-// Small, mid and large iPhones, Day and Night: the ‹ never covers the step bars.
+// Small, mid and large iPhones, Day and Night.
 for (const [w, h] of [
   [375, 667],
   [390, 844],
@@ -144,23 +256,48 @@ for (const [w, h] of [
     test.describe(`phone ${w}×${h} ${look}`, () => {
       test.use({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
 
-      test(`G2. @phone the steps' top: the ‹, the bars and the monk apart (${w}×${h} ${look})`, async ({ page }) => {
+      test(`G2. @phone the three questions by taps (${w}×${h} ${look})`, async ({ page }) => {
         await offline(page);
         await page.goto('/icon.png');
-        // A profile just made, its setup ahead, in the look under test.
+        // A new device's profile, in the look under test.
         await putKv(page, 'app:profiles', {
-          list: [{ id: 'main', name: 'Marco', color: 0, setup: true }],
+          list: [{ id: 'main', name: '', color: 0, avatar: 'cat', setup: 'name' }],
           current: 'main',
         });
         await putKv(page, 'app:settings', { ...SEEN_HINTS, ...themeSettings(look) });
         await page.goto('/');
-        await expect(page.getByTestId('setup-sources')).toBeVisible();
+        await expect(page.getByTestId('setup-step-name')).toBeVisible();
         await quiet(page);
-        await cleanTop(page);
-        await shot(page, `G2-sources-${w}x${h}-${look}`);
-        await page.getByTestId('setup-next').click();
-        await expect(page.getByTestId('setup-done').getByTestId('mark-awake')).toBeVisible();
-        await cleanTop(page);
-        await shot(page, `G2-done-${w}x${h}-${look}`);
+        await cleanTop(page, false);
+        // Continue in the bar at the bottom, in view (on the keyboard when it shows).
+        const next = (await page.getByTestId('setup-next').boundingBox())!;
+        expect(next.y + next.height).toBeLessThanOrEqual(h);
+        expect(next.width).toBeGreaterThan(w * 0.8);
+        await shot(page, `G2-name-${w}x${h}-${look}`);
+        // An empty name: One eye open and the line, not a move.
+        await page.getByTestId('setup-next').tap();
+        await expect(page.getByTestId('mark-one-eye-open')).toBeVisible();
+        await expect(page.getByText('Type a name.')).toBeVisible();
+        await expect(page.getByTestId('setup-step-name')).toBeVisible();
+        await shot(page, `G2-name-empty-${w}x${h}-${look}`);
+        await page.getByTestId('setup-name').fill('Marco');
+        await expect(page.getByTestId('mark-drawn-1')).toBeVisible();
+        await page.getByTestId('setup-next').tap();
+        await expect(page.getByTestId('setup-step-avatar')).toBeVisible();
+        await quiet(page);
+        await cleanTop(page, true);
+        // Six tiles a row with no sideways scroll.
+        const bear = (await page.getByTestId('profile-avatar-bear').boundingBox())!;
+        expect(bear.x + bear.width).toBeLessThanOrEqual(w);
+        await shot(page, `G2-avatar-${w}x${h}-${look}`);
+        await page.getByTestId('setup-next').tap();
+        await expect(page.getByTestId('setup-step-list')).toBeVisible();
+        await quiet(page);
+        await cleanTop(page, true);
+        await shot(page, `G2-list-${w}x${h}-${look}`);
+        await expect(page.getByTestId('setup-next')).toContainText('Later');
+        await page.getByTestId('setup-next').tap();
+        await expect(page.getByTestId('home-play')).toBeVisible();
+        expect((await profilesKv(page))!.list[0]).toMatchObject({ name: 'Marco' });
       });
     });

@@ -2,7 +2,7 @@
 // 420 ms of rest; phones swipe through the visit's heroes), then the rows in the user's order: Continue watching,
 // favourite channels, the catalog's rows and the user's own; a held Continue watching card (touch or OK) offers to take
 // its title off the row, and a finished episode's card is the next one, played from its start. Works with no source
-// (the guided setup offers to add one).
+// (the first run offers to add one).
 // On a TV the focused poster opens at rest into a wide card with the backdrop, the logo (from the hero's detail, which
 // follows the focus) and a short synopsis. In the Cards layout (wide screens, as ARVIO's TV home) there is no billboard:
 // the rows start under the top bar with large posters, the remote starts in them, the focused row says under its cards

@@ -272,7 +272,7 @@ export function TextField(p: TextFieldProps): ReactElement {
     const on = focused || open;
     return (
       <View ref={ref} style={st.bigField}>
-        <View>
+        <View testID={p.testID && `${p.testID}-field`}>
           {input}
           {u.tv ? (
             <View style={{ height: 1, backgroundColor: on ? color.bone : color.line2 }} />

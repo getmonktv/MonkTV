@@ -274,7 +274,11 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   source added on its List is its own; Back on its Name (`cancelProfile`) switches back to the one before and removes
   the draft with its keys, then "Who's watching?" shows again where Add was pressed there (memory only: `adding`).
   At start a profile left unnamed beside others (the app closed on its Name step) is dropped with its keys
-  (`load`), and the first profile takes its place if it was in use.
+  (`load`), and the first profile takes its place if it was in use. The first run is a page of Settings without the
+  menu (`page: 'setup'`), shown by the shell while the profile in use has a step, as the root of its section (Home's
+  root where Settings is a page of Home's), so Back on its first step is the root's; `nav.restart()` starts Home from
+  Home whatever its root was. Its List step is the kind chooser's lines (`KindList`): a form pushed from there comes
+  back to List, and one more source than when it was pushed (`Saved.had`) ends the first run before List draws again.
   Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
   (`dropOldAccounts`).
   - **Avatars** (the dialog as ARVIO's, the drawings our own): a profile shows its photo, else one of the 18 brush
@@ -282,8 +286,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
     react-native-svg, both written by `scripts/avatars.ts`), else its initial on its colour. Older profiles' numbered
     or emoji avatars map at load (`migrateProfile`, `avatarOfNumber`; the README there). One chooser
     (`AvatarRows`, `shell/Avatar.tsx`): a sideways row per category, then Yours (the initial, the photo: Photo picks one
-    each time, `askPhoto`), in the profile dialog (`ProfileDialog`: preview, rows, Save; a new profile's asks its name
-    too); `chooseAvatar` writes a choice. A photo shows over the avatar, which it leaves as it was; any other choice
+    each time, `askPhoto`), in the first run's Avatar step (each choice saved at once) and in the edit dialog
+    (`ProfileDialog`: preview, rows, Save); no dialog makes a profile. `chooseAvatar` writes a choice. A photo shows over the avatar, which it leaves as it was; any other choice
     removes the photo. `platform.pickPhoto` (docs/platforms.md) gives the centre square at 256 px as a JPEG data
     URL (`squareCrop`; native decodes a camera photo at twice that at most), kept in kv `app:photo:<id>`;
     `Profile.photo` is when it was chosen, and the profiles on screen keep their photo (6 at most).

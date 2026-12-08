@@ -118,7 +118,7 @@ async function loadHeroes(): Promise<void> {
   heroes = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, MAX_HEROES) : [];
 }
 
-/** Nothing of the app was ever saved here: the first profile starts with the guided setup. */
+/** Nothing of the app was ever saved here: the first profile starts with its first run. */
 async function freshDevice(): Promise<boolean> {
   const kv = platform.kv;
   const saved = await Promise.all(['app:settings', 'app:sources', 'app:user'].map((k) => kv.get(k).catch(() => 1)));
@@ -201,16 +201,17 @@ export function finishSetup(): void {
 export type AddedFrom = 'start' | 'closable' | 'settings';
 /** The profile being added and what was in use before it, while its first run lasts (memory only: a draft left unnamed
  *  is dropped at the next start). */
-let adding: { id: string; back: string; from: AddedFrom } | undefined;
+let adding: { id: string; back: string; from: AddedFrom; restore: (() => void) | undefined } | undefined;
 
 /** Add profile: a draft (no name yet: a free colour, another avatar) is made and becomes the profile in use with its
  *  empty data, so its first run shows at Name and a source added there is its own. `restart`: the screens start over
- *  (as a pick's). False when there is no room for another. */
-export async function startProfile(from: AddedFrom, restart?: () => void): Promise<boolean> {
+ *  (as a pick's); `restore`: puts them back as they were, for a cancel (Settings › Profiles). False when there is no
+ *  room for another. */
+export async function startProfile(from: AddedFrom, restart?: () => void, restore?: () => void): Promise<boolean> {
   const s = profiles.getState();
   const draft = profiles.add(draftOf(s.list));
   if (!draft) return false;
-  adding = { id: draft.id, back: s.current, from };
+  adding = { id: draft.id, back: s.current, from, restore };
   await switchProfile(draft.id, restart);
   return true;
 }
@@ -224,7 +225,7 @@ export async function cancelProfile(restart?: () => void): Promise<AddedFrom | u
   const a = adding;
   if (!a || !isAdding()) return undefined;
   adding = undefined;
-  await switchProfile(a.back, restart);
+  await switchProfile(a.back, a.restore ?? restart);
   await removeProfile(a.id);
   if (a.from !== 'settings') profiles.pick(a.from);
   return a.from;

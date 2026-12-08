@@ -70,7 +70,7 @@ import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
 import { SubtitleLook, hasLook } from '../player/Panels';
-import { SetupPage, type SetupStep } from './Setup';
+import { SetupPage } from './Setup';
 
 /** ARVIO's order where it has the same: sources, playback, audio and subtitles, appearance, then the catalog (Home
  *  rows). */
@@ -119,8 +119,8 @@ type Params = { page?: PageId; id?: string; kind?: AddKind; focus?: string };
 interface Saved {
   section?: CategoryId;
   focus?: string;
-  /** The guided setup's step. */
-  step?: SetupStep;
+  /** The first run's List: how many sources the profile saw when a form was pushed from it. */
+  had?: number;
 }
 
 const isCategory = (p: string | undefined): p is CategoryId => ALL.indexOf(p as CategoryId) >= 0;
@@ -140,7 +140,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   // A kids profile reaches only Profiles, whatever opened Settings (an empty state's Add a source).
   const kids = useKids();
   const page = kids && params.page !== 'profiles' ? undefined : params.page;
-  if (params.page === 'setup') return <SetupPage t={t} step={saved?.step} save={save} />;
+  if (params.page === 'setup') return <SetupPage t={t} saved={saved} save={save} />;
   if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
   if (page === 'row') return <RowForm t={t} id={params.id} />;
   if (page === 'add')
@@ -456,7 +456,7 @@ function CategoryBody({
     case 'adult':
       return <AdultBody t={t} />;
     case 'profiles':
-      return <ProfilesBody t={t} go={go} />;
+      return <ProfilesBody t={t} go={go} keep={keep} />;
     case 'about':
       return <AboutBody t={t} />;
   }

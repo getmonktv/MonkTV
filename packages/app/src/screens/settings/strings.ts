@@ -148,13 +148,19 @@ export interface SettingsStrings {
   /** A source's line: who sees it. */
   scopeGlobal: string;
   scopePersonal: string;
+  /** The first run (Setup.tsx). `listShared` takes {names}; `step` {n} and {of}. */
   setup: {
-    sourcesTitle: string;
-    sourcesBody: string;
-    doneTitle: string;
-    doneBody: string;
+    nameTitle: string;
+    nameTitleAdded: string;
+    namePlaceholder: string;
+    nameNeeded: string;
+    avatarTitle: string;
+    listTitle: string;
+    listTitleMore: string;
+    listBody: string;
+    listShared: string;
+    later: string;
     next: string;
-    skip: string;
     start: string;
     step: string;
   };
@@ -486,12 +492,17 @@ export const strings: Dict<SettingsStrings> = {
     scopeGlobal: 'All profiles',
     scopePersonal: 'Only {name}',
     setup: {
-      sourcesTitle: 'Add your sources',
-      sourcesBody: 'Playlists, panels, servers or add-ons',
-      doneTitle: 'All set',
-      doneBody: 'Enjoy MonkTV.',
+      nameTitle: 'What should I call you?',
+      nameTitleAdded: 'Who’s joining?',
+      namePlaceholder: 'Your name',
+      nameNeeded: 'Type a name.',
+      avatarTitle: 'Pick your picture',
+      listTitle: 'Add your first source',
+      listTitleMore: 'Add one of your own',
+      listBody: 'Playlists, panels, servers or add-ons',
+      listShared: 'Already here: {names}',
+      later: 'Later',
       next: 'Continue',
-      skip: 'Skip for now',
       start: 'Start watching',
       step: 'Step {n} of {of}',
     },
@@ -860,12 +871,17 @@ export const strings: Dict<SettingsStrings> = {
     scopeGlobal: 'Tutti i profili',
     scopePersonal: 'Solo {name}',
     setup: {
-      sourcesTitle: 'Aggiungi le tue fonti',
-      sourcesBody: 'Playlist, pannelli, server o add-on',
-      doneTitle: 'Tutto pronto',
-      doneBody: 'Buona visione.',
+      nameTitle: 'Come ti chiamo?',
+      nameTitleAdded: 'Chi si aggiunge?',
+      namePlaceholder: 'Il tuo nome',
+      nameNeeded: 'Scrivi un nome.',
+      avatarTitle: 'Scegli la tua immagine',
+      listTitle: 'Aggiungi la prima fonte',
+      listTitleMore: 'Aggiungine una tua',
+      listBody: 'Playlist, pannelli, server o add-on',
+      listShared: 'Già qui: {names}',
+      later: 'Più tardi',
       next: 'Continua',
-      skip: 'Salta per ora',
       start: 'Inizia a guardare',
       step: 'Passo {n} di {of}',
     },

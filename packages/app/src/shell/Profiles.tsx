@@ -1,21 +1,12 @@
-// "Who's watching?": the profile picker, in place of the sections (at start with more than one profile or on a new device,
-// or from Settings), as ARVIO's: the profiles and Add a profile (name, avatar or photo: shell/Avatar.tsx), which opens
-// the new profile's guided setup. And the PIN dialog: a profile with a PIN opens after it.
+// "Who's watching?": the profile picker, in place of the sections (at start with more than one profile, or from
+// Settings), as ARVIO's: the profiles and Add profile, which starts the new profile's first run (its name, its picture,
+// a first source: screens/settings/Setup.tsx). And the PIN dialog: a profile with a PIN opens after it.
 import { useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
 import { nav, useBack } from '../nav';
-import {
-  AVATAR_COLORS,
-  AVATAR_IDS,
-  MAX_PROFILES,
-  isDraft,
-  profiles,
-  switchProfile,
-  useProfiles,
-  type Profile,
-} from '../state';
+import { MAX_PROFILES, profiles, startProfile, switchProfile, useProfiles, type Profile } from '../state';
 import {
   BackButton,
   Busy,
@@ -30,7 +21,7 @@ import {
   color,
   useUi,
 } from '../ui';
-import { Avatar, ProfileDialog } from './Avatar';
+import { Avatar } from './Avatar';
 import { useInitialFocus } from './screen';
 import { shellStrings } from './strings';
 
@@ -42,49 +33,14 @@ export function profileName(p: Profile, main: string): string {
 const tileKey = (id: string): string => `profile-${id}`;
 const ADD = 'profile-add';
 
-/** A new profile: its name, avatar or photo, as ARVIO's Add profile (a free colour for its initial). The device's first
- *  profile (made on a new device) is filled in rather than added. It opens with its guided setup (`setup`). */
-export function ProfileMaker({ onClose, onMade }: { onClose(): void; onMade(p: Profile): void }): ReactElement {
-  const t = useStrings(shellStrings).profiles;
-  const list = useProfiles((s) => s.list);
-  const draft = list.find(isDraft);
-  const [start] = useState(() => {
-    const used = new Set(list.filter((p) => p !== draft).map((p) => p.color));
-    const free = AVATAR_COLORS.findIndex((_, i) => !used.has(i));
-    // As ARVIO: a new profile shows an avatar, a different one for each (7 steps apart: another category).
-    return { color: Math.max(0, free), avatar: AVATAR_IDS[(list.length * 7) % AVATAR_IDS.length] };
-  });
-  return (
-    <ProfileDialog
-      title={t.addTitle}
-      confirm={t.create}
-      profile={{ name: '', ...start }}
-      askName
-      testID="profile-maker"
-      onClose={onClose}
-      onDone={(c) => {
-        const avatar = c.choice === 'photo' ? start.avatar : c.choice || undefined;
-        const fields = { name: c.name, color: start.color, ...(avatar ? { avatar } : {}) };
-        const made = draft
-          ? (profiles.edit(draft.id, { avatar: undefined, ...fields }), { ...draft, ...fields })
-          : profiles.add({ ...fields, setup: 'list' });
-        if (!made) return;
-        if (c.photo) void profiles.setPhoto(made.id, c.photo);
-        onMade(made);
-      }}
-    />
-  );
-}
-
 export function ProfilePicker(): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
-  const all = useProfiles((s) => s.list);
-  const list = all.filter((p) => !isDraft(p));
+  const list = useProfiles((s) => s.list);
   const current = useProfiles((s) => s.current);
-  const [making, setMaking] = useState(false);
-  const canAdd = all.length < MAX_PROFILES || all.some(isDraft);
-  const closable = useProfiles((s) => s.picking === 'closable');
+  const canAdd = list.length < MAX_PROFILES;
+  const picking = useProfiles((s) => s.picking);
+  const closable = picking === 'closable';
   const insets = useSafeAreaInsets();
   const [asking, setAsking] = useState<Profile | undefined>();
   const first = list.some((p) => p.id === current) ? tileKey(current) : ADD;
@@ -107,6 +63,14 @@ export function ProfilePicker(): ReactElement {
     void switchProfile(p.id, p.id !== current ? () => nav.restart() : undefined).finally(() => {
       switching.current = false;
       setPicked(undefined);
+    });
+  };
+  // Add profile: the new one's first run, at once (state's startProfile); Back on its Name comes back here.
+  const add = (): void => {
+    if (switching.current || !picking) return;
+    switching.current = true;
+    void startProfile(picking, () => nav.restart()).finally(() => {
+      switching.current = false;
     });
   };
   // At start every PIN is asked, the last profile used included; from Settings, not the one in use.
@@ -192,7 +156,7 @@ export function ProfilePicker(): ReactElement {
             testID={ADD}
             label={t.add}
             ringRadius={radius + u.ringGap}
-            onPress={() => setMaking(true)}
+            onPress={add}
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
             <View
@@ -219,15 +183,6 @@ export function ProfilePicker(): ReactElement {
           </Focusable>
         ) : null}
       </FocusGroup>
-      {making ? (
-        <ProfileMaker
-          onClose={() => setMaking(false)}
-          onMade={(p) => {
-            setMaking(false);
-            open(p);
-          }}
-        />
-      ) : null}
       {asking ? (
         <PinDialog
           title={t.enter.replace('{name}', profileName(asking, t.main))}

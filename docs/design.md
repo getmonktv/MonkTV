@@ -110,7 +110,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
   Cobalt `#597CD2` (Vermilion stays `#E0432A`). Pressed (Paper on it ≥ 5.15): Vermilion `#B5321B`, Ochre `#805B19`,
   Pine `#2B6D51`, Cobalt `#445FA1`; accentOnSolid is the pressed tone by night and the day tone by day. On every
   ground text is the other mode's page (Night) or surface (Paper), text2 stays Ash / Stone-deep. Mode reads Auto, Day,
-  Night in Settings. The mark, the app icon and the splash stay vermilion. Defaults: Warm and Vermilion, Auto on phones, web and desktop, Night on TVs. The guided setup
+  Night in Settings. The mark, the app icon and the splash stay vermilion. Defaults: Warm and Vermilion, Auto on phones, web and desktop, Night on TVs. The first run
   asks nothing about the look; Settings › Appearance changes ground (Background), pigment (Colour), Mode and Pure black on every device.
   Saved choices map without a prompt: Navy → Indigo; Graphite, Nord → Graphite; Forest, Ocean → Moss; Ember, Rosé →
   Warm; gold → Ochre, green → Pine, blue and violet → Cobalt, rose and orange → Vermilion. Per-family corners, glows
@@ -245,7 +245,7 @@ bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and dr
   2 units wide (whiskers, mouths and veins may fade).
 - **Shape**: the holder clips the square, a rounded square (radius 0.18 of the side) on tiles and in the picker, a
   circle in the menu. An initial sits on its AVATAR_COLORS.
-- **Choosing** (`AvatarRows`, in the profile dialog: a new profile, Settings › a profile › Avatar): a captioned row per
+- **Choosing** (`AvatarRows`, the first run's Avatar step and Settings › a profile › Avatar alike): a captioned row per
   category (six each, so a phone's 48 pt tiles fit with no sideways scroll), then **Yours**: **Initial**, the name's
   first letter on the profile's colour (what you get, never "Aa"), and **Photo**, which picks one each time it is
   pressed and then shows it; any other tile removes the photo (as ARVIO). Where the device has no photo picker Photo
@@ -338,8 +338,8 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
   yet, the exit dialog closing his eyes, About, the app icon). Closed with the ring turning (**Drawing**): working
   (opening a video, syncing a playlist, searching sources, busy lists). **One eye open**: something did not go right
   (a source did not play and the next is tried, catalogue failed, account in use, playback error, error toast,
-  crash). Both open (**Awake**): ready, starting, done (end of launch, a video's first frame, success toasts, setup
-  done, profile pick).
+  crash). Both open (**Awake**): ready, starting, done (end of launch, a video's first frame, success toasts, into
+  Home after the first run, profile pick).
 - **Play**: vermilion (inked) means you can watch. It is Stone every time he has one eye open, so whenever something
   is wrong. It is absent while the ring turns (Drawing, Trying next). "No sources" and "Nothing found" are
   not errors: Still with the red Play (he just sleeps). There is no outline (uninked) Play.
@@ -367,10 +367,19 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
   screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced
   motion, Animations off and old TVs: a cut from off to Awake, then the fade
-- **Guided setup** (`Setup.tsx`): a header row as every page's with the ‹ (touch only), the step bars on a line of their
-  own under it (iOS's glass ‹ draws wider than its box: beside it, it covered the bars on an iPhone); a TV shows the
-  bars alone. Sources step: Still 72/120 over today's words. Done: Awake 96/160 with the launch
-  draw, today's words
+- **First run** (`Setup.tsx`; owners, 8 Dec 2026): three questions, then in. A new device opens on it, with no
+  "Who's watching?", and every profile added later (from the picker or Settings › Profiles) answers the same: **Name**
+  ("What should I call you?", an added one "Who's joining?": the big field, Continue), **Avatar** ("Pick your
+  picture": the chosen picture large with the name under it, stamped as it changes, 1.15 → 1; the avatar rows) and
+  **List** ("Add your first source", or "Add one of your own" with "Already here: {names}" when global sources play:
+  the kind chooser's lines as Settings has them, then Later, or Start watching when sources are there). A kids
+  profile has no List. One question a page, on the page ground (grain on Paper), no card around the answer, one
+  primary button (a phone's in the bar on the keyboard). The monk 88/160 over each question: his ensō drawn by thirds
+  (Name ⅓, Avatar ⅔, List whole) with the lids and no Play; One eye open with the Stone Play for a wrong answer (an
+  empty name, a photo that would not open) until the next keystroke or choice; into Home the Play is stamped and he
+  wakes (520 ms, `docs/motion.md` › First run). The ‹ (✕ on an added profile's Name) in the header row on phones,
+  at the top left on wide screens, none on TVs; none on a new device's Name. While the exit dialog shows over it, the
+  step's monk hides (one monk per screen)
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
   Still 88/176 with the red Play (not an error: he just sleeps), today's words, [Add a source]
 - **Syncing** (`SyncLine`, `SyncNote`): Drawing 16/24 beside the source's name; text-coloured bar on line2
@@ -403,7 +412,8 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   an error
 - **Error toast** (a removed source (`sourceGone`), failures): One eye open 29/48, Stone Play; info toasts
   ("Removed") carry no mark
-- **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 26/39) above "Who's watching?"; it wakes on a pick; the ring 24/40 under the avatar after 400 ms
+- **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 26/39) above "Who's watching?"; it wakes on a pick; the ring 24/40 under the avatar after 400 ms.
+  Only with two profiles or more: a new device has none (its first run opens at once)
 - **Exit dialog** (Samsung, LG, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
   focused, [Exit]
 - **About** (Settings › About): the lockup 30/44, Still
@@ -533,8 +543,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 ## Layout
 
-- **Centred.** Single-purpose pages (setup, sign-in, dialogs, empty states, forms on wide screens) sit in a centred
-  column with a title on top. Phones use the full width.
+- **Centred.** Single-purpose pages (sign-in, dialogs, empty states, forms on wide screens) sit in a centred
+  column with a title on top. Phones use the full width. The first run is the exception on wide screens and TVs: two
+  columns centred together (the guide's, 560: the monk, the question, its help line and subject; 96 apart, the
+  answer's, 880, with its button under it), since the avatar rows and the kind chooser do not fit under the monk in
+  1080 px; on phones one column, the monk and the question in a fixed band over the answer.
 - **Content first.** Posters, backdrops and video take the space; chrome stays small and fades while watching.
 - **Choices and confirmations are centred dialogs**, as ARVIO (about 230 dialogs, a handful of side panels). A side
   panel only where what is behind it must stay visible: over a playing video (tracks, episodes, sources, the live

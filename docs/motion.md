@@ -92,7 +92,8 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 
 ## The verbs
 
-- **Wipe**: the guided setup's Done; an empty state the first time it mounts in a session.
+- **Wipe**: an empty state the first time it mounts in a session; held and drawn by thirds, the first run's ring
+  (`useSweep`: Name 120°, Avatar 240°, List whole; a third drawn in 240 WIPE_OUT, split between the halves by angle).
   The ensō is revealed clockwise from its brush start, 293° clockwise from 12 o'clock (where the first board's ink first
   touches, (38.4, 73.3)): two half-disc clips, each a rotor turning 0 → 180° with the ensō counter-rotated inside it.
   Half 1 270 WIPE_IN, half 2 300 WIPE_OUT after it. Nested `overflow: hidden` views + rotate (native: one value, two

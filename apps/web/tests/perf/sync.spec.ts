@@ -31,7 +31,7 @@ for (const rate of RATES)
       }).observe({ entryTypes: ['longtask'] });
     });
     await offline(page);
-    // A device set up (one profile, its guided setup done): Home first, not "Who's watching?".
+    // A device set up (one profile, its first run done): Home first, not "Who's watching?".
     await page.goto('/icon.png');
     await putKv(page, 'app:profiles', SET_UP);
     await putKv(page, 'app:settings', SEEN_HINTS);

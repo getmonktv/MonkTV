@@ -1,27 +1,36 @@
-// Settings › Profiles: switch profile (the picker), the device's profiles and a new one; a profile's page (name, avatar
-// or photo, kids, PIN, remove). A kids profile sees only Switch profile. A profile with a PIN asks it before its page opens,
+// Settings › Profiles: switch profile (the picker), the device's profiles and a new one (its first run, ending in its
+// Home); a profile's page (name, avatar or photo, kids, PIN, remove). A kids profile sees only Switch profile. A profile with a PIN asks it before its page opens,
 // unless it is the one in use.
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { MAX_PROFILES, profiles, removeProfile, useProfile, useProfiles } from '../../state';
+import { MAX_PROFILES, profiles, removeProfile, startProfile, useProfile, useProfiles } from '../../state';
 import { Focusable, Icon, Line, Text, color, lineStyles, toast, useUi } from '../../ui';
 import { Avatar, ProfileDialog, chooseAvatar } from '../../shell/Avatar';
-import { PinDialog, ProfileMaker, profileName } from '../../shell/Profiles';
+import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import { Confirm, NameDialog, Page, Section } from './controls';
 import type { Go } from './Sources';
 import type { SettingsStrings } from './strings';
 
-export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactElement {
+export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep(focus: string): void }): ReactElement {
   const u = useUi();
   const p = t.profiles;
   const main = useStrings(shellStrings).profiles.main;
   const list = useProfiles((s) => s.list);
   const me = useProfile();
-  const [adding, setAdding] = useState(false);
   const st = lineStyles(u);
+  // The new profile's first run, in its place (state's startProfile); Back on its Name comes back here, on Add.
+  const add = (): void => {
+    keep('settings-profile-add');
+    const was = nav.getState();
+    void startProfile(
+      'settings',
+      () => nav.restart(),
+      () => nav.setState({ ...was, exitPrompt: false, last: 'reset' }, true),
+    );
+  };
   return (
     <View testID="settings-profiles">
       {list.length > 1 ? (
@@ -65,12 +74,11 @@ export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
               label={p.add}
               focusKey="settings-profile-add"
               testID="settings-profile-add"
-              onPress={() => setAdding(true)}
+              onPress={add}
             />
           ) : null}
         </>
       )}
-      {adding ? <ProfileMaker onClose={() => setAdding(false)} onMade={() => setAdding(false)} /> : null}
     </View>
   );
 }
