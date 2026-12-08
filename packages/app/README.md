@@ -57,7 +57,7 @@ per input. Screens only compose them.
   `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`, `note`) and `FilterChip` (a
   chip row's), `Segmented` (`hug`: each option its label's width, in a chip row and the Library), `WordSwitch` and its `WordPage` (pages told by their names: Browse), `Line` and `Switch`, `TextField` (`next`: Return reads Next; `then`:
   the last field's Done gives the remote's focus to the main button; `onSearch`; Return never submits; a `url` field
-  cleans and wraps a link), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row`, `Sheet` / `Dialog`
+  cleans and wraps a link; `big`: a page's one answer in the display type over the brush rule), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row`, `Sheet` / `Dialog`
   (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard; a sheet's `onBack`: a
   page inside it, Back and a ‹ before its title go back; a sheet slides up from below the screen and off it) in
   `Portal` (the layer; `exitMs`: the overlay plays its own exit), `FocusList` (`footer`: controls after the rows), `AvatarArt` (a profile

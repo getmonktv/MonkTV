@@ -489,7 +489,12 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Stepper and Choice** (the player's panels, Settings' subtitle appearance): as Segmented.
 - **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge. A link field wraps a
   long link over up to four lines (the box grows; one line on tvOS and Vega, which cannot) and drops every space and
-  line break as it is typed or pasted. Return never submits (Interaction › Forms).
+  line break as it is typed or pasted. Return never submits (Interaction › Forms). **Big** (`big`, a page's one
+  answer: the first run's name): no box; what is typed in the display type (30 pt / 64 px, Allo 700, text colour),
+  centred on phones and left-aligned on wide screens, the placeholder text2; under it the page title's brush rule
+  (`rule.svg`, its width, 12 pt / 10 px), text2 at rest and text while focused or typing; on TVs a 1 px line instead,
+  line2 at rest, text focused · the ring round the field and its line, no fill flip (as cards), on TVs and with a
+  keyboard; none on touch. Its error is a body line in the text colour under the line, nudged in (Wrong PIN's).
 - **Progress** (resume, sync, Up Next): text-coloured fill with `cap.svg` on line2.
 - **Seek bar**: on the bottom scrim; Paper on line2, buffered Paper 35 % · the knob (focused only): a round Seal disc,
   4 px Paper edge, no tilt, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to

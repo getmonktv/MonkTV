@@ -9,15 +9,18 @@
 // VIDAA), the field is the remote's again once that window closes: the page loses the focus while it is open and gets
 // it back with the text, and that text, or the remote's first key after a cancel, ends the typing. A search field can
 // have a microphone (`onVoice`, where the device has speech to text): the words fill the field while they are spoken;
-// pressing it again ends the phrase early; Back, leaving the page or hiding the app cancel.
+// pressing it again ends the phrase early; Back, leaving the page or hiding the app cancel. A big field is a page's one
+// answer (the first run's name): the display type over the brush rule, no box.
 import { useContext, useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
-import { TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
+import { TextInput, View, type TextInputInstance, type TextStyle, type ViewStyle } from 'react-native';
 import type { SpeechSession } from '@monktv/platform/types';
 import { useKey } from '../nav/keys';
 import { currentLang, useStrings } from '../i18n';
 import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
+import { Brush } from './Brush';
 import { IconButton } from './IconButton';
+import { MotionView, useFrom } from './motion';
 import { navigateByDirection, RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
 import { color, scheme, themed, useUi } from './theme';
 import { Text } from './Text';
@@ -76,7 +79,31 @@ const styles = themed((u) => ({
   wrap: { flex: 1, minHeight: u.button },
   label: { marginBottom: u.size(6, 10) },
   note: { marginTop: u.size(6, 10) },
+  bigField: { width: '100%' as const },
+  // The answer in the question's own type, on the page: no box, no padding of its own.
+  big: {
+    ...u.type.display,
+    lineHeight: undefined,
+    height: u.size(56, 96),
+    minHeight: 0,
+    paddingHorizontal: 0,
+    borderRadius: 0,
+    textAlign: u.stacked ? ('center' as const) : ('left' as const),
+  },
 }));
+
+/** A big field's error: a body line in the text colour under the rule, with one nudge as it appears (never red). */
+function Nudge({ text, center }: { text: string; center: boolean }): ReactElement {
+  const u = useUi();
+  const from = useFrom({ x: 6 }, 200, 0, 'enter');
+  return (
+    <MotionView style={[{ marginTop: u.size(8, 16) }, from as ViewStyle]}>
+      <Text variant="body" style={{ textAlign: center ? 'center' : 'left' }} testID="field-error">
+        {text}
+      </Text>
+    </MotionView>
+  );
+}
 
 export interface TextFieldProps {
   label: string;
@@ -101,6 +128,10 @@ export interface TextFieldProps {
   then?: string;
   /** A search field: Return reads Search and runs it. */
   onSearch?(): void;
+  /** The one answer of a page (the first run's name): no box, what is typed in the display type over the brush rule
+   *  (a 1 px line on TVs), centred on phones; the label is for screen readers only; the error nudges in under the
+   *  rule. Its width is its holder's. */
+  big?: boolean;
   ref?: Ref<TextFieldHandle>;
   /** A microphone in the field, where the device has speech to text: the words fill the field as they are heard
    *  (`onChangeText`), and the whole phrase comes here when the speaker stops. */
@@ -195,7 +226,7 @@ export function TextField(p: TextFieldProps): ReactElement {
         if (platform.keyboardOverlay && away.current) release();
       }}
       secureTextEntry={!!p.secret && !shown}
-      autoCapitalize="none"
+      autoCapitalize={p.big ? 'words' : 'none'}
       autoCorrect={false}
       // A link wraps over the lines its copy above measures; every other field is one line, scrolled sideways.
       multiline={wraps}
@@ -213,7 +244,7 @@ export function TextField(p: TextFieldProps): ReactElement {
       // browser's handler only acts on it in a multiline field when told to blur.
       submitBehavior={p.next ? 'submit' : 'blurAndSubmit'}
       blurOnSubmit
-      style={[st.input, wraps ? [FILL, st.wrapped] : null]}
+      style={[st.input, wraps ? [FILL, st.wrapped] : null, p.big ? st.big : null]}
       onFocus={() => {
         set(true);
         // A field reached by touch or by Return comes into view too, not only one the remote focuses. On a TV the
@@ -237,6 +268,24 @@ export function TextField(p: TextFieldProps): ReactElement {
       }}
     />
   );
+  if (p.big) {
+    const on = focused || open;
+    return (
+      <View ref={ref} style={st.bigField}>
+        <View>
+          {input}
+          {u.tv ? (
+            <View style={{ height: 1, backgroundColor: on ? color.bone : color.line2 }} />
+          ) : (
+            <Brush kind="rule" width="100%" height={u.size(12, 10)} color={on ? color.bone : color.ash} />
+          )}
+          {/* TVs and keyboards: the ring round the field and its line, no fill (as a card's); touch: none. */}
+          <Ring u={u} radius={u.radius.control} on={focused} />
+        </View>
+        {p.error ? <Nudge text={p.error} center={u.stacked} /> : null}
+      </View>
+    );
+  }
   return (
     <View ref={ref} style={st.field}>
       {p.hideLabel ? null : (
