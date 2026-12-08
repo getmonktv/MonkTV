@@ -4,11 +4,12 @@
 // and the account check turned off; Hide unavailable. Taps at 390×844 (@phone also runs in WebKit as an iPhone), keys at 1920×1080.
 // Offline against the mocks; every playing test ends with at most one stream.
 import { expect, test } from './fixtures';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import {
   addPanel,
   expectVideoPlays,
   focusedTestId,
+  mock,
   openApp,
   openSection,
   openSourcePage,
@@ -133,6 +134,70 @@ test.describe('pages', () => {
     await page.getByTestId('menu-library').click();
     await expect(page.getByTestId('library-grid')).toContainText('Quartz Meridian');
     await shot(page, 'SET20-phone-library');
+  });
+
+  test('SET22. @phone Hide unavailable: a new list waits for all its answers, even when its first title is known', async ({
+    page,
+  }) => {
+    const tmdb = async (path: string): Promise<Record<string, unknown>[]> =>
+      (
+        (await (await fetch(`${mock()}/tmdb/3/${path}api_key=tmdb-test-key&language=en-US`)).json()) as {
+          results: Record<string, unknown>[];
+        }
+      ).results;
+    // Known first: Home's Top 10 films' first. Then films no row asked about yet (the panel has them all).
+    const [known] = await tmdb('trending/movie/day?');
+    const later = (await tmdb('movie/popular?page=2&')).slice(0, 15);
+    const [exact] = await tmdb('movie/upcoming?page=3&');
+    const name = exact!.title as string;
+    const fulfill = (r: Route, results: Record<string, unknown>[]) =>
+      r.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { page: 1, total_pages: 1, total_results: results.length, results },
+      });
+    // Movies' first row (its billboard's titles) starts with the known film; a search for a film's exact name finds
+    // the known one first (TMDB's order), the film named second.
+    await page.route(/^https:\/\/api\.themoviedb\.org\/3\/trending\/movie\/week\?/, (r) =>
+      fulfill(r, [known!, ...later]),
+    );
+    await page.route(/^https:\/\/api\.themoviedb\.org\/3\/search\/multi\?/, (r) =>
+      new URL(r.request().url()).searchParams.get('query') === name
+        ? fulfill(
+            r,
+            [known!, exact!].map((x) => ({ ...x, media_type: 'movie' })),
+          )
+        : r.fallback(),
+    );
+    await openApp(page);
+    await addPanel(page);
+    await openSources(page);
+    await page.getByTestId('src-hide-missing').click();
+    await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('card-home-top10-movie-0')).toHaveAttribute('aria-label', known!.title as string);
+    // Movies: the visit's billboard comes from the whole first page, not from its known first film alone.
+    await page.getByTestId('menu-browse').click();
+    const movies = page.getByTestId('browse-side-movie');
+    await expect(movies.locator('[data-testid$="-dots"]')).toHaveAttribute('aria-label', /^Title \d of 6$/);
+    await shot(page, 'SET22-phone-browse');
+    // Search: the top results show once every title found is known, the exact name first, and never change.
+    await page.getByTestId('menu-search').click();
+    await page.evaluate(() => {
+      const w = window as unknown as { firsts: (string | null)[] };
+      w.firsts = [];
+      // At every change of the page, painted or not.
+      new MutationObserver(() => {
+        const at = document.querySelector('[data-testid="card-search-row-top-0"]')?.getAttribute('aria-label') ?? null;
+        if (at !== w.firsts[w.firsts.length - 1]) w.firsts.push(at);
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    await page.getByTestId('search-input').fill(name);
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute('aria-label', name);
+    await expect(page.getByTestId('card-search-row-top-1')).toHaveAttribute('aria-label', known!.title as string);
+    await page.waitForTimeout(500);
+    const firsts = await page.evaluate(() => (window as unknown as { firsts: (string | null)[] }).firsts);
+    expect(firsts.filter((x) => x !== null)).toEqual([name]);
+    await shot(page, 'SET22-phone-search');
   });
 });
 

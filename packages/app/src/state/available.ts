@@ -200,11 +200,18 @@ function wake(): void {
 const shownOf = new WeakMap<readonly Title[], { gen: number; out: readonly Title[] }>();
 /** Answers shown while some of their list's titles are still asked. */
 const partial = new WeakSet<readonly Title[]>();
+/** The last list answered, by its first title: a list that starts with all of it grew from it (a page joined it, with
+ *  the same titles); a new list (another row, a new search) brings titles of its own. */
+const lastOf = new WeakMap<Title, readonly Title[]>();
+const grewFrom = (titles: readonly Title[]): boolean => {
+  const prev = titles.length ? lastOf.get(titles[0]!) : undefined;
+  return !!prev && prev.length < titles.length && prev.every((t, k) => titles[k] === t);
+};
 
 /** `titles` without those the device knows none of the sources has: the same array when none is left out; while some
- *  are still asked, those before the first of them (a list that grew: its new page comes when known), or the list's
- *  answer from before the answers were forgotten (a sync, a source changed), else undefined. Asks about those not
- *  known. */
+ *  are still asked, the list's answer from before the answers were forgotten (a sync, a source changed), or, for a
+ *  list that grew from one already answered, those before the first asked (its new page comes when known), else
+ *  undefined (a new list keeps its skeleton until every title is known). Asks about those not known. */
 export function shownTitles<T extends Title>(titles: readonly T[]): readonly T[] | undefined {
   watch();
   const gen = availability.getState().gen;
@@ -221,6 +228,7 @@ export function shownTitles<T extends Title>(titles: readonly T[]): readonly T[]
   if (i === titles.length) {
     const done = out ?? titles;
     shownOf.set(titles, { gen, out: done });
+    if (titles.length) lastOf.set(titles[0]!, titles);
     partial.delete(done);
     return done;
   }
@@ -231,8 +239,9 @@ export function shownTitles<T extends Title>(titles: readonly T[]): readonly T[]
     void askHas(t);
   }
   flushSoon();
-  const shown = kept ? kept.out : (out ?? titles.slice(0, i));
-  if (!shown.length) return undefined;
+  const shown = kept ? kept.out : grewFrom(titles) ? (out ?? titles.slice(0, i)) : undefined;
+  if (!shown?.length) return undefined;
+  lastOf.set(titles[0]!, titles);
   partial.add(shown);
   return shown;
 }

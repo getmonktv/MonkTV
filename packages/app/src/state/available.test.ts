@@ -161,6 +161,8 @@ describe('lists without the titles none of the sources has', () => {
     const first = [1, 2, 3].map(film);
     shownTitles(first);
     await answered();
+    // Shown once known (the render its answers wake).
+    expect(ids(shownTitles(first))).toEqual([1, 3]);
     const grown = first.concat([4, 5].map(film));
     const view = shownList({ titles: grown, done: false }, hiding());
     expect(ids(view?.titles)).toEqual([1, 3]);
@@ -171,6 +173,23 @@ describe('lists without the titles none of the sources has', () => {
     expect(known?.asking).toBe(false);
     expect(known?.trimmed).toBe(true);
     expect(asked.sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('a new list whose first titles are known keeps its skeleton until every title is', async () => {
+    use([panel((n) => n !== 2)]);
+    shownTitles([1, 2, 3].map(film));
+    await answered();
+    // Another row, a new search: its titles are new ones, the first already known, the last not.
+    const other = [1, 3, 6, 7].map(film);
+    expect(shownTitles(other)).toBeUndefined();
+    expect(shownList({ titles: other, done: false }, hiding())).toBeUndefined();
+    await answered();
+    expect(shownTitles(other)).toBe(other);
+    // A list that starts with one already answered but is not it grown (another title in its place) waits too.
+    const first = [1, 3].map(film);
+    expect(shownTitles(first)).toBe(first);
+    const changed = [first[0]!, film(8), first[1]!];
+    expect(shownTitles(changed)).toBeUndefined();
   });
 
   it('a network answer never hides: only the device does', async () => {

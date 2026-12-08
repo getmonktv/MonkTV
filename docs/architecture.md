@@ -253,13 +253,16 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   once in one batch, and shows once they are known (the skeleton meanwhile); `shownTitles` keeps each list's answer by
   the list, so a render costs nothing per card. Unknown stays (an add-on, a server, no source, before a first sync);
   `lookupHas` (the network, the title rested on) never hides, so no card leaves the focus or the finger. A list that
-  grew shows what it knew while its new page is asked; when the answers are forgotten (`availability.gen`) it shows the
-  old answer until the new one is known. Off, every list is the same object as before. Lists of the user's own (Library,
-  Watchlist row, Continue watching) are never filtered. One mechanism, applied as data where each screen reads its
-  lists: `useLists().get` (Movies, Series, View all, Search's Discover rows and grid), Home's rows and heroes
-  (`shownList` over its row data; a row it leaves empty keeps its data, as `onlyRows` keeps every row Home holds, drawn
-  or not, so it stays hidden and never comes back as a skeleton), and `shown` on Search's results, a person's, a
-  service's and the title page's titles; a visit's heroes picked before the setting was on are filtered too.
+  grew from one already answered (a page joined it: the same titles first) shows what it knew while its new page is
+  asked; any other list (another row, a new search) keeps its skeleton until every title is known, even when its first
+  ones are, so Search ranks once and a visit's heroes come from the whole page; when the answers are forgotten
+  (`availability.gen`) a list shows its old answer until the new one is known. Off, every list is the same object as
+  before. Lists of the user's own (Library, Watchlist row, Continue watching) are never filtered. One mechanism,
+  applied as data where each screen reads its lists: `useLists().get` (Movies, Series, View all, Search's Discover rows
+  and grid), Home's rows and heroes (`shownList` over its row data; a row it leaves empty keeps its data, as
+  `onlyRows` keeps every row Home holds, drawn or not, so it stays hidden and never comes back as a skeleton), and
+  `shown` on Search's results, a person's, a service's and the title page's titles; a visit's heroes picked before the
+  setting was on are filtered too.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
