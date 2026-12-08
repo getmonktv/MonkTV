@@ -192,39 +192,29 @@ function SheetBody(p: SheetProps): ReactElement {
   const full = p.size === 'full';
   // Only phones that have sheets of their own drag them (iOS, Android); elsewhere ✕ and the cover close it.
   const drag = u.stacked && c.idiom !== 'plain';
-  // iOS 26: an auto-height sheet floats inside the screen, glass all round.
-  const float = u.stacked && !full && c.sheetInset > 0;
   const [height, setHeight] = useState(0);
   const pan = animation.usePan({ axis: 'y', size: height || u.height, decide: sheetEnd, done: () => close.current() });
   const r = c.sheetRadius;
   const maxHeight = u.height - insets.top - 24;
   const inset = sideInset(u);
+  // Phones and tablets: on the left, right and bottom edges, rounded only at the top, its content clear of the home
+  // indicator (glass too: no floating sheet). Wide screens: a panel inside the right edge.
   const frame = !u.stacked
     ? { position: 'absolute' as const, top: inset, right: inset, bottom: inset, width: u.px(720) }
-    : float
-      ? {
-          position: 'absolute' as const,
-          left: c.sheetInset,
-          right: c.sheetInset,
-          bottom: Math.max(c.sheetInset, insets.bottom - 26),
-          maxHeight,
-        }
-      : {
-          position: 'absolute' as const,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          ...(full ? { top: insets.top } : { maxHeight }),
-        };
+    : {
+        position: 'absolute' as const,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        ...(full ? { top: insets.top } : { maxHeight }),
+      };
   const box = !u.stacked
     ? [st.side, c.glass ? { borderWidth: 0 } : null, { borderRadius: r }]
     : [
         st.bottom,
         full ? { flex: 1 } : null,
         c.glass ? { borderTopWidth: 0 } : null,
-        float
-          ? { borderRadius: r }
-          : { borderTopLeftRadius: r, borderTopRightRadius: r, paddingBottom: 20 + insets.bottom },
+        { borderTopLeftRadius: r, borderTopRightRadius: r, paddingBottom: 20 + insets.bottom },
         drag ? { paddingTop: 0 } : null,
       ];
   const head = u.tv ? (

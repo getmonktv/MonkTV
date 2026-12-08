@@ -19,7 +19,7 @@ describe('chrome', () => {
 
   it("the system's tab bar where it draws one: content ends where its safe area does", () => {
     const c = chromeFor(phone, look('apple', 'glass', true));
-    expect(c).toMatchObject({ tabs: 'system', tabHeight: 0, sheetRadius: 34, sheetInset: 8, dialogRadius: 34 });
+    expect(c).toMatchObject({ tabs: 'system', tabHeight: 0, sheetRadius: 34, dialogRadius: 34 });
     // The tab's safe area holds the bar (and the home indicator).
     expect(tabsBottom(c, 83)).toBe(83);
     expect(chromeFor(phone, look('apple', 'solid', true)).tabs).toBe('system');

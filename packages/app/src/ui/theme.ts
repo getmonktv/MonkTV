@@ -454,9 +454,8 @@ export interface Chrome {
   tabHeight: number;
   backIcon: IconName;
   backSize: number;
+  /** A sheet's top corners (phones: attached to the left, right and bottom edges); the side sheet's corners. */
   sheetRadius: number;
-  /** Auto-height sheets float this far inside the screen (iOS 26). */
-  sheetInset: number;
   grabber: { width: number; height: number; top: number };
   dialogRadius: number;
   switch: 'system' | 'm3' | 'plain';
@@ -480,8 +479,7 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,
     sheetRadius: glass ? 34 : u.radius.sheet,
-    sheetInset: glass ? 8 : 0,
-    // iOS 26's floating sheets: the grabber sits lower under their larger corners.
+    // Each idiom's own grabber: iOS 36 × 5 at 9 pt from the top, Material 32 × 4 at 22 dp.
     grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 9 },
     dialogRadius: glass ? 34 : u.radius.panel,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
