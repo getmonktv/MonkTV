@@ -80,6 +80,13 @@ const styles = themed((u) => ({
   label: { marginBottom: u.size(6, 10) },
   note: { marginTop: u.size(6, 10) },
   bigField: { width: '100%' as const },
+  bigRing: {
+    left: -u.size(12, 20),
+    right: -u.size(12, 20),
+    top: -u.size(4, 8),
+    bottom: -u.size(4, 8),
+    pointerEvents: 'none' as const,
+  },
   // The answer in the question's own type, on the page: no box, no padding of its own.
   big: {
     ...u.type.display,
@@ -279,8 +286,11 @@ export function TextField(p: TextFieldProps): ReactElement {
           ) : (
             <Brush kind="rule" width="100%" height={u.size(12, 10)} color={on ? color.bone : color.ash} />
           )}
-          {/* TVs and keyboards: the ring round the field and its line, no fill (as a card's); touch: none. */}
-          <Ring u={u} radius={u.radius.control} on={focused} />
+          {/* TVs and keyboards: the ring round the field and its line, no fill (as a card's), with room round the
+              type, which has no padding of its own (the column's edge); touch: none. */}
+          <View style={[FILL, st.bigRing]}>
+            <Ring u={u} radius={u.radius.control} on={focused} />
+          </View>
         </View>
         {p.error ? <Nudge text={p.error} center={u.stacked} /> : null}
       </View>
