@@ -1,8 +1,9 @@
 // Overlays render here, above the screen, the menu and the video: a sheet or a dialog covers the tab bar and takes
 // every touch. A screen mounts <Portal> where it wants the overlay; the shell mounts <LayerHost> once. The layer pads its
 // bottom by the keyboard (KeyboardAvoidingView), so a dialog re-centres above it and a bottom sheet sits on it. An
-// overlay that closes fades out for EXIT_MS, taking no key, touch or focus meanwhile; nothing waits for it.
-import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
+// overlay that closes fades out for EXIT_MS, or plays its own exit (a sheet slides off), taking no key, touch or focus
+// meanwhile; nothing waits for it.
+import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
@@ -14,8 +15,10 @@ import { createStore } from 'zustand/vanilla';
 interface Item {
   id: number;
   node: ReactNode;
-  /** Closed: fading out, then gone. */
+  /** Closed: leaving, then gone. */
   leaving?: boolean;
+  /** It plays its own exit (LeavingContext) instead of the layer's fade. */
+  own: boolean;
 }
 /** An overlay's exit (as ARVIO's sheets and menus close). */
 const EXIT_MS = 150;
@@ -24,21 +27,25 @@ let lastId = 0;
 
 /** Renders `children` in the layer, above everything, in mount order (the newest on top). React context does not cross
  *  it: what the overlay needs (its focus container, a scroll page's reveal) it provides itself. Its key handlers come
- *  before every screen's (nav/keys.ts). */
-export function Portal({ children }: { children: ReactNode }): null {
+ *  before every screen's (nav/keys.ts). Once it unmounts the layer fades it out for EXIT_MS; with `exitMs` the overlay
+ *  plays its own exit for that long instead, told by LeavingContext (a sheet slides off). */
+export function Portal({ children, exitMs }: { children: ReactNode; exitMs?: number }): null {
   const [id] = useState(() => ++lastId);
+  const own = exitMs !== undefined;
   useLayoutEffect(() => {
     const items = layer.getState().items;
     const i = items.findIndex((x) => x.id === id);
-    const item = { id, node: children };
+    const item = { id, node: children, own };
     layer.setState({ items: i < 0 ? items.concat([item]) : items.map((x) => (x.id === id ? item : x)) });
-  }, [id, children]);
+  }, [id, children, own]);
+  const ms = useRef(exitMs ?? EXIT_MS);
+  ms.current = exitMs ?? EXIT_MS;
   useLayoutEffect(
     () => () => {
       const drop = (): void => layer.setState({ items: layer.getState().items.filter((x) => x.id !== id) });
       if (!animation.on) return drop();
       layer.setState({ items: layer.getState().items.map((x) => (x.id === id ? { ...x, leaving: true } : x)) });
-      setTimeout(drop, EXIT_MS);
+      setTimeout(drop, ms.current);
     },
     [id],
   );
@@ -58,8 +65,8 @@ const ITEM = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as c
 /** One overlay; the same element while it shows and while it leaves, so its state stays. */
 function LayerItem({ item }: { item: Item }): ReactElement {
   const leaving = !!item.leaving;
-  // 1 from its mount (nothing animates), eased to 0 once it leaves.
-  const fade = useTo({ opacity: leaving ? 0 : 1 }, EXIT_MS);
+  // 1 from its mount (nothing animates), eased to 0 once it leaves, unless it plays its own exit.
+  const fade = useTo({ opacity: leaving && !item.own ? 0 : 1 }, EXIT_MS);
   return (
     <MotionView style={[ITEM, leaving ? NONE : NO_HIT, fade as object]}>
       <LeavingContext.Provider value={leaving}>{item.node}</LeavingContext.Provider>

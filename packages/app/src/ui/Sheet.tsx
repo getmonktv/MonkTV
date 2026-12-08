@@ -3,8 +3,9 @@
 // back to what had it when they close. They are modal: Back closes them, every other key stays with them (`pass` lets
 // some go on to the screen below). On touch a sheet has a close button; on a phone that has sheets of its own (iOS,
 // Android) it also has a grabber that drags it down to close, or closes it on a tap. They are drawn in the device's
-// shapes and material (the surface with its line edge; the system's glass on iOS 26), enter with a short slide or zoom over a cover that fades (none on slow devices)
-// and leave at once.
+// shapes and material (the surface with its line edge; the system's glass on iOS 26) over a cover that fades. A sheet
+// slides in from below the screen (wide screens: from the right edge) and slides off it as it closes; a dialog zooms in
+// and fades out (docs/motion.md › Sheets and dialogs; none with animations off or on slow devices).
 import { useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,13 +24,14 @@ import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Mark, type Mood } from './Mark';
 import { Portal } from './Layer';
-import { MotionView, sheetEnd, useFrom } from './motion';
+import { MotionView, sheetAt, sheetEnd, useFrom, useTo } from './motion';
 import { Pressable, leavingFocus } from './press';
 import { color, motion, scheme, themed, useChrome, useUi } from './theme';
 import { Text } from './Text';
 import { ScrollPage } from './ScrollPage';
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
+const NO_HIT = { pointerEvents: 'none' as const };
 
 /** Wide screens: the side sheet floats this far inside the screen. */
 const sideInset = (u: { px(n: number): number }): number => u.px(24);
@@ -152,25 +154,32 @@ function useOverlayFocus(p: OverlayProps & { onBack?(): void }) {
   return { ref, focusKey, close };
 }
 
-/** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
-/** The dimmed page under an overlay. `onPress`: a tap or click on it closes the overlay (a dialog's menu or
- *  question, as every phone's and desktop's do); the remote's Back does the same on a TV. */
+/** The overlay's frame over the screen, on the dimmed page, which fades in (the panel enters on its own). `fades`: it
+ *  also fades out as the overlay leaves (a sheet's own exit; the layer fades a dialog whole). `onPress`: a tap or click
+ *  on it closes the overlay (a dialog's menu or question, as every phone's and desktop's do); the remote's Back does
+ *  the same on a TV. */
 function Cover({
   children,
   testID,
   center,
+  fades,
   onPress,
 }: {
   children: ReactNode;
   testID?: string;
   center?: object;
+  fades?: boolean;
   onPress?(): void;
 }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fadeMs);
+  const leaving = useContext(LeavingContext);
+  const leave = useTo({ opacity: fades && leaving ? 0 : 1 }, motion.exitMs);
   const t = useStrings(shellStrings);
   return (
     <View style={[FILL, center]} testID={testID}>
-      <MotionView style={[FILL, { backgroundColor: color.cover, pointerEvents: 'none' }, enter as object]} />
+      <MotionView style={[FILL, NO_HIT, leave as object]}>
+        <MotionView style={[FILL, { backgroundColor: color.cover }, enter as object]} />
+      </MotionView>
       {onPress ? (
         <Pressable style={FILL} onPress={onPress} accessibilityLabel={t.close} focusable={false} testID="cover-close" />
       ) : null}
@@ -183,20 +192,31 @@ function SheetBody(p: SheetProps): ReactElement {
   const u = useUi();
   const c = useChrome();
   const st = styles(u);
-  // No fade on the panel: UIKit never draws a glass effect laid out inside a transparent view, so a sheet that faded in
-  // from 0 stayed clear glass on iOS 26 and the list showed through its text. The cover under it fades.
-  const enter = useFrom(u.stacked ? { y: 48 } : { x: 48 }, motion.enterMs);
   const insets = useSafeAreaInsets();
   const t = useStrings(shellStrings);
   const { ref, focusKey, close } = useOverlayFocus(p);
+  const leaving = useContext(LeavingContext);
   const full = p.size === 'full';
   // Only phones that have sheets of their own drag them (iOS, Android); elsewhere ✕ and the cover close it.
   const drag = u.stacked && c.idiom !== 'plain';
-  const [height, setHeight] = useState(0);
-  const pan = animation.usePan({ axis: 'y', size: height || u.height, decide: sheetEnd, done: () => close.current() });
+  // Where the panel sits on the screen (phones), once laid out: its top and height.
+  const [at, setAt] = useState({ top: 0, height: 0 });
+  const pan = animation.usePan({
+    axis: 'y',
+    size: at.height || u.height,
+    decide: sheetEnd,
+    done: () => close.current(),
+  });
   const r = c.sheetRadius;
   const maxHeight = u.height - insets.top - 24;
   const inset = sideInset(u);
+  // It slides in from fully off the screen, below it (before it is measured: the screen's height) or past the right
+  // edge, and leaves to there. No fade on the panel as it enters: UIKit never draws a glass effect laid out inside a
+  // transparent view, so a sheet that faded in from 0 stayed clear glass on iOS 26. A drag that closed it has already
+  // taken it off (the view the finger moves), so its slide goes on from there.
+  const away = u.stacked ? u.height - at.top : u.px(720) + inset;
+  const enter = useFrom(u.stacked ? { y: u.height } : { x: away }, motion.enterMs);
+  const leave = useTo(sheetAt(u.stacked, away, leaving, animation.reduced), motion.exitMs, 'exit');
   // Phones and tablets: on the left, right and bottom edges, rounded only at the top, its content clear of the home
   // indicator (glass too: no floating sheet). Wide screens: a panel inside the right edge.
   const frame = !u.stacked
@@ -244,49 +264,56 @@ function SheetBody(p: SheetProps): ReactElement {
     </View>
   );
   const g = c.grabber;
+  const grow = [{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null];
   return (
-    <Cover testID={p.testID}>
+    <Cover testID={p.testID} fades>
       <Pressable style={{ flex: 1 }} onPress={p.onClose} accessibilityLabel={t.close} />
       <FocusContext.Provider value={focusKey}>
         <MotionView
           ref={ref}
           style={[frame, enter as object]}
           accessibilityRole="none"
-          onLayout={drag ? (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height) : undefined}
+          onLayout={
+            u.stacked
+              ? (e: LayoutChangeEvent) => setAt({ top: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height })
+              : undefined
+          }
         >
-          {/* The view the finger moves (the panel above enters on its own). */}
-          <MotionView
-            style={[{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null, drag ? (pan.style as object) : null]}
-            pointerEvents={pan.busy ? 'none' : undefined}
-          >
-            <Surface fill={c.colors.sheet} scheme={scheme()} tint={c.colors.sheetTint} style={box}>
-              {drag ? (
-                // The grabber and the title row take the drag; the list below keeps its own scroll.
-                <View {...(pan.handlers as object)}>
-                  <Pressable
-                    onPress={p.onClose}
-                    accessibilityRole="button"
-                    accessibilityLabel={t.close}
-                    accessibilityHint={t.sheetHint}
-                    testID="sheet-grabber"
-                    style={{ height: g.top * 2 + g.height, alignItems: 'center', paddingTop: g.top }}
-                  >
-                    <View
-                      style={{
-                        width: g.width,
-                        height: g.height,
-                        borderRadius: g.height / 2,
-                        backgroundColor: color.line2,
-                      }}
-                    />
-                  </Pressable>
-                  {head}
-                </View>
-              ) : (
-                head
-              )}
-              {p.children}
-            </Surface>
+          {/* The view that leaves (the one above enters) and the view the finger moves. */}
+          <MotionView style={[grow, leave as object]}>
+            <MotionView
+              style={[grow, drag ? (pan.style as object) : null]}
+              pointerEvents={pan.busy ? 'none' : undefined}
+            >
+              <Surface fill={c.colors.sheet} scheme={scheme()} tint={c.colors.sheetTint} style={box}>
+                {drag ? (
+                  // The grabber and the title row take the drag; the list below keeps its own scroll.
+                  <View {...(pan.handlers as object)}>
+                    <Pressable
+                      onPress={p.onClose}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.close}
+                      accessibilityHint={t.sheetHint}
+                      testID="sheet-grabber"
+                      style={{ height: g.top * 2 + g.height, alignItems: 'center', paddingTop: g.top }}
+                    >
+                      <View
+                        style={{
+                          width: g.width,
+                          height: g.height,
+                          borderRadius: g.height / 2,
+                          backgroundColor: color.line2,
+                        }}
+                      />
+                    </Pressable>
+                    {head}
+                  </View>
+                ) : (
+                  head
+                )}
+                {p.children}
+              </Surface>
+            </MotionView>
           </MotionView>
         </MotionView>
       </FocusContext.Provider>
@@ -352,9 +379,9 @@ function DialogBody(p: DialogProps): ReactElement {
   );
 }
 
-// In the layer: the bodies' focus belongs to it.
+// In the layer: the bodies' focus belongs to it. A sheet plays its own exit (it slides off); the layer fades a dialog.
 export const Sheet = (p: SheetProps): ReactElement => (
-  <Portal>
+  <Portal exitMs={motion.exitMs}>
     <SheetBody {...p} />
   </Portal>
 );

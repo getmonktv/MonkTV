@@ -457,8 +457,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
 - **Motion** (`docs/motion.md`): one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity
   and transform (translate, scale, scaleY, rotate), named curves, 320 ms or less (the stamp; a held press's sink lasts
   its hold, 420 ms), loops aside (`useSpin`, one per lap length; the skeleton wash); off on `lowEnd` and with
-  Animations off, and Vega's motion counts as `lowEnd` until measured. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
-  overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
+  Animations off, and Vega's motion counts as `lowEnd` until measured. Overlays (the layer) and toasts fade out in 150-200 ms, a sheet
+  slides off the screen (200 ms, `Portal`'s `exitMs`: it plays its own exit); a leaving overlay takes no key, touch or
+  focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
   Pages crossfade (shell/Stack.tsx: the old one stays 140 ms, not on top, fading out, and keeps its DOM place, below by
   zIndex: a moved node loses every scroll inside it, so a quick Back would find the page at its top), except video routes,
   edge-swipe devices and two pages of one screen (they share focus keys; norigin keeps one component per key). On native a value already at its target is never set

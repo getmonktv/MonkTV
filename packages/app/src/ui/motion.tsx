@@ -1,5 +1,6 @@
 // The app's motion (docs/motion.md), on the platform's kit: only opacity and transform, every transition 320 ms or less,
-// enter-only (closing, popping and unmounting are instant). Off on slow devices and when the user turns animations off.
+// enter-only (closing and popping are instant; overlays fade out, a sheet slides off, and nothing waits for them). Off
+// on slow devices and when the user turns animations off.
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { createStore } from 'zustand/vanilla';
@@ -124,6 +125,17 @@ export function Skel({
   style?: StyleProp<ViewStyle>;
 }): ReactElement {
   return <View style={[{ width: w, height: h, borderRadius: r ?? 6, backgroundColor: color.card }, style]} />;
+}
+
+/** Where a sheet is moved to (docs/motion.md › Sheets): `away` px off its edge (below the screen on phones, right of
+ *  it on wide screens) once `leaving`, else at rest. Under reduced motion it stays in place and fades. */
+export function sheetAt(stacked: boolean, away: number, leaving: boolean, reduced: boolean): MotionValues {
+  const slide = leaving && !reduced;
+  return {
+    x: slide && !stacked ? away : 0,
+    y: slide && stacked ? away : 0,
+    opacity: leaving && reduced ? 0 : 1,
+  };
 }
 
 /** A released drag of a sheet (dy in px, vy in px/ms): past a quarter of its height, or a flick down, closes it. */

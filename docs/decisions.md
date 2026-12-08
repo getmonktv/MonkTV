@@ -60,7 +60,8 @@ applies it, so both owners and their agents share it.
   never changes the side, since a swipe that sometimes scrolls and sometimes switches confused (owners, 8 Dec 2026).
 - **Sheets touch the screen's edges** on phones and tablets, as classic bottom sheets (owners, 8 Dec 2026): attached
   to the left, right and bottom edges, rounded only at the top, with no margin around them; iOS 26's glass sheet no
-  longer floats inside the screen.
+  longer floats inside the screen. They slide up from below the screen to open and down off it to close, however
+  they close (wide screens' side sheet: in from the right edge and out to it).
 
 - **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
   avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.

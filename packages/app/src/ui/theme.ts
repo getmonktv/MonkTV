@@ -261,6 +261,8 @@ export const motion = {
   fadeMs: 180,
   /** Screen push and pop (phones), sheets, dialogs, toasts, rows replacing skeletons. */
   enterMs: 220,
+  /** A sheet sliding off the screen as its cover fades (the 'exit' curve). */
+  exitMs: 200,
   /** A TV poster opening into its wide card. */
   openMs: 280,
   /** A touch shows "pressed" only when held this long: a fling never flashes it. */

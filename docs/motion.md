@@ -14,7 +14,8 @@ platform's `animation` kit (CSS on the DOM builds, `Animated` on the native driv
   mark's shapes (`docs/design.md` › Texture).
 - **A mood is a drawing.** Motion only joins two drawings; with motion off they swap at once and still say the same.
 - **Short and enter-only.** Every transition is 300 ms or less, except the first board's 320 ms stamp (the wipe is two
-  of them back to back, 570 ms); loops aside. Closing, popping and unmounting are instant.
+  of them back to back, 570 ms); loops aside. Closing, popping and unmounting are instant, except overlays: a sheet
+  slides off, a dialog or a toast fades out, and nothing waits for them.
 - **Nothing waits for an animation.** No fixed waits: when the state changes mid-motion, the new state shows at once.
 - **One loop on screen**, plus one skeleton group. `useSpin` shares one loop per lap length (one `Animated.Value` on
   native; on the DOM one keyframe style, all rings in phase), so any number of rings counts as one loop. On TVs at
@@ -36,6 +37,7 @@ Durations (ms; hero, wipe and wash are the platform kit's own):
 | eyes                                | 160             |
 | fade                                | 180             |
 | enter (dialogs, sheets, rows)       | 220             |
+| exit (a sheet sliding off)          | 200             |
 | open (TV card opening, word stroke) | 280             |
 | hero (billboard crossfade)          | 300             |
 | stamp (the first board's)           | 320             |
@@ -146,8 +148,17 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - **Success toast**: the toast enters as today (y 12 → 0 + fade, 200) with the mark already Awake: no second animation.
 - **Exit dialog**: the dialog enters (220) and the mark goes Awake → Still (120 crossfade).
 - **Wrong PIN**: the line appears with one nudge, translateX 6 → 0, 200 ENTER.
+- **Sheets and dialogs** (sheets: owners, 8 Dec 2026): a sheet slides up from fully below the screen to rest (`enter`
+  220 ENTER, from a screen's height down: it is not measured yet) over its cover fading in (180), and slides down fully
+  off the screen whatever closes it (✕, the cover, Back, the grabber, a choice), `exit` 200 EXIT, as its cover fades
+  out. A drag that closes it goes on from where the finger left it (the drag's own slide out; the exit then moves it
+  out of sight only). Wide screens' side sheet comes in from past the right edge and leaves to it. The layer keeps a
+  leaving sheet those 200 ms (`Portal`'s `exitMs`), taking no key, touch or focus, and nothing waits for it. The panel
+  never fades in: iOS 26's glass inside a transparent view stays clear. Dialogs zoom in (scale 0.96 → 1, 200) and the
+  layer fades them out (150). Reduced motion: the sheet shows at once and fades out in place, covers fade; Animations
+  off and `lowEnd`: at once.
 - **Unchanged**: pages (wide screens and the player fade 180; phones push 24 pt + fade 220, pop 200; tabs crossfade),
-  dialogs (cover fade 180, panel y 12 → 0 + fade 220), sheets, focus lift (×1.03 controls, ×1.05 cards, fast 140), the
+  focus lift (×1.03 controls, ×1.05 cards, fast 140), the
   TV card opening (open 280), the billboard crossfade (hero 300), lists gliding to the focused row, iOS's held sink
   (×0.95 over the hold). No full-screen section wipe: ARVIO has none and it would stutter on a Fire TV stick.
 
@@ -191,6 +202,6 @@ unprefixed properties, behind `.go`.
 | Stamp, wake, bleed                          | crossfades ≤ 200 ms                                                                | instant                 |
 | Scale (press, focus lift, stamp, held sink) | none: the end state at once                                                        | none                    |
 | Skeleton wash                               | none                                                                               | none                    |
-| Pages, dialogs                              | fades                                                                              | instant                 |
+| Pages, dialogs, sheets                      | fades                                                                              | instant                 |
 
 Old TV engines do not know the reduced-motion query (Chromium < 74): there the Animations switch is the only control.
