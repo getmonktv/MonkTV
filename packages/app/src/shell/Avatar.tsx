@@ -1,14 +1,13 @@
 // A profile's picture, as ARVIO's: its own photo, else one of the app's brush avatars (ui/avatars), else the name's
-// initial on its colour. The profile dialog (a new profile; Settings › a profile › Avatar) as ARVIO's: the preview with
-// Upload, Change and Remove photo, the name, the avatars in a row per category (a "none" first) and Create / Cancel.
-// Wide screens put the preview, name and buttons on the left and the rows on the right; phones stack them, with
-// Create and Cancel kept above the keyboard.
+// initial on its colour. The pictures to choose from (`AvatarRows`: a row per category, then Yours: the initial and
+// the photo), shared by the first run's Avatar step and the edit dialog (Settings › a profile › Avatar: the preview,
+// the rows, Save / Cancel; wide screens put the preview and buttons on the left, the rows on the right).
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStrings } from '../i18n';
 import { Picture, lru, platform } from '../platform';
-import { AVATAR_COLORS, AVATAR_GROUPS, photoKey, type AvatarId, type Profile } from '../state';
-import { AVATAR_INK, AVATAR_INK_SOFT, NO_AVATAR, avatarArt } from '../ui/avatars';
+import { AVATAR_COLORS, AVATAR_GROUPS, photoKey, profiles, type AvatarId, type Profile } from '../state';
+import { AVATAR_INK, avatarArt } from '../ui/avatars';
 import {
   AvatarArt,
   font,
@@ -16,6 +15,7 @@ import {
   Dialog,
   FocusGroup,
   Focusable,
+  Icon,
   Text,
   TextField,
   color,
@@ -26,6 +26,8 @@ import {
   useUi,
 } from '../ui';
 import { shellStrings } from './strings';
+
+type ShellStrings = (typeof shellStrings)['en'];
 
 /** A photo is kept at this side (px): the largest avatar on screen ("Who's watching?" on a phone, 104 pt at 3×, is
  *  312 px; a TV's 200 px). */
@@ -115,30 +117,59 @@ export function Avatar({
   );
 }
 
-/** The picker's value: an avatar, or '' for none (the initial). */
-type Choice = AvatarId | '';
-const avatarKey = (id: Choice): string => (id ? `avatar-${id}` : 'avatar-none');
+/** A choice of picture: one of the avatars, '' for the initial on its colour, or 'photo' (the profile's own). */
+export type AvatarChoice = AvatarId | '' | 'photo';
+const avatarKey = (c: AvatarChoice): string => (c === 'photo' ? 'avatar-photo' : c ? `avatar-${c}` : 'avatar-initial');
 
-/** One category's avatars in a row that scrolls sideways (the first row starts with "none": the initial). */
+/** A profile's picture as it is now. */
+export const choiceOf = (p: Who): AvatarChoice => (p.photo ? 'photo' : (p.avatar ?? ''));
+
+/** Gives profile `p` the picture chosen (a photo just picked with 'photo'): a photo takes the avatar's place on screen
+ *  and leaves the avatar as it was; any other choice removes the photo, as ARVIO. */
+export function chooseAvatar(p: Profile, c: AvatarChoice, photo?: string): void {
+  if (c === 'photo') {
+    if (photo) void profiles.setPhoto(p.id, photo);
+    return;
+  }
+  profiles.edit(p.id, { avatar: c || undefined });
+  if (p.photo) void profiles.setPhoto(p.id, undefined);
+}
+
+/** Asks the device for a photo, its centre square at the stored size: the data URL; undefined when the user cancels or
+ *  the device has no picker (a toast says so); 'failed' when no photo could be opened (a toast says so). */
+export async function askPhoto(t: ShellStrings['profiles']): Promise<string | 'failed' | undefined> {
+  if (!platform.pickPhoto) {
+    toast(t.noPicker);
+    return undefined;
+  }
+  try {
+    return (await platform.pickPhoto(PHOTO_SIDE)) || undefined;
+  } catch {
+    toast(t.photoFailed, 'error');
+    return 'failed';
+  }
+}
+
+/** One labelled row of tiles that scrolls sideways where it does not fit (a phone's six fit at 48 pt). */
 function AvatarRow({
-  ids,
-  none,
+  label,
+  items,
   value,
   onPick,
+  tile: draw,
 }: {
-  ids: readonly AvatarId[];
-  none: boolean;
-  value: Choice;
-  onPick(id: Choice): void;
+  label: string;
+  items: readonly AvatarChoice[];
+  value: AvatarChoice;
+  onPick(c: AvatarChoice): void;
+  tile(c: AvatarChoice, cell: number): { label: string; art: ReactElement };
 }): ReactElement {
   const u = useUi();
-  const t = useStrings(shellStrings).profiles;
   const cell = u.size(48, 104);
   const gap = u.size(8, 16);
   const pad = u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4);
   const step = cell + gap;
   const tile = tileOf(cell);
-  const items: readonly Choice[] = none ? ['', ...ids] : ids;
   const scroll = useRef<ScrollViewInstance>(null);
   const view = useRef({ x: 0, w: 0 });
   const reveal = (i: number): void => {
@@ -150,88 +181,122 @@ function AvatarRow({
     scroll.current?.scrollTo({ x: to, animated: glides() });
   };
   return (
-    <ScrollView
-      ref={scroll}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      scrollEventThrottle={64}
-      onLayout={(e) => {
-        view.current.w = e.nativeEvent.layout.width;
-      }}
-      onScroll={(e) => {
-        view.current.x = e.nativeEvent.contentOffset.x;
-      }}
-      contentContainerStyle={{ padding: pad }}
-    >
-      {items.map((id, i) => {
-        const on = id === value;
-        return (
-          <Focusable
-            key={id || 'none'}
-            focusKey={avatarKey(id)}
-            testID={`profile-avatar-${id || 'none'}`}
-            label={id ? t.avatars[id] : t.noAvatar}
-            checked={on}
-            ringRadius={tile.borderRadius + u.ringGap}
-            onFocus={() => reveal(i)}
-            onPress={() => onPick(id)}
-            style={{ width: cell, height: cell, marginRight: i < items.length - 1 ? gap : 0 }}
-          >
-            {id ? (
-              <Avatar profile={{ name: '', color: 0, avatar: id }} size={cell} photo={null} />
-            ) : (
-              <View style={[tile, { backgroundColor: NO_AVATAR }]}>
-                {on ? null : (
-                  <Text style={{ color: AVATAR_INK_SOFT, fontSize: Math.round(cell * 0.36), ...font('600') }}>Aa</Text>
-                )}
-              </View>
-            )}
-            {/* The chosen avatar: a 1.5 px edge in the text colour (docs/design.md › Components). */}
-            {on ? (
-              <View
-                style={[FILL, { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone }]}
-                testID="avatar-chosen"
-              />
-            ) : null}
-          </Focusable>
-        );
-      })}
-    </ScrollView>
+    <View>
+      <Text variant="caption" tone="ash" style={{ marginLeft: u.size(2, 8) }}>
+        {label}
+      </Text>
+      <ScrollView
+        ref={scroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={64}
+        onLayout={(e) => {
+          view.current.w = e.nativeEvent.layout.width;
+        }}
+        onScroll={(e) => {
+          view.current.x = e.nativeEvent.contentOffset.x;
+        }}
+        contentContainerStyle={{ padding: pad }}
+      >
+        {items.map((c, i) => {
+          const on = c === value;
+          const d = draw(c, cell);
+          return (
+            <Focusable
+              key={avatarKey(c)}
+              focusKey={avatarKey(c)}
+              testID={`profile-${avatarKey(c)}`}
+              label={d.label}
+              checked={on}
+              ringRadius={tile.borderRadius + u.ringGap}
+              onFocus={() => reveal(i)}
+              onPress={() => onPick(c)}
+              style={{ width: cell, height: cell, marginRight: i < items.length - 1 ? gap : 0 }}
+            >
+              {d.art}
+              {/* The chosen picture: a 1.5 px edge in the text colour (docs/design.md › Components). */}
+              {on ? (
+                <View
+                  style={[FILL, { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone }]}
+                  testID="avatar-chosen"
+                />
+              ) : null}
+            </Focusable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
-/** "Choose an avatar": a labelled row per category, as ARVIO's. */
-function AvatarRows({ value, onPick }: { value: Choice; onPick(id: Choice): void }): ReactElement {
+/** The pictures to choose from, as ARVIO's: a labelled row per category of avatars, then Yours: the initial on the
+ *  profile's colour and its photo (Photo picks one, again each time; where the device has no picker it says so). The
+ *  first run's Avatar step and the edit dialog both use it. `photo`: a photo picked and not stored yet. */
+export function AvatarRows({
+  profile,
+  value,
+  photo,
+  onPick,
+  onPhoto,
+}: {
+  profile: Who;
+  value: AvatarChoice;
+  photo?: string | undefined;
+  onPick(c: Exclude<AvatarChoice, 'photo'>): void;
+  onPhoto(): void;
+}): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
+  const draw = (c: AvatarChoice, cell: number): { label: string; art: ReactElement } => {
+    if (c === 'photo') {
+      const can = !!platform.pickPhoto;
+      return {
+        label: t.photo,
+        art:
+          value === 'photo' ? (
+            <Avatar profile={profile} size={cell} {...(photo ? { photo } : {})} />
+          ) : (
+            <View style={[tileOf(cell), { backgroundColor: color.card, borderWidth: 1, borderColor: color.line2 }]}>
+              <Icon name="upload" size={Math.round(cell * 0.36)} color={can ? color.bone : color.ash} />
+            </View>
+          ),
+      };
+    }
+    if (!c)
+      return {
+        label: t.initial,
+        art: <Avatar profile={{ name: profile.name, color: profile.color }} size={cell} photo={null} />,
+      };
+    return {
+      label: t.avatars[c],
+      art: <Avatar profile={{ name: '', color: 0, avatar: c }} size={cell} photo={null} />,
+    };
+  };
+  const pick = (c: AvatarChoice): void => (c === 'photo' ? onPhoto() : onPick(c));
   return (
     <FocusGroup focusKey="profile-avatars" preferred={avatarKey(value)} testID="profile-avatars">
-      {u.stacked ? (
-        <Text variant="body" style={{ ...font('600'), marginBottom: 4 }}>
-          {t.chooseAvatar}
-        </Text>
-      ) : null}
       {(Object.keys(AVATAR_GROUPS) as (keyof typeof AVATAR_GROUPS)[]).map((c, i) => (
         <View key={c} style={{ marginTop: i && u.stacked ? 4 : 0 }}>
-          <Text variant="caption" tone="ash" style={{ marginLeft: u.size(2, 8) }}>
-            {t.categories[c]}
-          </Text>
-          <AvatarRow ids={AVATAR_GROUPS[c]} none={i === 0} value={value} onPick={onPick} />
+          <AvatarRow label={t.categories[c]} items={AVATAR_GROUPS[c]} value={value} onPick={pick} tile={draw} />
         </View>
       ))}
+      <View style={{ marginTop: u.stacked ? 4 : 0 }}>
+        <AvatarRow label={t.yours} items={YOURS} value={value} onPick={pick} tile={draw} />
+      </View>
     </FocusGroup>
   );
 }
+const YOURS: readonly AvatarChoice[] = ['', 'photo'];
 
-/** What the dialog gives back: the name (when it asks for one), the avatar ('': none) and the photo (a new one, null
- *  when removed, undefined when kept). */
+/** What the dialog gives back: the picture chosen, and a photo just picked with 'photo'. */
 interface ProfileChoice {
   name: string;
-  avatar: AvatarId | undefined;
-  photo: string | null | undefined;
+  choice: AvatarChoice;
+  photo?: string;
 }
 
-/** A new profile (with its name) or a profile's avatar, as ARVIO's profile dialog. */
+/** A profile's picture (Settings › a profile › Avatar), as ARVIO's profile dialog: the preview and the same rows as
+ *  the first run's Avatar step; Save / Cancel. `askName`: a new profile's name too. */
 export function ProfileDialog({
   title,
   confirm,
@@ -244,7 +309,7 @@ export function ProfileDialog({
   title: string;
   confirm: string;
   profile: Who;
-  askName: boolean;
+  askName?: boolean;
   onDone(c: ProfileChoice): void;
   onClose(): void;
   testID: string;
@@ -252,10 +317,9 @@ export function ProfileDialog({
   const u = useUi();
   const t = useStrings(shellStrings).profiles;
   const [name, setName] = useState(profile.name);
-  const [avatar, setAvatar] = useState<Choice>(profile.avatar ?? '');
-  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | undefined>();
-  const hasPhoto = photo ? true : photo === null ? false : !!profile.photo;
+  const [choice, setChoice] = useState<AvatarChoice>(choiceOf(profile));
+  const [photo, setPhoto] = useState<string | undefined>();
   const gap = u.size(12, 20);
   const done = (): void => {
     const n = name.trim().slice(0, 40);
@@ -263,51 +327,8 @@ export function ProfileDialog({
       setError(t.nameNeeded);
       return;
     }
-    onDone({ name: n, avatar: avatar || undefined, photo });
+    onDone({ name: n, choice, ...(choice === 'photo' && photo ? { photo } : {}) });
   };
-  const pick = async (): Promise<void> => {
-    if (!platform.pickPhoto) {
-      toast(t.noPicker);
-      return;
-    }
-    try {
-      const got = await platform.pickPhoto(PHOTO_SIDE);
-      if (!got) return;
-      // As ARVIO: a photo takes the avatar's place, and an avatar the photo's.
-      setPhoto(got);
-      setAvatar('');
-    } catch {
-      toast(t.photoFailed, 'error');
-    }
-  };
-  const preview = (
-    <Avatar
-      profile={{ ...profile, name: name || t.main, ...(avatar ? { avatar } : { avatar: undefined }) }}
-      size={u.size(80, 200)}
-      {...(photo !== undefined ? { photo } : {})}
-    />
-  );
-  const photoButtons = (
-    <View>
-      <Button
-        icon="upload"
-        label={hasPhoto ? t.changePhoto : t.uploadPhoto}
-        focusKey="profile-photo"
-        testID="profile-photo"
-        onPress={() => void pick()}
-      />
-      {hasPhoto ? (
-        <View style={{ marginTop: gap / 2 }}>
-          <Button
-            label={t.removePhoto}
-            focusKey="profile-photo-remove"
-            testID="profile-photo-remove"
-            onPress={() => setPhoto(null)}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
   const nameField = askName ? (
     <TextField
       label={t.name}
@@ -322,6 +343,19 @@ export function ProfileDialog({
       {...(error ? { error } : {})}
     />
   ) : null;
+  const shown: Who = {
+    ...profile,
+    name: name || t.main,
+    avatar: choice && choice !== 'photo' ? choice : choice === 'photo' ? profile.avatar : undefined,
+    photo: choice === 'photo' ? profile.photo : undefined,
+  };
+  const preview = (
+    <Avatar
+      profile={shown}
+      size={u.size(80, 200)}
+      {...(choice === 'photo' && photo ? { photo } : choice !== 'photo' ? { photo: null } : {})}
+    />
+  );
   const buttons = (
     <View>
       <Button primary label={confirm} focusKey={`${testID}-ok`} testID={`${testID}-ok`} onPress={done} />
@@ -332,11 +366,17 @@ export function ProfileDialog({
   );
   const rows = (
     <AvatarRows
-      value={avatar}
-      onPick={(id) => {
-        setAvatar(id);
-        if (hasPhoto) setPhoto(null);
-      }}
+      profile={shown}
+      value={choice}
+      photo={photo}
+      onPick={setChoice}
+      onPhoto={() =>
+        void askPhoto(t).then((got) => {
+          if (!got || got === 'failed') return;
+          setPhoto(got);
+          setChoice('photo');
+        })
+      }
     />
   );
   return (
@@ -347,15 +387,12 @@ export function ProfileDialog({
       onClose={onClose}
       testID={testID}
       wide
-      // A phone: Create stays above the keyboard while the name is typed (Return only closes the keyboard).
+      // A phone: Save stays under the rows, above the keyboard and the home indicator.
       {...(u.stacked ? { actions: buttons } : {})}
     >
       {u.stacked ? (
         <View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: gap }}>
-            {preview}
-            <View style={{ flex: 1, marginLeft: gap }}>{photoButtons}</View>
-          </View>
+          <View style={{ alignItems: 'center', marginBottom: gap }}>{preview}</View>
           {nameField}
           {rows}
         </View>
@@ -363,7 +400,6 @@ export function ProfileDialog({
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View style={{ width: u.px(400), marginRight: u.px(48), alignItems: 'stretch' }}>
             <View style={{ alignItems: 'center', marginBottom: gap }}>{preview}</View>
-            <View style={{ marginBottom: gap }}>{photoButtons}</View>
             {nameField}
             {buttons}
           </View>

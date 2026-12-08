@@ -244,7 +244,12 @@ bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and dr
 - **Legible** at 48 pt (the picker on a phone) and 36 round (the menu): one silhouette; what must be seen is at least
   2 units wide (whiskers, mouths and veins may fade).
 - **Shape**: the holder clips the square, a rounded square (radius 0.18 of the side) on tiles and in the picker, a
-  circle in the menu. The picker's "none" tile is a flat `#2E2925` with "Aa"; an initial sits on its AVATAR_COLORS.
+  circle in the menu. An initial sits on its AVATAR_COLORS.
+- **Choosing** (`AvatarRows`, in the profile dialog: a new profile, Settings › a profile › Avatar): a captioned row per
+  category (six each, so a phone's 48 pt tiles fit with no sideways scroll), then **Yours**: **Initial**, the name's
+  first letter on the profile's colour (what you get, never "Aa"), and **Photo**, which picks one each time it is
+  pressed and then shows it; any other tile removes the photo (as ARVIO). Where the device has no photo picker Photo
+  stays, dimmed, and says why.
 - **Older avatars** map on load without a prompt (the README beside the files: same category, same place).
 
 ### The mark
@@ -466,8 +471,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   "−0:42". NOW: Seal, Night numerals; the now-line 2 px Seal; off-window, the Ruler's chevron in text colour.
 - **Card / poster**: art, radius print, line edge (mount on Paper) · ring + ×1.05; TV opens at rest into its 16:9 card
   as today · watched: check disc. **Title note** ("12 mar", "No source"): scrim pill, Paper caption, bottom left.
-- **Avatar and Add tiles**, the Avatar dialog's avatars: card rules (ring + ×1.05); the Add tile has a line2 edge;
-  the chosen avatar a 1.5 px text edge.
+- **Avatar and Add tiles**, the avatar rows' tiles: card rules (ring + ×1.05); the Add tile has a line2 edge;
+  the chosen one a 1.5 px text edge. **Photo**: raised fill, line2 edge, the `upload` glyph in text colour at 0.36 of
+  the side (text2 where there is no picker) · once chosen, the photo itself. **Initial**: the name's first letter, Allo
+  700 white, on its colour.
 - **Episode row**: still + title · ring + ×1.05 and the Play glyph 24 px / 16 pt at the still's bottom left, 8 inset,
   on the still's bottom scrim (Night 0 → 80 %, its lower 40 %) (OK plays) · progress.
 - **Row end tile** ("View all"): raised + line edge, text label · solid, ring, ×1.05.

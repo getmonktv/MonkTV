@@ -15,6 +15,3 @@ export const AVATAR_ART_IDS: readonly string[] = AVATAR_ART.map((a) => a.id);
 
 /** The letters on an initial's tile: white on every AVATAR_COLORS colour, in every theme. */
 export const AVATAR_INK = '#FFFFFF';
-export const AVATAR_INK_SOFT = 'rgba(255,255,255,0.7)';
-/** The "none" tile (the initial) in the avatar picker: flat. */
-export const NO_AVATAR = '#2E2925';

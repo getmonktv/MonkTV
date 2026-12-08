@@ -272,10 +272,11 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   - **Avatars** (the dialog as ARVIO's, the drawings our own): a profile shows its photo, else one of the 18 brush
     avatars (`Profile.avatar`, an id of `AVATAR_IDS`; `ui/avatars/`: SVG files and the path data `AvatarArt` draws with
     react-native-svg, both written by `scripts/avatars.ts`), else its initial on its colour. Older profiles' numbered
-    or emoji avatars map at load (`migrateProfile`, `avatarOfNumber`; the README there). One dialog
-    (`shell/Avatar.tsx`) makes a profile and edits its avatar: preview with Upload / Change / Remove photo, the name, a
-    sideways row per category; on a phone Create stays above the keyboard (`Dialog`'s `actions`). A photo replaces the avatar
-    and an avatar the photo. `platform.pickPhoto` (docs/platforms.md) gives the centre square at 256 px as a JPEG data
+    or emoji avatars map at load (`migrateProfile`, `avatarOfNumber`; the README there). One chooser
+    (`AvatarRows`, `shell/Avatar.tsx`): a sideways row per category, then Yours (the initial, the photo: Photo picks one
+    each time, `askPhoto`), in the profile dialog (`ProfileDialog`: preview, rows, Save; a new profile's asks its name
+    too); `chooseAvatar` writes a choice. A photo shows over the avatar, which it leaves as it was; any other choice
+    removes the photo. `platform.pickPhoto` (docs/platforms.md) gives the centre square at 256 px as a JPEG data
     URL (`squareCrop`; native decodes a camera photo at twice that at most), kept in kv `app:photo:<id>`;
     `Profile.photo` is when it was chosen, and the profiles on screen keep their photo (6 at most).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),

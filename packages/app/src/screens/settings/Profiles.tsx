@@ -7,7 +7,7 @@ import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import { MAX_PROFILES, profiles, removeProfile, useProfile, useProfiles } from '../../state';
 import { Focusable, Icon, Line, Text, color, lineStyles, toast, useUi } from '../../ui';
-import { Avatar, ProfileDialog } from '../../shell/Avatar';
+import { Avatar, ProfileDialog, chooseAvatar } from '../../shell/Avatar';
 import { PinDialog, ProfileMaker, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import { Confirm, NameDialog, Page, Section } from './controls';
@@ -164,13 +164,11 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           title={p.avatar}
           confirm={t.save}
           profile={profile}
-          askName={false}
           testID="profile-avatar-dialog"
           onClose={() => setAsk(undefined)}
           onDone={(c) => {
             setAsk(undefined);
-            profiles.edit(id, { avatar: c.avatar });
-            if (c.photo !== undefined) void profiles.setPhoto(id, c.photo ?? undefined);
+            chooseAvatar(profile, c.choice, c.photo);
           }}
         />
       ) : ask === 'pin' ? (

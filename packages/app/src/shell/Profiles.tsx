@@ -63,7 +63,8 @@ export function ProfileMaker({ onClose, onMade }: { onClose(): void; onMade(p: P
       testID="profile-maker"
       onClose={onClose}
       onDone={(c) => {
-        const fields = { name: c.name, color: start.color, ...(c.avatar ? { avatar: c.avatar } : {}) };
+        const avatar = c.choice === 'photo' ? start.avatar : c.choice || undefined;
+        const fields = { name: c.name, color: start.color, ...(avatar ? { avatar } : {}) };
         const made = draft
           ? (profiles.edit(draft.id, { avatar: undefined, ...fields }), { ...draft, ...fields })
           : profiles.add({ ...fields, setup: true });

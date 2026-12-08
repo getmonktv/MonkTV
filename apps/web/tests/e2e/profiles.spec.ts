@@ -101,11 +101,11 @@ test.describe('TV', () => {
     await expect(page.getByTestId('profile-avatar-dialog')).toBeVisible();
     await shot(page, 'P1-avatar-dialog');
     await press(page, 'ArrowRight', 1, 200);
-    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-(?!none$|dialog)[a-z]+$/);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-(?!initial$|photo$|dialog)[a-z]+$/);
     await press(page, 'ArrowRight', 10, 120);
-    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-(?!none$|dialog)[a-z]+$/);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^profile-avatar-(?!initial$|photo$|dialog)[a-z]+$/);
     await shot(page, 'P1-avatar-keys');
-    // A photo from the computer: cut to its centre square and kept at the avatar's size.
+    // A photo from the computer (Yours › Photo): cut to its centre square and kept at the avatar's size.
     const png = await page.evaluate(() => {
       const c = document.createElement('canvas');
       c.width = 640;
@@ -119,9 +119,9 @@ test.describe('TV', () => {
       return c.toDataURL('image/png').split(',')[1]!;
     });
     const chooser = page.waitForEvent('filechooser');
-    await page.getByTestId('profile-photo').click();
+    await page.getByTestId('profile-avatar-photo').click();
     await (await chooser).setFiles({ name: 'anna.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-    await expect(page.getByTestId('profile-photo-remove')).toBeVisible();
+    await expect(page.getByTestId('profile-avatar-photo').getByTestId('avatar-chosen')).toBeVisible();
     await shot(page, 'P1-avatar-photo');
     await page.getByTestId('profile-avatar-dialog-ok').click();
     await expect.poll(() => getKv<string>(page, `app:photo:${annaId}`)).toMatch(/^data:image\/jpeg;base64,/);
@@ -136,7 +136,8 @@ test.describe('TV', () => {
     // An avatar instead (the bonsai, the last of its row): the photo goes, as ARVIO.
     await page.getByTestId('settings-profile-avatar').click();
     await page.getByTestId('profile-avatar-bonsai').click();
-    await expect(page.getByTestId('profile-photo-remove')).toHaveCount(0);
+    await expect(page.getByTestId('profile-avatar-photo').getByTestId('avatar-chosen')).toHaveCount(0);
+    await expect(page.getByTestId('profile-avatar-bonsai').getByTestId('avatar-chosen')).toBeVisible();
     await page.getByTestId('profile-avatar-dialog-ok').click();
     await expect.poll(() => getKv(page, `app:photo:${annaId}`)).toBeUndefined();
     await page.keyboard.press('Escape');
