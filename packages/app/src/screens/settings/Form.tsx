@@ -1,5 +1,5 @@
-// Add a source: first the kind (KindPage), then that kind's form (SourceForm), each a full-screen page without the
-// menu, so Back steps from the form to the chooser. A kind's form shows its fields at once and tries only that kind;
+// Add a source: first the kind (KindPage; the first run's List shows its lines, KindList), then that kind's form
+// (SourceForm), each a full-screen page without the menu, so Back steps from the form to the chooser. A kind's form shows its fields at once and tries only that kind;
 // "Paste any link" is the one field of old: the sign-in fields appear only while the link is the one the source asked
 // them for, and a link that does not look like a playlist is asked about before anything is fetched. Changing a
 // source's link (`id`) goes straight to its kind's form. On a phone the main action sits on the keyboard (FormPage);
@@ -76,9 +76,26 @@ const PORTALS = !platform.webSecurity;
 const isChooser = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
   e.screen === 'settings' && e.params.page === 'add' && e.params.kind === undefined;
 
-/** "What do you want to add?": any link first, then the kinds under their groups (IPTV, media server, add-ons).
- *  `focus`: the line to come back to. */
+/** "What do you want to add?": the kind chooser as a page. `focus`: the line to come back to. */
 export function KindPage({
+  focus,
+  onPick,
+}: {
+  focus?: string;
+  onPick(kind: AddKind, from: string): void;
+}): ReactElement {
+  const t = useStrings(strings);
+  return (
+    <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
+      <KindList focus={focus} onPick={onPick} />
+    </Page>
+  );
+}
+
+/** The kinds a source can be: any link first, then the kinds under their groups (IPTV, media server, add-ons); the
+ *  ones this build cannot add are dimmed and say why. The chooser's page and the first run's List step. `focus`: the
+ *  line the remote starts on (the one a form was opened from). */
+export function KindList({
   focus,
   onPick,
 }: {
@@ -89,7 +106,7 @@ export function KindPage({
   const u = useUi();
   useInitialFocus(focus ?? 'add-kind-link');
   return (
-    <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
+    <View testID="add-kinds">
       {ADD_KINDS.map((k, i) => {
         const group = ADD_GROUP[k];
         const off = k === 'stalker' && !PORTALS;
@@ -112,7 +129,7 @@ export function KindPage({
           </View>
         );
       })}
-    </Page>
+    </View>
   );
 }
 

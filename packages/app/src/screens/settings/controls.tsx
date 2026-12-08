@@ -104,21 +104,29 @@ export function FormPage({
           <Header {...header} />
         </View>
         <ScrollPage contentStyle={[column, { paddingTop: gap, paddingBottom: gap * 2 }]}>{children}</ScrollPage>
-        {u.stacked && bar ? (
-          <View
-            style={{
-              paddingHorizontal: u.gutter,
-              paddingTop: 12,
-              paddingBottom: 12 + insets.bottom,
-              backgroundColor: color.ink,
-              borderTopWidth: 1,
-              borderTopColor: color.hairline,
-            }}
-          >
-            {bar}
-          </View>
-        ) : null}
+        {u.stacked && bar ? <KeyBar>{bar}</KeyBar> : null}
       </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+/** A phone form's main action at the bottom, on the keyboard when it shows: the page fill with a hairline top edge,
+ *  clear of the home indicator. Inside a KeyboardAvoidingView whose offset leaves the inset out. */
+export function KeyBar({ children }: { children: ReactNode }): ReactElement {
+  const u = useUi();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        paddingHorizontal: u.gutter,
+        paddingTop: 12,
+        paddingBottom: 12 + insets.bottom,
+        backgroundColor: color.ink,
+        borderTopWidth: 1,
+        borderTopColor: color.hairline,
+      }}
+    >
+      {children}
     </View>
   );
 }
