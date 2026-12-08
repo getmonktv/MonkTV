@@ -559,9 +559,15 @@ What each component adds to that model (rest · focus · selected; pressed and d
     language, then "Other languages", every other language, by name. A language with one version is that track (its
     note says where it comes from: "In the file", else the add-on's or server's name, then Forced, SDH, its title or
     release when it says more). A language with several shows their count and a chevron, and when one plays, the check
-    and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then each add-on's
-    in its order, each named by where it comes from, its note Forced, SDH, the title or release when it says more (a
-    file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else "File 2" among the same add-on's untitled files.
+    and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then the add-ons'
+    best timed to the source that plays first (as ARVIO's match score: the same release group, then the same cut,
+    a disc's or a service's, then resolution and frame rate, read from the source's release row and the add-on's own
+    fields; the plain before SDH among equals), else in the add-ons' order. Each is named by where it comes from; its
+    note says "Matches this source" ("Adatto a questa fonte") on its language's best fit, Forced, SDH ("Per non
+    udenti"), then the title when it says more (a file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else
+    the release it was made for in a few words ("BluRay · GalaxyRG", "WEB-DL · 1080p": never the raw file name or a
+    percentage), else "File 2" among the same add-on's unnamed files. The profile's language starts on its first:
+    the file's own, else the best fit (a forced track only when its language has no other).
     Under a hairline, Appearance (a page: a sample line, then size, colour, background and position, the same setting
     as Settings') and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
     languages; ✕, the cover and Back on the languages close it.

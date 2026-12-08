@@ -112,7 +112,7 @@ describe('the Subtitles panel', () => {
     expect(rows(versionRows(s, 'it', 'it', it_))).toEqual([
       ['', 'Nel file', 'Forzati', 1, false],
       ['', 'Nel file', '', 1, true],
-      ['', 'Nel file', 'Non udenti', 1, false],
+      ['', 'Nel file', 'Per non udenti', 1, false],
       ['', 'OpenSubtitles v3', '', 1, false],
     ]);
     // A language with one version is that track: a press selects it.
@@ -128,6 +128,48 @@ describe('the Subtitles panel', () => {
       ['', 'OpenSubtitles v3', 'File 1', 1, false],
       ['', 'OpenSubtitles v3', 'File 2', 1, true],
       ['', 'OpenSubtitles v3', 'Dune.Part.Two.2024.WEB', 1, false],
+    ]);
+  });
+
+  it('names what each version was made for, the one timed to the source first and so noted (Oppenheimer)', () => {
+    // As play/controller.ts timedFirst lists them for a "1080p.BluRay.x264-Will1869" video.
+    const rel = (id: string, release: string, more: Partial<Track> = {}): Track => ({
+      ...os(id, 'eng'),
+      release,
+      ...more,
+    });
+    const text = [
+      rel('x4', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869', { matches: true }),
+      rel('x3', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869-HI', { matches: true, sdh: true }),
+      rel('x2', 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG'),
+      rel('x0', 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)', { sdh: true }),
+      rel('x5', 'Oppenheimer.2023'),
+      os('x6', 'eng'),
+    ];
+    const s = { audio: [], text, textId: 'x4' };
+    expect(rows(versionRows(s, 'en', 'it', it_))).toEqual([
+      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · BluRay · Will1869', 1, true],
+      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · Per non udenti · BluRay · Will1869', 1, false],
+      ['', 'OpenSubtitles v3', 'BluRay · GalaxyRG', 1, false],
+      ['', 'OpenSubtitles v3', 'Per non udenti · WEB-DL · 1080p', 1, false],
+      // A name that says no cut nor group, and none: numbered among those.
+      ['', 'OpenSubtitles v3', 'File 1', 1, false],
+      ['', 'OpenSubtitles v3', 'File 2', 1, false],
+    ]);
+    expect(rows(versionRows(s, 'en', 'en', en))[0]).toEqual([
+      '',
+      'OpenSubtitles v3',
+      'Matches this source · BluRay · Will1869',
+      1,
+      true,
+    ]);
+    // The language's row says which plays.
+    expect(rows(subtitleRows(s, ['en'], 'en', en))[1]).toEqual([
+      '',
+      'English',
+      'OpenSubtitles v3 · Matches this source · BluRay · Will1869',
+      6,
+      true,
     ]);
   });
 

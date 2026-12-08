@@ -25,6 +25,10 @@ From `@monktv/sources`:
 - `builtinAddons()`: the add-ons every device has (OpenSubtitles v3)
 - `channelLabel(channel)`: a channel's name with the provider's prefix apart (`{ name, tag }`), for display
 - `foldText(text)`: text as search compares it (no case, accents or punctuation)
+- `releaseOf(name)`, `releaseFit(sub, video)`, `releaseWords(release)`: what a release name says of its timing (cut,
+  group, lines, frame rate), how well a subtitle made for one fits a video (0: nothing says it does; the same group,
+  then the same cut, a disc's or a service's, then lines and frame rate; another cut or frame rate never fits), and it
+  in a few words ("BluRay · GalaxyRG", "WEB-DL · 1080p")
 - `SourceError`: thrown with a `reason`: `auth`, `expired`, `unreachable`, `not-a-source`, `blocked-here`, `app-only`,
   `not-ready`
 
@@ -87,7 +91,16 @@ export async function play(source: Source, candidate: Candidate): Promise<void> 
   });
   if (!result.ok && 'failure' in result) console.log(result.failure.reason);
 }
+
+// Which add-on subtitle fits the candidate that plays: 0 none, higher better; and what it was made for, in a few words.
+export function subtitleFit(candidate: Candidate, subtitle: Subtitle): { fit: number; words: string } {
+  const made = releaseOf(subtitle.release); // its release, as OpenSubtitles names it
+  return { fit: releaseFit(made, releaseOf(candidate.label)), words: releaseWords(made) }; // 'BluRay · GalaxyRG'
+}
 ```
+
+A `Subtitle` of an add-on says what it was made for when the add-on does (OpenSubtitles v3): `release` (its file's
+name, else the release it is filed under), `fps`, `sdh`. Its `id`, and OpenSubtitles' `m` and `g`, are not kept.
 
 Channels and the guide, read from storage a page at a time:
 

@@ -80,7 +80,10 @@ import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReas
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
 `codec`. A subtitle file of `Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from`
-that names who gives it (`''` when unknown); the video's own tracks have no `from`.
+that names who gives it (`''` when unknown), and its `sdh`, `release` and `matches`; the video's own tracks have no
+`from`. A `Subtitle` may say the `release` and `fps` it was made for, and the app marks the one that `matches` the
+release that plays (listed first in its language). `Preferences.text` picks the first track of the first language
+that has one, as listed (a forced one only when its language has no other).
 
 ## Usage
 

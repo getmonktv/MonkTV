@@ -657,7 +657,8 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(sheet).toContainText('Other languages');
       if (device === 'tv') await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-0');
       await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}`);
-      // English: its page, titled with its name, the five files numbered.
+      // English: its page, titled with its name; each file says the release it was made for. The video's name says
+      // none: the add-on's order, none noted as matching.
       if (device === 'tv') {
         await press(page, 'ArrowDown');
         await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
@@ -665,8 +666,10 @@ for (const mode of ['light', 'dark'] as const) {
         await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-0');
       } else await page.getByTestId('player-sub-lang-1').click();
       await expect(page.getByTestId('player-sub-version-0')).toContainText('OpenSubtitles v3');
-      await expect(page.getByTestId('player-sub-version-0')).toContainText('File 1');
-      await expect(page.getByTestId('player-sub-version-4')).toContainText('File 5');
+      await expect(page.getByTestId('player-sub-version-0')).not.toContainText('File');
+      await expect(page.getByTestId('player-sub-version-1')).toContainText('WEB-DL · OTHER');
+      await expect(page.getByTestId('player-sub-version-4')).toContainText('HDTV · TVGRP');
+      await expect(sheet).not.toContainText('Matches this source');
       await expect(sheet).not.toContainText('Other languages');
       await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}-english`);
       // Back: the languages again, on English; the panel stays.
@@ -702,6 +705,66 @@ for (const mode of ['light', 'dark'] as const) {
       }
     });
   }
+}
+
+for (const device of ['phone', 'tv'] as const) {
+  test(`S21. ${device}: inside a language, each version says the release it was made for; the one timed to the source comes first, noted, and plays by itself`, async ({
+    page,
+  }) => {
+    // A phone held sideways, as when watching; a TV at 1920×1080.
+    if (device === 'phone') await page.setViewportSize({ width: 844, height: 390 });
+    await openApp(page);
+    await saveSettings(page, { textLanguages: ['en'] });
+    // The built-in OpenSubtitles answers from the mock: 5 English files, two of them made for the stream's release.
+    await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
+      const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/opensubs/`);
+      await r.fulfill({ response: await r.fetch({ url }) });
+    });
+    await addSource(page, `${stremio()}/releases/manifest.json`);
+    await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+    await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+    await playFromSources(page);
+    await expectVideoPlays(page, 1);
+    await page.evaluate(() => document.querySelector('video')!.pause());
+    await showHud(page);
+    // The profile's language plays by itself: the version made for this release.
+    if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('English');
+    await page.getByTestId('player-subtitles').click();
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText(
+      'OpenSubtitles v3 · Matches this source · BluRay · MOCKRG',
+    );
+    if (device === 'tv') {
+      // The focus starts on what plays: a key moves it from there.
+      await press(page, 'ArrowDown');
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-2');
+      await press(page, 'ArrowUp');
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
+      await press(page, 'Enter', 1, 400);
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-0');
+    } else await page.getByTestId('player-sub-lang-1').click();
+    // Its page: the two made for this release first (the plain one, then SDH), then the add-on's order.
+    const version = (i: number) => page.getByTestId(`player-sub-version-${i}`);
+    await expect(version(0)).toContainText('Matches this source · BluRay · MOCKRG');
+    await expect(version(0)).not.toContainText('SDH');
+    await expect(version(1)).toContainText('Matches this source · SDH · BluRay · MOCKRG');
+    await expect(version(2)).toContainText('OpenSubtitles v3');
+    await expect(version(2)).not.toContainText('·');
+    await expect(version(3)).toContainText('WEB-DL · OTHER');
+    await expect(version(4)).toContainText('HDTV · TVGRP');
+    await expect(page.getByTestId('player-subtitles-sheet')).not.toContainText('File');
+    await shot(page, `S21-subtitle-versions-${device}`);
+    // Another version plays when picked; the language's row says which.
+    if (device === 'tv') {
+      await press(page, 'ArrowDown', 3);
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-3');
+      await press(page, 'Enter', 1, 400);
+    } else await version(3).click();
+    await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
+    await showHud(page);
+    await page.getByTestId('player-subtitles').click();
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('OpenSubtitles v3 · WEB-DL · OTHER');
+  });
 }
 
 /** Shows the player's controls when they hid. */

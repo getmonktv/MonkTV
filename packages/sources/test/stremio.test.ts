@@ -5,6 +5,8 @@ import { StreamError } from '@monktv/player/types';
 import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
+import { subtitlesOf } from '../src/stremio/index';
+import opensubs from './fixtures/opensubtitles-tt15398776.json';
 import { start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
 
@@ -165,7 +167,7 @@ describe('a saved add-on', () => {
     const subs = await openSource(await add({ url: m.manifest('subtitles') }));
     const [c] = await subs.find(film, signal());
     expect((await subs.stream(c!.key, signal())).subtitles).toEqual([
-      { url: `${m.url}/media/subs.vtt`, label: 'English [CC]', language: 'eng', format: 'vtt' },
+      { url: `${m.url}/media/subs.vtt`, label: 'English [CC]', language: 'eng', format: 'vtt', sdh: true },
       { url: `${m.url}/media/subs.srt?x=.ass`, label: '', language: 'ita', format: 'srt' },
       { url: 'https://example.org/subtitle/3', label: '', language: 'fra', format: 'srt' },
     ]);
@@ -176,6 +178,46 @@ describe('a saved add-on', () => {
 });
 
 describe('subtitles and catalogs', () => {
+  it("keeps what OpenSubtitles says each file was made for: its release, its frame rate, SDH (Oppenheimer's answer)", () => {
+    const all = subtitlesOf(opensubs.subtitles);
+    expect(all).toHaveLength(96);
+    expect(all.filter((x) => x.language === 'eng')).toEqual([
+      expect.objectContaining({
+        release: 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)',
+        fps: 23.976,
+        sdh: true,
+      }),
+      expect.objectContaining({ release: 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG.Sdh', sdh: true }),
+      expect.objectContaining({ release: 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG', fps: 23.976 }),
+      expect.objectContaining({ release: 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264' }),
+      expect.objectContaining({ release: 'Oppenheimer.2023.1080p.BluRay.x264-Will1869-HI', sdh: true }),
+      expect.objectContaining({ release: 'Oppenheimer.2023.1080p.BluRay.x264-Will1869' }),
+    ]);
+    expect(all.filter((x) => x.language === 'eng').map((x) => !!x.sdh)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    // Its file's own name over the release it is filed under; the label stays empty: the app names the language.
+    expect(all[2]).toEqual({
+      url: 'https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1958345562',
+      label: '',
+      language: 'eng',
+      format: 'srt',
+      release: 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG',
+      fps: 23.976,
+    });
+    // Neither the id nor `m` and `g` (unexplained by the add-on) are kept.
+    expect(
+      all.every((x) =>
+        Object.keys(x).every((k) => ['url', 'label', 'language', 'format', 'release', 'fps', 'sdh'].includes(k)),
+      ),
+    ).toBe(true);
+  });
+
   it('a subtitles add-on finds no stream and gives the files of a film or an episode, once per title', async () => {
     const subs = await openSource(await add({ url: m.manifest('opensubs') }));
     expect(await subs.find(film, signal())).toEqual([]);

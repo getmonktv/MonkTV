@@ -35,6 +35,15 @@ export interface Subtitle {
   format: 'srt' | 'vtt';
   /** Who gives it: the add-on's or the server's name, shown beside it. */
   from?: string;
+  /** The release it was timed to, as the add-on names it (OpenSubtitles' file name, else its release name, without
+   *  the extension): "Oppenheimer.2023.720p.BluRay.x264-GalaxyRG". */
+  release?: string;
+  /** Frames per second it was timed to, when the add-on says (OpenSubtitles' fpsMilli / 1000). */
+  fps?: number;
+  /** For the deaf and hard of hearing: its name says SDH, HI or CC. */
+  sdh?: boolean;
+  /** Set by the app: timed to the release that plays (the best fit of its language); listed first. */
+  matches?: boolean;
 }
 
 export interface Stream {
@@ -118,6 +127,10 @@ export interface Track {
   /** Text: a file next to the video (Stream.subtitles), and who gives it (Subtitle.from, '' when unknown). Absent on the
    *  video's own tracks. */
   from?: string;
+  /** Text, a file next to the video: the release it was timed to (Subtitle.release). */
+  release?: string;
+  /** Text, a file next to the video: timed to the release that plays (Subtitle.matches). */
+  matches?: boolean;
 }
 
 export interface PlaybackState {

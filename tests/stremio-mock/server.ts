@@ -56,6 +56,8 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   kinds: base('kinds'),
   headers: base('headers'),
   subtitles: base('subtitles'),
+  // A stream named by its release, as Torrentio's: the opensubs English files of that release fit it.
+  releases: base('releases'),
   malformed: base('malformed'),
   cache: base('cache'),
   temporary: base('temporary'),
@@ -92,6 +94,15 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   huge: base('huge', { description: 'x'.repeat(2 * 1024 * 1024) }),
 };
 
+/** The 'releases' add-on's stream, and the release each opensubs English file (e0…e3) was made for. */
+const RELEASE = 'Mock.Film.2024.1080p.BluRay.x264-MOCKRG';
+const SUB_RELEASES = [
+  'Mock.Film.2024.720p.WEB-DL.x264-OTHER',
+  `${RELEASE}-HI`,
+  RELEASE,
+  'Mock.Film.2024.HDTV.x264-TVGRP',
+];
+
 function answer(name: string, origin: string, n: number): Record<string, unknown> {
   const file = {
     name: 'Mock 360p',
@@ -101,6 +112,17 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
   };
   const one = [file];
   switch (name) {
+    case 'releases':
+      return {
+        streams: [
+          {
+            ...file,
+            name: 'Mock 1080p',
+            description: `${RELEASE}\nMock answer ${n}`,
+            behaviorHints: { ...file.behaviorHints, filename: `${RELEASE}.mp4` },
+          },
+        ],
+      };
     case 'p2p':
       return { streams: [1, 2, 3].map((i) => ({ name: `Torrent ${i}`, infoHash: HASH, fileIdx: i })) };
     case 'kinds':
@@ -324,11 +346,22 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
           { id: 'b', url: `${origin}/media/subs.srt`, lang: 'eng' },
           { id: 'c', url: `${origin}/media/subs.srt?x`, lang: 'deu' },
           { id: 'd', url: `${origin}/media/subs.srt?for=${encodeURIComponent(vid)}`, lang: 'pob' },
-          // As OpenSubtitles answers: several files of a language, many languages.
+          // As OpenSubtitles answers: several files of a language, many languages; the English ones say what release
+          // they were made for (two of them RELEASE's), as its own fields do.
           ...['eng', 'eng', 'eng', 'eng', 'fre', 'spa', 'spa', 'jpn', 'ara'].map((lang, i) => ({
             id: `e${i}`,
             url: `${origin}/media/subs.srt?n=${i}`,
             lang,
+            ...(SUB_RELEASES[i]
+              ? {
+                  SubEncoding: 'UTF-8',
+                  m: 'i',
+                  g: '50',
+                  subtitleFileName: `${SUB_RELEASES[i]}.srt`,
+                  movieReleaseName: SUB_RELEASES[i]!.replace(/-HI$/, ''),
+                  fpsMilli: 23976,
+                }
+              : {}),
           })),
         ],
       });

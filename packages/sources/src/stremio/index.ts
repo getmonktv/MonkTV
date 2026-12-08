@@ -177,6 +177,18 @@ export function subtitlesOf(v: unknown): Subtitle[] {
       format: /\.vtt$/i.test(url.replace(/[?#].*$/, '')) ? 'vtt' : 'srt',
     };
     if (lang) sub.language = lang;
+    // What OpenSubtitles says it was made for: its file's name (the uploader's release), else the release it is filed
+    // under; its frame rate in thousandths; SDH or CC in the name, or HI at its end, for the deaf and hard of hearing.
+    const file = text(o.subtitleFileName),
+      release = (file || text(o.movieReleaseName) || '').replace(/\.(srt|sub|ass|ssa|vtt|txt|smi)$/i, '').slice(0, 200);
+    if (release) sub.release = release;
+    const fps = typeof o.fpsMilli === 'number' ? o.fpsMilli / 1000 : 0;
+    if (fps >= 1 && fps <= 240) sub.fps = fps;
+    if (
+      /(\b|_)(sdh|cc|hearing[\s._-]?impaired)(\b|_)/i.test(`${release} ${sub.label}`) ||
+      /[\s._(-]hi\)?$/i.test(release)
+    )
+      sub.sdh = true;
     out.push(sub);
   }
   return out;

@@ -13,7 +13,7 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { SourceError } from '@monktv/sources';
-import { createPlayController, orderSubtitles, type PlayDeps } from '../src/play/controller';
+import { createPlayController, orderSubtitles, timedFirst, type PlayDeps } from '../src/play/controller';
 import { createUser } from '../src/state/user';
 import { testKv } from './kv';
 
@@ -242,6 +242,72 @@ describe('play controller: title walk', () => {
     await vi.advanceTimersByTimeAsync(1);
     await late;
     expect(slow.playback.opened[0]!.subtitles).toBeUndefined();
+  });
+
+  it("lists each language's add-on versions timed to the candidate that plays first, the best noted; else as given", async () => {
+    const sub = (url: string, language: string, release?: string, sdh = false) => ({
+      url,
+      label: '',
+      language,
+      format: 'srt' as const,
+      ...(release ? { release } : {}),
+      ...(sdh ? { sdh } : {}),
+    });
+    // OpenSubtitles' English for Oppenheimer, in its order, with Italian around it.
+    const given = [
+      sub('it0', 'ita', 'Oppenheimer.2023.1080p.WEB-DL.H.264-FLUX'),
+      sub('it1', 'ita', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869'),
+      sub('en0', 'eng', 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)', true),
+      sub('en1', 'eng', 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG.Sdh', true),
+      sub('en2', 'eng', 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG'),
+      sub('en3', 'eng', 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264'),
+      sub('en4', 'eng', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869-HI', true),
+      sub('en5', 'eng', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869'),
+      sub('en6', 'eng'),
+    ];
+    const order = (label: string, more: Partial<Candidate> = {}) =>
+      timedFirst(given, cand('x', { label, ...more })).map((x) => `${x.url}${x.matches ? '*' : ''}`);
+    // The same group and cut first, the plain before SDH; then the same cut; languages keep their places.
+    expect(order('Oppenheimer.2023.1080p.BluRay.x264-Will1869')).toEqual([
+      'it1*',
+      'it0',
+      'en5*',
+      'en4*',
+      'en2',
+      'en1',
+      'en0',
+      'en3',
+      'en6',
+    ]);
+    // A WEB-DL video: the service's cut first; the label says no cut but the source's details do.
+    expect(order('Oppenheimer 💾 3 GB', { release: 'WEB-DL', resolution: 1080 })).toEqual([
+      'it0*',
+      'it1',
+      'en3*',
+      'en0*',
+      'en1',
+      'en2',
+      'en4',
+      'en5',
+      'en6',
+    ]);
+    // Nothing known: the add-ons' order, nothing noted.
+    expect(order('Mock answer 1')).toEqual(given.map((x) => x.url));
+    expect(given.some((x) => 'matches' in x)).toBe(false);
+    // Through Play: the stream carries them so, after its own.
+    const a = source('a');
+    const { ctl, playback, find } = setup(
+      [a],
+      { a: { candidates: [cand('a1', { label: 'Oppenheimer.2023.1080p.BluRay.x264-Will1869' })] } },
+      {},
+      { subtitles: async () => given },
+    );
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    await done;
+    expect(playback.opened[0]!.subtitles!.map((x) => x.url).slice(0, 3)).toEqual(['it1', 'it0', 'en5']);
+    expect(playback.opened[0]!.subtitles![2]!.matches).toBe(true);
   });
 
   it('plays only sure candidates this device can play', async () => {

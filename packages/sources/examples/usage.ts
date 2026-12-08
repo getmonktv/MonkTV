@@ -1,7 +1,16 @@
 // The README's examples, typechecked by `pnpm check` (tests/readmes.test.ts keeps them equal to the README).
 import { playback } from '@monktv/player';
-import { StreamError } from '@monktv/player/types';
-import { addSource, findAll, onChannelsChanged, openSource, removeSource } from '@monktv/sources';
+import { StreamError, type Subtitle } from '@monktv/player/types';
+import {
+  addSource,
+  findAll,
+  onChannelsChanged,
+  openSource,
+  releaseFit,
+  releaseOf,
+  releaseWords,
+  removeSource,
+} from '@monktv/sources';
 import type { Candidate, Channel, Source, SourceEntry } from '@monktv/sources';
 
 // Add a source from what the user typed. Probes API or playlist endpoints only: never a stream.
@@ -39,6 +48,12 @@ export async function play(source: Source, candidate: Candidate): Promise<void> 
     return source.stream(candidate.key, signal);
   });
   if (!result.ok && 'failure' in result) console.log(result.failure.reason);
+}
+
+// Which add-on subtitle fits the candidate that plays: 0 none, higher better; and what it was made for, in a few words.
+export function subtitleFit(candidate: Candidate, subtitle: Subtitle): { fit: number; words: string } {
+  const made = releaseOf(subtitle.release); // its release, as OpenSubtitles names it
+  return { fit: releaseFit(made, releaseOf(candidate.label)), words: releaseWords(made) }; // 'BluRay · GalaxyRG'
 }
 
 // Read channels page by page: the list keeps its header in memory and a few pages of channels.

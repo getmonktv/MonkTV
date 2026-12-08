@@ -69,7 +69,7 @@ export interface PlayerStrings {
   forward: string;
   track: string;
   /** The panels' notes: where a track comes from, its kind, the sound's channels, an add-on's nth file of a language
-   *  ({n}); Other languages. */
+   *  ({n}), a file timed to the release that plays; Other languages. */
   inFile: string;
   forced: string;
   sdh: string;
@@ -77,6 +77,7 @@ export interface PlayerStrings {
   mono: string;
   stereo: string;
   file: string;
+  matches: string;
   otherLanguages: string;
   controls: string;
   retry: string;
@@ -183,6 +184,7 @@ export const strings: Dict<PlayerStrings> = {
     mono: 'Mono',
     stereo: 'Stereo',
     file: 'File {n}',
+    matches: 'Matches this source',
     otherLanguages: 'Other languages',
     controls: 'Show or hide the controls',
     retry: 'Try again',
@@ -346,11 +348,12 @@ export const strings: Dict<PlayerStrings> = {
     track: 'Traccia {n}',
     inFile: 'Nel file',
     forced: 'Forzati',
-    sdh: 'Non udenti',
+    sdh: 'Per non udenti',
     commentary: 'Commento',
     mono: 'Mono',
     stereo: 'Stereo',
     file: 'File {n}',
+    matches: 'Adatto a questa fonte',
     otherLanguages: 'Altre lingue',
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',

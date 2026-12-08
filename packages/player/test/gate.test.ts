@@ -20,6 +20,7 @@ import {
   type Stream,
   StreamError,
   type SubtitleStyle,
+  type Track,
 } from '../src/types';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -701,6 +702,33 @@ describe('gate', () => {
       },
     });
     expect(log.filter((l) => l === 'audio:1').length).toBe(1);
+  });
+
+  it("picks the subtitle language's first track as listed (the best timed file), a forced one only when alone", async () => {
+    const at = async (text: Track[]) => {
+      const log: string[] = [];
+      const eng = fakeEngine(log);
+      const pb = createPlayback(eng, fakePlatform());
+      pb.setPreferences({ audio: ['en'], text: ['it', 'en'] });
+      await pb.open(resolveTo(vod));
+      eng.emit({ type: 'state', patch: { text } });
+      return log.filter((l) => l.startsWith('text:'));
+    };
+    const file: Track[] = [
+      { id: '0', label: 'FORCED', language: 'ita' },
+      { id: '1', label: 'English', language: 'eng' },
+    ];
+    // The file's Italian is only forced: the first Italian file next to it, the one timed to the source.
+    expect(
+      await at(
+        file.concat(
+          { id: 'x0', label: '', language: 'ita', from: 'OS', matches: true },
+          { id: 'x1', label: '', language: 'ita', from: 'OS' },
+        ),
+      ),
+    ).toEqual(['text:x0']);
+    expect(await at(file)).toEqual(['text:0']);
+    expect(await at([{ id: '2', label: '', language: 'it', forced: true }, ...file.slice(1)])).toEqual(['text:2']);
   });
 });
 

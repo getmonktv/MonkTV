@@ -21,6 +21,8 @@ export * from './types';
 export { foldText } from './core/util';
 export { builtinAddons } from './stremio/detect';
 export { channelLabel } from './core/match';
+export { releaseFit, releaseOf, releaseWords } from './core/media';
+export type { Release } from './core/media';
 export { onChannelsChanged } from './core/library';
 export type { ChannelLabel } from './core/match';
 

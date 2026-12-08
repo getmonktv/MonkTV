@@ -162,9 +162,12 @@ export function notMedia(format: Format, contentType: string | null, head?: Uint
   return undefined;
 }
 
+/** The first track of the first language in `langs` that has one, listed order (the file's own, then the files next
+ *  to it, best timed first); a forced one only when its language has no other (as ARVIO's automatic pick). */
 const pick = (tracks: Track[], langs: string[]) => {
   for (const l of langs) {
-    const t = tracks.find((x) => !!x.language && languageKey(x.language) === languageKey(l));
+    const all = tracks.filter((x) => !!x.language && languageKey(x.language) === languageKey(l));
+    const t = all.find((x) => !x.forced && !/\bforced\b/i.test(x.label)) ?? all[0];
     if (t) return t;
   }
   return undefined;

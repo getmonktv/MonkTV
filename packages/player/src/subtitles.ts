@@ -10,6 +10,9 @@ export const sidecarTracks = (subs: readonly Subtitle[] = []): Track[] =>
     label: s.label,
     ...(s.language ? { language: s.language } : {}),
     from: s.from ?? '',
+    ...(s.sdh ? { sdh: true } : {}),
+    ...(s.release ? { release: s.release } : {}),
+    ...(s.matches ? { matches: true } : {}),
   }));
 
 /** UTF-8, else Windows-1252 (common for subtitles), else Latin-1 where that decoder is missing (Hermes). */

@@ -25,6 +25,7 @@ import type {
   Source,
   TitleQuery,
 } from '@monktv/sources';
+import { releaseFit, releaseOf } from '@monktv/sources';
 import { channelKey, titleKey, type LastUsed, type UserStore } from '../state/user';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
@@ -290,11 +291,43 @@ export function orderSubtitles(all: readonly Subtitle[], languages: readonly str
     .map((x) => x.s);
 }
 
-/** The stream with the add-ons' subtitles after its own, which say they come from its source. */
-const withSubtitles = (s: Stream, extra: Subtitle[], from: string): Stream => {
+/** The add-ons' subtitles, each language's versions timed to the release that plays first (its group, then its cut,
+ *  resolution and frame rate: `releaseFit`, as ARVIO's match score), the plain before SDH among equal fits; the best
+ *  fit of each language says it `matches`. No fit: the add-ons' order. Languages keep their places in the list, so
+ *  the player's automatic pick (its language's first) takes the best fit. */
+export function timedFirst(
+  subs: readonly Subtitle[],
+  video: Pick<Candidate, 'label' | 'release' | 'resolution'>,
+): Subtitle[] {
+  const r = releaseOf(video.label);
+  if (!r.type && video.release) r.type = video.release;
+  if (!r.resolution && video.resolution) r.resolution = video.resolution;
+  const fit = subs.map((x) => (x.release ? releaseFit(releaseOf(x.release), r) : 0));
+  const langs = new Map<string, number[]>();
+  subs.forEach((x, i) => {
+    const k = languageKey(x.language);
+    langs.set(k, (langs.get(k) ?? []).concat(i));
+  });
+  const out = subs.slice();
+  for (const at of langs.values()) {
+    const top = Math.max(...at.map((i) => fit[i]!));
+    const sorted = at
+      .slice()
+      .sort((a, b) => fit[b]! - fit[a]! || (fit[a] ? +!!subs[a]!.sdh - +!!subs[b]!.sdh : 0) || a - b);
+    at.forEach((pos, n) => {
+      const i = sorted[n]!;
+      out[pos] = top > 0 && fit[i] === top ? { ...subs[i]!, matches: true } : subs[i]!;
+    });
+  }
+  return out;
+}
+
+/** The stream with the add-ons' subtitles after its own, which say they come from its source; the add-ons' versions
+ *  timed to `video` first. */
+const withSubtitles = (s: Stream, extra: Subtitle[], from: string, video: Candidate): Stream => {
   if (s.live) return s;
   const own = (s.subtitles ?? []).map((x) => (x.from ? x : { ...x, from }));
-  return own.length || extra.length ? { ...s, subtitles: own.concat(extra) } : s;
+  return own.length || extra.length ? { ...s, subtitles: own.concat(timedFirst(extra, video)) } : s;
 };
 
 /** A title's candidate as the item that plays. */
@@ -315,12 +348,12 @@ const titlePlaying = (
   ...(season !== undefined ? { season } : {}),
   ...(episode !== undefined ? { episode } : {}),
 });
-/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles. */
+/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles (those timed to it first). */
 const titleStream =
-  (source: Source, key: string, subs: Promise<Subtitle[]>, startAt: number | undefined) =>
+  (source: Source, c: Candidate, subs: Promise<Subtitle[]>, startAt: number | undefined) =>
   async (signal: AbortSignal): Promise<Stream> => {
-    const [s, extra] = await Promise.all([source.stream(key, signal), subs]);
-    return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name);
+    const [s, extra] = await Promise.all([source.stream(c.key, signal), subs]);
+    return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name, c);
   };
 /** Remembers the source and candidate that played the title (`userKey`: the title or its episode). */
 const rememberUsed = (user: UserStore, p: Extract<Playing, { kind: 'title' }>): LastUsed => {
@@ -615,7 +648,7 @@ export function createPlayController(d: PlayDeps): PlayController {
             g,
             source,
             playing,
-            titleStream(source, c.key, subs, startAt),
+            titleStream(source, c, subs, startAt),
             unchecked,
             failed && { from: failed, at: now() },
           );
@@ -823,7 +856,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       const userKey = titleKey(title, season, episode);
       const startAt = d.user.resumeAt(userKey);
       const playing = titlePlaying(title, userKey, source, candidate, season, episode);
-      return single(g, playing, source, titleStream(source, candidate.key, subs, startAt), () => {
+      return single(g, playing, source, titleStream(source, candidate, subs, startAt), () => {
         rememberUsed(d.user, playing);
       });
     },

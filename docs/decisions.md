@@ -41,6 +41,12 @@ applies it, so both owners and their agents share it.
   which replaces Languages (the app's language moves to Appearance). It answered the owner's complaints on an iPhone:
   audio missing with one track, one list mixing audio and subtitles, rows jumping in while scrolling, two buttons
   opening the same sheet.
+- **Subtitle versions say what they were made for, best timed first**, as ARVIO's (owners, 8 Dec 2026). The owner
+  asked "each language has several tracks, but what changes between them?": OpenSubtitles' versions were "File 1",
+  "File 2". Each now names the release it was timed to in short words ("BluRay · GalaxyRG", "WEB-DL · 1080p", SDH),
+  read from the add-on's own fields; the one whose release matches the source that plays (group, cut, resolution,
+  then frame rate where both are known) comes first with "Matches this source" and is what the profile's language
+  picks by itself. No match: the add-on's order. The file's own tracks always stay first.
 - **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
 - **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a

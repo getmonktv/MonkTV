@@ -258,7 +258,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts; every file is kept, each says the add-on
   that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the Subtitles panel groups
-  them by language, `screens/player/tracks.ts`). One that needs a
+  them by language, `screens/player/tracks.ts`). What OpenSubtitles says a file was made for (`subtitleFileName`,
+  else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`, `sdh`; its `m` and `g`
+  are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is chosen,
+  `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from the
+  candidate's label and details: never a probe) and marks the best `matches`; the player's automatic pick takes a
+  language's first. One that needs a
   configuration is added off; its row has Set up (its configure page: opened on touch, a QR code on TV), and the link
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,

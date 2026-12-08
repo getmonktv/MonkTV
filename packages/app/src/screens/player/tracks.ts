@@ -2,8 +2,10 @@
 // each row names its language in the app's language, then says its kind and where it comes from ("In the file", the
 // add-on's name, the release). Audio keeps the stream's order. Subtitles: Off, each language once (the profile's in
 // order of preference, the tracks with no language, then Other languages by name); a language with several versions
-// opens its own page of them (the file's first, then each add-on's). Pure: the panels draw what it returns.
+// opens its own page of them (the file's first, then the add-ons', best timed to the source first), each saying what
+// release it was made for. Pure: the panels draw what it returns.
 import { languageKey, type Track } from '@monktv/player/types';
+import { releaseOf, releaseWords } from '@monktv/sources';
 import type { Lang } from '../../i18n';
 
 export interface TrackWords {
@@ -18,6 +20,7 @@ export interface TrackWords {
   mono: string;
   stereo: string;
   file: string;
+  matches: string;
   otherLanguages: string;
   subtitlesOff: string;
 }
@@ -226,19 +229,31 @@ export function audioRows(s: TrackLists, lang: Lang, w: TrackWords): Row[] {
   });
 }
 
-/** A subtitle track's version: where it comes from, its kind, its own title, else its number among the same add-on's
- *  untitled files of its language (`nth`; 0: the only one). */
+/** The release a file next to the video was made for, in a few words ("BluRay · GalaxyRG"); '' when its name says
+ *  neither its cut nor its group. */
+const releaseOfTrack = (t: Track): string => (t.release ? releaseWords(releaseOf(t.release)) : '');
+
+/** A subtitle track's version: where it comes from, whether it is timed to the source that plays, its kind, its own
+ *  title, else the release it was made for, else its number among the same add-on's unnamed files of its language
+ *  (`nth`; 0: the only one). */
 function versionNote(t: Track, nth: number, lang: Lang, w: TrackWords): { from: string; rest: string } {
   const k = kindOf(t);
-  const detail = languageName(t.language, lang) ? detailOf(t, lang) : '';
+  const detail = (languageName(t.language, lang) ? detailOf(t, lang) : '') || releaseOfTrack(t);
   return {
     from: t.from === undefined ? w.inFile : t.from,
-    rest: dot([k.forced && w.forced, k.sdh && w.sdh, detail, !detail && nth > 0 && w.file.replace('{n}', String(nth))]),
+    rest: dot([
+      t.matches && w.matches,
+      k.forced && w.forced,
+      k.sdh && w.sdh,
+      detail,
+      !detail && nth > 0 && w.file.replace('{n}', String(nth)),
+    ]),
   };
 }
 
-/** The subtitle tracks by language ('' for none), each language's the file's first, then each add-on's in its order;
- *  and each track's number among its add-on's untitled files of that language. */
+/** The subtitle tracks by language ('' for none), each language's the file's first, then the add-ons' as listed (best
+ *  timed first: play/controller.ts timedFirst); and each track's number among its add-on's unnamed files of that
+ *  language. */
 function byLanguage(text: readonly Track[], lang: Lang): { groups: Map<string, number[]>; nth: number[] } {
   const groups = new Map<string, number[]>();
   const order = text.map((_, i) => i).sort((a, b) => +(text[a]!.from !== undefined) - +(text[b]!.from !== undefined));
@@ -253,7 +268,8 @@ function byLanguage(text: readonly Track[], lang: Lang): { groups: Map<string, n
     const untitled = new Map<string, number[]>();
     for (const i of idx) {
       const t = text[i]!;
-      if (t.from !== undefined && !t.label.trim()) untitled.set(t.from, (untitled.get(t.from) ?? []).concat(i));
+      if (t.from !== undefined && !t.label.trim() && !releaseOfTrack(t))
+        untitled.set(t.from, (untitled.get(t.from) ?? []).concat(i));
     }
     for (const list of untitled.values()) if (list.length > 1) list.forEach((i, n) => (nth[i] = n + 1));
   }
@@ -306,8 +322,9 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
   return out;
 }
 
-/** A language's page: its versions, the file's first, then each add-on's in its order. Each is named by where it
- *  comes from; its note says its kind, its own title or release, else "File 2". */
+/** A language's page: its versions, the file's first, then the add-ons' (best timed to the source first). Each is
+ *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else
+ *  "File 2". */
 export function versionRows(s: TrackLists, key: string, lang: Lang, w: TrackWords): Row[] {
   const { groups, nth } = byLanguage(s.text, lang);
   return (groups.get(key) ?? []).map((i) => {
