@@ -1,5 +1,8 @@
-// One-time tips (ui/Toast.tsx): one at a time in the order asked, seen only once closed, a key closes it on a TV.
+// @vitest-environment jsdom
+// One-time tips (ui/Toast.tsx): one at a time in the order asked, seen only once closed, a key closes it on a TV; asked
+// for only by the page on top (shell/hints.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
 import type { KeyEvent } from '@monktv/platform/types';
 import { keyHub } from '../../platform/src/common';
 import type { TipItem } from '../src/ui/Toast';
@@ -8,7 +11,16 @@ vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui/Mark', () => ({ Mark: () => null }));
 vi.mock('../src/ui/Layer', () => ({ useLayerOpen: () => false }));
 vi.mock('../src/ui/press', () => ({ Pressable: () => null }));
+// A profile that has not seen the hint yet.
+vi.mock('../src/state', () => ({ useHint: () => [true, () => undefined] }));
 const { TIP_KEY_MS, closeOnKey, closeTip, tipShown, tips, wantTip } = await import('../src/ui/Toast');
+const { useHintToast } = await import('../src/shell/hints');
+const { TopContext } = await import('../src/nav');
+// react-native is react-native-web here: its render() is react-dom's createRoot.
+const { render } = (await import('react-native')) as unknown as {
+  render(el: unknown, host: Element): { render(el: unknown): void; unmount(): void };
+};
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const seen: string[] = [];
 const item = (id: string, text = id): TipItem => ({
@@ -98,5 +110,28 @@ describe('one-time tips', () => {
     vi.runAllTimers();
     expect(shown()).toBeUndefined();
     off();
+  });
+
+  it('only the page on top asks: one kept below for an edge swipe, shown by its peek, asks for nothing', async () => {
+    vi.useRealTimers();
+    const Page = () => (useHintToast('order-hold', 'Hold to reorder', true), null);
+    const page = (top: boolean) => createElement(TopContext.Provider, { value: top }, createElement(Page));
+    const host = document.body.appendChild(document.createElement('div'));
+    let root: { render(el: unknown): void; unmount(): void } | undefined;
+    const show = (top: boolean) =>
+      act(() => {
+        if (root) root.render(page(top));
+        else root = render(page(top), host);
+      });
+    await show(false);
+    expect(shown()).toBeUndefined();
+    // On top again (the swipe cancelled, the page above popped): it asks.
+    await show(true);
+    expect(shown()).toBe('Hold to reorder');
+    // Covered by a page pushed over it, or fading out: it takes its tip away, not seen.
+    await show(false);
+    expect(shown()).toBeUndefined();
+    expect(seen).toEqual([]);
+    await act(() => root!.unmount());
   });
 });

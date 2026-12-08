@@ -142,7 +142,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const mine = useMemo(() => user.favouriteTitles().map((e) => e.title!), [entries]);
   // A held card's actions (the Watchlist, watched, taking it off Continue watching): said once, the first time the
   // user has a row of their own (Continue watching, the Watchlist).
-  useCardHint(top && (cont.length > 0 || mine.length > 0));
+  useCardHint(cont.length > 0 || mine.length > 0);
 
   // ── Rows in the user's order ──
   const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);

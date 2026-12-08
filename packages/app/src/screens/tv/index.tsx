@@ -655,7 +655,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // ── Focus when the screen opens (remote): back from full screen on the row left, else the drawer ──
   const ready = rows.length > 0;
   // Favourites and the categories' order are only behind a held press: said once, the first time channels show.
-  useHintToast('tv-hold', u.tv ? t.holdHintTv : t.holdHint, top && ready);
+  useHintToast('tv-hold', u.tv ? t.holdHintTv : t.holdHint, ready);
   useEffect(() => {
     if (!ready) return undefined;
     const before = getCurrentFocusKey();

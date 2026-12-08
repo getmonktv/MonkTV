@@ -23,6 +23,9 @@ export function useTop(): NavEntry {
 export const PushedContext = createContext(false);
 /** The key of the nav entry whose screen this is (0 outside a stack): it outlives the screen's remounts. */
 export const EntryContext = createContext(0);
+/** Set by the stack that draws a screen: whether its page is the one on top of the shown stack. A page kept below (an
+ *  edge swipe can show it), one fading out or a hidden tab's is not. True outside a stack. */
+export const TopContext = createContext(true);
 export function usePushed(): boolean {
   return useContext(PushedContext);
 }

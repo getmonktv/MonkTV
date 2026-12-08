@@ -21,7 +21,7 @@ import { View } from 'react-native';
 import type { Look } from '@monktv/platform/types';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
-import { EntryContext, nav, PushedContext, type NavEntry } from '../nav';
+import { EntryContext, nav, PushedContext, TopContext, type NavEntry } from '../nav';
 import { LeavingContext } from '../nav/keys';
 import { Grain } from '../ui/Image';
 import { MotionView, enterOf, useFrom, useTo } from '../ui/motion';
@@ -238,7 +238,9 @@ const ScreenSlot = memo(function ScreenSlot({
   const save = useCallback((state: unknown) => nav.save(entry.key, state), [entry.key]);
   return (
     <MotionView style={[{ flex: 1 }, style as object]}>
-      <Screen params={entry.params} saved={entry.state} save={save} top={top} />
+      <TopContext.Provider value={top}>
+        <Screen params={entry.params} saved={entry.state} save={save} top={top} />
+      </TopContext.Provider>
     </MotionView>
   );
 });
