@@ -8,3 +8,7 @@ declare const __MONKTV_APP_LINKS__: { desktop?: string; ios?: string; android?: 
 /** True under the dev server only: `?look=` picks a touch idiom (packages/platform/src/web.ts). */
 declare const __MONKTV_DEV_LOOK__: boolean;
 declare module '@fontsource-variable/onest';
+/** core-js's switch between its polyfills and the engine's own methods (src/legacy-natives.ts). */
+declare module 'core-js/configurator' {
+  export default function configurator(options: { useNative?: string[] }): void;
+}

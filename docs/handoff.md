@@ -181,7 +181,10 @@ after it was deleted and this one installed (no record names them, so the start-
   `Cookie`, so no Stalker.
 - TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
   syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
-  silently: react-native-web skips the measure, Legend List the scroll).
+  silently: react-native-web skips the measure, Legend List the scroll). core-js replaces JSON.parse with a JavaScript
+  parser below Chromium 114 and Array methods below 51 for what the app never uses: `src/legacy-natives.ts` keeps the
+  engine's (a webOS 3 set: 23 of 57 s of script in 90 s of use, keys answered in up to 3.9 s; JSON.parse of 1 MB ×5 in
+  the 38 snapshot 15.5 s → 0.14 s).
 - Chromium reads a variable font (`woff2-variations`) from 62, and the 38 snapshot refused fontsource's woff2. Allo
   1.2.4's release WOFF2 and OTF draw in the 38, 53 and 68 snapshots (Dec 2026, a test page: the four weights, Italian
   accents and Cyrillic seen drawn), so every web build ships the release's WOFF2 only, unchanged. A subset or

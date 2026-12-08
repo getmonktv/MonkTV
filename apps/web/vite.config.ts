@@ -5,7 +5,8 @@
 // - tizen/webos/vidaa: classic scripts (plugin-legacy with usage-based core-js polyfills), base './', no crossorigin
 //   attributes (a file: page has origin "null"), no source maps. Tizen and VIDAA: Chromium 68, every chunk lowered to
 //   ES2017. webOS: down to webOS 3's Chromium 38, every chunk ES5 (src/webos3-polyfills.ts adds what core-js does not:
-//   fetch, AbortController, ResizeObserver), unminified. VIDAA opens the files from a URL (http://, on the owner's
+//   fetch, AbortController, ResizeObserver), unminified. All three keep the engine's JSON and Array methods where
+//   core-js would replace them for nothing the app uses (src/legacy-natives.ts). VIDAA opens the files from a URL (http://, on the owner's
 //   network: it has no packaged apps).
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -57,6 +58,9 @@ const lowerToEs2017 = (): Plugin => ({
     return { code: r.code, map: null };
   },
 });
+
+/** First in every legacy polyfill chunk: core-js keeps the engine's JSON and Array methods (see the file). */
+const natives = fileURLToPath(new URL('./src/legacy-natives.ts', import.meta.url));
 
 /** webOS 3.x (Chromium 38): Babel's chunks are ES5, but plugin-legacy's polyfill chunk carries Rolldown's runtime
  *  (arrow functions). Every legacy file is lowered to ES5 once the bundle is complete. */
@@ -300,7 +304,10 @@ export default defineConfig(({ mode, command }) => {
             legacy({
               targets: ['chrome 38'],
               renderModernChunks: false,
-              additionalLegacyPolyfills: [fileURLToPath(new URL('./src/webos3-polyfills.ts', import.meta.url))],
+              additionalLegacyPolyfills: [
+                natives,
+                fileURLToPath(new URL('./src/webos3-polyfills.ts', import.meta.url)),
+              ],
             }),
             noCrossorigin(),
             lowerToEs5(),
@@ -308,7 +315,11 @@ export default defineConfig(({ mode, command }) => {
         : []),
       // Tizen and VIDAA: Chromium 68.
       ...(target === 'tizen' || target === 'vidaa'
-        ? [legacy({ targets: ['chrome 68'], renderModernChunks: false }), noCrossorigin(), lowerToEs2017()]
+        ? [
+            legacy({ targets: ['chrome 68'], renderModernChunks: false, additionalLegacyPolyfills: [natives] }),
+            noCrossorigin(),
+            lowerToEs2017(),
+          ]
         : []),
       ...(target === 'tizen' ? [tizenWebapis()] : []),
       ...(target === 'web' ? [webManifest()] : []),
