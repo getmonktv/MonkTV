@@ -363,7 +363,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   shows it (`wantTip` in `ui/Toast.tsx`, withdrawn by the effect's cleanup) and marked seen only when the user closes
   the tip, never when it shows: a tip under an overlay, the launch screen, another tip or a screen already left was
   marked seen before and never came back. The shell's `Toasts` shows the first asked for unless the layer is open
-  (`useLayerOpen`) or the launch copy shows (`hold`).
+  (`useLayerOpen`) or the launch copy shows (`hold`). Trap: react-native-web applies `pointerEvents` only from
+  `StyleSheet.create`; inline, `'box-none'` is no CSS value and the view takes every touch (the toasts' box blocked the
+  screen's width above the bar), so its box and the tip's row use created styles, as `shell/Menu.tsx` does.
 - **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
   are Settings' Home rows). "Add to list" (`shell/lists.tsx`, as ARVIO's ListPickerMenu) ticks every list holding the

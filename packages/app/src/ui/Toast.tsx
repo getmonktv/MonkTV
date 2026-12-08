@@ -7,7 +7,7 @@
 // closed: a tap or a swipe on it (it takes the touch, nothing under it gets it), a click, or on a TV (and with a
 // keyboard) the first key press, which still does its own job. Only then is it seen.
 import { memo, useEffect, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { KeyEvent } from '@monktv/platform/types';
@@ -119,6 +119,10 @@ export function closeOnKey(
   return off;
 }
 
+/** Created styles: react-native-web applies pointerEvents only from StyleSheet.create (inline, 'box-none' is no CSS
+ *  value: the box took every touch across the screen's width). */
+const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
+
 const styles = themed((u) => ({
   box: {
     position: 'absolute' as const,
@@ -126,7 +130,6 @@ const styles = themed((u) => ({
     right: 0,
     alignItems: 'center' as const,
     zIndex: 30,
-    pointerEvents: 'box-none' as const,
   },
   toast: {
     flexDirection: 'row' as const,
@@ -140,8 +143,7 @@ const styles = themed((u) => ({
     borderWidth: 1,
     borderColor: color.hairline,
   },
-  none: { pointerEvents: 'none' as const },
-  /** The tip's row of the box: the card is centred in it. */
+  /** The tip's row of the box, the touch passing beside the card: the card is centred in it. */
   tipRow: { alignSelf: 'stretch' as const, alignItems: 'center' as const },
   tip: {
     flexDirection: 'row' as const,
@@ -179,7 +181,7 @@ export const Toasts = memo(function Toasts({ bottom, hold }: { bottom: number; h
   useEffect(() => (open && keys ? closeOnKey(open) : undefined), [open, keys]);
   if (!items.length && !tip) return null;
   return (
-    <View style={[st.box, { bottom: bottom + u.size(12, 48) }]} accessibilityLiveRegion="polite">
+    <View style={[pe.boxNone, st.box, { bottom: bottom + u.size(12, 48) }]} accessibilityLiveRegion="polite">
       {items.map((x) => (
         <Toast key={x.id} item={x} u={u} />
       ))}
@@ -194,7 +196,7 @@ function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
   const enter = useFrom({ y: 12, opacity: 0 }, 200);
   const exit = useTo({ opacity: item.leaving ? 0 : 1 }, EXIT_MS);
   return (
-    <MotionView style={[st.none, exit as object]}>
+    <MotionView style={[pe.none, exit as object]}>
       <MotionView style={[st.toast, enter as object]}>
         {MOOD[item.tone] ? (
           <View style={st.markGap}>
@@ -218,8 +220,8 @@ function Tip({ item, leaving, u }: { item: TipItem; leaving: boolean; u: Ui }): 
   const exit = useTo({ y: leaving ? 12 : 0, opacity: leaving ? 0 : 1 }, EXIT_MS);
   const close = (): void => closeTip(item.id);
   return (
-    <MotionView style={[st.tipRow, exit as object]}>
-      <MotionView style={[st.tipRow, enter as object]}>
+    <MotionView style={[pe.boxNone, st.tipRow, exit as object]}>
+      <MotionView style={[pe.boxNone, st.tipRow, enter as object]}>
         <Pressable
           onPress={close}
           onPressOut={close}
