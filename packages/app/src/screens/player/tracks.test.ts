@@ -34,6 +34,10 @@ describe('a track', () => {
     expect(languageName('en-US', 'en')).toBe('English');
     expect(languageName('pob', 'it')).toBe('Portoghese');
     expect(languageName('ger', 'en')).toBe('German');
+    // OpenSubtitles' own codes.
+    expect(languageName('spl', 'it')).toBe('Spagnolo');
+    expect(languageName('zht', 'en')).toBe('Chinese');
+    expect(languageName('mne', 'en')).toBe('Serbian');
     expect(languageName('und', 'en')).toBeUndefined();
     expect(languageName('', 'en')).toBeUndefined();
     expect(languageName(undefined, 'it')).toBeUndefined();

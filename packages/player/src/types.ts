@@ -418,6 +418,10 @@ const ALIAS: Record<string, string> = {
   zhe: 'zh',
   ze: 'zh',
   spn: 'es',
+  // OpenSubtitles' Spanish (Latin America); Montenegrin, which has no two-letter code (its own would read 'mn',
+  // Mongolian), with Serbian.
+  spl: 'es',
+  mne: 'sr',
   ea: 'es',
   pom: 'pt',
   pb: 'pt',
