@@ -74,8 +74,12 @@ From `@monktv/player` (each build's entry):
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
-`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `PipRefusal`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
-`kindOf`, `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `PipRefusal`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `kindOf`,
+`LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`, and the languages (`src/language.ts`, CLDR's data in
+`src/cldr.ts`, written by `scripts/languages.ts`; the same on every engine, none has to have `Intl.DisplayNames`):
+`languageTag` (one canonical tag for any way a language is written: `'ger'`, `'ces'`, `'pob'` → `'pt-BR'`,
+`'zh-TW'` → `'zh-Hant'`, `'English'`; `''` for none), `languageKey` (its language alone: `'pt'`), `languageName`
+(`'pob'`, `'it'` → "Portoghese (Brasile)"; an unnamed code in capitals) and `languageEndonym` ("Deutsch").
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,

@@ -12,7 +12,11 @@ What is verified where, how to build, what the owners must decide, and the traps
   OpenSubtitles): the three chips under the bar, Audio with its one track checked and its line, Subtitles with English
   once ("10 ›") and its page and Back, a pick closing the panel and the chip saying it, Speed alone, the gear with
   Picture, Next episode and Skip only. Not seen there: the look's page, the "new" pill, Settings › Audio and subtitles
-  (only in Chromium); never on an iPhone. The title page opening complete (Dec 2026: `warmTitle`,
+  (only in Chromium); never on an iPhone. Language names from CLDR (8 Dec, iPhone 16 Simulator, iOS 27.2, Release
+  signed for the Simulator, the Stremio mock's subtitles): Hermes named sin, urd, fas, spl and pob in English and
+  Italian ("Singalese", "Urdu", "Persiano", "Spagnolo (America Latina)", "Portoghese (Brasile)"), Spanish's two files
+  on one row; Chromium 38 (`scripts/old-engines.ts`) named a profile's `urd` and `sin` in Settings › Audio e
+  sottotitoli. Not seen on an iPhone. The title page opening complete (Dec 2026: `warmTitle`,
   the Logo decided from memory, the cards in view warmed at rest) is measured in Chromium (`pnpm perf` loading:
   phone, CPU 4×, a card in view at rest tapped: logo and backdrop in the first frame in 3 of 3 runs, complete in
   364 ms median, was 645 ms with both late in 2 of 3) and seen on the Simulator (8 Dec, iPhone 18 Pro, iOS 27.2,

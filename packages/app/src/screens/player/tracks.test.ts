@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Track } from '@monktv/player/types';
+import { languageName, type Track } from '@monktv/player/types';
 import { strings } from './strings';
 import {
   audioLabel,
@@ -7,7 +7,6 @@ import {
   codecName,
   detailOf,
   kindOf,
-  languageName,
   newTracks,
   subtitleLabel,
   subtitleRows,
@@ -32,12 +31,13 @@ describe('a track', () => {
     expect(languageName('ita', 'it')).toBe('Italiano');
     expect(languageName('eng', 'it')).toBe('Inglese');
     expect(languageName('en-US', 'en')).toBe('English');
-    expect(languageName('pob', 'it')).toBe('Portoghese');
+    expect(languageName('pob', 'it')).toBe('Portoghese (Brasile)');
     expect(languageName('ger', 'en')).toBe('German');
     // OpenSubtitles' own codes.
-    expect(languageName('spl', 'it')).toBe('Spagnolo');
-    expect(languageName('zht', 'en')).toBe('Chinese');
+    expect(languageName('spl', 'it')).toBe('Spagnolo (America Latina)');
+    expect(languageName('zht', 'en')).toBe('Chinese (Traditional)');
     expect(languageName('mne', 'en')).toBe('Serbian');
+    expect(languageName('sin', 'it')).toBe('Singalese');
     expect(languageName('und', 'en')).toBeUndefined();
     expect(languageName('', 'en')).toBeUndefined();
     expect(languageName(undefined, 'it')).toBeUndefined();
@@ -78,6 +78,8 @@ describe('the Audio panel', () => {
     { id: '1', label: 'English', language: 'eng', channels: 2, codec: 'mp4a.40.2' },
     { id: '2', label: 'Commentary', language: 'eng', commentary: true },
     { id: '3', label: '' },
+    { id: '4', label: '', language: 'sin' },
+    { id: '5', label: '', language: 'und' },
   ];
 
   it("lists every track in the stream's order with its kind, channels and codec", () => {
@@ -85,8 +87,11 @@ describe('the Audio panel', () => {
       ['', 'Italian', '5.1 · E-AC3', 1, false],
       ['', 'English', 'Stereo · AAC', 1, true],
       ['', 'English', 'Commentary', 1, false],
-      ['', 'Track 4', '', 1, false],
+      ['', 'Track 1', '', 1, false],
+      ['', 'Sinhala', '', 1, false],
+      ['', 'Track 2', '', 1, false],
     ]);
+    expect(audioLabel({ audio, text: [], audioId: '5' }, 'en', en)).toBe('Track 2');
   });
 
   it('lists a single track too, checked, and its chip says its language and channels', () => {
@@ -203,6 +208,69 @@ describe('the Subtitles panel', () => {
     const names = items.slice(1).map((x) => x.title);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
     expect(items[1]!.head).toBe('Other languages');
+  });
+});
+
+describe('the Subtitles panel, every language named', () => {
+  // What OpenSubtitles v3 answered for one film (tt15398776), in its order, after the file's own tracks.
+  const V3 = (
+    'ara ben bul ces dan deu ell eng fas fin fra hrv ind ita jpn kor msa nld pol ron rus sin spa spl spn sqi ' +
+    'srp swe tha tur urd vie'
+  ).split(' ');
+  const film = (): Track[] => file.concat(V3.map((l, i) => os(`o${i}`, l)));
+
+  it("names every language OpenSubtitles answers, never by a track's number", () => {
+    const items = subtitleRows({ audio: [], text: film(), textId: 'o21' }, ['it', 'en'], 'it', it_);
+    const titles = items.map((x) => x.title);
+    expect(titles.filter((x) => /Traccia/.test(x))).toEqual([]);
+    expect(titles.slice(0, 3)).toEqual(['Disattivati', 'Italiano', 'Inglese']);
+    expect(items[3]!.head).toBe('Altre lingue');
+    for (const name of ['Singalese', 'Urdu', 'Persiano', 'Ceco', 'Tedesco', 'Spagnolo (America Latina)'])
+      expect(titles).toContain(name);
+    // 'spa' and 'spn' are one Spanish, Latin American Spanish its own row, next to it.
+    const es = titles.indexOf('Spagnolo');
+    expect(items[es]!.count).toBe(2);
+    expect(titles[es + 1]).toBe('Spagnolo (America Latina)');
+    // Each language once; the others by name.
+    expect(new Set(titles).size).toBe(titles.length);
+    const others = titles.slice(3);
+    expect(others).toEqual([...others].sort((a, b) => a.localeCompare(b, 'it')));
+    expect(subtitleLabel({ audio: [], text: film(), textId: 'o21' }, 'it', it_)).toBe('Singalese');
+  });
+
+  it("puts a profile language's regions right after it, each its own row", () => {
+    const text = [os('p0', 'pob'), os('p1', 'por'), os('p2', 'pob'), os('e0', 'eng'), os('z0', 'zht'), os('z1', 'chi')];
+    expect(rows(subtitleRows({ audio: [], text }, ['pt'], 'it', it_))).toEqual([
+      ['', 'Disattivati', '', 1, true],
+      ['', 'Portoghese', 'OpenSubtitles v3', 1, false],
+      ['', 'Portoghese (Brasile)', '', 2, false],
+      ['Altre lingue', 'Cinese', 'OpenSubtitles v3', 1, false],
+      ['', 'Cinese (tradizionale)', 'OpenSubtitles v3', 1, false],
+      ['', 'Inglese', 'OpenSubtitles v3', 1, false],
+    ]);
+    expect(rows(versionRows({ audio: [], text, textId: 'p2' }, 'pt-BR', 'it', it_))).toEqual([
+      ['', 'OpenSubtitles v3', 'File 1', 1, false],
+      ['', 'OpenSubtitles v3', 'File 2', 1, true],
+    ]);
+  });
+
+  it('names an unknown code in capitals, and numbers only the tracks with no language and no title', () => {
+    const text: Track[] = [
+      os('x0', 'eng'),
+      { id: 'a', label: '' },
+      { id: 'b', label: 'Director' },
+      { id: 'c', label: '', language: 'und' },
+      os('x1', 'isv'),
+    ];
+    expect(rows(subtitleRows({ audio: [], text, textId: 'c' }, ['en'], 'en', en))).toEqual([
+      ['', 'Off', '', 1, false],
+      ['', 'English', 'OpenSubtitles v3', 1, false],
+      ['', 'Track 1', 'In the file', 1, false],
+      ['', 'Director', 'In the file', 1, false],
+      ['', 'Track 2', 'In the file', 1, true],
+      ['Other languages', 'ISV', 'OpenSubtitles v3', 1, false],
+    ]);
+    expect(subtitleLabel({ audio: [], text, textId: 'c' }, 'en', en)).toBe('Track 2');
   });
 });
 

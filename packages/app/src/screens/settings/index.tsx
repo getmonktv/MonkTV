@@ -9,9 +9,10 @@ import { View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { CatalogError, createCatalog } from '@monktv/catalog';
 import { trailers } from '@monktv/player';
+import { languageName } from '@monktv/player/types';
 import { platform } from '../../platform';
 import { config } from '../../config';
-import { currentLocale, useStrings } from '../../i18n';
+import { currentLocale, useLang, useStrings } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
 import {
   getCatalog,
@@ -62,7 +63,6 @@ import {
   textPatch,
   withCurrent,
   type AddKind,
-  type MediaLang,
 } from './model';
 import { HomeRowsBody, RowForm, useHomeRows } from './HomeRows';
 import { AutoPick, QualityFilters } from './Playback';
@@ -542,7 +542,8 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   const text = useSettings(textChoice);
   const [choice, setChoice] = useState<Choice | undefined>();
   const art = useSampleArt();
-  const name = (v: string): string => (v ? (t.langs[v as MediaLang] ?? v) : t.deviceLanguage);
+  const lang = useLang();
+  const name = (v: string): string => (v ? (languageName(v, lang) ?? v) : t.deviceLanguage);
   const textName = (v: string): string => (v === 'off' ? t.subtitlesOff : name(v));
   return (
     <View testID="settings-tracks">

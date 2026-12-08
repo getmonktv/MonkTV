@@ -1,7 +1,7 @@
 import type { Dict } from '../../i18n';
 import type { GuideError, SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
-import type { AddErrorKey, AddGroup, AddKind, MediaLang } from './model';
+import type { AddErrorKey, AddGroup, AddKind } from './model';
 import type { GroundId, PigmentId } from '../../ui/theme';
 
 export type CategoryId = 'sources' | 'home' | 'playback' | 'tracks' | 'appearance' | 'adult' | 'profiles' | 'about';
@@ -192,7 +192,6 @@ export interface SettingsStrings {
   subtitleLanguage: string;
   subtitlesOff: string;
   deviceLanguage: string;
-  langs: Record<MediaLang, string>;
   // Adult content
   showAdult: string;
   /** Under Show adult content once a PIN is set. */
@@ -542,7 +541,6 @@ export const strings: Dict<SettingsStrings> = {
     subtitleLanguage: 'Subtitle language',
     subtitlesOff: 'Off',
     deviceLanguage: 'Device language',
-    langs: { en: 'English', it: 'Italian', es: 'Spanish', fr: 'French', de: 'German', pt: 'Portuguese' },
     showAdult: 'Show adult content',
     showAdultNote: 'Off at every start',
     pinSet: 'Set PIN',
@@ -915,7 +913,6 @@ export const strings: Dict<SettingsStrings> = {
     subtitleLanguage: 'Lingua sottotitoli',
     subtitlesOff: 'Disattivati',
     deviceLanguage: 'Lingua del dispositivo',
-    langs: { en: 'Inglese', it: 'Italiano', es: 'Spagnolo', fr: 'Francese', de: 'Tedesco', pt: 'Portoghese' },
     showAdult: 'Mostra contenuti per adulti',
     showAdultNote: 'Si spegne a ogni avvio',
     pinSet: 'Imposta PIN',

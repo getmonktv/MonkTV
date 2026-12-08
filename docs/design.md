@@ -565,12 +565,19 @@ What each component adds to that model (rest · focus · selected; pressed and d
   pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. The focus and the check
   start on what plays; only the rows in view are mounted (`FocusList`). A pick plays it and closes the panel, as
   ARVIO's. Rows (`screens/player/tracks.ts`): Lines with a note joined by " · ", named by their language in the app's
-  language ("Italiano", "Inglese"), else their title, else "Track 2".
+  language ("Italiano", "Inglese"), with the region or script that reads differently in brackets, so it sorts next to
+  its language ("Portoghese (Brasile)", "Spagnolo (America Latina)", "Cinese (tradizionale)", "Serbo (latino)"); a
+  code with no name is itself in capitals ("ISV"). A track with no language: its title, else "Track 2", its number
+  among such tracks only. Every device shows the same names (CLDR's, not the engine's).
   - **Audio**: every track in the stream's order; the note says Commentary, channels (Mono, Stereo, 5.1, 7.1), codec
     (ARVIO's names: E-AC3, AAC, TrueHD…) and the track's own title when it says more. One track: that row, checked, and
     "This file has one audio track". Under a hairline, Delay (−, value, +) where the engine has it.
   - **Subtitles**: Off; then each language once: the profile's languages in order of preference, the tracks with no
-    language, then "Other languages", every other language, by name. A language with one version is that track (its
+    language, then "Other languages", every other language, by name. A region or script that reads differently is a
+    language of its own, as ARVIO's (Brazilian and European Portuguese, Latin American Spanish, Traditional Chinese
+    are different subtitles to read), right after its language, which the profile's choice covers too ("Portoghese":
+    Portoghese, then Portoghese (Brasile)); any other region is its language (`en-US` is English, OpenSubtitles' `spa`
+    and `spn` one Spanish). A language with one version is that track (its
     note says where it comes from: "In the file", else the add-on's or server's name, then Forced, SDH, its title or
     release when it says more). A language with several shows their count and a chevron, and when one plays, the check
     and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then the add-ons'

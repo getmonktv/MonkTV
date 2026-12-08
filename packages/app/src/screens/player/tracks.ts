@@ -1,10 +1,11 @@
 // The rows of the player's Audio and Subtitles panels (docs/design.md › Audio, Subtitles), as ARVIO's phone panels:
-// each row names its language in the app's language, then says its kind and where it comes from ("In the file", the
-// add-on's name, the release). Audio keeps the stream's order. Subtitles: Off, each language once (the profile's in
-// order of preference, the tracks with no language, then Other languages by name); a language with several versions
-// opens its own page of them (the file's first, then the add-ons', best timed to the source first), each saying what
-// release it was made for. Pure: the panels draw what it returns.
-import { languageKey, type Track } from '@monktv/player/types';
+// each row names its language in the app's language (with the region or script that reads differently: "Portoghese
+// (Brasile)"), then says its kind and where it comes from ("In the file", the add-on's name, the release). Audio keeps
+// the stream's order. Subtitles: Off, each language once (the profile's in order of preference, each followed by its
+// variants, the tracks with no language, then Other languages by name); a language with several versions opens its own
+// page of them (the file's first, then the add-ons', best timed to the source first), each saying what release it was
+// made for. Pure: the panels draw what it returns.
+import { languageEndonym, languageKey, languageName, languageTag, type Track } from '@monktv/player/types';
 import { releaseOf, releaseWords } from '@monktv/sources';
 import type { Lang } from '../../i18n';
 
@@ -23,89 +24,6 @@ export interface TrackWords {
   matches: string;
   otherLanguages: string;
   subtitlesOff: string;
-}
-
-// ── Language names ──
-
-/** The names of the languages add-ons answer most, for engines without Intl.DisplayNames (Hermes, older TVs). */
-const NAMES: Record<string, [en: string, it: string]> = {
-  ar: ['Arabic', 'Arabo'],
-  bg: ['Bulgarian', 'Bulgaro'],
-  bn: ['Bangla', 'Bengalese'],
-  bs: ['Bosnian', 'Bosniaco'],
-  ca: ['Catalan', 'Catalano'],
-  cs: ['Czech', 'Ceco'],
-  da: ['Danish', 'Danese'],
-  de: ['German', 'Tedesco'],
-  el: ['Greek', 'Greco'],
-  en: ['English', 'Inglese'],
-  es: ['Spanish', 'Spagnolo'],
-  et: ['Estonian', 'Estone'],
-  eu: ['Basque', 'Basco'],
-  fa: ['Persian', 'Persiano'],
-  fi: ['Finnish', 'Finlandese'],
-  fr: ['French', 'Francese'],
-  he: ['Hebrew', 'Ebraico'],
-  hi: ['Hindi', 'Hindi'],
-  hr: ['Croatian', 'Croato'],
-  hu: ['Hungarian', 'Ungherese'],
-  id: ['Indonesian', 'Indonesiano'],
-  is: ['Icelandic', 'Islandese'],
-  it: ['Italian', 'Italiano'],
-  ja: ['Japanese', 'Giapponese'],
-  ko: ['Korean', 'Coreano'],
-  lt: ['Lithuanian', 'Lituano'],
-  lv: ['Latvian', 'Lettone'],
-  mk: ['Macedonian', 'Macedone'],
-  ms: ['Malay', 'Malese'],
-  nl: ['Dutch', 'Olandese'],
-  no: ['Norwegian', 'Norvegese'],
-  pl: ['Polish', 'Polacco'],
-  pt: ['Portuguese', 'Portoghese'],
-  ro: ['Romanian', 'Rumeno'],
-  ru: ['Russian', 'Russo'],
-  sk: ['Slovak', 'Slovacco'],
-  sl: ['Slovenian', 'Sloveno'],
-  sq: ['Albanian', 'Albanese'],
-  sr: ['Serbian', 'Serbo'],
-  sv: ['Swedish', 'Svedese'],
-  th: ['Thai', 'Thailandese'],
-  tr: ['Turkish', 'Turco'],
-  uk: ['Ukrainian', 'Ucraino'],
-  vi: ['Vietnamese', 'Vietnamita'],
-  zh: ['Chinese', 'Cinese'],
-};
-
-type Names = { of(code: string): string | undefined };
-const displayNames = new Map<string, Names | null>();
-function namesIn(lang: string): Names | null {
-  let n = displayNames.get(lang);
-  if (n === undefined) {
-    const DN = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => Names }).DisplayNames;
-    try {
-      n = DN ? new DN([lang], { type: 'language' }) : null;
-    } catch {
-      n = null; // no locale data
-    }
-    displayNames.set(lang, n);
-  }
-  return n;
-}
-
-/** A language's name in the app's language (or another), capitalised ("Italiano", "Inglese"); undefined when
- *  unknown. */
-export function languageName(code: string | undefined, lang: Lang | string): string | undefined {
-  const key = languageKey(code);
-  if (!/^[a-z]{2}$/.test(key) || key === 'un') return undefined;
-  let n: string | undefined;
-  try {
-    n = namesIn(lang)?.of(key);
-  } catch {
-    /* not a code it knows */
-  }
-  if (!n || n.toLowerCase() === key)
-    n = lang === 'it' || lang === 'en' ? NAMES[key]?.[lang === 'it' ? 1 : 0] : undefined;
-  return n ? n.charAt(0).toUpperCase() + n.slice(1) : undefined;
 }
 
 // ── What a track is ──
@@ -141,18 +59,20 @@ export function detailOf(t: Track, lang: Lang): string {
     .replace(PLAIN, ' ')
     .replace(/\b\d(\.\d)?\b/g, ' ')
     .replace(/\b(e-?ac-?3|ac-?3|aac|dts(-hd)?|truehd|atmos|opus|flac|mp3|dd\+?)\b/gi, ' ');
-  // Its name here, in English, in its own language ("Italiano"), its code.
+  // Its name here, in English, without its region or script, in its own language ("Italiano"), its code.
   const own = languageKey(t.language);
   for (const name of [
     languageName(t.language, lang),
     languageName(t.language, 'en'),
-    languageName(own, own),
+    languageName(own, lang),
+    languageName(own, 'en'),
+    languageEndonym(own),
     t.language,
   ])
     if (name) rest = rest.replace(new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), ' ');
   rest = rest.replace(/[\s()[\]{}\-–—_.,:;/|·•]+/g, ' ').trim();
-  // A language code alone ("ita", "eng"), or nothing left: the row's name says it already.
-  if (!rest || (/^[a-z]{2,3}$/i.test(rest) && languageName(rest, lang))) return '';
+  // Its language's code alone ("ita", "eng"), or nothing left: the row's name says it already.
+  if (!rest || languageKey(rest) === own) return '';
   return label;
 }
 
@@ -217,7 +137,7 @@ export function audioRows(s: TrackLists, lang: Lang, w: TrackWords): Row[] {
       key: t.id,
       id: t.id,
       count: 1,
-      title: trackTitle(t, i, lang, w),
+      title: trackTitle(s.audio, i, lang, w),
       note: dot([
         k.commentary && w.commentary,
         channelsName(t.channels, w),
@@ -251,15 +171,15 @@ function versionNote(t: Track, nth: number, lang: Lang, w: TrackWords): { from: 
   };
 }
 
-/** The subtitle tracks by language ('' for none), each language's the file's first, then the add-ons' as listed (best
- *  timed first: play/controller.ts timedFirst); and each track's number among its add-on's unnamed files of that
- *  language. */
-function byLanguage(text: readonly Track[], lang: Lang): { groups: Map<string, number[]>; nth: number[] } {
+/** The subtitle tracks by language tag ('pt', 'pt-BR'; '' for none), each language's the file's first, then the
+ *  add-ons' as listed (best timed first: play/controller.ts timedFirst); and each track's number among its add-on's
+ *  unnamed files of that language. */
+function byLanguage(text: readonly Track[]): { groups: Map<string, number[]>; nth: number[] } {
   const groups = new Map<string, number[]>();
   const order = text.map((_, i) => i).sort((a, b) => +(text[a]!.from !== undefined) - +(text[b]!.from !== undefined));
   for (const i of order) {
     const t = text[i]!;
-    const key = languageName(t.language, lang) ? languageKey(t.language) : '';
+    const key = languageTag(t.language);
     groups.set(key, (groups.get(key) ?? []).concat(i));
   }
   const nth = text.map(() => 0);
@@ -278,18 +198,18 @@ function byLanguage(text: readonly Track[], lang: Lang): { groups: Map<string, n
 
 /** The language a profile asks for first comes first. */
 const keysOf = (langs: readonly string[]): string[] =>
-  langs.map(languageKey).filter((k, i, a) => /^[a-z]{2}$/.test(k) && a.indexOf(k) === i);
+  langs.map(languageKey).filter((k, i, a) => !!k && a.indexOf(k) === i);
 
-/** The Subtitles panel's rows: Off; each language once (`langs`: the profile's, in order of preference, first; then
- *  each track with no language; then Other languages by name). A language with one version is that track; one with
- *  several says how many and, when one of them plays, which. */
+/** The Subtitles panel's rows: Off; each language once (`langs`: the profile's, in order of preference, first, each
+ *  followed by its regions and scripts by name; then each track with no language; then Other languages by name). A
+ *  language with one version is that track; one with several says how many and, when one of them plays, which. */
 export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang, w: TrackWords): Row[] {
   const out: Row[] = [{ key: 'off', id: null, count: 1, title: w.off, note: '', selected: !s.textId }];
-  const { groups, nth } = byLanguage(s.text, lang);
-  const wanted = keysOf(langs).filter((k) => groups.has(k));
-  const others = [...groups.keys()]
-    .filter((k) => k && !wanted.includes(k))
-    .sort((a, b) => languageName(a, lang)!.localeCompare(languageName(b, lang)!, lang));
+  const { groups, nth } = byLanguage(s.text);
+  const byName = (a: string, b: string): number => languageName(a, lang)!.localeCompare(languageName(b, lang)!, lang);
+  const tags = [...groups.keys()].filter(Boolean).sort(byName);
+  const wanted = keysOf(langs).flatMap((k) => tags.filter((t) => languageKey(t) === k));
+  const others = tags.filter((k) => !wanted.includes(k));
   const language = (key: string, head?: string): void => {
     const idx = groups.get(key)!;
     const playing = idx.find((i) => s.text[i]!.id === s.textId);
@@ -313,7 +233,7 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
       key: `#${t.id}`,
       id: t.id,
       count: 1,
-      title: trackTitle(t, i, lang, w),
+      title: trackTitle(s.text, i, lang, w),
       note: versionNote(t, 0, lang, w).from,
       selected: t.id === s.textId,
     });
@@ -326,7 +246,7 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
  *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else
  *  "File 2". */
 export function versionRows(s: TrackLists, key: string, lang: Lang, w: TrackWords): Row[] {
-  const { groups, nth } = byLanguage(s.text, lang);
+  const { groups, nth } = byLanguage(s.text);
   return (groups.get(key) ?? []).map((i) => {
     const t = s.text[i]!;
     const v = versionNote(t, nth[i]!, lang, w);
@@ -345,9 +265,16 @@ export function newTracks(frozen: readonly Track[], live: readonly Track[]): num
   return live.filter((t) => !had.has(t.id)).length;
 }
 
-/** A track's name alone: its language's, else its title, else "Track 2". */
-export const trackTitle = (t: Track, i: number, lang: Lang, w: Pick<TrackWords, 'track'>): string =>
-  languageName(t.language, lang) ?? (t.label || w.track.replace('{n}', String(i + 1)));
+/** The name of `list[i]` alone: its language's, else its title, else "Track 2", its number among the tracks of the
+ *  list with neither. */
+export function trackTitle(list: readonly Track[], i: number, lang: Lang, w: Pick<TrackWords, 'track'>): string {
+  const named = (t: Track): string | undefined => languageName(t.language, lang) ?? (t.label.trim() || undefined);
+  const name = named(list[i]!);
+  if (name) return name;
+  let n = 0;
+  for (let j = 0; j <= i; j++) if (!named(list[j]!)) n++;
+  return w.track.replace('{n}', String(n));
+}
 
 /** The phone's audio chip: the playing track's name and channels ("Italiano 5.1"); undefined: no audio known. */
 export function audioLabel(s: TrackLists, lang: Lang, w: TrackWords): string | undefined {
@@ -356,11 +283,11 @@ export function audioLabel(s: TrackLists, lang: Lang, w: TrackWords): string | u
     s.audio.findIndex((a) => a.id === s.audioId),
   );
   const t = s.audio[i];
-  return t ? [trackTitle(t, i, lang, w), channelsName(t.channels, w)].filter(Boolean).join(' ') : undefined;
+  return t ? [trackTitle(s.audio, i, lang, w), channelsName(t.channels, w)].filter(Boolean).join(' ') : undefined;
 }
 
 /** The phone's subtitles chip: the playing subtitle's name, else "Subtitles off". */
 export function subtitleLabel(s: TrackLists, lang: Lang, w: TrackWords): string {
   const i = s.text.findIndex((t) => t.id === s.textId);
-  return i >= 0 ? trackTitle(s.text[i]!, i, lang, w) : w.subtitlesOff;
+  return i >= 0 ? trackTitle(s.text, i, lang, w) : w.subtitlesOff;
 }

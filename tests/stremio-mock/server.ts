@@ -346,23 +346,26 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
           { id: 'b', url: `${origin}/media/subs.srt`, lang: 'eng' },
           { id: 'c', url: `${origin}/media/subs.srt?x`, lang: 'deu' },
           { id: 'd', url: `${origin}/media/subs.srt?for=${encodeURIComponent(vid)}`, lang: 'pob' },
-          // As OpenSubtitles answers: several files of a language, many languages; the English ones say what release
-          // they were made for (two of them RELEASE's), as its own fields do.
-          ...['eng', 'eng', 'eng', 'eng', 'fre', 'spa', 'spa', 'jpn', 'ara'].map((lang, i) => ({
-            id: `e${i}`,
-            url: `${origin}/media/subs.srt?n=${i}`,
-            lang,
-            ...(SUB_RELEASES[i]
-              ? {
-                  SubEncoding: 'UTF-8',
-                  m: 'i',
-                  g: '50',
-                  subtitleFileName: `${SUB_RELEASES[i]}.srt`,
-                  movieReleaseName: SUB_RELEASES[i]!.replace(/-HI$/, ''),
-                  fpsMilli: 23976,
-                }
-              : {}),
-          })),
+          // As OpenSubtitles answers: several files of a language, many languages, its own codes (spl: Latin
+          // American Spanish) and languages only CLDR names (sin, urd, fas: Hermes has no Intl.DisplayNames); the
+          // English ones say what release they were made for (two of them RELEASE's), as its own fields do.
+          ...['eng', 'eng', 'eng', 'eng', 'fre', 'spa', 'spa', 'jpn', 'ara', 'sin', 'urd', 'fas', 'spl'].map(
+            (lang, i) => ({
+              id: `e${i}`,
+              url: `${origin}/media/subs.srt?n=${i}`,
+              lang,
+              ...(SUB_RELEASES[i]
+                ? {
+                    SubEncoding: 'UTF-8',
+                    m: 'i',
+                    g: '50',
+                    subtitleFileName: `${SUB_RELEASES[i]}.srt`,
+                    movieReleaseName: SUB_RELEASES[i]!.replace(/-HI$/, ''),
+                    fpsMilli: 23976,
+                  }
+                : {}),
+            }),
+          ),
         ],
       });
       return;

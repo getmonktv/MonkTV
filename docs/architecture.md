@@ -56,6 +56,17 @@ app is its only caller.
   list them after the video's own tracks with `Track.from` (who gives them); the video's own tracks carry what the
   engine knows (`forced`, `sdh`, `commentary`, `channels`, `codec`: mpv's track-list, HLS renditions, `kind` of
   `<video>` and Vega tracks, Media3's MIME type), and a title only when the file has one: the app names languages.
+- **Languages** (`packages/player/src/language.ts`): one canonical tag for any way a track, add-on or profile writes a
+  language (`languageTag`: ISO 639-1, 639-2 B and T, 639-3, BCP 47, OpenSubtitles' own codes such as `pob`/`spl`/`zht`
+  and two-letter `pb`/`ea`/`sx`, a name such as "English"), its language alone (`languageKey`: what preferences and
+  the automatic pick compare) and its name in the app's language (`languageName`). Hermes and old TV engines have no
+  `Intl.DisplayNames`, so nothing uses it: the codes CLDR replaces and the names (en, it) come from CLDR itself,
+  packed into `cldr.ts` by `node scripts/languages.ts` (devDependencies `cldr-core`, `cldr-localenames-full`, pinned;
+  run it after bumping them). Every engine shows the same names, and unit tests see what a phone shows. A tag keeps a
+  script only when it is not the language's usual one (`zh-Hant`, `sr-Latn`) and a region only where it reads
+  differently (`pt-BR`, `es-419`, `fr-CA`; `en-US` is `en`, `es-ES` is `es`); a region of Chinese says its script.
+  Trap: two-letter prefixes are not codes (`ces` is Czech, `ce` Chechen), and some of OpenSubtitles' codes are other
+  languages' ISO 639-3 codes: its table comes first.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
 - **Live controls** (as ARVIO's full-screen HUD): Restart is the programme on air through catch-up, else

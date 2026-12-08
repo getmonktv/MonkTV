@@ -633,7 +633,7 @@ for (const mode of ['light', 'dark'] as const) {
       if (device === 'phone') await page.setViewportSize({ width: 390, height: 844 });
       await openApp(page);
       await saveSettings(page, { mode });
-      // The built-in add-on's host answers from the mock's subtitles-only add-on: 5 English files, 8 other languages.
+      // The built-in add-on's host answers from the mock's subtitles-only add-on: 5 English files, 11 other languages.
       await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
         const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/opensubs/`);
         await r.fulfill({ response: await r.fetch({ url }) });
@@ -679,7 +679,20 @@ for (const mode of ['light', 'dark'] as const) {
       await expect(sheet).toContainText('Other languages');
       if (device === 'tv') await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
       // Every other language once, by name: none is left out (the list mounts what is in view: scroll to the end).
-      const others = ['Arabic', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Spanish'];
+      // Its region where it reads differently, next to its language; languages no engine table had (Hermes: CLDR's).
+      const others = [
+        'Arabic',
+        'French',
+        'German',
+        'Italian',
+        'Japanese',
+        'Persian',
+        'Portuguese (Brazil)',
+        'Sinhala',
+        'Spanish',
+        'Spanish (Latin America)',
+        'Urdu',
+      ];
       const names: string[] = [];
       for (let pos = 2; pos < 2 + others.length; pos++) {
         if (device === 'tv') {
@@ -696,7 +709,7 @@ for (const mode of ['light', 'dark'] as const) {
       }
       expect(names).toEqual(others);
       // Spanish has two files: its count, and its page.
-      await expect(page.getByTestId('player-sub-lang-8')).toContainText('2');
+      await expect(page.getByTestId('player-sub-lang-10')).toContainText('2');
       await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}-others`);
       // Back closes the panel.
       if (device === 'tv') {

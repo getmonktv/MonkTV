@@ -206,6 +206,12 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.0)
+      cldr-core:
+        specifier: 49.0.0
+        version: 49.0.0
+      cldr-localenames-full:
+        specifier: 49.0.0
+        version: 49.0.0(cldr-core@49.0.0)
       es-check:
         specifier: 9.8.1
         version: 9.8.1
@@ -3062,6 +3068,14 @@ packages:
   ci-info@3.9.0:
     resolution: {integrity: sha512-NIxF55hv4nSqQswkAeiOi1r83xy8JldOFDTWiug55KBu9Jnblncd2U6ViHmYgHf01TPZS77NJBhBMKdWj9HQMQ==}
     engines: {node: '>=8'}
+
+  cldr-core@49.0.0:
+    resolution: {integrity: sha512-2Z2dYeDO95AbKIG9dIUdZy6DD4f0hhHjTYnaHZj/9JTQ82pX5EsJlCs2BXPWi4vd1d98MwotOivh4Uthxwri4A==}
+
+  cldr-localenames-full@49.0.0:
+    resolution: {integrity: sha512-nTBCysDVK+JHb2hPhb26fJGp9+Lw0mOiqVsJ/9aTEQIduBTnghTSLgZitsM7FLa1Vjr0K0hfBQMdBgoyDxK0nQ==}
+    peerDependencies:
+      cldr-core: 49.0.0
 
   cli-cursor@2.1.0:
     resolution: {integrity: sha512-8lgKz8LmCRYZZQDpRyT2m5rKJ08TnU4tR9FFFW2rxpxR1FzWi4PQ/NfyODchAatHaUgnSPVcx/R5w6NuTBzFiw==}
@@ -8742,6 +8756,12 @@ snapshots:
   ci-info@2.0.0: {}
 
   ci-info@3.9.0: {}
+
+  cldr-core@49.0.0: {}
+
+  cldr-localenames-full@49.0.0(cldr-core@49.0.0):
+    dependencies:
+      cldr-core: 49.0.0
 
   cli-cursor@2.1.0:
     dependencies:
