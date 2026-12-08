@@ -134,8 +134,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`
   (Stalker's `get_all_channels` too, inside `js.data`: no size cap), lists and guide stored in pages of ~1000 rows
   (`kvSetRows`) into the slot not in use, switched last; where storage refuses a page for room (a TV engine's few MB),
-  the previous list goes and the list is stored once. Browsers store values from 8 KB gzipped (CompressionStream,
-  `dom/storage.ts`), where the engine has it. A sync first drops what memory holds of the old lists; each
+  the previous list goes and the list is stored once. Browsers store values from 8 KB gzipped (`dom/storage.ts`:
+  CompressionStream, else fflate, loaded only on engines without it: webOS 3–5, Chromium 68). A sync first drops what memory holds of the old lists; each
   list is stored as soon as it has downloaded and then emptied (`Save`), so the next one downloads without it, and the
   guide gets only the channels' guide ids, shifts and catch-up days (`GuideChannels`). Text parsers copy what they keep
   (`own`): engines share a substring with the piece it was cut from, so kept names would hold the whole body. The

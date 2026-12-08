@@ -1,8 +1,8 @@
 // Browser storage: IndexedDB, else localStorage, else memory. file:// origins, private windows and some TV firmwares
 // block or break one of them, so every access is guarded and the first one that works is kept.
 // Secrets live in their own store. A browser cannot protect them better than the rest of the site's data: anyone with
-// access to the device profile can read them. Big kv values are stored gzipped where the browser can (a source's lists:
-// some TV engines give a site only a few MB, ~9 MB on a VIDAA U6).
+// access to the device profile can read them. Big kv values are stored gzipped (a source's lists: TV engines give a
+// site only a few MB, ~9 MB on a VIDAA U6, ~20 MB on a webOS 3 set).
 import { decode, encode, fromBase64, memoryKv, memorySecrets, toBase64 } from '../common';
 import type { Kv, SecretStore } from '../types';
 
@@ -20,8 +20,9 @@ interface Packed {
 }
 /** Values from this size on are gzipped: a source's lists are stored in pages of ~100–200 KB. */
 const PACK_FROM = 8 * 1024;
-/** CompressionStream: Chromium 80+, Safari 16.4+, Firefox 113+ (none in older TV engines: values stay plain). */
-const canPack =
+/** CompressionStream: Chromium 80+, Safari 16.4+, Firefox 113+. Older TV engines (webOS 3–5, Tizen and VIDAA on
+ *  Chromium 68) gzip with fflate, loaded only there: stored plain, a big source's lists overfill webOS 3's ~20 MB. */
+const nativeGzip =
   typeof CompressionStream === 'function' &&
   typeof DecompressionStream === 'function' &&
   typeof Response === 'function';
@@ -32,11 +33,19 @@ async function through(data: Uint8Array, t: CompressionStream | DecompressionStr
   );
 }
 
+async function gzip(data: Uint8Array): Promise<Uint8Array> {
+  return nativeGzip ? through(data, new CompressionStream('gzip')) : (await import('fflate')).gzipSync(data);
+}
+
+async function gunzip(data: Uint8Array): Promise<Uint8Array> {
+  return nativeGzip ? through(data, new DecompressionStream('gzip')) : (await import('fflate')).gunzipSync(data);
+}
+
 async function pack(v: string | Uint8Array): Promise<string | Uint8Array | Packed> {
   const text = typeof v === 'string';
-  if (!canPack || (text ? v.length : v.byteLength) < PACK_FROM) return v;
+  if ((text ? v.length : v.byteLength) < PACK_FROM) return v;
   try {
-    return { gz: await through(text ? new TextEncoder().encode(v) : v, new CompressionStream('gzip')), text };
+    return { gz: await gzip(text ? new TextEncoder().encode(v) : v), text };
   } catch (_e) {
     return v;
   }
@@ -45,7 +54,7 @@ async function pack(v: string | Uint8Array): Promise<string | Uint8Array | Packe
 async function unpack(v: unknown): Promise<unknown> {
   if (!v || typeof v !== 'object' || ArrayBuffer.isView(v) || !('gz' in v)) return v;
   const p = v as Packed;
-  const raw = await through(p.gz, new DecompressionStream('gzip'));
+  const raw = await gunzip(p.gz);
   return p.text ? new TextDecoder().decode(raw) : raw;
 }
 

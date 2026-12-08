@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { IDBFactory } from 'fake-indexeddb';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browserStorage } from '../src/dom/storage';
 import { chunkedSecrets, ENTRY_MAX, type SecureStoreLike } from '../src/native/secrets';
 import type { Kv, SecretStore } from '../src/types';
@@ -115,6 +115,31 @@ describe('browser storage', () => {
     expect(localStorage.getItem('t5.kv.bytes')!.charAt(0)).toBe('y');
     expect(await browserStorage('t5').kv.get('page')).toEqual(page);
     expect(Array.from((await browserStorage('t5').kv.get<Uint8Array>('bytes'))!)).toEqual(Array.from(bytes));
+  });
+
+  it('gzips with fflate where the engine has no CompressionStream (webOS 3–5, Chromium 68), and both read each other', async () => {
+    g.indexedDB = new IDBFactory();
+    await browserStorage('t6').kv.set('native', page);
+    vi.stubGlobal('CompressionStream', undefined);
+    vi.stubGlobal('DecompressionStream', undefined);
+    vi.resetModules();
+    try {
+      const old = (await import('../src/dom/storage')).browserStorage('t6');
+      await old.kv.set('page', page);
+      expect(await old.kv.get('page')).toEqual(page);
+      expect(await old.kv.get('native')).toEqual(page);
+      const raw = await new Promise<{ gz: Uint8Array }>((ok) => {
+        const r = (g.indexedDB as IDBFactory).open('t6');
+        r.onsuccess = () =>
+          (r.result.transaction('kv').objectStore('kv').get('page').onsuccess = (e) =>
+            ok((e.target as IDBRequest).result));
+      });
+      expect(raw.gz.byteLength).toBeLessThan(JSON.stringify(page).length / 5);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+    expect(await browserStorage('t6').kv.get('page')).toEqual(page);
   });
 
   describe('when localStorage is blocked too', () => {

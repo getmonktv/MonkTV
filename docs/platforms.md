@@ -401,6 +401,9 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 - **Theme.** Dark by default. [color](https://webostv.developer.lge.com/develop/guides/color)
 - **Chromium by version.** webOS 3 (2016–17) 38, webOS 4 (2018–19) 53, webOS 5 (2020) 68, webOS 6 (2021) 79, webOS 22 87, webOS 23 94, webOS 24 108, webOS 25 120, webOS 26 132. [web engine](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
 - **`play()` returns nothing before Chromium 50** (webOS 3 and 4; seen on a webOS 3 TV): never chain `.catch` on it.
+- **Storage on webOS 3: ~20 MB** (seen on a webOS 3 set: `webkitTemporaryStorage` quota 19.9 MB; a big Xtream source's
+  lists stored plain reached 21.9 MB, then every write failed with `QuotaExceededError` and syncs failed). Chromium 38
+  has no CompressionStream: big values go gzipped with fflate.
 
 ### Hisense VIDAA
 
