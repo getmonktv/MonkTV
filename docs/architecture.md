@@ -358,7 +358,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   Search's My library scope (`viewTitles` with the query over every list).
 - **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
-  on a Continue watching card that resumes (the title page's Play resumes; it has no Start over, as ARVIO). Said once
+  on a Continue watching card that resumes (the title page's Play resumes; it has no Start over, as ARVIO). A Continue
+  watching card (its tap plays; `shell/continue.tsx`: its cards, `ContinueMenu`) also has More info, second as ARVIO's Details: `titlePage` opens it complete
+  (`openTitle`), a series' on the episode's season (`params.season`); its lines are `<id>-details`, since `home-info`
+  is the billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
   focus goes back to the card.
 - **Held presses** (every `onLongPress`: card actions, Library covers, channels and categories, a Play order row's

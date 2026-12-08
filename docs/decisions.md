@@ -14,6 +14,9 @@ applies it, so both owners and their agents share it.
   native or desktop app for that device. It never just says "unsupported".
 - **The Library's lists are the user's own**, kept on the device: Watchlist, Favourites and the lists the user makes,
   only to keep titles in order. They never appear on Home; Home's rows live in Settings, a separate thing (Dec 2026).
+- **More info from a Continue watching card** (owners, 8 Dec 2026): its tap plays, so its held menu has More info,
+  second as ARVIO's Details, opening the title page (a series' on that episode's season). Cards whose tap opens the
+  page do not repeat it.
 - **ARVIO is the reference** for UX (CLAUDE.md); better is welcome, extras that stray from it are not.
 - **Menu order** on wide screens and TVs: Search, Home, Movies, Series, TV, Library, Settings. TV sits with the other
   things to watch, before the Library (ARVIO, which has no Movies and Series sections, puts it after its Library)

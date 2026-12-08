@@ -532,6 +532,13 @@ What each component adds to that model (rest · focus · selected; pressed and d
   add-on or a server is asked only about the title the user rests on (a TV card focused at rest, a held card, the
   title page): scrolling never sends a request. Once a phone's or a mouse's view rests, the catalog alone is asked
   about the cards in view (their logos: TMDB's images, at most 8 a row), never a source.
+- **Card menus** (a held card, a held OK or the Menu key; ARVIO's MediaContextMenu): a sheet on phones, a centred
+  dialog elsewhere, titled with the title's name; what the card's tap does is not repeated. A Continue watching card
+  (Home's row), whose tap plays: Start over (when it resumes), More info (the info icon and the
+  billboard's words; second, as ARVIO's Details after Play; the title page complete, a series' on that episode's
+  season), Watchlist, watched (films), Add to list…, Remove from Continue watching (focused first on a remote). Every
+  other title card, whose tap opens the title page: Watchlist, watched, Add to list…. Search's results have no menu,
+  as ARVIO's. Back from what the menu opened comes to the held card.
 - **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
   user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
   then a format the device only may play, then one it cannot): the list's order is the retry order, so no row is

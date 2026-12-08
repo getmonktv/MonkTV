@@ -178,7 +178,7 @@ export function useRowWindow(
 export function useStartTitle(leave: () => void) {
   const pt = useStrings(playStrings);
   return useCallback(
-    (title: Title, e: ContinueEntry | undefined, fromStart = e?.upNext) => {
+    (title: Title, e: ContinueEntry | undefined, fromStart: boolean | undefined = e?.upNext) => {
       if (!sources.getState().entries.some((x) => x.enabled && playable(x))) {
         toast(pt['no-sources'], 'still');
         return;

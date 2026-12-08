@@ -1,11 +1,25 @@
 // Home as a user meets it: rows in the user's order (moved, reset), rows of their own (TMDB filters, pasted TMDB links:
 // a list, a person, a collection, a studio; an MDBList link refused on the web), the hero picked per visit (a phone
 // swipes through the visit's heroes; a restart picks another), the TV heading of the focused row, Continue watching with
-// the title logo and the minutes left, a title taken off Continue watching (a held finger, a held OK), the billboard's
+// the title logo and the minutes left, a title taken off Continue watching (a held finger, a held OK), its More info
+// (the title page, a series' on the episode's season; a held finger, the Menu key), the billboard's
 // skeleton, the launch screen, and a first run's Get started card (taps and keys). Offline against the mocks.
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
-import { focusedTestId, getKv, holdOk, mock, openApp, openSettings, press, putKv, restartWith, shot } from './helpers';
+import {
+  aSeriesWithSeason2,
+  focusedTestId,
+  getKv,
+  holdOk,
+  holdTouch,
+  mock,
+  openApp,
+  openSettings,
+  press,
+  putKv,
+  restartWith,
+  shot,
+} from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
@@ -17,10 +31,7 @@ const homeRows = (page: Page): Promise<string[]> =>
 
 /** A series of the mock catalog, half watched at S2 E5 (23 min left), with a title logo. */
 async function seedContinue(page: Page): Promise<string> {
-  const r = (await (await fetch(`${mock()}/tmdb/3/tv/popular?api_key=tmdb-test-key&language=en-US&page=1`)).json()) as {
-    results: { id: number; name: string; backdrop_path?: string }[];
-  };
-  const s = r.results.find((x) => x.backdrop_path)!;
+  const s = await aSeriesWithSeason2();
   const id = `tmdb:tv:${s.id}`;
   await putKv(page, 'app:user', [
     {
@@ -84,6 +95,29 @@ const rowLine = (page: Page, name: string | RegExp) =>
 
 test.describe('phone', () => {
   test.use(PHONE);
+
+  test('H10. @phone a held Continue watching card: More info, second, opens the series on its season', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let name = '';
+    await restartWith(page, async () => (name = await seedContinue(page)));
+    await holdTouch(page, 'card-home-continue-0');
+    const sheet = page.getByTestId('home-actions');
+    await expect(sheet).toContainText(name);
+    const lines = await sheet
+      .locator('[data-testid^="home-"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(lines.filter((x) => x !== 'home-actions').slice(0, 2)).toEqual(['home-restart', 'home-details']);
+    await expect(page.getByTestId('home-details')).toContainText('More info');
+    await shot(page, 'H10-phone-actions');
+    await page.getByTestId('home-details').click();
+    await expect(page.getByTestId('title-name')).toContainText(name);
+    await expect(page.getByTestId('title-season-2')).toHaveAttribute('aria-selected', 'true');
+    await shot(page, 'H10-phone-info');
+    await page.goBack();
+    await expect(page.getByTestId('card-home-continue-0')).toBeVisible();
+  });
 
   test('H2. @phone a row of filters: preview, add after Continue watching, edit, remove', async ({ page }) => {
     await openApp(page);
@@ -197,5 +231,27 @@ test.describe('TV size', () => {
     await restartWith(page, async () => undefined);
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
+  });
+
+  test('H11. TV keys: the Menu key on a Continue watching card, More info: the title page, Back to the card', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let names = { series: '', film: '' };
+    await restartWith(page, async () => (names = await seedTwo(page)));
+    await press(page, 'ArrowDown', 1, 400);
+    await press(page, 'ArrowRight', 1, 300);
+    expect(await focusedTestId(page)).toBe('card-home-continue-1');
+    await press(page, 'm', 1, 400);
+    await expect(page.getByTestId('home-actions')).toContainText(names.film);
+    await expect(page.getByTestId('home-details')).toBeVisible();
+    for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'home-details'; i++) await press(page, 'ArrowUp', 1, 200);
+    expect(await focusedTestId(page)).toBe('home-details');
+    await shot(page, 'H11-tv-info-focused');
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('title-name')).toContainText(names.film);
+    await shot(page, 'H11-tv-title');
+    await press(page, 'Escape', 1, 600);
+    await expect.poll(() => focusedTestId(page)).toBe('card-home-continue-1');
   });
 });

@@ -490,6 +490,19 @@ export async function openSection(page: Page, id: (typeof SECTIONS)[number]): Pr
   await press(page, 'Enter', 1, 400);
 }
 
+/** A popular series of the mock catalog with a backdrop and at least two seasons (one in progress at S2 E5). */
+export async function aSeriesWithSeason2(): Promise<{ id: number; name: string; backdrop_path: string }> {
+  const tmdb = async <T>(path: string): Promise<T> =>
+    (await (await fetch(`${mock()}/tmdb/3/${path}?api_key=tmdb-test-key&language=en-US&page=1`)).json()) as T;
+  const { results } = await tmdb<{ results: { id: number; name: string; backdrop_path?: string }[] }>('tv/popular');
+  for (const x of results) {
+    if (!x.backdrop_path) continue;
+    const d = await tmdb<{ number_of_seasons?: number }>(`tv/${x.id}`);
+    if ((d.number_of_seasons ?? 0) >= 2) return { id: x.id, name: x.name, backdrop_path: x.backdrop_path };
+  }
+  throw new Error('no series with two seasons in the mock');
+}
+
 /** The first title of the mock catalog's trending movies, as TMDB names it. */
 export async function aMovieName(): Promise<string> {
   const r = (await (

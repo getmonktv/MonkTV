@@ -16,8 +16,6 @@ export const strings: Dict<{
   sourceGone: string;
   resumeEp: string;
   playEp: string;
-  nextEpisode: string;
-  minLeft: string;
   heroPage: string;
   /** The one-time hint for the held card, by touch and by remote. */
   /** A custom row's name when nothing narrows it. */
@@ -36,8 +34,6 @@ export const strings: Dict<{
     sourceGone: 'The source of this channel was removed. Add it again in Settings.',
     resumeEp: 'Resume · {ep}',
     playEp: 'Play · {ep}',
-    nextEpisode: 'Next episode',
-    minLeft: '{n} min left',
     heroPage: 'Title {n} of {total}',
     rowName: {
       movie: {
@@ -67,8 +63,6 @@ export const strings: Dict<{
     sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo in Opzioni.',
     resumeEp: 'Riprendi · {ep}',
     playEp: 'Riproduci · {ep}',
-    nextEpisode: 'Prossimo episodio',
-    minLeft: 'ancora {n} min',
     heroPage: 'Titolo {n} di {total}',
     rowName: {
       movie: {

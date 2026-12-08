@@ -188,7 +188,10 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     () => (base ? targetOf(base, seasons, entries, (k) => user.resumeAt(k)) : {}),
     [base, seasons, entries],
   );
-  const [picked, setPicked] = useState<number | undefined>(saved?.season);
+  // A Continue watching card's More info opens on its episode's season (`params.season`).
+  const [picked, setPicked] = useState<number | undefined>(
+    saved?.season ?? (typeof params.season === 'number' ? params.season : undefined),
+  );
   const season =
     picked !== undefined && seasons.some((s) => s.number === picked)
       ? picked

@@ -16,14 +16,13 @@ import { trailers } from '@monktv/player';
 import { ScrollView, View } from 'react-native';
 import type { Catalog, Row as CatalogRow, Option, Title } from '@monktv/catalog';
 import type { Channel } from '@monktv/sources';
-import { episodeCode, useLang, useStrings } from '../../i18n';
+import { useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useKey, type Params } from '../../nav';
 import { player, usePlay, type Zap } from '../../play';
 import { animation, platform } from '../../platform';
 import {
-  minutesLeft,
   openTitle,
   recentHeroes,
   sources,
@@ -32,7 +31,6 @@ import {
   useSettings,
   useUser,
   type ContinueEntry,
-  type UserEntry,
 } from '../../state';
 import {
   Notice,
@@ -53,6 +51,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
+import { ContinueMenu, episodeLabel, useContinueCards } from '../../shell/continue';
 import { useAddonRows } from './addons';
 import { openSettings } from '../../shell/sections';
 import { usePullSearch } from '../../shell/pull';
@@ -102,9 +101,6 @@ const notTitles = (b: Block | undefined): boolean => !!b && (b.kind === 'favs' |
 
 /** The streaming services of each catalog, once asked: Back to Home shows them at once. */
 const servicesOf = new WeakMap<Catalog, Option[]>();
-
-const episodeLabel = (e: UserEntry): string | undefined =>
-  e.season !== undefined && e.episode !== undefined ? episodeCode(e.season, e.episode) : undefined;
 
 /** The visit's heroes, picked once per catalog when the rows they come from have answered (or failed). */
 function visitOf(
@@ -261,26 +257,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // ── Blocks ──
   // Per row's titles, the watched set and the layout: a row's cards keep their identity until one changes.
   const cards = useRef(new WeakMap<Title[], { seen: Set<string>; large: boolean; items: CardItem[] }>());
-  const contItems = useMemo(
-    () =>
-      cont.map((e): CardItem => {
-        const x = e.title!;
-        const left = minutesLeft(e.position, e.duration);
-        return {
-          id: e.key,
-          title: x.name,
-          image: large ? (x.poster ?? x.backdrop) : (x.backdrop ?? x.poster),
-          backdrop: large ? x.backdrop : undefined,
-          mark: x.logo,
-          sub:
-            [episodeLabel(e), e.upNext ? t.nextEpisode : left ? t.minLeft.replace('{n}', String(left)) : undefined]
-              .filter(Boolean)
-              .join(' · ') || undefined,
-          progress: e.duration && e.position ? e.position / e.duration : undefined,
-        };
-      }),
-    [cont, t, large],
-  );
+  const contItems = useContinueCards(cont, large);
   const favItems = useMemo(
     () =>
       favs.map((e): CardItem => ({
@@ -471,8 +448,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const latest = useRef({ blocks, data, cont, favs, mine, services: serviceList });
   latest.current = { blocks, data, cont, favs, mine, services: serviceList };
   const place = useRef<{ row?: string; pos?: number }>({});
+  // Left from a held card's menu (Start over, More info): Back comes to that card, not to the menu's line.
   const leave = useCallback(() => {
-    const focus = getCurrentFocusKey();
+    const a = actionsNow.current;
+    if (a) place.current = { row: a.row, pos: a.pos };
+    const focus = a?.remote ? `home-${a.row}-${a.pos}` : getCurrentFocusKey();
     save({ focus: focus || undefined, ...place.current, hero: heroNow.current });
   }, [save]);
   const pull = usePullSearch({ top, onScroll, leave });
@@ -558,6 +538,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const [actions, setActions] = useState<
     { title: Title; row: string; pos: number; entry?: ContinueEntry; remote: boolean } | undefined
   >();
+  const actionsNow = useRef(actions);
+  actionsNow.current = actions;
   const onLongPressItem = useCallback((row: string, pos: number) => {
     const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
     const title = entry ? entry.title : titleAt(row, pos);
@@ -573,22 +555,28 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     return true;
   }, !actions);
   const refocus = useRef<{ row: string; pos: number; at: number } | undefined>(undefined);
-  const dismiss = useCallback(() => {
-    if (!actions?.entry) return;
-    setActions(undefined);
-    if (actions.remote) refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
-    user.dismiss(actions.entry.title!.id);
+  const removed = useCallback(() => {
+    if (actions?.remote) refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
   }, [actions, ids]);
-  const startOver = useCallback(() => {
-    const e = actions?.entry;
-    if (!e?.title) return;
-    startTitle(e.title, e, true);
-  }, [actions, startTitle]);
+  const playEntry = useCallback(
+    (e: ContinueEntry, fromStart: boolean) => startTitle(e.title!, e, fromStart),
+    [startTitle],
+  );
+  const openEntry = useCallback(
+    (p: Params) => {
+      leave();
+      nav.push('title', p);
+    },
+    [leave],
+  );
   const onAction = useCallback(
     (what: 'watchlist' | 'watched' | 'lists') => {
       // Off the Watchlist: its row loses the card.
       if (actions?.remote && actions.row === 'list' && what === 'watchlist')
         refocus.current = { row: 'list', pos: actions.pos, at: ids.indexOf('list') };
+      // A film marked watched leaves Continue watching.
+      if (actions?.remote && actions.row === 'continue' && what === 'watched' && actions.title.type === 'movie')
+        refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
     },
     [actions, ids],
   );
@@ -752,19 +740,18 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         {rows}
       </ScrollView>
       {pull.cue}
-      {actions ? (
-        <CardMenu
+      {actions?.entry ? (
+        <ContinueMenu
           id="home"
-          title={actions.title}
+          entry={actions.entry}
+          play={playEntry}
+          open={openEntry}
           onClose={() => setActions(undefined)}
           onDone={onAction}
-          onDismiss={actions.entry ? dismiss : undefined}
-          onStartOver={
-            actions.entry && !actions.entry.upNext && user.resumeAt(actions.entry.key) !== undefined
-              ? startOver
-              : undefined
-          }
+          onRemove={removed}
         />
+      ) : actions ? (
+        <CardMenu id="home" title={actions.title} onClose={() => setActions(undefined)} onDone={onAction} />
       ) : null}
     </View>
   );
