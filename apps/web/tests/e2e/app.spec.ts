@@ -566,6 +566,28 @@ test.describe('phone', () => {
     // On the screen's left, right and bottom edges, as classic bottom sheets (owners, 8 Dec 2026).
     const panel = (await page.getByTestId('title-add-sheet-panel').boundingBox())!;
     expect([panel.x, panel.width, panel.y + panel.height]).toEqual([0, 390, 844]);
+    // The screen's height changes while it is open (a keyboard, a resized window): it stays on the screen, never
+    // sliding in again from below it.
+    await page.evaluate(() => {
+      const w = window as unknown as { below: number; watch: boolean };
+      w.below = -Infinity;
+      w.watch = true;
+      const step = (): void => {
+        const p = document.querySelector('[data-testid="title-add-sheet-panel"]');
+        if (!p || !w.watch) return;
+        w.below = Math.max(w.below, p.getBoundingClientRect().top - window.innerHeight);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    await page.setViewportSize({ width: 390, height: 600 });
+    await settle(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await settle(page);
+    expect(await page.evaluate(() => (window as unknown as { below: number }).below)).toBeLessThan(0);
+    await page.evaluate(() => {
+      (window as unknown as { watch: boolean }).watch = false;
+    });
     // ✕ slides it down off the screen, never back up first; Play opens it again.
     await page.evaluate(() => {
       const w = window as unknown as { tops: number[] };

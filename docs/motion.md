@@ -152,10 +152,11 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - **Exit dialog**: the dialog enters (220) and the mark goes Awake → Still (120 crossfade).
 - **Wrong PIN**: the line appears with one nudge, translateX 6 → 0, 200 ENTER.
 - **Sheets and dialogs** (sheets: owners, 8 Dec 2026): a sheet slides up from fully below the screen to rest (`enter`
-  220 ENTER, from a screen's height down: it is not measured yet) over its cover fading in (180), and slides down fully
-  off the screen whatever closes it (✕, the cover, Back, the grabber, a choice), `exit` 200 EXIT, as its cover fades
-  out. A drag that closes it goes on from where the finger left it (the drag's own slide out; the exit then moves it
-  out of sight only). Wide screens' side sheet comes in from past the right edge and leaves to it. The layer keeps a
+  220 ENTER, from a screen's height down: it is not measured yet; taken once as it opens, so a keyboard or a resized
+  window never plays it again) over its cover fading in (180), and slides down fully off the screen whatever closes it
+  (✕, the cover, Back, the grabber, a choice), `exit` 200 EXIT, by its own height (to the screen's bottom when the
+  layer is lifted above a native keyboard), as its cover fades out. A drag that closes it goes on from where the
+  finger left it (the drag's own slide out; the exit then moves it out of sight only). Wide screens' side sheet comes in from past the right edge and leaves to it. The layer keeps a
   leaving sheet those 200 ms (`Portal`'s `exitMs`), taking no key, touch or focus, and nothing waits for it. The panel
   never fades in: iOS 26's glass inside a transparent view stays clear. Dialogs zoom in (scale 0.96 → 1, 200) and the
   layer fades them out (150). Reduced motion: the sheet shows at once and fades out in place, covers fade; Animations

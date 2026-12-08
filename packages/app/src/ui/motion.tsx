@@ -138,6 +138,11 @@ export function sheetAt(stacked: boolean, away: number, leaving: boolean, reduce
   };
 }
 
+/** How far a phone's sheet slides down to leave (px), from where it was laid out in the layer: its own height (it sits
+ *  on the layer's bottom), or down to the screen's bottom when the layer is lifted above a keyboard (native). The web's
+ *  keyboard shrinks the screen's height (the visual viewport), not the layer: the screen alone would leave it in view. */
+export const sheetDrop = (top: number, height: number, screen: number): number => Math.max(height, screen - top);
+
 /** A released drag of a sheet (dy in px, vy in px/ms): past a quarter of its height, or a flick down, closes it. */
 export function sheetEnd(dy: number, vy: number, height: number): boolean {
   return dy > 0 && (dy > 0.25 * height || vy > 0.5);

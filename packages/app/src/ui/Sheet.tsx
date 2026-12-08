@@ -24,7 +24,7 @@ import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Mark, type Mood } from './Mark';
 import { Portal } from './Layer';
-import { MotionView, sheetAt, sheetEnd, useFrom, useTo } from './motion';
+import { MotionView, sheetAt, sheetDrop, sheetEnd, useFrom, useTo } from './motion';
 import { Pressable, leavingFocus } from './press';
 import { color, motion, scheme, themed, useChrome, useUi } from './theme';
 import { Text } from './Text';
@@ -211,12 +211,15 @@ function SheetBody(p: SheetProps): ReactElement {
   const r = c.sheetRadius;
   const maxHeight = u.height - insets.top - 24;
   const inset = sideInset(u);
-  // It slides in from fully off the screen, below it (before it is measured: the screen's height) or past the right
-  // edge, and leaves to there. No fade on the panel as it enters: UIKit never draws a glass effect laid out inside a
-  // transparent view, so a sheet that faded in from 0 stayed clear glass on iOS 26. A drag that closed it has already
-  // taken it off (the view the finger moves), so its slide goes on from there.
-  const away = u.stacked ? u.height - at.top : u.px(720) + inset;
-  const enter = useFrom(u.stacked ? { y: u.height } : { x: away }, motion.enterMs);
+  // It slides in from fully off the screen, below it (a screen's height: it is not measured yet) or past the right
+  // edge, taken once as it opens: on the web a keyboard or a resized window changes the screen's size, and a new start
+  // would play the slide-in again. It leaves fully off (sheetDrop; wide screens: past the right edge). No fade on the
+  // panel as it enters: UIKit never draws a glass effect laid out inside a transparent view, so a sheet that faded in
+  // from 0 stayed clear glass on iOS 26. A drag that closed it has already taken it off (the view the finger moves), so
+  // its slide goes on from there.
+  const [from] = useState(() => (u.stacked ? { y: u.height } : { x: u.px(720) + inset }));
+  const away = u.stacked ? sheetDrop(at.top, at.height, u.height) : u.px(720) + inset;
+  const enter = useFrom(from, motion.enterMs);
   const leave = useTo(sheetAt(u.stacked, away, leaving, animation.reduced), motion.exitMs, 'exit');
   // Phones and tablets: on the left, right and bottom edges, rounded only at the top, its content clear of the home
   // indicator (glass too: no floating sheet). Wide screens: a panel inside the right edge.
