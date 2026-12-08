@@ -436,7 +436,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   opens); Android's stretch reports no offset and its scroll view takes the touch from React at its slop, so a drag
   counts that began at the top going down (the moves React saw first), ended at the top and lasted 250 ms (no cue,
   no haptic); the DOM reads each touch's pageY (WebKit's TouchEvent has one of its own, always 0). Told once
-  (`pull-search`), after the held card's hint.
+  (`pull-search`), one tip at a time with the held card's.
 - **Focus** is norigin everywhere. Screen keys go through `platform.onKey` (newest first); the shell's Back ladder is
   the oldest: pop, menu, then the device's root Back (`platform.rootBack`, docs/platforms.md): Samsung, LG and Hisense ask in a dialog where only Exit leaves; Android, Android TV, Fire TV and Apple TV leave at once; web and desktop stay. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven

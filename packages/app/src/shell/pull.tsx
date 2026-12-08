@@ -2,14 +2,13 @@
 // device's own overscroll: iOS's rubber band with a selection haptic at the threshold, Android's stretch, a browser's
 // touches; platform.usePullDown). The only way in that scopes it: Search's button always starts on everything. Only a
 // section's root on a phone, never a pushed page, the player, a sheet or a dialog. Told once (docs/design.md "Told
-// once"), after the held card's hint.
+// once").
 import { useCallback, useState, type ReactElement } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { PullDownOptions } from '@monktv/platform/types';
 import { useStrings } from '../i18n';
 import { usePushed } from '../nav';
 import { platform } from '../platform';
-import { useHint } from '../state';
 import { Icon } from '../ui/Icon';
 import { color } from '../ui/theme';
 import { useHintToast } from './hints';
@@ -51,9 +50,7 @@ export function usePullSearch(o: {
     openSearch({}, scopeHere());
   }, [leave]);
   const handlers = usePullDown({ enabled: on, onArm, onPull, ...(o.onScroll ? { onScroll: o.onScroll } : {}) });
-  // After the held card's hint: two hints at once would cover each other.
-  const [cardHint] = useHint('home-hold');
-  useHintToast('pull-search', t.pullSearch, on && !cardHint);
+  useHintToast('pull-search', t.pullSearch, on);
   const d = 44;
   const cue =
     armed && on ? (
