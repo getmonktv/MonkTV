@@ -266,7 +266,15 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
-  `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
+  `<key>:<id>`. A new device or profile starts with its first run (`screens/settings/Setup.tsx`): `Profile.setup` is
+  the step it is on (`'name' | 'avatar' | 'list'`; a kids profile has no List, `stepsOf`), kept at each change, forward
+  and back, and absent once done (`finishSetup`); a stored `true` of before resumes on List once named, else on Name.
+  A new device's one profile (`main`, `draftOf([])`) is kept at once. Add profile (`startProfile(from)`) adds a draft
+  (`draftOf`: no name, a free colour, another avatar) and switches to it, so the draft is the profile in use and a
+  source added on its List is its own; Back on its Name (`cancelProfile`) switches back to the one before and removes
+  the draft with its keys, then "Who's watching?" shows again where Add was pressed there (memory only: `adding`).
+  At start a profile left unnamed beside others (the app closed on its Name step) is dropped with its keys
+  (`load`), and the first profile takes its place if it was in use.
   Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
   (`dropOldAccounts`).
   - **Avatars** (the dialog as ARVIO's, the drawings our own): a profile shows its photo, else one of the 18 brush

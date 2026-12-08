@@ -16,7 +16,7 @@ import {
 import { config } from '../config';
 // The palette alone (a leaf module): whether logos show.
 import { color } from '../ui/theme';
-import { createProfiles, dropOldAccounts, listsKey, settingsKey, userKey } from './profiles';
+import { createProfiles, draftOf, dropOldAccounts, listsKey, settingsKey, userKey } from './profiles';
 import { createLists } from './lists';
 import { createSettings, orderNames, type OpenGroups } from './settings';
 import { createSources } from './sources';
@@ -191,9 +191,43 @@ export async function removeProfile(id: string): Promise<void> {
   if (!profiles.getState().list.some((p) => p.id === id)) await sources.removeOwned(id);
 }
 
-/** The guided setup of the profile in use is done: the sections show. */
+/** The first run of the profile in use is done: the sections show. */
 export function finishSetup(): void {
-  profiles.edit(profiles.getState().current, { setup: false });
+  adding = undefined;
+  profiles.edit(profiles.getState().current, { setup: undefined });
+}
+
+/** Where Add profile was pressed: "Who's watching?" at start or from Settings, or Settings › Profiles. */
+export type AddedFrom = 'start' | 'closable' | 'settings';
+/** The profile being added and what was in use before it, while its first run lasts (memory only: a draft left unnamed
+ *  is dropped at the next start). */
+let adding: { id: string; back: string; from: AddedFrom } | undefined;
+
+/** Add profile: a draft (no name yet: a free colour, another avatar) is made and becomes the profile in use with its
+ *  empty data, so its first run shows at Name and a source added there is its own. `restart`: the screens start over
+ *  (as a pick's). False when there is no room for another. */
+export async function startProfile(from: AddedFrom, restart?: () => void): Promise<boolean> {
+  const s = profiles.getState();
+  const draft = profiles.add(draftOf(s.list));
+  if (!draft) return false;
+  adding = { id: draft.id, back: s.current, from };
+  await switchProfile(draft.id, restart);
+  return true;
+}
+
+/** The profile in use is one being added (Back on its Name step cancels it). */
+export const isAdding = (): boolean => adding?.id === profiles.getState().current;
+
+/** Back on the Name step of a profile being added: the profile in use before comes back (no PIN: it was just in use)
+ *  and the new one goes with its data; "Who's watching?" shows again where Add was pressed there. Gives where that was. */
+export async function cancelProfile(restart?: () => void): Promise<AddedFrom | undefined> {
+  const a = adding;
+  if (!a || !isAdding()) return undefined;
+  adding = undefined;
+  await switchProfile(a.back, restart);
+  await removeProfile(a.id);
+  if (a.from !== 'settings') profiles.pick(a.from);
+  return a.from;
 }
 
 const opened = new Map<string, Title>();

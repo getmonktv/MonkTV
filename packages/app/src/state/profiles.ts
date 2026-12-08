@@ -1,7 +1,8 @@
 // The device's profiles, kept in kv 'app:profiles' (only on the device). Everything is per profile (progress, watched,
 // favourites, Continue watching, recent searches, settings, Home's rows, the theme, personal sources) under its own kv
 // keys; only global sources are shared. A device that had no profiles has one, 'main', whose data is the single
-// user's as it was: nothing is copied. A new device starts with the guided setup (`setup`) instead of the sections.
+// user's as it was: nothing is copied. A new device, and every profile added later, starts with its first run (`setup`:
+// Name, Avatar, List) instead of the sections.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv, SecretStore } from '@monktv/platform/types';
 
@@ -20,9 +21,16 @@ export interface Profile {
   pin?: string;
   /** No adult content, no sources and no settings but switching profile. */
   kids?: boolean;
-  /** The guided setup (name, sources, look) shows instead of the sections until it is done. */
-  setup?: boolean;
+  /** The step its first run is on (screens/settings/Setup.tsx), shown instead of the sections; absent once done. */
+  setup?: SetupStep;
 }
+
+/** The first run's questions, in order: a name, a picture, a first source (optional). */
+export type SetupStep = 'name' | 'avatar' | 'list';
+export const SETUP_STEPS: readonly SetupStep[] = ['name', 'avatar', 'list'];
+/** The steps of a profile's first run: a kids profile adds no sources. */
+export const stepsOf = (p: Pick<Profile, 'kids'>): readonly SetupStep[] =>
+  p.kids ? SETUP_STEPS.filter((x) => x !== 'list') : SETUP_STEPS;
 
 export interface ProfilesState {
   list: readonly Profile[];
@@ -98,15 +106,25 @@ export function avatarOfNumber(n: number): AvatarId | undefined {
 }
 
 /** A profile as stored, in today's shape: an avatar of before (a number, an emoji) becomes one of today's without a
- *  prompt; one that maps to none, the initial. */
+ *  prompt; one that maps to none, the initial. A setup of before (`true`: its sources were next) is on List once named,
+ *  else on Name. */
 export function migrateProfile(p: Profile): Profile {
   const a: unknown = p.avatar;
-  if (a === undefined || (typeof a === 'string' && (AVATAR_IDS as readonly string[]).indexOf(a) >= 0)) return p;
+  const step: unknown = p.setup;
+  const avatarOk = a === undefined || (typeof a === 'string' && (AVATAR_IDS as readonly string[]).indexOf(a) >= 0);
+  const stepOk = step === undefined || (SETUP_STEPS as readonly unknown[]).indexOf(step) >= 0;
+  if (avatarOk && stepOk) return p;
   const out: Profile = { ...p };
-  const n = typeof a === 'number' ? a : typeof a === 'string' ? FROM_EMOJI[a] : undefined;
-  const id = n === undefined ? undefined : avatarOfNumber(n);
-  if (id) out.avatar = id;
-  else delete out.avatar;
+  if (!avatarOk) {
+    const n = typeof a === 'number' ? a : typeof a === 'string' ? FROM_EMOJI[a] : undefined;
+    const id = n === undefined ? undefined : avatarOfNumber(n);
+    if (id) out.avatar = id;
+    else delete out.avatar;
+  }
+  if (!stepOk) {
+    if (step === true) out.setup = p.name.trim() ? 'list' : 'name';
+    else delete out.setup;
+  }
   return out;
 }
 
@@ -168,15 +186,29 @@ const RECENT_SCOPES = ['movie', 'series', 'channels', 'library'] as const;
 
 const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
 
-/** The first profile of a new device until the user makes it ("Who's watching?" shows only Add a profile). */
+/** A profile not named yet: on its first run's Name step (a new device's, or one just added). */
 export const isDraft = (p: Profile): boolean => !!p.setup && !p.name.trim();
+
+/** A new profile beside `list`, before its name: a colour no other has, and an avatar of another category than the last
+ *  one's (7 apart), as ARVIO shows a different one for each; its first run starts at Name. */
+export function draftOf(list: readonly Profile[]): Omit<Profile, 'id'> {
+  const used = new Set(list.map((p) => p.color));
+  const free = AVATAR_COLORS.findIndex((_, i) => !used.has(i));
+  return {
+    name: '',
+    color: Math.max(0, free),
+    avatar: AVATAR_IDS[(list.length * 7) % AVATAR_IDS.length]!,
+    setup: 'name',
+  };
+}
 
 /** The profile in use. */
 export const currentOf = (s: ProfilesState): Profile => s.list.find((p) => p.id === s.current) ?? s.list[0]!;
 
 export interface ProfilesStore extends StoreApi<ProfilesState> {
-  /** `fresh`: nothing was saved on this device (no profiles, settings or sources): the first profile starts with the
-   *  guided setup. */
+  /** `fresh`: nothing was saved on this device (no profiles, settings or sources): the first profile starts with its
+   *  first run, and no picker shows. A profile added and left unnamed (the app closed on its Name step) goes, with its
+   *  keys, when others remain. */
   load(fresh?: () => Promise<boolean>): Promise<void>;
   /** The profile in use. */
   now(): Profile;
@@ -197,20 +229,34 @@ export function createProfiles(kv: Kv): ProfilesStore {
     const { list, current } = store.getState();
     void kv.set(KEY, { list, current }).catch(() => undefined);
   };
+  /** A profile's own keys, deleted. */
+  const dropData = (id: string): Promise<unknown> =>
+    Promise.all([
+      kv.del(userKey(id)),
+      kv.del(recentKey(id)),
+      ...RECENT_SCOPES.map((k) => kv.del(`${recentKey(id)}:${k}`)),
+      kv.del(settingsKey(id)),
+      kv.del(listsKey(id)),
+      kv.del(photoKey(id)),
+    ]).catch(() => undefined);
   const api: ProfilesStore = Object.assign(store, {
     async load(fresh) {
       // Storage blocked: the main profile.
       const saved = await kv.get<{ list?: Profile[]; current?: string }>(KEY).catch(() => undefined);
-      const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string').map(migrateProfile);
-      const isNew = !list.length && !saved && !!fresh && (await fresh());
-      if (!list.length) list.push(isNew ? { ...first(), setup: true } : first());
+      const stored = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string').map(migrateProfile);
+      const isNew = !stored.length && !saved && !!fresh && (await fresh());
+      if (!stored.length) stored.push(isNew ? { id: MAIN, ...draftOf([]) } : first());
+      // Nothing of an added profile is kept before its name: one left unnamed goes.
+      const named = stored.filter((p) => !isDraft(p));
+      const drafts = stored.length > 1 && named.length ? stored.filter(isDraft) : [];
+      const list = drafts.length ? named : stored;
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
-      // As ARVIO: "Who's watching?" first when there is a choice, or a profile to make (a new device). One profile
-      // opens by itself.
-      const choose = list.length > 1 || list.some(isDraft);
-      store.setState({ list, current, picking: choose ? 'start' : false, loaded: true });
-      // Kept at once: a start that ends before the setup is done (the app killed, data written meanwhile) asks again.
-      if (isNew) save();
+      // As ARVIO: "Who's watching?" first when there is a choice. One profile opens by itself (a new device's on its
+      // first run).
+      store.setState({ list, current, picking: list.length > 1 ? 'start' : false, loaded: true });
+      // Kept at once: a start that ends before the first run is done (the app killed, data written meanwhile) resumes.
+      if (isNew || drafts.length) save();
+      await Promise.all(drafts.map((d) => dropData(d.id)));
     },
     now: () => currentOf(store.getState()),
     add(p) {
@@ -245,14 +291,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       if (id === s.current || s.list.length < 2 || !s.list.some((p) => p.id === id)) return;
       store.setState({ list: s.list.filter((p) => p.id !== id) });
       save();
-      await Promise.all([
-        kv.del(userKey(id)),
-        kv.del(recentKey(id)),
-        ...RECENT_SCOPES.map((k) => kv.del(`${recentKey(id)}:${k}`)),
-        kv.del(settingsKey(id)),
-        kv.del(listsKey(id)),
-        kv.del(photoKey(id)),
-      ]).catch(() => undefined);
+      await dropData(id);
     },
     use(id) {
       store.setState({ current: id, picking: false });

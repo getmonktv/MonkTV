@@ -34,6 +34,10 @@ export {
   recentHeroes,
   rememberHero,
   finishSetup,
+  startProfile,
+  cancelProfile,
+  isAdding,
+  type AddedFrom,
 } from './app';
 export { MAX_CUSTOM, moveName, type CustomRow, type HomePrefs, type OpenGroups, type Settings } from './settings';
 export { minutesLeft, titleKey, type ContinueEntry, type UserEntry } from './user';
@@ -48,6 +52,8 @@ export {
   MAX_PROFILES,
   type AvatarId,
   isDraft,
+  stepsOf,
+  type SetupStep,
   photoKey,
   recentKey,
   type Profile,

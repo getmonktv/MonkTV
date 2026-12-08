@@ -4,13 +4,17 @@ import { createRecent } from '../src/screens/search/model';
 import { AVATAR_ART_IDS } from '../src/ui/avatars';
 import {
   createProfiles,
+  draftOf,
   dropOldAccounts,
+  isDraft,
   MAIN,
   migrateProfile,
   AVATAR_IDS,
   avatarOfNumber,
   photoKey,
   recentKey,
+  settingsKey,
+  stepsOf,
   userKey,
 } from '../src/state/profiles';
 import { createUser, titleKey } from '../src/state/user';
@@ -145,6 +149,54 @@ describe('profiles', () => {
     await again.load();
     expect(again.getState()).toMatchObject({ current: b.id, picking: 'start' });
     expect(again.now()).toEqual({ id: b.id, name: 'Luca', color: 1, pin: '1234' });
+  });
+
+  it('a new device: one profile on its first run at Name, kept at once, and no picker', async () => {
+    const kv = testKv();
+    const profiles = createProfiles(kv);
+    await profiles.load(async () => true);
+    expect(profiles.getState()).toMatchObject({ current: MAIN, picking: false });
+    expect(profiles.getState().list).toEqual([{ id: MAIN, name: '', color: 0, avatar: 'cat', setup: 'name' }]);
+    expect(isDraft(profiles.now())).toBe(true);
+    expect(await kv.get('app:profiles')).toMatchObject({ list: [{ id: MAIN, setup: 'name' }] });
+    // Each step is kept as it changes, and the last one leaves nothing.
+    profiles.edit(MAIN, { name: 'Marco', setup: 'avatar' });
+    profiles.edit(MAIN, { setup: undefined });
+    expect(profiles.now()).toEqual({ id: MAIN, name: 'Marco', color: 0, avatar: 'cat' });
+  });
+
+  it('a setup of before resumes: on List once named, else on Name; a kids profile has no List', () => {
+    expect(migrateProfile({ id: 'a', name: 'Anna', color: 1, setup: true as never }).setup).toBe('list');
+    expect(migrateProfile({ id: 'b', name: ' ', color: 1, setup: true as never }).setup).toBe('name');
+    expect(migrateProfile({ id: 'c', name: 'C', color: 1, setup: 'what' as never }).setup).toBeUndefined();
+    const today = { id: 'd', name: 'D', color: 0, setup: 'avatar' as const };
+    expect(migrateProfile(today)).toBe(today);
+    expect(stepsOf({})).toEqual(['name', 'avatar', 'list']);
+    // A kids profile left at List (made kids from another profile meanwhile) has no such step: it finishes.
+    expect(stepsOf({ kids: true }).indexOf('list')).toBe(-1);
+  });
+
+  it('a profile added and left unnamed goes at the next start with its keys; the picker shows the others', async () => {
+    const kv = testKv();
+    const a = createProfiles(kv);
+    await a.load();
+    a.edit(MAIN, { name: 'Marco' });
+    const draft = a.add(draftOf(a.getState().list))!;
+    // A free colour, and an avatar of another category than the first profile's.
+    expect(draft).toMatchObject({ name: '', color: 1, avatar: 'clapper', setup: 'name' });
+    const named = a.add({ name: 'Anna', color: 2, setup: 'list' })!;
+    a.use(draft.id);
+    await kv.set(userKey(draft.id), []);
+    await kv.set(settingsKey(draft.id), {});
+    const again = createProfiles(kv);
+    await again.load();
+    expect(again.getState().list.map((p) => p.id)).toEqual([MAIN, named.id]);
+    // It was in use: the first profile takes its place, and "Who's watching?" asks (Anna resumes her List).
+    expect(again.getState()).toMatchObject({ current: MAIN, picking: 'start' });
+    expect(again.getState().list[1]!.setup).toBe('list');
+    expect(kv.data.has(userKey(draft.id))).toBe(false);
+    expect(kv.data.has(settingsKey(draft.id))).toBe(false);
+    expect(((await kv.get<{ list: unknown[] }>('app:profiles'))!.list as unknown[]).length).toBe(2);
   });
 
   it("two quick switches: only the last profile's data is in the store, and nothing of the first is written to it", async () => {
