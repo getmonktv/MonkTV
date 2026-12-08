@@ -12,7 +12,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-import { noteImageFailed } from '../common';
+import { imageFailed, noteImageFailed } from '../common';
 
 let focusReady = false;
 
@@ -172,7 +172,7 @@ const asked = new Set<string>();
 export function prefetchImages(urls: readonly string[]): void {
   if (typeof Image === 'undefined') return;
   for (const u of urls) {
-    if (!u || loaded.has(u) || asked.has(u)) continue;
+    if (!u || loaded.has(u) || asked.has(u) || imageFailed(u)) continue;
     if (asked.size > 500) asked.clear();
     asked.add(u);
     const img = new Image();

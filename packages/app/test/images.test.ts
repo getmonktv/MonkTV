@@ -5,8 +5,15 @@ import type { PictureProps } from '@monktv/platform/types';
 
 // A device whose images all fail: each Picture reports its error once mounted.
 const drawn = vi.hoisted(() => [] as string[]);
-vi.mock('../src/platform', () => ({
-  platform: { lowEnd: false, watchKeys: () => () => undefined, imageCached: () => false, imageFailed: () => false },
+vi.mock('../src/platform', async () => ({
+  // The platforms' one memory of failed images.
+  platform: {
+    lowEnd: false,
+    watchKeys: () => () => undefined,
+    imageCached: () => false,
+    imageFailed: (await import('../../platform/src/common')).imageFailed,
+    noteImageFailed: (await import('../../platform/src/common')).noteImageFailed,
+  },
   animation: { on: false },
   Picture: (p: PictureProps) => {
     useEffect(() => {

@@ -37,6 +37,7 @@ export const platform = {
   prefetchImages: () => undefined,
   imageCached: () => false,
   imageFailed: () => false,
+  noteImageFailed: () => undefined,
   setAppearance: () => undefined,
   ready: () => undefined,
 } satisfies Platform;

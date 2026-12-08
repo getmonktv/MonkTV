@@ -10,7 +10,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as SystemUI from 'expo-system-ui';
-import { decode, encode, imageFailed, lowRam, signal } from '../common';
+import { decode, encode, imageFailed, lowRam, noteImageFailed, signal } from '../common';
 import type { Appearance, Kv, Look, PhoneInput, Platform, SystemScheme } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
@@ -186,6 +186,7 @@ export const platform = {
   prefetchImages,
   imageCached,
   imageFailed,
+  noteImageFailed,
   useGestures: gestures?.useGestures,
   useDragX: gestures?.useDragX,
   useSwipeX: gestures?.useSwipeX,

@@ -11,7 +11,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-import { LINEAR_ENDS, noteImageFailed } from '../common';
+import { LINEAR_ENDS, imageFailed, noteImageFailed } from '../common';
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // The pages' soft glows: Amazon's gradient port draws no radial one.
@@ -50,7 +50,7 @@ const see = (u: string | number): void => {
 export const imageCached = (u: string): boolean => seen.has(u);
 /** Into the image cache a Picture of the same URL reads. */
 export function prefetchImages(urls: readonly string[]): void {
-  const fresh = urls.filter((u) => !!u && !asked.has(u));
+  const fresh = urls.filter((u) => !!u && !asked.has(u) && !imageFailed(u));
   if (!fresh.length) return;
   if (asked.size > 1000) asked.clear();
   for (const u of fresh) {

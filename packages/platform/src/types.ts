@@ -524,14 +524,16 @@ export interface Platform {
   /** Leaves the app now (the exit dialog's Exit); absent where an app cannot quit itself. */
   exit?(): void;
   /** Loads images into this device's image cache, so a Picture of the same URL shows at once. Fire and forget,
-   *  deduped, never throws. Catalog art and channel logos only: never a stream. The app calls it only while the keys
-   *  rest (a held key must start no request). */
+   *  deduped, never throws; a URL that failed lately (`imageFailed`) is skipped. Catalog art and channel logos only:
+   *  never a stream. The app calls it only while the keys rest (a held key must start no request). */
   prefetchImages(urls: readonly string[]): void;
   /** An image already loaded or prefetched in this session (the device's memory has it): it may show while a key is
    *  held, as it starts no request. */
   imageCached(uri: string): boolean;
-  /** A prefetch of it failed lately (a logo that 404s): not asked again for 10 minutes. */
+  /** A prefetch or a Picture of it failed lately (a logo that 404s): not asked again for 10 minutes. */
   imageFailed(uri: string): boolean;
+  /** A Picture of it failed: `imageFailed` says so for 10 minutes, so no prefetch asks for it again. */
+  noteImageFailed(uri: string): void;
   /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
    *  theme. Re-applied after immersive(false). */
   setAppearance(a: Appearance): void;

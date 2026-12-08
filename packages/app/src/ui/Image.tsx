@@ -9,22 +9,9 @@ import grain from './grain.png';
 import { keyRest } from './keyRest';
 import { color, useUi } from './theme';
 
-const FAILED_MS = 10 * 60_000; // as ARVIO: a failed URL (a logo that 404s, a dead logo host) waits 10 minutes
-const failed = new Map<string, number>();
-/** A URL that failed lately: not asked again. */
-export function failedLately(uri: string): boolean {
-  // A prefetch that failed (the title the user rested on: its logo) counts too.
-  if (platform.imageFailed(uri)) return true;
-  const at = failed.get(uri);
-  if (at === undefined) return false;
-  if (Date.now() - at < FAILED_MS) return true;
-  failed.delete(uri);
-  return false;
-}
-function noteFailed(uri: string): void {
-  if (failed.size > 500) failed.clear();
-  failed.set(uri, Date.now());
-}
+/** A URL that failed lately (a logo that 404s, a dead logo host: 10 minutes, as ARVIO), shown or prefetched: one
+ *  memory in the platform, so neither a Picture nor a prefetch asks for it again. */
+export const failedLately = (uri: string): boolean => platform.imageFailed(uri);
 
 export interface ImgProps {
   uri: string | undefined;
@@ -70,7 +57,7 @@ export const Img = memo(function Img(p: ImgProps): ReactElement | null {
       priority={p.priority}
       onLoad={p.onLoad}
       onError={() => {
-        noteFailed(shown);
+        platform.noteImageFailed(shown);
         failedNow();
         p.onError?.();
       }}
