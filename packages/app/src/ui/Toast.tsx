@@ -11,7 +11,7 @@ import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { KeyEvent } from '@monktv/platform/types';
-import { animation, platform } from '../platform';
+import { platform } from '../platform';
 import { Icon } from './Icon';
 import { useLayerOpen } from './Layer';
 import { Mark, type Mood } from './Mark';
@@ -85,19 +85,17 @@ export function wantTip(item: TipItem): () => void {
   return () => tips.setState((s) => ({ wanted: s.wanted.filter((t) => t !== item) }));
 }
 
-/** The user closed the tip `id`: it is seen, and fades out before the next one comes. */
+/** The user closed the tip `id`: it is seen, and leaves for EXIT_MS before the next one comes. It leaves for that long
+ *  with Animations off too (at once invisible): a browser's click after a tap, hit-tested once the finger is up, must
+ *  still land on it, not on what is under it. */
 export function closeTip(id: string): void {
   const s = tips.getState();
   const item = s.wanted.find((t) => t.id === id);
   if (!item) return;
-  const wanted = s.wanted.filter((t) => t !== item);
-  if (!animation.on) tips.setState({ wanted });
-  else {
-    tips.setState({ wanted, leaving: item });
-    setTimeout(() => {
-      if (tips.getState().leaving === item) tips.setState({ leaving: undefined });
-    }, EXIT_MS);
-  }
+  tips.setState({ wanted: s.wanted.filter((t) => t !== item), leaving: item });
+  setTimeout(() => {
+    if (tips.getState().leaving === item) tips.setState({ leaving: undefined });
+  }, EXIT_MS);
   item.seen();
 }
 

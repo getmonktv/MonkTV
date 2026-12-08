@@ -1,5 +1,5 @@
 // One-time tips (ui/Toast.tsx): one at a time in the order asked, seen only once closed, a key closes it on a TV.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyEvent } from '@monktv/platform/types';
 import { keyHub } from '../../platform/src/common';
 import type { TipItem } from '../src/ui/Toast';
@@ -21,17 +21,24 @@ const item = (id: string, text = id): TipItem => ({
 const shown = (held = false): string | undefined => tipShown(tips.getState(), held)?.text;
 const down = (key: KeyEvent['key'], repeat = false): KeyEvent => ({ key, type: 'down', repeat });
 
+beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
+  vi.useRealTimers();
   tips.setState({ wanted: [], leaving: undefined });
   seen.length = 0;
 });
 
 describe('one-time tips', () => {
-  it('shows one at a time, in the order asked; the next once the first is closed', () => {
+  it('shows one at a time, in the order asked; the next once the first has left', () => {
     wantTip(item('home-hold'));
     wantTip(item('pull-search'));
     expect(shown()).toBe('home-hold');
     closeTip('home-hold');
+    // It leaves (still taking the touch, even with Animations off), then the next one comes, held or not.
+    expect(shown(true)).toBe('home-hold');
+    vi.advanceTimersByTime(199);
+    expect(shown()).toBe('home-hold');
+    vi.advanceTimersByTime(1);
     expect(shown()).toBe('pull-search');
   });
 
@@ -87,8 +94,9 @@ describe('one-time tips', () => {
     });
     keys.dispatch(down('back'));
     expect(back).toBe(1);
-    expect(shown()).toBeUndefined();
     expect(seen).toEqual(['live-keys']);
+    vi.runAllTimers();
+    expect(shown()).toBeUndefined();
     off();
   });
 });
