@@ -562,12 +562,16 @@ What each component adds to that model (rest · focus · selected; pressed and d
     and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then each add-on's
     in its order, each named by where it comes from, its note Forced, SDH, the title or release when it says more (a
     file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else "File 2" among the same add-on's untitled files.
-    Under a hairline, Appearance (a page: a sample line, then size, colour, background and position, a setting for
-    every video) and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
+    Under a hairline, Appearance (a page: a sample line, then size, colour, background and position, the same setting
+    as Settings') and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
     languages; ✕, the cover and Back on the languages close it.
   - **Speed**: one Segmented row, 0.5× 0.75× 1× 1.25× 1.5× 2×.
   - **The gear** (Playback, ARVIO's More settings): Picture (Fit, Stretch, Zoom), Next episode and Skip intros and
     recaps (the same settings as Settings › Playback). No speed, subtitle look or delay.
+- **Settings › Audio and subtitles** (in place of Languages): Languages (Audio, Subtitles: the languages a video
+  starts with, each a choice sheet), then Subtitle appearance: a sample line over the backdrop of the last title Home
+  showed, then size, colour, background and position (only those the engine can change). The app's language is in
+  Appearance; Playback keeps the episodes, the stream check, trailers, the automatic pick and the quality filters.
 
 ## Menu and search
 

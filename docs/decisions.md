@@ -37,7 +37,8 @@ applies it, so both owners and their agents share it.
   controls under a phone's bar (three buttons on wide screens and TVs), each opening only its own panel: Audio (always
   there once a track is known, one too), Subtitles (each language once, a language of several versions opens its
   page) and Speed; the gear keeps the rest (picture, next episode, skipping). A panel's list stays still while it is
-  open: tracks found later wait behind "3 new · Show". It answered the owner's complaints on an iPhone:
+  open: tracks found later wait behind "3 new · Show". The subtitles' look is also in Settings › Audio and subtitles,
+  which replaces Languages (the app's language moves to Appearance). It answered the owner's complaints on an iPhone:
   audio missing with one track, one list mixing audio and subtitles, rows jumping in while scrolling, two buttons
   opening the same sheet.
 - **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,

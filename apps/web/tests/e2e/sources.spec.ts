@@ -836,5 +836,20 @@ for (const device of ['phone', 'tv'] as const) {
     await showHud(page);
     await expect(page.getByTestId('player-subtitles')).toBeVisible();
     await shot(page, name('controls'), false);
+
+    // Settings › Audio and subtitles: the languages, then the look the Subtitles panel changed, with its sample.
+    for (let i = 0; i < 3 && (await page.getByTestId('screen-player').count()); i++)
+      await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('screen-player')).toHaveCount(0);
+    await openSettings(page);
+    const go = page.getByTestId('settings-go-tracks');
+    if (await go.count()) await go.click();
+    else await page.getByTestId('settings-tab-tracks').click();
+    await expect(page.getByTestId('settings-audio')).toBeVisible();
+    await expect(page.getByTestId('settings-subtitles')).toBeVisible();
+    await expect(page.getByTestId('settings-sub-size-value')).toHaveText('110 %');
+    await shot(page, name('settings'));
+    // The app's language is in Appearance now.
+    await expect(page.getByTestId('settings-lang')).toHaveCount(0);
   });
 }

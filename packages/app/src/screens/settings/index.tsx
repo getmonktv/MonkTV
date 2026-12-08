@@ -14,7 +14,9 @@ import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
 import {
+  getCatalog,
   playable,
+  recentHeroes,
   settings,
   useCatalog,
   useKids,
@@ -67,13 +69,15 @@ import { AutoPick, QualityFilters } from './Playback';
 import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
+import { SubtitleLook, hasLook } from '../player/Panels';
 import { SetupPage, type SetupStep } from './Setup';
 
-/** ARVIO's order where it has the same: sources, playback, languages, appearance, then the catalog (Home rows). */
+/** ARVIO's order where it has the same: sources, playback, audio and subtitles, appearance, then the catalog (Home
+ *  rows). */
 const ALL: readonly CategoryId[] = [
   'sources',
   'playback',
-  'languages',
+  'tracks',
   'appearance',
   'home',
   'adult',
@@ -86,7 +90,7 @@ const ICONS: Record<CategoryId, IconName> = {
   sources: 'sources',
   home: 'home',
   playback: 'play',
-  languages: 'language',
+  tracks: 'tracks',
   appearance: 'appearance',
   adult: 'lock',
   profiles: 'profile',
@@ -97,7 +101,7 @@ const FIRST: Record<CategoryId, string> = {
   sources: 'settings-add',
   home: 'settings-home-add',
   playback: 'settings-autoplay',
-  languages: 'settings-lang',
+  tracks: 'settings-audio',
   appearance: '',
   adult: 'settings-adult',
   profiles: 'settings-profile-switch',
@@ -197,7 +201,6 @@ function PhoneRoot({
   const u = frame.u;
   const t = useStrings(strings);
   const src = useSourcesValue(t);
-  const language = useSettings((s) => s.language);
   const adult = useSettings((s) => s.showAdult);
   const themeId = useSettings((s) => s.theme);
   const modeId = useSettings((s) => s.mode);
@@ -214,7 +217,7 @@ function PhoneRoot({
       .replace('{n}', String(rows.filter((r) => !r.hidden).length))
       .replace('{k}', String(own)),
     playback: undefined,
-    languages: endonym(language) ?? t.deviceLanguage,
+    tracks: undefined,
     appearance: t.appearanceValue
       .replace('{theme}', `${t.themes[themeId] ?? t.themes.warm} · ${t.modes[modeId]}`)
       .replace('{accent}', t.accents[accentId] ?? t.accents.vermilion),
@@ -446,8 +449,8 @@ function CategoryBody({
       return <HomeRowsBody t={t} go={go} />;
     case 'playback':
       return <PlaybackBody t={t} />;
-    case 'languages':
-      return <LanguagesBody t={t} />;
+    case 'tracks':
+      return <TracksBody t={t} />;
     case 'appearance':
       return <AppearanceBody t={t} keep={keep} />;
     case 'adult':
@@ -511,6 +514,8 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       {/* Every device: each adapts it (a phone keeps its bar at the bottom). */}
       <Section label={t.layoutSection} />
       <LayoutTiles t={t} keep={keep} />
+      <Section label={t.languageSection} />
+      <AppLanguage t={t} />
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
@@ -530,34 +535,20 @@ const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.
 
 type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
 
-/** Three lines, as ARVIO's Languages: the app's own language, then the audio track and the subtitles a video starts
- *  with, each with its value; each opens the same choice sheet. */
-function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
-  const language = useSettings((s) => s.language);
+/** As ARVIO's languages, the audio track and the subtitles a video starts with, each opening the same choice sheet;
+ *  then the subtitles' look (the same setting as the player's Subtitles panel changes), over a picture Home showed. */
+function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   const audio = useSettings(audioChoice);
   const text = useSettings(textChoice);
   const [choice, setChoice] = useState<Choice | undefined>();
+  const art = useSampleArt();
   const name = (v: string): string => (v ? (t.langs[v as MediaLang] ?? v) : t.deviceLanguage);
   const textName = (v: string): string => (v === 'off' ? t.subtitlesOff : name(v));
   return (
-    <View testID="settings-languages">
+    <View testID="settings-tracks">
+      <Section label={t.languagesSection} />
       <Line
-        label={t.appLanguage}
-        value={endonym(language) ?? t.deviceLanguage}
-        chevron
-        focusKey="settings-lang"
-        testID="settings-lang"
-        onPress={() =>
-          setChoice({
-            title: t.appLanguage,
-            options: APP_LANGS.map((l) => ({ value: l.value, label: l.endonym ?? t.deviceLanguage })),
-            value: language,
-            onPick: (v) => settings.update({ language: v as SettingsState['language'] }),
-          })
-        }
-      />
-      <Line
-        label={t.audioLanguage}
+        label={t.audio}
         value={name(audio)}
         chevron
         focusKey="settings-audio"
@@ -572,7 +563,7 @@ function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
         }
       />
       <Line
-        label={t.subtitleLanguage}
+        label={t.subtitles}
         value={textName(text)}
         chevron
         focusKey="settings-subtitles"
@@ -586,16 +577,59 @@ function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
           })
         }
       />
-      {choice ? (
+      {hasLook() ? (
+        <>
+          <Section label={t.lookSection} />
+          <SubtitleLook id="settings-sub" art={art} />
+        </>
+      ) : null}
+      {choice ? <ChoiceSheet {...choice} onClose={() => setChoice(undefined)} /> : null}
+    </View>
+  );
+}
+
+/** The backdrop of the last title Home showed (the catalog only), for the subtitles' sample. */
+function useSampleArt(): string | undefined {
+  const [art, setArt] = useState<string | undefined>();
+  useEffect(() => {
+    const id = recentHeroes()[0];
+    if (!id) return undefined;
+    const ctl = new AbortController();
+    getCatalog()
+      .title(id, ctl.signal)
+      .then(
+        (d) => setArt(d.backdrop),
+        () => undefined,
+      );
+    return () => ctl.abort();
+  }, []);
+  return art;
+}
+
+/** The app's own language (Appearance), with its choice sheet. */
+function AppLanguage({ t }: { t: SettingsStrings }): ReactElement {
+  const language = useSettings((s) => s.language);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Line
+        label={t.appLanguage}
+        value={endonym(language) ?? t.deviceLanguage}
+        chevron
+        focusKey="settings-lang"
+        testID="settings-lang"
+        onPress={() => setOpen(true)}
+      />
+      {open ? (
         <ChoiceSheet
-          title={choice.title}
-          options={choice.options}
-          value={choice.value}
-          onPick={choice.onPick}
-          onClose={() => setChoice(undefined)}
+          title={t.appLanguage}
+          options={APP_LANGS.map((l) => ({ value: l.value, label: l.endonym ?? t.deviceLanguage }))}
+          value={language}
+          onPick={(v) => settings.update({ language: v as SettingsState['language'] })}
+          onClose={() => setOpen(false)}
         />
       ) : null}
-    </View>
+    </>
   );
 }
 

@@ -270,13 +270,11 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await openSection(page, 'settings');
   await expect(page.getByTestId('screen-settings')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
-  // Tabs: Down moves through the categories (Sources, Playback, Languages…), Right enters the pane.
+  // Tabs: Down moves through the categories (Sources, Playback, Audio and subtitles…), Right enters the pane.
   await press(page, 'ArrowDown', 2, 400);
-  await expect(page.getByTestId('settings-languages')).toBeVisible();
-  expect(await focusedTestId(page)).toBe('settings-tab-languages');
+  await expect(page.getByTestId('settings-tracks')).toBeVisible();
+  expect(await focusedTestId(page)).toBe('settings-tab-tracks');
   await press(page, 'ArrowRight', 1, 300);
-  expect(await focusedTestId(page)).toBe('settings-lang');
-  await press(page, 'ArrowDown', 1, 250);
   expect(await focusedTestId(page)).toBe('settings-audio');
   await press(page, 'Enter', 1, 400);
   await expect(page.getByTestId('settings-choice')).toBeVisible();
@@ -285,7 +283,7 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('settings-choice')).toHaveCount(0);
   expect(await focusedTestId(page)).toBe('settings-audio');
   await press(page, 'Escape', 1, 300);
-  expect(await focusedTestId(page)).toBe('settings-tab-languages');
+  expect(await focusedTestId(page)).toBe('settings-tab-tracks');
 
   await openSection(page, 'home');
   await expect(page.getByTestId('screen-home')).toBeVisible();

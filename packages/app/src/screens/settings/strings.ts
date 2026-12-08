@@ -4,7 +4,7 @@ import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddGroup, AddKind, MediaLang } from './model';
 import type { GroundId, PigmentId } from '../../ui/theme';
 
-export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'profiles' | 'about';
+export type CategoryId = 'sources' | 'home' | 'playback' | 'tracks' | 'appearance' | 'adult' | 'profiles' | 'about';
 
 /** Settings › Profiles. `removeTitle` takes {name}. */
 interface ProfilesStrings {
@@ -181,7 +181,12 @@ export interface SettingsStrings {
   autoSkip: string;
   checkInUse: string;
   checkInUseNote: string;
-  // Languages
+  // Audio and subtitles: the languages a video starts with, the subtitles' look; Appearance: the app's language
+  languagesSection: string;
+  audio: string;
+  subtitles: string;
+  lookSection: string;
+  languageSection: string;
   appLanguage: string;
   audioLanguage: string;
   subtitleLanguage: string;
@@ -326,7 +331,7 @@ export const strings: Dict<SettingsStrings> = {
       sources: 'Sources',
       home: 'Home',
       playback: 'Playback',
-      languages: 'Languages',
+      tracks: 'Audio and subtitles',
       appearance: 'Appearance',
       adult: 'Adult content',
       profiles: 'Profiles',
@@ -527,6 +532,11 @@ export const strings: Dict<SettingsStrings> = {
     autoSkip: 'Skip intros and recaps',
     checkInUse: 'Full account warning',
     checkInUseNote: 'IPTV panels',
+    languagesSection: 'Languages',
+    audio: 'Audio',
+    subtitles: 'Subtitles',
+    lookSection: 'Subtitle appearance',
+    languageSection: 'Language',
     appLanguage: 'App language',
     audioLanguage: 'Audio language',
     subtitleLanguage: 'Subtitle language',
@@ -697,7 +707,7 @@ export const strings: Dict<SettingsStrings> = {
       sources: 'Fonti',
       home: 'Home',
       playback: 'Riproduzione',
-      languages: 'Lingue',
+      tracks: 'Audio e sottotitoli',
       appearance: 'Aspetto',
       adult: 'Contenuti per adulti',
       profiles: 'Profili',
@@ -895,6 +905,11 @@ export const strings: Dict<SettingsStrings> = {
     autoSkip: 'Salta sigle e riassunti',
     checkInUse: 'Avviso account pieno',
     checkInUseNote: 'Pannelli IPTV',
+    languagesSection: 'Lingue',
+    audio: 'Audio',
+    subtitles: 'Sottotitoli',
+    lookSection: 'Aspetto dei sottotitoli',
+    languageSection: 'Lingua',
     appLanguage: 'Lingua dell’app',
     audioLanguage: 'Lingua audio',
     subtitleLanguage: 'Lingua sottotitoli',
