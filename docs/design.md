@@ -480,7 +480,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   never by a sideways slide (`docs/motion.md` › Word switch).
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
   system switch tinted Ink / Paper; Android: M3 in the same colours · ring.
-- **Stepper and Choice** (`PlaybackSheet`): as Segmented.
+- **Stepper and Choice** (the player's panels, Settings' subtitle appearance): as Segmented.
 - **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge. A link field wraps a
   long link over up to four lines (the box grows; one line on tvOS and Vega, which cannot) and drops every space and
   line break as it is typed or pasted. Return never submits (Interaction › Forms).
@@ -540,17 +540,34 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
   moves row by row). Settings › Playback's Automatic pick (lowest and highest quality, largest file; none by default)
   only changes which row Play opens by itself; its quality filters hide matching rows on this device. A row picked by hand always plays.
-- **Audio and subtitles sheet** (the player; ARVIO's subtitle and audio menus, `screens/player/tracks.ts`): Lines with
-  a note, the one playing checked. A row's name is its language in the app's language ("Italiano", "Inglese"), else its
-  title, else "Track 2"; its note says the rest, joined by " · ". Audio, in the stream's order: Commentary, channels
-  (Mono, Stereo, 5.1, 7.1), codec (ARVIO's names: E-AC3, AAC, TrueHD…), and the track's or rendition's own title when
-  it says more. Subtitles: where the file comes from ("In the file", else the add-on's or server's name), Forced, SDH,
-  then the title or release when it says more (a file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else
-  "File 2" among the same add-on's untitled files. Order: Off; the profile's languages in order of preference (the
-  file's tracks, then the add-ons'); tracks with no language; then "Other languages", every other language the file
-  and the add-ons have, by name. A language with more than 4 rows shows 3 (and the one playing) and "Show all (n)"
-  (a down chevron), which opens it in place. Nothing is left out. The same rows on phones (the sheet) and TVs (the side
-  panel), the focus starting on the subtitle that plays; only the rows in view are mounted (`FocusList`).
+- **The player's panels** (`screens/player/Panels.tsx`; ARVIO's phone player; owners chose it on 8 Dec 2026): what
+  plays has three controls, each opening only its own panel, and the gear the rest; each control lives in one place.
+  On phones, under the bar, three text chips with an icon: the audio ("Italiano 5.1": its language and channels, shown
+  once any track is known, one too), the subtitles (the language that plays, else "Subtitles off"; once there are
+  some) and the speed ("1×", files of known length where the engine has it). On wide screens and TVs, three buttons in
+  the controls' row (Audio, Subtitles, Speed) open the same panels on the right. A panel's title says what it is and
+  stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
+  rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
+  pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. The focus and the check
+  start on what plays; only the rows in view are mounted (`FocusList`). A pick plays it and closes the panel, as
+  ARVIO's. Rows (`screens/player/tracks.ts`): Lines with a note joined by " · ", named by their language in the app's
+  language ("Italiano", "Inglese"), else their title, else "Track 2".
+  - **Audio**: every track in the stream's order; the note says Commentary, channels (Mono, Stereo, 5.1, 7.1), codec
+    (ARVIO's names: E-AC3, AAC, TrueHD…) and the track's own title when it says more. One track: that row, checked, and
+    "This file has one audio track". Under a hairline, Delay (−, value, +) where the engine has it.
+  - **Subtitles**: Off; then each language once: the profile's languages in order of preference, the tracks with no
+    language, then "Other languages", every other language, by name. A language with one version is that track (its
+    note says where it comes from: "In the file", else the add-on's or server's name, then Forced, SDH, its title or
+    release when it says more). A language with several shows their count and a chevron, and when one plays, the check
+    and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then each add-on's
+    in its order, each named by where it comes from, its note Forced, SDH, the title or release when it says more (a
+    file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else "File 2" among the same add-on's untitled files.
+    Under a hairline, Appearance (a page: a sample line, then size, colour, background and position, a setting for
+    every video) and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
+    languages; ✕, the cover and Back on the languages close it.
+  - **Speed**: one Segmented row, 0.5× 0.75× 1× 1.25× 1.5× 2×.
+  - **The gear** (Playback, ARVIO's More settings): Picture (Fit, Stretch, Zoom), Next episode and Skip intros and
+    recaps (the same settings as Settings › Playback). No speed, subtitle look or delay.
 
 ## Menu and search
 

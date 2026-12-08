@@ -33,6 +33,13 @@ applies it, so both owners and their agents share it.
   scrolling, the cards in view (at most 8 a row) get their title page's logo (TMDB's images) and backdrop ahead, so
   a tap opens the page complete. Only at rest, only the catalog: never while scrolling or with a key held, never a
   source. A TV keeps warming the card the focus rests on.
+- **The player's audio, subtitles and speed** (owners, 8 Dec 2026; design A, as ARVIO's phone player): three
+  controls under a phone's bar (three buttons on wide screens and TVs), each opening only its own panel: Audio (always
+  there once a track is known, one too), Subtitles (each language once, a language of several versions opens its
+  page) and Speed; the gear keeps the rest (picture, next episode, skipping). A panel's list stays still while it is
+  open: tracks found later wait behind "3 new · Show". It answered the owner's complaints on an iPhone:
+  audio missing with one track, one list mixing audio and subtitles, rows jumping in while scrolling, two buttons
+  opening the same sheet.
 - **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
 - **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a

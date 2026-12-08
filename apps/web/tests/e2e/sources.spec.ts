@@ -93,11 +93,14 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   await expectVideoPlays(page, 1);
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
-  await page.getByTestId('player-tracks').click();
+  await page.getByTestId('player-subtitles').click();
   // Its own file of the stream, named by its language, from the add-on, for the deaf and hard of hearing ("[CC]").
-  await expect(page.getByTestId('player-track-1')).toContainText('English');
-  await expect(page.getByTestId('player-track-1')).toContainText('Mock subtitles · SDH');
-  await page.getByTestId('player-track-1').click();
+  await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
+  await expect(page.getByTestId('player-sub-lang-1')).toContainText('Mock subtitles · SDH');
+  await shot(page, 'S4-stremio-subtitle-sheet');
+  // Picked: it plays and the panel closes, as ARVIO's.
+  await page.getByTestId('player-sub-lang-1').click();
+  await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
   // The file is fetched on selection, turned into cues, and drawn by the browser over the video.
   await expect
     .poll(
@@ -125,9 +128,6 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
     )
     .toBe('First cue');
   await page.evaluate(() => document.querySelector('video')!.pause());
-  await shot(page, 'S4-stremio-subtitle-sheet');
-  await press(page, 'Escape', 1, 300);
-  await expect(page.getByTestId('player-tracks-sheet')).toHaveCount(0);
   await page.evaluate(() => {
     const v = document.querySelector('video')!;
     v.currentTime = 1.5;
@@ -160,9 +160,9 @@ test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-i
   expect(subs.some((u) => /\/opensubs\/subtitles\/movie\/tt\d+\.json/.test(u))).toBe(true);
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
-  await page.getByTestId('player-tracks').click();
+  await page.getByTestId('player-subtitles').click();
   // The device's language (English) first, from the add-on that gave it; the others follow (S19).
-  const sheet = page.getByTestId('player-tracks-sheet');
+  const sheet = page.getByTestId('player-subtitles-sheet');
   await expect(sheet).toContainText('English');
   await expect(sheet).toContainText('OpenSubtitles v3');
   await shot(page, 'S9-builtin-subtitles');
@@ -627,7 +627,7 @@ for (const mode of ['light', 'dark'] as const) {
 
 for (const mode of ['light', 'dark'] as const) {
   for (const device of ['phone', 'tv'] as const) {
-    test(`S19. ${device}, ${mode === 'light' ? 'Day' : 'Night'}: the audio and subtitle sheet names each language, says where each file comes from, lists every language the add-ons answered and collapses a long one`, async ({
+    test(`S19. ${device}, ${mode === 'light' ? 'Day' : 'Night'}: the Subtitles panel names each language once, opens a language of several files on its own page, and lists every language the add-ons answered`, async ({
       page,
     }) => {
       if (device === 'phone') await page.setViewportSize({ width: 390, height: 844 });
@@ -646,50 +646,195 @@ for (const mode of ['light', 'dark'] as const) {
       await page.evaluate(() => document.querySelector('video')!.pause());
       if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
         await press(page, 'i', 1, 400);
-      await page.getByTestId('player-tracks').click();
-      // A remote's first key shows the focus where the sheet put it.
+      await page.getByTestId('player-subtitles').click();
+      // A remote's first key shows the focus where the panel put it.
       if (device === 'tv') await press(page, 'ArrowUp');
-      const sheet = page.getByTestId('player-tracks-sheet');
-      // Off first, chosen; then the device's language, its first three files and "Show all".
-      await expect(page.getByTestId('player-track-0')).toContainText('Off');
-      await expect(page.getByTestId('player-track-1')).toContainText('English');
-      await expect(page.getByTestId('player-track-1')).toContainText('OpenSubtitles v3 · File 1');
-      await expect(page.getByTestId('player-track-4')).toContainText('Show all (5)');
+      const sheet = page.getByTestId('player-subtitles-sheet');
+      // Off first, chosen; then the device's language once: its five files are on its own page.
+      await expect(page.getByTestId('player-sub-lang-0')).toContainText('Off');
+      await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
+      await expect(page.getByTestId('player-sub-lang-1')).toContainText('5');
       await expect(sheet).toContainText('Other languages');
-      if (device === 'tv') await expect.poll(() => focusedTestId(page)).toBe('player-track-0');
+      if (device === 'tv') await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-0');
       await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}`);
-      // Show all: the five English files, numbered; the focus stays where it was.
-      if (device === 'tv') {
-        await press(page, 'ArrowDown', 4);
-        await expect.poll(() => focusedTestId(page)).toBe('player-track-4');
-        await press(page, 'Enter', 1, 400);
-        await expect.poll(() => focusedTestId(page)).toBe('player-track-4');
-      } else await page.getByTestId('player-track-4').click();
-      await expect(page.getByTestId('player-track-5')).toContainText('OpenSubtitles v3 · File 5');
-      await expect(sheet).not.toContainText('Show all');
-      // Every other language, by name: none is left out (the list mounts what is in view: scroll to the end).
-      const others = ['Arabic', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Spanish'];
-      const names: string[] = [];
+      // English: its page, titled with its name, the five files numbered.
       if (device === 'tv') {
         await press(page, 'ArrowDown');
-        await expect.poll(() => focusedTestId(page)).toBe('player-track-5');
-      }
-      for (let pos = 6; pos < 6 + others.length + 1; pos++) {
+        await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
+        await press(page, 'Enter', 1, 400);
+        await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-0');
+      } else await page.getByTestId('player-sub-lang-1').click();
+      await expect(page.getByTestId('player-sub-version-0')).toContainText('OpenSubtitles v3');
+      await expect(page.getByTestId('player-sub-version-0')).toContainText('File 1');
+      await expect(page.getByTestId('player-sub-version-4')).toContainText('File 5');
+      await expect(sheet).not.toContainText('Other languages');
+      await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}-english`);
+      // Back: the languages again, on English; the panel stays.
+      if (device === 'tv') await press(page, 'Escape', 1, 400);
+      else await page.getByTestId('sheet-back').click();
+      await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
+      await expect(sheet).toContainText('Other languages');
+      if (device === 'tv') await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
+      // Every other language once, by name: none is left out (the list mounts what is in view: scroll to the end).
+      const others = ['Arabic', 'French', 'German', 'Italian', 'Japanese', 'Portuguese', 'Spanish'];
+      const names: string[] = [];
+      for (let pos = 2; pos < 2 + others.length; pos++) {
         if (device === 'tv') {
           await press(page, 'ArrowDown');
-          await expect.poll(() => focusedTestId(page)).toBe(`player-track-${pos}`);
+          await expect.poll(() => focusedTestId(page)).toBe(`player-sub-lang-${pos}`);
         } else
           await page
-            .getByTestId('player-tracks-list')
+            .getByTestId('player-sub-lang-list')
             .locator('div')
             .evaluateAll((els) => els.forEach((e) => e.scrollHeight > e.clientHeight + 4 && (e.scrollTop += 64)));
-        const row = page.getByTestId(`player-track-${pos}`);
+        const row = page.getByTestId(`player-sub-lang-${pos}`);
         await expect(row).toBeVisible();
         names.push(((await row.innerText()).split('\n')[0] ?? '').trim());
       }
-      expect(names.filter((n, i) => names.indexOf(n) === i)).toEqual(others);
-      await expect(sheet).toContainText('Other languages');
+      expect(names).toEqual(others);
+      // Spanish has two files: its count, and its page.
+      await expect(page.getByTestId('player-sub-lang-8')).toContainText('2');
       await shot(page, `S19-tracks-${device}-${mode === 'light' ? 'day' : 'night'}-others`);
+      // Back closes the panel.
+      if (device === 'tv') {
+        await press(page, 'Escape', 1, 400);
+        await expect(sheet).toHaveCount(0);
+      }
     });
   }
+}
+
+/** Shows the player's controls when they hid. */
+async function showHud(page: Page): Promise<void> {
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await press(page, 'i', 1, 400);
+}
+
+for (const device of ['phone', 'tv'] as const) {
+  test(`S20. ${device}: Audio, Subtitles and Speed each open their own panel, a list stays still while tracks arrive, the gear holds the rest`, async ({
+    page,
+  }) => {
+    // A phone held sideways, as when watching.
+    if (device === 'phone') await page.setViewportSize({ width: 844, height: 390 });
+    // Chromium lists no audio tracks of a file (Safari and the native engines do): the file's one English track, as
+    // the browser's own list would give it.
+    await page.addInitScript(() => {
+      const one = { id: '1', label: '', language: 'en', kind: 'main', enabled: true };
+      const list = Object.assign(new EventTarget(), { length: 1, 0: one });
+      Object.defineProperty(HTMLMediaElement.prototype, 'audioTracks', { get: () => list, configurable: true });
+    });
+    await openApp(page);
+    await addSource(page, `${stremio()}/subtitles/manifest.json`);
+    await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+    await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+    await playFromSources(page);
+    await expectVideoPlays(page, 1);
+    await page.evaluate(() => document.querySelector('video')!.pause());
+    const name = (part: string): string => `S20-${device}-${part}`;
+
+    // Audio: its one track, checked, and a word that there is no other.
+    await showHud(page);
+    if (device === 'phone') await expect(page.getByTestId('player-audio')).toHaveText('English');
+    await page.getByTestId('player-audio').click();
+    const audio = page.getByTestId('player-audio-sheet');
+    await expect(audio).toContainText('Audio');
+    await expect(page.getByTestId('player-audio-track-0')).toContainText('English');
+    await expect(page.getByTestId('player-one-audio')).toHaveText('This file has one audio track');
+    await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
+    await shot(page, name('audio'));
+    await press(page, 'Escape', 1, 400);
+    await expect(audio).toHaveCount(0);
+
+    // Subtitles: the stream's own files; tracks the file shows later (the engine finds them as it reads) arrive
+    // while the panel is open and move nothing.
+    await showHud(page);
+    if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('Subtitles off');
+    await page.getByTestId('player-subtitles').click();
+    const subs = page.getByTestId('player-subtitles-sheet');
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('Mock subtitles · SDH');
+    const rows = (): Promise<string[]> =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="player-sub-lang-"]'))
+          .filter((e) => /^player-sub-lang-\d+$/.test(e.dataset.testid ?? ''))
+          .map((e) => e.innerText),
+      );
+    const before = await rows();
+    await page.evaluate(() => {
+      const v = document.querySelector('video')!;
+      for (const [label, lang] of [
+        ['', 'en'],
+        ['', 'de'],
+        ['Signs', 'ja'],
+      ])
+        v.addTextTrack('subtitles', label, lang);
+    });
+    await expect(page.getByTestId('player-fresh')).toHaveText('3 new · Show');
+    expect(await rows()).toEqual(before);
+    await shot(page, name('subtitles-new'));
+    await page.getByTestId('player-fresh').click();
+    await expect(page.getByTestId('player-fresh')).toHaveCount(0);
+    // English now has the file's track too: a count, and its page (the file's first).
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('2');
+    await shot(page, name('subtitles'));
+    await page.getByTestId('player-sub-lang-1').click();
+    await expect(subs).toContainText('English');
+    await expect(page.getByTestId('player-sub-version-0')).toContainText('In the file');
+    await expect(page.getByTestId('player-sub-version-1')).toContainText('Mock subtitles');
+    await expect(page.getByTestId('player-sub-version-1')).toContainText('SDH');
+    await shot(page, name('subtitles-english'));
+    if (device === 'phone') await page.getByTestId('sheet-back').click();
+    else await press(page, 'Escape', 1, 400);
+    await expect(subs).toContainText('Other languages');
+    // The look: a page with a sample line.
+    await page.getByTestId('player-sub-look').click();
+    await expect(subs).toContainText('Appearance');
+    await expect(page.getByTestId('subtitle-sample')).toBeVisible();
+    await page.getByTestId('player-sub-size-more').click();
+    await expect(page.getByTestId('player-sub-size-value')).toHaveText('110 %');
+    await shot(page, name('subtitles-look'));
+    await press(page, 'Escape', 1, 400);
+    await expect(subs).toContainText('Other languages');
+    // A pick plays it and closes the panel.
+    await page.getByTestId('player-sub-lang-1').click();
+    await page.getByTestId('player-sub-version-1').click();
+    await expect(subs).toHaveCount(0);
+    await showHud(page);
+    if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('English');
+
+    // Speed: its panel alone.
+    await showHud(page);
+    await page.getByTestId('player-speed').click();
+    const speed = page.getByTestId('player-speed-sheet');
+    await expect(speed).toBeVisible();
+    await expect(page.getByTestId('player-playback-sheet')).toHaveCount(0);
+    await expect(page.getByTestId('player-audio-sheet')).toHaveCount(0);
+    await page.getByTestId('player-speed-1.5').click();
+    await expect.poll(() => page.evaluate(() => document.querySelector('video')!.playbackRate)).toBe(1.5);
+    await shot(page, name('speed'));
+    await press(page, 'Escape', 1, 400);
+    if (device === 'phone') {
+      await showHud(page);
+      await expect(page.getByTestId('player-speed')).toHaveText('1.5×');
+    }
+
+    // The gear: the picture, the next episode, skipping; no speed, look or delay.
+    await showHud(page);
+    await page.getByTestId('player-playback').click();
+    const gear = page.getByTestId('player-playback-sheet');
+    await expect(page.getByTestId('player-fit')).toBeVisible();
+    await expect(page.getByTestId('player-autoplay')).toBeVisible();
+    await expect(page.getByTestId('player-auto-skip')).toBeVisible();
+    await expect(gear).not.toContainText('Speed');
+    await expect(
+      gear.locator('[data-testid^="player-speed"], [data-testid*="delay"], [data-testid^="player-sub"]'),
+    ).toHaveCount(0);
+    await shot(page, name('playback'));
+    await press(page, 'Escape', 1, 400);
+    await expect(gear).toHaveCount(0);
+    // The controls: one chip (a phone) or one button (a wide screen) for each panel.
+    await showHud(page);
+    await expect(page.getByTestId('player-subtitles')).toBeVisible();
+    await shot(page, name('controls'), false);
+  });
 }

@@ -278,7 +278,8 @@ export const skipTarget = (s: Segment, duration: number): number => Math.max(0, 
 
 /** A stepper's values: a list, or steps of `by` between `min` and `max`. */
 export type Steps = { list: readonly number[] } | { by: number; min: number; max: number };
-export const SPEED: Steps = { list: [0.5, 0.75, 1, 1.25, 1.5, 2] };
+/** The speeds a file of known length plays at (the Speed panel). */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const SUB_SIZE: Steps = { by: 10, min: 50, max: 200 };
 export const SUB_POSITION: Steps = { by: 5, min: 0, max: 40 };
 export const TEXT_DELAY: Steps = { by: 0.1, min: -30, max: 30 };

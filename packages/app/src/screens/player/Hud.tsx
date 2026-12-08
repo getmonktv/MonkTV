@@ -1,26 +1,12 @@
-// The player's parts: the position bar, the end time of a paused file, the audio and subtitle sheet, the episodes
-// sheet, the Playback sheet, the Up Next card and the live line. They only show; the screen decides what they do.
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+// The player's parts: the position bar, the end time of a paused file, the episodes sheet, the Up Next card and the live
+// line (the panels of what plays are in Panels.tsx). They only show; the screen decides what they do.
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type HostInstance } from 'react-native';
-import { useStore } from 'zustand';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
-import type { Adjustments, Fit, PlaybackState, SubtitleStyle, Track } from '@monktv/player/types';
-import type { Key } from '@monktv/platform/types';
 import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n';
-import { controls, playback, subtitleLanguages, usePlayback, type NextEpisode } from '../../play';
+import { usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
-import { videoBox } from '../../shell/video';
-import { getCatalog, settings, useSettings } from '../../state';
+import { getCatalog } from '../../state';
 import { orderedSeasons, type EpisodeRef } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
@@ -31,18 +17,14 @@ import {
   FocusGroup,
   FocusList,
   Icon,
-  IconButton,
   MotionPressable,
   MotionView,
   Pressable,
   Img,
   Line,
-  LineLook,
   Progress,
   Ring,
   ScrollPage,
-  Segmented,
-  ringRoom,
   Sheet,
   Text,
   color,
@@ -61,25 +43,9 @@ import {
   type IconName,
   type Ui,
 } from '../../ui';
-import {
-  AUDIO_DELAY,
-  SPEED,
-  SUB_POSITION,
-  SUB_SIZE,
-  TEXT_DELAY,
-  LIVE_GAP_S,
-  UP_NEXT_S,
-  canStep,
-  createCountdown,
-  delayText,
-  endsAt,
-  step,
-  untilNextMinute,
-  type Steps,
-} from './model';
+import { LIVE_GAP_S, UP_NEXT_S, createCountdown, endsAt, untilNextMinute } from './model';
 import { pe } from '../live/parts';
 import { strings } from './strings';
-import { trackItems, trackTitle, type Item } from './tracks';
 
 // ── Bars ──
 
@@ -395,197 +361,6 @@ export const EndsAt = memo(function EndsAt({
   );
 });
 
-// ── Audio and subtitles ──
-
-const sameList = (a: Track[], b: Track[]): boolean =>
-  a === b ||
-  (a.length === b.length &&
-    a.every((x, i) => x.id === b[i]!.id && x.label === b[i]!.label && x.language === b[i]!.language));
-const sameTracks = (a: TrackState, b: TrackState): boolean =>
-  sameList(a.audio, b.audio) && sameList(a.text, b.text) && a.audioId === b.audioId && a.textId === b.textId;
-interface TrackState {
-  audio: Track[];
-  text: Track[];
-  audioId?: string | undefined;
-  textId?: string | null | undefined;
-}
-const trackState = (s: PlaybackState): TrackState => ({
-  audio: s.audio,
-  text: s.text,
-  audioId: s.audioId,
-  textId: s.textId,
-});
-
-/** Whether there is anything to choose. */
-export function useHasTracks(): boolean {
-  return usePlayback((s) => s.audio.length > 1 || s.text.length > 0);
-}
-
-/** A heading in the player's sheets; `first`: at the top, no space above. `height`: a list's fixed room for it (the text
- *  sits at its bottom). */
-const heading = (u: Ui, text: string, first = false, height?: number): ReactNode => (
-  <Text
-    variant="heading"
-    tone="ash"
-    numberOfLines={height ? 1 : undefined}
-    style={
-      height
-        ? { height, paddingTop: first ? 0 : u.size(14, 32), marginBottom: 0 }
-        : { marginTop: first ? 0 : u.size(16, 36), marginBottom: u.size(8, 14) }
-    }
-  >
-    {text}
-  </Text>
-);
-
-/** Heights of the tracks sheet's rows (a Line with its note, spacing included) and of a heading above one. */
-const trackSizes = (u: Ui) => ({
-  row: u.size(64, 112),
-  gap: u.size(8, 12),
-  head: u.size(44, 80),
-});
-
-/** The audio and subtitle tracks (docs/design.md › Audio and subtitles): every row names its language, its kind and
- *  where it comes from; the profile's languages first, the others after, a long one collapsed. Only the rows in view
- *  are mounted (FocusList). `pass`: keys that go on to the player under it (CH± over a channel). */
-export function TrackSheet({
-  onClose,
-  onUse,
-  pass,
-}: {
-  onClose(): void;
-  onUse(): void;
-  pass: readonly Key[];
-}): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
-  const lang = useLang();
-  const s = usePlayback(trackState, sameTracks);
-  const textLanguages = useSettings((x) => x.textLanguages);
-  const audioLanguages = useSettings((x) => x.audioLanguages);
-  const langs = useMemo(() => subtitleLanguages({ textLanguages, audioLanguages }), [textLanguages, audioLanguages]);
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const items = useMemo(() => trackItems(s, langs, lang, t, open), [s, langs, lang, t, open]);
-  const focus = useMemo(() => createListFocus('player-track'), []);
-  const sz = trackSizes(u);
-  const first = useRef(-1);
-  if (first.current < 0)
-    first.current = Math.max(
-      0,
-      items.findIndex((x) => x.type === 'track' && x.kind === 'text' && x.selected),
-    );
-  useEffect(() => focus.want(first.current), [focus]);
-  const heightOf = useCallback((x: Item) => sz.row + (x.head ? sz.head : 0), [sz.row, sz.head]);
-  const renderAbove = useCallback(
-    (x: Item, pos: number) => (x.head ? heading(u, x.head, pos === 0, sz.head) : null),
-    [u, sz.head],
-  );
-  const renderCell = useCallback(
-    ({ item, focused }: { item: Item; focused: boolean }) => (
-      <View style={{ height: sz.row, paddingBottom: sz.gap }}>
-        <LineLook
-          label={item.title}
-          {...(item.note ? { note: item.note } : {})}
-          {...(item.type === 'track' ? { selected: item.selected } : { chevron: 'down' as const })}
-          focused={focused}
-          height={sz.row - sz.gap}
-        />
-      </View>
-    ),
-    [sz.row, sz.gap],
-  );
-  const onPress = useCallback(
-    (x: Item) => {
-      if (x.type === 'more') {
-        setOpen((o) => new Set(o).add(x.group));
-        return;
-      }
-      if (x.kind === 'audio') playback.selectAudio(x.id!);
-      else playback.selectText(x.id);
-      onUse();
-    },
-    [onUse],
-  );
-  return (
-    <Sheet
-      title={t.tracks}
-      focusKey="player-tracks-sheet"
-      initialFocus={`player-track-${first.current}`}
-      onClose={onClose}
-      pass={pass}
-      testID="player-tracks-sheet"
-    >
-      {/* Into the sheet's padding by the ring's room, which the list keeps around its rows: they line up with the
-          title, and the focus ring is not clipped. */}
-      <View style={[u.stacked ? { height: Math.round(u.height * 0.5) } : { flex: 1 }, { margin: -ringRoom(u) }]}>
-        <FocusList
-          items={items}
-          itemHeight={heightOf}
-          focus={focus}
-          renderAbove={renderAbove}
-          renderCell={renderCell}
-          onPress={onPress}
-          initialIndex={first.current}
-          inset={ringRoom(u)}
-          testID="player-tracks-list"
-        />
-      </View>
-    </Sheet>
-  );
-}
-
-/** Phones, under the bar: the audio, the subtitles and the speed that play (a tap on the first two opens the tracks, on
- *  the speed the Playback sheet). */
-export function TrackChips({ onTracks, onPlayback }: { onTracks(): void; onPlayback(): void }): ReactElement | null {
-  const t = useStrings(strings);
-  const lang = useLang();
-  const s = usePlayback(trackState, sameTracks);
-  const speed = usePlayback((x) => (controls.speed && !x.live && x.duration > 0 ? x.adjustments.speed : undefined));
-  const name = (tr: Track | undefined, i: number): string => (tr ? trackTitle(tr, i, lang, t) : '');
-  const ai = Math.max(
-    0,
-    s.audio.findIndex((a) => a.id === s.audioId),
-  );
-  const ti = s.text.findIndex((x) => x.id === s.textId);
-  const chips: { key: string; icon: IconName; text: string; onPress(): void }[] = [];
-  if (s.audio.length > 1)
-    chips.push({ key: 'player-tracks', icon: 'sound', text: name(s.audio[ai], ai), onPress: onTracks });
-  if (s.text.length)
-    chips.push({
-      key: chips.length ? 'player-subs-chip' : 'player-tracks',
-      icon: 'tracks',
-      text: ti >= 0 ? name(s.text[ti], ti) : `${t.subtitles}: ${t.off}`,
-      onPress: onTracks,
-    });
-  if (speed !== undefined)
-    chips.push({ key: 'player-speed-chip', icon: 'forward', text: `${speed}×`, onPress: onPlayback });
-  if (!chips.length) return null;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
-      {chips.map((c, i) => (
-        <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-          {i ? (
-            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: media.line2, marginHorizontal: 8 }} />
-          ) : null}
-          <Pressable
-            onPress={c.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={c.text}
-            testID={c.key}
-            focusable={false}
-            style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, flexShrink: 1 }}
-          >
-            <Icon name={c.icon} size={15} color={media.ash} />
-            <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginLeft: 5, flexShrink: 1 }}>
-              {c.text}
-            </Text>
-          </Pressable>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 // ── Episodes ──
 
 const EP = 'player-ep';
@@ -819,228 +594,6 @@ export function EpisodesSheet({
             )}
           </>
         )}
-      </View>
-    </Sheet>
-  );
-}
-
-// ── Playback: speed, picture, the subtitles' look and delay, the sound's delay ──
-// Only what this build's engine can change (`controls`); speed only for files of known length. Speed and delays are this
-// stream's (the next open starts from none), the picture stays until the app restarts, the subtitles' look is a setting.
-
-function Stepper({
-  id,
-  label,
-  value,
-  steps,
-  text,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  steps: Steps;
-  text: string;
-  onChange(v: number): void;
-}): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
-  const st = lineStyles(u);
-  const size = u.stacked ? u.button : u.px(64);
-  return (
-    <View style={st.line} testID={id}>
-      <View style={st.lineText}>
-        <Text variant="body" numberOfLines={1} style={font('500')}>
-          {label}
-        </Text>
-      </View>
-      <IconButton
-        icon="chevron-left"
-        label={t.less.replace('{name}', label)}
-        size={size}
-        dim={!canStep(value, -1, steps)}
-        focusKey={`${id}-less`}
-        testID={`${id}-less`}
-        onPress={() => onChange(step(value, -1, steps))}
-      />
-      <Text
-        variant="body"
-        numberOfLines={1}
-        testID={`${id}-value`}
-        style={{ width: u.size(76, 140), textAlign: 'center' }}
-      >
-        {text}
-      </Text>
-      <IconButton
-        icon="chevron-right"
-        label={t.more.replace('{name}', label)}
-        size={size}
-        dim={!canStep(value, 1, steps)}
-        focusKey={`${id}-more`}
-        testID={`${id}-more`}
-        onPress={() => onChange(step(value, 1, steps))}
-      />
-    </View>
-  );
-}
-
-function Choice<T extends string>({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: T;
-  options: Record<T, string>;
-  onChange(v: T): void;
-}): ReactElement {
-  const u = useUi();
-  const st = lineStyles(u);
-  // A phone puts the choices under the name, as wide as the line: three words do not fit beside it.
-  return (
-    <View style={[st.line, u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null]} testID={id}>
-      {/* Beside it (TV), the name keeps its width and the choices give way. */}
-      <View style={u.stacked ? { marginBottom: 8 } : [st.lineText, { flexShrink: 0, flexBasis: 'auto' }]}>
-        <Text variant="body" numberOfLines={1} style={font('500')}>
-          {label}
-        </Text>
-      </View>
-      <View style={u.stacked ? null : { width: u.px(420), flexShrink: 1 }}>
-        <Segmented
-          focusKey={id}
-          value={value}
-          onChange={onChange}
-          options={(Object.keys(options) as T[]).map((k) => ({ id: k, label: options[k], testID: `${id}-${k}` }))}
-        />
-      </View>
-    </View>
-  );
-}
-
-const pct = (n: number): string => `${n} %`;
-
-/** The Playback sheet. `pass`: keys that go on to the player under it (CH± over a channel). */
-export function PlaybackSheet({
-  onClose,
-  onUse,
-  pass,
-}: {
-  onClose(): void;
-  onUse(): void;
-  pass: readonly Key[];
-}): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
-  const a = usePlayback((s) => s.adjustments);
-  // Speed: files of known length only (as the gate).
-  const speed = usePlayback((s) => controls.speed && !s.live && s.duration > 0);
-  const fit = useStore(videoBox, (s) => s.fit);
-  const look = useSettings((s) => s.subtitleStyle);
-  const styleTo = (patch: Partial<SubtitleStyle>): void => {
-    settings.update({ subtitleStyle: { ...settings.getState().subtitleStyle, ...patch } });
-    onUse();
-  };
-  const adjust = (patch: Partial<Adjustments>): void => {
-    playback.adjust(patch);
-    onUse();
-  };
-  const c = controls;
-  const subtitles = c.subtitleSize || c.subtitlePosition || c.subtitleColor || c.subtitleBackground || c.textDelay;
-  return (
-    <Sheet
-      title={t.playback}
-      focusKey="player-playback-sheet"
-      initialFocus={speed ? 'player-speed-less' : 'player-fit'}
-      onClose={onClose}
-      pass={pass}
-      testID="player-playback-sheet"
-    >
-      <View style={u.stacked ? { height: Math.round(u.height * 0.6) } : { flex: 1 }}>
-        <ScrollPage fit>
-          {speed ? (
-            <Stepper
-              id="player-speed"
-              label={t.speed}
-              value={a.speed}
-              steps={SPEED}
-              text={`${a.speed}×`}
-              onChange={(v) => adjust({ speed: v })}
-            />
-          ) : null}
-          <Choice<Fit>
-            id="player-fit"
-            label={t.picture}
-            value={fit}
-            options={t.fits}
-            onChange={(v) => {
-              videoBox.setState({ fit: v });
-              onUse();
-            }}
-          />
-          {subtitles ? heading(u, t.subtitles) : null}
-          {c.subtitleSize ? (
-            <Stepper
-              id="player-sub-size"
-              label={t.size}
-              value={look.size}
-              steps={SUB_SIZE}
-              text={pct(look.size)}
-              onChange={(v) => styleTo({ size: v })}
-            />
-          ) : null}
-          {c.subtitlePosition ? (
-            <Stepper
-              id="player-sub-position"
-              label={t.position}
-              value={look.position}
-              steps={SUB_POSITION}
-              text={look.position ? `+${pct(look.position)}` : pct(0)}
-              onChange={(v) => styleTo({ position: v })}
-            />
-          ) : null}
-          {c.subtitleColor ? (
-            <Choice
-              id="player-sub-color"
-              label={t.color}
-              value={look.color}
-              options={t.colors}
-              onChange={(v) => styleTo({ color: v })}
-            />
-          ) : null}
-          {c.subtitleBackground ? (
-            <Choice
-              id="player-sub-background"
-              label={t.background}
-              value={look.background}
-              options={t.backgrounds}
-              onChange={(v) => styleTo({ background: v })}
-            />
-          ) : null}
-          {c.textDelay ? (
-            <Stepper
-              id="player-text-delay"
-              label={t.delay}
-              value={a.textDelay}
-              steps={TEXT_DELAY}
-              text={delayText(a.textDelay)}
-              onChange={(v) => adjust({ textDelay: v })}
-            />
-          ) : null}
-          {c.audioDelay ? heading(u, t.audio) : null}
-          {c.audioDelay ? (
-            <Stepper
-              id="player-audio-delay"
-              label={t.delay}
-              value={a.audioDelay}
-              steps={AUDIO_DELAY}
-              text={delayText(a.audioDelay)}
-              onChange={(v) => adjust({ audioDelay: v })}
-            />
-          ) : null}
-        </ScrollPage>
       </View>
     </Sheet>
   );

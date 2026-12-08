@@ -10,15 +10,25 @@ interface Failure {
 export interface PlayerStrings {
   play: string;
   pause: string;
-  tracks: string;
   /** The HUD's panels: the season's episodes, the sources found for what plays. */
   episodes: string;
   sources: string;
   audio: string;
   subtitles: string;
   off: string;
-  /** The Playback sheet: its button and title, its rows and their choices. */
+  /** The subtitles chip when none plays. */
+  subtitlesOff: string;
+  /** The Audio panel of a file with one track. */
+  oneAudio: string;
+  /** A panel's list is still while it is open: the tracks found since ({n}), and a press shows them. */
+  fresh: string;
+  /** The gear's panel (its button and title) and its rows; the subtitles' look (a page of the Subtitles panel). */
   playback: string;
+  autoplay: string;
+  autoSkip: string;
+  look: string;
+  /** The look's sample line. */
+  sample: string;
   speed: string;
   picture: string;
   fits: { contain: string; fill: string; cover: string };
@@ -58,8 +68,8 @@ export interface PlayerStrings {
   rewind: string;
   forward: string;
   track: string;
-  /** The tracks sheet's notes: where a track comes from, its kind, the sound's channels, an add-on's nth file of a
-   *  language ({n}); Other languages, and a long language's last row ({n} files). */
+  /** The panels' notes: where a track comes from, its kind, the sound's channels, an add-on's nth file of a language
+   *  ({n}); Other languages. */
   inFile: string;
   forced: string;
   sdh: string;
@@ -68,7 +78,6 @@ export interface PlayerStrings {
   stereo: string;
   file: string;
   otherLanguages: string;
-  showAll: string;
   controls: string;
   retry: string;
   other: string;
@@ -122,13 +131,19 @@ export const strings: Dict<PlayerStrings> = {
   en: {
     play: 'Play',
     pause: 'Pause',
-    tracks: 'Audio and subtitles',
     episodes: 'Episodes',
     sources: 'Sources',
     audio: 'Audio',
     subtitles: 'Subtitles',
     off: 'Off',
+    subtitlesOff: 'Subtitles off',
+    oneAudio: 'This file has one audio track',
+    fresh: '{n} new · Show',
     playback: 'Playback',
+    autoplay: 'Next episode',
+    autoSkip: 'Skip intros and recaps',
+    look: 'Appearance',
+    sample: 'Subtitles will look like this',
     speed: 'Speed',
     picture: 'Picture',
     fits: { contain: 'Fit', fill: 'Stretch', cover: 'Zoom' },
@@ -169,7 +184,6 @@ export const strings: Dict<PlayerStrings> = {
     stereo: 'Stereo',
     file: 'File {n}',
     otherLanguages: 'Other languages',
-    showAll: 'Show all ({n})',
     controls: 'Show or hide the controls',
     retry: 'Try again',
     useApp: 'Use the MonkTV app',
@@ -285,13 +299,19 @@ export const strings: Dict<PlayerStrings> = {
   it: {
     play: 'Riproduci',
     pause: 'Pausa',
-    tracks: 'Audio e sottotitoli',
     episodes: 'Episodi',
     sources: 'Fonti',
     audio: 'Audio',
     subtitles: 'Sottotitoli',
     off: 'Disattivati',
+    subtitlesOff: 'Sottotitoli disattivati',
+    oneAudio: 'Questo file ha una sola traccia audio',
+    fresh: '{n} nuove · Mostra',
     playback: 'Riproduzione',
+    autoplay: 'Episodio successivo',
+    autoSkip: 'Salta sigle e riassunti',
+    look: 'Aspetto',
+    sample: 'I sottotitoli saranno così',
     speed: 'Velocità',
     picture: 'Immagine',
     fits: { contain: 'Adatta', fill: 'Allunga', cover: 'Zoom' },
@@ -332,7 +352,6 @@ export const strings: Dict<PlayerStrings> = {
     stereo: 'Stereo',
     file: 'File {n}',
     otherLanguages: 'Altre lingue',
-    showAll: 'Mostra tutti ({n})',
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
     useApp: 'Usa l’app MonkTV',

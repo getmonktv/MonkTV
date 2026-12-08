@@ -3,7 +3,7 @@ import { clock } from '../../i18n';
 import {
   AUDIO_DELAY,
   REST_MS,
-  SPEED,
+  SPEEDS,
   STEP_MS,
   SUB_SIZE,
   TEXT_DELAY,
@@ -241,6 +241,7 @@ describe('skip segments', () => {
 
 describe('Playback sheet steppers', () => {
   it('walks a list and stops at its ends', () => {
+    const SPEED = { list: SPEEDS };
     expect(step(1, 1, SPEED)).toBe(1.25);
     expect(step(1, -1, SPEED)).toBe(0.75);
     expect(step(2, 1, SPEED)).toBe(2);

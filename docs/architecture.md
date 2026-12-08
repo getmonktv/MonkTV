@@ -249,8 +249,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   cards (Home, Library; Search and the grids also tick a started series).
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts; every file is kept, each says the add-on
-  that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the sheet groups the rest,
-  `screens/player/tracks.ts`). One that needs a
+  that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the Subtitles panel groups
+  them by language, `screens/player/tracks.ts`). One that needs a
   configuration is added off; its row has Set up (its configure page: opened on touch, a QR code on TV), and the link
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,

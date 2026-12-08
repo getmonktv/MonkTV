@@ -1,8 +1,8 @@
-// The audio and subtitle sheet's rows (docs/design.md › Audio and subtitles), as ARVIO's menu: each row names its
-// language in the app's language, then says its kind and where it comes from ("In the file", the add-on's name, the
-// release). Audio keeps the stream's order. Subtitles: Off, the profile's languages in order of preference (the file's
-// tracks, then the add-ons'), the tracks with no language, then Other languages by name. A long language shows a few
-// rows and "Show all". Pure: the sheet draws what it returns.
+// The rows of the player's Audio and Subtitles panels (docs/design.md › Audio, Subtitles), as ARVIO's phone panels:
+// each row names its language in the app's language, then says its kind and where it comes from ("In the file", the
+// add-on's name, the release). Audio keeps the stream's order. Subtitles: Off, each language once (the profile's in
+// order of preference, the tracks with no language, then Other languages by name); a language with several versions
+// opens its own page of them (the file's first, then each add-on's). Pure: the panels draw what it returns.
 import { languageKey, type Track } from '@monktv/player/types';
 import type { Lang } from '../../i18n';
 
@@ -19,11 +19,8 @@ export interface TrackWords {
   stereo: string;
   file: string;
   otherLanguages: string;
-  showAll: string;
+  subtitlesOff: string;
 }
-
-/** Rows of one language past which it collapses to the first SHOWN (and the one playing). */
-const SHOWN = 3;
 
 // ── Language names ──
 
@@ -184,63 +181,22 @@ function channelsName(n: number | undefined, w: TrackWords): string | undefined 
 
 // ── Rows ──
 
-export type Item =
-  | {
-      type: 'track';
-      kind: 'audio' | 'text';
-      /** The track's id; null: subtitles off. */
-      id: string | null;
-      title: string;
-      note: string;
-      selected: boolean;
-      /** A heading drawn above the row (a section's first). */
-      head?: string;
-    }
-  | { type: 'more'; group: string; title: string; note: string; head?: string };
+export interface Row {
+  /** Unique in its list: a track's id; 'off'; a language's code ('en') or '#<id>' for a track with no language. */
+  key: string;
+  title: string;
+  note: string;
+  /** It plays (a language: one of its versions plays). */
+  selected: boolean;
+  /** A language's versions: more than one opens its page. */
+  count: number;
+  /** What a press selects when it is one track: its id; null: subtitles off. */
+  id: string | null;
+  /** A heading drawn above the row (a section's first). */
+  head?: string;
+}
 
 const dot = (parts: (string | undefined | false)[]): string => parts.filter(Boolean).join(' · ');
-
-function audioItem(t: Track, i: number, selected: boolean, lang: Lang, w: TrackWords): Item {
-  const k = kindOf(t);
-  return {
-    type: 'track',
-    kind: 'audio',
-    id: t.id,
-    title: trackTitle(t, i, lang, w),
-    note: dot([
-      k.commentary && w.commentary,
-      channelsName(t.channels, w),
-      codecName(t.codec, t.label),
-      languageName(t.language, lang) ? detailOf(t, lang) : '',
-    ]),
-    selected,
-  };
-}
-
-/** A subtitle row. `nth`: its number among the same add-on's untitled files of its language (0: the only one). */
-function textItem(t: Track, i: number, nth: number, selected: boolean, lang: Lang, w: TrackWords): Item {
-  const k = kindOf(t);
-  const name = languageName(t.language, lang);
-  const detail = name ? detailOf(t, lang) : '';
-  return {
-    type: 'track',
-    kind: 'text',
-    id: t.id,
-    title: trackTitle(t, i, lang, w),
-    note: dot([
-      t.from === undefined ? w.inFile : t.from,
-      k.forced && w.forced,
-      k.sdh && w.sdh,
-      detail,
-      !detail && nth > 0 && w.file.replace('{n}', String(nth)),
-    ]),
-    selected,
-  };
-}
-
-/** The language a profile asks for first comes first. */
-const keysOf = (langs: readonly string[]): string[] =>
-  langs.map(languageKey).filter((k, i, a) => /^[a-z]{2}$/.test(k) && a.indexOf(k) === i);
 
 export interface TrackLists {
   audio: readonly Track[];
@@ -249,75 +205,145 @@ export interface TrackLists {
   textId?: string | null | undefined;
 }
 
-/** The sheet's rows. `langs`: the profile's languages, in order of preference; `open`: the languages shown whole. */
-export function trackItems(
-  s: TrackLists,
-  langs: readonly string[],
-  lang: Lang,
-  w: TrackWords,
-  open: ReadonlySet<string>,
-): Item[] {
-  const out: Item[] = [];
-  const audioSel = s.audioId ?? s.audio[0]?.id;
-  if (s.audio.length > 1)
-    s.audio.forEach((a, i) => {
-      const it = audioItem(a, i, a.id === audioSel, lang, w);
-      out.push(i ? it : { ...it, head: w.audio });
-    });
-  out.push({ type: 'track', kind: 'text', id: null, title: w.off, note: '', selected: !s.textId, head: w.subtitles });
+/** Every audio track in the stream's order: its language, then Commentary, channels, codec and its own title. */
+export function audioRows(s: TrackLists, lang: Lang, w: TrackWords): Row[] {
+  const sel = s.audioId ?? s.audio[0]?.id;
+  return s.audio.map((t, i) => {
+    const k = kindOf(t);
+    return {
+      key: t.id,
+      id: t.id,
+      count: 1,
+      title: trackTitle(t, i, lang, w),
+      note: dot([
+        k.commentary && w.commentary,
+        channelsName(t.channels, w),
+        codecName(t.codec, t.label),
+        languageName(t.language, lang) ? detailOf(t, lang) : '',
+      ]),
+      selected: t.id === sel,
+    };
+  });
+}
 
-  // By language, the file's tracks first, then each add-on's in its order. No language: their own group.
+/** A subtitle track's version: where it comes from, its kind, its own title, else its number among the same add-on's
+ *  untitled files of its language (`nth`; 0: the only one). */
+function versionNote(t: Track, nth: number, lang: Lang, w: TrackWords): { from: string; rest: string } {
+  const k = kindOf(t);
+  const detail = languageName(t.language, lang) ? detailOf(t, lang) : '';
+  return {
+    from: t.from === undefined ? w.inFile : t.from,
+    rest: dot([k.forced && w.forced, k.sdh && w.sdh, detail, !detail && nth > 0 && w.file.replace('{n}', String(nth))]),
+  };
+}
+
+/** The subtitle tracks by language ('' for none), each language's the file's first, then each add-on's in its order;
+ *  and each track's number among its add-on's untitled files of that language. */
+function byLanguage(text: readonly Track[], lang: Lang): { groups: Map<string, number[]>; nth: number[] } {
   const groups = new Map<string, number[]>();
-  const order = s.text
-    .map((t, i) => i)
-    .sort((a, b) => +(s.text[a]!.from !== undefined) - +(s.text[b]!.from !== undefined));
+  const order = text.map((_, i) => i).sort((a, b) => +(text[a]!.from !== undefined) - +(text[b]!.from !== undefined));
   for (const i of order) {
-    const t = s.text[i]!;
-    const name = languageName(t.language, lang);
-    const key = name ? languageKey(t.language) : '';
+    const t = text[i]!;
+    const key = languageName(t.language, lang) ? languageKey(t.language) : '';
     groups.set(key, (groups.get(key) ?? []).concat(i));
   }
+  const nth = text.map(() => 0);
+  for (const [key, idx] of groups) {
+    if (!key) continue;
+    const untitled = new Map<string, number[]>();
+    for (const i of idx) {
+      const t = text[i]!;
+      if (t.from !== undefined && !t.label.trim()) untitled.set(t.from, (untitled.get(t.from) ?? []).concat(i));
+    }
+    for (const list of untitled.values()) if (list.length > 1) list.forEach((i, n) => (nth[i] = n + 1));
+  }
+  return { groups, nth };
+}
+
+/** The language a profile asks for first comes first. */
+const keysOf = (langs: readonly string[]): string[] =>
+  langs.map(languageKey).filter((k, i, a) => /^[a-z]{2}$/.test(k) && a.indexOf(k) === i);
+
+/** The Subtitles panel's rows: Off; each language once (`langs`: the profile's, in order of preference, first; then
+ *  each track with no language; then Other languages by name). A language with one version is that track; one with
+ *  several says how many and, when one of them plays, which. */
+export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang, w: TrackWords): Row[] {
+  const out: Row[] = [{ key: 'off', id: null, count: 1, title: w.off, note: '', selected: !s.textId }];
+  const { groups, nth } = byLanguage(s.text, lang);
   const wanted = keysOf(langs).filter((k) => groups.has(k));
   const others = [...groups.keys()]
     .filter((k) => k && !wanted.includes(k))
     .sort((a, b) => languageName(a, lang)!.localeCompare(languageName(b, lang)!, lang));
-
-  const emit = (key: string, head?: string): void => {
+  const language = (key: string, head?: string): void => {
     const idx = groups.get(key)!;
-    const whole = open.has(key) || idx.length <= SHOWN + 1;
-    const seen = new Map<string, number>();
-    const untitled = new Map<string, number>();
-    for (const i of idx) {
-      const t = s.text[i]!;
-      if (t.from !== undefined && !t.label.trim()) untitled.set(t.from, (untitled.get(t.from) ?? 0) + 1);
-    }
-    let shown = 0;
-    idx.forEach((i, n) => {
-      const t = s.text[i]!;
-      let nth = 0;
-      if (t.from !== undefined && !t.label.trim() && untitled.get(t.from)! > 1) {
-        nth = (seen.get(t.from) ?? 0) + 1;
-        seen.set(t.from, nth);
-      }
-      const selected = t.id === s.textId;
-      if (!whole && n >= SHOWN && !selected) return;
-      const it = textItem(t, i, nth, selected, lang, w);
-      out.push(shown++ || !head ? it : { ...it, head });
+    const playing = idx.find((i) => s.text[i]!.id === s.textId);
+    const one = idx.length === 1 ? idx[0]! : undefined;
+    const shown = one ?? playing;
+    const v = shown === undefined ? undefined : versionNote(s.text[shown]!, nth[shown]!, lang, w);
+    out.push({
+      key,
+      id: one === undefined ? null : s.text[one]!.id,
+      count: idx.length,
+      title: languageName(key, lang)!,
+      note: v ? dot([v.from, v.rest]) : '',
+      selected: playing !== undefined,
+      ...(head ? { head } : {}),
     });
-    if (!whole)
-      out.push({
-        type: 'more',
-        group: key,
-        title: w.showAll.replace('{n}', String(idx.length)),
-        note: languageName(key, lang) ?? '',
-      });
   };
-  for (const k of wanted) emit(k);
-  if (groups.has('')) emit('');
-  others.forEach((k, i) => emit(k, i ? undefined : w.otherLanguages));
+  for (const k of wanted) language(k);
+  for (const i of groups.get('') ?? []) {
+    const t = s.text[i]!;
+    out.push({
+      key: `#${t.id}`,
+      id: t.id,
+      count: 1,
+      title: trackTitle(t, i, lang, w),
+      note: versionNote(t, 0, lang, w).from,
+      selected: t.id === s.textId,
+    });
+  }
+  others.forEach((k, i) => language(k, i ? undefined : w.otherLanguages));
   return out;
 }
 
-/** A track's name alone (the phone's chips under the bar): its language's, else its title, else "Track 2". */
+/** A language's page: its versions, the file's first, then each add-on's in its order. Each is named by where it
+ *  comes from; its note says its kind, its own title or release, else "File 2". */
+export function versionRows(s: TrackLists, key: string, lang: Lang, w: TrackWords): Row[] {
+  const { groups, nth } = byLanguage(s.text, lang);
+  return (groups.get(key) ?? []).map((i) => {
+    const t = s.text[i]!;
+    const v = versionNote(t, nth[i]!, lang, w);
+    return { key: t.id, id: t.id, count: 1, title: v.from, note: v.rest, selected: t.id === s.textId };
+  });
+}
+
+/** How many tracks of `live` a frozen list lacks; -1: freeze again (it was empty: nothing on screen moves; or one of
+ *  its own is gone: another stream). */
+export function newTracks(frozen: readonly Track[], live: readonly Track[]): number {
+  if (frozen === live) return 0;
+  if (!frozen.length) return live.length ? -1 : 0;
+  const ids = new Set(live.map((t) => t.id));
+  if (frozen.some((t) => !ids.has(t.id))) return -1;
+  const had = new Set(frozen.map((t) => t.id));
+  return live.filter((t) => !had.has(t.id)).length;
+}
+
+/** A track's name alone: its language's, else its title, else "Track 2". */
 export const trackTitle = (t: Track, i: number, lang: Lang, w: Pick<TrackWords, 'track'>): string =>
   languageName(t.language, lang) ?? (t.label || w.track.replace('{n}', String(i + 1)));
+
+/** The phone's audio chip: the playing track's name and channels ("Italiano 5.1"); undefined: no audio known. */
+export function audioLabel(s: TrackLists, lang: Lang, w: TrackWords): string | undefined {
+  const i = Math.max(
+    0,
+    s.audio.findIndex((a) => a.id === s.audioId),
+  );
+  const t = s.audio[i];
+  return t ? [trackTitle(t, i, lang, w), channelsName(t.channels, w)].filter(Boolean).join(' ') : undefined;
+}
+
+/** The phone's subtitles chip: the playing subtitle's name, else "Subtitles off". */
+export function subtitleLabel(s: TrackLists, lang: Lang, w: TrackWords): string {
+  const i = s.text.findIndex((t) => t.id === s.textId);
+  return i >= 0 ? trackTitle(s.text[i]!, i, lang, w) : w.subtitlesOff;
+}

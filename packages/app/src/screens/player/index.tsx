@@ -81,16 +81,13 @@ import {
   LiveBadge,
   LiveFull,
   LiveLine,
-  PlaybackSheet,
   Position,
   SeekStrip,
   SkipPill,
-  TrackChips,
-  TrackSheet,
   UP_NEXT_PLAY,
   UpNext,
-  useHasTracks,
 } from './Hud';
+import { AudioSheet, PlaybackSheet, SpeedSheet, SubtitlesSheet, TrackChips, usePanels } from './Panels';
 import {
   actionsFor,
   createSeeker,
@@ -120,7 +117,9 @@ const UNLOCK_MS = 2500;
 const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
 const PLAYPAUSE = 'player-playpause';
-const TRACKS = 'player-tracks';
+const AUDIO = 'player-audio';
+const SUBTITLES = 'player-subtitles';
+const SPEED = 'player-speed';
 const SKIP = 'player-skip';
 const NEXT = 'player-next';
 /** The Skip button shows alone (the HUD hidden) this long, then only with the HUD. */
@@ -137,7 +136,7 @@ const PREV_CH = 'player-prev-ch';
 const NEXT_CH = 'player-next-ch';
 const BACK_10 = 'player-back10';
 const FWD_10 = 'player-fwd10';
-type Panel = 'tracks' | 'episodes' | 'sources' | 'playback';
+type Panel = 'audio' | 'subtitles' | 'speed' | 'episodes' | 'sources' | 'playback';
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
 function focusSoon(key: string): void {
@@ -273,7 +272,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     (!working && playing && dropped
       ? { message: player.message(dropped.reason), browser: dropped.browser }
       : undefined);
-  const hasTracks = useHasTracks();
+  const panels = usePanels();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
   /** A channel, live or one of its past programmes: it pauses whether or not it has a length. */
@@ -454,9 +453,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               ? SOURCES
               : live
                 ? CHANNELS
-                : hasTracks
-                  ? TRACKS
-                  : PLAYBACK;
+                : panels.audio
+                  ? AUDIO
+                  : panels.subtitles
+                    ? SUBTITLES
+                    : PLAYBACK;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD a while more; `focus`: also puts the remote on its usual control when it was hidden. */
@@ -1420,7 +1421,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {seekable && !u.tv && !channelItem ? playPauseIcon() : null}
       {liveTransport}
       {panelIcons}
-      {hasTracks ? icon(TRACKS, 'tracks', t.tracks, () => setSheet('tracks')) : null}
+      {/* What plays, each its own panel (as ARVIO's phone chips); the gear has the rest. */}
+      {panels.audio ? icon(AUDIO, 'sound', t.audio, () => setSheet('audio')) : null}
+      {panels.subtitles ? icon(SUBTITLES, 'tracks', t.subtitles, () => setSheet('subtitles')) : null}
+      {panels.speed ? icon(SPEED, 'speed', t.speed, () => setSheet('speed')) : null}
       {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
       {icon(PLAYBACK, 'settings', t.playback, () => setSheet('playback'))}
       {skipInRow ? (
@@ -1500,7 +1504,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         </FocusGroup>
       </View>
       {bar}
-      <TrackChips onTracks={() => setSheet('tracks')} onPlayback={() => setSheet('playback')} />
+      <TrackChips
+        onAudio={() => setSheet('audio')}
+        onSubtitles={() => setSheet('subtitles')}
+        onSpeed={() => setSheet('speed')}
+      />
       {skipInRow ? <View style={{ alignItems: 'flex-end', marginTop: 10 }}>{skipButton}</View> : null}
     </>
   );
@@ -1762,8 +1770,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <GestureGuide live={live} seekable={seekable} />
         ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
-        {sheet === 'tracks' ? (
-          <TrackSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
+        {sheet === 'audio' ? (
+          <AudioSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
+        ) : sheet === 'subtitles' ? (
+          <SubtitlesSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
+        ) : sheet === 'speed' ? (
+          <SpeedSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
         ) : sheet === 'episodes' && panelFor && targetEp ? (
           <EpisodesSheet title={panelFor.title} at={targetEp} onPick={pickEpisode} onClose={closePanel} />
         ) : sheet === 'sources' && panelFor ? (

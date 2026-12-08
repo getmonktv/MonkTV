@@ -1,0 +1,735 @@
+// The player's panels for what plays (docs/design.md › Audio, Subtitles and Speed), as ARVIO's phone player: three chips
+// under a phone's bar (three buttons in a wide screen's row), each opening only its own panel: Audio, Subtitles, Speed;
+// the gear opens the rest (Playback: the picture, the next episode, skipping). Each control lives in one place. A
+// panel's title says what it is and stays while its rows scroll; its list is still while it is open: tracks found later
+// wait behind "3 new · Show". Only what this build's engine can change (`controls`). Also the subtitles' look, which
+// Settings shows too.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useStore } from 'zustand';
+import { SUBTITLE_RGB, type Fit, type PlaybackState, type SubtitleStyle, type Track } from '@monktv/player/types';
+import type { Key } from '@monktv/platform/types';
+import { useLang, useStrings, type Lang } from '../../i18n';
+import { controls, playback, subtitleLanguages, usePlayback } from '../../play';
+import { videoBox } from '../../shell/video';
+import { settings, useSettings } from '../../state';
+import {
+  FilterChip,
+  FocusList,
+  Icon,
+  IconButton,
+  Img,
+  Line,
+  LineLook,
+  Pressable,
+  ScrollPage,
+  Segmented,
+  Sheet,
+  Text,
+  color,
+  createListFocus,
+  font,
+  lineStyles,
+  media,
+  ringRoom,
+  useUi,
+  type IconName,
+  type Ui,
+} from '../../ui';
+import { AUDIO_DELAY, SPEEDS, SUB_POSITION, SUB_SIZE, TEXT_DELAY, canStep, delayText, step, type Steps } from './model';
+import { strings } from './strings';
+import {
+  audioLabel,
+  audioRows,
+  newTracks,
+  subtitleLabel,
+  subtitleRows,
+  versionRows,
+  type Row,
+  type TrackLists,
+} from './tracks';
+
+// ── What plays ──
+
+const sameList = (a: readonly Track[], b: readonly Track[]): boolean =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((x, i) => x.id === b[i]!.id && x.label === b[i]!.label && x.language === b[i]!.language));
+const sameTracks = (a: TrackLists, b: TrackLists): boolean =>
+  sameList(a.audio, b.audio) && sameList(a.text, b.text) && a.audioId === b.audioId && a.textId === b.textId;
+const trackState = (s: PlaybackState): TrackLists => ({
+  audio: s.audio,
+  text: s.text,
+  audioId: s.audioId,
+  textId: s.textId,
+});
+/** Speed: files of known length only, where the engine has it (as the gate). */
+const speedOf = (s: PlaybackState): number | undefined =>
+  controls.speed && !s.live && s.duration > 0 ? s.adjustments.speed : undefined;
+
+/** Which panels there is something for: Audio once a track is known (one too), Subtitles once there is one, Speed. */
+export function usePanels(): { audio: boolean; subtitles: boolean; speed: boolean } {
+  const bits = usePlayback(
+    (s) => (s.audio.length ? 1 : 0) | (s.text.length ? 2 : 0) | (speedOf(s) !== undefined ? 4 : 0),
+  );
+  return useMemo(() => ({ audio: !!(bits & 1), subtitles: !!(bits & 2), speed: !!(bits & 4) }), [bits]);
+}
+
+/** The tracks of `kind` as they were when the panel opened (the selection stays live): what arrives later never moves
+ *  a row on screen. `fresh`: how many came since; `show()` takes them in. An empty list, or one that lost a track
+ *  (another stream), takes what there is at once. */
+function useFrozen(kind: 'audio' | 'text'): { s: TrackLists; fresh: number; show(): void } {
+  const live = usePlayback(trackState, sameTracks);
+  const [frozen, setFrozen] = useState(() => live[kind]);
+  const n = newTracks(frozen, live[kind]);
+  if (n < 0) setFrozen(live[kind]);
+  const list = n < 0 ? live[kind] : frozen;
+  const s = useMemo(() => ({ ...live, [kind]: list }), [live, list, kind]);
+  return { s, fresh: Math.max(0, n), show: () => setFrozen(live[kind]) };
+}
+
+/** "1.25×", "1,25×". */
+const speedText = (v: number, lang: Lang): string => `${lang === 'it' ? String(v).replace('.', ',') : v}×`;
+
+// ── Phones: the chips under the bar ──
+
+/** Phones, under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Subtitles off") and the speed that
+ *  play, each opening its own panel. */
+export function TrackChips({
+  onAudio,
+  onSubtitles,
+  onSpeed,
+}: {
+  onAudio(): void;
+  onSubtitles(): void;
+  onSpeed(): void;
+}): ReactElement | null {
+  const t = useStrings(strings);
+  const lang = useLang();
+  const s = usePlayback(trackState, sameTracks);
+  const speed = usePlayback(speedOf);
+  const chips: { key: string; icon: IconName; text: string; onPress(): void }[] = [];
+  const audio = audioLabel(s, lang, t);
+  if (audio) chips.push({ key: 'player-audio', icon: 'sound', text: audio, onPress: onAudio });
+  if (s.text.length)
+    chips.push({ key: 'player-subtitles', icon: 'tracks', text: subtitleLabel(s, lang, t), onPress: onSubtitles });
+  if (speed !== undefined)
+    chips.push({ key: 'player-speed', icon: 'speed', text: speedText(speed, lang), onPress: onSpeed });
+  if (!chips.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
+      {chips.map((c, i) => (
+        <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+          {i ? (
+            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: media.line2, marginHorizontal: 8 }} />
+          ) : null}
+          <Pressable
+            onPress={c.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={c.text}
+            testID={c.key}
+            focusable={false}
+            style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, flexShrink: 1 }}
+          >
+            <Icon name={c.icon} size={15} color={media.ash} />
+            <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginLeft: 5, flexShrink: 1 }}>
+              {c.text}
+            </Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ── The panels' parts ──
+
+/** A heading in a panel's list (`first`: at its top, no room above), at the bottom of its fixed `height`. */
+const heading = (u: Ui, text: string, first: boolean, height: number): ReactNode => (
+  <Text
+    variant="heading"
+    tone="ash"
+    numberOfLines={1}
+    style={{ height, paddingTop: first ? 0 : u.size(14, 32), marginBottom: 0 }}
+  >
+    {text}
+  </Text>
+);
+
+/** A hairline between a panel's tracks and its settings. */
+function Divider(): ReactElement {
+  const u = useUi();
+  return (
+    <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: color.line2, marginVertical: u.size(10, 20) }} />
+  );
+}
+
+/** Heights of a panel's rows (a Line with its note, spacing included) and of a heading above one. */
+const rowSizes = (u: Ui) => ({
+  row: u.size(64, 112),
+  gap: u.size(8, 12),
+  head: u.size(44, 80),
+});
+
+/** A panel's rows: a name and a note, a count and a chevron for a language of several versions, a check on what plays.
+ *  Only the rows in view are mounted (FocusList). The focus starts on `start` (a row's key), else on what plays.
+ *  `footer`: the panel's settings after the rows; `fresh`: tracks found since it opened, shown by the pill under it. */
+function TrackList({
+  prefix,
+  rows,
+  start,
+  onPick,
+  footer,
+  fresh,
+  onFresh,
+}: {
+  prefix: string;
+  rows: readonly Row[];
+  start?: string | undefined;
+  onPick(r: Row): void;
+  footer?: ReactNode;
+  fresh: number;
+  onFresh(): void;
+}): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const sz = rowSizes(u);
+  const room = ringRoom(u);
+  const focus = useMemo(() => createListFocus(prefix), [prefix]);
+  const first = useRef(-1);
+  if (first.current < 0) {
+    const at = start === undefined ? -1 : rows.findIndex((r) => r.key === start);
+    first.current = Math.max(0, at >= 0 ? at : rows.findIndex((r) => r.selected));
+  }
+  useEffect(() => focus.want(first.current), [focus]);
+  // Taken in: the focus goes back to what plays (the pill it was on is gone).
+  const merged = useRef(false);
+  useEffect(() => {
+    if (!merged.current) return;
+    merged.current = false;
+    focus.want(
+      Math.max(
+        0,
+        rows.findIndex((r) => r.selected),
+      ),
+    );
+  }, [rows, focus]);
+  const heightOf = useCallback((r: Row) => sz.row + (r.head ? sz.head : 0), [sz.row, sz.head]);
+  const renderAbove = useCallback(
+    (r: Row, pos: number) => (r.head ? heading(u, r.head, pos === 0, sz.head) : null),
+    [u, sz.head],
+  );
+  const renderCell = useCallback(
+    ({ item, focused }: { item: Row; focused: boolean }) => (
+      <View style={{ height: sz.row, paddingBottom: sz.gap }}>
+        <LineLook
+          label={item.title}
+          {...(item.note ? { note: item.note } : {})}
+          {...(item.count > 1 ? { value: String(item.count), chevron: true } : {})}
+          selected={item.selected}
+          focused={focused}
+          height={sz.row - sz.gap}
+        />
+      </View>
+    ),
+    [sz.row, sz.gap],
+  );
+  // A phone's panel is as tall as its rows and settings, up to most of the screen.
+  const [footH, setFootH] = useState(0);
+  const content = rows.reduce((h, r) => h + heightOf(r), 0) + footH + 2 * room;
+  return (
+    <>
+      <View
+        style={[
+          u.stacked ? { height: Math.min(content, Math.round(u.height * 0.7)), flexShrink: 1 } : { flex: 1 },
+          // Into the sheet's padding by the ring's room, which the list keeps around its rows: they line up with the
+          // title, and the focus ring is not clipped.
+          { margin: -room },
+        ]}
+      >
+        <FocusList
+          items={rows}
+          itemHeight={heightOf}
+          focus={focus}
+          renderAbove={renderAbove}
+          renderCell={renderCell}
+          onPress={onPick}
+          initialIndex={first.current}
+          inset={room}
+          testID={`${prefix}-list`}
+          footer={
+            footer ? <View onLayout={(e) => setFootH(Math.round(e.nativeEvent.layout.height))}>{footer}</View> : null
+          }
+        />
+      </View>
+      {fresh > 0 ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: room + u.size(8, 16) }}>
+          <FilterChip
+            id="player-fresh"
+            icon="plus"
+            label={t.fresh.replace('{n}', String(fresh))}
+            onPress={() => {
+              merged.current = true;
+              onFresh();
+            }}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** A setting changed by steps: its name, −, its value, +. */
+function Stepper({
+  id,
+  label,
+  value,
+  steps,
+  text,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  steps: Steps;
+  text: string;
+  onChange(v: number): void;
+}): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const st = lineStyles(u);
+  const size = u.stacked ? u.button : u.px(64);
+  return (
+    <View style={st.line} testID={id}>
+      <View style={st.lineText}>
+        <Text variant="body" numberOfLines={1} style={font('500')}>
+          {label}
+        </Text>
+      </View>
+      <IconButton
+        icon="chevron-left"
+        label={t.less.replace('{name}', label)}
+        size={size}
+        dim={!canStep(value, -1, steps)}
+        focusKey={`${id}-less`}
+        testID={`${id}-less`}
+        onPress={() => onChange(step(value, -1, steps))}
+      />
+      <Text
+        variant="body"
+        numberOfLines={1}
+        testID={`${id}-value`}
+        style={{ width: u.size(76, 140), textAlign: 'center' }}
+      >
+        {text}
+      </Text>
+      <IconButton
+        icon="chevron-right"
+        label={t.more.replace('{name}', label)}
+        size={size}
+        dim={!canStep(value, 1, steps)}
+        focusKey={`${id}-more`}
+        testID={`${id}-more`}
+        onPress={() => onChange(step(value, 1, steps))}
+      />
+    </View>
+  );
+}
+
+/** A setting with a few choices: its name and a Segmented. */
+function Choice<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChange(v: T): void;
+}): ReactElement {
+  const u = useUi();
+  const st = lineStyles(u);
+  // A phone puts the choices under the name, as wide as the line: three words do not fit beside it.
+  return (
+    <View style={[st.line, u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null]} testID={id}>
+      {/* Beside it (TV), the name keeps its width and the choices give way. */}
+      <View style={u.stacked ? { marginBottom: 8 } : [st.lineText, { flexShrink: 0, flexBasis: 'auto' }]}>
+        <Text variant="body" numberOfLines={1} style={font('500')}>
+          {label}
+        </Text>
+      </View>
+      <View style={u.stacked ? null : { width: u.px(420), flexShrink: 1 }}>
+        <Segmented
+          focusKey={id}
+          value={value}
+          onChange={onChange}
+          options={(Object.keys(options) as T[]).map((k) => ({ id: k, label: options[k], testID: `${id}-${k}` }))}
+        />
+      </View>
+    </View>
+  );
+}
+
+const pct = (n: number): string => `${n} %`;
+
+/** A line of subtitles as `look` draws it, over `art` (else the player's dark ground). */
+function SubtitleSample({ look, art }: { look: SubtitleStyle; art?: string | undefined }): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const [w, setW] = useState(0);
+  const h = u.size(120, 240);
+  const box = look.background === 'box';
+  return (
+    <View
+      onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
+      style={{
+        height: h,
+        marginBottom: u.size(8, 12),
+        borderRadius: u.radius.panel,
+        overflow: 'hidden',
+        backgroundColor: media.stone,
+        borderWidth: 1,
+        borderColor: color.hairline,
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+      }}
+      testID="subtitle-sample"
+    >
+      {art && w ? (
+        <View style={StyleSheet.absoluteFill}>
+          <Img uri={art} width={w} height={h} />
+        </View>
+      ) : null}
+      <Text
+        variant="body"
+        numberOfLines={2}
+        style={{
+          fontSize: Math.round((u.size(16, 32) * look.size) / 100),
+          lineHeight: Math.round((u.size(22, 44) * look.size) / 100),
+          color: SUBTITLE_RGB[look.color],
+          textAlign: 'center',
+          marginHorizontal: u.size(12, 24),
+          marginBottom: Math.round(h * (0.08 + look.position / 100)),
+          ...(box
+            ? { backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: u.size(6, 10) }
+            : { textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } }),
+        }}
+      >
+        {t.sample}
+      </Text>
+    </View>
+  );
+}
+
+/** Whether this engine can change any of the subtitles' look. */
+export const hasLook = (): boolean =>
+  controls.subtitleSize || controls.subtitlePosition || controls.subtitleColor || controls.subtitleBackground;
+
+/** The subtitles' look (a setting: every video, from the next cue): a sample line over `art`, then size, position,
+ *  colour and background, only those the engine can change. The Subtitles panel's Appearance page and Settings ›
+ *  Audio and subtitles. `id`: the controls' key prefix. */
+export function SubtitleLook({ id, art, onUse }: { id: string; art?: string | undefined; onUse?(): void }) {
+  const t = useStrings(strings);
+  const look = useSettings((s) => s.subtitleStyle);
+  const to = (patch: Partial<SubtitleStyle>): void => {
+    settings.update({ subtitleStyle: { ...settings.getState().subtitleStyle, ...patch } });
+    onUse?.();
+  };
+  const c = controls;
+  return (
+    <View testID={`${id}-style`}>
+      <SubtitleSample look={look} art={art} />
+      {c.subtitleSize ? (
+        <Stepper
+          id={`${id}-size`}
+          label={t.size}
+          value={look.size}
+          steps={SUB_SIZE}
+          text={pct(look.size)}
+          onChange={(v) => to({ size: v })}
+        />
+      ) : null}
+      {c.subtitleColor ? (
+        <Choice
+          id={`${id}-color`}
+          label={t.color}
+          value={look.color}
+          options={t.colors}
+          onChange={(v) => to({ color: v })}
+        />
+      ) : null}
+      {c.subtitleBackground ? (
+        <Choice
+          id={`${id}-background`}
+          label={t.background}
+          value={look.background}
+          options={t.backgrounds}
+          onChange={(v) => to({ background: v })}
+        />
+      ) : null}
+      {c.subtitlePosition ? (
+        <Stepper
+          id={`${id}-position`}
+          label={t.position}
+          value={look.position}
+          steps={SUB_POSITION}
+          text={look.position ? `+${pct(look.position)}` : pct(0)}
+          onChange={(v) => to({ position: v })}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+// ── The panels ──
+
+interface PanelProps {
+  onClose(): void;
+  /** A setting changed: the HUD stays a while more. */
+  onUse(): void;
+  /** Keys that go on to the player under it (CH± over a channel). */
+  pass: readonly Key[];
+}
+
+/** The first row's focus key of a list that starts on what plays. */
+const startKey = (prefix: string, rows: readonly Row[]): string =>
+  `${prefix}-${Math.max(
+    0,
+    rows.findIndex((r) => r.selected),
+  )}`;
+
+/** Audio: every track in the stream's order, the one playing checked (one alone says so); then its delay. */
+export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const lang = useLang();
+  const { s, fresh, show } = useFrozen('audio');
+  const rows = useMemo(() => audioRows(s, lang, t), [s, lang, t]);
+  const delay = usePlayback((x) => x.adjustments.audioDelay);
+  const initial = useRef(startKey('player-audio-track', rows)).current;
+  const footer =
+    rows.length === 1 || controls.audioDelay ? (
+      <>
+        {rows.length === 1 ? (
+          <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="player-one-audio">
+            {t.oneAudio}
+          </Text>
+        ) : null}
+        {controls.audioDelay ? (
+          <>
+            <Divider />
+            <Stepper
+              id="player-audio-delay"
+              label={t.delay}
+              value={delay}
+              steps={AUDIO_DELAY}
+              text={delayText(delay)}
+              onChange={(v) => {
+                playback.adjust({ audioDelay: v });
+                onUse();
+              }}
+            />
+          </>
+        ) : null}
+      </>
+    ) : null;
+  return (
+    <Sheet
+      title={t.audio}
+      focusKey="player-audio-sheet"
+      initialFocus={initial}
+      onClose={onClose}
+      pass={pass}
+      testID="player-audio-sheet"
+    >
+      <TrackList
+        prefix="player-audio-track"
+        rows={rows}
+        onPick={(r) => {
+          if (r.id !== null) playback.selectAudio(r.id);
+          onClose();
+        }}
+        footer={footer}
+        fresh={fresh}
+        onFresh={show}
+      />
+    </Sheet>
+  );
+}
+
+/** Subtitles: Off, then each language once; a language of several versions opens its page ("‹ English": the file's,
+ *  then each add-on's); then the look (a page) and the delay. Back from a page goes back to the languages. */
+export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const lang = useLang();
+  const { s, fresh, show } = useFrozen('text');
+  const textLanguages = useSettings((x) => x.textLanguages);
+  const audioLanguages = useSettings((x) => x.audioLanguages);
+  const langs = useMemo(() => subtitleLanguages({ textLanguages, audioLanguages }), [textLanguages, audioLanguages]);
+  /** A language's page, or the look's. */
+  const [page, setPage] = useState<{ key: string; title: string } | 'look' | undefined>();
+  /** The row the languages' list goes back to. */
+  const [from, setFrom] = useState<string | undefined>();
+  const versions = page && page !== 'look' ? page.key : undefined;
+  const rows = useMemo(
+    () => (versions === undefined ? subtitleRows(s, langs, lang, t) : versionRows(s, versions, lang, t)),
+    [s, langs, lang, t, versions],
+  );
+  const delay = usePlayback((x) => x.adjustments.textDelay);
+  const initial = useRef(startKey('player-sub-lang', rows)).current;
+  const up = (): void => setPage(undefined);
+  const pick = (r: Row): void => {
+    if (r.count > 1) {
+      setFrom(r.key);
+      setPage({ key: r.key, title: r.title });
+      return;
+    }
+    playback.selectText(r.id);
+    onClose();
+  };
+  const look = hasLook();
+  const footer =
+    look || controls.textDelay ? (
+      <>
+        <Divider />
+        {look ? (
+          <Line
+            label={t.look}
+            chevron
+            focusKey="player-sub-look"
+            testID="player-sub-look"
+            onPress={() => {
+              setFrom(undefined);
+              setPage('look');
+            }}
+          />
+        ) : null}
+        {controls.textDelay ? (
+          <Stepper
+            id="player-text-delay"
+            label={t.delay}
+            value={delay}
+            steps={TEXT_DELAY}
+            text={delayText(delay)}
+            onChange={(v) => {
+              playback.adjust({ textDelay: v });
+              onUse();
+            }}
+          />
+        ) : null}
+      </>
+    ) : null;
+  return (
+    <Sheet
+      title={page === 'look' ? t.look : page ? page.title : t.subtitles}
+      focusKey="player-subtitles-sheet"
+      initialFocus={initial}
+      onClose={onClose}
+      {...(page ? { onBack: up } : {})}
+      pass={pass}
+      testID="player-subtitles-sheet"
+    >
+      {page === 'look' ? (
+        <View style={u.stacked ? { height: Math.round(u.height * 0.7), flexShrink: 1 } : { flex: 1 }}>
+          <ScrollPage fit>
+            <SubtitleLook id="player-sub" onUse={onUse} />
+          </ScrollPage>
+        </View>
+      ) : (
+        <TrackList
+          key={versions ?? ''}
+          prefix={versions === undefined ? 'player-sub-lang' : 'player-sub-version'}
+          rows={rows}
+          start={versions === undefined ? from : undefined}
+          onPick={pick}
+          footer={versions === undefined ? footer : null}
+          fresh={fresh}
+          onFresh={show}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+/** Speed: one row of the speeds a file of known length plays at. */
+export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const lang = useLang();
+  const speed = usePlayback((s) => s.adjustments.speed);
+  return (
+    <Sheet
+      title={t.speed}
+      focusKey="player-speed-sheet"
+      initialFocus={`player-speed-set-${speed}`}
+      onClose={onClose}
+      pass={pass}
+      testID="player-speed-sheet"
+    >
+      <View style={{ paddingBottom: u.size(8, 16) }}>
+        <Segmented
+          focusKey="player-speed-set"
+          value={String(speed)}
+          onChange={(v) => {
+            playback.adjust({ speed: Number(v) });
+            onUse();
+          }}
+          options={SPEEDS.map((v) => ({ id: String(v), label: speedText(v, lang), testID: `player-speed-${v}` }))}
+        />
+      </View>
+    </Sheet>
+  );
+}
+
+/** A setting that is on or off, as Settings › Playback's. */
+function Toggle({ name, label, id }: { name: 'autoplayNext' | 'autoSkip'; label: string; id: string }) {
+  const on = useSettings((s) => s[name]);
+  return (
+    <Line
+      label={label}
+      checked={on}
+      focusKey={id}
+      testID={id}
+      onPress={() => settings.update({ [name]: !settings.getState()[name] })}
+    />
+  );
+}
+
+/** The gear: the rest, as ARVIO's More settings: the picture (until the app restarts), the next episode and skipping
+ *  (the same settings as Settings › Playback). */
+export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const fit = useStore(videoBox, (s) => s.fit);
+  return (
+    <Sheet
+      title={t.playback}
+      focusKey="player-playback-sheet"
+      initialFocus="player-fit"
+      onClose={onClose}
+      pass={pass}
+      testID="player-playback-sheet"
+    >
+      <View style={u.stacked ? { flexShrink: 1 } : { flex: 1 }}>
+        <ScrollPage fit>
+          <Choice<Fit>
+            id="player-fit"
+            label={t.picture}
+            value={fit}
+            options={t.fits}
+            onChange={(v) => {
+              videoBox.setState({ fit: v });
+              onUse();
+            }}
+          />
+          <Toggle name="autoplayNext" label={t.autoplay} id="player-autoplay" />
+          <Toggle name="autoSkip" label={t.autoSkip} id="player-auto-skip" />
+        </ScrollPage>
+      </View>
+    </Sheet>
+  );
+}

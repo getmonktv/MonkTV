@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { Track } from '@monktv/player/types';
 import { strings } from './strings';
-import { codecName, detailOf, kindOf, languageName, trackItems, type Item } from './tracks';
+import {
+  audioLabel,
+  audioRows,
+  codecName,
+  detailOf,
+  kindOf,
+  languageName,
+  newTracks,
+  subtitleLabel,
+  subtitleRows,
+  versionRows,
+  type Row,
+} from './tracks';
 
 const it_ = strings.it;
 const en = strings.en;
-const rows = (items: Item[]) => items.map((x) => [x.head ?? '', x.title, x.note]);
+const rows = (items: Row[]) => items.map((x) => [x.head ?? '', x.title, x.note, x.count, x.selected]);
 
 // The owner's film, from an Xtream panel: the file's three Italian tracks (their titles only), the add-ons' files.
 const file: Track[] = [
@@ -56,42 +68,66 @@ describe('a track', () => {
   });
 });
 
-describe('the sheet', () => {
-  it("says what each of the owner's rows is and where it comes from", () => {
-    const text = file.concat(os('x0', 'ita'), os('x1', 'eng'), os('x2', 'eng'), os('x3', 'eng'));
-    const items = trackItems({ audio: [], text, textId: '2' }, ['it', 'en'], 'it', it_, new Set());
-    expect(rows(items)).toEqual([
-      ['Sottotitoli', 'Disattivati', ''],
-      ['', 'Italiano', 'Nel file · Forzati'],
-      ['', 'Italiano', 'Nel file'],
-      ['', 'Italiano', 'Nel file · Non udenti'],
-      ['', 'Italiano', 'OpenSubtitles v3'],
-      ['', 'Inglese', 'OpenSubtitles v3 · File 1'],
-      ['', 'Inglese', 'OpenSubtitles v3 · File 2'],
-      ['', 'Inglese', 'OpenSubtitles v3 · File 3'],
+describe('the Audio panel', () => {
+  const audio: Track[] = [
+    { id: '0', label: 'Italiano', language: 'ita', channels: 6, codec: 'eac3' },
+    { id: '1', label: 'English', language: 'eng', channels: 2, codec: 'mp4a.40.2' },
+    { id: '2', label: 'Commentary', language: 'eng', commentary: true },
+    { id: '3', label: '' },
+  ];
+
+  it("lists every track in the stream's order with its kind, channels and codec", () => {
+    expect(rows(audioRows({ audio, text: [], audioId: '1' }, 'en', en))).toEqual([
+      ['', 'Italian', '5.1 · E-AC3', 1, false],
+      ['', 'English', 'Stereo · AAC', 1, true],
+      ['', 'English', 'Commentary', 1, false],
+      ['', 'Track 4', '', 1, false],
     ]);
-    expect(items.filter((x) => x.type === 'track' && x.selected).map((x) => x.type === 'track' && x.id)).toEqual(['2']);
   });
 
-  it("lists audio in the stream's order with its kind, channels and codec", () => {
-    const audio: Track[] = [
-      { id: '0', label: 'Italiano', language: 'ita', channels: 6, codec: 'eac3' },
-      { id: '1', label: 'English', language: 'eng', channels: 2, codec: 'mp4a.40.2' },
-      { id: '2', label: 'Commentary', language: 'eng', commentary: true },
-      { id: '3', label: '' },
-    ];
-    const items = trackItems({ audio, text: [], audioId: '1' }, ['en'], 'en', en, new Set());
-    expect(rows(items)).toEqual([
-      ['Audio', 'Italian', '5.1 · E-AC3'],
-      ['', 'English', 'Stereo · AAC'],
-      ['', 'English', 'Commentary'],
-      ['', 'Track 4', ''],
-      ['Subtitles', 'Off', ''],
+  it('lists a single track too, checked, and its chip says its language and channels', () => {
+    const one = { audio: audio.slice(0, 1), text: [] };
+    expect(rows(audioRows(one, 'it', it_))).toEqual([['', 'Italiano', '5.1 · E-AC3', 1, true]]);
+    expect(audioLabel(one, 'it', it_)).toBe('Italiano 5.1');
+    expect(audioLabel({ audio, text: [], audioId: '1' }, 'en', en)).toBe('English Stereo');
+    expect(audioLabel({ audio: [], text: [] }, 'en', en)).toBeUndefined();
+  });
+});
+
+describe('the Subtitles panel', () => {
+  it("names each of the owner's languages once; one with several versions opens its page", () => {
+    const text = file.concat(os('x0', 'ita'), os('x1', 'eng'));
+    const s = { audio: [], text, textId: '2' };
+    expect(rows(subtitleRows(s, ['it', 'en'], 'it', it_))).toEqual([
+      ['', 'Disattivati', '', 1, false],
+      // The playing language says which version plays.
+      ['', 'Italiano', 'Nel file', 4, true],
+      ['', 'Inglese', 'OpenSubtitles v3', 1, false],
     ]);
-    expect(items[1]!.type === 'track' && items[1]!.selected).toBe(true);
+    // Inside Italiano: the file's versions first, then the add-on's.
+    expect(rows(versionRows(s, 'it', 'it', it_))).toEqual([
+      ['', 'Nel file', 'Forzati', 1, false],
+      ['', 'Nel file', '', 1, true],
+      ['', 'Nel file', 'Non udenti', 1, false],
+      ['', 'OpenSubtitles v3', '', 1, false],
+    ]);
+    // A language with one version is that track: a press selects it.
+    expect(subtitleRows(s, ['it', 'en'], 'it', it_)[2]!.id).toBe('x1');
+    expect(subtitleRows(s, ['it', 'en'], 'it', it_)[1]!.id).toBeNull();
+    expect(subtitleLabel(s, 'it', it_)).toBe('Italiano');
+    expect(subtitleLabel({ ...s, textId: null }, 'it', it_)).toBe('Sottotitoli disattivati');
   });
 
-  it('puts the profile languages first, then every other language by name, a long one collapsed', () => {
+  it("numbers an add-on's untitled files of a language", () => {
+    const text = [os('x1', 'eng'), os('x2', 'eng'), os('x3', 'eng', 'Dune.Part.Two.2024.WEB')];
+    expect(rows(versionRows({ audio: [], text, textId: 'x2' }, 'en', 'en', en))).toEqual([
+      ['', 'OpenSubtitles v3', 'File 1', 1, false],
+      ['', 'OpenSubtitles v3', 'File 2', 1, true],
+      ['', 'OpenSubtitles v3', 'Dune.Part.Two.2024.WEB', 1, false],
+    ]);
+  });
+
+  it('puts the profile languages first, then the tracks with no language, then every other language by name', () => {
     const text: Track[] = [
       os('x0', 'eng'),
       os('x1', 'fre'),
@@ -102,37 +138,38 @@ describe('the sheet', () => {
       os('x4', 'ara'),
       { id: 'u', label: 'Director' },
     ];
-    const items = trackItems({ audio: [], text, textId: 's5' }, ['it', 'en'], 'it', it_, new Set());
-    expect(rows(items)).toEqual([
-      ['Sottotitoli', 'Disattivati', ''],
-      ['', 'Italiano', 'OpenSubtitles v3'],
-      ['', 'Inglese', 'OpenSubtitles v3'],
-      ['', 'Director', 'Nel file'],
-      ['Altre lingue', 'Arabo', 'OpenSubtitles v3'],
-      ['', 'Francese', 'Nel file'],
-      ['', 'Francese', 'OpenSubtitles v3'],
-      ['', 'Spagnolo', 'OpenSubtitles v3 · File 1'],
-      ['', 'Spagnolo', 'OpenSubtitles v3 · File 2'],
-      ['', 'Spagnolo', 'OpenSubtitles v3 · File 3'],
-      // The one playing stays in view.
-      ['', 'Spagnolo', 'OpenSubtitles v3 · File 6'],
-      ['', 'Mostra tutti (6)', 'Spagnolo'],
-      ['', 'Tedesco', 'OpenSubtitles v3'],
+    expect(rows(subtitleRows({ audio: [], text, textId: 's5' }, ['it', 'en'], 'it', it_))).toEqual([
+      ['', 'Disattivati', '', 1, false],
+      ['', 'Italiano', 'OpenSubtitles v3', 1, false],
+      ['', 'Inglese', 'OpenSubtitles v3', 1, false],
+      ['', 'Director', 'Nel file', 1, false],
+      ['Altre lingue', 'Arabo', 'OpenSubtitles v3', 1, false],
+      ['', 'Francese', '', 2, false],
+      ['', 'Spagnolo', 'OpenSubtitles v3 · File 6', 6, true],
+      ['', 'Tedesco', 'OpenSubtitles v3', 1, false],
     ]);
-    const more = items.find((x) => x.type === 'more')!;
-    expect(more.type === 'more' && more.group).toBe('es');
-    const whole = trackItems({ audio: [], text, textId: 's5' }, ['it', 'en'], 'it', it_, new Set(['es']));
-    expect(whole.filter((x) => x.title === 'Spagnolo')).toHaveLength(6);
-    expect(whole.some((x) => x.type === 'more')).toBe(false);
   });
 
   it('drops no language, whatever the profile asks', () => {
     const langs = ['ara', 'bul', 'ces', 'dan', 'ell', 'fin', 'heb', 'hun', 'jpn', 'kor', 'nld', 'pol', 'rus', 'swe'];
-    const text = langs.map((l, i) => os(`x${i}`, l));
-    const items = trackItems({ audio: [], text }, ['it'], 'en', en, new Set());
-    expect(items.filter((x) => x.type === 'track' && x.id !== null)).toHaveLength(langs.length);
+    const items = subtitleRows({ audio: [], text: langs.map((l, i) => os(`x${i}`, l)) }, ['it'], 'en', en);
+    expect(items).toHaveLength(langs.length + 1);
     const names = items.slice(1).map((x) => x.title);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
     expect(items[1]!.head).toBe('Other languages');
+  });
+});
+
+describe('a frozen list', () => {
+  it('counts the tracks that came after it, and asks to freeze again when one of its own is gone', () => {
+    const a = [os('x0', 'eng')];
+    const b = a.concat(os('x1', 'ita'), os('x2', 'fre'));
+    expect(newTracks(a, a)).toBe(0);
+    expect(newTracks(a, b)).toBe(2);
+    expect(newTracks(b, a)).toBe(-1);
+    expect(newTracks(a, [])).toBe(-1);
+    // An empty list has nothing on screen to move: it takes what came.
+    expect(newTracks([], b)).toBe(-1);
+    expect(newTracks([], [])).toBe(0);
   });
 });
