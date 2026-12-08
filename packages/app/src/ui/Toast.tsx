@@ -4,12 +4,14 @@
 // toast goes by itself and never takes a touch.
 // A tip (docs/design.md › Told once) is a one-time hint a screen asks for while it is there (`wantTip`): one at a time,
 // in the order asked, never while an overlay or the launch screen covers the app, under the toasts. It stays until
-// closed: a tap or a swipe on it (it takes the touch, nothing under it gets it) or a click. Only then is it seen.
-import { memo, type ReactElement } from 'react';
+// closed: a tap or a swipe on it (it takes the touch, nothing under it gets it), a click, or on a TV (and with a
+// keyboard) the first key press, which still does its own job. Only then is it seen.
+import { memo, useEffect, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { animation } from '../platform';
+import type { KeyEvent } from '@monktv/platform/types';
+import { animation, platform } from '../platform';
 import { Icon } from './Icon';
 import { useLayerOpen } from './Layer';
 import { Mark, type Mood } from './Mark';
@@ -69,6 +71,9 @@ interface Tips {
   leaving?: TipItem;
 }
 export const tips = createStore<Tips>(() => ({ wanted: [] }));
+/** A key closes a tip only once it has shown this long: a press already on its way as the screen opened (a quick run
+ *  of them) was no answer to it, and only does its own job. */
+export const TIP_KEY_MS = 1000;
 
 /** Asks for the tip `item` (the same id again: its new text, in its place). It shows after those asked before it and
  *  stays until closed. Returns the withdrawal, for when the screen that asked goes or no longer needs it: the tip goes
@@ -99,6 +104,22 @@ export function closeTip(id: string): void {
 /** The tip on screen: the one leaving, else the first asked for, unless `held` (an overlay or the launch screen covers
  *  the app: it waits, and comes back with the app). */
 export const tipShown = (s: Tips, held: boolean): TipItem | undefined => s.leaving ?? (held ? undefined : s.wanted[0]);
+
+/** Closes the tip `id` at the first key press once it has shown TIP_KEY_MS (a held key's repeats aside); the key goes
+ *  on to do its own job, Back included. Returns the unsubscribe. */
+export function closeOnKey(
+  id: string,
+  watch: (w: (e: KeyEvent) => void) => () => void = (w) => platform.watchKeys(w),
+  now: () => number = Date.now,
+): () => void {
+  const from = now() + TIP_KEY_MS;
+  const off = watch((e) => {
+    if (e.type !== 'down' || e.repeat || now() < from) return;
+    off();
+    closeTip(id);
+  });
+  return off;
+}
 
 const styles = themed((u) => ({
   box: {
@@ -154,6 +175,10 @@ export const Toasts = memo(function Toasts({ bottom, hold }: { bottom: number; h
   const t = useStore(tips);
   const tip = tipShown(t, hold || covered);
   const leaving = !!tip && tip === t.leaving;
+  // Keys close it where the remote or a keyboard moves the focus: a TV, the web and the desktop.
+  const keys = u.tv || !!platform.mouse;
+  const open = tip && !leaving ? tip.id : undefined;
+  useEffect(() => (open && keys ? closeOnKey(open) : undefined), [open, keys]);
   if (!items.length && !tip) return null;
   return (
     <View style={[st.box, { bottom: bottom + u.size(12, 48) }]} accessibilityLiveRegion="polite">

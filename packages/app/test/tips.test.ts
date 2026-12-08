@@ -1,12 +1,14 @@
-// One-time tips (ui/Toast.tsx): one at a time in the order asked, seen only once closed.
+// One-time tips (ui/Toast.tsx): one at a time in the order asked, seen only once closed, a key closes it on a TV.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { KeyEvent } from '@monktv/platform/types';
+import { keyHub } from '../../platform/src/common';
 import type { TipItem } from '../src/ui/Toast';
 
 vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui/Mark', () => ({ Mark: () => null }));
 vi.mock('../src/ui/Layer', () => ({ useLayerOpen: () => false }));
 vi.mock('../src/ui/press', () => ({ Pressable: () => null }));
-const { closeTip, tipShown, tips, wantTip } = await import('../src/ui/Toast');
+const { TIP_KEY_MS, closeOnKey, closeTip, tipShown, tips, wantTip } = await import('../src/ui/Toast');
 
 const seen: string[] = [];
 const item = (id: string, text = id): TipItem => ({
@@ -17,6 +19,7 @@ const item = (id: string, text = id): TipItem => ({
   seen: () => void seen.push(id),
 });
 const shown = (held = false): string | undefined => tipShown(tips.getState(), held)?.text;
+const down = (key: KeyEvent['key'], repeat = false): KeyEvent => ({ key, type: 'down', repeat });
 
 afterEach(() => {
   tips.setState({ wanted: [], leaving: undefined });
@@ -61,5 +64,31 @@ describe('one-time tips', () => {
     expect(shown()).toBe('a, by remote');
     off();
     expect(shown()).toBe('a, by remote');
+  });
+
+  it('on a TV the first key press closes it once it has shown a moment; held repeats do not', () => {
+    const keys = keyHub(() => undefined);
+    let now = 0;
+    wantTip(item('live-keys'));
+    const off = closeOnKey('live-keys', keys.watchKeys, () => now);
+    // A press already on its way as it appeared: the key does its job, the tip stays.
+    now = TIP_KEY_MS - 1;
+    keys.dispatch(down('down'));
+    expect(shown()).toBe('live-keys');
+    now = TIP_KEY_MS + 500;
+    keys.dispatch(down('down', true));
+    expect(shown()).toBe('live-keys');
+    expect(seen).toEqual([]);
+    // Back too: it closes the tip and still does its own job (a watcher never takes a key).
+    let back = 0;
+    keys.onKey((e) => {
+      if (e.key === 'back') back++;
+      return true;
+    });
+    keys.dispatch(down('back'));
+    expect(back).toBe(1);
+    expect(shown()).toBeUndefined();
+    expect(seen).toEqual(['live-keys']);
+    off();
   });
 });

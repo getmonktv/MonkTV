@@ -9,6 +9,7 @@ import {
   addPanel,
   expectVideoPlays,
   focusedTestId,
+  getKv,
   mock,
   openApp,
   openSection,
@@ -17,6 +18,7 @@ import {
   putKv,
   resetStats,
   restartWith,
+  saveSettings,
   shot,
   stats,
   holdTouch,
@@ -269,6 +271,27 @@ async function toButton(page: Page, id: string, key: 'ArrowLeft' | 'ArrowRight')
 
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test('T9. a one-time tip stays until a key, which still does its own job; seen only then', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    // TV's held press not told yet.
+    await saveSettings(page, { hints: ['home-hold', 'player-gestures', 'order-hold', 'live-keys', 'pull-search'] });
+    await openTv(page);
+    const tip = page.getByTestId('toast-tip');
+    await expect(tip).toBeVisible();
+    await shot(page, 'T9-tip');
+    const seen = async (): Promise<boolean> =>
+      ((await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints ?? []).includes('tv-hold');
+    expect(await seen()).toBe(false);
+    // Past its first second (a press already on its way leaves it), Down closes it and walks the drawer too.
+    await page.waitForTimeout(1200);
+    const before = await focusedTestId(page);
+    await press(page, 'ArrowDown');
+    await expect(tip).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).not.toBe(before);
+    await expect.poll(seen).toBe(true);
+  });
 
   test('T10. the drawer, the band and the guide in ARVIO’s places; focus alone opens nothing', async ({ page }) => {
     await openApp(page);

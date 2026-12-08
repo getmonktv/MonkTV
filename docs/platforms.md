@@ -49,6 +49,16 @@ wherever an app can set it, so the slide and the hardware buttons move one level
 - **TVs (all), desktop**: no slide (no touch gestures); the remote's or the system's volume keys set the device's.
   The desktop page's player keeps mpv's own volume.
 
+**One-time tips** (docs/design.md › Told once; `ui/Toast.tsx`) close the way each device is used, and only a closed
+tip counts as seen:
+
+- **Phones, tablets**: a tap or a swipe down on the card; it takes the touch. Android's Back is not one: it leaves the
+  page, and the tip comes back the next time.
+- **TVs (all), and browsers and the desktop with a mouse** (`platform.mouse`): the first key press once the tip has shown 1 s (`TIP_KEY_MS`; a press already on its way
+  as the screen opened, or a held key's repeats, leave it). It is watched (`platform.watchKeys`), never taken: the key
+  does its own job too. Back closes it and goes back, so a tip never costs a press. The card itself is never focused.
+  A pointer (LG's Magic Remote, a mouse) also closes it with a click.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS

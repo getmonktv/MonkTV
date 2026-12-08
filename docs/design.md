@@ -646,7 +646,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Told once.** What a user could not guess (a gesture, a held press) is said the first time it is there, once per
   profile: the player's gestures over the first video until a tap, a held press as a tip at the bottom
   (`useHint`, `useHintToast`). A tip stays until it is closed, so it is never missed: a tap or a swipe down anywhere
-  on it, a click. It takes that touch: nothing under it gets it. Only a closed tip is seen; one whose screen is left
+  on it, a click. It takes that touch: nothing under it gets it. With a remote or a keyboard (TVs, the web, the
+  desktop) the first key press after its first second closes it and still does its own job, Back included
+  (`docs/platforms.md`). Only a closed tip is seen; one whose screen is left
   first goes with it and comes back the next time. One at a time, in the order asked, just above the bar or dock (toasts
   stack over it); never over a sheet, a dialog or the launch screen: it waits for them. A new gesture comes with its
   hint.
