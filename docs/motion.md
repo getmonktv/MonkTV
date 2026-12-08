@@ -103,7 +103,10 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   pose (`drawing-pose.svg`: the ensō ⅞ drawn from the brush start, lids, no Play).
 - **Stamp**: the Play is inked when he lights up at launch (over the Stone one) and on the first frame after Opening, as the first board
   stamps it: opacity 0 → 1 and scale 1.7 → 1 together, 320 STAMP (opacity clamps at 1 through the overshoot), no turn.
-  Origin the board's (110, 79), right of the Play's centroid.
+  Origin the board's (110, 79), right of the Play's centroid. As he wakes into Home after the first run, the same.
+  The first run's Avatar preview is stamped as the profile's own seal: the new picture over the old, opacity 0 → 1 and
+  scale 1.15 → 1 together, 220 STAMP from its centre (never the Play's 1.7: it never leaves its place); a new choice
+  mid-stamp starts its own.
   Off: the Play shown.
 - **Wake**: to Awake or One eye open (the first frame, the end of launch, the boot hand-off, each new source tried).
   The first board's lids give way to their domed eyes. Lids: opacity 1 → 0, `lids` 80 linear. Eyes: opacity 0 → 1,
@@ -138,6 +141,21 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   - **Native**: the OS splash is the static off frame (`splash.png`, `splash-android.png`, 118 pt). The first screen
     mounts an in-app copy of it (`LaunchCopy`, `<Mark off />`), hides the OS splash, then the copy runs the sequence
     (lit at once, Awake at 260, the fade at 420).
+- **First run** (`screens/settings/Setup.tsx`, `SetupHandoff` in `shell/App.tsx`; owners, 8 Dec 2026):
+
+  | Moment                       | Verb, timing                                                                                                                                                                                                                                    | Reduced motion                   | Animations off, `lowEnd`  |
+  | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------- |
+  | Name → Avatar, Avatar → List | **Draw a third** (`useSweep`): the rotors turn from the old angle to the new, 240 WIPE_OUT; crossing 180° half 1 then half 2, split by angle (⅓ → ⅔ 120 + 120 ms; a kids profile's ⅓ → whole 60 + 180)                                          | the new frame at once            | at once                   |
+  | the answer changing          | phones: from x 24 + opacity 0, 220 ENTER (a push's); wide and TVs: a 180 fade; the band and the guide's column never move                                                                                                                       | fade                             | at once                   |
+  | Back a step                  | the ring loses its third at once; the answer from x −24, 200 on phones, a 180 fade elsewhere                                                                                                                                                    | fade                             | at once                   |
+  | A wrong answer               | Still → One eye open (eye 0.2 → 1, 160 ENTER; Stone Play at once); the line's nudge 6 → 0, 200 ENTER                                                                                                                                            | crossfade, no nudge              | at once                   |
+  | An avatar chosen             | the preview stamped, 1.15 → 1, 220 STAMP                                                                                                                                                                                                        | 200 fade                         | at once                   |
+  | Into Home                    | the hand-off over Home (mounted and focused at once): 0–320 the Seal Play stamped (no Play → Awake), 0–160 he wakes (lids 80, eyes 160 ENTER), 320–520 the page's ground fades (200 linear) and goes. 520 ms: the launch's 620 less its lead-in | Awake at once, then the 200 fade | no hand-off: Home at once |
+
+  The hand-off is an overlay like the launch's copy: the page's ground (its grain where the page has it), the monk at
+  the place he had on the last step, over the menu and under layers and toasts; it takes no touch, key or focus. No
+  loop; on TVs one sweep or stamp at a time beside the focus lift and bleed.
+
 - **Opening a title**: 0–400 ms only the backdrop and scrim; then Draw while `working` (only when no title logo shows;
   the logo keeps its pulse); a source that did not play: One eye open while the arc keeps turning, its eye re-opening
   per source; first frame: the Play stamps, he wakes and the opening card fades into the picture (fade 180). Refused,

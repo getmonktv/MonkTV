@@ -30,6 +30,15 @@ What is verified where, how to build, what the owners must decide, and the traps
   window's visibility while its flags change). Never run: Windows and Linux (`desktop.yml` never run), other Macs (needs Developer ID), gamepads, subtitles, HDR.
 - **Vega OS.** Vega Virtual Device: Home, remote, M3U added, live TS/HLS and MP4 play, one stream. Never run: a real Fire TV, every source kind but M3U, MKV, tracks, performance, a text field since `keyboardOverlay` also hands a field back to the remote when the keyboard closes (Dec 2026).
 
+**First run** (8 Dec 2026, three questions, then in): looked at headless in Chromium at 390×844 (Paper) and
+1920×1080 (Paper and Night) and in the webOS build at 1920×1080 by keys (Name, Avatar, List, a form and back, Back a
+step, Add from the picker and from Settings, ✕ back to Add profile, the hand-off's frames over Home); vitest
+(profiles, first-run, nav, the sweep's timings). Written for the integrator, not run here (Playwright's fixed port):
+`pnpm e2e` setup.spec G1, G3–G6 and profiles.spec P1, `pnpm e2e:iphone` setup.spec G2 (375×667, 390×844, 430×932, Day
+and Night). Never run on a device: the iOS keyboard bar and glass ‹, Android's back (leaving from Name) and IME, the
+tvOS keyboard, the Tizen, webOS and VIDAA IME on the big field (webOS's lower third), Vega's clips, the hand-off and the
+sweep on the native driver, the avatar stamp and haptic on native, the exit dialog over Name on a Samsung, LG or VIDAA set.
+
 **Not verified on any device** (built and tested only in browsers or simulators): trailers from the extracted stream
 (expo-video on iOS, react-native-video on Android), player gestures (brightness, volume, 2×, PanResponder under real
 fingers), the device volume (`system-volume`: iOS's hidden MPVolumeView slider and its indicator kept away, the
@@ -78,7 +87,8 @@ wipe and Draw on a Fire TV (Vega's nested `overflow: hidden` + rotate: a wipe sc
 `animation.clips`) and an Android TV (clipping of rotated children); the launch's off frame and cut to Awake on webOS 3 and its font load inside
 `fontsReady`'s second; Allo's OTFs from `apps/vega/assets/fonts` (CFF accepted?), Allo's WOFF2 on a webOS 3 set and
 the four faces on an Android 9 or Fire OS 7 device; the poster mount's fling test and grain on a low-end Android; the
-TV guide with 22/20 px text in its 64 px rows on a 720p webOS panel; surface, raised and the line edge told apart
+TV guide with 22/20 px text in its 64 px rows on a 720p webOS panel; the first run's thirds on Vega (`animation.clips`
+false shows the whole ring at every step: only its accessibility label counts the steps there); surface, raised and the line edge told apart
 from 3 m on an LG and a Samsung panel in Standard and Eco picture modes; the Chromium 68 probe rerun.
 `pnpm perf` against the last commit before Ink (cb609ad1), same Mac, one test at a time (Dec 2026, host load 3–11):
 slow-TV key → second frame p90 29–34 ms at 1× and 32–37 ms at 6× on Home, the grid and the channels (before: 31–33 /

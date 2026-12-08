@@ -7,9 +7,9 @@
 // Back steps back; on Name it is the root's Back on a new device and cancels an added profile. It asks nothing about
 // the look (docs/decisions.md).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
-import { KeyboardAvoidingView, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, View, useWindowDimensions, type HostInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { platform } from '../../platform';
+import { animation, platform } from '../../platform';
 import { useStrings } from '../../i18n';
 import { nav, useBack, useNav } from '../../nav';
 import {
@@ -39,7 +39,7 @@ import {
   useUi,
   type TextFieldHandle,
 } from '../../ui';
-import { pushFrom, useInitialFocus } from '../../shell/screen';
+import { pushFrom, setupHandoff, useInitialFocus } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { Avatar, AvatarRows, askPhoto, avatarKey, choiceOf, chooseAvatar } from '../../shell/Avatar';
 import { KeyBar } from './controls';
@@ -54,6 +54,12 @@ export interface SetupSaved {
 }
 
 const NAME_MAX = 40;
+
+/** Where the monk is in the window, measured as each step lays out (his place in the band, or at the top of the guide's
+ *  column, which each step lays out anew): the hand-off starts there, also after a form's pop that ends the first run
+ *  before List draws again. */
+let markAt: { x: number; y: number; size: number } | undefined;
+let handoffs = 0;
 
 export function SetupPage({
   t,
@@ -86,20 +92,29 @@ export function SetupPage({
     setMoved(dir);
     profiles.edit(me.id, { setup: to });
   };
-  const finish = (): void => {
+  // Into Home in one commit: the first run done, Home mounted (it takes the focus), and over it the hand-off from where
+  // the monk was (shell/App.tsx SetupHandoff: his Play stamped, he wakes, the page fades). None with motion off.
+  const finish = (handoff = true): void => {
+    if (handoff && animation.on && markAt) setupHandoff.setState({ at: { ...markAt, n: ++handoffs } });
     finishSetup();
     nav.reset('home');
   };
-  // A step this profile has not (a kids profile left at List, made kids meanwhile): it is done.
+  // A step this profile has not (a kids profile left at List, made kids meanwhile): it is done, at once.
   const lost = !!step && at < 0;
   useEffect(() => {
-    if (lost) finish();
+    if (lost) finish(false);
   }, [lost]);
   // Back from a source's form with one more source than before: the first run ends there, before List draws again.
   const added = step === 'list' && saved?.had !== undefined && entries.length > saved.had;
   useLayoutEffect(() => {
     if (added) finish();
   }, [added]);
+  const markRef = useRef<HostInstance>(null);
+  const size = u.size(88, 160);
+  const measure = (): void =>
+    markRef.current?.measureInWindow((x, y) => {
+      markAt = { x, y, size };
+    });
 
   const back = (): boolean => {
     if (at > 0) {
@@ -217,11 +232,13 @@ export function SetupPage({
     ) : null;
   const mark = (
     <View
+      ref={markRef}
+      onLayout={measure}
       testID="setup-mark"
       accessibilityLabel={s.step.replace('{n}', String(at + 1)).replace('{of}', String(steps.length))}
-      style={{ opacity: exiting ? 0 : 1 }}
+      style={{ opacity: exiting ? 0 : 1, alignSelf: u.stacked ? 'center' : 'flex-start' }}
     >
-      <Mark mood={wrong ? 'one-eye-open' : 'still'} drawn={drawn} size={u.size(88, 160)} />
+      <Mark mood={wrong ? 'one-eye-open' : 'still'} drawn={drawn} size={size} />
     </View>
   );
   const question = (

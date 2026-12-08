@@ -279,6 +279,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   root where Settings is a page of Home's), so Back on its first step is the root's; `nav.restart()` starts Home from
   Home whatever its root was. Its List step is the kind chooser's lines (`KindList`): a form pushed from there comes
   back to List, and one more source than when it was pushed (`Saved.had`) ends the first run before List draws again.
+  Its end resets the stack to Home and hands over through the shell's `SetupHandoff` (`setupHandoff` in
+  `shell/screen.ts`: the monk's place in the window, measured as each step lays out).
   Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
   (`dropOldAccounts`).
   - **Avatars** (the dialog as ARVIO's, the drawings our own): a profile shows its photo, else one of the 18 brush

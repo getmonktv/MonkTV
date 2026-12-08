@@ -83,6 +83,10 @@ export const topBarHeight = (u: Ui): number => u.px(124);
  *  shell's toasts and prompt sit above it, clear of a system tab bar the shell cannot measure from outside. */
 export const shownFrame = createStore<{ bottom: number }>(() => ({ bottom: 0 }));
 
+/** The way into Home after a first run (shell/App.tsx SetupHandoff): where the monk was on its last step, in the
+ *  window (x, y, size), and a number for each hand-off. Undefined when none runs. */
+export const setupHandoff = createStore<{ at?: { x: number; y: number; size: number; n: number } }>(() => ({}));
+
 /** Focuses `key` once it exists, unless the user moved the focus meanwhile (what had it when the screen opened, such as
  *  the menu item that opened it, does not count, nor a focus code moved with no key since: norigin gives the focus of
  *  the card that opened the page, gone with the old page, to the new page's first child, its Back button). Once: a

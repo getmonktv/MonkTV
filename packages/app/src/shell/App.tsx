@@ -33,13 +33,13 @@ import { LayerHost } from '../ui/Layer';
 import { Mark } from '../ui/Mark';
 import { MotionView, useTo } from '../ui/motion';
 import { Dialog } from '../ui/Sheet';
-import { BRAND, color, media, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
+import { BRAND, color, media, motion, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
 import { ProfilePicker } from './Profiles';
 import { menuOn, preloadRoutes, routes } from './routes';
-import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
+import { SCREEN_FOCUS, setupHandoff, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
 import {
   SEARCH,
@@ -330,6 +330,7 @@ function Shell(): ReactElement {
           />
         )}
         {menu && !picking && bar !== 'system' ? <Menu active={active} /> : null}
+        <SetupHandoff />
         <LayerHost />
         <InUseDialog />
         <Toasts bottom={bottom} hold={launch} />
@@ -379,6 +380,45 @@ function LaunchCopy({ done }: { done(): void }): ReactElement {
       testID="launch"
     >
       <Mark mood={step >= 2 ? 'awake' : 'still'} off={step === 0} size={118} ink={BRAND.paper} />
+    </MotionView>
+  );
+}
+
+/** The way into Home after a first run (docs/motion.md › First run), over Home, which is already mounted and has the
+ *  focus: the page's ground (its grain where the page has it) and the monk where he was on the last step, his ring
+ *  whole and no Play. His Seal Play is stamped (320 ms) as he wakes (160 ms), then the ground fades over Home (200 ms)
+ *  and goes: 520 ms, the launch's hand-off less its lead-in, since he is already lit. Reduced motion: Awake at once,
+ *  then the fade. Over the menu, under layers and toasts (a source just added says so over it). It takes no touch,
+ *  key or focus, so nothing waits for it; with motion off it never starts. */
+function SetupHandoff(): ReactElement | null {
+  const at = useStore(setupHandoff, (s) => s.at);
+  return at ? <Handoff key={at.n} at={at} /> : null;
+}
+function Handoff({ at }: { at: { x: number; y: number; size: number } }): ReactElement {
+  // 0 the last step's frame, 1 stamped and awake, 2 fading.
+  const [step, setStep] = useState(animation.reduced ? 1 : 0);
+  useEffect(() => {
+    const r = requestAnimationFrame(() => setStep(animation.reduced ? 2 : 1));
+    return () => cancelAnimationFrame(r);
+  }, []);
+  useEffect(() => {
+    if (step === 0) return undefined;
+    const t = setTimeout(
+      () => (step === 1 ? setStep(2) : setupHandoff.setState({ at: undefined })),
+      step === 1 ? motion.stampMs : 220,
+    );
+    return () => clearTimeout(t);
+  }, [step]);
+  const fade = useTo({ opacity: step === 2 ? 0 : 1 }, 200, 'linear');
+  return (
+    <MotionView
+      style={[FILL, { backgroundColor: color.ink, pointerEvents: 'none', zIndex: 20 }, fade as object]}
+      testID="setup-handoff"
+    >
+      <Grain />
+      <View style={{ position: 'absolute', left: at.x, top: at.y }}>
+        {step ? <Mark mood="awake" size={at.size} /> : <Mark mood="still" drawn={3} size={at.size} />}
+      </View>
     </MotionView>
   );
 }

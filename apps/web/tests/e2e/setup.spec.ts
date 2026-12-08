@@ -30,6 +30,19 @@ type Stored = {
 };
 const profilesKv = (page: Page) => getKv<Stored>(page, 'app:profiles');
 
+/** From now on, whether an element with test id `id` ever shows (a hand-off lasts half a second). */
+async function watchFor(page: Page, id: string): Promise<() => Promise<boolean>> {
+  await page.evaluate((id) => {
+    const w = window as unknown as Record<string, boolean>;
+    const look = (): void => {
+      if (document.querySelector(`[data-testid="${id}"]`)) w[`seen:${id}`] = true;
+    };
+    look();
+    new MutationObserver(look).observe(document, { subtree: true, childList: true });
+  }, id);
+  return () => page.evaluate((id) => !!(window as unknown as Record<string, boolean>)[`seen:${id}`], id);
+}
+
 /** Down (or Up) until the focus is on `id`, as a remote would. */
 async function keysTo(page: Page, id: string, key = 'ArrowDown', most = 8): Promise<void> {
   for (let i = 0; i < most && (await focusedTestId(page)) !== id; i++) await press(page, key);
@@ -79,11 +92,15 @@ test.describe('first run', () => {
     await expect(page.getByTestId('settings-form')).toBeVisible();
     await page.getByTestId('add-scope-me').click();
     await page.getByTestId('add-url').fill(panelLink());
+    const handoff = await watchFor(page, 'setup-handoff');
     await page.getByTestId('add-go').click();
 
-    // A source added: straight into Home, its toast over it (the sync goes on there).
+    // A source added: straight into Home, its toast over it (the sync goes on there); over Home the monk wakes, his
+    // Play stamped, and the page fades: then nothing of it is left.
     await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('setup-step-list')).toHaveCount(0);
+    await expect.poll(handoff).toBe(true);
+    await expect(page.getByTestId('setup-handoff')).toHaveCount(0);
     await expect(page.getByText(/Added/).first()).toBeVisible();
     await shot(page, 'G1-home', false);
     const saved = (await profilesKv(page))!;
@@ -227,6 +244,34 @@ test.describe('first run', () => {
     // A key shows the focus: on Add profile, the pane's last line (Down goes nowhere).
     await press(page, 'ArrowDown');
     await expect.poll(() => focusedTestId(page)).toBe('settings-profile-add');
+  });
+});
+
+test.describe('first run, Animations off', () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test('G6. every third still drawn; no hand-off, Home at once', async ({ page }) => {
+    await offline(page);
+    await page.goto('/icon.png');
+    await putKv(page, 'app:profiles', {
+      list: [{ id: 'main', name: '', color: 0, avatar: 'cat', setup: 'name' }],
+      current: 'main',
+    });
+    await putKv(page, 'app:settings', { ...SEEN_HINTS, motion: false });
+    await page.goto('/');
+    await expect(page.getByTestId('mark-drawn-1')).toBeVisible();
+    await shot(page, 'G6-name-still');
+    await page.getByTestId('setup-name').fill('Marco');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('mark-drawn-2')).toBeVisible();
+    await shot(page, 'G6-avatar-still');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('mark-drawn-3')).toBeVisible();
+    await shot(page, 'G6-list-still');
+    const handoff = await watchFor(page, 'setup-handoff');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    expect(await handoff()).toBe(false);
   });
 });
 
