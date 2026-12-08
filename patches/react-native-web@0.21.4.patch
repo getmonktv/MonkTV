@@ -1,0 +1,30 @@
+diff --git a/dist/cjs/exports/Text/index.js b/dist/cjs/exports/Text/index.js
+index 2efcb093767a91018ec021cf3626a8615e079427..e1fa767f5f95e3680a8369fb20f549c762519744 100644
+--- a/dist/cjs/exports/Text/index.js
++++ b/dist/cjs/exports/Text/index.js
+@@ -169,7 +169,9 @@ var styles = _StyleSheet.default.create({
+   textMultiLine: {
+     display: '-webkit-box',
+     maxWidth: '100%',
+-    overflow: 'clip',
++    // MonkTV: hidden, not clip: overflow: clip is Chromium 90+, and older TV engines (webOS 3-6, Tizen and VIDAA on
++    // Chromium 68) ignored it and showed the lines past numberOfLines over what follows.
++    overflow: 'hidden',
+     textOverflow: 'ellipsis',
+     WebkitBoxOrient: 'vertical'
+   },
+diff --git a/dist/exports/Text/index.js b/dist/exports/Text/index.js
+index 7532d9eee26929951d8262aaee3e8d5ab861c92e..32630b03d51c123f31892498a4b8fb27bf553254 100644
+--- a/dist/exports/Text/index.js
++++ b/dist/exports/Text/index.js
+@@ -164,7 +164,9 @@ var styles = StyleSheet.create({
+   textMultiLine: {
+     display: '-webkit-box',
+     maxWidth: '100%',
+-    overflow: 'clip',
++    // MonkTV: hidden, not clip: overflow: clip is Chromium 90+, and older TV engines (webOS 3-6, Tizen and VIDAA on
++    // Chromium 68) ignored it and showed the lines past numberOfLines over what follows.
++    overflow: 'hidden',
+     textOverflow: 'ellipsis',
+     WebkitBoxOrient: 'vertical'
+   },
