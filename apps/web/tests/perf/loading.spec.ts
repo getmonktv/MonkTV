@@ -15,7 +15,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createSecureServer, type Http2SecureServer } from 'node:http2';
 import { join } from 'node:path';
-import { putKv } from '../e2e/helpers';
+import { putKv, SEEN_HINTS } from '../e2e/helpers';
 
 const OUT = join(process.cwd(), 'test-results', 'perf');
 const FRONT_PORT = Number(process.env.MONKTV_PERF_FRONT_PORT || 5392);
@@ -295,7 +295,7 @@ async function settledPaint(page: Page): Promise<number> {
 const skipGetStarted = async (page: Page, origin: string): Promise<void> => {
   await page.goto(`${origin}icon.png`);
   await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
-  await putKv(page, 'app:settings', { hints: ['home-hold', 'tv-hold', 'player-gestures', 'live-keys'] });
+  await putKv(page, 'app:settings', SEEN_HINTS);
 };
 const soft = (value: number, budget: number, what: string): void => {
   expect.soft(value, `${what}: ${value} ms (budget ${budget} ms)`).toBeLessThanOrEqual(budget);

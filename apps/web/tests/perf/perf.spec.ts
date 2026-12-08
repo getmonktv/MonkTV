@@ -18,7 +18,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { addPanel, offline, putKv, resetStats, saveSettings, stats } from '../e2e/helpers';
+import { addPanel, offline, putKv, resetStats, saveSettings, SEEN_HINTS, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 const BUDGET: Record<number, number> = { 1: 50, 6: 100 };
@@ -609,7 +609,7 @@ test('slow-TV scrolling', async ({ page }) => {
   // A first run with the guided setup done: the source is added from Settings.
   await page.goto('/icon.png');
   await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
-  await putKv(page, 'app:settings', { hints: ['home-hold', 'tv-hold', 'player-gestures', 'live-keys'] });
+  await putKv(page, 'app:settings', SEEN_HINTS);
   await page.goto('/');
   await waitOwner(page, /^home-play$/);
   await addPanel(page);
