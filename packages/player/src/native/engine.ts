@@ -67,6 +67,8 @@ interface Current {
   key: number;
   props: Omit<VideoProps, 'fit' | 'style'>;
   box: { handle: VideoHandle | null };
+  /** Tells the gate what this stream now shows. */
+  state(patch: Extract<EngineEvent, { type: 'state' }>['patch']): void;
 }
 
 export function createNativeEngine({ Video, allow, closeAll, support, controls, pip }: NativeVideo) {
@@ -101,6 +103,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
         const me: Current = {
           key: ++keys,
           box: { handle: null },
+          state,
           props: {
             stream,
             paused: false,
@@ -181,8 +184,16 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
       update({ paused: false });
       cur?.box.handle?.resume();
     },
-    selectAudio: (id) => update({ audioId: id }),
-    selectText: (id) => update({ textId: id }),
+    // The view shows what its props say (mpv and Media3 select it): the choice is what plays, so the gate hears it here
+    // (the panels' check and chips), as <video> reports its own.
+    selectAudio(id) {
+      update({ audioId: id });
+      cur?.state({ audioId: id });
+    },
+    selectText(id) {
+      update({ textId: id });
+      cur?.state({ textId: id });
+    },
     volume,
     controls,
     ...(pip ? { pip } : {}),

@@ -193,6 +193,24 @@ describe('native engine', () => {
     expect(t.log.slice(-2)).toEqual(['stop 1.ts', 'unmount 1.ts']);
   });
 
+  it('says which audio and subtitle play once picked (the panels check them)', async () => {
+    const t = await setup();
+    const r = t.playback.open(async () => ({ url: 'http://x/movie/1.mkv', format: 'mkv', live: false }));
+    await tick();
+    const text = [{ id: '3', label: '', language: 'en' }];
+    const audio = [
+      { id: '1', label: '' },
+      { id: '2', label: '' },
+    ];
+    t.views.get('.mkv')!.onEvent({ type: 'ready', duration: 60, position: 0, audio, text });
+    await r;
+    t.playback.selectText('3');
+    t.playback.selectAudio('2');
+    expect(t.playback.state()).toMatchObject({ textId: '3', audioId: '2' });
+    t.playback.selectText(null);
+    expect(t.playback.state().textId).toBeNull();
+  });
+
   it('a live stream that ends has dropped', async () => {
     const t = await setup();
     const r = t.playback.open(async () => ch(1));
