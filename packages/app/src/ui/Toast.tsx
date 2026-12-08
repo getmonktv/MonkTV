@@ -1,36 +1,36 @@
 // Short messages at the bottom of the screen (docs/design.md › Toast): a surface pill with its line edge. `toast(text,
 // tone)` from anywhere; the shell renders them. A success carries the small monk Awake, an error One eye open with
-// the Stone Play, `still` (nothing to play, not an error) Still with the red Play; an info toast carries no mark. `tip`
-// is a one-time hint: labelled as one, and a line under it empties until it goes.
-import { memo, useEffect, useState, type ReactElement } from 'react';
+// the Stone Play, `still` (nothing to play, not an error) Still with the red Play; an info toast carries no mark. A
+// toast goes by itself and never takes a touch.
+// A tip (docs/design.md › Told once) is a one-time hint a screen asks for while it is there (`wantTip`): one at a time,
+// in the order asked, never while an overlay or the launch screen covers the app, under the toasts. It stays until
+// closed: a tap or a swipe on it (it takes the touch, nothing under it gets it) or a click. Only then is it seen.
+import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
+import { animation } from '../platform';
 import { Icon } from './Icon';
+import { useLayerOpen } from './Layer';
 import { Mark, type Mood } from './Mark';
 import { MotionView, useFrom, useTo } from './motion';
+import { Pressable } from './press';
 import { color, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 interface ToastItem {
   id: number;
   text: string;
-  tone: ToastTone | 'tip';
-  /** A tip's label ("Tip"). */
-  label?: string;
-  /** How long it stays. */
-  ms: number;
+  tone: ToastTone;
   /** Its time is up: fading out. */
   leaving?: boolean;
 }
-/** A message's exit. */
+/** A message's exit, a tip's too. */
 const EXIT_MS = 200;
 
 const store = createStore<{ items: ToastItem[] }>(() => ({ items: [] }));
 let seq = 0;
 const SHOW_MS = 4000;
-/** A tip's line moves this often. */
-const STEP_MS = 300;
 
 export type ToastTone = 'info' | 'success' | 'error' | 'still';
 const MOOD: Record<ToastTone, Mood | undefined> = {
@@ -41,24 +41,64 @@ const MOOD: Record<ToastTone, Mood | undefined> = {
 };
 
 export function toast(text: string, tone: ToastTone = 'info'): void {
-  show({ text, tone, ms: SHOW_MS });
-}
-
-/** A one-time hint, read rather than glanced at: it stays `ms`. */
-export function tip(label: string, text: string, ms: number): void {
-  show({ text, tone: 'tip', label, ms });
-}
-
-function show(item: Omit<ToastItem, 'id'>): void {
   const id = ++seq;
   // The same message twice in a row shows once.
-  const items = store.getState().items.filter((t) => t.text !== item.text);
-  store.setState({ items: items.concat([{ ...item, id }]).slice(-3) });
+  const items = store.getState().items.filter((t) => t.text !== text);
+  store.setState({ items: items.concat([{ id, text, tone }]).slice(-3) });
   setTimeout(() => {
     store.setState((s) => ({ items: s.items.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));
     setTimeout(() => store.setState((s) => ({ items: s.items.filter((t) => t.id !== id) })), EXIT_MS);
-  }, item.ms);
+  }, SHOW_MS);
 }
+
+/** A one-time tip. */
+export interface TipItem {
+  /** One tip per id (the hint's). */
+  id: string;
+  text: string;
+  /** For screen readers: what it is ("Tip") and what a press does ("Close"). */
+  label: string;
+  close: string;
+  /** The user closed it: seen. */
+  seen(): void;
+}
+interface Tips {
+  /** Asked for, oldest first. */
+  wanted: readonly TipItem[];
+  /** Closed, fading out. */
+  leaving?: TipItem;
+}
+export const tips = createStore<Tips>(() => ({ wanted: [] }));
+
+/** Asks for the tip `item` (the same id again: its new text, in its place). It shows after those asked before it and
+ *  stays until closed. Returns the withdrawal, for when the screen that asked goes or no longer needs it: the tip goes
+ *  at once, not seen, and shows the next time. */
+export function wantTip(item: TipItem): () => void {
+  const w = tips.getState().wanted;
+  const at = w.findIndex((t) => t.id === item.id);
+  tips.setState({ wanted: at < 0 ? w.concat([item]) : w.map((t, i) => (i === at ? item : t)) });
+  return () => tips.setState((s) => ({ wanted: s.wanted.filter((t) => t !== item) }));
+}
+
+/** The user closed the tip `id`: it is seen, and fades out before the next one comes. */
+export function closeTip(id: string): void {
+  const s = tips.getState();
+  const item = s.wanted.find((t) => t.id === id);
+  if (!item) return;
+  const wanted = s.wanted.filter((t) => t !== item);
+  if (!animation.on) tips.setState({ wanted });
+  else {
+    tips.setState({ wanted, leaving: item });
+    setTimeout(() => {
+      if (tips.getState().leaving === item) tips.setState({ leaving: undefined });
+    }, EXIT_MS);
+  }
+  item.seen();
+}
+
+/** The tip on screen: the one leaving, else the first asked for, unless `held` (an overlay or the launch screen covers
+ *  the app: it waits, and comes back with the app). */
+export const tipShown = (s: Tips, held: boolean): TipItem | undefined => s.leaving ?? (held ? undefined : s.wanted[0]);
 
 const styles = themed((u) => ({
   box: {
@@ -67,7 +107,7 @@ const styles = themed((u) => ({
     right: 0,
     alignItems: 'center' as const,
     zIndex: 30,
-    pointerEvents: 'none' as const,
+    pointerEvents: 'box-none' as const,
   },
   toast: {
     flexDirection: 'row' as const,
@@ -81,35 +121,46 @@ const styles = themed((u) => ({
     borderWidth: 1,
     borderColor: color.hairline,
   },
+  none: { pointerEvents: 'none' as const },
+  /** The tip's row of the box: the card is centred in it. */
+  tipRow: { alignSelf: 'stretch' as const, alignItems: 'center' as const },
   tip: {
-    flexDirection: 'column' as const,
-    alignItems: 'stretch' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    ...(u.stacked ? { width: '92%' as const } : { maxWidth: u.px(1100) }),
+    marginTop: u.size(8, 12),
+    minHeight: u.size(52, 88),
+    paddingVertical: u.size(12, 20),
+    paddingLeft: u.size(16, 28),
+    paddingRight: u.size(14, 24),
+    borderRadius: u.radius.panel,
+    backgroundColor: color.stone,
+    borderWidth: 1,
     borderColor: color.line2,
   },
-  tipHead: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.size(4, 6) },
-  tipLabel: { marginLeft: u.size(6, 10) },
-  track: {
-    height: u.size(3, 5),
-    marginTop: u.size(10, 16),
-    borderRadius: 99,
-    overflow: 'hidden' as const,
-    backgroundColor: color.line2,
-  },
-  bar: { flex: 1, backgroundColor: color.bone },
+  tipText: { flexShrink: 1, flexGrow: 1, marginHorizontal: u.size(12, 20) },
+  bulb: u.size(20, 30),
+  x: u.size(18, 26),
   mark: u.size(29, 48),
   markGap: { marginRight: u.size(10, 16), marginLeft: u.stacked ? -6 : -u.px(12) },
 }));
 
-export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): ReactElement | null {
+/** Once, in the shell, above the layer. `hold`: the launch screen covers the app (a tip waits for it). */
+export const Toasts = memo(function Toasts({ bottom, hold }: { bottom: number; hold: boolean }): ReactElement | null {
   const u = useUi();
   const st = styles(u);
   const items = useStore(store, (s) => s.items);
-  if (!items.length) return null;
+  const covered = useLayerOpen();
+  const t = useStore(tips);
+  const tip = tipShown(t, hold || covered);
+  const leaving = !!tip && tip === t.leaving;
+  if (!items.length && !tip) return null;
   return (
     <View style={[st.box, { bottom: bottom + u.size(12, 48) }]} accessibilityLiveRegion="polite">
-      {items.map((t) => (
-        <Toast key={t.id} item={t} u={u} />
+      {items.map((x) => (
+        <Toast key={x.id} item={x} u={u} />
       ))}
+      {tip ? <Tip key={tip.id} item={tip} leaving={leaving} u={u} /> : null}
     </View>
   );
 });
@@ -120,49 +171,48 @@ function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
   const enter = useFrom({ y: 12, opacity: 0 }, 200);
   const exit = useTo({ opacity: item.leaving ? 0 : 1 }, EXIT_MS);
   return (
-    <MotionView style={exit as object}>
-      {item.tone === 'tip' ? (
-        <Tip item={item} u={u} enter={enter} />
-      ) : (
-        <MotionView style={[st.toast, enter as object]}>
-          {MOOD[item.tone] ? (
-            <View style={st.markGap}>
-              <Mark mood={MOOD[item.tone]!} size={st.mark} />
-            </View>
-          ) : null}
-          <Text variant="body" style={{ flexShrink: 1 }}>
-            {item.text}
-          </Text>
-        </MotionView>
-      )}
+    <MotionView style={[st.none, exit as object]}>
+      <MotionView style={[st.toast, enter as object]}>
+        {MOOD[item.tone] ? (
+          <View style={st.markGap}>
+            <Mark mood={MOOD[item.tone]!} size={st.mark} />
+          </View>
+        ) : null}
+        <Text variant="body" style={{ flexShrink: 1 }}>
+          {item.text}
+        </Text>
+      </MotionView>
     </MotionView>
   );
 }
 
-/** A tip: the bulb and its label over the text, and under it a line that empties until it goes. */
-function Tip({ item, u, enter }: { item: ToastItem; u: Ui; enter: unknown }): ReactElement {
+/** A tip: a card with the bulb, the text and the ✕. All of it is the button that closes it, at the finger's release
+ *  wherever it went (a swipe down). It rises as a toast does and leaves sliding 12 pt down as it fades; leaving, it
+ *  still takes the touch, so a tap's late click (the web) reaches nothing under it. */
+function Tip({ item, leaving, u }: { item: TipItem; leaving: boolean; u: Ui }): ReactElement {
   const st = styles(u);
-  const [width, setWidth] = useState(0);
-  // The kit's moves last at most 300 ms: the line slides out to the left in steps of that length, the tip's time over.
-  const [gone, setGone] = useState(0);
-  useEffect(() => {
-    const start = Date.now();
-    const t = setInterval(() => setGone(Math.min(1, (Date.now() - start) / item.ms)), STEP_MS);
-    return () => clearInterval(t);
-  }, []);
-  const drain = useTo({ x: -width * gone }, STEP_MS);
+  const enter = useFrom({ y: 12, opacity: 0 }, 200);
+  const exit = useTo({ y: leaving ? 12 : 0, opacity: leaving ? 0 : 1 }, EXIT_MS);
+  const close = (): void => closeTip(item.id);
   return (
-    <MotionView style={[st.toast, st.tip, enter as object]} testID="toast-tip">
-      <View style={st.tipHead}>
-        <Icon name="tip" size={u.size(16, 24)} color={color.bone} />
-        <Text variant="label" style={st.tipLabel}>
-          {item.label}
-        </Text>
-      </View>
-      <Text variant="body">{item.text}</Text>
-      <View style={st.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        <MotionView style={[st.bar, drain as object]} />
-      </View>
+    <MotionView style={[st.tipRow, exit as object]}>
+      <MotionView style={[st.tipRow, enter as object]}>
+        <Pressable
+          onPress={close}
+          onPressOut={close}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.label}. ${item.text}`}
+          accessibilityHint={item.close}
+          testID="toast-tip"
+          style={st.tip}
+        >
+          <Icon name="tip" size={st.bulb} color={color.bone} />
+          <Text variant="body" style={st.tipText}>
+            {item.text}
+          </Text>
+          <Icon name="close" size={st.x} color={color.ash} />
+        </Pressable>
+      </MotionView>
     </MotionView>
   );
 }

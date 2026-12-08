@@ -253,8 +253,8 @@ export async function finishSetup(page: Page): Promise<void> {
   await expect(page.getByTestId('home-play')).toBeVisible();
 }
 
-/** The one-time hints (a held press, the player's gestures), already seen: they would cover what a test looks at.
- *  hints.spec.ts shows them. */
+/** The one-time hints (a held press, the player's gestures), already seen: a tip stays until closed and would cover
+ *  what a test looks at. nav.spec.ts N3 shows one (pull-search) and closes it. */
 export const SEEN_HINTS = {
   hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys', 'pull-search'],
 };

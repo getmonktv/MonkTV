@@ -332,7 +332,7 @@ function Shell(): ReactElement {
         {menu && !picking && bar !== 'system' ? <Menu active={active} /> : null}
         <LayerHost />
         <InUseDialog />
-        <Toasts bottom={bottom} />
+        <Toasts bottom={bottom} hold={launch} />
         {exitPrompt && platform.rootBack === 'ask' ? <ExitDialog /> : null}
       </Fragment>
       {launch ? <LaunchCopy done={() => setLaunch(false)} /> : null}

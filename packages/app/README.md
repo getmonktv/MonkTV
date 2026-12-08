@@ -62,7 +62,7 @@ per input. Screens only compose them.
   page inside it, Back and a ‹ before its title go back; a sheet slides up from below the screen and off it) in
   `Portal` (the layer; `exitMs`: the overlay plays its own exit), `FocusList` (`footer`: controls after the rows), `AvatarArt` (a profile
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,
-  `error`, `still`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
+  `error`, `still`; a one-time tip, `wantTip`, stays until closed: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
   video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `Focusable` and `Ring`;
   a pressable under a mouse shows a wash

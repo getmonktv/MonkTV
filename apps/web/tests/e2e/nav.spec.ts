@@ -9,6 +9,7 @@ import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
   focusedTestId,
+  getKv,
   mock,
   openApp,
   openSection,
@@ -368,8 +369,18 @@ test.describe('phone', () => {
     // The hint, the first time a section's page shows on this profile.
     await saveSettings(page, { hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys'] });
     await expect(page.getByTestId('home-play')).toBeVisible();
-    await expect(page.getByText('Pull a page down from its top to search.')).toBeVisible();
+    const tip = page.getByTestId('toast-tip');
+    await expect(tip).toContainText('Pull a page down from its top to search.');
     await shot(page, 'N3-phone-pull-hint', false);
+    // It stays until closed, and takes the tap: nothing under it opens. Seen only then, never again.
+    expect(((await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints ?? []).includes('pull-search')).toBe(false);
+    await tip.tap();
+    await expect(tip).toHaveCount(0);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect(page.getByTestId('screen-title')).toHaveCount(0);
+    await expect
+      .poll(async () => (await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints)
+      .toContain('pull-search');
     const drag = (from: number, to: number, held?: () => Promise<void>) => pullDown(page, from, to, held);
     // A short pull: nothing.
     await drag(300, 340);
