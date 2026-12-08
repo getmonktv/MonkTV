@@ -550,6 +550,13 @@ What each component adds to that model (rest · focus · selected; pressed and d
   is every title in progress, the most recent first, drawn as Home's row: 16:9 cards (`WideCell`, card rules) with
   the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a held card has Home's menu;
   no Filters (its order is the point); empty: its own quiet line ("Nothing to continue"). Home keeps its row.
+- **Hide unavailable** (Settings › Sources, a switch under the Play order, "Titles none of your sources has"; per
+  profile, off by default, on every device): catalog lists leave out the titles the device knows none of the sources
+  has, wherever titles show (Home's rows and billboard, Movies and Series with View all and the filtered grid, Search
+  and Discover, a person, a service, the title page's saga and More like this), never the Library, My list or Continue
+  watching. A list keeps its skeleton until its titles are known, then shows without them: no card appears and then
+  goes, nothing moves under the focus; a row left empty is not shown; a grid loads pages until the view is full.
+  Titles a source cannot tell about from the device (an add-on, a server, no source yet, before a first sync) stay.
 - **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
   user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
   then a format the device only may play, then one it cannot): the list's order is the retry order, so no row is

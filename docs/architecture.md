@@ -247,15 +247,18 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   rest, a held card's menu, the title page) also asks `Source.lookup` of the others, with the catalog's detail (a list
   title has no IMDb id), cancelled when the focus moves. Unknown (no note) while a source cannot say, with no source
   or before a first sync. Answers are forgotten when the sources, a sync or the adult setting change.
-- **Hide unavailable** (Settings › Sources, per profile, off by default; `state/available.ts` `useAvailable`): catalog
-  lists leave out the titles the device knows none of the sources has, as data before they render: a list asks
-  `Source.has` about every title it holds (not only the cards drawn), at once in one batch, and shows once they are
-  known (the skeleton meanwhile); `shownTitles` keeps each list's answer by the list, so a render costs nothing per
-  card. Unknown stays (an add-on, a server, no source, before a first sync); `lookupHas` (the network, the title rested
-  on) never hides, so no card leaves the focus or the finger. A list that grew shows what it knew while its new page is
-  asked; when the answers are forgotten (`availability.gen`) it shows the old answer until the new one is known. Off,
-  every list is the same object as before. Lists of the user's own (Library, Watchlist row, Continue watching) are
-  never filtered.
+- **Hide unavailable** (Settings › Sources, per profile, off by default; `state/available.ts` `useAvailable`; where it
+  applies: docs/design.md › Hide unavailable): catalog lists leave out the titles the device knows none of the sources
+  has, as data before they render: a list asks `Source.has` about every title it holds (not only the cards drawn), at
+  once in one batch, and shows once they are known (the skeleton meanwhile); `shownTitles` keeps each list's answer by
+  the list, so a render costs nothing per card. Unknown stays (an add-on, a server, no source, before a first sync);
+  `lookupHas` (the network, the title rested on) never hides, so no card leaves the focus or the finger. A list that
+  grew shows what it knew while its new page is asked; when the answers are forgotten (`availability.gen`) it shows the
+  old answer until the new one is known. Off, every list is the same object as before. Lists of the user's own (Library,
+  Watchlist row, Continue watching) are never filtered. One mechanism, applied as data where each screen reads its
+  lists: `useLists().get` (Movies, Series, View all, Search's Discover rows and grid), Home's rows and heroes
+  (`shownList` over its row data), and `shown` on Search's results, a person's, a service's and the title page's titles;
+  a visit's heroes picked before the setting was on are filtered too.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
   Watchlist, lists, searches, settings via `settingsKey`, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use

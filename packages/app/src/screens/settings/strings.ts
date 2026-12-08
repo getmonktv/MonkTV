@@ -36,6 +36,9 @@ export interface SettingsStrings {
   /** What plays, in the user's order, and what only adds to it. */
   playOrder: string;
   playEmpty: string;
+  /** Catalog lists without the titles none of the sources has. */
+  hideMissing: string;
+  hideMissingNote: string;
   extras: string;
   /** What a row gives, after its kind. */
   tags: { channels: string; films: string; series: string; subtitles: string; builtin: string; setup: string };
@@ -343,6 +346,8 @@ export const strings: Dict<SettingsStrings> = {
     add: 'Add source',
     playOrder: 'Play order',
     playEmpty: 'No sources yet',
+    hideMissing: 'Hide unavailable',
+    hideMissingNote: 'Titles none of your sources has',
     extras: 'Extras',
     tags: {
       channels: 'Channels',
@@ -718,6 +723,8 @@ export const strings: Dict<SettingsStrings> = {
     add: 'Aggiungi fonte',
     playOrder: 'Ordine di riproduzione',
     playEmpty: 'Ancora nessuna fonte',
+    hideMissing: 'Nascondi non disponibili',
+    hideMissingNote: 'Titoli che nessuna fonte ha',
     extras: 'Extra',
     tags: {
       channels: 'Canali',

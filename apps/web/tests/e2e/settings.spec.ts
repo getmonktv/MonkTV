@@ -1,7 +1,7 @@
 // Settings as a user meets it: the root list on a phone (English and Italian), the add form above a keyboard, a source
 // row on one line, sign-in fields that follow the link, a source's page (rename, order, remove, guide time), its
 // channel groups (hide, order, filter), overlays over the tab bar, the remote on a TV (two panes, pages, a modal sheet)
-// and the account check turned off. Taps at 390×844 (@phone also runs in WebKit as an iPhone), keys at 1920×1080.
+// and the account check turned off; Hide unavailable. Taps at 390×844 (@phone also runs in WebKit as an iPhone), keys at 1920×1080.
 // Offline against the mocks; every playing test ends with at most one stream.
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
@@ -12,8 +12,11 @@ import {
   openApp,
   openSection,
   openSourcePage,
+  openSources,
   press,
+  putKv,
   quiet,
+  restartWith,
   shot,
   stats,
 } from './helpers';
@@ -66,6 +69,69 @@ test.describe('pages', () => {
     await page.reload();
     await expect(page.getByTestId('home-play')).toBeVisible();
     await check();
+  });
+
+  test('SET20. @phone Hide unavailable: a film none of the sources has leaves Home, Browse and Search; My list and the Library keep it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    // The Watchlist holds a film the panel lacks: the mock's Quartz Meridian, in no library (fixtures/iptv/lib/meta.ts).
+    const quartz = { id: 'tmdb:movie:900001', type: 'movie', tmdb: 900001, name: 'Quartz Meridian', year: 2020 };
+    const now = Date.now();
+    await restartWith(page, () =>
+      putKv(page, 'app:user', [{ key: quartz.id, at: now, fav: true, favAt: now, title: quartz }]),
+    );
+    await addPanel(page);
+    // Off (the default): fourth in Home's and Browse's trending films, found by Search.
+    await page.getByTestId('menu-home').click();
+    const home = (pos: number) => page.getByTestId(`card-home-trending-${pos}`);
+    await expect(home(3)).toHaveAttribute('aria-label', 'Quartz Meridian');
+    const homeNext = (await home(4).getAttribute('aria-label')) ?? '';
+    await page.getByTestId('menu-browse').click();
+    const movies = page.getByTestId('browse-side-movie');
+    const browse = (pos: number) => movies.getByTestId(`card-browse-movie-trending-${pos}`);
+    await expect(browse(3)).toHaveAttribute('aria-label', 'Quartz Meridian');
+    const browseNext = (await browse(4).getAttribute('aria-label')) ?? '';
+    await page.getByTestId('menu-search').click();
+    await page.getByTestId('search-input').fill('Quartz');
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute('aria-label', /Quartz/);
+    await page.getByTestId('search-input').fill('');
+
+    // On: Settings › Sources, the line under the Play order.
+    await openSources(page);
+    const toggle = page.getByTestId('src-hide-missing');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await shot(page, 'SET20-phone-sources');
+    const quartzCards = '[data-testid^="card-"][aria-label="Quartz Meridian"]';
+    // Home: the row goes on with the panel's next film; My list keeps it.
+    await page.getByTestId('menu-home').click();
+    await expect(home(3)).toHaveAttribute('aria-label', homeNext);
+    await expect(page.locator(`[data-testid^="card-home-trending-"][aria-label="Quartz Meridian"]`)).toHaveCount(0);
+    await expect(page.getByTestId('card-home-list-0')).toHaveAttribute('aria-label', 'Quartz Meridian');
+    await shot(page, 'SET20-phone-home');
+    // Browse: the same.
+    await page.getByTestId('menu-browse').click();
+    await expect(browse(3)).toHaveAttribute('aria-label', browseNext);
+    await expect(movies.locator(quartzCards)).toHaveCount(0);
+    await shot(page, 'SET20-phone-browse');
+    // Search: a film the panel has is found; Quartz finds nothing (both Quartz titles are in no library).
+    await page.getByTestId('menu-search').click();
+    await page.getByTestId('search-input').fill(browseNext);
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute(
+      'aria-label',
+      new RegExp(browseNext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    );
+    await page.getByTestId('search-input').fill('Quartz');
+    await expect(page.getByTestId('search-note')).toHaveText('No results for “Quartz”.', { timeout: 20_000 });
+    await expect(page.locator(quartzCards)).toHaveCount(0);
+    await shot(page, 'SET20-phone-search');
+    await page.getByTestId('search-input').fill('');
+    // The Library: the user's own list keeps it.
+    await page.getByTestId('menu-library').click();
+    await expect(page.getByTestId('library-grid')).toContainText('Quartz Meridian');
+    await shot(page, 'SET20-phone-library');
   });
 });
 

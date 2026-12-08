@@ -67,6 +67,11 @@ applies it, so both owners and their agents share it.
   and no draining line: it is never missed, and it counts as seen only once closed. One at a time, never under a sheet
   or a dialog. On a TV (a remote, no pointer) it goes at the first key press, which still does its job, and is seen
   then.
+- **Hide unavailable**: a setting in Settings › Sources (every device, per profile, off by default) hides the titles
+  none of the user's sources has everywhere catalog titles appear: Home's rows and billboard, Movies and Series (rows,
+  billboard, View all, the filtered grid), Search and its Discover, a person's page, the title page's saga and More
+  like this; never the Library (the user's own lists), My list or Continue watching. Titles whose availability the
+  device cannot know (an add-on, Jellyfin, no source, before a first sync) stay visible (owners, 8 Dec 2026).
 
 - **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
   avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.

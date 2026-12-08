@@ -13,6 +13,7 @@ import {
   getKv,
   mock,
   openApp,
+  openSection,
   openSettings,
   openSourcePage,
   openSources,
@@ -354,6 +355,73 @@ test('S16. cards say a release still to come and a title none of the sources has
   // The one title outside the panel, by the IMDb id the catalog gives (Quartz Meridian).
   expect(await asked()).toEqual(['/empty/stream/movie/tt9000001.json']);
   await shot(page, 'S16-rested-addon');
+  expect((await stats()).streamOpens).toBe(0);
+});
+
+/** The titles of the mock's public lists that are in no library (fixtures/iptv/lib/meta.ts OUTSIDE). */
+const OUTSIDE = /Quartz Meridian|The Paper Lighthouse|Vela Nona|Zephyr Protocol|Kumquat Season/;
+
+test('S17. Hide unavailable with a remote: Movies shows without what the panel lacks, never a card that goes once shown; a title opened from the row comes back to the same card; no stream', async ({
+  page,
+}) => {
+  await openApp(page);
+  await resetStats();
+  await addSource(page, panelLink());
+  await waitSynced(page);
+  await page.getByTestId('menu-movies').click();
+  const card = (pos: number) => page.getByTestId(`card-browse-trending-${pos}`);
+  const label = async (pos: number): Promise<string> => (await card(pos).getAttribute('aria-label')) ?? '';
+  // Off (the default): the panel's films and, every 4th, those it lacks.
+  await expect(card(3)).toHaveAttribute('aria-label', 'Quartz Meridian');
+  const fifth = await label(4);
+  expect(fifth).not.toMatch(OUTSIDE);
+  // On, by the remote: Settings › Sources, the line under the Play order.
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'ArrowDown', 2, 300);
+  expect(await focusedTestId(page)).toBe('src-hide-missing');
+  await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'false');
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'true');
+  await shot(page, 'S17-tv-hide-on');
+  // Movies: the row shows its titles once known, the missing ones never among them (watched while it loads).
+  await openSection(page, 'movies');
+  const cards = page.locator('[data-testid^="card-browse-"]');
+  const labels = (): Promise<string[]> =>
+    cards.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+  // Sampled every 50 ms until the row has its cards (a read that does not wait for them).
+  const seen: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const now = await labels();
+    seen.push(...now);
+    if (await card(3).count()) break;
+    await page.waitForTimeout(50);
+  }
+  await expect(card(3)).toHaveAttribute('aria-label', fifth);
+  seen.push(...(await labels()));
+  expect(seen.filter((l) => OUTSIDE.test(l))).toEqual([]);
+  await expect(page.getByTestId('no-source')).toHaveCount(0);
+  await shot(page, 'S17-tv-movies-hidden');
+  // The fourth card by keys, its page, Back: the same card has the focus.
+  for (let i = 0; i < 6 && !/^card-browse-trending-/.test((await focusedTestId(page)) ?? ''); i++)
+    await press(page, 'ArrowDown');
+  while (((await focusedTestId(page)) ?? '') < 'card-browse-trending-3') await press(page, 'ArrowRight');
+  expect(await focusedTestId(page)).toBe('card-browse-trending-3');
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await press(page, 'Escape', 1, 800);
+  await expect.poll(() => focusedTestId(page)).toBe('card-browse-trending-3');
+  await expect(card(3)).toHaveAttribute('aria-label', fifth);
+  // Off again: the row as before.
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'ArrowDown', 2, 300);
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'false');
+  await openSection(page, 'movies');
+  await expect(card(3)).toHaveAttribute('aria-label', 'Quartz Meridian');
   expect((await stats()).streamOpens).toBe(0);
 });
 
