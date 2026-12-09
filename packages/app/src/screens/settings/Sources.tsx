@@ -60,11 +60,16 @@ import {
   SyncLine,
   Pulse,
   Skel,
+  Actions,
+  ChoiceSheet,
+  Confirm,
+  NameDialog,
+  Section,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
-import { Actions, AppButton, ChoiceSheet, Confirm, NameDialog, Page, Section, after } from './controls';
+import { AppButton, Page, after } from './controls';
 import {
   ADD_KEY,
   addErrorKey,

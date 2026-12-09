@@ -2,8 +2,9 @@ import type { Dict } from '../i18n';
 
 /** `sections`: the menus' names (the phone tabs' and Search's too). `back` and `close`: the header buttons (a11y).
  *  `sheetHint`: a sheet's grabber (a11y hint). `crash`: the screen when a part of the app failed. `tip`: a one-time
- *  hint's label. `voice`: the search field's microphone. `inUse`: the account-in-use dialog (`recent` and `other` take
- *  {active} and {max}). `profiles`: the profile picker (`enter` takes {name}). `pin`: the PIN dialog. */
+ *  hint's label. `save` and `cancel`: the kit's dialogs (ui/Dialogs). `voice`: the search field's microphone. `inUse`:
+ *  the account-in-use dialog (`recent` and `other` take {active} and {max}). `profiles`: the profile picker (`enter`
+ *  takes {name}). `pin`: the PIN dialog. */
 const en = {
   sections: {
     home: 'Home',
@@ -18,6 +19,8 @@ const en = {
   exitTitle: 'Leave MonkTV?',
   exitLeave: 'Exit',
   exitCancel: 'Cancel',
+  save: 'Save',
+  cancel: 'Cancel',
   loading: 'Loading',
   back: 'Back',
   close: 'Close',
@@ -103,6 +106,8 @@ export const shellStrings: Dict<typeof en> = {
     exitTitle: 'Uscire da MonkTV?',
     exitLeave: 'Esci',
     exitCancel: 'Annulla',
+    save: 'Salva',
+    cancel: 'Annulla',
     loading: 'Caricamento',
     back: 'Indietro',
     close: 'Chiudi',

@@ -2,11 +2,10 @@
 // takes it off and the picker stays open; New list at the end), the name dialog that makes or renames one, and a list's
 // own menu (Rename, Delete) for the Library. Centred dialogs; sheets on phones.
 import { useState, type ReactElement } from 'react';
-import { View } from 'react-native';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
-import { Button, Dialog, Line, Sheet, Text, TextField, toast, useUi } from '../ui';
+import { Confirm, Dialog, Line, NameDialog, Sheet, Text, toast, useUi } from '../ui';
 
 const strings = {
   en: {
@@ -19,7 +18,6 @@ const strings = {
     name: 'Name',
     save: 'Save',
     create: 'Create',
-    cancel: 'Cancel',
     rename: 'Rename',
     renameTitle: 'Rename the list',
     delete: 'Delete',
@@ -36,7 +34,6 @@ const strings = {
     name: 'Nome',
     save: 'Salva',
     create: 'Crea',
-    cancel: 'Annulla',
     rename: 'Rinomina',
     renameTitle: 'Rinomina la lista',
     delete: 'Elimina',
@@ -105,7 +102,7 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
   );
 }
 
-/** Names a new list, or renames one (`name`). */
+/** Names a new list (Create), or renames one (`name`; Save). */
 export function ListNameDialog({
   title,
   name = '',
@@ -118,31 +115,16 @@ export function ListNameDialog({
   onClose(): void;
 }): ReactElement {
   const t = useStrings(strings);
-  const [value, setValue] = useState(name);
-  const save = (): void => {
-    if (!value.trim()) return;
-    onSave(value);
-    onClose();
-  };
   return (
-    <Dialog title={title} focusKey="list-name-dialog" onClose={onClose} testID="list-name-dialog">
-      <TextField
-        label={t.name}
-        value={value}
-        onChangeText={setValue}
-        autoFocus
-        focusKey="list-name-input"
-        testID="list-name-input"
-        then="list-name-save"
-      />
-      <Button
-        primary
-        label={name ? t.save : t.create}
-        focusKey="list-name-save"
-        testID="list-name-save"
-        onPress={save}
-      />
-    </Dialog>
+    <NameDialog
+      id="list-name"
+      title={title}
+      label={t.name}
+      name={name}
+      saveLabel={name ? t.save : t.create}
+      onSave={onSave}
+      onClose={onClose}
+    />
   );
 }
 
@@ -163,7 +145,6 @@ export function ListMenu({
   // where it was before the menu (an overlay that replaced it would have no way back).
   const [step, setStep] = useState<'rename' | 'delete' | undefined>();
   const Overlay = u.stacked ? Sheet : Dialog;
-  const gap = u.size(10, 18);
   return (
     <>
       <Overlay title={list.name} focusKey="list-menu" onClose={onClose} testID="list-menu">
@@ -190,33 +171,17 @@ export function ListMenu({
           onClose={onClose}
         />
       ) : step === 'delete' ? (
-        <Dialog
+        <Confirm
+          id="list-delete"
           title={t.deleteTitle.replace('{name}', list.name)}
-          focusKey="list-delete-dialog"
-          initialFocus="list-delete-cancel"
+          body={t.deleteBody}
+          confirm={t.delete}
+          onConfirm={() => {
+            onDeleted?.();
+            lists.remove(list.id);
+          }}
           onClose={onClose}
-          testID="list-delete-dialog"
-        >
-          <Text variant="body" tone="ash">
-            {t.deleteBody}
-          </Text>
-          <View style={{ flexDirection: 'row', marginTop: gap }}>
-            <View style={{ marginRight: gap }}>
-              <Button
-                primary
-                label={t.delete}
-                focusKey="list-delete-confirm"
-                testID="list-delete-confirm"
-                onPress={() => {
-                  onClose();
-                  onDeleted?.();
-                  lists.remove(list.id);
-                }}
-              />
-            </View>
-            <Button label={t.cancel} focusKey="list-delete-cancel" testID="list-delete-cancel" onPress={onClose} />
-          </View>
-        </Dialog>
+        />
       ) : null}
     </>
   );

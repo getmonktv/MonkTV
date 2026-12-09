@@ -49,9 +49,13 @@ import {
   toast,
   useUi,
   type IconName,
+  Actions,
+  ChoiceSheet,
+  Section,
+  type ChoiceOption,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { Actions, ChoiceSheet, Page, Section, after, type ChoiceOption } from './controls';
+import { Page, after } from './controls';
 import { KindPage, SourceForm } from './Form';
 import { GroundTiles, LayoutTiles, ModePicker, Swatches } from './Looks';
 import {

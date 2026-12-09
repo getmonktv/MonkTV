@@ -35,6 +35,10 @@ import {
   setFocus,
   toast,
   useUi,
+  ChoiceSheet,
+  Confirm,
+  Section,
+  type ChoiceOption,
 } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
 import { strings as homeStrings } from '../home/strings';
@@ -48,7 +52,7 @@ import {
   yearsLabel,
   type Years,
 } from '../home/model';
-import { ChoiceSheet, Confirm, FormPage, Section, after, type ChoiceOption } from './controls';
+import { FormPage, after } from './controls';
 import { useAddonRows } from '../home/addons';
 import { useHintToast } from '../../shell/hints';
 import { ORDER_HINT, type Go } from './Sources';

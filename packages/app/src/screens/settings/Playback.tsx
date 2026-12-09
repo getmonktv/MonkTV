@@ -1,10 +1,20 @@
 // Settings › Playback: the automatic pick's lowest and highest quality and largest file, and the quality
 // filters that hide matching sources on this device (play/pick.ts). A source picked by hand ignores the limits.
 import { useRef, useState, type ReactElement } from 'react';
-import { Button, Dialog, Group, Line, TextField, type TextFieldHandle } from '../../ui';
+import {
+  Button,
+  Dialog,
+  Group,
+  Line,
+  TextField,
+  type TextFieldHandle,
+  Actions,
+  ChoiceSheet,
+  Section,
+  type ChoiceOption,
+} from '../../ui';
 import { settings, useSettings } from '../../state';
 import { FILTER_PRESETS, QUALITY_STEPS, SIZE_STEPS_GB, patternOf, type QualityFilter } from '../../play/pick';
-import { Actions, ChoiceSheet, Section, type ChoiceOption } from './controls';
 import type { SettingsStrings } from './strings';
 
 type Limit = 'autoMinQuality' | 'autoMaxQuality' | 'autoMaxSizeGb';

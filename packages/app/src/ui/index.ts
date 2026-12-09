@@ -73,5 +73,6 @@ export { FocusList } from './FocusList';
 export { ReorderList, carried } from './ReorderList';
 export { SealNumber } from './SealNumber';
 export { Line, LineLook, Switch, lineStyles } from './Line';
-export { Group, Rule, useRowFrame } from './Group';
+export { Group, Rule, Section, useRowFrame } from './Group';
+export { Actions, ChoiceSheet, Confirm, NameDialog, type ChoiceOption } from './Dialogs';
 export { EmptyState, Notice } from './EmptyState';

@@ -8,8 +8,18 @@ import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
-import { Button, Dialog, FocusGroup, Sheet, setFocus, useUi, FilterChip, Segmented, type IconName } from '../../ui';
-import { Section } from '../settings/controls';
+import {
+  Button,
+  Dialog,
+  FocusGroup,
+  Sheet,
+  setFocus,
+  useUi,
+  FilterChip,
+  Segmented,
+  type IconName,
+  Section,
+} from '../../ui';
 import { useGenres } from './data';
 import {
   CERTS,

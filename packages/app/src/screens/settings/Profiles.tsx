@@ -14,11 +14,26 @@ import {
   useProfiles,
   type Profile,
 } from '../../state';
-import { Focusable, Group, Icon, Line, Rule, Text, color, lineStyles, toast, useRowFrame, useUi } from '../../ui';
+import {
+  Focusable,
+  Group,
+  Icon,
+  Line,
+  Rule,
+  Text,
+  color,
+  lineStyles,
+  toast,
+  useRowFrame,
+  useUi,
+  Confirm,
+  NameDialog,
+  Section,
+} from '../../ui';
 import { Avatar, ProfileDialog, chooseAvatar } from '../../shell/Avatar';
 import { PinDialog, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
-import { Confirm, NameDialog, Page, Section } from './controls';
+import { Page } from './controls';
 import type { Go } from './Sources';
 import type { SettingsStrings } from './strings';
 
