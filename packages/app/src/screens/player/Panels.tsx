@@ -37,6 +37,7 @@ import {
   useUi,
   type IconName,
   type Ui,
+  SettingSwitch,
 } from '../../ui';
 import { AUDIO_DELAY, SPEEDS, SUB_POSITION, SUB_SIZE, TEXT_DELAY, canStep, delayText, step, type Steps } from './model';
 import { strings } from './strings';
@@ -628,7 +629,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
     mine.length || look || controls.textDelay ? (
       <>
         <Divider />
-        {mine.length ? <Toggle name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
+        {mine.length ? <SettingSwitch name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
         {look ? (
           <Line
             label={t.look}
@@ -718,28 +719,6 @@ export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   );
 }
 
-/** A setting that is on or off, as Settings › Playback's (its name too). */
-function Toggle({
-  name,
-  label,
-  id,
-}: {
-  name: 'autoplayNext' | 'autoSkip' | 'subtitleFilter';
-  label: string;
-  id: string;
-}) {
-  const on = useSettings((s) => s[name]);
-  return (
-    <Line
-      label={label}
-      checked={on}
-      focusKey={id}
-      testID={id}
-      onPress={() => settings.update({ [name]: !settings.getState()[name] })}
-    />
-  );
-}
-
 /** The gear's panel, the rest: the picture (until the app restarts), the next episode and skipping (the same settings
  *  as Settings › Playback). */
 export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
@@ -768,8 +747,8 @@ export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElemen
               onUse();
             }}
           />
-          <Toggle name="autoplayNext" label={st.autoplay} id="player-autoplay" />
-          <Toggle name="autoSkip" label={st.autoSkip} id="player-auto-skip" />
+          <SettingSwitch name="autoplayNext" label={st.autoplay} id="player-autoplay" />
+          <SettingSwitch name="autoSkip" label={st.autoSkip} id="player-auto-skip" />
         </ScrollPage>
       </View>
     </Sheet>

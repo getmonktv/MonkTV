@@ -127,6 +127,21 @@ describe('settings', () => {
     expect(groupHidden('Kids', undefined)).toBe(false);
   });
 
+  it("edits one source's groups and keeps the others'", async () => {
+    const kv = testKv();
+    const s = createSettings(kv);
+    await s.open('settings');
+    s.update({ groups: { a: { hidden: ['Kids'] }, b: { order: ['News'] } } });
+    s.editGroups('a', (p) => ({ ...p, locked: ['Adult'] }));
+    s.editGroups('c', (p) => ({ ...p, hidden: ['Sport'] }));
+    expect(s.getState().groups).toEqual({
+      a: { hidden: ['Kids'], locked: ['Adult'] },
+      b: { order: ['News'] },
+      c: { hidden: ['Sport'] },
+    });
+    expect(await kv.get('settings')).toMatchObject({ groups: s.getState().groups });
+  });
+
   it('tells a locked group still shut: opened this session, it is not', () => {
     expect(groupShut('Adult', { locked: ['Adult'] })).toBe(true);
     expect(groupShut('Adult', { locked: ['Adult'] }, ['Adult'])).toBe(false);

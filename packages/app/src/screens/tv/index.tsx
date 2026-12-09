@@ -40,7 +40,7 @@ import { openSettings } from '../../shell/sections';
 import { useSearchScope } from '../../shell/scope';
 import { usePullSearch } from '../../shell/pull';
 import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } from '../../state';
-import { moveName, type GroupPrefs } from '../../state/settings';
+import { moveName } from '../../state/settings';
 import { toggleHidden } from '../settings/model';
 import {
   PageTitle,
@@ -1113,16 +1113,13 @@ function Slide({ by, open, children }: { by: number; open: boolean; children: Re
   return <MotionView style={[{ flex: 1 }, slide as object]}>{children}</MotionView>;
 }
 
-/** Changes how a source's groups show (Settings › Sources › groups lists them). */
-function editGroups(sourceId: string, f: (p: GroupPrefs | undefined) => GroupPrefs): void {
-  const groups = settings.getState().groups;
-  settings.update({ groups: { ...groups, [sourceId]: f(groups[sourceId]) } });
-}
-
 /** Locks a source's group behind the profile's PIN (shut at once), or takes the lock off. */
 function setGroupLock(sourceId: string, name: string, on: boolean): void {
   if (on) closeGroup(sourceId, name);
-  editGroups(sourceId, (p) => ({ ...p, locked: (p?.locked ?? []).filter((n) => n !== name).concat(on ? [name] : []) }));
+  settings.editGroups(sourceId, (p) => ({
+    ...p,
+    locked: (p?.locked ?? []).filter((n) => n !== name).concat(on ? [name] : []),
+  }));
 }
 
 /** The category drawer: Search, then the categories; OK shows one, a held OK or Menu opens a group's menu. Focus alone
@@ -1671,7 +1668,7 @@ function ChannelMenu({
           icon="eye-off"
           label={t.menu.hideGroup}
           onPress={() => {
-            editGroups(row.source.entry.id, (g) => toggleHidden(g, row.channel.group!));
+            settings.editGroups(row.source.entry.id, (g) => toggleHidden(g, row.channel.group!));
             onClose();
           }}
           testID="tv-menu-hide"
@@ -1701,7 +1698,7 @@ function CategoryMenu({
   const sid = entry.sourceId ?? '';
   const move = (to: 'top' | 1 | -1): void => {
     const order = rail.filter((e) => e.kind === 'group' && e.sourceId === sid).map((e) => e.group!);
-    editGroups(sid, (g) => ({ ...g, order: moveName(order, entry.group!, to) }));
+    settings.editGroups(sid, (g) => ({ ...g, order: moveName(order, entry.group!, to) }));
     onClose();
   };
   return (
@@ -1710,7 +1707,7 @@ function CategoryMenu({
         icon="eye-off"
         label={t.menu.hideGroup}
         onPress={() => {
-          editGroups(sid, (g) => toggleHidden(g, entry.group!));
+          settings.editGroups(sid, (g) => toggleHidden(g, entry.group!));
           onClose();
         }}
         testID="tv-cat-menu-hide"

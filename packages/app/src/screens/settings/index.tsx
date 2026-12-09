@@ -53,6 +53,7 @@ import {
   ChoiceSheet,
   Section,
   type ChoiceOption,
+  SettingSwitch,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Page, after } from './controls';
@@ -468,36 +469,14 @@ function CategoryBody({
   }
 }
 
-/** A line that turns a setting on or off. */
-function Toggle({
-  name,
-  label,
-  id,
-}: {
-  name: 'autoplayNext' | 'autoSkip' | 'checkInUse' | 'trailers' | 'motion' | 'subtitleFilter';
-  label: string;
-  id: string;
-}): ReactElement {
-  const on = useSettings((s) => s[name]);
-  return (
-    <Line
-      label={label}
-      checked={on}
-      focusKey={id}
-      testID={id}
-      onPress={() => settings.update({ [name]: !settings.getState()[name] })}
-    />
-  );
-}
-
 function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <View testID="settings-playback">
       <Group>
-        <Toggle name="autoplayNext" label={t.autoplay} id="settings-autoplay" />
-        <Toggle name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
-        <Toggle name="checkInUse" label={t.checkInUse} id="settings-check-in-use" />
-        {trailers ? <Toggle name="trailers" label={t.trailers} id="settings-trailers" /> : null}
+        <SettingSwitch name="autoplayNext" label={t.autoplay} id="settings-autoplay" />
+        <SettingSwitch name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
+        <SettingSwitch name="checkInUse" label={t.checkInUse} id="settings-check-in-use" />
+        {trailers ? <SettingSwitch name="trailers" label={t.trailers} id="settings-trailers" /> : null}
       </Group>
       <AutoPick t={t} />
       <QualityFilters t={t} />
@@ -524,7 +503,7 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
-          <Toggle name="motion" label={t.animations} id="settings-motion" />
+          <SettingSwitch name="motion" label={t.animations} id="settings-motion" />
         </>
       )}
     </View>
@@ -606,7 +585,7 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
             }
           />
         )}
-        <Toggle name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
+        <SettingSwitch name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
       </Group>
       {hasLook() ? (
         <>

@@ -27,7 +27,7 @@ import {
   useSources,
   type SourceItem,
 } from '../../state';
-import { moveName, type GroupPrefs } from '../../state/settings';
+import { moveName } from '../../state/settings';
 import {
   font,
   Button,
@@ -987,9 +987,6 @@ function useGroupRows(
   return { state: source && !source.channels ? 'ready' : data.state, rows, retry };
 }
 
-const savePrefs = (id: string, p: GroupPrefs): void =>
-  settings.update({ groups: { ...settings.getState().groups, [id]: p } });
-
 export function GroupsPage({ id }: { id: string }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
@@ -1011,10 +1008,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
   const rowGap = u.size(8, 12);
   const pad = u.size(16, 32);
 
-  const toggle = useCallback(
-    (g: GroupRow) => savePrefs(id, toggleHidden(settings.getState().groups[id], g.name)),
-    [id],
-  );
+  const toggle = useCallback((g: GroupRow) => settings.editGroups(id, (p) => toggleHidden(p, g.name)), [id]);
   const renderCell = useCallback(
     ({ item, focused }: { item: GroupRow; focused: boolean }) => (
       <GroupCell item={item} focused={focused} t={t} lang={lang} pad={pad} height={itemHeight - rowGap} />
@@ -1053,7 +1047,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
       g.name,
       to,
     );
-    savePrefs(id, { ...prefs, order });
+    settings.editGroups(id, () => ({ ...prefs, order }));
     const at = order.indexOf(g.name);
     after(() => focus.want(at));
   };

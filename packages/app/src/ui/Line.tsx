@@ -5,6 +5,7 @@
 import { memo, type ReactElement } from 'react';
 import { Switch as RNSwitch, View } from 'react-native';
 import { platform } from '../platform';
+import { settings, useSettings, type Settings } from '../state';
 import { Rule, useRowFrame } from './Group';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
@@ -287,5 +288,22 @@ function LineBody({
         <View style={st.check}>{selected ? <Icon name="check" size={u.size(22, 32)} color={p.bone} /> : null}</View>
       ) : null}
     </>
+  );
+}
+
+/** The settings that are on or off. */
+type OnOff = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+/** A line that turns a setting on or off, the same wherever it shows (Settings, the player's sheets). */
+export function SettingSwitch({ name, label, id }: { name: OnOff; label: string; id: string }): ReactElement {
+  const on = useSettings((s) => s[name]);
+  return (
+    <Line
+      label={label}
+      checked={on}
+      focusKey={id}
+      testID={id}
+      onPress={() => settings.update({ [name]: !settings.getState()[name] })}
+    />
   );
 }

@@ -210,6 +210,8 @@ export interface SettingsStore extends StoreApi<Settings & { loaded: boolean }> 
   /** Reads the settings kept under `key` (a profile's settingsKey); later updates are written there. */
   open(key: string): Promise<void>;
   update(patch: Partial<Settings>): void;
+  /** Changes how a source's channel groups show (hidden, order, locked). */
+  editGroups(sourceId: string, f: (p: GroupPrefs | undefined) => GroupPrefs): void;
   /** Drops what the user set for a source that was removed. */
   forgetSource(id: string): void;
 }
@@ -256,6 +258,10 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
       apply(store.getState());
     },
     update,
+    editGroups(sourceId, f) {
+      const groups = store.getState().groups;
+      update({ groups: { ...groups, [sourceId]: f(groups[sourceId]) } });
+    },
     forgetSource(id) {
       const { [id]: gone, ...rest } = store.getState().groups;
       if (gone) update({ groups: rest });
