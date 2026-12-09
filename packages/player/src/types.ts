@@ -216,15 +216,6 @@ export interface Episodes {
   previous?(): void;
 }
 
-/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player.
- *  - 'system': the system's own window, with its own buttons. Browsers: play/pause, and 10 s back and forward over a
- *    title, from the Media Session; the page stays as it is. Phones and tablets (iPhone, iPad: AVKit's window fed with
- *    mpv's frames; Android: the activity's own window): also by itself when the user leaves the app while a stream
- *    plays (not paused), with play/pause and 10 s back and forward over a title, and on Android the next episode.
- *    Entering it keeps the same stream; closing the window closes it; restoring brings back the full player.
- *  - PipWindow: the app's own window becomes that small window, always on top (desktop); the app draws its few
- *    controls in it.
- *  - false: not on this build (TVs, Node). */
 /** A volume, 0–1. `'device'`: the phone's or tablet's media volume, the one its buttons set (iPhone, iPad, Android):
  *  the video plays at its full level under it, so the level shown is the device's. `'video'`: the video's own, under
  *  the system's, where an app cannot set the system's (browsers, TVs, desktop), kept across opens. */
@@ -240,6 +231,15 @@ export interface Volume {
   watch(handler: (level: number) => void): () => void;
 }
 
+/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player.
+ *  - 'system': the system's own window, with its own buttons. Browsers: play/pause, and 10 s back and forward over a
+ *    title, from the Media Session; the page stays as it is. Phones and tablets (iPhone, iPad: AVKit's window fed with
+ *    mpv's frames; Android: the activity's own window): also by itself when the user leaves the app while a stream
+ *    plays (not paused), with play/pause and 10 s back and forward over a title, and on Android the next episode.
+ *    Entering it keeps the same stream; closing the window closes it; restoring brings back the full player.
+ *  - PipWindow: the app's own window becomes that small window, always on top (desktop); the app draws its few
+ *    controls in it.
+ *  - false: not on this build (TVs, Node). */
 export type Pip = 'system' | PipWindow | false;
 /** Why the system did not float the picture (iPhone, iPad), for the user: 'unsupported' (the device has none),
  *  'backgroundMode' (the build lacks UIBackgroundModes audio), 'audioSession' (the sound cannot be made the app's own),
@@ -295,8 +295,8 @@ export interface Preferences {
  *   or was opening opens again: a title where it was, a live channel live, paused if it was paused, through open()'s
  *   `reopen` when given (the app's own checks), else `resolve` again. Nothing opens again when something else opened or
  *   closed meanwhile. An open while hidden waits until visible. close() ends picture in picture.
- * - Seeks are coalesced (only the newest target is kept). Where an engine's own seek would overlap requests, a seek is
- *   a close plus a reopen at the new position.
+ * - Seeks are coalesced (only the newest target is kept). An engine whose own seeks would overlap requests is not
+ *   offered that format (support() answers no).
  * - Across tabs and windows the newest open wins: it asks the holder to close and waits for its confirmation. The tab
  *   that lost its stream gets 'busy'; the new tab gets 'busy' only if the holder never confirms.
  */

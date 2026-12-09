@@ -287,7 +287,6 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve };
 }
 
-/** What the sources are asked for a title or an episode. The title page's sources panel asks the same. */
 /** How long a stream waits for the add-ons' subtitles, from when they were asked. */
 const SUBS_MS = 4000;
 
@@ -384,6 +383,7 @@ const rememberUsed = (user: UserStore, p: Extract<Playing, { kind: 'title' }>): 
   return last;
 };
 
+/** What the sources are asked for a title or an episode. The title page's sources panel asks the same. */
 export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): TitleQuery {
   const aka = (t as TitleDetail).aka ?? [];
   const titles = [t.name, t.originalName].concat(aka).filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
