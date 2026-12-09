@@ -1,11 +1,10 @@
-// The perf suite's mocks (the e2e suite has its own per worker: fixtures.ts), on free ports for the whole run; their URLs reach the tests
-// through process.env.
-// The perf suite asks for a bigger scale (MONKTV_MOCK_SCALE).
+// The perf and VIDAA suites' mocks (the e2e suite starts its own per worker: e2e/fixtures.ts), on free ports for the
+// whole run; their URLs reach the tests through process.env. The perf suite asks for a bigger scale (MONKTV_MOCK_SCALE).
 import { join } from 'node:path';
-import { scaleOf, startMock } from '../../../../tests/iptv-mock/server.ts';
-import { start as startStremio } from '../../../../tests/stremio-mock/server.ts';
-import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.ts';
-import { STREAMS } from '../../../../tests/test-streams.ts';
+import { scaleOf, startMock } from '../../../tests/iptv-mock/server.ts';
+import { start as startStremio } from '../../../tests/stremio-mock/server.ts';
+import { start as startJellyfin } from '../../../tests/jellyfin-mock/server.ts';
+import { STREAMS } from '../../../tests/test-streams.ts';
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const m = await startMock({

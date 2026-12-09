@@ -87,7 +87,7 @@ export default defineConfig({
   // TV tests share the HTTPS front's port.
   fullyParallel: false,
   workers: 1,
-  globalSetup: '../e2e/global-setup.ts',
+  globalSetup: '../global-setup.ts',
   timeout: 60 * 60_000,
   outputDir: '../../../../test-results/perf/out',
   use: { ...base.use, baseURL: `http://localhost:${PORT}/` },

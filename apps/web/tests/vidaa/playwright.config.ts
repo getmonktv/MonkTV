@@ -12,7 +12,7 @@ const e2e = base.projects!.find((p) => p.name === 'chromium')!;
 export default defineConfig({
   ...base,
   testDir: '.',
-  globalSetup: '../e2e/global-setup.ts',
+  globalSetup: '../global-setup.ts',
   outputDir: '../../../../test-results/vidaa/out',
   projects: [
     {
