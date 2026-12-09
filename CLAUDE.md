@@ -55,5 +55,6 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 - `docs/handoff.md`: what each platform has verified, what was never run on a device, how to build, open decisions.
 - Each package (`packages/*`, `apps/*`) has a `README.md` with its API and usage; its code examples are copies of its
   `examples/` files, which `pnpm check` compiles. Update it in the same commit as the API.
-- `docs/decisions.md`: the owners' product decisions and plans for later (monetization, account, GitHub). Read before
-  proposing anything about pricing, servers or distribution; add every new decision there.
+- `docs/decisions.md`: the owners' product decisions and plans for later (distribution, GitHub). Read before proposing
+  anything about pricing, servers or distribution; add every new decision there. Plans the owners keep private are in
+  `docs/decisions.local.md` when it exists (gitignored).

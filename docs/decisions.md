@@ -129,23 +129,13 @@ applies it, so both owners and their agents share it.
 
 ## Later (not now: the app comes first)
 
-- **MonkTV account** (paid, optional, external): created and paid on our website through Ko-fi memberships; the app only
-  offers "Sign in with MonkTV" and works fully without it. It holds conveniences that need our server or cost us money:
-  sync of everything across devices (sources end-to-end encrypted: we cannot read them), backup and restore, a new
-  device set up by QR, managing from a phone or the website, "watch on the TV", notifications, shared lists, a yearly
-  recap, unlimited history, AI features (translated subtitles, recaps) to evaluate. An expired account stops only these;
-  the app keeps working locally. Needs one server of ours for accounts, encrypted sync and Ko-fi's webhook only:
-  CLAUDE.md's "no server" rule changes then, for that and nothing else.
-- **Supporters** on GitHub Sponsors: Discord roles, alternate app icons, exclusive themes, early betas, credits.
-- **Distribution**: first the IPA and APK given directly, so store payment rules do not apply. In the App Store,
-  rule 3.1.3(b) may require the account to be purchasable in-app too: decide then.
+- **Distribution**: first the IPA and APK given directly, then the stores.
 - **GitHub organization**: the repo lives in the `getmonktv` organization (moved Dec 2026, still private). It goes
   public as 0.1.0-alpha (owners, 9 Dec 2026) under the **MPL-2.0** (file-level copyleft: changes to MonkTV's files stay
-  open, while the App Store and closed SDKs stay possible; the paid account's server is separate and closed, so no app
-  licence touches it). The name and logo are not under the licence (`TRADEMARKS.md`). Before publishing, the history
-  is rewritten so that no commit names another app (`git filter-repo`), then force-pushed once both owners have
-  pushed; both clone again. Then move builds to GitHub Actions (free for public repos, macOS included): checks, e2e,
-  web, desktop, APK, unsigned IPA, tvOS, TV packages, published as GitHub Releases. Devices are still tested by hand.
+  open, while the App Store and closed SDKs stay possible). The name and logo are not under the licence
+  (`TRADEMARKS.md`). Plans not yet announced stay off the repo (`docs/decisions.local.md`, gitignored). Before
+  publishing, the history is rewritten so that no commit names another app or holds those plans (`git filter-repo`),
+  with the owners' commits under their GitHub noreply addresses; it is force-pushed once both owners have pushed, and
+  both clone again. Then move builds to GitHub Actions (free for public repos, macOS included): checks, e2e, web,
+  desktop, APK, unsigned IPA, tvOS, TV packages, published as GitHub Releases. Devices are still tested by hand.
 - **Web app**: free, hosted as static files.
-
-The full monetization plan for people: `MonkTV-monetizzazione.pdf` (Dec 2026, shared with both owners).
