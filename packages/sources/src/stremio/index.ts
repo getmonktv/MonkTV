@@ -45,11 +45,6 @@ const BUILTIN: Record<string, Saved> = {
   },
 };
 
-interface Found {
-  c: Candidate;
-  s: Stream;
-}
-
 /** What an add-on gives: video when its stream resource takes films or series. */
 function offersOf(s: Saved): Offers {
   const o: Offers = { video: s.types.some((t) => t === 'movie' || t === 'series') };
@@ -62,8 +57,6 @@ function offersOf(s: Saved): Offers {
   return o;
 }
 
-const MAX_STREAMS = 300;
-const MAX_SUBTITLES = 200;
 const MAX_CATALOGS = 20;
 const MAX_ITEMS = 100;
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
@@ -147,104 +140,160 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   };
 }
 
-/** Request headers an add-on asks for (proxyHeaders.request); false when one cannot be sent as it is. */
-function headersOf(v: unknown): Record<string, string> | undefined | false {
-  const o = obj(v),
-    names = Object.keys(o);
-  if (!names.length) return undefined;
-  const out: Record<string, string> = {};
-  for (const n of names) {
-    const x = o[n];
-    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(n) || typeof x !== 'string' || /[\u0000\r\n]/.test(x)) return false;
-    out[n] = x;
-  }
-  return out;
+/** One add-on stream: the row the app lists, and what the player opens when it is picked. */
+interface AddonStream {
+  candidate: Candidate;
+  stream: Stream;
 }
 
-/** The add-on's subtitle files: http(s) only, SubRip unless the name says WebVTT (Stremio's own default). */
+// Answers are read only this far: an add-on that sends thousands of rows should not stall a slow TV.
+const STREAM_ROWS = 300;
+const SUBTITLE_ROWS = 200;
+
+/** Whether `s` has whitespace, a control character or a backslash: a link like that is broken or crafted. */
+function unsafeChars(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 32 || c === 127 || c === 92) return true;
+  }
+  return /\s/.test(s);
+}
+
+/** The trimmed link when it is http(s) with a host: the only kind every player here can open by itself. */
+function webLink(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const url = v.trim();
+  return /^https?:\/\/[^/?#\s]/i.test(url) && !unsafeChars(url) ? url : undefined;
+}
+
+/** A link without its query and fragment, so a token there cannot pass for an extension. */
+const pathOf = (url: string): string => url.replace(/[?#].*$/, '');
+
+const extensionOf = (s: string | undefined): string | undefined => (s ? /\.([a-z0-9]{2,4})$/i.exec(s)?.[1] : undefined);
+
+/** A header name as HTTP allows it (a token). */
+const HEADER_NAME_RE = /^[\w!#$%&'*+.^`|~-]+$/;
+const BREAKS_LINE_RE = /[\0\r\n]/;
+
+/**
+ * The request headers a stream needs (proxyHeaders.request), undefined when it needs none. Null when one of them
+ * cannot be sent as it is: the server would refuse a request without it, so the stream is of no use.
+ */
+function headersOf(hints: J): Record<string, string> | undefined | null {
+  const pairs = Object.entries(obj(obj(hints.proxyHeaders).request));
+  if (pairs.length === 0) return undefined;
+  // A value that is not text, or that could end the header line, cannot go out as the add-on wrote it.
+  const sendable = ([name, value]: [string, unknown]): boolean =>
+    HEADER_NAME_RE.test(name) && typeof value === 'string' && !BREAKS_LINE_RE.test(value);
+  if (!pairs.every(sendable)) return null;
+  const headers: Record<string, string> = {};
+  for (const [name, value] of pairs) headers[name] = value as string;
+  return headers;
+}
+
+/** What a stream plays as. An add-on that does not flag a stream as not web-ready promises MP4 (H.264, AAC). */
+function formatOf(url: string, file: string | undefined, hints: J): Format {
+  const format = formatOfExt(extensionOf(file) ?? extensionOf(pathOf(url)));
+  return format === 'other' && hints.notWebReady !== true ? 'mp4' : format;
+}
+
+/** One subtitle extension at the end of a file's name, which is not part of the release it was timed to. */
+const SUBTITLE_EXT_RE = /\.(srt|sub|ass|ssa|vtt|txt|smi)$/i;
+// Underscores part words here, so a plain \b would miss "English_SDH".
+const SDH_WORD_RE = /(^|[^a-z0-9])(sdh|cc|hearing[\s._-]?impaired)(?![a-z0-9])/i;
+const HI_END_RE = /[\s._(-]hi\)?$/i;
+
+/** The add-on's subtitle files: http(s) only, SubRip unless the link ends in .vtt, the protocol's default. */
 export function subtitlesOf(v: unknown): Subtitle[] {
-  const out: Subtitle[] = [];
-  for (const x of Array.isArray(v) ? v.slice(0, MAX_SUBTITLES) : []) {
-    const o = obj(x);
-    const url = typeof o.url === 'string' ? o.url.trim() : '';
-    if (!/^https?:\/\/[^/?#\s]/i.test(url) || /[\s\u0000-\u001f\u007f\\]/.test(url)) continue;
-    const lang = text(o.lang);
-    // No label of its own: the app names the language.
-    const sub: Subtitle = {
-      url,
-      label: (text(o.label) || '').slice(0, 60),
-      format: /\.vtt$/i.test(url.replace(/[?#].*$/, '')) ? 'vtt' : 'srt',
-    };
-    if (lang) sub.language = lang;
-    // What OpenSubtitles says it was made for: its file's name (the uploader's release), else the release it is filed
-    // under; its frame rate in thousandths; SDH or CC in the name, or HI at its end, for the deaf and hard of hearing.
-    const file = text(o.subtitleFileName),
-      release = (file || text(o.movieReleaseName) || '').replace(/\.(srt|sub|ass|ssa|vtt|txt|smi)$/i, '').slice(0, 200);
-    if (release) sub.release = release;
-    const fps = typeof o.fpsMilli === 'number' ? o.fpsMilli / 1000 : 0;
-    if (fps >= 1 && fps <= 240) sub.fps = fps;
-    if (
-      /(\b|_)(sdh|cc|hearing[\s._-]?impaired)(\b|_)/i.test(`${release} ${sub.label}`) ||
-      /[\s._(-]hi\)?$/i.test(release)
-    )
-      sub.sdh = true;
-    out.push(sub);
-  }
-  return out;
+  const rows = Array.isArray(v) ? v.slice(0, SUBTITLE_ROWS) : [];
+  return rows.flatMap((row): Subtitle[] => {
+    const o = obj(row);
+    const url = webLink(o.url);
+    return url ? [subtitleFile(url, o)] : [];
+  });
 }
 
-const extOf = (s: string | undefined): string => (/\.([a-z0-9]{2,4})$/i.exec(s || '') || [])[1] || '';
+/** One subtitle file of an add-on's list, its link already checked. */
+function subtitleFile(url: string, o: J): Subtitle {
+  // No label of its own is fine: the app names the language.
+  const label = (text(o.label) ?? '').slice(0, 60);
+  const language = text(o.lang);
+  // The file's own name says best which release it was timed to; the title it is filed under comes second.
+  const release = (text(o.subtitleFileName) ?? text(o.movieReleaseName) ?? '')
+    .replace(SUBTITLE_EXT_RE, '')
+    .slice(0, 200);
+  const fps = typeof o.fpsMilli === 'number' ? o.fpsMilli / 1000 : 0;
+  const sdh = SDH_WORD_RE.test(`${release} ${label}`) || HI_END_RE.test(release);
+  return {
+    url,
+    label,
+    format: /\.vtt$/i.test(pathOf(url)) ? 'vtt' : 'srt',
+    ...(language ? { language } : {}),
+    ...(release ? { release } : {}),
+    ...(fps >= 1 && fps <= 240 ? { fps } : {}),
+    ...(sdh ? { sdh: true } : {}),
+  };
+}
 
-/** Add-ons that sort their streams as their user configured them. */
-const AGGREGATOR_RE = /aiostreams/i;
-
-/** The http(s) streams of one answer, in the add-on's order. */
-function parseStreams(json: unknown, prefix: string): Found[] {
-  const list = obj(json).streams;
-  const out: Found[] = [];
+/**
+ * The http(s) streams of one answer, in the add-on's order. `title` is the type and id asked ("movie/tt0133093").
+ * Keys name the release, never the link: links carry tokens and descriptions carry seeders, both of which change from
+ * one ask to the next, while saved keys (the last source and release used) must find the same release again.
+ */
+function streamsIn(answer: unknown, title: string): AddonStream[] {
+  const rows = obj(answer).streams;
+  if (!Array.isArray(rows)) return [];
+  const found: AddonStream[] = [];
   const seen = new Map<string, number>();
-  for (const v of Array.isArray(list) ? list.slice(0, MAX_STREAMS) : []) {
-    const o = obj(v),
-      h = obj(o.behaviorHints);
-    const url = typeof o.url === 'string' ? o.url.trim() : '';
-    if (!/^https?:\/\/[^/?#\s]/i.test(url) || /[\s\u0000-\u001f\u007f\\]/.test(url)) continue;
-    const headers = headersOf(obj(obj(h.proxyHeaders).request));
-    if (headers === false) continue;
-    const name = text(o.name),
-      desc = text(o.description) || text(o.title),
-      file = text(h.filename);
-    // Descriptions often carry seeders or speeds that change: a file name or a hash names the release better.
-    const id = `${name || ''}\n${file || text(o.infoHash) || text(h.videoHash) || desc || ''}`;
-    const n = (seen.get(id) ?? 0) + 1;
-    seen.set(id, n);
-    let format: Format = formatOfExt(extOf(file) || extOf(url.replace(/[?#].*$/, '')));
-    // Web-ready means mp4 with H.264/AAC (or HLS, which has its own extension).
-    if (format === 'other' && h.notWebReady !== true) format = 'mp4';
-    const firstLine = (desc || '').split('\n')[0]!.trim();
-    const c: Candidate = {
-      key: `${prefix}/${fnv1a(id).toString(36)}${n > 1 ? `#${n}` : ''}`,
-      label: firstLine || file || name || 'Stream',
+  for (const row of rows.slice(0, STREAM_ROWS)) {
+    const o = obj(row);
+    const hints = obj(o.behaviorHints);
+    const url = webLink(o.url);
+    const headers = url ? headersOf(hints) : null;
+    if (!url || headers === null) continue;
+
+    const name = text(o.name);
+    const description = text(o.description) ?? text(o.title);
+    const file = text(hints.filename);
+    const identity = `${name ?? ''}\n${file ?? text(o.infoHash) ?? text(hints.videoHash) ?? description ?? ''}`;
+    const n = (seen.get(identity) ?? 0) + 1;
+    seen.set(identity, n);
+    // The same release listed twice still needs two keys, numbered in the answer's order.
+    const key = `${title}/${fnv1a(identity).toString(36)}${n > 1 ? `#${n}` : ''}`;
+
+    const format = formatOf(url, file, hints);
+    const candidate: Candidate = {
+      key,
+      // The release line: the player times subtitles to what this label says.
+      label: description?.split('\n')[0]!.trim() || file || name || 'Stream',
       format,
       sure: true,
     };
-    const group = text(h.bingeGroup);
-    if (group) c.group = group;
-    // The add-on's lines (name, description, file name); its byte count and the
-    // file's or the link's extension over them.
-    const size = typeof h.videoSize === 'number' && h.videoSize > 0 ? h.videoSize : undefined;
+    const group = text(hints.bingeGroup);
+    if (group) candidate.group = group;
+    const size = typeof hints.videoSize === 'number' && hints.videoSize > 0 ? hints.videoSize : undefined;
     const container = containerOfName(file) ?? containerOfName(url);
-    described(c, fromText(`${name || ''}\n${desc || ''}\n${file || ''}`), {
-      ...(size ? { sizeBytes: size } : {}),
-      ...(container ? { container } : {}),
-    });
-    const s: Stream = { url, format, live: false };
-    if (headers) s.headers = headers;
-    const subs = subtitlesOf(o.subtitles);
-    if (subs.length) s.subtitles = subs;
-    out.push({ c, s });
+    described(
+      candidate,
+      fromText([name ?? '', description ?? '', file ?? ''].join('\n')),
+      size ? { sizeBytes: size } : undefined,
+      container ? { container } : undefined,
+    );
+
+    const stream: Stream = { url, format, live: false };
+    if (headers) stream.headers = headers;
+    const subtitles = subtitlesOf(o.subtitles);
+    if (subtitles.length) stream.subtitles = subtitles;
+    found.push({ candidate, stream });
   }
-  return out;
+  return found;
 }
+
+/**
+ * An aggregator sorts streams on its server as its user set it up, so its order is the user's choice and is kept.
+ * Known by its name (which the user may have changed) or by its link.
+ */
+const keepsOwnOrder = (name: string, url: string): boolean => /aiostreams/i.test(`${name} ${url}`);
 
 /** A catalog page's titles that the public catalogs know (IMDb ids), in the add-on's order. */
 function itemsOf(json: unknown, type: 'movie' | 'series'): CatalogItem[] {
@@ -269,20 +318,20 @@ export function open(entry: SourceEntry): Source {
   const addon = async (): Promise<Saved> =>
     BUILTIN[id] ?? saved(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
 
-  /** One fresh /stream request. */
-  async function ask(type: string, vid: string, signal: AbortSignal): Promise<Found[]> {
-    const s = await addon();
-    const url = at(s.url, `stream/${type}/${encodeURIComponent(vid)}.json`);
-    return parseStreams(await getJson(url, { signal, scope: id, timeout: 15_000 }), `${type}/${vid}`);
+  /** Asks the add-on for one title's streams, always over the network. */
+  async function ask(type: string, vid: string, signal: AbortSignal): Promise<AddonStream[]> {
+    const url = at((await addon()).url, `stream/${type}/${encodeURIComponent(vid)}.json`);
+    return streamsIn(await getJson(url, { signal, scope: id, timeout: 15_000 }), `${type}/${vid}`);
   }
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
     const s = await addon();
     const vid = videoId(q, s);
     if (!vid) return [];
-    const list = (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
-    // An aggregator sorts on its server as its user set it up: its order is kept.
-    return AGGREGATOR_RE.test(`${entry.name} ${s.url}`) ? list : best(list);
+    const found = await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal));
+    const list = found.map((o) => o.candidate);
+    // Sorted on every find, never in the cache: an answer refreshed by stream() is sorted again too.
+    return keepsOwnOrder(entry.name, s.url) ? list : best(list);
   }
 
   return {
@@ -307,11 +356,12 @@ export function open(entry: SourceEntry): Source {
       return s.setup || s.configurable ? at(s.url, 'configure') : undefined;
     },
     find,
-    async lookup(q: TitleQuery, signal) {
-      // Asked by IMDb id only: without one nothing can be said.
+    async lookup(q: TitleQuery, signal: AbortSignal) {
+      // Add-ons answer by IMDb id: without one there is nothing to ask.
       if (!q.imdb) return undefined;
-      // Streams are asked per episode: the first one stands for the series, and none there says nothing.
-      if ((await find(q.type === 'series' ? { ...q, season: 1, episode: 1 } : q, signal)).length) return true;
+      // Streams come per episode, so the first stands for the series; an empty one says nothing of the others.
+      const episode = q.type === 'series' ? { ...q, season: 1, episode: 1 } : q;
+      if ((await find(episode, signal)).length) return true;
       return q.type === 'movie' ? false : undefined;
     },
     async subtitles(q: TitleQuery, signal: AbortSignal) {
@@ -334,17 +384,24 @@ export function open(entry: SourceEntry): Source {
       const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
       return itemsOf(await getJson(url, { signal, scope: id, timeout: 15_000 }), c.type);
     },
-    async stream(key, signal) {
-      const m = /^(movie|series)\/([^/]+)\//.exec(key);
-      if (!m) throw new StreamError('not-found', 'This stream is not from this add-on.');
-      const list = await ask(m[1]!, m[2]!, signal).catch((e: unknown) => {
+    async stream(key: string, signal: AbortSignal) {
+      const title = /^(movie|series)\/([^/]+)\//.exec(key);
+      if (!title) throw new StreamError('not-found', 'This stream is not from this add-on.');
+      const type = title[1]!,
+        vid = title[2]!;
+      // Asked again every time: the link in the cached answer may hold a token that has expired.
+      let fresh: AddonStream[];
+      try {
+        fresh = await ask(type, vid, signal);
+      } catch (e) {
         throw streamError(e);
-      });
-      forget(id, `q:${m[1]}/${m[2]}`);
-      void memoRecent(id, `q:${m[1]}/${m[2]}`, () => Promise.resolve(list));
-      const hit = list.filter((f) => f.c.key === key)[0];
+      }
+      const slot = `q:${type}/${vid}`;
+      forget(id, slot);
+      void memoRecent(id, slot, () => Promise.resolve(fresh));
+      const hit = fresh.find((o) => o.candidate.key === key);
       if (!hit) throw new StreamError('not-found', 'The add-on no longer offers this stream.');
-      return hit.s;
+      return hit.stream;
     },
   };
 }
