@@ -1,12 +1,12 @@
 // Expo's defaults already fit the workspace: they watch every package, resolve package exports and add the
 // 'react-native' condition on Android and iOS, so @monktv/* load their native entries (docs/architecture.md).
 import { getDefaultConfig } from 'expo/metro-config';
-import { ENV_FILE, tmdbKey } from './scripts/tmdb-key.ts';
+import { ENV_FILE, tmdbKey } from '../../scripts/tmdb-key.ts';
 
-// The bundled TMDB key (scripts/tmdb-key.ts). Metro workers inherit process.env, and babel-preset-expo inlines
-// EXPO_PUBLIC_* into the bundle. It is never logged. Without one Metro stops, unless NO_TMDB=1 asks for a build on
-// Cinemeta: `expo start` (what a Debug run in Xcode loads the app from: Xcode's bundle step skips Debug builds) and the
-// bundle step of Release builds (Xcode's Archive, ipa.sh, Gradle's assembleRelease, apk.sh).
+// The bundled TMDB key (the repo root's scripts/tmdb-key.ts, shared with apps/vega). Metro workers inherit process.env,
+// and babel-preset-expo inlines EXPO_PUBLIC_* into the bundle. It is never logged. Without one Metro stops, unless
+// NO_TMDB=1 asks for a build on Cinemeta: `expo start` (what a Debug run in Xcode loads the app from: Xcode's bundle step
+// skips Debug builds) and the bundle step of Release builds (Xcode's Archive, ipa.sh, Gradle's assembleRelease, apk.sh).
 const key = tmdbKey();
 const CINEMETA = 'Cinemeta: English only, no cast photos, no similar titles';
 if (key) process.env.EXPO_PUBLIC_TMDB_KEY = key;

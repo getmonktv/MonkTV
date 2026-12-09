@@ -1,15 +1,16 @@
-// The TMDB key a native build bundles: EXPO_PUBLIC_TMDB_KEY or MONKTV_TMDB_KEY in the environment (CI), else
+// The TMDB key a native or Vega build bundles: EXPO_PUBLIC_TMDB_KEY or MONKTV_TMDB_KEY in the environment (CI), else
 // MONKTV_TMDB_KEY in the repo-root .env.local (shared with the web shell); none with NO_TMDB=1 (a build on Cinemeta on
 // purpose). It is never printed, only whether there is one.
-//   import { tmdbKey } from './scripts/tmdb-key.ts'   the key, or '' (metro.config.ts)
-//   node scripts/tmdb-key.ts                        exits 1 without a key (ipa.sh, apk.sh before building)
-//   node scripts/tmdb-key.ts <bundle | ->           prints "TMDB key: bundled | missing", exits 1 when missing (after
-//                                                   building)
+//   import { tmdbKey } from '../../scripts/tmdb-key.ts'   the key, or '' (apps/native's and apps/vega's metro.config.ts)
+//   node scripts/tmdb-key.ts                            exits 1 without a key (apk.sh, ipa.sh, tvos.sh, vpkg.sh before
+//                                                       building)
+//   node scripts/tmdb-key.ts <bundle | ->               prints "TMDB key: bundled | missing", exits 1 when missing
+//                                                       (after building)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
-export const ENV_FILE = join(import.meta.dirname, '../../../.env.local');
+export const ENV_FILE = join(import.meta.dirname, '../.env.local');
 
 function envFile(): NodeJS.Dict<string> {
   try {

@@ -8,7 +8,7 @@ set -euo pipefail
 N=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$N/../.." && pwd); TO=$(cd "$(dirname "${1:?output .apk}")" && pwd)/$(basename "$1")
 OUT=${OUT:-$ROOT/.build}; WORKERS=${WORKERS:-2}; ABIS=${ABIS:-armeabi-v7a,arm64-v8a}
 : "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}"
-node "$N/scripts/tmdb-key.ts" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
+node "$ROOT/scripts/tmdb-key.ts" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
 for v in $(env | sed -n 's/^\(EXPO_PUBLIC_MONKTV_[A-Z0-9_]*\)=.*/\1/p'); do unset "$v"; done # no test switch
 export CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 METRO_MAX_WORKERS=$WORKERS CMAKE_BUILD_PARALLEL_LEVEL=$WORKERS
 if [ "${TV:-1}" = 1 ]; then export EXPO_TV=1; else unset EXPO_TV; fi
@@ -34,5 +34,5 @@ embed, tv = os.environ.get('MONKTV_TRAILER_EMBED') == '1', os.environ.get('EXPO_
 wrong = (direct and embed) or (tv and b'RNCWebView' in js) or ((trailers == 'none') != (tv and embed))
 sys.exit(1 if bad or mpv or wrong else 0)
 PY
-unzip -p "$APK" assets/index.android.bundle | node "$N/scripts/tmdb-key.ts" - || [ "${NO_TMDB:-}" = 1 ] || exit 1
+unzip -p "$APK" assets/index.android.bundle | node "$ROOT/scripts/tmdb-key.ts" - || [ "${NO_TMDB:-}" = 1 ] || exit 1
 cp "$APK" "$TO"; ls -lh "$TO" | awk '{print $5}'

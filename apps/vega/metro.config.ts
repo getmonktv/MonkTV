@@ -3,7 +3,7 @@
 // ports of native libraries (`@amazon-devices/*`) replace the originals by name.
 import { join, resolve } from 'node:path';
 import { getDefaultConfig, mergeConfig } from '@react-native/metro-config';
-import { tmdbKey } from '../native/scripts/tmdb-key.ts';
+import { tmdbKey } from '../../scripts/tmdb-key.ts';
 import pkg from './package.json' with { type: 'json' };
 
 // The bundled TMDB key, as in apps/native (inlined by babel.config.ts, never logged). No key: Cinemeta.
