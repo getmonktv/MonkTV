@@ -925,7 +925,6 @@ for (const device of ['phone', 'tv'] as const) {
       await expect(sheet).not.toContainText('Other languages');
       const filter = page.getByTestId('player-sub-filter');
       await expect(filter).toContainText('Only my languages');
-      await expect(filter).toContainText('Shows only the subtitles in the languages you chose.');
       await shot(page, `S23-subtitles-mine-${day}`);
       // Its switch, one press (Down past the rows on a TV): every language, by name after the profile's.
       if (device === 'tv') {

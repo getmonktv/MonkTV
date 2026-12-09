@@ -73,9 +73,11 @@ applies it, so both owners and their agents share it.
   billboard, View all, the filtered grid), Search and its Discover, a person's page, the title page's saga and More
   like this; never the Library (the user's own lists), My list or Continue watching. Titles whose availability the
   device cannot know (an add-on, Jellyfin, no source, before a first sync) stay visible (owners, 8 Dec 2026).
-- **Settings say what they do** (owners, Dec 2026): every setting gets a clear name and a short note on what happens
-  (for a switch, what stays when it is off: Skip intros automatically still leaves the Skip button), in Italian and
-  English, the same in Settings and the player's gear; the owners approved the Italian wording (docs/design.md › Words).
+- **Settings say what they do in their name** (owners, Dec 2026): every setting gets a clear name, in Italian and
+  English, the same in Settings and the player's gear; the owners approved the Italian wording. The notes under them
+  went (owner, 9 Dec 2026: "togli tutto lo sloppy AI generated text… dove le cose già si capiscono"): a note stays only
+  where the name cannot say something the user would not guess; the same for hints, taglines and empty states
+  everywhere. The JustWatch credit TMDB's terms require stays, as "Source: JustWatch" (docs/design.md › Words).
 - **Only my languages, as ARVIO's** ("tale e quale ad ARVIO", owner, 8 Dec 2026): no search in the Subtitles panel;
   a per-profile switch, on by default, shows only the subtitles in the profile's subtitle languages (a first and, as
   ARVIO's secondary, a second one), the file's own and what plays, all of them when none is in those languages or

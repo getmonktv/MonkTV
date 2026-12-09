@@ -616,9 +616,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
     mine.length || look || controls.textDelay ? (
       <>
         <Divider />
-        {mine.length ? (
-          <Toggle name="subtitleFilter" label={st.subtitleFilter} note={st.subtitleFilterNote} id="player-sub-filter" />
-        ) : null}
+        {mine.length ? <Toggle name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
         {look ? (
           <Line
             label={t.look}
@@ -708,23 +706,20 @@ export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   );
 }
 
-/** A setting that is on or off, as Settings › Playback's (its name and note too). */
+/** A setting that is on or off, as Settings › Playback's (its name too). */
 function Toggle({
   name,
   label,
-  note,
   id,
 }: {
   name: 'autoplayNext' | 'autoSkip' | 'subtitleFilter';
   label: string;
-  note: string;
   id: string;
 }) {
   const on = useSettings((s) => s[name]);
   return (
     <Line
       label={label}
-      note={note}
       checked={on}
       focusKey={id}
       testID={id}
@@ -761,8 +756,8 @@ export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElemen
               onUse();
             }}
           />
-          <Toggle name="autoplayNext" label={st.autoplay} note={st.autoplayNote} id="player-autoplay" />
-          <Toggle name="autoSkip" label={st.autoSkip} note={st.autoSkipNote} id="player-auto-skip" />
+          <Toggle name="autoplayNext" label={st.autoplay} id="player-autoplay" />
+          <Toggle name="autoSkip" label={st.autoSkip} id="player-auto-skip" />
         </ScrollPage>
       </View>
     </Sheet>

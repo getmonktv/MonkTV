@@ -16,8 +16,6 @@ interface ProfilesStrings {
   kids: string;
   kidsNote: string;
   kidsInUse: string;
-  /** Under the profile's Set PIN and Change PIN. */
-  pinNote: string;
   remove: string;
   removeTitle: string;
   removeBody: string;
@@ -37,14 +35,10 @@ export interface SettingsStrings {
   add: string;
   /** What plays, in the user's order, and what only adds to it. */
   playOrder: string;
-  /** Under Play order: what the order means. */
-  playOrderNote: string;
   playEmpty: string;
   /** Catalog lists without the titles none of the sources has. */
   hideMissing: string;
-  hideMissingNote: string;
   extras: string;
-  extrasNote: string;
   /** What a row gives, after its kind. */
   tags: { channels: string; films: string; series: string; subtitles: string; builtin: string; setup: string };
   rowsOne: string;
@@ -112,12 +106,10 @@ export interface SettingsStrings {
   guideLink: string;
   guideLinkValue: { user: string; own: string; none: string };
   guideDialog: string;
-  guideDialogNote: string;
   guideReset: string;
   guideRemove: string;
   guideBad: string;
   shift: string;
-  shiftNote: string;
   shiftNone: string;
   channelsSection: string;
   groups: string;
@@ -189,15 +181,10 @@ export interface SettingsStrings {
   groupsError: string;
   // Playback
   autoplay: string;
-  autoplayNote: string;
   autoSkip: string;
-  autoSkipNote: string;
   checkInUse: string;
-  checkInUseNote: string;
   // Audio and subtitles: the languages a video starts with, the subtitles' look; Appearance: the app's language
   languagesSection: string;
-  audioNote: string;
-  subtitlesNote: string;
   lookSection: string;
   languageSection: string;
   appLanguage: string;
@@ -209,16 +196,12 @@ export interface SettingsStrings {
   secondNone: string;
   /** ARVIO's Filter subtitles by language (also the player's Subtitles panel). */
   subtitleFilter: string;
-  subtitleFilterNote: string;
   subtitlesOff: string;
   deviceLanguage: string;
   // Adult content
   showAdult: string;
-  showAdultNote: string;
-  /** After showAdultNote once a PIN is set. */
+  /** Under Show adult content once a PIN is set. */
   showAdultPinNote: string;
-  /** Under Set PIN and Change PIN: what the adult content's PIN guards. */
-  pinAdultNote: string;
   pinSet: string;
   pinChange: string;
   pinRemove: string;
@@ -252,7 +235,6 @@ export interface SettingsStrings {
   modeSection: string;
   modes: Record<'auto' | 'dark' | 'light', string>;
   oled: string;
-  oledNote: string;
   accentSection: string;
   accents: Record<PigmentId, string>;
   /** The pigment swatches' label. */
@@ -261,25 +243,19 @@ export interface SettingsStrings {
   layoutSection: string;
   layouts: Record<'monktv' | 'cards', string>;
   animations: string;
-  animationsNote: string;
   // Playback: trailers
   trailers: string;
-  trailersNote: string;
   // Playback: the automatic pick (play/pick.ts) and the quality filters
   autoPick: string;
   /** Under the automatic pick's section. */
   autoPickNote: string;
   minQuality: string;
-  minQualityNote: string;
   maxQuality: string;
-  maxQualityNote: string;
   maxSize: string;
-  maxSizeNote: string;
   anyQuality: string;
   noLimit: string;
   filters: string;
   addFilter: string;
-  addFilterNote: string;
   editFilter: string;
   filterName: string;
   filterPattern: string;
@@ -372,12 +348,9 @@ export const strings: Dict<SettingsStrings> = {
     adultShown: 'Shown',
     add: 'Add source',
     playOrder: 'Play order',
-    playOrderNote: 'Play tries them in this order, one at a time.',
     playEmpty: 'No sources yet',
     hideMissing: 'Hide unavailable titles',
-    hideMissingNote: 'Removes from lists the films and series none of your sources has.',
     extras: 'Extras',
-    extrasNote: 'They add subtitles or Home rows, not video.',
     tags: {
       channels: 'Channels',
       films: 'Films',
@@ -475,12 +448,10 @@ export const strings: Dict<SettingsStrings> = {
     guideLink: 'Guide link',
     guideLinkValue: { user: 'Yours', own: 'Source’s', none: 'None' },
     guideDialog: 'Guide link (XMLTV)',
-    guideDialogNote: 'Replaces the source’s guide',
     guideReset: 'Use the source’s guide',
     guideRemove: 'Remove link',
     guideBad: 'Type a link that starts with http:// or https://.',
     shift: 'Guide time',
-    shiftNote: 'Moves the guide’s times when they are off.',
     shiftNone: 'None',
     channelsSection: 'Channels',
     groups: 'Groups',
@@ -565,14 +536,9 @@ export const strings: Dict<SettingsStrings> = {
     groupsNone: 'No group matches “{q}”.',
     groupsError: 'The channels of this source could not be read. Update it and try again.',
     autoplay: 'Next episode automatically',
-    autoplayNote: 'When an episode ends, the next one starts. Off, you start it.',
     autoSkip: 'Skip intros automatically',
-    autoSkipNote: 'Skips intros and recaps with no press. Off, the Skip button stays.',
     checkInUse: 'Warn if the account is busy',
-    checkInUseNote: 'IPTV: if your account is already in use, asks you before opening.',
     languagesSection: 'Languages',
-    audioNote: 'Videos start in this language, if they have it.',
-    subtitlesNote: 'They turn on by themselves in this language, if there are any.',
     lookSection: 'Subtitle appearance',
     languageSection: 'Language',
     appLanguage: 'App language',
@@ -582,13 +548,10 @@ export const strings: Dict<SettingsStrings> = {
     secondSubtitleNote: 'Used when the first is missing.',
     secondNone: 'None',
     subtitleFilter: 'Only my languages',
-    subtitleFilterNote: 'Shows only the subtitles in the languages you chose. If there are none, it shows them all.',
     subtitlesOff: 'Off',
     deviceLanguage: 'Device language',
     showAdult: 'Show adult content',
-    showAdultNote: 'Adult titles show in the catalogue and in search.',
     showAdultPinNote: 'It turns off again at every start.',
-    pinAdultNote: 'Asked before adult content shows.',
     pinSet: 'Set PIN',
     pinChange: 'Change PIN',
     pinRemove: 'Remove PIN',
@@ -605,7 +568,6 @@ export const strings: Dict<SettingsStrings> = {
       kids: 'Kids profile',
       kidsNote: 'No adult content and no settings.',
       kidsInUse: 'Change it from another profile',
-      pinNote: 'Asked before this profile opens.',
       remove: 'Remove profile',
       removeTitle: 'Remove {name}?',
       removeBody: 'Its history and Watchlist are deleted from this device.',
@@ -632,7 +594,6 @@ export const strings: Dict<SettingsStrings> = {
     modeSection: 'Mode',
     modes: { auto: 'Auto', dark: 'Night', light: 'Day' },
     oled: 'Pure black',
-    oledNote: 'At night the background is pure black: best on OLED screens.',
     accentSection: 'Colour',
     accents: { vermilion: 'Vermilion', ochre: 'Ochre', pine: 'Pine', cobalt: 'Cobalt' },
     play: 'Play',
@@ -640,22 +601,16 @@ export const strings: Dict<SettingsStrings> = {
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Cards' },
     animations: 'Animations',
-    animationsNote: 'Off, screens change without movement.',
     trailers: 'Automatic trailers',
-    trailersNote: 'On a title’s page and on the Cards Home, the trailer starts by itself, muted.',
     autoPick: 'When you press Play',
     autoPickNote: 'A source you pick yourself ignores these limits.',
     minQuality: 'Min quality',
-    minQualityNote: 'Skips sources below this quality',
     maxQuality: 'Max quality',
-    maxQualityNote: 'Skips sources above this quality',
     maxSize: 'Max file size',
-    maxSizeNote: 'Skips larger files',
     anyQuality: 'Any',
     noLimit: 'No limit',
     filters: 'Hide sources',
     addFilter: 'Add filter',
-    addFilterNote: 'Sources whose name matches disappear from the list.',
     editFilter: 'Filter',
     filterName: 'Name',
     filterPattern: 'Pattern (regex)',
@@ -770,12 +725,9 @@ export const strings: Dict<SettingsStrings> = {
     adultShown: 'Visibili',
     add: 'Aggiungi fonte',
     playOrder: 'Ordine di riproduzione',
-    playOrderNote: 'Riproduci le prova in quest’ordine, una alla volta.',
     playEmpty: 'Ancora nessuna fonte',
     hideMissing: 'Nascondi titoli non disponibili',
-    hideMissingNote: 'Toglie dalle liste i film e le serie che nessuna tua fonte ha.',
     extras: 'Extra',
-    extrasNote: 'Aggiungono sottotitoli o righe della Home, non video.',
     tags: {
       channels: 'Canali',
       films: 'Film',
@@ -870,12 +822,10 @@ export const strings: Dict<SettingsStrings> = {
     guideLink: 'Link guida',
     guideLinkValue: { user: 'Il tuo', own: 'Della fonte', none: 'Nessuno' },
     guideDialog: 'Link guida (XMLTV)',
-    guideDialogNote: 'Sostituisce la guida della fonte',
     guideReset: 'Usa la guida della fonte',
     guideRemove: 'Rimuovi link',
     guideBad: 'Il link deve iniziare con http:// o https://',
     shift: 'Orario guida',
-    shiftNote: 'Sposta gli orari della guida, se sono sfasati.',
     shiftNone: 'Nessuno',
     channelsSection: 'Canali',
     groups: 'Gruppi',
@@ -960,14 +910,9 @@ export const strings: Dict<SettingsStrings> = {
     groupsNone: 'Nessun gruppo corrisponde a «{q}».',
     groupsError: 'Impossibile leggere i canali di questa fonte. Aggiornala e riprova.',
     autoplay: 'Prossimo episodio in automatico',
-    autoplayNote: 'A fine episodio parte da solo. Spento, lo avvii tu.',
     autoSkip: 'Salta sigle in automatico',
-    autoSkipNote: 'Salta sigle e riassunti senza premere. Spento, resta il pulsante Salta.',
     checkInUse: 'Avvisa se l’account è occupato',
-    checkInUseNote: 'IPTV: se il tuo account è già in uso, te lo chiede prima di aprire.',
     languagesSection: 'Lingue',
-    audioNote: 'I video partono in questa lingua, se c’è.',
-    subtitlesNote: 'Si accendono da soli in questa lingua, se ci sono.',
     lookSection: 'Aspetto dei sottotitoli',
     languageSection: 'Lingua',
     appLanguage: 'Lingua dell’app',
@@ -977,13 +922,10 @@ export const strings: Dict<SettingsStrings> = {
     secondSubtitleNote: 'Usata se manca la prima.',
     secondNone: 'Nessuna',
     subtitleFilter: 'Solo le mie lingue',
-    subtitleFilterNote: 'Mostra solo i sottotitoli nelle lingue scelte. Se non ce ne sono, li mostra tutti.',
     subtitlesOff: 'Disattivati',
     deviceLanguage: 'Lingua del dispositivo',
     showAdult: 'Mostra contenuti per adulti',
-    showAdultNote: 'Compaiono nel catalogo e nella ricerca.',
     showAdultPinNote: 'Si rispegne a ogni avvio.',
-    pinAdultNote: 'Chiesto prima di mostrare i contenuti per adulti.',
     pinSet: 'Imposta PIN',
     pinChange: 'Cambia PIN',
     pinRemove: 'Rimuovi PIN',
@@ -1000,7 +942,6 @@ export const strings: Dict<SettingsStrings> = {
       kids: 'Profilo bambini',
       kidsNote: 'Niente contenuti per adulti e niente impostazioni.',
       kidsInUse: 'Si cambia da un altro profilo',
-      pinNote: 'Chiesto prima di aprire questo profilo.',
       remove: 'Rimuovi profilo',
       removeTitle: 'Rimuovere {name}?',
       removeBody: 'Cronologia e lista Da guardare vengono cancellate da questo dispositivo.',
@@ -1027,7 +968,6 @@ export const strings: Dict<SettingsStrings> = {
     modeSection: 'Modalità',
     modes: { auto: 'Auto', dark: 'Notte', light: 'Giorno' },
     oled: 'Nero assoluto',
-    oledNote: 'Di notte lo sfondo è nero puro: meglio sugli schermi OLED.',
     accentSection: 'Colore',
     accents: { vermilion: 'Vermiglio', ochre: 'Ocra', pine: 'Pino', cobalt: 'Cobalto' },
     play: 'Riproduci',
@@ -1035,22 +975,16 @@ export const strings: Dict<SettingsStrings> = {
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Schede' },
     animations: 'Animazioni',
-    animationsNote: 'Spente, le schermate cambiano senza movimento.',
     trailers: 'Trailer automatici',
-    trailersNote: 'Nella pagina di un titolo e nella Home a schede il trailer parte da solo, senza audio.',
     autoPick: 'Quando premi Riproduci',
     autoPickNote: 'Una fonte che scegli tu a mano ignora questi limiti.',
     minQuality: 'Qualità minima',
-    minQualityNote: 'Salta le fonti sotto questa qualità',
     maxQuality: 'Qualità massima',
-    maxQualityNote: 'Salta le fonti sopra questa qualità',
     maxSize: 'Dimensione massima',
-    maxSizeNote: 'Salta i file più pesanti',
     anyQuality: 'Qualsiasi',
     noLimit: 'Nessun limite',
     filters: 'Nascondi fonti',
     addFilter: 'Aggiungi filtro',
-    addFilterNote: 'Le fonti il cui nome corrisponde spariscono dall’elenco.',
     editFilter: 'Filtro',
     filterName: 'Nome',
     filterPattern: 'Schema (regex)',

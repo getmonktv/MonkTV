@@ -662,7 +662,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
     languages; ✕, the cover and Back on the languages close it.
   - **Speed**: one Segmented row, 0.5× 0.75× 1× 1.25× 1.5× 2×.
   - **The gear** (Playback, ARVIO's More settings): Picture (Fit, Stretch, Zoom), Next episode automatically and Skip
-    intros automatically (the same settings as Settings › Playback, with the same names and notes). No speed, subtitle
+    intros automatically (the same settings as Settings › Playback, with the same names). No speed, subtitle
     look or delay.
 - **Settings › Audio and subtitles** (in place of Languages): Languages (Audio language, Subtitle language: the
   languages a video starts with, each a choice sheet; once subtitles have a language, Second subtitle language, "Used
@@ -753,14 +753,15 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
 - A visual rework keeps today's strings; a new state brings its line in both languages.
-- **Settings say what they do** (owners, Dec 2026: names alone were misread, "Skip intros and recaps" read as the
-  only way to skip): a row's title names what it does in a few words ("Skip intros automatically", "Max quality",
-  "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice opens a
-  dialog. Every setting whose name could leave a doubt has a note under its title: what happens, in one short sentence
-  or two very short ones, and for a switch what stays when it is off where that is the doubt ("Skips intros and recaps
-  with no press. Off, the Skip button stays."). A group the same rule covers says it once under its section ("A source you pick yourself
-  ignores these limits."). Actions (Add, Remove, Move) and rows whose value says it all (Name, Avatar) have none. No
-  paragraphs or tutorials; a dialog keeps one line only where its action deletes something or is truly not obvious
-  ("Its lists and sign-in are deleted from this device."). A setting has the same name and note wherever it shows
-  (Settings, the player's gear). Buttons one or two words ("Save", "Remove"). Italian is written as Italian
-  ("Salta sigle in automatico", "Qualità massima", "Lingua sottotitoli"), not translated.
+- **Settings say what they do in their name** (owners, Dec 2026: names alone were misread; then 9 Dec 2026: the notes
+  under every setting read as AI filler): a row's title names what it does in a few words ("Skip intros automatically",
+  "Max quality", "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice
+  opens a dialog. No note repeats what the name says. A note stays only for what the name cannot say and the user would
+  not guess: "Used when the first is missing." (second subtitle language), "It turns off again at every start." (adult
+  content with a PIN), "A source you pick yourself ignores these limits." (the automatic pick's section), "No adult
+  content and no settings." (kids profile). No hints under pickers or filters, no taglines, no "what this page is".
+  An empty state has its title and, only when it is not obvious, how to fill it in a few words ("Use the bookmark on a
+  title's page."). A dialog keeps one line only where its action deletes something or is truly not obvious ("Its lists
+  and sign-in are deleted from this device."). A credit the data's terms require is "Source: JustWatch". A setting has
+  the same name wherever it shows (Settings, the player's gear). Buttons one or two words ("Save", "Remove"). Italian
+  is written as Italian ("Salta sigle in automatico", "Qualità massima", "Lingua sottotitoli"), not translated.

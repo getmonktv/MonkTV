@@ -173,7 +173,6 @@ export function ModePicker({ t, keep }: { t: SettingsStrings; keep: Keep }): Rea
       {mode === 'light' ? null : (
         <Line
           label={t.oled}
-          note={t.oledNote}
           checked={oled}
           focusKey="settings-oled"
           testID="settings-oled"

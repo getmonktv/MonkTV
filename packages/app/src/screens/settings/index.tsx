@@ -468,19 +468,16 @@ function CategoryBody({
 function Toggle({
   name,
   label,
-  note,
   id,
 }: {
   name: 'autoplayNext' | 'autoSkip' | 'checkInUse' | 'trailers' | 'motion' | 'subtitleFilter';
   label: string;
-  note?: string;
   id: string;
 }): ReactElement {
   const on = useSettings((s) => s[name]);
   return (
     <Line
       label={label}
-      note={note}
       checked={on}
       focusKey={id}
       testID={id}
@@ -492,10 +489,10 @@ function Toggle({
 function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <View testID="settings-playback">
-      <Toggle name="autoplayNext" label={t.autoplay} note={t.autoplayNote} id="settings-autoplay" />
-      <Toggle name="autoSkip" label={t.autoSkip} note={t.autoSkipNote} id="settings-auto-skip" />
-      <Toggle name="checkInUse" label={t.checkInUse} note={t.checkInUseNote} id="settings-check-in-use" />
-      {trailers ? <Toggle name="trailers" label={t.trailers} note={t.trailersNote} id="settings-trailers" /> : null}
+      <Toggle name="autoplayNext" label={t.autoplay} id="settings-autoplay" />
+      <Toggle name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
+      <Toggle name="checkInUse" label={t.checkInUse} id="settings-check-in-use" />
+      {trailers ? <Toggle name="trailers" label={t.trailers} id="settings-trailers" /> : null}
       <AutoPick t={t} />
       <QualityFilters t={t} />
     </View>
@@ -521,7 +518,7 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
-          <Toggle name="motion" label={t.animations} note={t.animationsNote} id="settings-motion" />
+          <Toggle name="motion" label={t.animations} id="settings-motion" />
         </>
       )}
     </View>
@@ -554,7 +551,6 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
       <Section label={t.languagesSection} />
       <Line
         label={t.audioLanguage}
-        note={t.audioNote}
         value={name(audio)}
         chevron
         focusKey="settings-audio"
@@ -570,7 +566,6 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
       />
       <Line
         label={t.subtitleLanguage}
-        note={t.subtitlesNote}
         value={textName(text)}
         chevron
         focusKey="settings-subtitles"
@@ -605,12 +600,7 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
           }
         />
       )}
-      <Toggle
-        name="subtitleFilter"
-        label={t.subtitleFilter}
-        note={t.subtitleFilterNote}
-        id="settings-subtitle-filter"
-      />
+      <Toggle name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
       {hasLook() ? (
         <>
           <Section label={t.lookSection} />
@@ -703,7 +693,7 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
     <View testID="settings-adult-page">
       <Line
         label={t.showAdult}
-        note={pin ? `${t.showAdultNote} ${t.showAdultPinNote}` : t.showAdultNote}
+        note={pin ? t.showAdultPinNote : undefined}
         checked={adult}
         focusKey="settings-adult"
         testID="settings-adult"
@@ -711,7 +701,6 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
       />
       <Line
         label={pin ? t.pinChange : t.pinSet}
-        note={t.pinAdultNote}
         focusKey="settings-pin"
         testID="settings-pin"
         onPress={pin ? change : setPin}

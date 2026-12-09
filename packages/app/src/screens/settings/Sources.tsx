@@ -242,7 +242,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   return (
     <View testID="settings-sources">
       <Line icon="plus" label={t.add} chevron focusKey={ADD_KEY} testID={ADD_KEY} onPress={add} />
-      <Section label={t.playOrder} note={t.playOrderNote} testID="src-play" />
+      <Section label={t.playOrder} testID="src-play" />
       {plays.length ? (
         <ReorderList
           items={plays}
@@ -263,13 +263,12 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
       )}
       <Line
         label={t.hideMissing}
-        note={t.hideMissingNote}
         checked={hideMissing}
         focusKey="src-hide-missing"
         testID="src-hide-missing"
         onPress={() => settings.update({ hideMissing: !settings.getState().hideMissing })}
       />
-      <Section label={t.extras} note={t.extrasNote} testID="src-extras" />
+      <Section label={t.extras} testID="src-extras" />
       {extras.map((e, i) => (
         <ExtraRow
           key={i}
@@ -637,7 +636,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           {source?.setGuideShift ? (
             <Line
               label={t.shift}
-              note={t.shiftNote}
               value={shiftLabel(shift, t.shiftNone)}
               chevron
               focusKey="src-shift"
@@ -913,7 +911,6 @@ function GuideDialog({
         focusKey="guide-input"
         testID="guide-input"
         then="guide-save"
-        note={t.guideDialogNote}
         error={bad ? t.guideBad : undefined}
       />
       <Actions stack={u.stacked}>
