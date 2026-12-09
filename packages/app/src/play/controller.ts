@@ -72,7 +72,7 @@ export interface PlayState {
   retry?: { from: Playing; at: number };
   /** Why playing stopped, and what was playing (or opening) then: screens show it where that item is, and "Try again"
    *  opens it again. `detail` is the player's English diagnostic: for logs, never shown. */
-  failure?: PlayFailure;
+  failure?: PlayStop;
   /** Waiting for the user's answer to `answer`. `working` stays true; nothing is open. */
   ask?: InUseAsk;
   /** The live channel that opened before the current one (recall, '0'). */
@@ -104,7 +104,7 @@ interface InUseAsk {
 }
 type InUseAnswer = 'retry' | 'open' | 'cancel';
 
-interface PlayFailure {
+interface PlayStop {
   message: PlayMessage;
   detail?: string;
   /** In a browser: what the browser cannot do, which the apps can (the screen offers the app). */

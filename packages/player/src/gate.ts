@@ -325,7 +325,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let lastReopen: ((at: number | undefined) => void) | undefined;
   /** The next open starts paused: what the app hid was paused. */
   let pauseNext = false;
-  let reopen = false; // a live stream dropped while offline: reopen once when back online
+  let reopenOnline = false; // a live stream dropped while offline: reopen once when back online
   let dropped = false; // a live stream dropped while online: an offline event right after it still counts
   let wentOffline = false;
   let early: ((failure: PlayFailure) => void) | undefined; // a failure between the engine's resolve and the gate's
@@ -372,7 +372,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     early = undefined;
     seeking = false;
     seekTo = undefined;
-    reopen = dropped = false;
+    reopenOnline = dropped = false;
     return ++gen;
   };
   const stale = (my: number): OpenResult => (lostGen === my ? { ok: false, failure: BUSY } : SUPERSEDED);
@@ -416,7 +416,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       anchor = undefined;
       void closeEngine();
       const offline = !platform.online;
-      reopen = offline && state.live;
+      reopenOnline = offline && state.live;
       dropped = !offline && state.live && e.failure.reason === 'network';
       set({ status: 'failed', failure: offline ? OFFLINE : e.failure });
       return;
@@ -580,15 +580,15 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       wentOffline = true;
       if (dropped) {
         dropped = false;
-        reopen = true;
+        reopenOnline = true;
         set({ failure: OFFLINE });
       }
       return;
     }
     if (!wentOffline) return;
     wentOffline = false;
-    if (reopen && last) {
-      reopen = false;
+    if (reopenOnline && last) {
+      reopenOnline = false;
       // As when the app shows again: through the caller's own reopen (its checks) when it gave one.
       if (lastReopen) lastReopen(undefined);
       else void open(last);
