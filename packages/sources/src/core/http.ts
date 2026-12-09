@@ -32,8 +32,6 @@ export interface GetOptions {
   preflight?: boolean;
   /** POSTs this JSON text instead of a GET. */
   body?: string;
-  /** The URL is a secret: no HTTP cache and no Referer. */
-  private?: boolean;
   /** Do not follow redirects: the 3xx is the result (for requests whose identity must not reach another origin). */
   redirect?: 'manual';
   /** Hears the body's bytes as they arrive, and its length when it can be trusted (core/progress byteMeter). */
@@ -171,10 +169,10 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
       init.body = o.body;
       init.headers = Object.assign({ 'Content-Type': 'application/json' }, init.headers);
     }
-    if (o.private) {
-      init.cache = 'no-store';
-      init.referrerPolicy = 'no-referrer';
-    }
+    // Every URL may carry a login (player_api, get.php, xmltv.php, an add-on's link, ApiKey on web): none is kept in
+    // the HTTP cache or sent as a Referer. (whatwg-fetch, webOS 3's fetch, adds `_=<time>` to the query for it.)
+    init.cache = 'no-store';
+    init.referrerPolicy = 'no-referrer';
     if (o.redirect) init.redirect = o.redirect;
     res = await platform.fetch(url, init);
   } catch (e) {

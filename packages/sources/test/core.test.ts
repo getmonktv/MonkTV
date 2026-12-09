@@ -1065,6 +1065,17 @@ describe('http', () => {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }
   });
+  it('keeps no request in the HTTP cache and sends no Referer: every URL may carry a login', async () => {
+    const orig = platform.fetch;
+    const inits: Array<RequestInit | undefined> = [];
+    (platform as { fetch: typeof fetch }).fetch = async (_u, init) => (inits.push(init), new Response('ok'));
+    try {
+      (await get('http://nocache.test/player_api.php?username=u&password=p', { signal: never })).body.cancel();
+      expect(inits[0]).toMatchObject({ cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' });
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
   it('an abort after the head frees the host for the next request, even when nobody reads the body', async () => {
     const orig = platform.fetch;
     (platform as { fetch: typeof fetch }).fetch = async (u) =>

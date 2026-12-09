@@ -161,7 +161,8 @@ update them to the current YouTube apps' versions.
 
 ## Data and flows
 
-- **Sources**: one ordered list in kv; the app never sees a credential (`platform.secrets`). What each gives
+- **Sources**: one ordered list in kv; the app never sees a credential (`platform.secrets`), and no source request is
+  kept in the HTTP cache or sends a Referer (`core/http.ts`: any URL may carry a login). What each gives
   (`SourceEntry.offers`: set by the probe, filled once at load for older entries) splits it, never its kind: those with
   video are the Play order (`sources.enabled()`: Play, Live TV, Search), the rest are Extras (subtitles, Home rows);
   `withAddons()` adds the subtitle extras and the built-ins. Adding never fetches a link

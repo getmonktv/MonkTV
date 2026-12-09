@@ -124,7 +124,7 @@ function videoId(q: TitleQuery, r: Res | undefined): string | undefined {
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
   const url = claim.data.url!;
-  const m = obj(await getJson(url, { signal, force: true, private: true, timeout: 15_000 }));
+  const m = obj(await getJson(url, { signal, force: true, timeout: 15_000 }));
   const name = text(m.name);
   if (!text(m.id) || !name || !Array.isArray(m.resources))
     throw new SourceError('not-a-source', 'This link is not a Stremio add-on manifest.');
@@ -274,7 +274,7 @@ export function open(entry: SourceEntry): Source {
   async function ask(type: string, vid: string, signal: AbortSignal): Promise<Found[]> {
     const s = await addon();
     const url = at(s.url, `stream/${type}/${encodeURIComponent(vid)}.json`);
-    return parseStreams(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 }), `${type}/${vid}`);
+    return parseStreams(await getJson(url, { signal, scope: id, timeout: 15_000 }), `${type}/${vid}`);
   }
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
@@ -321,7 +321,7 @@ export function open(entry: SourceEntry): Source {
       if (!vid) return [];
       const url = at(s.url, `subtitles/${q.type}/${encodeURIComponent(vid)}.json`);
       return memoRecent(id, `s:${q.type}/${vid}`, async () =>
-        subtitlesOf(obj(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 })).subtitles),
+        subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
       );
     },
     async catalogs(): Promise<AddonCatalog[]> {
@@ -333,7 +333,7 @@ export function open(entry: SourceEntry): Source {
       if (!c) return [];
       const page = skip > 0 ? `/skip=${skip}` : '';
       const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
-      return itemsOf(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 }), c.type);
+      return itemsOf(await getJson(url, { signal, scope: id, timeout: 15_000 }), c.type);
     },
     async stream(key, signal) {
       const m = /^(movie|series)\/([^/]+)\//.exec(key);
