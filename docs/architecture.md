@@ -363,7 +363,9 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   guide, the user's lists), so the scope only orders and filters what shows and "Also in" (`alsoIn`) counts the
   rest; Movies and Series also ask the catalog for that type (`Catalog.search(q, signal, type)`: fuller than the
   mixed answer), Channels from a category ranks a typed number, then the category's channels, then the rest
-  (`scopeChannels`). Recent searches live per scope (`recentSuffix`: everything keeps the old key).
+  (`scopeChannels`). Recent searches live per scope (`recentSuffix`: everything keeps the old key). The type switch's
+  Channels (`FilterChips` `channels`, shown where an enabled source's `offers.channels`) sets the Channels scope; a
+  kind picked from it sets everything.
 - **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden

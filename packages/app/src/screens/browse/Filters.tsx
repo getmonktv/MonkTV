@@ -1,5 +1,6 @@
 // Discover's filters (as ARVIO's DiscoverFilterRow and panels), shared by Search and the Movies / Series page: one row
-// of chips (Type, then Clear filters × once one is set, Genre, Sort, Rating, Year, Age rating, Language, Hide watched). A
+// of chips (Search's Type: Movies, Series, Anime and, where a source has live channels, Channels, which leaves the
+// switch alone; then Clear filters × once one is set, Genre, Sort, Rating, Year, Age rating, Language, Hide watched). A
 // set chip is filled and shows its value instead of its name. A chip with a chevron opens its choices in a centred
 // dialog (a sheet on phones) that stays open: every choice applies at once. Wide screens wrap the chips (centred, or
 // after a page's name); phones scroll them sideways.
@@ -40,6 +41,9 @@ interface FilterChipsProps {
   kind: Kind;
   /** Search's Type switch (Movies, Series, Anime). The Movies / Series page keeps its section's kind. */
   onKind?(k: Kind): void;
+  /** Search: Channels at the switch's end (a source has live channels). Picked (`on`), the switch is the row: no
+   *  filter applies to channels. */
+  channels?: { on: boolean; onPick(): void };
   filters: Filters;
   onChange(f: Filters): void;
   /** Opens a filter's dialog (`FilterDialog`), which the screen keeps: the chips move between the rows and the grid,
@@ -159,17 +163,24 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     );
 
   // Search's Type: a segmented switch in the row (Left / Right and OK on a remote, a tap on touch).
+  const ch = p.channels;
   const type = p.onKind ? (
-    <Segmented
+    <Segmented<Kind | 'channels'>
       key="type"
       hug
       focusKey={`${prefix}-type`}
-      options={KINDS.map((k) => ({ id: k, label: t.kinds[k], testID: `${prefix}-type-${k}` }))}
-      value={kind}
-      onChange={(k) => p.onKind?.(k)}
+      options={(ch ? [...KINDS, 'channels' as const] : KINDS).map((k) => ({
+        id: k,
+        label: t.kinds[k],
+        testID: `${prefix}-type-${k}`,
+      }))}
+      value={ch?.on ? 'channels' : kind}
+      onChange={(k) => (k === 'channels' ? ch?.onPick() : p.onKind?.(k))}
       style={{ marginRight: gap, marginBottom: u.stacked ? 0 : gap }}
     />
   ) : null;
+  // Channels picked: only the switch.
+  const row = ch?.on ? [] : chips;
 
   if (u.stacked)
     return (
@@ -180,7 +191,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
           contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: 4 }}
         >
           {type}
-          {chips}
+          {row}
         </ScrollView>
       </View>
     );
@@ -188,7 +199,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     <FocusGroup
       focusKey={`${prefix}-filters`}
       testID={`${prefix}-filters`}
-      next={rowNext((p.onKind ? [`${prefix}-type`] : []).concat(chips.map((c) => `${prefix}-f-${String(c.key)}`)))}
+      next={rowNext((p.onKind ? [`${prefix}-type`] : []).concat(row.map((c) => `${prefix}-f-${String(c.key)}`)))}
       style={{
         flexDirection: 'row',
         flexWrap: 'wrap',
@@ -197,7 +208,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       }}
     >
       {type}
-      {chips}
+      {row}
     </FocusGroup>
   );
 }

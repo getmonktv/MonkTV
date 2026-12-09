@@ -55,6 +55,10 @@ applies it, so both owners and their agents share it.
   picks by itself. No match: the add-on's order. The file's own tracks always stay first.
 - **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
+- **Channels in Search's switch** (owner, 9 Dec 2026: «Aggiungi «Canali»»): the empty Search's switch is Movies |
+  Series | Anime | Channels (Film | Serie | Anime | Canali), Channels only when a source has live channels. Picked, it
+  searches only channels and programmes, as TV's pulled-down Search (the same Channels scope and its recent
+  searches). Beyond ARVIO, whose switch is All / Movies / TV Shows / Anime with no channels.
 - **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a
   remote or keys on the words elsewhere); a sideways swipe across the page scrolls a row or turns the billboard and
   never changes the side, since a swipe that sometimes scrolls and sometimes switches confused (owners, 8 Dec 2026).

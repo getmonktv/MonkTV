@@ -12,7 +12,8 @@
 // chip under the field that × takes away: Movies or Series (Discover of that type, their results), Channels (a TV
 // category's own first, a typed number first of all; programmes, categories), My library (the user's lists). The
 // scope's results come first, then "Also in: Series 3 · Channels 2" switches the scope in one tap. Each scope keeps
-// its own recent searches.
+// its own recent searches. The type switch ends with Channels where a source has live channels: picked, it is the
+// Channels scope (no filters, no Discover rows); Movies, Series or Anime picked from it search everything again.
 // Remote: Down goes field → scope → recents → filters → results → Also in, Up back; Back goes to the field.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -345,9 +346,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       gridFocus.setState({ focused: -1 });
       setKind(k);
       setFilters((f) => forKind(f, k));
-      // Discover's type is the scope's where the scope is a type.
+      // Discover's type is the scope's where the scope is a type; leaving Channels searches everything again.
       const sk = scopeNow.current.kind;
       if ((sk === 'movie' || sk === 'series') && (k === 'movie' || k === 'series') && k !== sk) setScope({ kind: k });
+      if (sk === 'channels') setScope(ALL);
     },
     [gridFocus],
   );
@@ -372,6 +374,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 
   // ── Live: channels, categories and the guides, once a query needs them ──
   const none = !useSources((s) => s.entries.some((e) => e.enabled && playable(e)));
+  // The type switch's Channels (owner, 9 Dec 2026), only where a source on gives live channels: the Channels scope (a
+  // category's kept when it is picked again).
+  const withChannels = useSources((s) => s.entries.some((e) => e.enabled && playable(e) && !!e.offers?.channels));
+  const pickChannels = useCallback(() => {
+    if (scopeNow.current.kind !== 'channels') setScope({ kind: 'channels' });
+  }, []);
   useEffect(() => {
     if (query && !none) startLive();
   }, [query, none]);
@@ -1062,11 +1070,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       )
     ) : null;
   const chips =
-    !query && discover && browsing ? (
+    !query && discover && (browsing || (scope.kind === 'channels' && withChannels)) ? (
       <FilterChips
         prefix="search"
         kind={kind}
         onKind={onKind}
+        channels={withChannels ? { on: scope.kind === 'channels', onPick: pickChannels } : undefined}
         filters={filters}
         onChange={onFilters}
         onOpen={setDialog}

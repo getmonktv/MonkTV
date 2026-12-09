@@ -8,7 +8,8 @@ export const strings: Dict<{
   airing: string;
   rated: string;
   viewAll: string;
-  kinds: Record<Kind, string>;
+  /** Search's Type switch; Channels is its last option where a source has live channels. */
+  kinds: Record<Kind | 'channels', string>;
   sort: string;
   sorts: Record<Sort, string>;
   genre: string;
@@ -48,7 +49,7 @@ export const strings: Dict<{
     airing: 'Airing now',
     rated: 'Top rated',
     viewAll: 'View all',
-    kinds: { movie: 'Movies', series: 'Series', anime: 'Anime' },
+    kinds: { movie: 'Movies', series: 'Series', anime: 'Anime', channels: 'Channels' },
     sort: 'Sort',
     sorts: { popular: 'Popular', rated: 'Top rated', newest: 'Newest' },
     genre: 'Genre',
@@ -92,7 +93,7 @@ export const strings: Dict<{
     airing: 'In onda ora',
     rated: 'I più votati',
     viewAll: 'Vedi tutti',
-    kinds: { movie: 'Film', series: 'Serie', anime: 'Anime' },
+    kinds: { movie: 'Film', series: 'Serie', anime: 'Anime', channels: 'Canali' },
     sort: 'Ordina',
     sorts: { popular: 'Popolari', rated: 'Più votati', newest: 'Più recenti' },
     genre: 'Genere',

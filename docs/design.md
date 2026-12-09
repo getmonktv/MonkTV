@@ -690,6 +690,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   that × takes away: Movies or Series (Browse's side), Channels (TV's categories; "Channels · Sport" from a category's
   page, a typed number first), My library (Library: Continue watching and every list). The scope's results come first, then one row "Also in: Series 3 ·
   Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
+- **Search's type switch** (the field empty): Movies | Series | Anime | Channels (owner, 9 Dec 2026; Channels only
+  when a source on gives live channels). Channels is the Channels scope (its chip, its recent searches, channels and
+  programmes only): the switch stays, the filters and Discover rows go. Movies, Series or Anime picked from Channels
+  search everything again.
 - **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
   scopes it): every page of a section's root, empty or not (an empty Library tab, My lists, a TV category's channels
   or guide), with the device's own overscroll (iOS's rubber band and a tick at the threshold, Android's stretch).

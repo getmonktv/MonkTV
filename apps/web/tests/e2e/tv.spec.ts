@@ -113,6 +113,53 @@ test.describe('phone', () => {
     expect((await stats()).streamOpens).toBe(0);
   });
 
+  test("T1d. @phone Search's switch: Channels only with a source of channels; picked, only channels and programmes, with their own recent searches; a tap plays one", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // No source of channels: Movies | Series | Anime only.
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-type-anime')).toBeVisible();
+    await expect(page.getByTestId('search-type-channels')).toHaveCount(0);
+    await addPanel(page);
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    // Channels: the Channels scope, no filters and no Discover rows.
+    await page.getByTestId('search-type-channels').click();
+    await expect(page.getByTestId('search-type-channels')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    await expect(page.getByTestId('search-input')).toHaveAttribute('placeholder', 'Channels, numbers, programmes');
+    await expect(page.getByTestId('search-f-sort')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
+    await shot(page, 'T1d-phone-search-switch-channels');
+    // Movies again: everything, its rows and filters.
+    await page.getByTestId('search-type-movie').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-trending-0')).toBeVisible();
+    await expect(page.getByTestId('search-f-sort')).toBeVisible();
+    // Channels, a name typed: only channels (and their programmes), no titles; kept in Channels' recent searches.
+    await page.getByTestId('search-type-channels').click();
+    await page.getByTestId('search-input').fill('Aurora');
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora', { timeout: 20_000 });
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-movies-0')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-series-0')).toHaveCount(0);
+    await shot(page, 'T1d-phone-search-channels-typed');
+    await page.getByTestId('search-input').press('Enter');
+    await page.getByTestId('search-input').fill('');
+    await expect(page.getByTestId('search-recent-0')).toHaveText('Aurora');
+    await page.getByTestId('search-type-series').click();
+    await expect(page.getByTestId('search-recent')).toHaveCount(0);
+    await page.getByTestId('search-type-channels').click();
+    await page.getByTestId('search-recent-0').click();
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora', { timeout: 20_000 });
+    expect((await stats()).streamOpens).toBe(0);
+    await page.getByTestId('card-search-row-ch-0').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    await oneStream();
+  });
+
   test('T1. @phone the categories page, a category under the preview: a tap plays; a burst ends on the last; full screen and back keep it', async ({
     page,
   }) => {
@@ -538,6 +585,46 @@ test.describe('TV', () => {
     await expect(page.getByTestId('card-search-row-ch-0')).toContainText(/^7 /, { timeout: 20_000 });
     await shot(page, '7b-search-channels');
     expect((await stats()).streamOpens).toBe(0);
+  });
+
+  test("7c. keys: Search's switch › Channels: only channels; a name typed, OK on its channel plays it", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'search');
+    await expect(page.getByTestId('card-search-row-trending-0')).toBeVisible();
+    // The field has the focus; Down: the switch (Movies); Right to its end, Channels; OK.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-type-movie');
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'search-type-channels'; i++)
+      await press(page, 'ArrowRight', 1, 250);
+    expect(await focusedTestId(page)).toBe('search-type-channels');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('search-type-channels')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    await expect(page.getByTestId('search-f-sort')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
+    expect(await focusedTestId(page)).toBe('search-type-channels');
+    await shot(page, '7c-search-switch-channels');
+    // Back: the field; a name typed.
+    await press(page, 'Escape', 1, 300);
+    expect(await focusedTestId(page)).not.toMatch(/^search-/);
+    await press(page, 'Enter', 1, 200);
+    await page.keyboard.type('Aurora', { delay: 30 });
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora', { timeout: 20_000 });
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-movies-0')).toHaveCount(0);
+    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'card-search-row-ch-0'; i++)
+      await press(page, 'ArrowDown');
+    expect(await focusedTestId(page)).toBe('card-search-row-ch-0');
+    await shot(page, '7c-search-channels-typed');
+    expect((await stats()).streamOpens).toBe(0);
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    await oneStream();
   });
 
   test('L16. player: digits open a channel by number at rest; "0" goes back to the previous one', async ({ page }) => {
