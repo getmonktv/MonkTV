@@ -8,8 +8,6 @@ import { add, allChannels, leaked, PE, signal, startIptvMock, U } from './helper
 import { startTsServer } from './ts-server.ts';
 import type { Mock } from './helpers';
 
-vi.mock('@monktv/player', () => ({ support: (f: string) => (f === 'ts' ? 'yes' : 'maybe') }));
-
 let m: Mock;
 beforeAll(async () => {
   m = await startIptvMock();
@@ -149,7 +147,7 @@ describe('a synced playlist', () => {
     const panel = ch.find((c) => /^\d+$/.test(c.id))!;
     const zoo = ch.find((c) => c.name === 'Zoo VLC Opts')!;
     m.reset();
-    const a = await src.stream(panel.id, signal());
+    const a = await src.stream(panel.id, signal(), { ts: true });
     expect(a).toMatchObject({ format: 'ts', live: true });
     expect(a.url).toMatch(new RegExp(`/${U}/${PE.replace(/%/g, '%')}/(?:${panel.id}|${panel.id}\\.ts)$`));
     expect((await src.stream(zoo.id, signal())).headers).toEqual({
@@ -158,9 +156,7 @@ describe('a synced playlist', () => {
     });
     const now = Math.floor(Date.now() / 1000);
     const cu = await src.stream(ch.find((c) => c.name === 'Zoo Catchup')!.id, signal(), {
-      start: now - 3600,
-      end: now - 1800,
-      title: 'x',
+      catchup: { start: now - 3600, end: now - 1800, title: 'x' },
     });
     expect(cu).toEqual({ url: `${m.url}/media/catchup.ts?utc=${now - 3600}&lutc=${now}`, format: 'ts', live: false });
     expect(m.stats().requests).toEqual([]);

@@ -18,7 +18,7 @@ import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
 import { isAbort, obj, pacer, raceAbort } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
-import type { Programme, Source, SourceEntry } from '../types';
+import type { Source, SourceEntry, StreamOptions } from '../types';
 
 /** Only what the user typed, plus where the probe found the API. */
 interface Login {
@@ -724,8 +724,8 @@ export function open(entry: SourceEntry): Source {
     return { cmd: storeCmd(file.cmd, false, l, (await session(id, l, signal)).endpoint, await table()) || '', series };
   }
 
-  async function stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream> {
-    if (catchup) throw new StreamError('not-found', 'Catch-up is not available for portals.');
+  async function stream(key: string, signal: AbortSignal, opts?: StreamOptions): Promise<Stream> {
+    if (opts?.catchup) throw new StreamError('not-found', 'Catch-up is not available for portals.');
     try {
       const l = await login();
       let type = 'vod',

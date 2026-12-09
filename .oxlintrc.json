@@ -52,6 +52,22 @@
       "rules": { "monktv/no-playback": "error" }
     },
     {
+      "files": ["packages/sources/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@monktv/player$",
+                "message": "Sources import only @monktv/player/types: what the device plays comes from the caller (stream()'s ts)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/catalog/**"],
       "rules": {
         "no-restricted-imports": [

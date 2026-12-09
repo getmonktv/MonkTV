@@ -1,13 +1,11 @@
 // Xtream against the IPTV mock: add, sync, find, stream, the account count, fallbacks and refusals.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, removeSource, SourceError } from '../src/index';
 import type { Source, SyncProgress } from '../src/index';
 import { add, allChannels, kvWrites, leaked, P, PE, signal, startIptvMock, U } from './helpers';
 import type { Mock } from './helpers';
-
-vi.mock('@monktv/player', () => ({ support: (f: string) => (f === 'ts' ? 'yes' : 'maybe') }));
 
 let m: Mock;
 beforeAll(async () => {
@@ -203,8 +201,14 @@ describe('a synced panel', () => {
 
   it('builds the stream without asking the panel anything', async () => {
     const id = (await allChannels(src))[3]!.id;
-    const a = await src.stream(id, signal());
+    const a = await src.stream(id, signal(), { ts: true });
     expect(a).toEqual({ url: `${m.url}/live/${U}/${PE}/${id}.ts`, format: 'ts', live: true });
+    // A device that does not play MPEG-TS gets the panel's HLS.
+    expect(await src.stream(id, signal())).toEqual({
+      url: `${m.url}/live/${U}/${PE}/${id}.m3u8`,
+      format: 'hls',
+      live: true,
+    });
     expect(await src.stream('m:1000001.mkv', signal())).toEqual({
       url: `${m.url}/movie/${U}/${PE}/1000001.mkv`,
       format: 'mkv',
@@ -216,7 +220,10 @@ describe('a synced panel', () => {
 
   it('builds catch-up in server time and refuses programmes that have not started', async () => {
     const now = Math.floor(Date.now() / 1000);
-    const s = await src.stream('10001', signal(), { start: now - 7200, end: now - 5400, title: 'x' });
+    const s = await src.stream('10001', signal(), {
+      catchup: { start: now - 7200, end: now - 5400, title: 'x' },
+      ts: true,
+    });
     expect(s.url).toMatch(
       new RegExp(`^${m.url}/timeshift/${U}/${PE.replace(/%/g, '%')}/30/\\d{4}-\\d\\d-\\d\\d:\\d\\d-\\d\\d/10001\\.ts$`),
     );
@@ -224,9 +231,9 @@ describe('a synced panel', () => {
     const res = await fetch(s.url);
     expect(res.status).toBe(200);
     await res.body!.cancel();
-    expect(await reason(src.stream('10001', signal(), { start: now + 3600, end: now + 7200, title: 'x' }))).toBe(
-      'not-found',
-    );
+    expect(
+      await reason(src.stream('10001', signal(), { catchup: { start: now + 3600, end: now + 7200, title: 'x' } })),
+    ).toBe('not-found');
   });
 
   it('removeSource wipes every value', async () => {
@@ -259,10 +266,12 @@ describe('connections', () => {
   it('counts our closed stream while the panel still does; stream() asks nothing', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/maxcons=1;tslag=8000`, user: U, pass: P }));
     // Zap: the player closed the stream (confirmed). The panel still counts it, and nothing tells whose it is.
-    (await hold((await src.stream('10001', signal())).url)).abort();
+    (await hold((await src.stream('10001', signal(), { ts: true })).url)).abort();
     expect(await src.inUse!(signal())).toEqual({ active: 1, max: 1 });
     const calls = api();
-    expect((await src.stream('10002', signal())).url).toBe(`${m.url}/x/maxcons=1;tslag=8000/live/${U}/${PE}/10002.ts`);
+    expect((await src.stream('10002', signal(), { ts: true })).url).toBe(
+      `${m.url}/x/maxcons=1;tslag=8000/live/${U}/${PE}/10002.ts`,
+    );
     expect(api()).toBe(calls);
     expect(m.stats().streamOpens).toBe(1);
   });
@@ -292,7 +301,7 @@ describe('connections', () => {
 
   it('counts nothing once the panel let the closed stream go', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/maxcons=1;tslag=300`, user: U, pass: P }));
-    (await hold((await src.stream('10001', signal())).url)).abort();
+    (await hold((await src.stream('10001', signal(), { ts: true })).url)).abort();
     // The test only: wait for the mock's lag to pass.
     let u = await src.inUse!(signal());
     for (let i = 0; i < 40 && u?.active; i++) {
@@ -359,7 +368,7 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     const viaM3u = (await allChannels(fb)).map((c) => c.id);
     expect(viaM3u.length).toBeGreaterThan(250);
     expect(viaM3u.filter((id) => viaApi.indexOf(id) < 0)).toEqual([]);
-    const s = await fb.stream(viaM3u[0]!, signal());
+    const s = await fb.stream(viaM3u[0]!, signal(), { ts: true });
     expect(s.url).toBe(`${m.url}/live/${U}/${PE}/${viaM3u[0]}.ts`);
   });
 

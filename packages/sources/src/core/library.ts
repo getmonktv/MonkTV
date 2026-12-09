@@ -11,9 +11,9 @@ import type {
   GuideFrom,
   GuideStatus,
   InUse,
-  Programme,
   Source,
   SourceEntry,
+  StreamOptions,
   SyncProgress,
   TitleQuery,
 } from '../types';
@@ -119,7 +119,7 @@ export interface ListKind {
   /** Downloads the lists, handing each to `save`, and gives the guide's links. Tells `meter` each download's stage,
    *  bytes and items found, and yields often. */
   lists(signal: AbortSignal, meter: Meter, save: Save): Promise<GuideLinks>;
-  stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
+  stream(key: string, signal: AbortSignal, opts?: StreamOptions): Promise<Stream>;
   /** Episodes of a series whose row carries none. */
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
   /** Adds what the provider's metadata says to the films found (API calls only, never a stream; find() waits). */
@@ -538,7 +538,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     entry,
     find,
     has,
-    stream: (key, signal, catchup) => kind.stream(key, signal, catchup),
+    stream: (key, signal, opts) => kind.stream(key, signal, opts),
     channels: (signal) => ready(() => loadLive(id), signal),
     guide: (signal) =>
       ready(() => memo(id, 'guideObject', async () => loadGuide(id, (await guideShift()) * 60)), signal),

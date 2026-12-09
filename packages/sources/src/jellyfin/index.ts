@@ -209,9 +209,9 @@ export function open(entry: SourceEntry): Source {
       return (await hits(q, signal)).length > 0;
     },
     /** One API call (the item, not a stream) for its first media source and that source's subtitle files. */
-    async stream(key, signal, catchup) {
+    async stream(key, signal, opts) {
       const m = /^([A-Za-z0-9-]{1,64})\.(hls|ts|mp4|mkv|other)$/.exec(key);
-      if (!m || catchup) throw new StreamError('not-found', 'This item is not on this server.');
+      if (!m || opts?.catchup) throw new StreamError('not-found', 'This item is not on this server.');
       const item = m[1]!;
       let s: Saved, info: J;
       try {

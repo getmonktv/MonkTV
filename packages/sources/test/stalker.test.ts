@@ -1,5 +1,5 @@
 // Stalker portals against the IPTV mock: the typed identity only, sign-in, lists, create_link only in stream().
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, SourceError } from '../src/index';
@@ -9,8 +9,6 @@ import type { Mock } from './helpers';
 
 /** The IPTV mock's MAC (fixtures/iptv/lib/stalker.ts): the generator is Node code, outside this package's tsconfig. */
 const STALKER_MAC = '00:1A:79:12:34:56';
-
-vi.mock('@monktv/player', () => ({ support: () => 'yes' }));
 
 let m: Mock;
 beforeAll(async () => {

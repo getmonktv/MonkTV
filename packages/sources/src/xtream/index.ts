@@ -15,7 +15,7 @@ import { brand, parseUrl } from '../core/url';
 import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
-import type { Account, Candidate, InUse, MediaInfo, Programme, Source, SourceEntry } from '../types';
+import type { Account, Candidate, InUse, MediaInfo, Source, SourceEntry, StreamOptions } from '../types';
 
 interface Login {
   base: string;
@@ -380,12 +380,12 @@ export function open(entry: SourceEntry): Source {
     return max ? { active: num(ui.active_cons) || 0, max } : undefined;
   }
 
-  const stream = (key: string, _signal: AbortSignal, catchup?: Programme): Promise<Stream> =>
-    build(key, catchup).catch((e: unknown) => {
+  const stream = (key: string, _signal: AbortSignal, opts: StreamOptions = {}): Promise<Stream> =>
+    build(key, opts).catch((e: unknown) => {
       throw streamError(e);
     });
 
-  async function build(key: string, catchup?: Programme): Promise<Stream> {
+  async function build(key: string, { catchup, ts }: StreamOptions): Promise<Stream> {
     const m = /^(?:([me]):)?(\d+)(?:#\d+)?(?:\.([a-z0-9]{1,5}))?$/i.exec(key);
     if (!m) throw new StreamError('not-found', 'This item is not in this source.');
     const l = await login();
@@ -399,8 +399,6 @@ export function open(entry: SourceEntry): Source {
       };
     }
     // MPEG-TS where this device plays it: a panel keeps counting an HLS session for seconds after the player stops.
-    const { support } = await import('@monktv/player');
-    const ts = support('ts') === 'yes';
     const ext = ts ? 'ts' : 'm3u8';
     if (!catchup) return { url: `${l.base}/live/${path}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: true };
     const clock = (await kvGet<ServerClock>(id, 'clock')) ?? { offsetMin: 0, skewMs: 0 };

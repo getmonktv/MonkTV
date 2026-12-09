@@ -32,7 +32,8 @@ From `@monktv/sources`:
 - `SourceError`: thrown with a `reason`: `auth`, `expired`, `unreachable`, `not-a-source`, `blocked-here`, `app-only`,
   `not-ready`
 
-A `Source` has `entry`, `find`, `stream` and, by kind, `sync`, `channels`, `guide`, `has`, `lookup`, `inUse`,
+A `Source` has `entry`, `find`, `stream(key, signal, { catchup?, ts? })` (`ts`: the device plays MPEG-TS, so a
+panel's live link is asked as MPEG-TS rather than HLS) and, by kind, `sync`, `channels`, `guide`, `has`, `lookup`, `inUse`,
 `subtitles`, `catalogs`, `account`, the guide's link and shift, `update` and `configure`: an absent method means the
 kind has no such thing. Types: `SourceEntry`, `SourceInput`, `Added`, `Offers`, `TitleQuery`, `Candidate`, `Channel`,
 `ChannelList`, `Guide`, `Programme`, `GuideStatus`, `SyncProgress`, `InUse`, `Account`, `FindResult`, `MediaInfo`.
@@ -131,7 +132,8 @@ All of them, with their imports: [examples/usage.ts](examples/usage.ts).
 ## Platforms
 
 One entry for every build. What differs by device (storage, secrets, `fetch`, browser rules) comes from
-[@monktv/platform](../platform/README.md); a kind a device cannot reach fails with `SourceError('app-only')` or
+[@monktv/platform](../platform/README.md), and what its player plays from the caller (`stream()`'s `ts`): it imports
+only `@monktv/player/types`, never an engine (oxlint). A kind a device cannot reach fails with `SourceError('app-only')` or
 `'blocked-here'` (Stalker needs headers a browser cannot send).
 
 ## Tests

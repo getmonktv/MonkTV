@@ -818,7 +818,8 @@ export function createPlayController(d: PlayDeps): PlayController {
       g,
       playing,
       source,
-      (signal) => source.stream(channel.id, signal, catchup),
+      // A panel's live link as MPEG-TS where this device plays it.
+      (signal) => source.stream(channel.id, signal, { ts: d.support('ts') === 'yes', ...(catchup ? { catchup } : {}) }),
       () => {
         if (!catchup) moved({ source, channel });
       },

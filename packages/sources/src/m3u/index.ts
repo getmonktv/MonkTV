@@ -11,7 +11,7 @@ import { forget, memo, saved, secretGet, secretSet, setEpg } from '../core/store
 import { brand, parseUrl, parseXtreamPath, unseal } from '../core/url';
 import { pad } from '../core/util';
 import { SourceError } from '../types';
-import type { Programme, Source, SourceEntry } from '../types';
+import type { Source, SourceEntry, StreamOptions } from '../types';
 import { fetchPlaylist } from './parse';
 
 interface Saved {
@@ -112,7 +112,7 @@ export function open(entry: SourceEntry): Source {
     return s.epg ? { urls: [s.epg], from: 'user', own } : { urls: p.epg, from: 'playlist', own };
   }
 
-  async function stream(key: string, _signal: AbortSignal, catchup?: Programme): Promise<Stream> {
+  async function stream(key: string, _signal: AbortSignal, { catchup, ts }: StreamOptions = {}): Promise<Stream> {
     const row = await rowByKey(id, key);
     if (!row || !row.url) throw new StreamError('not-found', 'This item is no longer in the playlist.');
     const vals = await values();
@@ -133,12 +133,9 @@ export function open(entry: SourceEntry): Source {
     } else if (live) {
       // A panel link serves both formats: MPEG-TS where this device plays it, since HLS sessions stay counted.
       const x = parseXtreamPath(url);
-      if (x && x.kind === 'live' && x.ext === 'm3u8') {
-        const { support } = await import('@monktv/player');
-        if (support('ts') === 'yes') {
-          url = url.replace(/\.m3u8$/i, '.ts');
-          format = 'ts';
-        }
+      if (ts && x && x.kind === 'live' && x.ext === 'm3u8') {
+        url = url.replace(/\.m3u8$/i, '.ts');
+        format = 'ts';
       }
     }
     const s: Stream = { url, format, live: live && !catchup };

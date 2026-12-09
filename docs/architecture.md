@@ -587,7 +587,7 @@ import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet
 
 Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured and rejected, Dec 2026). oxlint
 enforces import boundaries (`packages/app` imports only package roots and `/types`; `catalog` never imports `sources`;
-only `src/play/` and `state/app.ts` take the player's `playback`, and screens get `src/play/`'s, without `open`) and no
+`sources` imports only the player's `/types`, the caller saying what the device plays; only `src/play/` and `state/app.ts` take the player's `playback`, and screens get `src/play/`'s, without `open`) and no
 flex `gap` (Chromium 68); its own rules are in `scripts/oxlint-monktv.ts`. es-check gates the TV builds' syntax.
 
 TypeScript only, configs and scripts included. Node runs `.ts` itself (type stripping: erasable syntax only, imports

@@ -80,6 +80,15 @@ export type SourceErrorReason =
    *  "not found": nothing was searched. */
   | 'not-ready';
 
+/** How stream() builds a link. */
+export interface StreamOptions {
+  /** A past programme of the channel (catch-up). */
+  catchup?: Programme;
+  /** This device plays MPEG-TS (the player's support('ts') is 'yes'): a panel's live link, which serves both, is asked
+   *  as MPEG-TS (a panel keeps counting an HLS session for seconds after the player stops), else as HLS. */
+  ts?: boolean;
+}
+
 export class SourceError extends Error {
   readonly reason: SourceErrorReason;
   constructor(reason: SourceErrorReason, detail: string) {
@@ -273,7 +282,7 @@ export interface Source {
    * about the account. Throws StreamError ('refused', 'not-found', ...); in every kind a refused or expired login is
    * 'refused', and any other source error ends the open as 'network' (the Play walk's next source). Opens no stream.
    */
-  stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
+  stream(key: string, signal: AbortSignal, opts?: StreamOptions): Promise<Stream>;
   /**
    * How many streams the account has open, as the provider counts them: one API call, never a stream. Call it only
    * inside `resolve`, before `stream()`, so this device's own stream is already closed (a provider may still count it

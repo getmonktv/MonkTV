@@ -1169,6 +1169,15 @@ describe('play controller: previous channel', () => {
     expect(ctl.getState().previous?.channel.id).toBe('2');
   });
 
+  it("a channel's stream is asked as MPEG-TS only where the device plays it", async () => {
+    const a = source('a');
+    const asked = vi.spyOn(a, 'stream');
+    const catchup = { start: 0, end: 60, title: 'p' };
+    await setup([a], {}).ctl.playChannel(a, channels[0]!, { catchup });
+    await setup([a], {}, {}, { support: (f) => (f === 'ts' ? 'maybe' : 'yes') }).ctl.playChannel(a, channels[1]!);
+    expect(asked.mock.calls.map((c) => c[2])).toEqual([{ ts: true, catchup }, { ts: false }]);
+  });
+
   it('a refused open does not change the previous channel', async () => {
     vi.useFakeTimers();
     const a = source('a');
