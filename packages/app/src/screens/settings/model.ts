@@ -292,20 +292,26 @@ export const audioPatch = (v: string): Pick<Settings, 'audioLanguages'> => ({ au
 /** 'off' or a language. */
 export const textChoice = (s: Pick<Settings, 'textLanguages'>): string =>
   s.textLanguages === 'off' ? 'off' : (s.textLanguages[0] ?? 'off');
-/** The second subtitle language (used when the first is missing); '' for none. */
-export const secondChoice = (s: Pick<Settings, 'textLanguages'>): string =>
-  s.textLanguages === 'off' ? '' : (s.textLanguages[1] ?? '');
-/** The first language `v` ('off': no subtitles, and no second either); the second stays unless it is the same. */
+
+/** The second subtitle language, the one used when the first is missing; '' for none, as always with subtitles off. */
+export const secondChoice = ({ textLanguages }: Pick<Settings, 'textLanguages'>): string =>
+  (textLanguages === 'off' ? undefined : textLanguages[1]) ?? '';
+
+/** The stored list for a first and a second language: a second that is empty or repeats the first is not kept, and
+ *  nothing beyond the second survives. */
+const firstAndSecond = (first: string, second: string): string[] =>
+  second && second !== first ? [first, second] : [first];
+
+/** Picks the first subtitle language, or 'off', which drops the second as well. */
 export function textPatch(v: string, s: Pick<Settings, 'textLanguages'>): Pick<Settings, 'textLanguages'> {
-  if (v === 'off') return { textLanguages: 'off' };
-  const second = secondChoice(s);
-  return { textLanguages: second && second !== v ? [v, second] : [v] };
+  return { textLanguages: v === 'off' ? 'off' : firstAndSecond(v, secondChoice(s)) };
 }
-/** The second language `v` ('' for none), after the first. */
+
+/** Picks the second subtitle language ('' for none). With subtitles off there is no first for it to follow, so they
+ *  stay off. */
 export function secondPatch(v: string, s: Pick<Settings, 'textLanguages'>): Pick<Settings, 'textLanguages'> {
   const first = textChoice(s);
-  if (first === 'off') return { textLanguages: 'off' };
-  return { textLanguages: v && v !== first ? [first, v] : [first] };
+  return { textLanguages: first === 'off' ? 'off' : firstAndSecond(first, v) };
 }
 
 /** A choice list that also shows a saved value we do not offer (set elsewhere). */

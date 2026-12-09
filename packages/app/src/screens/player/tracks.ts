@@ -76,20 +76,30 @@ export function detailOf(t: Track, lang: Lang): string {
   return label;
 }
 
-/** Readable names for an audio codec, from the engine's ('eac3', 'ec-3', 'mp4a.40.2', 'A_TRUEHD'). */
+/** Audio formats, richest first: a format whose name contains a plainer one's (DTS:X and DTS-HD hold DTS, E-AC3 holds
+ *  AC3, mp4a.40.34 is MP3 inside the AAC family's prefix) must be tried before it. */
+const AUDIO_FORMATS: readonly (readonly [RegExp, string])[] = [
+  [/dts[:\s-]?x/, 'DTS:X'],
+  [/dts[\s-]?hd|dca-ma|dca-hd/, 'DTS-HD'],
+  [/truehd/, 'TrueHD'],
+  [/eac3|e-ac3|eac-3|e-ac-3|ec-3|dd\+/, 'E-AC3'],
+  // Only as a word of its own: 'a_ac3' and the like are not plain AC3.
+  [/(^|\W)ac-?3(\W|$)/, 'AC3'],
+  [/dts|dca/, 'DTS'],
+  [/mp4a\.40\.34|mp3|mpga/, 'MP3'],
+  [/aac|mp4a/, 'AAC'],
+  [/opus/, 'Opus'],
+  [/flac/, 'FLAC'],
+];
+
+/** A short name for an audio track's format. The engine spells codecs many ways ('eac3', 'ec-3', 'mp4a.40.2',
+ *  'A_TRUEHD') and a track's title often says more than its codec ('DTS-HD MA 5.1'), so both are read together. */
 export function codecName(codec: string | undefined, label = ''): string | undefined {
-  const h = `${codec ?? ''} ${label}`.toLowerCase();
-  if (/dts[:\s-]?x/.test(h)) return 'DTS:X';
-  if (/dts[\s-]?hd|dca-(ma|hd)/.test(h)) return 'DTS-HD';
-  if (/truehd/.test(h)) return /atmos/.test(h) ? 'TrueHD Atmos' : 'TrueHD';
-  if (/e-?ac-?3|ec-3|dd\+/.test(h)) return 'E-AC3';
-  if (/\bac-?3\b/.test(h)) return 'AC3';
-  if (/dts|dca/.test(h)) return 'DTS';
-  if (/mp4a\.40\.34|mp3|mpga/.test(h)) return 'MP3';
-  if (/aac|mp4a/.test(h)) return 'AAC';
-  if (/opus/.test(h)) return 'Opus';
-  if (/flac/.test(h)) return 'FLAC';
-  return undefined;
+  const text = `${codec ?? ''} ${label}`.toLowerCase();
+  const format = AUDIO_FORMATS.find(([pattern]) => pattern.test(text))?.[1];
+  // Atmos only changes how TrueHD is named; other formats keep their plain name.
+  if (format === 'TrueHD' && text.indexOf('atmos') >= 0) return 'TrueHD Atmos';
+  return format;
 }
 
 function channelsName(n: number | undefined, w: TrackWords): string | undefined {
@@ -242,20 +252,21 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
   return out;
 }
 
-/** The subtitles the panel shows when the profile keeps to its languages: the ones in `langs` (the profile's subtitle
- *  languages, its first and second: a region is its language's), the file's own (the device has them anyway) and the
- *  one that plays; all of them when none is in those languages, or when there are no languages to keep to. */
+/** The subtitles the panel lists when the profile keeps to its languages (`langs`: its first and second, each with
+ *  every region and script). The video file's own tracks stay, since the device has them anyway, and so does the one
+ *  that plays. When no track is in those languages the list is left whole, so the user never faces an empty panel.
+ *  An unchanged list comes back as the same array, which the panel reads as "nothing new". */
 export function mySubtitles(
   text: readonly Track[],
   langs: readonly string[],
   textId?: string | null,
 ): readonly Track[] {
   const keys = keysOf(langs);
-  if (!keys.length) return text;
-  const mine = (t: Track): boolean => keys.indexOf(languageKey(t.language)) >= 0;
-  if (!text.some(mine)) return text;
-  const out = text.filter((t) => mine(t) || t.from === undefined || t.id === textId);
-  return out.length === text.length ? text : out;
+  const inMyLanguage = (t: Track): boolean => keys.indexOf(languageKey(t.language)) >= 0;
+  if (!text.some(inMyLanguage)) return text;
+  // Only an add-on's track in another language goes, and never the one that plays.
+  const leaves = (t: Track): boolean => !inMyLanguage(t) && t.from !== undefined && t.id !== textId;
+  return text.some(leaves) ? text.filter((t) => !leaves(t)) : text;
 }
 
 /** A language's page: its versions, the file's first, then the add-ons' (best timed to the source first). Each is
