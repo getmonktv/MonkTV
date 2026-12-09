@@ -17,7 +17,8 @@ packages/platform  Keys, lifecycle, network, storage (kv + secrets), fetch, loca
                    entry per target.
 ```
 
-Each library package's `src/types.ts` (catalog, platform, player, sources) is its contract. Packages are consumed as TypeScript source (no prebuild).
+Each library package's `src/types.ts` (catalog, platform, player, sources) is its contract. Packages are consumed as
+TypeScript source (no prebuild).
 
 ## Platform selection
 
@@ -45,9 +46,10 @@ Only by **package export conditions**, never by runtime checks on the platform o
 `packages/player/src/types.ts`: close and confirm before opening, newest call wins, refusals are never retried, engines
 never retry by themselves, nothing probes or preloads, hidden means closed (a picture that floats in picture in
 picture closes when its window does) and what played or was opening opens again once the app shows: a title where it
-was, a live channel live, paused if it was, through `open`'s `reopen` (the controller's own open, with the account check: the provider may still count the stream that just closed), a live drop
-reopens only after a real offline → online change (through the same `reopen`), a live stream buffering for 20 s ends
-as 'network'. `play/` in the app is its only caller (oxlint's `monktv/no-playback`).
+was, a live channel live, paused if it was, through `open`'s `reopen` (the controller's own open, with the account
+check: the provider may still count the stream that just closed), a live drop reopens only after a real offline → online
+change (through the same `reopen`), a live stream buffering for 20 s ends as 'network'. `play/` in the app is its only
+caller (oxlint's `monktv/no-playback`).
 
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Warn if the account is busy_ on (default) a full
   account asks: Retry, Open anyway or Cancel. Within `RECENT_MS` (30 s) of our own stream from that source the full
@@ -265,8 +267,8 @@ extraction out. The client versions go stale: update them to the current YouTube
   ones are, so Search ranks once and a visit's heroes come from the whole page; when the answers are forgotten
   (`availability.gen`) a list shows its old answer until the new one is known. Off, every list is the same object as
   before. Lists of the user's own (Library, Watchlist row, Continue watching) are never filtered. One mechanism,
-  applied as data where each screen reads its lists: `useRowPages().get` (Movies, Series, View all, Search's Discover rows
-  and grid), Home's rows and heroes (`shownList` over its row data; a row it leaves empty keeps its data, as
+  applied as data where each screen reads its lists: `useRowPages().get` (Movies, Series, View all, Search's Discover
+  rows and grid), Home's rows and heroes (`shownList` over its row data; a row it leaves empty keeps its data, as
   `onlyRows` keeps every row Home holds, drawn or not, so it stays hidden and never comes back as a skeleton), and
   `shown` on Search's results, a person's, a service's and the title page's titles; a visit's heroes picked before the
   setting was on are filtered too.
@@ -346,9 +348,10 @@ extraction out. The client versions go stale: update them to the current YouTube
   keyword; genres remapped between films and series). Age ratings are films only, by the catalog's country (`CERTS`).
   Hide watched (films watched, series started: `watchedIds`) filters after loading; with it, or Hide unavailable,
   a grid pages until it shows something new (Hide watched) or a view's worth (`posterGrid` `fill`, Hide
-  unavailable) and waits for Load more after 5 pages in a row that show nothing (`useGridList`, `scanStep`); `useRowPages`
-  gives every list as it shows (`listGone`: nothing left to show). Grids page to TMDB's 500th page; a failed page keeps
-  the titles and ends with Retry. A row and its grid share one id, so the kept first page shows at once.
+  unavailable) and waits for Load more after 5 pages in a row that show nothing (`useGridList`, `scanStep`);
+  `useRowPages` gives every list as it shows (`listGone`: nothing left to show). Grids page to TMDB's 500th page; a
+  failed page keeps the titles and ends with Retry. A row and its grid share one id, so the kept first page shows at
+  once.
 - **Search** (`screens/search`): the field empty, recent searches (kept once a query found something, on
   submit or when a result opens: `createRecentRule`), the filter chips and five Discover rows of the chosen type, which
   give way to the filtered grid once a filter or sort is set (as Browse). A query hides the chips and keeps
@@ -465,11 +468,12 @@ extraction out. The client versions go stale: update them to the current YouTube
 ## App
 
 `packages/app/src`: `ui/` (theme, motion and shared components), `nav/` (a stack per section, Back ladder, `useBack`,
-`useKey`), `i18n/` (`LANGS`, the app languages; `useStrings({ en, it })`), `state/`, `play/`, `live/` (the live-TV layer TV, the player, Search,
-Browse and Settings share: channel store and guides, rows, grid, Schedule, shared cells; not a route), `shell/` (root,
-menu, routes, screen contract, video box), `screens/<id>/` (one per route). A piece two screens need lives in `ui/`
-(components) or a domain folder (`live/`, `play/`, `state/`). Known exceptions, left for later: some screens still
-import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet`, `player/Panels`' SubtitleLook).
+`useKey`), `i18n/` (`LANGS`, the app languages; `useStrings({ en, it })`), `state/`, `play/`, `live/` (the live-TV layer
+TV, the player, Search, Browse and Settings share: channel store and guides, rows, grid, Schedule, shared cells; not a
+route), `shell/` (root, menu, routes, screen contract, video box), `screens/<id>/` (one per route). A piece two screens
+need lives in `ui/` (components) or a domain folder (`live/`, `play/`, `state/`). Known exceptions, left for later: some
+screens still import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet`, `player/Panels`'
+SubtitleLook).
 
 - **Screens** default-export `(props: ScreenProps)` (`shell/screen.ts`): `params`, `saved`, `save(state)` (restore
   state lives in the nav entry) and `top`. Only the top screen is mounted, except with the iOS edge swipe, where the page
@@ -555,7 +559,8 @@ import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet
   card opens the title page, never plays); "Type on your phone" (`platform.phoneInput`): a one-time HTTP server on the
   TV's LAN address with a 128-bit token, private peers only, one POST, closed on Back, answer, 10 min or hide. The phone
   page never shows a value.
-- **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), mpv engine, Siri Remote through react-native-tvos; Menu is Back.
+- **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), mpv engine, Siri Remote through react-native-tvos;
+  Menu is Back.
 - **Web targets**: serve the web build over `http://` for IPTV (https pages block http streams). Chromium 68 (TVs,
   http://) lacks Web Locks, Wake Lock, `crypto.subtle`, `randomUUID`, `AbortSignal.any/timeout`: feature-detect.
   webOS 3 and 4 (Chromium 38, 53) also lack `Element.scrollTo`/`scrollBy` with options, `Node.isConnected` and
@@ -591,26 +596,26 @@ import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet
 Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured and rejected, Dec 2026). oxlint
 enforces the packages' order (`platform` imports no package; `player` and `catalog` only `platform`; `sources` only
 `platform` and the player's `/types`, the caller saying what the device plays; `app` only package roots and `/types`),
-that only `src/play/` and `state/app.ts` take the player's `playback` (screens get `src/play/`'s, without `open`), and no
-flex `gap` (Chromium 68); its own rules are in `scripts/oxlint-monktv.ts`. Static imports only: a dynamic `import()`
+that only `src/play/` and `state/app.ts` take the player's `playback` (screens get `src/play/`'s, without `open`), and
+no flex `gap` (Chromium 68); its own rules are in `scripts/oxlint-monktv.ts`. Static imports only: a dynamic `import()`
 is not checked. es-check gates the TV builds' syntax.
 
 TypeScript only, configs and scripts included. Node runs `.ts` itself (type stripping: erasable syntax only, imports
 name the `.ts` file); the root `tsconfig.json` typechecks what Node runs or loads as a tool's config (scripts,
-`fixtures/iptv`, `tests/`, the root `vitest.config.ts`, the Expo, Metro, React Native and Babel configs of `apps/native` and
-`apps/vega`, which are ESM: `"type": "module"`). Expo evaluates `app.config.ts` as CommonJS through its own
-transform: no `import.meta` there.
-`scripts/ts-only.ts` (first in `pnpm check`) fails on any `.js`/`.mjs`/`.cjs`/`.jsx` outside its allowlist; the only
-file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles only `index.js`).
+`fixtures/iptv`, `tests/`, the root `vitest.config.ts`, the Expo, Metro, React Native and Babel configs of `apps/native`
+and `apps/vega`, which are ESM: `"type": "module"`). Expo evaluates `app.config.ts` as CommonJS through its own
+transform: no `import.meta` there. `scripts/ts-only.ts` (first in `pnpm check`) fails on any `.js`/`.mjs`/`.cjs`/`.jsx`
+outside its allowlist; the only file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles only
+`index.js`).
 
 - `pnpm check` (`scripts/check.ts`): `scripts/ts-only.ts`, every typecheck, oxlint, `oxfmt --check`, Vitest and the five builds at once, each build's es-check as
   soon as it is built, build-contents once all are; a step's output prints whole when it ends, any failure fails it
   (about 25 s). Unit tests live in each package's `test/`; `packages/app` also keeps a pure module's test beside it
-  in `src/` (its README › Tests). Unit tests never wait on real timers meant for servers: the sources' host spacing (`http.ts` `spacing`) is
-  shortened in tests.
+  in `src/` (its README › Tests). Unit tests never wait on real timers meant for servers: the sources' host spacing
+  (`http.ts` `spacing`) is shortened in tests.
 - `tests/` (the mocks, `build-contents.ts`, `test-streams.ts`) is TypeScript that Node runs as it is (type stripping:
-  erasable syntax only, imports name their `.ts` files), typechecked by the root `tsconfig.json` (`pnpm check`'s "typecheck node"); the mocks export the
-  types of what they answer, and tests import them by their `.ts` names.
+  erasable syntax only, imports name their `.ts` files), typechecked by the root `tsconfig.json` (`pnpm check`'s
+  "typecheck node"); the mocks export the types of what they answer, and tests import them by their `.ts` names.
 
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
   and PINs, the guide and channels, search, Library, keys and taps through the sections), about 120 tests on 8
