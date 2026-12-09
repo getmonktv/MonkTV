@@ -38,6 +38,7 @@ import {
   Button,
   Dialog,
   Focusable,
+  Group,
   Line,
   ScrollPage,
   Text,
@@ -244,7 +245,7 @@ function PhoneRoot({
   if (deep)
     return (
       <Page header={{ title: t.title }} testID="settings-root">
-        {lines}
+        <Group>{lines}</Group>
       </Page>
     );
   return (
@@ -254,7 +255,7 @@ function PhoneRoot({
         testID="settings-root"
       >
         <PageTitle title={t.title} style={{ marginBottom: 20 }} />
-        {lines}
+        <Group>{lines}</Group>
       </ScrollPage>
     </View>
   );
@@ -489,10 +490,12 @@ function Toggle({
 function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <View testID="settings-playback">
-      <Toggle name="autoplayNext" label={t.autoplay} id="settings-autoplay" />
-      <Toggle name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
-      <Toggle name="checkInUse" label={t.checkInUse} id="settings-check-in-use" />
-      {trailers ? <Toggle name="trailers" label={t.trailers} id="settings-trailers" /> : null}
+      <Group>
+        <Toggle name="autoplayNext" label={t.autoplay} id="settings-autoplay" />
+        <Toggle name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
+        <Toggle name="checkInUse" label={t.checkInUse} id="settings-check-in-use" />
+        {trailers ? <Toggle name="trailers" label={t.trailers} id="settings-trailers" /> : null}
+      </Group>
       <AutoPick t={t} />
       <QualityFilters t={t} />
     </View>
@@ -549,58 +552,60 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <View testID="settings-tracks">
       <Section label={t.languagesSection} />
-      <Line
-        label={t.audioLanguage}
-        value={name(audio)}
-        chevron
-        focusKey="settings-audio"
-        testID="settings-audio"
-        onPress={() =>
-          setChoice({
-            title: t.audioLanguage,
-            options: withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) })),
-            value: audio,
-            onPick: (v) => settings.update(audioPatch(v)),
-          })
-        }
-      />
-      <Line
-        label={t.subtitleLanguage}
-        value={textName(text)}
-        chevron
-        focusKey="settings-subtitles"
-        testID="settings-subtitles"
-        onPress={() =>
-          setChoice({
-            title: t.subtitleLanguage,
-            options: withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) })),
-            value: text,
-            onPick: (v) => settings.update(textPatch(v, settings.getState())),
-          })
-        }
-      />
-      {text === 'off' ? null : (
+      <Group>
         <Line
-          label={t.secondSubtitleLanguage}
-          note={t.secondSubtitleNote}
-          value={secondName(second)}
+          label={t.audioLanguage}
+          value={name(audio)}
           chevron
-          focusKey="settings-subtitles-second"
-          testID="settings-subtitles-second"
+          focusKey="settings-audio"
+          testID="settings-audio"
           onPress={() =>
             setChoice({
-              title: t.secondSubtitleLanguage,
-              options: withCurrent([''].concat(MEDIA_LANGS.filter((v) => v !== text)), second).map((v) => ({
-                value: v,
-                label: secondName(v),
-              })),
-              value: second,
-              onPick: (v) => settings.update(secondPatch(v, settings.getState())),
+              title: t.audioLanguage,
+              options: withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) })),
+              value: audio,
+              onPick: (v) => settings.update(audioPatch(v)),
             })
           }
         />
-      )}
-      <Toggle name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
+        <Line
+          label={t.subtitleLanguage}
+          value={textName(text)}
+          chevron
+          focusKey="settings-subtitles"
+          testID="settings-subtitles"
+          onPress={() =>
+            setChoice({
+              title: t.subtitleLanguage,
+              options: withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) })),
+              value: text,
+              onPick: (v) => settings.update(textPatch(v, settings.getState())),
+            })
+          }
+        />
+        {text === 'off' ? null : (
+          <Line
+            label={t.secondSubtitleLanguage}
+            note={t.secondSubtitleNote}
+            value={secondName(second)}
+            chevron
+            focusKey="settings-subtitles-second"
+            testID="settings-subtitles-second"
+            onPress={() =>
+              setChoice({
+                title: t.secondSubtitleLanguage,
+                options: withCurrent([''].concat(MEDIA_LANGS.filter((v) => v !== text)), second).map((v) => ({
+                  value: v,
+                  label: secondName(v),
+                })),
+                value: second,
+                onPick: (v) => settings.update(secondPatch(v, settings.getState())),
+              })
+            }
+          />
+        )}
+        <Toggle name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
+      </Group>
       {hasLook() ? (
         <>
           <Section label={t.lookSection} />
@@ -691,23 +696,25 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
     });
   return (
     <View testID="settings-adult-page">
-      <Line
-        label={t.showAdult}
-        note={pin ? t.showAdultPinNote : undefined}
-        checked={adult}
-        focusKey="settings-adult"
-        testID="settings-adult"
-        onPress={toggle}
-      />
-      <Line
-        label={pin ? t.pinChange : t.pinSet}
-        focusKey="settings-pin"
-        testID="settings-pin"
-        onPress={pin ? change : setPin}
-      />
-      {pin ? (
-        <Line label={t.pinRemove} focusKey="settings-pin-remove" testID="settings-pin-remove" onPress={remove} />
-      ) : null}
+      <Group>
+        <Line
+          label={t.showAdult}
+          note={pin ? t.showAdultPinNote : undefined}
+          checked={adult}
+          focusKey="settings-adult"
+          testID="settings-adult"
+          onPress={toggle}
+        />
+        <Line
+          label={pin ? t.pinChange : t.pinSet}
+          focusKey="settings-pin"
+          testID="settings-pin"
+          onPress={pin ? change : setPin}
+        />
+        {pin ? (
+          <Line label={t.pinRemove} focusKey="settings-pin-remove" testID="settings-pin-remove" onPress={remove} />
+        ) : null}
+      </Group>
       {ask ? (
         <PinDialog
           key={ask.title + String(ask.check === undefined)}

@@ -35,6 +35,7 @@ import {
   EmptyState,
   FocusList,
   Focusable,
+  Group,
   Icon,
   Line,
   PhoneInput,
@@ -42,6 +43,7 @@ import {
   QrCode,
   ReorderList,
   Ring,
+  Rule,
   ringRoom,
   Sheet,
   Switch,
@@ -51,6 +53,7 @@ import {
   createListFocus,
   lineStyles,
   toast,
+  useRowFrame,
   useUi,
   type Ui,
   surface,
@@ -269,22 +272,24 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
         onPress={() => settings.update({ hideMissing: !settings.getState().hideMissing })}
       />
       <Section label={t.extras} testID="src-extras" />
-      {extras.map((e, i) => (
-        <ExtraRow
-          key={i}
-          pos={i}
-          entry={e}
-          line={rowLine(e, t, lang, {
-            syncing: syncing === e.id,
-            failed: !!failed[e.id],
-            account: undefined,
-            builtin: builtinIds.has(e.id),
-          })}
-          t={t}
-          go={go}
-          onSetUp={setSetting}
-        />
-      ))}
+      <Group>
+        {extras.map((e, i) => (
+          <ExtraRow
+            key={i}
+            pos={i}
+            entry={e}
+            line={rowLine(e, t, lang, {
+              syncing: syncing === e.id,
+              failed: !!failed[e.id],
+              account: undefined,
+              builtin: builtinIds.has(e.id),
+            })}
+            t={t}
+            go={go}
+            onSetUp={setSetting}
+          />
+        ))}
+      </Group>
       {setting ? <SetUpDialog t={t} entry={setting} onClose={() => setSetting(undefined)} /> : null}
     </View>
   );
@@ -405,22 +410,27 @@ const ExtraRow = memo(function ExtraRow({
   const st = lineStyles(u);
   const pad = u.size(16, 32);
   const key = `ext-${pos}`;
+  const frame = useRowFrame();
   return (
     <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'stretch',
-        minHeight: u.size(64, 104),
-        marginBottom: st.line.marginBottom,
-        borderRadius: u.radius.panel,
-        ...surface(color),
-      }}
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'stretch',
+          minHeight: u.size(64, 104),
+          marginBottom: st.line.marginBottom,
+          borderRadius: u.radius.panel,
+          ...surface(color),
+        },
+        frame.band,
+      ]}
     >
+      {frame.rule ? <Rule inset={pad} /> : null}
       <Focusable
         focusKey={key}
         testID={key}
         label={`${entry.name}, ${line.text}`}
-        ringRadius={u.radius.panel}
+        ringRadius={frame.corners}
         style={{ flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: pad, paddingRight: st.gap }}
         onPress={() => go({ page: 'source', id: entry.id }, key)}
       >
@@ -509,6 +519,8 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const close = (): void => setOverlay(undefined);
   const gives = givesText(entry.offers, t, lang);
   const said = guide && guideText(guide, t, lang, entry.kind);
+  // A built-in add-on: only its switch.
+  const own = !builtin;
   return (
     <Page header={{ title: entry.name }} testID="src-page">
       <View style={{ marginBottom: u.size(16, 32) }}>
@@ -549,15 +561,15 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           </View>
         ) : null}
       </View>
-      <Line
-        label={t.use}
-        checked={entry.enabled}
-        focusKey="src-use"
-        testID="src-use"
-        onPress={() => sources.setEnabled(id, !entry.enabled)}
-      />
-      {builtin ? null : (
-        <>
+      <Group>
+        <Line
+          label={t.use}
+          checked={entry.enabled}
+          focusKey="src-use"
+          testID="src-use"
+          onPress={() => sources.setEnabled(id, !entry.enabled)}
+        />
+        {own ? (
           <Line
             label={t.scopeLabel}
             value={entry.owner ? t.scopeMe : t.scopeAll}
@@ -565,31 +577,33 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             testID="src-scope"
             onPress={() => sources.setOwner(id, entry.owner ? undefined : profiles.now().id)}
           />
-          {source?.sync ? (
-            <Line
-              label={t.refresh}
-              dim={!entry.enabled || syncing}
-              focusKey="src-refresh"
-              testID="src-refresh"
-              onPress={refresh}
-            />
-          ) : null}
-          {entry.offers?.configurable ? (
-            <Line label={t.setUp} chevron focusKey="src-setup" testID="src-setup" onPress={() => setOverlay('setup')} />
-          ) : null}
-          {entry.offers?.rows ? (
-            <Line
-              label={t.homeRows}
-              value={String(entry.offers.rows)}
-              chevron
-              focusKey="src-rows"
-              testID="src-rows"
-              onPress={() => go({ page: 'home' }, 'src-rows')}
-            />
-          ) : null}
-          {source?.update ? (
-            <Line label={t.update} dim={updating} focusKey="src-update" testID="src-update" onPress={update} />
-          ) : null}
+        ) : null}
+        {own && source?.sync ? (
+          <Line
+            label={t.refresh}
+            dim={!entry.enabled || syncing}
+            focusKey="src-refresh"
+            testID="src-refresh"
+            onPress={refresh}
+          />
+        ) : null}
+        {own && entry.offers?.configurable ? (
+          <Line label={t.setUp} chevron focusKey="src-setup" testID="src-setup" onPress={() => setOverlay('setup')} />
+        ) : null}
+        {own && entry.offers?.rows ? (
+          <Line
+            label={t.homeRows}
+            value={String(entry.offers.rows)}
+            chevron
+            focusKey="src-rows"
+            testID="src-rows"
+            onPress={() => go({ page: 'home' }, 'src-rows')}
+          />
+        ) : null}
+        {own && source?.update ? (
+          <Line label={t.update} dim={updating} focusKey="src-update" testID="src-update" onPress={update} />
+        ) : null}
+        {own ? (
           <Line
             label={t.name}
             value={entry.name}
@@ -598,6 +612,8 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             testID="src-rename"
             onPress={() => setOverlay('rename')}
           />
+        ) : null}
+        {own ? (
           <Line
             label={t.editLink}
             chevron
@@ -605,24 +621,28 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             testID="src-edit"
             onPress={() => go({ page: 'edit', id }, 'src-edit')}
           />
-          {pos >= 0 && plays.length > 1 ? (
-            <Line
-              label={t.order}
-              value={t.orderOf.replace('{i}', String(pos + 1)).replace('{n}', String(plays.length))}
-              chevron
-              focusKey="src-order"
-              testID="src-order"
-              onPress={() => setOverlay('order')}
-            />
-          ) : null}
+        ) : null}
+        {own && pos >= 0 && plays.length > 1 ? (
+          <Line
+            label={t.order}
+            value={t.orderOf.replace('{i}', String(pos + 1)).replace('{n}', String(plays.length))}
+            chevron
+            focusKey="src-order"
+            testID="src-order"
+            onPress={() => setOverlay('order')}
+          />
+        ) : null}
+      </Group>
+      {builtin ? null : (
+        <>
           {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
-          {source?.setGuide ? (
-            <>
-              {said ? (
-                <Text variant="body" tone="bone" style={{ marginBottom: u.size(6, 10) }} testID="src-guide-status">
-                  {said}
-                </Text>
-              ) : null}
+          {source?.setGuide && said ? (
+            <Text variant="body" tone="bone" style={{ marginBottom: u.size(6, 10) }} testID="src-guide-status">
+              {said}
+            </Text>
+          ) : null}
+          <Group>
+            {source?.setGuide ? (
               <Line
                 label={t.guideLink}
                 value={guideStatus && t.guideLinkValue[guideLink(guideStatus)!]}
@@ -631,18 +651,18 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
                 testID="src-guide"
                 onPress={() => setOverlay('guide')}
               />
-            </>
-          ) : null}
-          {source?.setGuideShift ? (
-            <Line
-              label={t.shift}
-              value={shiftLabel(shift, t.shiftNone)}
-              chevron
-              focusKey="src-shift"
-              testID="src-shift"
-              onPress={() => setOverlay('shift')}
-            />
-          ) : null}
+            ) : null}
+            {source?.setGuideShift ? (
+              <Line
+                label={t.shift}
+                value={shiftLabel(shift, t.shiftNone)}
+                chevron
+                focusKey="src-shift"
+                testID="src-shift"
+                onPress={() => setOverlay('shift')}
+              />
+            ) : null}
+          </Group>
           {source?.channels ? (
             <>
               <Section label={t.channelsSection} />

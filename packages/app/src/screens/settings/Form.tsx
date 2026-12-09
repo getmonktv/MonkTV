@@ -12,6 +12,7 @@ import { nav } from '../../nav';
 import { playable, profiles, sources, useSources } from '../../state';
 import {
   Button,
+  Group,
   Line,
   PhoneInput,
   Segmented,
@@ -35,6 +36,7 @@ import {
   visibleNeeds,
   type AddErrorKey,
   type AddForm,
+  type AddGroup,
   type AddKind,
   type Asked,
   type Need,
@@ -105,30 +107,40 @@ export function KindList({
   const t = useStrings(strings);
   const u = useUi();
   useInitialFocus(focus ?? 'add-kind-link');
+  const line = (k: AddKind): ReactElement => {
+    const off = k === 'stalker' && !PORTALS;
+    const key = `add-kind-${k}`;
+    // Why it is dimmed: on the right where there is room, else in place of the note.
+    const why = !off ? { chevron: true } : u.stacked ? { note: t.appOnly } : { value: t.appOnly };
+    return (
+      <Line
+        key={k}
+        icon={KIND_ICON[k]}
+        label={t.kindName[k]}
+        note={t.kindNote[k]}
+        {...why}
+        dim={off}
+        focusKey={key}
+        testID={key}
+        onPress={() => (off ? toast(t.errors['app-only'], 'error') : onPick(k, key))}
+      />
+    );
+  };
+  // Each group's kinds in one block under its name; any link alone first.
+  const blocks: Array<{ group: AddGroup | undefined; kinds: AddKind[] }> = [];
+  for (const k of ADD_KINDS) {
+    const last = blocks[blocks.length - 1];
+    if (last && last.group === ADD_GROUP[k]) last.kinds.push(k);
+    else blocks.push({ group: ADD_GROUP[k], kinds: [k] });
+  }
   return (
     <View>
-      {ADD_KINDS.map((k, i) => {
-        const group = ADD_GROUP[k];
-        const off = k === 'stalker' && !PORTALS;
-        const key = `add-kind-${k}`;
-        // Why it is dimmed: on the right where there is room, else in place of the note.
-        const why = !off ? { chevron: true } : u.stacked ? { note: t.appOnly } : { value: t.appOnly };
-        return (
-          <View key={k}>
-            {group && group !== ADD_GROUP[ADD_KINDS[i - 1]!] ? <Section label={t.addGroups[group]} /> : null}
-            <Line
-              icon={KIND_ICON[k]}
-              label={t.kindName[k]}
-              note={t.kindNote[k]}
-              {...why}
-              dim={off}
-              focusKey={key}
-              testID={key}
-              onPress={() => (off ? toast(t.errors['app-only'], 'error') : onPick(k, key))}
-            />
-          </View>
-        );
-      })}
+      {blocks.map((b) => (
+        <View key={b.kinds[0]}>
+          {b.group ? <Section label={t.addGroups[b.group]} /> : null}
+          <Group>{b.kinds.map(line)}</Group>
+        </View>
+      ))}
     </View>
   );
 }

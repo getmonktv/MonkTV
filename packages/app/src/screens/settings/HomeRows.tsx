@@ -21,6 +21,7 @@ import { MAX_CUSTOM, moveName, settings, useCatalog, useSettings, type CustomRow
 import {
   font,
   Button,
+  Group,
   Line,
   Poster,
   Pulse,
@@ -535,15 +536,17 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
             ]}
           />
           <View style={{ height: gap }} />
-          {line('genre', t.genre, genreName ?? t.any)}
-          {line('years', t.years, filters.years ? yearsLabel(filters.years, lang) : t.any)}
-          {line(
-            'language',
-            t.language,
-            filters.language ? (t.langNames[filters.language as RowLang] ?? filters.language) : t.any,
-          )}
-          {catalog.region ? line('service', t.service, providerName ?? t.any) : null}
-          {line('order', t.order, sortName(t, filters.sort))}
+          <Group>
+            {line('genre', t.genre, genreName ?? t.any)}
+            {line('years', t.years, filters.years ? yearsLabel(filters.years, lang) : t.any)}
+            {line(
+              'language',
+              t.language,
+              filters.language ? (t.langNames[filters.language as RowLang] ?? filters.language) : t.any,
+            )}
+            {catalog.region ? line('service', t.service, providerName ?? t.any) : null}
+            {line('order', t.order, sortName(t, filters.sort))}
+          </Group>
         </>
       ) : (
         <TextField

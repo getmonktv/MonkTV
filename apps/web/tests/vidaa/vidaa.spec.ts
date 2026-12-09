@@ -279,6 +279,30 @@ test('V7. the live keys’ tip comes once a channel plays full screen and stays 
   expect((await stats()).maxStreams).toBe(1);
 });
 
+test("V8. Settings by a TV's remote: a section's rows are one block, a focused row filled to the block's corners", async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowDown', 1, 500);
+  await press(page, 'Enter', 1, 500);
+  expect(await focusedTestId(page)).toBe('settings-autoplay');
+  await shot(page, 'V8-settings-block-first');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('settings-auto-skip');
+  // Filled by the remote's focus: its own hairline goes, and it lies over the row under it, covering that one's.
+  await expect(page.getByTestId('settings-auto-skip').getByTestId('rule')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  expect(await page.getByTestId('settings-auto-skip').evaluate((e) => getComputedStyle(e).zIndex)).toBe('1');
+  await shot(page, 'V8-settings-block-middle');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('settings-check-in-use');
+  await shot(page, 'V8-settings-block-last');
+});
+
 test.describe('a U06.12 TV', () => {
   // Its engine's numbers (logged on the TV): a 1280×720 page, device pixel ratio 1.5, and that ratio reported again as
   // the visual viewport's pinch-zoom scale.

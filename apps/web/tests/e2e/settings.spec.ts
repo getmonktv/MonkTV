@@ -235,6 +235,21 @@ test.describe('TV', () => {
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('settings-check-in-use')).toHaveAttribute('aria-checked', 'false');
     await shot(page, 'SET10-tv-playback');
+    // The section's rows are one block: its last and first rows focused, their ring whole and no hairline beside them.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('settings-trailers');
+    await expect(page.getByTestId('settings-trailers').getByTestId('rule')).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await shot(page, 'SET10-tv-playback-block-last');
+    await press(page, 'ArrowUp', 3, 300);
+    expect(await focusedTestId(page)).toBe('settings-autoplay');
+    await expect(page.getByTestId('settings-auto-skip').getByTestId('rule')).not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await shot(page, 'SET10-tv-playback-block-first');
     await press(page, 'Escape', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-tab-playback');
     await press(page, 'ArrowUp', 1, 400);

@@ -16,6 +16,7 @@ import { settings, useSettings } from '../../state';
 import {
   FilterChip,
   FocusList,
+  Group,
   Icon,
   IconButton,
   Img,
@@ -32,6 +33,8 @@ import {
   lineStyles,
   media,
   ringRoom,
+  Rule,
+  useRowFrame,
   useUi,
   type IconName,
   type Ui,
@@ -310,8 +313,10 @@ function Stepper({
   const t = useStrings(strings);
   const st = lineStyles(u);
   const size = u.stacked ? u.button : u.px(64);
+  const frame = useRowFrame();
   return (
-    <View style={st.line} testID={id}>
+    <View style={[st.line, frame.band]} testID={id}>
+      {frame.rule ? <Rule inset={st.line.paddingHorizontal} /> : null}
       <View style={st.lineText}>
         <Text variant="body" numberOfLines={1} style={font('500')}>
           {label}
@@ -363,9 +368,14 @@ function Choice<T extends string>({
 }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
+  const frame = useRowFrame();
   // A phone puts the choices under the name, as wide as the line: three words do not fit beside it.
   return (
-    <View style={[st.line, u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null]} testID={id}>
+    <View
+      style={[st.line, frame.band, u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null]}
+      testID={id}
+    >
+      {frame.rule ? <Rule inset={st.line.paddingHorizontal} /> : null}
       {/* Beside it (TV), the name keeps its width and the choices give way. */}
       <View style={u.stacked ? { marginBottom: 8 } : [st.lineText, { flexShrink: 0, flexBasis: 'auto' }]}>
         <Text variant="body" numberOfLines={1} style={font('500')}>
@@ -453,44 +463,46 @@ export function SubtitleLook({ id, art, onUse }: { id: string; art?: string | un
   return (
     <View testID={`${id}-style`}>
       <SubtitleSample look={look} art={art} />
-      {c.subtitleSize ? (
-        <Stepper
-          id={`${id}-size`}
-          label={t.size}
-          value={look.size}
-          steps={SUB_SIZE}
-          text={pct(look.size)}
-          onChange={(v) => to({ size: v })}
-        />
-      ) : null}
-      {c.subtitleColor ? (
-        <Choice
-          id={`${id}-color`}
-          label={t.color}
-          value={look.color}
-          options={t.colors}
-          onChange={(v) => to({ color: v })}
-        />
-      ) : null}
-      {c.subtitleBackground ? (
-        <Choice
-          id={`${id}-background`}
-          label={t.background}
-          value={look.background}
-          options={t.backgrounds}
-          onChange={(v) => to({ background: v })}
-        />
-      ) : null}
-      {c.subtitlePosition ? (
-        <Stepper
-          id={`${id}-position`}
-          label={t.position}
-          value={look.position}
-          steps={SUB_POSITION}
-          text={look.position ? `+${pct(look.position)}` : pct(0)}
-          onChange={(v) => to({ position: v })}
-        />
-      ) : null}
+      <Group>
+        {c.subtitleSize ? (
+          <Stepper
+            id={`${id}-size`}
+            label={t.size}
+            value={look.size}
+            steps={SUB_SIZE}
+            text={pct(look.size)}
+            onChange={(v) => to({ size: v })}
+          />
+        ) : null}
+        {c.subtitleColor ? (
+          <Choice
+            id={`${id}-color`}
+            label={t.color}
+            value={look.color}
+            options={t.colors}
+            onChange={(v) => to({ color: v })}
+          />
+        ) : null}
+        {c.subtitleBackground ? (
+          <Choice
+            id={`${id}-background`}
+            label={t.background}
+            value={look.background}
+            options={t.backgrounds}
+            onChange={(v) => to({ background: v })}
+          />
+        ) : null}
+        {c.subtitlePosition ? (
+          <Stepper
+            id={`${id}-position`}
+            label={t.position}
+            value={look.position}
+            steps={SUB_POSITION}
+            text={look.position ? `+${pct(look.position)}` : pct(0)}
+            onChange={(v) => to({ position: v })}
+          />
+        ) : null}
+      </Group>
     </View>
   );
 }

@@ -1,7 +1,7 @@
 // Settings › Playback, as ARVIO's: the automatic pick's lowest and highest quality and largest file, and the quality
 // filters that hide matching sources on this device (play/pick.ts). A source picked by hand ignores the limits.
 import { useRef, useState, type ReactElement } from 'react';
-import { Button, Dialog, Line, TextField, type TextFieldHandle } from '../../ui';
+import { Button, Dialog, Group, Line, TextField, type TextFieldHandle } from '../../ui';
 import { settings, useSettings } from '../../state';
 import { FILTER_PRESETS, QUALITY_STEPS, SIZE_STEPS_GB, patternOf, type QualityFilter } from '../../play/pick';
 import { Actions, ChoiceSheet, Section, type ChoiceOption } from './controls';
@@ -52,9 +52,11 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <>
       <Section label={t.autoPick} note={t.autoPickNote} />
-      {line('autoMinQuality', qualityName(min, t.anyQuality))}
-      {line('autoMaxQuality', qualityName(max, t.noLimit))}
-      {line('autoMaxSizeGb', sizeName(size, t.noLimit))}
+      <Group>
+        {line('autoMinQuality', qualityName(min, t.anyQuality))}
+        {line('autoMaxQuality', qualityName(max, t.noLimit))}
+        {line('autoMaxSizeGb', sizeName(size, t.noLimit))}
+      </Group>
       {open && c ? (
         <ChoiceSheet
           title={c.title}
@@ -184,25 +186,27 @@ export function QualityFilters({ t }: { t: SettingsStrings }): ReactElement {
   return (
     <>
       <Section label={t.filters} />
-      {filters.map((f, i) => (
+      <Group>
+        {filters.map((f, i) => (
+          <Line
+            key={f.id}
+            label={f.name}
+            note={f.pattern}
+            value={f.on ? t.filterOn : t.filterOff}
+            chevron
+            focusKey={`settings-filter-${i}`}
+            testID={`settings-filter-${i}`}
+            onPress={() => setEdit({ filter: f })}
+          />
+        ))}
         <Line
-          key={f.id}
-          label={f.name}
-          note={f.pattern}
-          value={f.on ? t.filterOn : t.filterOff}
-          chevron
-          focusKey={`settings-filter-${i}`}
-          testID={`settings-filter-${i}`}
-          onPress={() => setEdit({ filter: f })}
+          label={t.addFilter}
+          icon="plus"
+          focusKey="settings-filter-add"
+          testID="settings-filter-add"
+          onPress={() => setEdit({})}
         />
-      ))}
-      <Line
-        label={t.addFilter}
-        icon="plus"
-        focusKey="settings-filter-add"
-        testID="settings-filter-add"
-        onPress={() => setEdit({})}
-      />
+      </Group>
       {edit ? <FilterDialog t={t} filter={edit.filter} onClose={() => setEdit(undefined)} /> : null}
     </>
   );
