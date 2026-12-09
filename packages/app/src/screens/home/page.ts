@@ -180,7 +180,7 @@ export function useStartTitle(leave: () => void) {
   return useCallback(
     (title: Title, e: ContinueEntry | undefined, fromStart: boolean | undefined = e?.upNext) => {
       if (!sources.getState().entries.some((x) => x.enabled && playable(x))) {
-        toast(pt['no-sources'], 'still');
+        toast(pt.failures['no-sources'].toast, 'still');
         return;
       }
       leave();

@@ -806,7 +806,7 @@ export function MiniPlayer({
   const nn = nowNextOf(guide, item.channel.id, now);
   const onAir = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
   const plate = !plays || preview.stopped !== undefined;
-  const again = (): void => replay(item, (m) => toast(pt[m], messageTone(m)));
+  const again = (): void => replay(item, (m) => toast(pt.failures[m].toast, messageTone(m)));
   const btn = 44;
   // Over video (or its plate): the media palette, in every theme.
   return (
@@ -823,7 +823,7 @@ export function MiniPlayer({
                   style={{ textAlign: 'center' }}
                   testID="live-failure"
                 >
-                  {pt[preview.stopped]}
+                  {pt.failures[preview.stopped].toast}
                 </Text>
                 <View style={{ flexDirection: 'row', marginTop: 14 }}>
                   <View style={{ marginRight: 16 }}>

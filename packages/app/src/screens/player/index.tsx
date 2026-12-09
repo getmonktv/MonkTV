@@ -32,10 +32,13 @@ import {
   usePlayback,
   useWaiting,
   playback,
+  playStrings,
   type NextEpisode,
+  type PlayMessage,
   type Playing,
   type PlayState,
 } from '../../play';
+import type { Failure, PlayStrings } from '../../play/strings';
 import { platform } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
@@ -229,13 +232,14 @@ const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as c
 
 function failureText(
   t: PlayerStrings,
+  pt: PlayStrings,
   message: string,
   title: boolean,
   browser?: BrowserLimit,
-): { title: string; body: string } {
+): Failure {
   if (browser) return t.browser[browser];
-  const m = message as keyof PlayerStrings['failures'];
-  return (!title && t.channelFailures[m]) || t.failures[m] || t.failures.network;
+  const m = message as PlayMessage;
+  return (!title && pt.channelFailures[m]) || pt.failures[m] || pt.failures.network;
 }
 
 /** The MonkTV app for this device, where the browser cannot play what it can (web builds only). */
@@ -246,6 +250,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const { gear } = useChrome();
   const { u } = frame;
   const t = useStrings(strings);
+  const pt = useStrings(playStrings);
   const lang = useLang();
   const autoplay = useSettings((s) => s.autoplayNext);
   const autoSkip = useSettings((s) => s.autoSkip);
@@ -1566,7 +1571,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     ) : null;
 
   const failText = failure
-    ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser)
+    ? failureText(t, pt, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser)
     : undefined;
 
   if (small)

@@ -616,7 +616,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       nav.push('player');
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
         if (!out.ok && 'message' in out && nav.top().screen === 'search')
-          toast(pt[out.message], messageTone(out.message));
+          toast(pt.failures[out.message].toast, messageTone(out.message));
       });
     },
     [leave, pt],

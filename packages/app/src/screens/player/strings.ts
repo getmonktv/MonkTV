@@ -1,11 +1,6 @@
 import type { Dict } from '../../i18n';
 import type { BrowserLimit, PipRefusal } from '@monktv/player/types';
-import type { PlayMessage } from '../../play';
-
-interface Failure {
-  title: string;
-  body: string;
-}
+import type { Failure } from '../../play/strings';
 
 export interface PlayerStrings {
   play: string;
@@ -110,7 +105,6 @@ export interface PlayerStrings {
   /** The live channel list over the picture: its button, and the a11y of its close button. */
   channels: string;
   closeChannels: string;
-  failures: Record<PlayMessage, Failure>;
   /** In a browser, what it cannot do that the app can: these replace the failure's words. */
   browser: Record<BrowserLimit, Failure>;
   /** The button to the MonkTV app for this device. */
@@ -123,8 +117,6 @@ export interface PlayerStrings {
   toLive: string;
   behind: string;
   full: string;
-  /** A channel cannot pick another source: these replace the title wording. */
-  channelFailures: Partial<Record<PlayMessage, Failure>>;
 }
 
 export const strings: Dict<PlayerStrings> = {
@@ -243,57 +235,6 @@ export const strings: Dict<PlayerStrings> = {
     pipStop: 'Stop',
     channels: 'Channels',
     closeChannels: 'Close the channel list',
-    failures: {
-      refused: {
-        title: 'The server refused this video',
-        body: 'It refused the file or did not send one that plays. Pick another source, or try again later.',
-      },
-      'refused-shared': {
-        title: 'Your provider refused the stream',
-        body: 'Your account may be in use on another device, or still counts the last stream. Stop it there, or wait a few seconds, then try again.',
-      },
-      busy: { title: 'The app is playing in another window', body: 'Close the other tab or window, then try again.' },
-      offline: { title: 'You are offline', body: 'Check the connection, then try again.' },
-      network: { title: 'Your provider did not answer', body: 'Try again in a moment, or pick another source.' },
-      'not-found': {
-        title: 'This video is no longer available',
-        body: 'Your provider removed it. Pick another source.',
-      },
-      unsupported: { title: 'This device cannot play this format', body: 'Pick another source for this title.' },
-      'no-sources': { title: 'Add a source to watch', body: 'Sources are added in Settings.' },
-      'nothing-found': {
-        title: 'None of your sources has this title',
-        body: 'Pick a source on the title page, or add another source.',
-      },
-      unsure: {
-        title: 'This may be a different title',
-        body: 'Your sources have something close, but not surely this. Pick it on the title page if it is.',
-      },
-      limits: {
-        title: 'Outside your quality limits',
-        body: 'Your sources have it, outside what Settings › Playback lets play by itself. Pick a source on the title page.',
-      },
-      'not-ready': {
-        title: 'Your source is still loading',
-        body: 'Its list of movies and series has not loaded yet. Try again in a moment.',
-      },
-      'not-searched': {
-        title: 'Your sources could not be searched',
-        body: 'The title page shows why. Try again in a moment.',
-      },
-      'in-use': {
-        title: 'Your account is in use',
-        body: 'Nothing was opened. Stop the stream on another device, or wait a few seconds, then try again.',
-      },
-    },
-    channelFailures: {
-      'not-found': {
-        title: 'This channel is no longer available',
-        body: 'Your provider removed it. Try again later, or pick another channel.',
-      },
-      unsupported: { title: 'This device cannot play this format', body: 'Pick another channel.' },
-      network: { title: 'Your provider did not answer', body: 'Try again in a moment.' },
-    },
   },
   it: {
     play: 'Riproduci',
@@ -410,62 +351,5 @@ export const strings: Dict<PlayerStrings> = {
     pipStop: 'Interrompi',
     channels: 'Canali',
     closeChannels: "Chiudi l'elenco dei canali",
-    failures: {
-      refused: {
-        title: 'Il server ha rifiutato questo video',
-        body: 'Ha rifiutato il file o non ne ha inviato uno riproducibile. Scegli un’altra fonte o riprova più tardi.',
-      },
-      'refused-shared': {
-        title: 'Il provider ha rifiutato lo stream',
-        body: 'Il tuo account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Fermalo lì o attendi qualche secondo, poi riprova.',
-      },
-      busy: {
-        title: 'L’app è in riproduzione in un’altra finestra',
-        body: 'Chiudi l’altra scheda o finestra, poi riprova.',
-      },
-      offline: { title: 'Sei offline', body: 'Controlla la connessione, poi riprova.' },
-      network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco o scegli un’altra fonte.' },
-      'not-found': {
-        title: 'Questo video non è più disponibile',
-        body: 'Il provider lo ha rimosso. Scegli un’altra fonte.',
-      },
-      unsupported: {
-        title: 'Questo dispositivo non può riprodurre questo formato',
-        body: 'Scegli un’altra fonte per questo titolo.',
-      },
-      'no-sources': { title: 'Aggiungi una fonte per guardare', body: 'Le fonti si aggiungono in Opzioni.' },
-      'nothing-found': {
-        title: 'Nessuna delle tue fonti ha questo titolo',
-        body: 'Scegli una fonte nella pagina del titolo o aggiungine un’altra.',
-      },
-      unsure: {
-        title: 'Potrebbe essere un altro titolo',
-        body: 'Le tue fonti hanno qualcosa di simile, ma non per forza questo. Sceglilo nella pagina del titolo se è lui.',
-      },
-      limits: {
-        title: 'Fuori dai tuoi limiti di qualità',
-        body: 'Le tue fonti lo hanno, fuori da ciò che Opzioni › Riproduzione fa partire da solo. Scegli una fonte nella pagina del titolo.',
-      },
-      'not-ready': {
-        title: 'La fonte sta ancora caricando',
-        body: 'Il suo elenco di film e serie non è ancora caricato. Riprova tra poco.',
-      },
-      'not-searched': {
-        title: 'Non è stato possibile cercare nelle tue fonti',
-        body: 'La pagina del titolo mostra perché. Riprova tra poco.',
-      },
-      'in-use': {
-        title: 'L’account è in uso',
-        body: 'Non è stato aperto nulla. Ferma lo stream sull’altro dispositivo o attendi qualche secondo, poi riprova.',
-      },
-    },
-    channelFailures: {
-      'not-found': {
-        title: 'Questo canale non è più disponibile',
-        body: 'Il provider lo ha rimosso. Riprova più tardi o scegli un altro canale.',
-      },
-      unsupported: { title: 'Questo dispositivo non può riprodurre questo formato', body: 'Scegli un altro canale.' },
-      network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco.' },
-    },
   },
 };

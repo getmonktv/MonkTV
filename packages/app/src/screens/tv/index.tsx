@@ -411,7 +411,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       const shown = latest.current.rows;
       const list = zap ?? (shown.indexOf(row.source.entry.id, row.channel) >= 0 ? shown : [row]);
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
-        if (!out.ok && 'message' in out && nav.top().screen === 'tv') toast(pt[out.message], messageTone(out.message));
+        if (!out.ok && 'message' in out && nav.top().screen === 'tv')
+          toast(pt.failures[out.message].toast, messageTone(out.message));
       });
     },
     [full, pt],
@@ -1256,7 +1257,7 @@ function Band({
                 style={{ textAlign: 'center' }}
                 testID="live-failure"
               >
-                {pt[preview.stopped]}
+                {pt.failures[preview.stopped].toast}
               </Text>
             ) : plated ? (
               <LogoPlate uri={plated.logo} name={plated.name} width={u.px(200)} height={u.px(120)} />
