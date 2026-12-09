@@ -84,7 +84,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 | pressed (`accentHi`)  | Seal-deep     | Seal-deep   | every pressed fill                                                                                 |
 | onAccent (`onAccent`) | Night         | Night       | labels on Seal                                                                                     |
 | onPressed (new)       | Paper         | Paper       | labels and glyphs on a pressed (Seal-deep) fill: 5.15                                              |
-| cover (`dimK`)        | Night 72 %    | Ink 38 %    | behind dialogs and sheets                                                                          |
+| cover (`cover`)       | Night 72 %    | Ink 38 %    | behind dialogs and sheets                                                                          |
 
 - **The player** (`media`) is always Night: Paper text on the scrim, letterbox Night. Buffered on the seek bar is
   Paper 35 % (fill against it 3.59).
@@ -406,7 +406,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
   tap target kept; after 3 s "Waiting for the stream…" on the scrim
 - **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: the refused line, no mark
-- **Busy lists** (`EpisodesSheet` and every other `ActivityIndicator`): the ring (`Busy`: the same ensō and arc,
+- **Busy lists** (`EpisodesSheet` and every other busy indicator): the ring (`Busy`: the same ensō and arc,
   no face, as over video) 24/40, after 400 ms
 - **Playback error** (player failure card): One eye open 64/112, Stone Play; no red; the focused action fills as
   usual; `refused-shared` and `in-use`: today's words
