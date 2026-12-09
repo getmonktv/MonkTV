@@ -147,7 +147,6 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   };
 }
 
-// Display chips: one per group, languages all, size last.
 /** Request headers an add-on asks for (proxyHeaders.request); false when one cannot be sent as it is. */
 function headersOf(v: unknown): Record<string, string> | undefined | false {
   const o = obj(v),
