@@ -22,10 +22,10 @@ import {
   useUser,
   type UserEntry,
 } from '../state';
+import { channelKeyParts } from '../state/user';
 import {
   buildRail,
   createEpgBatcher,
-  keyParts,
   known,
   liveIndex,
   liveRow,
@@ -59,7 +59,7 @@ async function findKept(list: readonly SourceLive[], g: number, into: Map<string
   const keys = favouriteKeys().concat(recentKeys(user.getState().entries));
   for (const k of keys) {
     if (into.has(k)) continue;
-    const p = keyParts(k);
+    const p = channelKeyParts(k);
     const d = p ? by.get(p.sourceId) : undefined;
     if (!d) continue;
     const l = want.get(d);
@@ -71,7 +71,7 @@ async function findKept(list: readonly SourceLive[], g: number, into: Map<string
     Array.from(want, async ([d, ks]) => {
       let found: number[] = [];
       try {
-        found = await d.list.find(ks.map((k) => keyParts(k)!.id));
+        found = await d.list.find(ks.map((k) => channelKeyParts(k)!.id));
       } catch {
         /* none found */
       }
@@ -393,7 +393,7 @@ export function useKeptRow(key: string | undefined, idx: LiveIndex): LiveRow | u
   const [got, setGot] = useState<LiveRow | undefined>(undefined);
   const kept = useStore(liveData, (s) => s.kept);
   useEffect(() => {
-    const p = key ? keyParts(key) : undefined;
+    const p = key ? channelKeyParts(key) : undefined;
     const pos = key ? known.get(key) : undefined;
     const d = p ? idx.of.get(p.sourceId)?.d : undefined;
     if (!p || !d || pos === undefined || !shows(idx, p.sourceId, pos)) {

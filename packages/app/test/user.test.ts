@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
-import { channelKey, createUser, minutesLeft, titleKey } from '../src/state/user';
+import { channelKey, channelKeyParts, createUser, minutesLeft, titleKey } from '../src/state/user';
 import { testKv } from './kv';
 
 const movie: Title = {
@@ -26,6 +26,13 @@ describe('user store', () => {
     expect(titleKey(movie)).toBe('tmdb:movie:603');
     expect(titleKey(series, 2, 5)).toBe('tmdb:tv:1399:2:5');
     expect(channelKey('src_a', '42')).toBe('live:src_a:42');
+  });
+
+  it('reads a channel key back, and nothing else', () => {
+    expect(channelKeyParts(channelKey('src_a', '42'))).toEqual({ sourceId: 'src_a', id: '42' });
+    expect(channelKeyParts(channelKey('s', 'a:b'))).toEqual({ sourceId: 's', id: 'a:b' });
+    expect(channelKeyParts(titleKey(movie))).toBeUndefined();
+    expect(channelKeyParts('live::42')).toBeUndefined();
   });
 
   it('minutes left: whole, at least 1, the same for Home and the title page', () => {

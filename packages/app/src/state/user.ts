@@ -81,8 +81,17 @@ function isoDay(d: Date): string {
   const two = (n: number): string => (n < 10 ? '0' : '') + n;
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
+const LIVE = 'live:';
+/** A channel's key in Favourites, Recent and last used (kept in kv): `live:<source id>:<channel id>`. */
 export function channelKey(sourceId: string, channelId: string): string {
-  return `live:${sourceId}:${channelId}`;
+  return LIVE + sourceId + ':' + channelId;
+}
+/** A channel key's source id and channel id; undefined for any other key. */
+export function channelKeyParts(key: string): { sourceId: string; id: string } | undefined {
+  const i = key.indexOf(':', LIVE.length);
+  return key.startsWith(LIVE) && i > LIVE.length
+    ? { sourceId: key.slice(LIVE.length, i), id: key.slice(i + 1) }
+    : undefined;
 }
 
 /** Whole minutes left of a started title, at least 1 (Home and the title page say the same). Undefined without a

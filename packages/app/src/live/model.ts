@@ -13,6 +13,7 @@ import {
   type Source,
 } from '@monktv/sources';
 import { groupHidden, groupShut, orderNames, type GroupPrefs, type OpenGroups } from '../state/settings';
+import { channelKey, channelKeyParts } from '../state/user';
 
 /** One source's channels and guide, as loaded for Live, the Guide and Search. */
 export interface SourceLive {
@@ -61,13 +62,6 @@ type Groups = Readonly<Record<string, GroupPrefs>>;
 const NO_GROUPS: Groups = {};
 const NO_OPEN: OpenGroups = {};
 
-export const liveKey = (sourceId: string, channelId: string): string => `live:${sourceId}:${channelId}`;
-/** A channel key's source id and channel id. */
-export function keyParts(key: string): { sourceId: string; id: string } | undefined {
-  const i = key.indexOf(':', 5);
-  return key.startsWith('live:') && i > 5 ? { sourceId: key.slice(5, i), id: key.slice(i + 1) } : undefined;
-}
-
 /** The positions of the channels the user keeps (Favourites, Recent) in their source's list: found once per list
  *  (an index, no page read), so these lists and their counts need no channel in memory. −1: no longer in the list. */
 export const known = new Map<string, number>();
@@ -77,7 +71,7 @@ const made = new WeakMap<Channel, LiveRow>();
 export function liveRow(source: Source, channel: Channel): LiveRow {
   let r = made.get(channel);
   if (!r || r.source !== source) {
-    const key = liveKey(source.entry.id, channel.id);
+    const key = channelKey(source.entry.id, channel.id);
     const pos = channel.pos ?? known.get(key) ?? -1;
     r = { key, source, channel, num: channel.number ?? pos + 1, pos };
     made.set(channel, r);
@@ -86,7 +80,7 @@ export function liveRow(source: Source, channel: Channel): LiveRow {
 }
 
 /** Where a source's channel is in its list: as read, else as found for the channels the user keeps. */
-const posOf = (sourceId: string, c: Channel): number => c.pos ?? known.get(liveKey(sourceId, c.id)) ?? -1;
+const posOf = (sourceId: string, c: Channel): number => c.pos ?? known.get(channelKey(sourceId, c.id)) ?? -1;
 
 /** A list of rows read on demand: what TV, the player's list and CH± walk. A row whose page is not in memory is
  *  undefined (a placeholder shows) until `get` read it. */
@@ -352,7 +346,7 @@ function keptRows(idx: LiveIndex, keys: readonly string[], names?: (key: string)
   const items: Array<{ d: SourceLive; pos: number }> = [];
   const shown: string[] = [];
   for (const k of keys) {
-    const p = keyParts(k);
+    const p = channelKeyParts(k);
     const pos = known.get(k);
     if (!p || pos === undefined || !shows(idx, p.sourceId, pos)) continue;
     items.push({ d: idx.of.get(p.sourceId)!.d, pos });

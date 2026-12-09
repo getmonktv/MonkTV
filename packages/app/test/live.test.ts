@@ -11,7 +11,6 @@ import {
   findByNumber,
   known,
   liveIndex,
-  liveKey,
   liveRow,
   matchGroups,
   monogram,
@@ -39,6 +38,7 @@ import {
   shiftStart,
   windowSec,
 } from '../src/live/grid';
+import { channelKey } from '../src/state/user';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
 
@@ -112,8 +112,8 @@ describe('live rail and rows', () => {
     expect(shows(all, 'a', 0)).toBe(false);
     // A number of a hidden channel reaches nothing.
     expect(findByNumber(101, NO_ROWS, all, 'a')).toBeUndefined();
-    known.set(liveKey('a', '1'), 0);
-    const rail = buildRail(all, [liveKey('a', '1')], [], labels, groups);
+    known.set(channelKey('a', '1'), 0);
+    const rail = buildRail(all, [channelKey('a', '1')], [], labels, groups);
     expect(rail.map((e) => e.id)).toEqual(['all:a', 'g:a:Sport', 'all:b', 'g:b:Kids']);
     expect(rail[0]!.count).toBe(1);
   });
@@ -126,8 +126,8 @@ describe('live rail and rows', () => {
     expect(all.of.get('a')!.shut).toEqual(new Map([['News', 2]]));
     // Its numbers reach nothing, its favourites are gone, and CH± never walks it.
     expect(findByNumber(101, NO_ROWS, all, 'a')).toBeUndefined();
-    known.set(liveKey('a', '1'), 0);
-    const elsewhere = buildRail(all, [liveKey('a', '1')], [], labels, groups);
+    known.set(channelKey('a', '1'), 0);
+    const elsewhere = buildRail(all, [channelKey('a', '1')], [], labels, groups);
     expect(elsewhere.map((e) => e.id)).toEqual(['all:a', 'g:a:Sport', 'all:b', 'g:b:Kids']);
     expect(elsewhere[0]!.count).toBe(1);
     const tv = buildRail(all, [], [], labels, groups, true);
@@ -190,11 +190,11 @@ describe('live rail and rows', () => {
   it('puts Favourites and Recent first, only with channels it still has, and one source reads "All channels"', () => {
     const one = data.slice(0, 1);
     const all = liveIndex(one, false);
-    const favs = [liveKey('a', '4'), liveKey('gone', '9')];
-    known.set(liveKey('a', '4'), 3);
-    known.set(liveKey('a', '2'), 1);
-    known.set(liveKey('gone', '9'), -1);
-    const rail = buildRail(all, favs, [liveKey('a', '2')], labels);
+    const favs = [channelKey('a', '4'), channelKey('gone', '9')];
+    known.set(channelKey('a', '4'), 3);
+    known.set(channelKey('a', '2'), 1);
+    known.set(channelKey('gone', '9'), -1);
+    const rail = buildRail(all, favs, [channelKey('a', '2')], labels);
     expect(rail.slice(0, 3).map((e) => [e.id, e.label, e.count])).toEqual([
       ['fav', 'Favourites', 1],
       ['recent', 'Recent', 1],
@@ -239,7 +239,7 @@ describe('live rail and rows', () => {
     const found = await searchChannels(all, 'channel', 10, new AbortController().signal);
     expect(found.map((m) => m.row.channel.id)).toEqual(['1', '4', 'x']);
     expect((await searchChannels(all, 'x', 10, new AbortController().signal)).map((m) => m.row.key)).toEqual([
-      liveKey('b', 'x'),
+      channelKey('b', 'x'),
     ]);
   });
 });
