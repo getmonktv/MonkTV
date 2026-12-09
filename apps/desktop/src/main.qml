@@ -13,7 +13,7 @@ Window {
     height: 720
     visible: true
     title: "MonkTV"
-    color: "#0a1326"
+    color: "#0F0D0B"
     // A minimized window is a hidden page: the player closes its stream, as for a hidden tab or a backgrounded app.
     readonly property bool shown: visibility !== Window.Minimized && visibility !== Window.Hidden
 
