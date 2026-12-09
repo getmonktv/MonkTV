@@ -2,10 +2,19 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "react"],
   "jsPlugins": ["./scripts/oxlint-monktv.ts"],
-  "categories": { "correctness": "error" },
+  "categories": {
+    "correctness": "error"
+  },
   "ignorePatterns": ["**/dist/**", "apps/native/android/**", "apps/native/ios/**", "apps/vega/build/**"],
   "rules": {
-    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "caughtErrors": "none", "ignoreRestSiblings": true }],
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true
+      }
+    ],
     "no-control-regex": "off",
     "unicorn/no-useless-spread": "off",
     "unicorn/prefer-string-starts-ends-with": "off",
@@ -17,6 +26,38 @@
     "react/set-state-in-effect": "off"
   },
   "overrides": [
+    {
+      "files": ["packages/platform/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@monktv/",
+                "message": "The platform is the bottom layer: it imports no other package."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/player/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@monktv/(app|sources|catalog)(/|$)",
+                "message": "The player knows only @monktv/platform."
+              }
+            ]
+          }
+        ]
+      }
+    },
     {
       "files": ["packages/app/src/**"],
       "rules": {
@@ -49,7 +90,9 @@
     {
       "files": ["packages/app/src/**"],
       "excludeFiles": ["packages/app/src/play/**", "packages/app/src/state/app.ts"],
-      "rules": { "monktv/no-playback": "error" }
+      "rules": {
+        "monktv/no-playback": "error"
+      }
     },
     {
       "files": ["packages/sources/src/**"],
@@ -61,6 +104,10 @@
               {
                 "regex": "^@monktv/player$",
                 "message": "Sources import only @monktv/player/types: what the device plays comes from the caller (stream()'s ts)."
+              },
+              {
+                "regex": "^@monktv/(app|catalog)(/|$)",
+                "message": "Sources know only @monktv/platform and the player's contract."
               }
             ]
           }
@@ -74,7 +121,14 @@
           "error",
           {
             "patterns": [
-              { "regex": "^@monktv/sources(/|$)|(^|/)sources/src(/|$)", "message": "Catalogs never know the sources." }
+              {
+                "regex": "^@monktv/sources(/|$)|(^|/)sources/src(/|$)",
+                "message": "Catalogs never know the sources."
+              },
+              {
+                "regex": "^@monktv/(app|player)(/|$)",
+                "message": "Catalogs know only @monktv/platform."
+              }
             ]
           }
         ]
