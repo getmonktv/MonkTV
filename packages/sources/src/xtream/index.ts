@@ -2,7 +2,7 @@
 // the stored login; `inUse()` reads the account's count of open streams (player_api, an API call).
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
-import { getJson, getJsonItems } from '../core/http';
+import { getJson, getJsonItems, streamError } from '../core/http';
 import type { GetOptions } from '../core/http';
 import { listSource, titleFields } from '../core/library';
 import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
@@ -369,21 +369,23 @@ export function open(entry: SourceEntry): Source {
 
   /** player_api's count of open streams. */
   async function inUse(signal: AbortSignal): Promise<InUse | undefined> {
-    const l = await login();
     let ui: J;
     try {
       // The user pressed Play: an earlier refusal during a sync does not stop this one request.
-      ui = await refresh(l, { signal, scope: id, force: true, timeout: 10_000 });
+      ui = await refresh(await login(), { signal, scope: id, force: true, timeout: 10_000 });
     } catch (e) {
-      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired'))
-        throw new StreamError('refused', e.message);
-      throw e;
+      throw streamError(e);
     }
     const max = int(ui.max_connections);
     return max ? { active: num(ui.active_cons) || 0, max } : undefined;
   }
 
-  async function stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream> {
+  const stream = (key: string, _signal: AbortSignal, catchup?: Programme): Promise<Stream> =>
+    build(key, catchup).catch((e: unknown) => {
+      throw streamError(e);
+    });
+
+  async function build(key: string, catchup?: Programme): Promise<Stream> {
     const m = /^(?:([me]):)?(\d+)(?:#\d+)?(?:\.([a-z0-9]{1,5}))?$/i.exec(key);
     if (!m) throw new StreamError('not-found', 'This item is not in this source.');
     const l = await login();

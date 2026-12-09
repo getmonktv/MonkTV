@@ -164,4 +164,14 @@ describe('a signed-in server', () => {
   it('an item the server no longer has is not-found, not a network failure', async () => {
     await expect(src.stream(`${movieId(999)}.mp4`, signal())).rejects.toMatchObject({ reason: 'not-found' });
   });
+
+  it('a sign-in that is gone refuses the stream, as every kind', async () => {
+    const e = await add({ url: jf.url, user: USER, pass: PASSWORD });
+    const gone = await openSource(e);
+    await platform.secrets.del(`source:${e.id}`);
+    await expect(gone.stream(`${movieId(1)}.mp4`, signal())).rejects.toMatchObject({
+      name: 'StreamError',
+      reason: 'refused',
+    });
+  });
 });

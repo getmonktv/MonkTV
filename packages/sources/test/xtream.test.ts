@@ -399,4 +399,13 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     expect(await reason(src.sync!(signal()))).toBe('expired');
     expect(await reason(src.inUse!(signal()))).toBe('refused');
   });
+
+  it('a login that is gone refuses the stream (a StreamError, as every kind)', async () => {
+    const e = await add({ url: m.url, user: U, pass: P });
+    const src = await openSource(e);
+    await platform.secrets.del(`source:${e.id}`);
+    const err = await src.stream('10001', signal()).catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(StreamError);
+    expect(err).toMatchObject({ reason: 'refused' });
+  });
 });

@@ -3,6 +3,7 @@
 // for its Retry-After (clamped), a 401/403 blocks it for 5 minutes, so a sync never hammers a server that said no.
 // GETs stay simple requests (no headers where browser rules apply), so CORS needs no preflight unless a kind asks.
 import { platform } from '@monktv/platform';
+import { StreamError } from '@monktv/player/types';
 import { SourceError } from '../types';
 import type { SourceErrorReason } from '../types';
 import { byteMeter } from './progress';
@@ -91,6 +92,14 @@ export function statusError(status: number): SourceError {
   if (status === 404 || status === 410)
     return new SourceError('not-a-source', `Nothing was found at this address (HTTP ${status}).`);
   return new SourceError('unreachable', `The server answered HTTP ${status}.`);
+}
+
+/** What stream() and inUse() throw for `e`: a refused or expired login refuses the stream (StreamError 'refused');
+ *  anything else (a StreamError, an abort, another source error, which the player ends as 'network') as it is. */
+export function streamError(e: unknown): unknown {
+  return e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired')
+    ? new StreamError('refused', e.message)
+    : e;
 }
 
 /** Errors of a server that did not answer in time (isTimeout). */

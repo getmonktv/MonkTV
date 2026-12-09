@@ -7,7 +7,7 @@
 // for the last RECENT titles per add-on; stream() asks again, because links can carry tokens that expire.
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
-import { getJson } from '../core/http';
+import { getJson, streamError } from '../core/http';
 import { formatOfExt } from '../core/match';
 import { best, containerOfName, described, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
@@ -338,7 +338,9 @@ export function open(entry: SourceEntry): Source {
     async stream(key, signal) {
       const m = /^(movie|series)\/([^/]+)\//.exec(key);
       if (!m) throw new StreamError('not-found', 'This stream is not from this add-on.');
-      const list = await ask(m[1]!, m[2]!, signal);
+      const list = await ask(m[1]!, m[2]!, signal).catch((e: unknown) => {
+        throw streamError(e);
+      });
       forget(id, `q:${m[1]}/${m[2]}`);
       void memoRecent(id, `q:${m[1]}/${m[2]}`, () => Promise.resolve(list));
       const hit = list.filter((f) => f.c.key === key)[0];

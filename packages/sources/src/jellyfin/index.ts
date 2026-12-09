@@ -5,7 +5,7 @@
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
-import { getJson } from '../core/http';
+import { getJson, streamError } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import { best, described, fromMediaSource, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
@@ -212,16 +212,16 @@ export function open(entry: SourceEntry): Source {
     async stream(key, signal, catchup) {
       const m = /^([A-Za-z0-9-]{1,64})\.(hls|ts|mp4|mkv|other)$/.exec(key);
       if (!m || catchup) throw new StreamError('not-found', 'This item is not on this server.');
-      const s = await signIn();
       const item = m[1]!;
-      let info: J;
+      let s: Saved, info: J;
       try {
+        s = await signIn();
         info = obj(await api(`/Items/${enc(item)}?userId=${enc(s.userId)}&Fields=MediaSources`, signal));
       } catch (e) {
-        if (e instanceof SourceError && e.reason === 'auth') throw new StreamError('refused', e.message);
+        // The item is gone; anything else as every kind says it.
         if (e instanceof SourceError && e.reason === 'not-a-source')
           throw new StreamError('not-found', 'This item is no longer on this server.');
-        throw e;
+        throw streamError(e);
       }
       const first = Array.isArray(info.MediaSources) ? obj(info.MediaSources[0]) : {};
       const msid = str(first.Id) || item;

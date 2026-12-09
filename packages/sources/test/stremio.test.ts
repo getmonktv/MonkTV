@@ -134,6 +134,13 @@ describe('a saved add-on', () => {
     expect(await reason(src.stream('movie/tt0133093/nope', signal()))).toBe('not-found');
   });
 
+  it('stream(): an add-on that refuses (401, 403) refuses the stream, as every kind', async () => {
+    const denied = await openSource(await add({ url: m.manifest('denied') }));
+    const e = await denied.stream('movie/tt0133093/x', signal()).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(StreamError);
+    expect(e).toMatchObject({ reason: 'refused' });
+  });
+
   it('keeps the answers of its last 10 titles only', async () => {
     const one = (n: number) => ({ ...film, imdb: `tt${1000000 + n}` });
     for (let n = 0; n < 11; n++) await src.find(one(n), signal());

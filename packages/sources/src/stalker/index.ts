@@ -5,7 +5,7 @@
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
-import { get, jsonItems, readAll, statusError } from '../core/http';
+import { get, jsonItems, readAll, statusError, streamError } from '../core/http';
 import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
 import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
@@ -774,9 +774,7 @@ export function open(entry: SourceEntry): Source {
       if (format === 'other' && type === 'itv') format = 'ts';
       return { url, format, live: type === 'itv', headers: { 'User-Agent': UA } };
     } catch (e) {
-      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired'))
-        throw new StreamError('refused', e.message);
-      throw e;
+      throw streamError(e);
     }
   }
 

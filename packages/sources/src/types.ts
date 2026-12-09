@@ -270,7 +270,8 @@ export interface Source {
   /**
    * Builds the stream for a candidate key or a channel id, now. Call it only inside the `resolve` given to
    * `playback.open`, so the previous stream is already closed (Stalker creates its single-use link here). Asks nothing
-   * about the account. Throws StreamError ('refused', 'not-found', ...). Opens no stream.
+   * about the account. Throws StreamError ('refused', 'not-found', ...); in every kind a refused or expired login is
+   * 'refused', and any other source error ends the open as 'network' (the Play walk's next source). Opens no stream.
    */
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
   /**
