@@ -141,5 +141,5 @@ applies it, so both owners and their agents share it.
 - **Web app**: free, hosted as static files.
 - **Website** (owners, 9 Dec 2026): the public site lives in `getmonktv/website` (Astro, static, no JavaScript,
   cookies or analytics; English and Italian; the Ink look, the brand kit and `docs/media`'s screenshots). It stays
-  private until MonkTV goes public; then it is published on GitHub Pages (`getmonktv.github.io/website`, a domain of
-  ours later). It says only what is true today: when a feature or a device's status changes, update it too.
+  private, and no host is chosen yet (owners: no GitHub Pages for now). It says only what is true today: when a
+  feature or a device's status changes, update it too.
