@@ -314,6 +314,64 @@ for (const [file, use, w, h, lockH, monk] of [
     [w],
   );
 }
+// The README's hero: the lockup on the banner's ground, playing the launch (docs/motion.md › Launch, after a 600 ms
+// lead-in): he is off, lights up, the Play is stamped, he wakes; then the word is wiped in and its TV box stamped, and
+// every 7 s he blinks (Still's 120 ms crossfade, then Wake). CSS keyframes inside the SVG, which an <img> runs with no
+// script; reduced motion shows the last frame. Animated, so no PNG.
+const layer = (f: string, id: string): string =>
+  new RegExp(`<g id="${id}"[^>]*>[\\s\\S]*?</g>`)
+    .exec(mark(f))![0]
+    .replace(/ id="[^"]+"/, '')
+    .replace(/ transform="[^"]+"/, '');
+const STAMP = 'cubic-bezier(.3,1.6,.5,1)';
+const HERO_CSS = `<style>
+.ink{animation:lit .2s linear .6s both}@keyframes lit{from{opacity:.4}}
+.seal{transform-origin:110px 79px;animation:stamp .32s ${STAMP} .7s both}
+@keyframes stamp{from{opacity:0;transform:scale(1.7)}}
+.lids{opacity:0;animation:lids .08s linear .86s both}@keyframes lids{from{opacity:1}}
+.eyes,.blink-eyes{transform-origin:100px 119px}
+.eyes{animation:wake .16s cubic-bezier(.05,.7,.1,1) .86s both}@keyframes wake{from{opacity:0;transform:scaleY(.2)}}
+.wipe{transform-origin:-1px 0;animation:wipe .3s cubic-bezier(.25,.5,.25,1) 1.1s both}
+@keyframes wipe{from{transform:scaleX(0)}}
+.tv{transform-origin:325px 70px;animation:stamp .32s ${STAMP} 1.3s both}
+.blink-eyes{animation:blink-eyes 7s linear 3s infinite}
+@keyframes blink-eyes{95%{opacity:1;transform:scaleY(1)}96.7%{opacity:0;transform:scaleY(1)}
+97.5%{opacity:0;transform:scaleY(.2);animation-timing-function:cubic-bezier(.05,.7,.1,1)}99.8%{opacity:1;transform:scaleY(1)}}
+.blink-lids{opacity:0;animation:blink-lids 7s linear 3s infinite}
+@keyframes blink-lids{95%{opacity:0}96.7%,97.5%{opacity:1}98.6%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>`;
+for (const night of [false, true]) {
+  const [W, H, size] = [1500, 560, 280];
+  const ink = (s: string): string => (night ? paper(s) : s);
+  const em = size / 1.83;
+  const k = em / 100;
+  const x = (W - (size + 0.3 * em + 372 * k)) / 2;
+  const y = (H - size) / 2;
+  const ground = night
+    ? soft(W, H).replace('<rect width', '<rect rx="28" width')
+    : `<rect rx="28" width="${W}" height="${H}" fill="${PAPER}"/>`;
+  const monk =
+    `<g transform="translate(${r(x)} ${r(y)}) scale(${r(size / 200)})"><g class="ink">${ink(layer('still', 'enso'))}` +
+    `<g class="blink-lids">${ink(layer('still', 'lids'))}</g><g class="lids">${ink(layer('still', 'lids'))}</g>` +
+    `<g class="blink-eyes"><g class="eyes">${ink(layer('awake', 'eyes'))}</g></g></g>` +
+    layer('still', 'seal').replace(SEAL, '#7A7166') +
+    `<g class="seal">${layer('still', 'seal')}</g></g>`;
+  const w = mark(night ? 'wordmark-night' : 'wordmark');
+  const word =
+    `<g transform="translate(${r(x + size + 0.3 * em + k)} ${r(y + (size - 94 * k) / 2 - 14 * k)}) scale(${r(k)})">` +
+    `<clipPath id="word"><rect class="wipe" x="-1" y="-30" width="440" height="190"/></clipPath><g clip-path="url(#word)">` +
+    `${/<path id="monk"[^>]*\/>/.exec(w)![0].replace(' id="monk"', '')}` +
+    `<g class="tv"><g transform="rotate(-3 325.35 70.4)">${/<g id="tv"[^>]*>([\s\S]*?)<\/g>/.exec(w)![1]!.replace(/ id="[^"]+"/g, '')}</g></g></g></g>`;
+  add(
+    `hero-${night ? 'night' : 'day'}.svg`,
+    `the README's animated hero: the lockup on ${night ? 'Night with its soft light' : 'Paper'}, the monk waking as the app launches, then blinking`,
+    W,
+    H,
+    HERO_CSS + ground + monk + word,
+    [],
+  );
+}
 mkdirSync(new URL(brand, root), { recursive: true });
 for (const k of kit) {
   writeFileSync(new URL(brand + k.file, root), k.svg);
