@@ -27,7 +27,12 @@ import pkg from './package.json' with { type: 'json' };
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const TARGETS = ['web', 'tizen', 'webos', 'vidaa', 'desktop'] as const;
 type Target = (typeof TARGETS)[number];
-const targetOf = (mode: string): Target => TARGETS.find((t) => t === mode) ?? 'web';
+/** The build's target is its mode; any other mode is an error (a mistyped one would build the web target). */
+const targetOf = (mode: string): Target => {
+  const target = TARGETS.find((t) => t === mode);
+  if (!target) throw new Error(`vite --mode must be one of ${TARGETS.join(', ')}, not ${mode}`);
+  return target;
+};
 
 /** plugin-legacy marks its two <script> tags `crossorigin`: a file: page (origin "null") then blocks them. */
 const noCrossorigin = (): Plugin => ({
