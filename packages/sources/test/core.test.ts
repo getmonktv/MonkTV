@@ -7,16 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { guideStatus, rowByKey, titleFields } from '../src/core/library';
 import type { GuideChannels, ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, wanted } from '../src/core/match';
-import {
-  brand,
-  maskSecrets,
-  normalizeInputUrl,
-  parseXtreamPath,
-  ridOf,
-  seal,
-  stripCredentials,
-  unseal,
-} from '../src/core/url';
+import { brand, normalizeInputUrl, parseXtreamPath, ridOf, seal, stripCredentials, unseal } from '../src/core/url';
 import { serverClock, timeshiftStart } from '../src/core/util';
 import { createParser, scanLine } from '../src/m3u/parse';
 import { detectJellyfin } from '../src/jellyfin/detect';
@@ -26,8 +17,8 @@ import { detectXtream } from '../src/xtream/detect';
 import { PagedGuide, TextPages } from '../src/xmltv/guide';
 import type { GuideData, TextPage } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
-import { allChannels } from './helpers';
-import { forget, kvGetRows, kvSet, kvSetRows, memoRecent, state } from '../src/core/store';
+import { allChannels, kvGetRows } from './helpers';
+import { forget, kvSet, kvSetRows, memoRecent, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Progs } from '../src/xmltv/index';
@@ -91,7 +82,7 @@ describe('url', () => {
     expect(parseXtreamPath('http://h/timeshift/u/p/10/123.ts')).toBeNull();
   });
 
-  it('strips, seals and masks credentials', () => {
+  it('strips and seals credentials', () => {
     expect(stripCredentials('http://h/live/u1/p1/5.ts?token=abc&x=1')).toBe('http://h/live/{u}/{p}/5.ts?x=1');
     const table = new Map<string, number>();
     const urls = ['http://a:b@h/live/u1/s3cret/5.ts', 'http://h/x.m3u8?token=t0k3n&q=1#f', 'http://h/plain.ts?'];
@@ -99,9 +90,6 @@ describe('url', () => {
     for (const s of sealed) expect(s).not.toMatch(/s3cret|t0k3n|a:b/);
     const vals = Array.from(table.keys());
     expect(sealed.map((s) => unseal(s, vals))).toEqual(urls);
-    expect(maskSecrets('GET http://h/live/u1/p%40ss%2F1/5.ts?password=zz failed', ['p@ss/1'])).toBe(
-      'GET http://h/live/u1/***/5.ts?password=*** failed',
-    );
   });
 
   it("names a host by its owner's registered name, never by the host itself", () => {

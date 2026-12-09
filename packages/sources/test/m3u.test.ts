@@ -2,9 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { addSource, openSource, removeSource } from '../src/index';
-import { kvGetRows } from '../src/core/store';
 import type { SourceError, Source } from '../src/index';
-import { add, allChannels, leaked, PE, signal, startIptvMock, U } from './helpers';
+import { add, allChannels, kvGetRows, leaked, PE, signal, startIptvMock, U } from './helpers';
 import { startTsServer } from './ts-server.ts';
 import type { Mock } from './helpers';
 

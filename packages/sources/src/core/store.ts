@@ -72,32 +72,6 @@ interface Pages {
 const pagesKey = (id: string, name: string): string => kvKey(id, `${name}#`);
 const pageKey = (id: string, name: string, g: number, i: number): string => kvKey(id, `${name}#${g % 2}.${i}`);
 
-/** A list stored by kvSetRows, read page by page with yields between; undefined when none was stored completely. A sync that ends
- *  while it reads makes it read the new list. */
-export async function kvGetRows<T>(id: string, name: string): Promise<T[] | undefined> {
-  const tick = pacer(new AbortController().signal);
-  for (;;) {
-    const p = await platform.kv.get<Pages>(pagesKey(id, name));
-    if (!p || p.n === undefined) {
-      // A list stored whole before lists were paged: read until the next sync pages it (and deletes it).
-      const whole = await kvGet<T[]>(id, name);
-      const now = await platform.kv.get<Pages>(pagesKey(id, name));
-      if (!now || now.n === undefined) return whole;
-      continue;
-    }
-    let rows: T[] | undefined = [];
-    for (let i = 0; rows && i < p.n; i++) {
-      await tick();
-      const page = await platform.kv.get<T[]>(pageKey(id, name, p.g, i));
-      if (page) for (const r of page) rows.push(r);
-      else rows = undefined;
-    }
-    const now = await platform.kv.get<Pages>(pagesKey(id, name));
-    if (!now) return undefined;
-    if (now.g === p.g) return rows;
-  }
-}
-
 /** The rows of page `i` alone of a list stored by kvSetRows (a weight of Infinity stores each row as its own page);
  *  undefined when there is none. */
 export async function kvCurrentPage<T>(id: string, name: string, i: number): Promise<T[] | undefined> {

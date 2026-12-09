@@ -256,20 +256,6 @@ export function unseal(sealed: string, values: readonly string[]): string {
     : sealed.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => values[Number(i)] ?? '');
 }
 
-/** Masks each secret (raw and percent-encoded) in a text. Use on any text that might reach a log or an error. */
-export function maskSecrets(text: string, secrets: readonly (string | undefined)[]): string {
-  let out = text;
-  const list = secrets.filter((s): s is string => !!s && s.length > 1).sort((a, b) => b.length - a.length);
-  for (const s of list) {
-    out = out.split(s).join('***');
-    const enc = encodeURIComponent(s);
-    if (enc !== s) out = out.split(enc).join('***');
-  }
-  return out.replace(/([?&][^=&#\s]*=)[^&#\s]*/g, (m, k: string) =>
-    SECRET_PARAM_RE.test(k.slice(1, -1)) ? `${k}***` : m,
-  );
-}
-
 /** FNV-1a 32-bit over UTF-8, so ids match across runtimes. */
 export function fnv1a(s: string): number {
   let h = 0x811c9dc5;
