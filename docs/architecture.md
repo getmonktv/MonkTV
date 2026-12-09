@@ -156,8 +156,8 @@ YouTube's chrome, and nothing opens YouTube. Phones, tablets and TV builds take 
 time) and play it cropped in the device's player (`native/clip.*.ts`); on failure the art stays. Store builds
 (`MONKTV_TRAILER_EMBED=1`) leave the extraction out and use YouTube's player in a WebView. The web and VIDAA use
 YouTube's player framed so its chrome lies outside the box (`embedFrame`). Tizen, webOS and desktop run from `file://`,
-which YouTube refuses: art only. The extraction breaks YouTube's terms (owner's choice). The client versions go stale:
-update them to the current YouTube apps' versions.
+which YouTube refuses: art only. YouTube's terms allow only its own player, which is why store builds leave the
+extraction out. The client versions go stale: update them to the current YouTube apps' versions.
 
 ## Data and flows
 

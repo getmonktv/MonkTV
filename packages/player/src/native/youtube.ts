@@ -3,8 +3,8 @@
 // progressive MP4 (360p, sound included). Nothing else: separate video and audio tracks would need a player that merges
 // them. Since Dec 2026 YouTube answers most apps with a bot check unless the request carries a guest session's visitor
 // id: it is asked once, from the service worker's data, and kept for 6 hours.
-// This breaks YouTube's terms of service. The owner chose it for the builds he installs himself (Dec 2026); store
-// builds leave this file out (MONKTV_TRAILER_EMBED=1, docs/handoff.md) and play YouTube's embedded player.
+// YouTube's terms allow only its own player, so store builds leave this file out (MONKTV_TRAILER_EMBED=1,
+// docs/handoff.md) and play YouTube's embedded player instead.
 // One request at a time, a client after a failed one; the stream is never probed: the player's own first request is
 // its only test. Any answer without a stream is about that client (an app version YouTube retired, a bot check, a
 // video restricted on that app), not a verdict on the video: the next client is asked, and when none has a stream
