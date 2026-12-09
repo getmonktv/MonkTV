@@ -44,7 +44,7 @@ never retry by themselves, nothing probes or preloads, hidden means closed (a pi
 picture closes when its window does) and what played or was opening opens again once the app shows: a title where it
 was, a live channel live, paused if it was, through `open`'s `reopen` (the controller's own open, with the account check: the provider may still count the stream that just closed), a live drop
 reopens only after a real offline → online change (through the same `reopen`), a live stream buffering for 20 s ends
-as 'network'. `play/` in the app is its only caller.
+as 'network'. `play/` in the app is its only caller (oxlint's `monktv/no-playback`).
 
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Warn if the account is busy_ on (default) a full
   account asks: Retry, Open anyway or Cancel. Within `RECENT_MS` (30 s) of our own stream from that source the full
@@ -584,8 +584,9 @@ import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet
 ## Tooling and tests
 
 Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured and rejected, Dec 2026). oxlint
-enforces import boundaries (`packages/app` imports only package roots and `/types`; `catalog` never imports `sources`)
-and no flex `gap` (Chromium 68, `scripts/oxlint-monktv.ts`). es-check gates the TV builds' syntax.
+enforces import boundaries (`packages/app` imports only package roots and `/types`; `catalog` never imports `sources`;
+only `src/play/` and `state/app.ts` take the player's `playback`, and screens get `src/play/`'s, without `open`) and no
+flex `gap` (Chromium 68); its own rules are in `scripts/oxlint-monktv.ts`. es-check gates the TV builds' syntax.
 
 TypeScript only, configs and scripts included. Node runs `.ts` itself (type stripping: erasable syntax only, imports
 name the `.ts` file); the root `tsconfig.json` typechecks what Node runs or loads as a tool's config (scripts,

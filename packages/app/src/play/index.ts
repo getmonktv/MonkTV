@@ -1,8 +1,8 @@
 // The app's play controller, wired to this build's player and sources. Screens call it; nothing else opens a stream.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
-import type { PlaybackState } from '@monktv/player/types';
-import { browser, controls, pip, playback, support } from '@monktv/player';
+import type { Playback, PlaybackState } from '@monktv/player/types';
+import { browser, controls, pip, playback as own, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
 import { getCatalog, settings, sources, user } from '../state/app';
@@ -19,7 +19,7 @@ export const subtitleLanguages = (s: {
 }): string[] => (s.textLanguages === 'off' ? [] : s.textLanguages).concat(s.audioLanguages, [platform.locale, 'en']);
 
 export const player = createPlayController({
-  playback,
+  playback: own,
   support,
   browser,
   sources: () => sources.enabled(),
@@ -47,8 +47,10 @@ export function usePlay<T>(selector: (s: PlayState) => T): T {
   return useStore(player, selector);
 }
 
-/** The player's own state (status, position, tracks), for the player screen. */
-export { controls, pip, playback };
+/** The player's own state (status, position, tracks) and what changes how the open stream plays, for the player
+ *  screen. Without open or lend: `player` alone opens a stream (oxlint's monktv/no-playback keeps it so). */
+export const playback: Omit<Playback, 'open' | 'lend'> = own;
+export { controls, pip };
 
 const subscribe = (cb: () => void): (() => void) => playback.subscribe(() => cb());
 

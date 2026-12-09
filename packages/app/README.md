@@ -5,7 +5,8 @@ Native primitives (react-native-web on the DOM). A shell (apps/web, apps/native,
 it. It never knows which device it runs on: what differs comes from `@monktv/platform`, `@monktv/player`,
 `@monktv/sources` and `@monktv/catalog`, imported by their root or `/types` only, never their files, engines, Expo
 modules or `react-dom` (oxlint enforces it). It never reads `process.env` or `import.meta.env`, and only `src/play/`
-opens a stream.
+opens a stream: no other file imports the player's `playback` (oxlint), and the one `src/play/` gives screens has no
+`open`.
 
 Layout and mechanisms: [docs/architecture.md](../../docs/architecture.md#app); how every screen looks and behaves:
 [docs/design.md](../../docs/design.md).

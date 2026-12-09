@@ -47,6 +47,11 @@
       }
     },
     {
+      "files": ["packages/app/src/**"],
+      "excludeFiles": ["packages/app/src/play/**", "packages/app/src/state/app.ts"],
+      "rules": { "monktv/no-playback": "error" }
+    },
+    {
       "files": ["packages/catalog/**"],
       "rules": {
         "no-restricted-imports": [

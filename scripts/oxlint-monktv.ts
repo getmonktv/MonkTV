@@ -13,5 +13,20 @@ export default {
         },
       }),
     },
+    // Only src/play/ opens a stream (the account check, CH± and the source order live there): no other app file takes
+    // the player's own `playback`. Screens use play/'s, which has no open or lend.
+    'no-playback': {
+      meta: { type: 'problem' },
+      create: (context) => ({
+        "ImportDeclaration[source.value='@monktv/player'] > :matches(ImportSpecifier[imported.name='playback'], ImportNamespaceSpecifier)"(
+          node,
+        ) {
+          context.report({
+            node,
+            message: 'Only src/play/ opens a stream: import playback from play/ (it has no open).',
+          });
+        },
+      }),
+    },
   },
 } satisfies Plugin;
