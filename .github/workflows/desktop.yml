@@ -2,6 +2,7 @@
 # Started by hand only. Not run yet: see docs/handoff.md.
 name: desktop
 on: workflow_dispatch
+permissions: { contents: read }
 
 jobs:
   build:

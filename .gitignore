@@ -20,6 +20,23 @@ playwright-report/
 *.p12
 *.keystore
 *.jks
+*.p8
+*.key
+*.pem
+*.cer
+*.der
+*.crt
+credentials.json
+google-services.json
+GoogleService-Info.plist
+.npmrc
+*.aab
+*.wgt
+*.ipk
+*.vpkg
+*.AppImage
+*.dmg
+!packages/player/native/mpv-player/ios/resources/cacert.pem
 
 # Gradle output of the native modules
 **/android/build/
