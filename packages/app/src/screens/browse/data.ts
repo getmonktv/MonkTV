@@ -37,7 +37,7 @@ const NONE: ReadonlyMap<string, ListData> = new Map();
 
 /** The pages of every list the screen asks for. `get`: a list as it shows, without what Hide unavailable leaves out
  *  (undefined while its titles are asked). `load(row, more)`: its first page, or (`more`) the next one. */
-export function useLists(catalog: Catalog): {
+export function useRowPages(catalog: Catalog): {
   get(r: CatalogRow): ListData | undefined;
   load(r: CatalogRow, more: boolean): void;
   /** Forgets a list (one that failed loads again). */
@@ -195,12 +195,12 @@ export function useWatched(): ReadonlySet<string> {
 }
 
 /** A grid's list: its first page loads at once, the next ones near its end. Hide watched leaves out what `watched`
- *  holds, Hide unavailable what none of the sources has (`useLists`); while either is on, pages load until the grid
+ *  holds, Hide unavailable what none of the sources has (`useRowPages`); while either is on, pages load until the grid
  *  shows enough (`scanStep`: something new for Hide watched; `fill`, a view's worth, for Hide unavailable)
  *  or the list ends, and pages that show nothing wait for Load more. `more`: what the end of the grid offers (Retry a
  *  failed page, Load more). `failed`: the first page did not load. */
 export function useGridList(
-  lists: ReturnType<typeof useLists>,
+  lists: ReturnType<typeof useRowPages>,
   row: CatalogRow | undefined,
   hide: boolean,
   watched: ReadonlySet<string>,

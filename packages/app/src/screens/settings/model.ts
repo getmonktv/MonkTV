@@ -284,7 +284,6 @@ export function toggleHidden(p: GroupPrefs | undefined, name: string): GroupPref
 
 /** Languages offered for audio and subtitles (BCP 47 primary tags). */
 export const MEDIA_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt'] as const;
-export type MediaLang = (typeof MEDIA_LANGS)[number];
 
 /** '' is the device language. */
 export const audioChoice = (s: Pick<Settings, 'audioLanguages'>): string => s.audioLanguages[0] ?? '';

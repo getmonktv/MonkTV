@@ -28,7 +28,7 @@ import {
   type Ui,
   glides,
 } from '../../ui';
-import type { EpisodeRef } from './logic';
+import type { EpisodeRef } from '../../play';
 import { strings } from './strings';
 
 /** Fixed height of one episode row (spacing included). */

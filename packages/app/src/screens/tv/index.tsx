@@ -110,7 +110,7 @@ import {
   createNumberEntry,
   findByNumber,
   liveRow,
-  minutesLeft,
+  programmeMinutesLeft,
   progressOf,
   type LiveIndex,
   type LiveRow,
@@ -1297,7 +1297,7 @@ function Band({
             {on
               ? [
                   `${formatTime(on.start, lang)} – ${formatTime(on.end, lang)}`,
-                  live ? lt.minLeft.replace('{n}', String(minutesLeft(on, now))) : '',
+                  live ? lt.minLeft.replace('{n}', String(programmeMinutesLeft(on, now))) : '',
                 ]
                   .filter(Boolean)
                   .join('  ·  ')

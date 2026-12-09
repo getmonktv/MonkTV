@@ -33,7 +33,8 @@ import {
   SyncLine,
 } from '../../ui';
 import { player, usePlay } from '../../play';
-import { panelOf, type EpisodeRef, type Group, type Shown } from './logic';
+import type { EpisodeRef } from '../../play';
+import { panelOf, type Group, type Shown } from './logic';
 import { strings, type TitleStrings } from './strings';
 
 const SHEET = 'title-src';

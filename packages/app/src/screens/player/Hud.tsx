@@ -7,7 +7,8 @@ import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n'
 import { usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
 import { getCatalog } from '../../state';
-import { orderedSeasons, type EpisodeRef } from '../title/logic';
+import type { EpisodeRef } from '../../play';
+import { orderedSeasons } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
   Busy,

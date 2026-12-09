@@ -102,7 +102,7 @@ export function minutesLeft(position: number | undefined, duration: number | und
 }
 
 /** Only what Home and the title page need from a title. */
-export function snap(t: Title): Title {
+export function titleSnapshot(t: Title): Title {
   const out: Title = { id: t.id, type: t.type, name: t.name };
   if (t.tmdb !== undefined) out.tmdb = t.tmdb;
   if (t.imdb) out.imdb = t.imdb;
@@ -123,7 +123,7 @@ const FRESH = ['name', 'overview', 'poster', 'backdrop', 'genres', 'logo'] as co
 
 /** A snapshot with those fields of the catalog's newest answer `t`; undefined when nothing changed. */
 export function refreshed(old: Title, t: Title): Title | undefined {
-  const fresh = snap(t);
+  const fresh = titleSnapshot(t);
   const title: Title = { ...old };
   for (const f of FRESH) if (fresh[f] !== undefined) (title as unknown as Record<string, unknown>)[f] = fresh[f];
   return JSON.stringify(title) === JSON.stringify(old) ? undefined : title;
@@ -207,7 +207,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   const change = (key: string, f: (e: UserEntry) => UserEntry | undefined, about?: About): void => {
     const entries = store.getState().entries;
     const base: UserEntry = entries[key] ? { ...entries[key]!, at: Date.now() } : { key, at: Date.now() };
-    if (about?.title) base.title = snap(about.title);
+    if (about?.title) base.title = titleSnapshot(about.title);
     if (about?.season !== undefined) base.season = about.season;
     if (about?.episode !== undefined) base.episode = about.episode;
     if (about?.channel) base.channel = about.channel;

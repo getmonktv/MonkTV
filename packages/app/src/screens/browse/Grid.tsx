@@ -30,7 +30,7 @@ import {
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { FadeIn } from '../../live/parts';
-import { discoverRow, rowById, useGenres, useGridList, useLists, useWatched } from './data';
+import { discoverRow, rowById, useGenres, useGridList, useRowPages, useWatched } from './data';
 import { filtersOf, posterGrid } from './model';
 import { strings } from './strings';
 
@@ -78,7 +78,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   const lang = useLang();
   const catalog = useCatalog();
   const genres = useGenres(catalog, type);
-  const lists = useLists(catalog);
+  const lists = useRowPages(catalog);
 
   // ── The list: a catalog row, else a filtered row's filters ──
   const rowId = typeof params.row === 'string' ? params.row : undefined;

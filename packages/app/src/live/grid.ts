@@ -9,7 +9,7 @@ export const SNAP_SEC = 30 * 60;
 /** How far the window moves from now, either way. */
 const RANGE_SEC = 7 * 86400;
 
-export const snap = (t: number): number => Math.floor(t / SNAP_SEC) * SNAP_SEC;
+export const snapTime = (t: number): number => Math.floor(t / SNAP_SEC) * SNAP_SEC;
 const snapUp = (t: number): number => Math.ceil(t / SNAP_SEC) * SNAP_SEC;
 
 /** The window's width (s) for `px` of timeline at `ppm` px a minute; at least half an hour. */
@@ -20,11 +20,11 @@ export const openingStart = (now: number, lead: number): number => now - lead;
 
 /** A window start kept within RANGE_SEC of now. */
 export const clampStart = (start: number, now: number, win: number): number =>
-  Math.max(snap(now - RANGE_SEC), Math.min(snap(now + RANGE_SEC - win), start));
+  Math.max(snapTime(now - RANGE_SEC), Math.min(snapTime(now + RANGE_SEC - win), start));
 
 /** The window moved by `steps` × 30 min from the half hour it starts in (or after, going back), kept in range. */
 export function shiftStart(start: number, steps: number, now: number, win: number): number {
-  return clampStart((steps > 0 ? snap(start) : snapUp(start)) + steps * SNAP_SEC, now, win);
+  return clampStart((steps > 0 ? snapTime(start) : snapUp(start)) + steps * SNAP_SEC, now, win);
 }
 
 /** The span the rows render: the window and half a window on each side, on whole hours. It changes only once the window
@@ -55,8 +55,8 @@ export function revealStart(p: Programme, start: number, now: number, win: numbe
   const len = p.end - p.start;
   if (len <= win ? l === p.start && r === p.end : r - l >= win / 3) return start;
   let s: number;
-  if (len > win) s = snap(p.start);
-  else if (p.start < start) s = snap(p.start);
+  if (len > win) s = snapTime(p.start);
+  else if (p.start < start) s = snapTime(p.start);
   else s = Math.min(snapUp(p.end - win), p.start);
   return clampStart(s, now, win);
 }

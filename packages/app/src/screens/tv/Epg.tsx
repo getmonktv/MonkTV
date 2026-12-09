@@ -32,7 +32,7 @@ import {
 } from '../../ui';
 import { useUser } from '../../state';
 import { useGuideFor, useNow, useRow } from '../../live/data';
-import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snap } from '../../live/grid';
+import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snapTime } from '../../live/grid';
 import { progressOf, type Rows } from '../../live/model';
 import { LogoPlate, Star, pe, usePlayingKey } from '../../live/parts';
 import { dayName } from '../../live/Schedule';
@@ -519,7 +519,7 @@ export const Ruler = memo(function Ruler({
   const labelW = u.size(40, 90);
   const covered = (x: number): boolean => x < pillL + pillW && x + labelW > pillL;
   const ticks: number[] = [];
-  for (let x = snap(start); x < start + win; x += SNAP_SEC) ticks.push(x);
+  for (let x = snapTime(start); x < start + win; x += SNAP_SEC) ticks.push(x);
   const day = dayStart(start);
   // The NOW stamp (Seal, Night numerals); off the window, the chevron beside it in the text colour.
   const chevron = u.size(12, 24);

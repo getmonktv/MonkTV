@@ -760,4 +760,4 @@ export function createEpgBatcher(
 /** 0..1 through a programme. */
 export const progressOf = (p: Programme, at: number): number =>
   Math.max(0, Math.min(1, (at - p.start) / Math.max(1, p.end - p.start)));
-export const minutesLeft = (p: Programme, at: number): number => Math.max(1, Math.ceil((p.end - at) / 60));
+export const programmeMinutesLeft = (p: Programme, at: number): number => Math.max(1, Math.ceil((p.end - at) / 60));

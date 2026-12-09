@@ -40,7 +40,7 @@ import { Billboard, BillboardArt } from '../home/Billboard';
 import { firstRow, heroPages, heroPool, pickHero, shortOverview } from '../home/model';
 import { useHero, useRowWindow, useStartTitle } from '../home/page';
 import { strings as homeStrings } from '../home/strings';
-import { discoverRow, pageRows, useGenres, useGridList, useLists, useWatched, type PageRow } from './data';
+import { discoverRow, pageRows, useGenres, useGridList, useRowPages, useWatched, type PageRow } from './data';
 import { FilterChips, FilterDialog, type FilterId } from './Filters';
 import Grid, { GridArea, usePosterCell, type GridSaved } from './Grid';
 import { NO_FILTERS, filtersSet, listGone, posterGrid, type Filters, type ListData } from './model';
@@ -221,7 +221,7 @@ function Rows({
   // The open filter's dialog: kept here, as the chips move between the rows and the grid.
   const [dialog, setDialog] = useState<FilterId | undefined>();
   const filtered = discover && filtersSet(filters);
-  const lists = useLists(catalog);
+  const lists = useRowPages(catalog);
   const watched = useWatched();
   const gridRow = useMemo(
     () => (filtered ? discoverRow(catalog, type, filters) : undefined),

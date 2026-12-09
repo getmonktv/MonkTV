@@ -81,9 +81,9 @@ import {
   orderedSeasons,
   targetOf,
   trailerMayRun,
-  type EpisodeRef,
   type HeroBox,
 } from './logic';
+import type { EpisodeRef } from '../../play';
 import { AddSourceSheet, SourcesSheet } from './SourcesSheet';
 import { strings, type TitleStrings } from './strings';
 

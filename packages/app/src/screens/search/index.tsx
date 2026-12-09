@@ -34,7 +34,7 @@ import {
   profiles,
   recentKey,
   useCatalog,
-  useLists as useUserLists,
+  useLists,
   useSources,
   useUser,
   useAvailable,
@@ -55,7 +55,7 @@ import {
 import { Schedule } from '../../live/Schedule';
 import { strings as liveStrings } from '../../live/strings';
 import { nearDay } from '../../live/grid';
-import { useGridList, useLists, useWatched } from '../browse/data';
+import { useGridList, useRowPages, useWatched } from '../browse/data';
 import { FilterChips, FilterDialog, rowNext, type FilterId } from '../browse/Filters';
 import { GridArea } from '../browse/Grid';
 import {
@@ -320,7 +320,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   // The open filter's dialog: kept here, as the chips move between the rows and the grid on a phone.
   const [dialog, setDialog] = useState<FilterId | undefined>();
   const filtered = discover && browsing && filtersSet(filters);
-  const lists = useLists(catalog);
+  const lists = useRowPages(catalog);
   const rowsOfKind = useMemo(() => discoverRows(catalog, kind), [catalog, kind]);
   const gridRow = useMemo(
     () => (filtered ? catalog.customRow(filterId(kind, filters), filterDef(kind, filters, catalog.region)) : undefined),
@@ -504,7 +504,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   // My library: the titles of Continue watching and the user's lists whose name has every word typed (as the Library's
   // own filter did).
   const entries = useUser((s) => s.entries);
-  const stored = useUserLists((s) => s.lists);
+  const stored = useLists((s) => s.lists);
   const libraryHits = useMemo(() => {
     if (!query) return NONE;
     const seen = new Set<string>();

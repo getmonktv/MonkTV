@@ -3,6 +3,7 @@
 import type { Season, Title } from '@monktv/catalog';
 import type { Format, Support } from '@monktv/player/types';
 import type { Candidate, FindResult, Source, SourceErrorReason } from '@monktv/sources';
+import type { EpisodeRef } from '../../play/controller';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from '../../play/pick';
 import type { Frame } from '../../shell/screen';
 import type { LastUsed, UserEntry } from '../../state/user';
@@ -74,11 +75,6 @@ export function initials(name: string): string {
   const w = name.trim().split(/\s+/).filter(Boolean);
   if (!w.length) return '';
   return (w[0]!.charAt(0) + (w.length > 1 ? w[w.length - 1]!.charAt(0) : '')).toUpperCase();
-}
-
-export interface EpisodeRef {
-  season: number;
-  episode: number;
 }
 
 /** What the primary action plays. `resume` when it continues where the user stopped. */

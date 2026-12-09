@@ -5,7 +5,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
-import { refreshed, snap, type UserStore } from './user';
+import { refreshed, titleSnapshot, type UserStore } from './user';
 
 export const WATCHLIST = 'watchlist';
 export const FAVOURITES = 'favourites';
@@ -143,7 +143,9 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
         on = at < 0;
         return {
           ...l,
-          items: on ? [{ title: snap(title), at: Date.now() }].concat(l.items) : l.items.filter((_, i) => i !== at),
+          items: on
+            ? [{ title: titleSnapshot(title), at: Date.now() }].concat(l.items)
+            : l.items.filter((_, i) => i !== at),
         };
       });
       return on;

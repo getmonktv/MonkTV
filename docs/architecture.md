@@ -260,7 +260,7 @@ update them to the current YouTube apps' versions.
   ones are, so Search ranks once and a visit's heroes come from the whole page; when the answers are forgotten
   (`availability.gen`) a list shows its old answer until the new one is known. Off, every list is the same object as
   before. Lists of the user's own (Library, Watchlist row, Continue watching) are never filtered. One mechanism,
-  applied as data where each screen reads its lists: `useLists().get` (Movies, Series, View all, Search's Discover rows
+  applied as data where each screen reads its lists: `useRowPages().get` (Movies, Series, View all, Search's Discover rows
   and grid), Home's rows and heroes (`shownList` over its row data; a row it leaves empty keeps its data, as
   `onlyRows` keeps every row Home holds, drawn or not, so it stays hidden and never comes back as a skeleton), and
   `shown` on Search's results, a person's, a service's and the title page's titles; a visit's heroes picked before the
@@ -341,7 +341,7 @@ update them to the current YouTube apps' versions.
   keyword; genres remapped between films and series). Age ratings are films only, by the catalog's country (`CERTS`).
   Hide watched (films watched, series started: `watchedIds`) filters after loading; with it, or Hide unavailable,
   a grid pages until it shows something new (Hide watched) or a view's worth (`posterGrid` `fill`, Hide
-  unavailable) and waits for Load more after 5 pages in a row that show nothing (`useGridList`, `scanStep`); `useLists`
+  unavailable) and waits for Load more after 5 pages in a row that show nothing (`useGridList`, `scanStep`); `useRowPages`
   gives every list as it shows (`listGone`: nothing left to show). Grids page to TMDB's 500th page; a failed page keeps
   the titles and ends with Retry. A row and its grid share one id, so the kept first page shows at once.
 - **Search** (`screens/search`): the field empty, recent searches (kept once a query found something, on
