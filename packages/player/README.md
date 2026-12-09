@@ -51,7 +51,7 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 ## API
 
-From `@monktv/player` (each build's entry):
+From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](test/entries.ts) checks every one):
 
 - `playback`: `open(resolve, reopen?)` (`reopen(at)`: how it opens again once the app shows after hiding closed it,
   or once back online after a live drop; else `resolve` runs again), `close()`, `pause`, `resume`, `seek`, tracks,

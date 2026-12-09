@@ -33,7 +33,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - Vega (`apps/vega/metro.config.ts`): the `vega` condition (not `import`: Babel's ESM helpers break Vega's bundle),
   React Native resolved as `@amazon-devices/react-native-kepler`, Amazon's ports for svg and safe-area; platform
   `kepler` (`native/input.kepler.tsx`).
-- TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`.
+- TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`
+  (the player's are checked against `PlayerEntry` in `packages/player/test/entries.ts`).
 - `tests/build-contents.ts` (in `pnpm check`) proves each bundle carries only its target's code.
 
 ## One connection

@@ -1,25 +1,6 @@
-// Public contract of @monktv/player. Each platform entry exports exactly:
-//   export const playback: Playback                       one instance per app, engines load on the first open
-//   export const VideoSurface: ComponentType<VideoSurfaceProps>
-//   export function support(format: Format): Support
-//   export const Trailer: ComponentType<TrailerProps>       a YouTube trailer's bare picture in a box (see
-//                                                           TrailerProps): on phones and TV builds its stream in the
-//                                                           device's player (not in store builds), else YouTube's
-//                                                           embedded player with its chrome outside the box
-//   export const trailers: boolean                          whether this device shows trailers at all: false on
-//                                                           low-end devices, Tizen, webOS, desktop, Vega and Node.
-//                                                           Static.
-//   export const controls: Controls                         what this build's engine can change while a stream
-//                                                           plays. Static.
-//   export const browser: boolean                           a page in a browser (web, VIDAA): what it cannot play,
-//                                                           the apps can. Static.
-//   export const underPage: boolean                         the picture is drawn under the page (desktop: mpv
-//                                                           under the web view): the app paints no background of
-//                                                           its own and the VideoSurface paints `ink` around the
-//                                                           picture's box. Static.
-//   export const pip: Pip                                   how this build floats the picture over other apps
-//                                                           (picture in picture, see Pip). Static.
+// Public contract of @monktv/player: every platform entry exports a PlayerEntry (test/entries.ts checks each one),
 // plus everything in this file.
+import type { ComponentType } from 'react';
 
 /** Container or protocol. Known before the URL exists (from the provider's data), so unplayable candidates are
  *  skipped without opening anything. */
@@ -374,6 +355,28 @@ export interface VideoSurfaceProps {
   ink?: string;
 }
 export type Fit = 'contain' | 'cover' | 'fill';
+
+/** What each platform entry exports, besides this file. */
+export interface PlayerEntry {
+  /** One instance per app; engines load on the first open. */
+  playback: Playback;
+  VideoSurface: ComponentType<VideoSurfaceProps>;
+  support(format: Format): Support;
+  /** A YouTube trailer's bare picture in a box (see TrailerProps): on phones and TV builds its stream in the device's
+   *  player (not in store builds), else YouTube's embedded player with its chrome outside the box. */
+  Trailer: ComponentType<TrailerProps>;
+  /** Whether this device shows trailers at all: false on low-end devices, Tizen, webOS, desktop, Vega and Node. Static. */
+  trailers: boolean;
+  /** What this build's engine can change while a stream plays. Static. */
+  controls: Controls;
+  /** A page in a browser (web, VIDAA): what it cannot play, the apps can. Static. */
+  browser: boolean;
+  /** The picture is drawn under the page (desktop: mpv under the web view): the app paints no background of its own
+   *  and the VideoSurface paints `ink` around the picture's box. Static. */
+  underPage: boolean;
+  /** How this build floats the picture over other apps (picture in picture, see Pip). Static. */
+  pip: Pip;
+}
 
 export { languageEndonym, languageKey, languageName, languageTag } from './language';
 
