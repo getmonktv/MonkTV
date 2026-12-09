@@ -1,4 +1,4 @@
-// The platform of the DOM targets (web, Tizen, webOS). They differ only in what `DomTarget` holds.
+// The platform of the DOM targets (web, Tizen, webOS, VIDAA, desktop). They differ only in what `DomTarget` holds.
 import { PLAIN, imageFailed, keyHub, noteImageFailed, signal } from '../common';
 import type { Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } from '../types';
 import { toKey, type KeyMap } from './keys';
