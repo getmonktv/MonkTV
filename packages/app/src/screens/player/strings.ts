@@ -155,7 +155,7 @@ export const strings: Dict<PlayerStrings> = {
     back: 'Back',
     live: 'Live',
     opening: 'Opening',
-    tryingNext: "{source} didn't play this. Trying {next}…",
+    tryingNext: '{source} did not play this. Trying {next}…',
     paused: 'Paused',
     remaining: 'Time left',
     length: 'Length',
@@ -212,7 +212,7 @@ export const strings: Dict<PlayerStrings> = {
     volume: 'Volume',
     guide: {
       slide: 'Slide up or down',
-      seek: 'Double tap a side: 10 s back or on',
+      seek: 'Double tap a side: 10 s back or forward',
       hold: 'Hold: 2× speed',
       scrub: 'Drag sideways: move through the video',
       zap: 'Swipe sideways: another channel',
@@ -301,7 +301,7 @@ export const strings: Dict<PlayerStrings> = {
     full: 'Buffer pieno: il provider potrebbe chiudere il canale in pausa',
     browser: {
       insecure: {
-        title: 'Questo flusso non è protetto (HTTP)',
+        title: 'Questo stream non è protetto (HTTP)',
         body: 'I browser lo bloccano. L’app MonkTV lo riproduce.',
       },
       cors: {
@@ -341,15 +341,15 @@ export const strings: Dict<PlayerStrings> = {
     pipWhy: {
       unsupported: 'Questo dispositivo non ha il picture in picture',
       backgroundMode: 'Picture in picture assente da questa build (audio in background)',
-      audioSession: "Picture in picture non avviato: l'app non ha potuto prendere l'audio",
+      audioSession: 'Picture in picture non avviato: l’app non ha potuto prendere l’audio',
       notShown: 'Picture in picture non avviato: il video non è sullo schermo',
       noPicture: 'Picture in picture non avviato: il video non aveva ancora un fotogramma da mostrare',
-      notPossible: "Picture in picture non possibile ora: forse lo usa un'altra app",
+      notPossible: 'Picture in picture non possibile ora: forse lo usa un’altra app',
       failed: 'Picture in picture non avviato: il sistema lo ha rifiutato',
     },
     pipExpand: 'Torna alla finestra intera',
     pipStop: 'Interrompi',
     channels: 'Canali',
-    closeChannels: "Chiudi l'elenco dei canali",
+    closeChannels: 'Chiudi l’elenco dei canali',
   },
 };

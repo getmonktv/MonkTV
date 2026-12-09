@@ -18,7 +18,7 @@ describe('syncText', () => {
   it('counts what a list has found, and of the total while it is stored', () => {
     expect(it_(p({ count: 120345, bytes: 9e6, ratio: 0.184 }))).toBe('Canali 120.345 · 18%');
     expect(en(p({ list: 'movies', saving: true, count: 120345, total: 300000, ratio: 0.4 }))).toBe(
-      'Saving films 120,345 / 300,000 · 40%',
+      'Saving movies 120,345 / 300,000 · 40%',
     );
     expect(it_(p({ list: 'series', count: 900, total: 2000, ratio: 0.5 }))).toBe('Serie 900 / 2000 · 50%');
   });

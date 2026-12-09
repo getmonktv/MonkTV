@@ -38,13 +38,13 @@ export const strings: Dict<{
     rowName: {
       movie: {
         popular: 'Most popular movies',
-        rated: 'Best rated movies',
+        rated: 'Top rated movies',
         newest: 'Newest movies',
         oldest: 'Oldest movies',
       },
       series: {
         popular: 'Most popular series',
-        rated: 'Best rated series',
+        rated: 'Top rated series',
         newest: 'Newest series',
         oldest: 'Oldest series',
       },

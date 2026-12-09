@@ -67,7 +67,7 @@ export const playStrings: Dict<PlayStrings> = {
       },
       unsure: {
         title: 'This may be a different title',
-        body: 'Your sources have something close, but not surely this. Pick it on the title page if it is.',
+        body: 'Your sources have something close, but it may not be this title. Pick it on the title page if it is.',
         toast:
           'Your sources have something that may be a different title. Pick it on the title page if it is this one.',
       },

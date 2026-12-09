@@ -81,7 +81,7 @@ export const strings: Dict<{
     atLeast: '{n}+',
     retry: 'Could not load titles · Retry',
     loadMore: 'Load more',
-    catalogFailed: 'The catalog did not answer. Check the connection, then open this page again.',
+    catalogFailed: 'The catalogue did not answer. Check the connection, then open this page again.',
     empty: 'This list is empty.',
     noMatch: 'No titles match these filters. Change or clear them.',
     failed: 'This list did not load. Check the connection, then open it again.',

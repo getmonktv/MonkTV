@@ -130,7 +130,7 @@ export const strings: Dict<LiveStrings> = {
     tryAgain: 'Riprova',
     waiting: 'In attesa dello stream…',
     addFavourite: 'Aggiungi ai preferiti',
-    removeFavourite: 'Togli dai preferiti',
+    removeFavourite: 'Rimuovi dai preferiti',
     opening: 'Avvio di {name}',
     noNumber: 'Nessun canale {n}',
     live: 'Diretta',

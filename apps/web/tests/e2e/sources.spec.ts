@@ -148,7 +148,7 @@ test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSub
     await r.fulfill({ response: await r.fetch({ url }) });
   });
   await addSource(page, `${stremio()}/simple/manifest.json`);
-  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Films · Series', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Movies · Series', { timeout: 30_000 });
   // A catalog-only add-on is added too, to Extras: it gives Home rows, never video.
   await addSource(page, `${stremio()}/catalog/manifest.json`);
   await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · 1 Home row', { timeout: 30_000 });
@@ -495,7 +495,7 @@ test('S13. TV: OK held lifts a Play order row, Down carries it, Back drops it th
   expect(await names(page)).toEqual([expect.stringContaining('Mock simple'), expect.stringContaining('Mock object')]);
   // A short OK still opens the row's page.
   await press(page, 'Enter', 1, 300);
-  await expect(page.getByTestId('src-page')).toContainText('Gives: Films · Series');
+  await expect(page.getByTestId('src-page')).toContainText('Gives: Movies · Series');
 });
 
 test('S15. an add-on to set up first: Set up instead of its switch, its page opens, the new link turns it on; Update reads it again', async ({
@@ -516,7 +516,7 @@ test('S15. an add-on to set up first: Set up instead of its switch, its page ope
   await page.getByTestId('setup-link').fill(`${stremio()}/config/c0nf/manifest.json`);
   await page.getByTestId('setup-save').click();
   await expect(page.getByTestId('setup-dialog')).toHaveCount(0);
-  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Films · Series');
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Movies · Series');
   await expect(page.getByTestId('src-0-on')).toHaveAttribute('aria-checked', 'true');
   // Update: the manifest once more, nothing else.
   await openSourcePage(page, 0);

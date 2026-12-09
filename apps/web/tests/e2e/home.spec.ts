@@ -156,7 +156,7 @@ test.describe('phone', () => {
     await page.getByTestId('row-order').click();
     await page.getByTestId('choice-rated').click();
     await expect(page.getByTestId('row-genre')).toContainText('Commedia');
-    await expect(page.getByTestId('row-order')).toContainText('Best rated');
+    await expect(page.getByTestId('row-order')).toContainText('Top rated');
     await expect(page.getByTestId('row-name')).toHaveValue('Commedia');
     await expect
       .poll(() => asked.some((u) => /with_genres=35/.test(u) && /sort_by=vote_average\.desc/.test(u)))

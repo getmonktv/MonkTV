@@ -175,7 +175,7 @@ export function useSourcesValue(t: SettingsStrings): { text: string; tone: 'ash'
   return { text: String(v.count), tone: 'ash' };
 }
 
-/** What a source gives, in words: "Channels · Films · 3 Home rows". */
+/** What a source gives, in words: "Channels · Movies · 3 Home rows". */
 export function givesText(o: Offers | undefined, t: SettingsStrings, lang: Lang): string {
   if (!o) return '';
   const out: string[] = [];

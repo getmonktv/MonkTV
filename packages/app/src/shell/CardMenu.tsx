@@ -29,7 +29,7 @@ const strings = {
   },
   it: {
     add: 'Aggiungi a Da guardare',
-    remove: 'Togli da Da guardare',
+    remove: 'Rimuovi da Da guardare',
     watched: 'Segna come visto',
     unwatched: 'Segna come non visto',
     markedWatched: 'Segnato come visto',

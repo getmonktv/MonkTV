@@ -74,7 +74,7 @@ export const strings: Dict<TitleStrings> = {
     markWatched: 'Mark as watched',
     watched: 'Watched',
     addWatchlist: 'Watchlist',
-    inWatchlist: 'In watchlist',
+    inWatchlist: 'In Watchlist',
     addToList: 'Add to list',
     streamsOn: 'Streams on {names}',
     justWatch: 'Source: JustWatch',
@@ -114,7 +114,7 @@ export const strings: Dict<TitleStrings> = {
     specials: 'Specials',
     trailer: 'Trailer',
     closeTrailer: 'Close the trailer',
-    trailerFailed: "This trailer can't play here.",
+    trailerFailed: 'This trailer cannot play here.',
   },
   it: {
     play: 'Riproduci',
