@@ -279,6 +279,8 @@ test.describe('first run', () => {
     await expect(page.getByTestId('setup-step-name')).toHaveCount(0);
     await expect.poll(async () => (await profilesKv(page))?.list.length).toBe(2);
     expect((await profilesKv(page))!.current).toBe(anna.id);
+    // The app puts the focus back on its next frame; a key before that counts as the user moving first.
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     // A key shows the focus: on Add profile, the pane's last line (Down goes nowhere).
     await press(page, 'ArrowDown');
     await expect.poll(() => focusedTestId(page)).toBe('settings-profile-add');

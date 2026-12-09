@@ -9,6 +9,7 @@ import {
   addPanel,
   expectVideoPlays,
   focusedTestId,
+  getKv,
   mock,
   openApp,
   openSection,
@@ -282,6 +283,10 @@ test.describe('TV', () => {
     await addPanel(page);
     await page.getByTestId('src-hide-missing').click();
     await expect(page.getByTestId('src-hide-missing')).toHaveAttribute('aria-checked', 'true');
+    // Stored before the restart: the switch turns at once, the store a few ms later (a reload in between loses it).
+    await expect
+      .poll(async () => (await getKv<{ hideMissing?: boolean }>(page, 'app:settings'))?.hideMissing)
+      .toBe(true);
     // A new start with the setting on: the rows come from the device's store, their titles asked again.
     await page.reload();
     await expect(page.getByTestId('row-popular-series')).toBeAttached();
