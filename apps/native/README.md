@@ -30,8 +30,10 @@ bundle holds only its own engine. `MONKTV_TRAILER_EMBED=1` makes a store build (
 
 ## Environment
 
-The repo-root `.env.local` of the machine that bundles (never committed, never printed): `MONKTV_TMDB_KEY`, else Metro
-stops; `NO_TMDB=1` builds on Cinemeta on purpose. [metro.config.ts](metro.config.ts) inlines it as `EXPO_PUBLIC_TMDB_KEY`.
+`MONKTV_TMDB_KEY` in the repo-root `.env.local` of the machine that bundles, or in its environment (never committed,
+never printed), read by the repo's [scripts/tmdb-key.ts](../../scripts/tmdb-key.ts), which apps/vega shares. Without
+it Metro stops; `NO_TMDB=1` builds on Cinemeta on purpose. [metro.config.ts](metro.config.ts) inlines it as
+`EXPO_PUBLIC_TMDB_KEY`.
 
 ## Docs
 

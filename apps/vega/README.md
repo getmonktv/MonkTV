@@ -23,7 +23,9 @@ Virtual Device reaches the Mac at `10.0.2.2`.
 
 ## Environment
 
-The repo-root `.env.local` (never committed, never printed): `MONKTV_TMDB_KEY` (without it: Cinemeta).
+`MONKTV_TMDB_KEY` in the repo-root `.env.local`, or in the environment (never committed, never printed), read by the
+repo's [scripts/tmdb-key.ts](../../scripts/tmdb-key.ts), which apps/native shares. Without it `build` stops
+(`NO_TMDB=1` builds on Cinemeta on purpose) and Metro alone warns and builds on Cinemeta.
 [babel.config.ts](babel.config.ts) inlines it and nothing else from the environment.
 
 ## Docs
