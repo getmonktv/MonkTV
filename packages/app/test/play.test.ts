@@ -1015,6 +1015,43 @@ describe('play controller: the account in use', () => {
     expect(playback.maxHeld).toBe(1);
   });
 
+  it('still counted 30 s after our stream: the dialog stops waiting and offers Try again', async () => {
+    vi.useFakeTimers();
+    let t = 1_000_000;
+    const a = source('a', [FREE, FULL]);
+    const { ctl, playback } = setup([a], {}, {}, { now: () => t });
+    await ctl.playChannel(a, channels[0]!);
+    const done = ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctl.getState().ask?.recent).toBe(true);
+    t += 30_000;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctl.getState().ask).toMatchObject({ recent: false, active: 1, max: 1 });
+    const checks = a.checks;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(a.checks).toBe(checks);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1']);
+    ctl.answer('cancel');
+    expect(await done).toEqual({ ok: false, message: 'in-use' });
+  });
+
+  it('the account call fails under the dialog: it stops waiting and offers Try again', async () => {
+    vi.useFakeTimers();
+    const a = source('a', [FREE, FULL]);
+    const counted = a.inUse!;
+    a.inUse = (signal) => (a.checks >= 5 ? Promise.reject(new Error('offline')) : counted(signal));
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    const done = ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctl.getState().ask?.recent).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctl.getState().ask).toMatchObject({ recent: false });
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1']);
+    ctl.answer('cancel');
+    expect(await done).toEqual({ ok: false, message: 'in-use' });
+  });
+
   it('back from the background: the same film opens again where it was, through the check (asked when full)', async () => {
     vi.useFakeTimers();
     let t = 1_000_000;

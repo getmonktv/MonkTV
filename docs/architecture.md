@@ -51,7 +51,8 @@ app is its only caller.
   account asks: Retry, Open anyway or Cancel. Within `RECENT_MS` (30 s) of our own stream from that source the full
   count is likely that stream: `inUse()` is asked again every `CHECK_MS` (1 s), `SETTLE_CHECKS` (3) times inside the
   same `resolve` (a newer open aborts it), then the dialog asks (no Retry) and the controller keeps asking each second while it
-  shows; a free count ends it as Retry. API calls only, never a stream.
+  shows; a free count ends it as Retry. Once `RECENT_MS` passed or a check fails, it stops asking and the dialog turns
+  into the one for someone else's stream, with Retry. API calls only, never a stream.
 - A film sends only its first request to its URL; later ones (index, seeks, resume) go to where it redirected, because
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live
   (iOS `HttpSource.swift`, Android `StreamConnections.kt`; Chromium's `<video>` does it by itself).

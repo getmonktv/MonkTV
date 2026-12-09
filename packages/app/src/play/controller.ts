@@ -441,7 +441,9 @@ export function createPlayController(d: PlayDeps): PlayController {
   /** Our own stream from `sourceId` played less than RECENT_MS ago: the provider may still count it. */
   const ours = (sourceId: string): boolean => !!held && held.sourceId === sourceId && now() - held.at < RECENT_MS;
   /** Asks the user about a full account. When the stream counted is likely ours, `source` is asked again every CHECK_MS
-   *  while the question shows: once it frees, the question ends as Retry (the open goes on by itself). */
+   *  while the question shows: once it frees, the question ends as Retry (the open goes on by itself). When the checks
+   *  stop with the question still shown (RECENT_MS passed, or the account call failed), it says so: `recent` false,
+   *  with Try again. */
   function ask(item: Playing, u: InUse, source: Source): Promise<InUseAnswer | 'superseded'> {
     settle('superseded');
     const q = (asking = deferred<InUseAnswer | 'superseded'>());
@@ -451,12 +453,18 @@ export function createPlayController(d: PlayDeps): PlayController {
       const ctl = new AbortController();
       void q.promise.then(() => ctl.abort());
       void (async () => {
-        while (asking === q && ours(item.sourceId)) {
-          await pause(CHECK_MS, ctl.signal);
-          const c = await source.inUse!(ctl.signal);
-          if (asking === q && c && c.active < c.max) settle('retry');
+        try {
+          while (asking === q && ours(item.sourceId)) {
+            await pause(CHECK_MS, ctl.signal);
+            const c = await source.inUse!(ctl.signal);
+            if (asking === q && c && c.active < c.max) settle('retry');
+          }
+        } catch {
+          // Answered meanwhile (aborted), or the account call failed: the same as the window passing.
         }
-      })().catch(() => undefined);
+        const st = store.getState().ask;
+        if (asking === q && st) store.setState({ ask: { ...st, recent: false } });
+      })();
     }
     return q.promise;
   }
