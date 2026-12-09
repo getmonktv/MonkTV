@@ -75,8 +75,7 @@ import { strings, type CategoryId, type SettingsStrings } from './strings';
 import { SubtitleLook, hasLook } from '../player/Panels';
 import { SetupPage } from './Setup';
 
-/** ARVIO's order where it has the same: sources, playback, audio and subtitles, appearance, then the catalog (Home
- *  rows). */
+/** The order: sources, playback, audio and subtitles, appearance, then the catalog (Home rows). */
 const ALL: readonly CategoryId[] = [
   'sources',
   'playback',
@@ -537,7 +536,7 @@ const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.
 
 type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
 
-/** As ARVIO's languages, the audio track and the subtitles a video starts with, each opening the same choice sheet;
+/** The languages: the audio track and the subtitles a video starts with, each opening the same choice sheet;
  *  then the subtitles' look (the same setting as the player's Subtitles panel changes), over a picture Home showed. */
 function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   const audio = useSettings(audioChoice);

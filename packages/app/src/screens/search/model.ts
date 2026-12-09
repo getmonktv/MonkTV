@@ -1,12 +1,13 @@
-// Search logic without UI: the debounced, abortable queries (catalog, guide), ARVIO's ranking of the titles found,
-// programme search across the sources and the recent searches (kept only once a query found something). Channels and categories are matched by the Live model (the same ranking as Live's filter).
+// Search logic without UI: the debounced, abortable queries (catalog, guide), the ranking of the titles found,
+// programme search across the sources and the recent searches (kept only once a query found something). Channels and
+// categories are matched by the Live model (the same ranking as Live's filter).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import { channelLabel, foldText, type Programme } from '@monktv/sources';
 import type { Title } from '@monktv/catalog';
 import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '../live/model';
 
-/** As ARVIO: one letter is searched too. */
+/** One letter is searched too. */
 export const DEBOUNCE_MS = 260;
 export const CHANNEL_LIMIT = 30;
 const RECENT_MAX = 8;
@@ -87,7 +88,7 @@ export function createSearchRunner<T>(o: {
   };
 }
 
-// ── Ranking (ARVIO's SearchRanking) ──
+// ── Ranking ──
 
 /** Accents and punctuation out, & as "and", apostrophes dropped, lower case. */
 const norm = (s: string): string => foldText(s.replace(/&/g, ' and ').replace(/['\u2019]/g, ''));
@@ -200,8 +201,8 @@ export async function searchProgrammes(
 
 // ── Recent searches ──
 
-/** ARVIO's rule: a query of 2 characters or more is kept once it found something, on submit or when a result opens;
- *  typing alone never keeps one. Submitted before its answer, it is kept when the answer finds something. */
+/** A query of 2 characters or more is kept once it found something, on submit or when a result opens; typing alone
+ *  never keeps one. Submitted before its answer, it is kept when the answer finds something. */
 export function createRecentRule(add: (query: string) => void): {
   /** Submit, or a result opened. `found`: what the query shown found, undefined while it is searched. */
   remember(query: string, found: number | undefined): void;

@@ -1,8 +1,8 @@
 // Pure parts of the Library: what its Filters and its search make of a list of titles.
 import type { Title } from '@monktv/catalog';
 
-/** As ARVIO's: Recently added (the list's own order: the Watchlist's newest first), Title A–Z, Highest rated, Newest
- *  release, Oldest release (by year: the saved snapshot has no release date). */
+/** Recently added (the list's own order: the Watchlist's newest first), Title A–Z, Highest rated, Newest release,
+ *  Oldest release (by year: the saved snapshot has no release date). */
 export type LibrarySort = 'added' | 'title' | 'rating' | 'newest' | 'oldest';
 export type LibraryKind = 'all' | 'movie' | 'series';
 export const SORTS: readonly LibrarySort[] = ['added', 'title', 'rating', 'newest', 'oldest'];

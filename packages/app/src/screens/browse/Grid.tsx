@@ -1,4 +1,4 @@
-// A row's whole list (params.grid, a row's View all), as ARVIO's: a poster grid of the type under the row's name,
+// A row's whole list (params.grid, a row's View all): a poster grid of the type under the row's name,
 // loaded a page at a time, of a catalog row (`row`) or the filters of a filtered row (`sort`, `genre`). Filtering is
 // the Movies / Series page's own (index.tsx). Back from a title shows the same poster; Back leaves the page.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -181,7 +181,7 @@ interface GridAreaProps<T> {
   /** Filters that match nothing: one button that clears them. */
   onReset?(): void;
   resetLabel: string;
-  /** The last item: Retry a page that failed, or Load more (as ARVIO). */
+  /** The last item: Retry a page that failed, or Load more. */
   more?: { label: string; onPress(): void };
   /** Scrolls with the grid (phones: the page above it). */
   header?: ReactElement;

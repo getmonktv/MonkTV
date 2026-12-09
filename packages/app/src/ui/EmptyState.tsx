@@ -1,5 +1,5 @@
 // What a screen shows when it has nothing yet (docs/design.md › Moods and states): the monk in a mood (`mood`: No
-// sources is Still with the red Play, not an error) or, for a list's own empty state, ARVIO's icon disc (`icon`: raised
+// sources is Still with the red Play, not an error) or, for a list's own empty state, an icon disc (`icon`: raised
 // fill, line edge, a text-coloured icon); then a title, one text2 line saying what to do and at most one primary
 // button, centred in the space the screen gives it (on the screen's gutter), or in a page, a sheet or a card that has
 // its own. The monk's ensō is wiped in the first time an empty state shows in a session (once per title).

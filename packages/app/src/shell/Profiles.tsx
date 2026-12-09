@@ -1,6 +1,6 @@
 // "Who's watching?": the profile picker, in place of the sections (at start with more than one profile, or from
-// Settings), as ARVIO's: the profiles and Add profile, which starts the new profile's first run (its name, its picture,
-// a first source: screens/settings/Setup.tsx). And the PIN dialog: a profile with a PIN opens after it.
+// Settings): the profiles and Add profile, which starts the new profile's first run (its name, its picture, a first
+// source: screens/settings/Setup.tsx). And the PIN dialog: a profile with a PIN opens after it.
 import { useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

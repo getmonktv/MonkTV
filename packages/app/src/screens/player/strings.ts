@@ -117,7 +117,7 @@ export interface PlayerStrings {
   useApp: string;
   /** The one-time hint for a live channel full screen with a remote. */
   liveKeysHint: string;
-  /** Live controls (as ARVIO's): the programme on air from its start (catch-up), and why it cannot; back to the live
+  /** Live controls: the programme on air from its start (catch-up), and why it cannot; back to the live
    *  edge; how far behind it plays ({t}); a paused stream whose buffer is full. */
   restart: string;
   toLive: string;

@@ -1,4 +1,4 @@
-// Discover's filters (as ARVIO's DiscoverFilterRow and panels), shared by Search and the Movies / Series page: one row
+// Discover's filters, shared by Search and the Movies / Series page: one row
 // of chips (Search's Type: Movies, Series, Anime and, where a source has live channels, Channels, which leaves the
 // switch alone; then Clear filters × once one is set, Genre, Sort, Rating, Year, Age rating, Language, Hide watched). A
 // set chip is filled and shows its value instead of its name. A chip with a chevron opens its choices in a centred
@@ -77,7 +77,7 @@ export const rowNext =
 /** The kind's genres with their names, and the age ratings of the catalog's country (films only). */
 function useChoices(kind: Kind): { genres: { id: number; name: string }[]; certs: readonly string[] } {
   const catalog = useCatalog();
-  // Anime's genres are numbered as the films' (as ARVIO): their names too.
+  // Anime's genres are numbered as the films': their names too.
   const names = useGenres(catalog, kind === 'series' ? 'series' : 'movie')?.names ?? [];
   const genres = GENRES[kind]
     .map((id) => names.find((g) => g.id === id))

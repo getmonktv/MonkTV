@@ -1,9 +1,8 @@
-// A title card's actions, as ARVIO's MediaContextMenu: a finger or OK held on a card, or the remote's Menu key, opens
-// them over Home's rows and the Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Watchlist
-// on or off, watched on or off (films: a series is watched episode by episode), Add to list (the list picker, over
-// them), and on Continue watching, whose tap plays, playing it from the start, More info (its title page, second as
-// ARVIO's Details) and taking the title off the row. A tap or OK on the card still opens or plays it, so neither is
-// repeated here.
+// A title card's actions: a finger or OK held on a card, or the remote's Menu key, opens them over Home's rows and the
+// Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Watchlist on or off, watched on or off
+// (films: a series is watched episode by episode), Add to list (the list picker, over them), and on Continue watching,
+// whose tap plays, playing it from the start, More info (its title page, second in the menu) and taking the title off
+// the row. A tap or OK on the card still opens or plays it, so neither is repeated here.
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
@@ -54,8 +53,7 @@ export function useCardHint(when: boolean): void {
 /** `id`: the overlay is `<id>-actions`, its lines `<id>-restart`, `<id>-details`, `<id>-watchlist`, `<id>-watched`,
  *  `<id>-dismiss`, `<id>-add-list` (then the picker is `<id>-lists`, see ListPicker). `onDismiss`: a Continue watching
  *  card (its line has the focus first). `onStartOver`: one that resumes (the title page's Play resumes too; this is the
- *  way to the start, as ARVIO's details have no Start over). `onInfo`: a card whose tap plays (Continue watching): its
- *  title page, after the way to play, as ARVIO's Details after Play. */
+ *  way to the start). `onInfo`: a card whose tap plays (Continue watching): its title page, after the way to play. */
 export function CardMenu({
   id,
   title,

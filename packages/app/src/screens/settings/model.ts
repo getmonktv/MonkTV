@@ -293,7 +293,7 @@ export const audioPatch = (v: string): Pick<Settings, 'audioLanguages'> => ({ au
 /** 'off' or a language. */
 export const textChoice = (s: Pick<Settings, 'textLanguages'>): string =>
   s.textLanguages === 'off' ? 'off' : (s.textLanguages[0] ?? 'off');
-/** The second subtitle language (ARVIO's secondary: when the first is missing); '' for none. */
+/** The second subtitle language (used when the first is missing); '' for none. */
 export const secondChoice = (s: Pick<Settings, 'textLanguages'>): string =>
   s.textLanguages === 'off' ? '' : (s.textLanguages[1] ?? '');
 /** The first language `v` ('off': no subtitles, and no second either); the second stays unless it is the same. */

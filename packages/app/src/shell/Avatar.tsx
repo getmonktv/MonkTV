@@ -1,4 +1,4 @@
-// A profile's picture, as ARVIO's: its own photo, else one of the app's brush avatars (ui/avatars), else the name's
+// A profile's picture: its own photo, else one of the app's brush avatars (ui/avatars), else the name's
 // initial on its colour. The pictures to choose from (`AvatarRows`: a row per category, then Yours: the initial and
 // the photo), shared by the first run's Avatar step and the edit dialog (Settings › a profile › Avatar: the preview,
 // the rows, Save / Cancel; wide screens put the preview and buttons on the left, the rows on the right).
@@ -129,7 +129,7 @@ export const avatarKey = (c: AvatarChoice): string =>
 export const choiceOf = (p: Who): AvatarChoice => (p.photo ? 'photo' : (p.avatar ?? ''));
 
 /** Gives profile `p` the picture chosen (a photo just picked with 'photo'): a photo takes the avatar's place on screen
- *  and leaves the avatar as it was; any other choice removes the photo, as ARVIO. */
+ *  and leaves the avatar as it was; any other choice removes the photo. */
 export function chooseAvatar(p: Profile, c: AvatarChoice, photo?: string): void {
   if (c === 'photo') {
     if (photo) void profiles.setPhoto(p.id, photo);
@@ -245,7 +245,7 @@ function AvatarRow({
   );
 }
 
-/** The pictures to choose from, as ARVIO's: a labelled row per category of avatars, then Yours: the initial on the
+/** The pictures to choose from: a labelled row per category of avatars, then Yours: the initial on the
  *  profile's colour and its photo (Photo picks one, again each time; where the device has no picker it says so). The
  *  first run's Avatar step and the edit dialog both use it. `photo`: a photo picked and not stored yet. */
 export function AvatarRows({
@@ -338,7 +338,7 @@ interface ProfileChoice {
   photo?: string;
 }
 
-/** A profile's picture (Settings › a profile › Avatar), as ARVIO's profile dialog: the preview and the same rows as
+/** A profile's picture (Settings › a profile › Avatar): the preview and the same rows as
  *  the first run's Avatar step; Save / Cancel. */
 export function ProfileDialog({
   title,

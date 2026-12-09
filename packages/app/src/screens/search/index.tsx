@@ -1,8 +1,8 @@
-// Search, as ARVIO's: the field on top (centred on wide screens), then, while it is empty, the recent searches as one
+// Search: the field on top (centred on wide screens), then, while it is empty, the recent searches as one
 // row of chips and Discover's filter chips (browse/Filters.tsx) over five Discover rows of the chosen type (Trending,
 // Popular this year, Top rated, New releases, Hidden gems), which give way to an endless filtered grid once a filter
 // or sort is chosen (as Browse; Clear filters brings them back). A typed query (260 ms of rest, from one letter)
-// hides the chips, kept for an empty field again, and shows rows: Top results (ARVIO's ranking), Movies, Series, up to
+// hides the chips, kept for an empty field again, and shows rows: Top results, Movies, Series, up to
 // three people (one asked for by `person` when TMDB names none of their titles), and what the user's sources
 // have: channels, programmes on now and later, categories (channels first when one is a sure hit). OK or a tap on a
 // channel or a programme on now plays it full screen; one to come shows its channel's schedule; a category opens TV on
@@ -140,7 +140,7 @@ for (const k of KINDS) {
   rules[k] = createRecentRule((q) => recents[k].add(q));
 }
 
-/** What a query found in the catalog: titles, and people with what they are known for (as ARVIO). */
+/** What a query found in the catalog: titles, and people with what they are known for. */
 type Found = {
   titles: Title[];
   people: PersonHit[];
@@ -176,7 +176,7 @@ interface Block {
 const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): CardItem[] =>
   titles.map((x) => ({ id: x.id, title: x.name, of: x, image: x.poster, watched: watched.has(x.id) }));
 
-/** A result row's cards, as ARVIO's: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it,
+/** A result row's cards: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it,
  *  so a typed query's hits are told apart at a glance. */
 const resultCards = (
   titles: readonly Title[],
@@ -195,7 +195,7 @@ const resultCards = (
     };
   });
 
-/** A grid cell: the poster (a tick when watched) and its name on one line, as ARVIO's grid. */
+/** A grid cell: the poster (a tick when watched) and its name on one line. */
 const PosterCell = memo(function PosterCell({
   title,
   focused,
@@ -228,7 +228,7 @@ const PosterCell = memo(function PosterCell({
   );
 });
 
-/** Discover's five rows of a kind (as ARVIO; Hidden gems shows page 2), or the catalog's own lists without TMDB. */
+/** Discover's five rows of a kind (Hidden gems shows page 2), or the catalog's own lists without TMDB. */
 function discoverRows(catalog: Catalog, kind: Kind): { key: string; row: CatalogRow }[] {
   if (!catalog.supports('discover'))
     return kind === 'anime' ? [] : catalog.rows(genreType(kind)).map((row) => ({ key: row.id, row }));
@@ -473,7 +473,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const loading = !!query && !current;
   const ranked = useMemo(() => (titlesFound ? rankTitles(query, titlesFound) : []), [titlesFound, query]);
   const people = shown ? shown.people : NO_PEOPLE;
-  // People TMDB names no titles for: their own page's, asked for 2 s at most, added when they come (as ARVIO).
+  // People TMDB names no titles for: their own page's, asked for 2 s at most, added when they come.
   const [credits, setCredits] = useState<{ q: string; of: Record<number, Title[]> }>({ q: '', of: {} });
   useEffect(() => {
     const need = people.filter((p) => !p.knownFor.length);

@@ -178,7 +178,7 @@ describe('sources panel and the automatic pick', () => {
     expect(p.found).toBe(4);
     const off = { ...NONE, qualityFilters: [{ ...filters.qualityFilters[0]!, on: false }] };
     expect(panelOf([a, b], results, undefined, yes, off).groups[0]!.items).toHaveLength(4);
-    // ARVIO's presets.
+    // The presets.
     const hide = hiderOf(FILTER_PRESETS.map((f, i) => ({ ...f, id: String(i), on: i === 0 })));
     expect(hide(c('x', { label: 'Film CAM' }))).toBe(true);
     expect(hide(c('x', { label: 'Film', tags: ['720p'] }))).toBe(true);

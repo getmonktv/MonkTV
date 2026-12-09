@@ -1,4 +1,4 @@
-// Add-on catalogs as Home rows (as ARVIO imports them): each list of an enabled add-on that offers rows becomes a row
+// Add-on catalogs as Home rows: each list of an enabled add-on that offers rows becomes a row
 // "{list} · {add-on}", after the built-in rows until the user moves it. Its titles are IMDb titles ('imdb:tt…'), opened
 // like any other. Only catalog requests (metadata), never a stream; an adult add-on's rows hide with adult content.
 import { useEffect, useState } from 'react';

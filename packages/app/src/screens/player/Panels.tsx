@@ -1,9 +1,8 @@
-// The player's panels for what plays (docs/design.md › Audio, Subtitles and Speed), as ARVIO's phone player: three chips
-// under a phone's bar (three buttons in a wide screen's row), each opening only its own panel: Audio, Subtitles, Speed;
-// the gear opens the rest (Playback: the picture, the next episode, skipping). Each control lives in one place. A
-// panel's title says what it is and stays while its rows scroll; its list is still while it is open: tracks found later
-// wait behind "3 new · Show". Only what this build's engine can change (`controls`). Also the subtitles' look, which
-// Settings shows too.
+// The player's panels for what plays (docs/design.md › Audio, Subtitles and Speed): three chips under a phone's bar
+// (three buttons in a wide screen's row), each opening only its own panel: Audio, Subtitles, Speed; the gear opens the
+// rest (Playback: the picture, the next episode, skipping). Each control lives in one place. A panel's title says what
+// it is and stays while its rows scroll; its list is still while it is open: tracks found later wait behind "3 new ·
+// Show". Only what this build's engine can change (`controls`). Also the subtitles' look, which Settings shows too.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
@@ -593,7 +592,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
   const textLanguages = useSettings((x) => x.textLanguages);
   const audioLanguages = useSettings((x) => x.audioLanguages);
   const filter = useSettings((x) => x.subtitleFilter);
-  // Only my languages (ARVIO's filter): the profile's subtitle languages, its first and second.
+  // Only my languages: the profile's subtitle languages, its first and second.
   const mine = textLanguages === 'off' ? NO_LANGS : textLanguages;
   const shown = useCallback(
     (list: readonly Track[], x: TrackLists) => (filter ? mySubtitles(list, mine, x.textId) : list),
@@ -740,8 +739,8 @@ function Toggle({
   );
 }
 
-/** The gear: the rest, as ARVIO's More settings: the picture (until the app restarts), the next episode and skipping
- *  (the same settings as Settings › Playback). */
+/** The gear's panel, the rest: the picture (until the app restarts), the next episode and skipping (the same settings
+ *  as Settings › Playback). */
 export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   const u = useUi();
   const t = useStrings(strings);

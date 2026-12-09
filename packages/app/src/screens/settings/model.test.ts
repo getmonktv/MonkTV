@@ -255,7 +255,7 @@ describe('settings model', () => {
     expect(textChoice({ textLanguages: 'off' })).toBe('off');
     expect(textChoice({ textLanguages: ['en'] })).toBe('en');
     expect(textPatch('off', { textLanguages: ['en', 'it'] })).toEqual({ textLanguages: 'off' });
-    // A second subtitle language, as ARVIO's secondary: kept when the first changes, dropped when they meet.
+    // A second subtitle language: kept when the first changes, dropped when they meet.
     expect(secondChoice({ textLanguages: 'off' })).toBe('');
     expect(secondChoice({ textLanguages: ['it', 'en'] })).toBe('en');
     expect(textPatch('fr', { textLanguages: ['it', 'en'] })).toEqual({ textLanguages: ['fr', 'en'] });

@@ -279,7 +279,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       onClose={() => setSchedule(undefined)}
     />
   ) : null;
-  // It comes in as ARVIO's channel overlay: from the left on a TV, from below on a phone.
+  // It comes in from the left on a TV, from below on a phone.
   const enter = useFrom(u.stacked ? { y: 24, opacity: 0 } : { x: -u.px(80), opacity: 0 }, 220);
   if (u.stacked) {
     return (

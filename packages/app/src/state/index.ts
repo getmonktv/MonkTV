@@ -107,7 +107,7 @@ export function useOpenGroups(): OpenGroups {
 
 /** IMDb scores of the last titles asked for, by title id (null: IMDb has none). */
 const imdbScores = lru<string, number | null>(300);
-/** The title's IMDb score (as ARVIO's badge), asked once the title has stayed `wait` ms (never during a held key).
+/** The title's IMDb score, asked once the title has stayed `wait` ms (never during a held key).
  *  Undefined until known, null when IMDb has none or the request failed. Asked once per title (a detail that comes
  *  later does not ask again), so a score never goes away and comes back. */
 export function useImdbRating(t: Title | undefined, wait = 400): number | null | undefined {

@@ -1,7 +1,7 @@
-// A person's page (params.id: a TMDB person id; name and photo from the cast card for the first paint), as ARVIO's
-// PersonModal: the photo, name, birth and place, the biography, then their best known titles and every title they
-// made, newest first. A title opens its page; Back returns to the same card. On a wide screen the photo and facts sit
-// on the left of the biography; on a phone everything is stacked and centred.
+// A person's page (params.id: a TMDB person id; name and photo from the cast card for the first paint): the photo,
+// name, birth and place, the biography, then their best known titles and every title they made, newest first. A title
+// opens its page; Back returns to the same card. On a wide screen the photo and facts sit on the left of the
+// biography; on a phone everything is stacked and centred.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';

@@ -1,19 +1,19 @@
-// TV: live channels and their guide on one screen, as ARVIO's TV screen (ui/screens/tv/live/LiveTvScreen.kt).
-// Wide (TV, desktop, tablet): a category drawer (LiveDrawerWorkspace, CategorySidebar: Favourites, Recent, each
-// source and its groups) that pushes the screen when it opens; on top the focused programme (GuideProgrammeSummary) with
-// the preview on the right (MiniPlayerRow's VideoCard); under them the guide (EpgGrid: channel column and programmes).
+// TV: live channels and their guide on one screen.
+// Wide (TV, desktop, tablet): a category drawer (Favourites, Recent, each source and its groups) that pushes the screen
+// when it opens; on top the focused programme with the preview on the right; under them the guide (channel column and
+// programmes).
 // Remote: the screen opens on the drawer; OK on a category shows it and goes to its channels, Right goes to them; Left
 // or Back on the channel column opens the drawer again; Right goes to the programme on now, Left and Right go programme
 // by programme (Left from the first one that can play goes back to the channel), Up and Down keep the time; Back
 // returns to the channel. OK on a channel (or on the programme on now) plays it in the preview; on the one that plays
 // it goes full screen with the same stream. OK on a past programme the channel keeps plays its catch-up full screen; on
-// any other one it shows the channel's schedule at it. A held OK or Menu opens the channel's menu (ChannelContextMenu);
-// on a category, the category's. Digits pick a channel by number, FF and RW move the time, Info shows the schedule.
+// any other one it shows the channel's schedule at it. A held OK or Menu opens the channel's menu; on a category, the
+// category's. Digits pick a channel by number, FF and RW move the time, Info shows the schedule.
 // Searching is Search's: its button searches everything; a phone's page pulled down searches Channels, from a
 // category's page that category, its channels first (shell/scope.ts, shell/pull.tsx).
-// Phones (ARVIO's touch layout): the categories page (LiveTvGroupHome: the last channel, All, Favourites,
-// Recent, then every category), and a category's page under the preview (its channels, or their guide: a finger drags
-// the time). Focus, scrolling, the drawer, the menus and typing never open a stream: only OK or a tap on a channel.
+// Phones: the categories page (the last channel, All, Favourites, Recent, then every category), and a category's
+// page under the preview (its channels, or their guide: a finger drags the time). Focus, scrolling, the drawer, the
+// menus and typing never open a stream: only OK or a tap on a channel.
 import {
   useCallback,
   useEffect,
@@ -179,7 +179,7 @@ const useDragX = platform.useDragX ?? noDrag;
 
 type Menu = { kind: 'channel'; row: LiveRow } | { kind: 'cat'; entry: RailEntry } | undefined;
 /** The profile's PIN asked for a locked group: to open it this session, to lock it, or to take its lock off; 'nopin':
- *  the profile has none to ask (ARVIO's LockedGroupPinAction and its missing-PIN dialog). */
+ *  the profile has none to ask. */
 type LockAsk = { kind: 'open' | 'lock' | 'unlock'; entry: RailEntry } | { kind: 'nopin' } | undefined;
 
 export default function TvScreen({ params, saved, save, top }: ScreenProps<TvParams, TvSaved>): ReactElement {
@@ -250,7 +250,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     },
     [store, reveal],
   );
-  /** The row each category was left on (ARVIO's rememberedChannelByCategory). */
+  /** The row each category was left on. */
   const remembered = useRef(new Map<string, number>());
   /** Where the focus goes in the rows: the row left in this category, else the channel that plays, else the first. */
   const target = useCallback((): number => {
@@ -401,8 +401,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     nav.push('player');
   }, [leave]);
   const [schedule, setSchedule] = useState<{ row: LiveRow; at?: number } | undefined>(undefined);
-  /** Plays `row` in the preview, or goes full screen when it plays already (ARVIO's selectChannel); a catch-up full
-   *  screen. One open; the newest press wins. */
+  /** Plays `row` in the preview, or goes full screen when it plays already; a catch-up full screen. One open; the
+   *  newest press wins. */
   const watch = useCallback(
     (row: LiveRow, catchup?: Programme, zap?: Rows) => {
       const here = !catchup && playsAlready(row.key);
@@ -617,7 +617,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     return false;
   }, !overlay);
 
-  // ── Back: digits, the guide's zone, the drawer, then the shell (ARVIO's guideBackAction) ──
+  // ── Back: digits, the guide's zone, the drawer, then the shell ──
   useBack(() => {
     if (numbers.clear()) return true;
     if (!wide) {
@@ -1004,7 +1004,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               <Icon name={drawer ? 'chevron-left' : 'chevron-right'} size={u.px(28)} color={color.ash} />
             </Pressable>
           ) : !drawer ? (
-            // A TV with the drawer closed still says which category the guide shows (ARVIO's category title).
+            // A TV with the drawer closed still says which category the guide shows.
             <Text variant="heading" numberOfLines={1} style={{ paddingVertical: u.px(8) }} testID="tv-category-title">
               {label}
             </Text>
@@ -1018,7 +1018,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   );
 }
 
-/** ARVIO's drawer slide (LiveDrawerWorkspace, 260 ms). */
+/** The drawer's slide, 260 ms. */
 const DRAWER_MS = 260;
 
 /** No source has a guide. With one source that takes a guide link: which, whether its guide failed, and a way to
@@ -1124,8 +1124,8 @@ function setGroupLock(sourceId: string, name: string, on: boolean): void {
   editGroups(sourceId, (p) => ({ ...p, locked: (p?.locked ?? []).filter((n) => n !== name).concat(on ? [name] : []) }));
 }
 
-/** The category drawer (ARVIO's CategorySidebar): Search, then the categories; OK shows one, a held OK or Menu opens a
- *  group's menu. Focus alone changes nothing. */
+/** The category drawer: Search, then the categories; OK shows one, a held OK or Menu opens a group's menu. Focus alone
+ *  changes nothing. */
 function Drawer({
   items,
   chosen,
@@ -1167,8 +1167,8 @@ function Drawer({
   );
 }
 
-/** The top of the wide screen: the focused programme (or the channel), and the preview on the right (ARVIO's
- *  MiniPlayerRow: GuideProgrammeSummary and VideoCard). It follows the focus once the keys rest. */
+/** The top of the wide screen: the focused programme (or the channel), and the preview on the right. It follows the
+ *  focus once the keys rest. */
 function Band({
   rows,
   guides,
@@ -1342,7 +1342,7 @@ function useRested(store: GridStore, pick: (s: GridState) => string): string {
   return v;
 }
 
-/** Phones (ARVIO's touch layout): the categories page, or a category's page under the preview. */
+/** Phones: the categories page, or a category's page under the preview. */
 function PhoneTv(p: {
   page: boolean;
   asGuide: boolean;
@@ -1581,7 +1581,7 @@ function PhoneTv(p: {
   );
 }
 
-/** A channel's star on a phone's list (ARVIO's MobileChannelList). */
+/** A channel's star on a phone's list. */
 function FavButton({ rows, pos, lt }: { rows: Rows; pos: number; lt: LiveStrings }): ReactElement {
   const row = useRow(rows, pos);
   const fav = useUser((s) => !!row && !!s.entries[row.key]?.fav);
@@ -1600,8 +1600,8 @@ function FavButton({ rows, pos, lt }: { rows: Rows; pos: number; lt: LiveStrings
   );
 }
 
-/** A channel's menu (ARVIO's ChannelContextMenu): watch the programme on now from its start (catch-up), its next show,
- *  favourite, hide its category. A centred dialog. */
+/** A channel's menu: watch the programme on now from its start (catch-up), its next show, favourite, hide its category.
+ *  A centred dialog. */
 function ChannelMenu({
   row,
   guide,
@@ -1613,7 +1613,7 @@ function ChannelMenu({
 }: {
   row: LiveRow;
   guide: Guide | null | undefined;
-  /** Shown from Favourites: the channel moves in that list (ARVIO's Move up / Move down). */
+  /** Shown from Favourites: the channel moves in that list (Move up / Move down). */
   inFavourites: boolean;
   t: TvStrings;
   onClose(): void;
@@ -1680,8 +1680,8 @@ function ChannelMenu({
   );
 }
 
-/** A category's menu (ARVIO's CategoryContextMenu): hide it, lock it behind the profile's PIN or take the lock off (not
- *  on a kids profile), or move it in its source's order. */
+/** A category's menu: hide it, lock it behind the profile's PIN or take the lock off (not on a kids profile), or move
+ *  it in its source's order. */
 function CategoryMenu({
   entry,
   rail,
@@ -1726,8 +1726,7 @@ function CategoryMenu({
   );
 }
 
-/** Locking a group asks the profile's PIN, and this profile has none: Settings › Profiles opens on it (ARVIO's
- *  "Profile PIN required"). */
+/** Locking a group asks the profile's PIN, and this profile has none: Settings › Profiles opens on it. */
 function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void; onSettings(): void }): ReactElement {
   const u = useUi();
   const gap = u.size(10, 16);

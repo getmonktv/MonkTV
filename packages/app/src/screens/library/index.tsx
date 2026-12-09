@@ -1,4 +1,4 @@
-// Library, as ARVIO's: Continue watching (the owners' own, first: every title in progress, newest first, as Home's row:
+// Library: Continue watching (the owners' own, first: every title in progress, newest first, as Home's row:
 // a tap plays, a held card has Home's menu), the Watchlist, Favourites and My lists (the lists the user makes, as
 // covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
 // and the count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
@@ -125,7 +125,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const opened = section === 'lists' && open ? mine.find((l) => l.list.id === open) : undefined;
   const listId = section === 'watchlist' ? WATCHLIST : section === 'favourites' ? FAVOURITES : opened?.list.id;
-  // Filters (sort, Movies / Series), as ARVIO's.
+  // Filters (sort, Movies / Series).
   const [view, setView] = useState<LibraryView>(() => ({ sort: saved?.sort ?? 'added', kind: saved?.kind ?? 'all' }));
   const [filters, setFilters] = useState(false);
 
@@ -572,7 +572,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   ) : naming ? (
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
-  // Phones: the sections scroll sideways when they do not fit (as ARVIO's compact tabs).
+  // Phones: the sections scroll sideways when they do not fit.
   const sections = u.stacked ? (
     <ScrollView
       horizontal
@@ -624,7 +624,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           testID={`library-sort-${id}`}
           onPress={() => {
             setView((v) => ({ ...v, sort: id }));
-            // As ARVIO on touch: a choice closes it.
+            // On touch, a choice closes it.
             if (u.stacked) setFilters(false);
           }}
         />

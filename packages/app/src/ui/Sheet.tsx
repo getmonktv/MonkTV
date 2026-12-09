@@ -72,7 +72,7 @@ interface OverlayProps {
 }
 
 interface DialogProps extends OverlayProps {
-  /** Wide screens: room for a form beside a list (the profile dialog, as ARVIO's). */
+  /** Wide screens: room for a form beside a list (the profile dialog). */
   wide?: boolean;
   /** The monk in its head, centred over a centred title (the app speaking: the account in use, leaving). */
   mark?: { mood: Mood; size: number };

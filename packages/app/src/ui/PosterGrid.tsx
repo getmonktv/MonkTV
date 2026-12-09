@@ -259,7 +259,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     [cols],
   );
   // The titles in view (the first 8 of each row), as the list says what is in view: once it rests, their pages' logos
-  // and backdrops start (as ARVIO's card logos). Not on a TV (the focused card is warmed there).
+  // and backdrops start. Not on a TV (the focused card is warmed there).
   const titleOf = useRef(p.titleOf);
   titleOf.current = p.titleOf;
   const warms = !!p.titleOf && !platform.isTV;

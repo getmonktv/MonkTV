@@ -405,7 +405,7 @@ export const RailCell = memo(function RailCell({
           paddingLeft: sz.pad + (entry.indent ? u.size(16, 24) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
-          // The focus is the inverted card (as ARVIO's category sidebar); the chosen one is on washHi.
+          // The focus is the inverted card; the chosen one is on washHi.
           backgroundColor: focused ? color.solid : selected ? color.cardFocus : 'transparent',
         },
         moved,

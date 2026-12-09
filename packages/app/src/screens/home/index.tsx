@@ -4,7 +4,7 @@
 // its title off the row, and a finished episode's card is the next one, played from its start. Works with no source
 // (the first run offers to add one).
 // On a TV the focused poster opens at rest into a wide card with the backdrop, the logo (from the hero's detail, which
-// follows the focus) and a short synopsis. In the Cards layout (wide screens, as ARVIO's TV home) there is no billboard:
+// follows the focus) and a short synopsis. In the Cards layout (wide screens) there is no billboard:
 // the rows start under the top bar with large posters, the remote starts in them, the focused row says under its cards
 // what the focused title is (About), and the focused poster opens into a 16:9 card after CARD_OPEN_MS and plays the
 // hero's trailer inside, muted, while nothing else plays and no sheet is open (the hero follows the focus at rest).
@@ -164,7 +164,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     );
   }, [catalog, addons, home]);
 
-  // ── Streaming services (as ARVIO's Services rail), asked once per catalog ──
+  // ── Streaming services, asked once per catalog ──
   const [services, setServices] = useState(() => ({ catalog, list: servicesOf.get(catalog) }));
   const serviceList = services.catalog === catalog ? services.list : servicesOf.get(catalog);
   const wantServices = order.some((e) => e.id === SERVICES_ROW);

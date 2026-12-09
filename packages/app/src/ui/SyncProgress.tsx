@@ -1,5 +1,6 @@
-// How far a source's sync is, where the app says it is updating: a line of words over a text-coloured bar on line2 (as
-// ARVIO's IPTV progress), and the turning ring beside the source's name (docs/design.md › Syncing). Each reads the progress itself, so only it re-renders, at most 4 times a second.
+// How far a source's sync is, where the app says it is updating: a line of words over a text-coloured bar on line2, and
+// the turning ring beside the source's name (docs/design.md › Syncing). Each reads the progress itself, so only it
+// re-renders, at most 4 times a second.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings, useLang } from '../i18n';

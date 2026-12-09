@@ -731,7 +731,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
 
 // ── Live ──
 
-/** "Live", or how far behind it plays once paused or 10 s behind (ARVIO's badge goes the same way). */
+/** "Live", or how far behind it plays once paused or 10 s behind. */
 export const LiveBadge = memo(function LiveBadge(): ReactElement {
   const t = useStrings(strings);
   const behind = usePlayback((s) => (s.status === 'paused' || s.behind >= LIVE_GAP_S ? Math.floor(s.behind) : -1));

@@ -1,4 +1,4 @@
-// The rows of the player's Audio and Subtitles panels (docs/design.md › Audio, Subtitles), as ARVIO's phone panels:
+// The rows of the player's Audio and Subtitles panels (docs/design.md › Audio, Subtitles):
 // each row names its language in the app's language (with the region or script that reads differently: "Portoghese
 // (Brasile)"), then says its kind and where it comes from ("In the file", the add-on's name, the release). Audio keeps
 // the stream's order. Subtitles: Off, each language once (the profile's in order of preference, each followed by its
@@ -76,7 +76,7 @@ export function detailOf(t: Track, lang: Lang): string {
   return label;
 }
 
-/** ARVIO's names for an audio codec, from the engine's ('eac3', 'ec-3', 'mp4a.40.2', 'A_TRUEHD'). */
+/** Readable names for an audio codec, from the engine's ('eac3', 'ec-3', 'mp4a.40.2', 'A_TRUEHD'). */
 export function codecName(codec: string | undefined, label = ''): string | undefined {
   const h = `${codec ?? ''} ${label}`.toLowerCase();
   if (/dts[:\s-]?x/.test(h)) return 'DTS:X';
@@ -242,10 +242,9 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
   return out;
 }
 
-/** The subtitles the panel shows when the profile keeps to its languages (ARVIO's filterSubsByPreferredLanguage): the
- *  ones in `langs` (the profile's subtitle languages, its first and second: a region is its language's), the file's
- *  own (the device has them anyway) and the one that plays; all of them when none is in those languages, or when
- *  there are no languages to keep to. */
+/** The subtitles the panel shows when the profile keeps to its languages: the ones in `langs` (the profile's subtitle
+ *  languages, its first and second: a region is its language's), the file's own (the device has them anyway) and the
+ *  one that plays; all of them when none is in those languages, or when there are no languages to keep to. */
 export function mySubtitles(
   text: readonly Track[],
   langs: readonly string[],

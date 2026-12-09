@@ -3,7 +3,7 @@
 // on, and each quick tap after it 10 s more, on the same stream (the engine's seek: nothing reopens); in the middle it
 // pauses or plays. A held finger plays a file at 2× until it lifts; slid up while held, 2× stays (a tap on its pill or a
 // slide down ends it). A vertical slide on the left half sets the screen's brightness (native only), on the right half
-// the volume: the device's own on phones and tablets (as its buttons; their changes show the same level, as ARVIO's),
+// the volume: the device's own on phones and tablets (as its buttons; their changes show the same level),
 // the video's in browsers (not in iOS browsers, where it is read-only). A horizontal drag scrubs a file (the width is
 // 2 min, 3 min from an hour, at most the file), shows where it goes and seeks once, when the finger lifts; over a live
 // channel a swipe zaps (left: the next channel). Locked, or over the Up Next card or an error, only the tap remains.

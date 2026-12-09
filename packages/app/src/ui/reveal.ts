@@ -1,4 +1,4 @@
-// Bringing a focused item into view, as ARVIO's lists and guide do: nothing moves while the item is in view; one that
+// Bringing a focused item into view, in lists and the guide: nothing moves while the item is in view; one that
 // is cut off comes in by the part that is cut off (and a little more, so the next one peeks), gliding unless a key is
 // held, animations are off or the device is slow. Only the first placement centres it.
 import type { LegendListRef } from '@legendapp/list/react-native';

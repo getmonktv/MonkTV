@@ -1,4 +1,4 @@
-// Settings › Playback, as ARVIO's: the automatic pick's lowest and highest quality and largest file, and the quality
+// Settings › Playback: the automatic pick's lowest and highest quality and largest file, and the quality
 // filters that hide matching sources on this device (play/pick.ts). A source picked by hand ignores the limits.
 import { useRef, useState, type ReactElement } from 'react';
 import { Button, Dialog, Group, Line, TextField, type TextFieldHandle } from '../../ui';
@@ -18,7 +18,7 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
   const size = useSettings((s) => s.autoMaxSizeGb);
   const [open, setOpen] = useState<Limit | undefined>();
   const choices: Record<Limit, { title: string; options: ChoiceOption[]; value: number }> = {
-    // The lowest never above the highest (ARVIO).
+    // The lowest never above the highest.
     autoMinQuality: {
       title: t.minQuality,
       options: QUALITY_STEPS.filter((v) => !max || v <= max).map((v) => ({

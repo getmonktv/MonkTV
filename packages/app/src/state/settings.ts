@@ -20,10 +20,10 @@ export interface Settings extends PickPrefs {
   autoSkip: boolean;
   /** BCP 47, in order of preference. Empty: the device language. */
   audioLanguages: string[];
-  /** BCP 47 in order of preference, or 'off': Settings sets the first and, as ARVIO's secondary, a second one. */
+  /** BCP 47 in order of preference, or 'off': Settings sets the first and a second one. */
   textLanguages: string[] | 'off';
   /** The Subtitles panel shows only the subtitles in `textLanguages` (and the file's own, and what plays), all of them
-   *  when none is in those languages (ARVIO's Filter subtitles by language, on by default). */
+   *  when none is in those languages (on by default). */
   subtitleFilter: boolean;
   /** How text subtitles look (the player's Playback sheet), on every stream. */
   subtitleStyle: SubtitleStyle;
@@ -44,8 +44,8 @@ export interface Settings extends PickPrefs {
   /** The pigment of the accent role (Play, pressed, live). An accent saved before Ink & seal maps to one. */
   accent: 'vermilion' | 'ochre' | 'pine' | 'cobalt';
   /** Wide screens: 'monktv', the side rail and posters; 'cards', the menu along the top and Home's large landscape
-   *  cards, the focused one growing at rest and playing its trailer inside (as ARVIO's TV home). Phones keep their bar
-   *  either way. An unknown stored value draws MonkTV. */
+   *  cards, the focused one growing at rest and playing its trailer inside. Phones keep their bar either way. An
+   *  unknown stored value draws MonkTV. */
   layout: 'monktv' | 'cards';
   /** Animations (fades, slides, the skeleton pulse). Slow devices have none whatever this says. */
   motion: boolean;
@@ -83,7 +83,7 @@ export interface GroupPrefs {
   /** Groups in the user's order; the others follow in the provider's order. */
   order?: string[];
   hidden?: string[];
-  /** Groups behind the profile's PIN (ARVIO's locked groups): left out everywhere until opened this session. */
+  /** Groups behind the profile's PIN (locked groups): left out everywhere until opened this session. */
   locked?: string[];
 }
 
@@ -103,7 +103,7 @@ const DEFAULT_SETTINGS: Settings = {
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   hideMissing: false,
-  // ARVIO's defaults: no limit, no filter.
+  // By default: no limit, no filter.
   autoMinQuality: 0,
   autoMaxQuality: 0,
   autoMaxSizeGb: 0,

@@ -62,7 +62,7 @@ describe('browse model', () => {
   });
 
   it('maps the filters to a TMDB discover row (the catalog turns it into the query)', () => {
-    // As ARVIO's grid: titles out by today, 50 votes at least (Top rated keeps the catalog's floor).
+    // Titles out by today, 50 votes at least (Top rated keeps the catalog's floor).
     expect(filterDef('movie', NO_FILTERS)).toEqual({
       kind: 'discover',
       type: 'movie',
@@ -133,7 +133,7 @@ describe('browse model', () => {
     expect(yearsOf(2020, 2026)).toEqual([2026, 2025, 2024, 2023, 2022, 2021, 2020]);
   });
 
-  it("builds Search's Discover rows as ARVIO", () => {
+  it("builds Search's Discover rows", () => {
     expect(DISCOVER_ROWS.map((r) => r.key)).toEqual(['trending', 'year', 'rated', 'new', 'gems']);
     expect(discoverRowDef('anime', DISCOVER_ROWS[3])).toMatchObject({
       type: 'series',

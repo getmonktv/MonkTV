@@ -143,7 +143,7 @@ export interface UserStore extends StoreApi<UserState> {
    *  progress stays, so the title page still resumes; nothing becomes watched. */
   dismiss(titleId: string): void;
   favouriteChannels(): UserEntry[];
-  /** Moves a favourite channel in the Favourites list (to the top, or one step), as ARVIO's channel menu. */
+  /** Moves a favourite channel in the Favourites list (to the top, or one step). */
   moveFavouriteChannel(key: string, to: 'top' | 1 | -1): void;
   favouriteTitles(): UserEntry[];
   /** The catalog's newest answer for a title (another language, new art): every snapshot of it follows. Changes no

@@ -142,7 +142,7 @@ export const AVATAR_COLORS: readonly { ground: string; letter: string }[] = [
 ];
 
 export const MAIN = 'main';
-/** At most, as ARVIO and the big services. */
+/** How many profiles there can be at most. */
 export const MAX_PROFILES = 6;
 const KEY = 'app:profiles';
 
@@ -191,7 +191,7 @@ const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
 export const isDraft = (p: Profile): boolean => !!p.setup && !p.name.trim();
 
 /** A new profile beside `list`, before its name: a colour no other has, and an avatar of another category than the last
- *  one's (7 apart), as ARVIO shows a different one for each; its first run starts at Name. */
+ *  one's (7 apart), so each looks different; its first run starts at Name. */
 export function draftOf(list: readonly Profile[]): Omit<Profile, 'id'> {
   const used = new Set(list.map((p) => p.color));
   const free = AVATAR_COLORS.findIndex((_, i) => !used.has(i));
@@ -253,7 +253,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       const drafts = stored.length > 1 && named.length ? stored.filter(isDraft) : [];
       const list = drafts.length ? named : stored;
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
-      // As ARVIO: "Who's watching?" first when there is a choice. One profile opens by itself (a new device's on its
+      // "Who's watching?" first when there is a choice. One profile opens by itself (a new device's on its
       // first run).
       store.setState({ list, current, picking: list.length > 1 ? 'start' : false, loaded: true });
       // Kept at once: a start that ends before the first run is done (the app killed, data written meanwhile) resumes.

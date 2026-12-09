@@ -62,7 +62,7 @@ describe('a track', () => {
     expect(detailOf(os('x', 'eng', 'Spider-Man.2026.1080p.WEB-DL'), 'it')).toBe('Spider-Man.2026.1080p.WEB-DL');
   });
 
-  it('names an audio codec as ARVIO does', () => {
+  it('names an audio codec in short words', () => {
     expect(codecName('eac3')).toBe('E-AC3');
     expect(codecName('ec-3')).toBe('E-AC3');
     expect(codecName('ac-3')).toBe('AC3');

@@ -196,7 +196,7 @@ export const surface = (p: Palette = color): { backgroundColor: string; borderWi
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);
-/** Inside, primitives draw on the inverted row of dense lists (solid fill, onSolid text, as ARVIO's guide). */
+/** Inside, primitives draw on the inverted row of dense lists (solid fill, onSolid text). */
 export const Inverted = createContext(false);
 const inverted = new Map<string, Palette>();
 /** `p` for the inverted row (per palette and pigment: the palettes change in place with the theme). Its red is
@@ -458,8 +458,7 @@ export interface Chrome {
   /** Phones: 'system' = the system's own tab bar (iPhone; Liquid Glass on iOS 26), inside the safe area it gives the
    *  screens; 'm3' = a Material 3 navigation bar; 'dock' = a pill and a search circle above the bottom edge. */
   tabs: 'system' | 'm3' | 'dock';
-  /** Settings is a gear at the top right of Home, pushed in the section shown (every phone, as ARVIO leaves it behind
-   *  the avatar), not a tab. */
+  /** Settings is a gear at the top right of Home, pushed in the section shown (every phone), not a tab. */
   gear: boolean;
   /** The app's bar (m3, dock); 0 where the system draws it. */
   tabHeight: number;

@@ -1,6 +1,6 @@
 // What a title is, in one line of separate items with space between them (no separators): the IMDb badge, year,
 // runtime or seasons, the certification as a chip, then genres in ash. One line always: what does not fit is left out
-// (genres first), so the line never grows. As ARVIO, the rating is IMDb's only, and nothing in the line is replaced: it
+// (genres first), so the line never grows. The rating is IMDb's only, and nothing in the line is replaced: it
 // shows once the detail is there (or after a short wait), fading in, and the badge's place is kept until IMDb answers.
 // The billboard and the title page show the same facts.
 import { memo, type ReactElement } from 'react';

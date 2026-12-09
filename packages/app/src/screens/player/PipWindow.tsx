@@ -1,6 +1,6 @@
 // The desktop's picture in picture: the app's window turned small and above every other app (player `pip`: a
 // PipWindow). Only the picture, and while the pointer is over it what plays (top left: the name, a series' season,
-// episode and its name), a few controls (as ARVIO's picture-in-picture window): the previous episode, 10 s back,
+// episode and its name), a few controls: the previous episode, 10 s back,
 // play/pause, 10 s forward, the next episode, a title's bar (as the full window's), back to the full window and stop
 // (top right). A press on the picture moves the window, the bottom-right corner sizes it.
 import { useState, type ReactElement } from 'react';

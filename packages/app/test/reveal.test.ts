@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { offsetToShow } from '../src/ui/reveal';
 
-describe('offsetToShow (as ARVIO: only a cut-off item moves the list, by the part that is cut off)', () => {
+describe('offsetToShow (only a cut-off item moves the list, by the part that is cut off)', () => {
   it('in view: nothing moves', () => {
     expect(offsetToShow(0, 1000, 400, 100, 50)).toBe(0);
     expect(offsetToShow(300, 1000, 900, 100, 50)).toBe(300);

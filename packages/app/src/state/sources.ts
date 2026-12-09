@@ -1,11 +1,11 @@
 // The device's sources (Entry[] in kv 'app:sources', each profile's order in 'app:sources:order'), and the built-in
-// add-ons (OpenSubtitles v3, as ARVIO's defaultAddons): always listed, global, switched off or on (kv 'app:addons'),
-// never removed; they offer no videos, only what goes with them (subtitles). What an entry gives (`offers`) splits them:
-// those with video are Play's, in the user's order (enabled()); the others only add subtitles or Home rows (extras).
-// A source is global (every profile sees it) or a
-// profile's own (`owner`); `entries` holds those the profile in use sees. Source objects open lazily and stay cached.
-// Sync runs every 24 h per source, only while nothing plays and the app is shown, one source at a time. At start a
-// source that has synced before waits STARTUP_MS (as ARVIO): its stored lists show and the start stays light.
+// add-ons (OpenSubtitles v3): always listed, global, switched off or on (kv 'app:addons'), never removed; they offer no
+// videos, only what goes with them (subtitles). What an entry gives (`offers`) splits them: those with video are
+// Play's, in the user's order (enabled()); the others only add subtitles or Home rows (extras). A source is global
+// (every profile sees it) or a profile's own (`owner`); `entries` holds those the profile in use sees. Source objects
+// open lazily and stay cached. Sync runs every 24 h per source, only while nothing plays and the app is shown, one
+// source at a time. At start a source that has synced before waits STARTUP_MS: its stored lists show and the start
+// stays light.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
@@ -91,7 +91,7 @@ const IDLE: readonly Status[] = ['idle', 'ended', 'failed'];
 const DAY_MS = 24 * 3600 * 1000;
 /** A sync that failed is tried again after this long. */
 const RETRY_MS = 3600 * 1000;
-/** After start, the automatic sync of a source that has synced before waits this long (ARVIO: 6 min). */
+/** After start, the automatic sync of a source that has synced before waits this long (6 min). */
 const STARTUP_MS = 6 * 60 * 1000;
 
 interface SyncEnv {

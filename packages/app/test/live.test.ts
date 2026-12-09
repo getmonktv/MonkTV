@@ -396,7 +396,7 @@ describe('guide grid', () => {
     vi.unstubAllEnvs();
   });
 
-  it('is as wide as the timeline at its scale (ARVIO: 8 px a minute on a 1080p TV), and opens with now a lead in', () => {
+  it('is as wide as the timeline at its scale (8 px a minute on a 1080p TV), and opens with now a lead in', () => {
     expect(windowSec(1368, 8)).toBe(10260);
     expect(windowSec(100, 8)).toBe(SNAP_SEC);
     const t = now + 17;

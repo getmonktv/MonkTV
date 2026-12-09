@@ -3,9 +3,9 @@
 // poster that keeps the focus until the keys rest opens into a 16:9 card of the same height: the backdrop, the title's
 // logo (else its name) and a short synopsis; a large poster that keeps it CARD_OPEN_MS opens into a 16:9 card of its
 // height with the backdrop and the logo (else the name) at its bottom left (pushing the cards after it), and
-// CARD_TRAILER_MS after the focus came plays its trailer inside, muted and cropped, until it ends or the focus leaves
-// (as ARVIO's TV home). Its width changes at once (no layout is animated); only the opened art fades in, and never
-// while a key is held, since it waits for the rest.
+// CARD_TRAILER_MS after the focus came plays its trailer inside, muted and cropped, until it ends or the focus leaves.
+// Its width changes at once (no layout is animated); only the opened art fades in, and never while a key is held,
+// since it waits for the rest.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
@@ -28,7 +28,7 @@ export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
 
 /** A large card opens after the focus rested on it this long (the keys rest at 120 ms: a held key opens nothing). */
 const CARD_OPEN_MS = 500;
-/** Its trailer starts this long after the focus came (ARVIO: one second). */
+/** Its trailer starts this long after the focus came. */
 const CARD_TRAILER_MS = 1000;
 
 /** What a card shows. Keep the object identity stable: cards are memoized on it. */

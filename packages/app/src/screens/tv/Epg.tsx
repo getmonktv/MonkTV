@@ -1,9 +1,9 @@
-// The TV section's guide grid, as ARVIO's EpgGrid (live/EpgGrid.kt, ChannelRow.kt, ChannelProgrammeCanvas.kt): a
-// header (the channel column's label, then the half hours with a NOW pill in the accent), then one row per channel: the
-// channel cell (number, logo, name, ★, the playing channel's bars) and its programmes on one timeline at a fixed scale,
-// with the now line across the rows. A row is one focusable: the ring sits on its channel cell or on the programme at
-// the chosen time (the store's zone), so a key renders two rows at most. Each row renders only the programmes of a span
-// around the window; a move of the window re-renders only what crosses its edges. Nothing here opens a stream.
+// The TV section's guide grid: a header (the channel column's label, then the half hours with a NOW pill in the
+// accent), then one row per channel: the channel cell (number, logo, name, ★, the playing channel's bars) and its
+// programmes on one timeline at a fixed scale, with the now line across the rows. A row is one focusable: the ring sits
+// on its channel cell or on the programme at the chosen time (the store's zone), so a key renders two rows at most.
+// Each row renders only the programmes of a span around the window; a move of the window re-renders only what crosses
+// its edges. Nothing here opens a stream.
 import { memo, useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { useStore } from 'zustand';
@@ -51,12 +51,12 @@ export interface GridState {
   pos: number;
   /** The focused programme of a row is the one on at this time: Up and Down keep it. */
   time: number;
-  /** Where the ring is in the focused row: its channel cell or its programme at `time` (ARVIO's focus zones). */
+  /** Where the ring is in the focused row: its channel cell or its programme at `time`. */
   zone: 'ch' | 'epg';
 }
 export type GridStore = StoreApi<GridState>;
 
-/** ARVIO's LiveDims × 2 (dp on a 1080p TV) and its compact (phone) grid. */
+/** The TV grid's sizes (dp × 2, on a 1080p TV) and the compact (phone) grid's. */
 export const sizes = themed((u) => ({
   drawer: u.px(464),
   name: u.size(164, 392),
@@ -107,7 +107,7 @@ export interface RowCtx {
   press(pos: number, where: 'ch' | 'epg', p?: Programme): void;
   /** A held OK, a long press or Menu: the channel's menu. */
   menu(pos: number): void;
-  /** A row with no programme took the focus in the guide's zone: the ring goes back to its channel (ARVIO). */
+  /** A row with no programme took the focus in the guide's zone: the ring goes back to its channel. */
   noGuide(pos: number): void;
   mounted(pos: number): void;
 }
@@ -117,7 +117,7 @@ const held = (d: KeyPressDetails | undefined): boolean =>
 
 /** One channel. The row is the focusable part; the ring is on its channel cell or its programme at the chosen time. A
  *  tap on the channel plays it, one on the time picks the programme under the finger; a long press opens the menu. A
- *  held OK opens the menu, its release otherwise presses (as ARVIO's ChannelRow). */
+ *  held OK opens the menu, its release otherwise presses. */
 export const GuideRow = memo(function GuideRow({
   rows,
   pos,
@@ -212,7 +212,7 @@ export const GuideRow = memo(function GuideRow({
           progress={p.start <= now && p.end > now ? progressOf(p, now) : 0}
         />,
       );
-      // A hole of 5 minutes or more before the next programme: a muted filler, as ARVIO's guide (never focused).
+      // A hole of 5 minutes or more before the next programme: a muted filler (never focused).
       const next = progs[j + 1];
       if (next && next.start - p.end >= GAP_S)
         cells.push(
@@ -249,7 +249,7 @@ export const GuideRow = memo(function GuideRow({
             alignItems: 'center',
             borderRadius: sz.radius,
             paddingRight: u.size(4, 12),
-            // The focus is the inverted card (as ARVIO's guide): solid with onSolid text, readable from the sofa.
+            // The focus is the inverted card: solid with onSolid text, readable from the sofa.
             backgroundColor: chOn ? color.solid : undefined,
           }}
         >
@@ -357,7 +357,7 @@ const GAP_S = 5 * 60;
 
 /** One programme, cut to the window: its title at the top, its times at the bottom when there is room, the one on air
  *  on a lighter fill with how much has played along its bottom, past ones that are not kept faded, kept ones with an
- *  archive badge (ARVIO's ChannelProgrammeCanvas). A sliver too narrow for a word shows no title. */
+ *  archive badge. A sliver too narrow for a word shows no title. */
 const Cell = memo(function Cell({
   p,
   store,

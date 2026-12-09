@@ -2,7 +2,7 @@
 // each tab opened so far). Every device mounts the top screen; devices with the iOS edge swipe (`look.edgeSwipe`)
 // also keep the page below it, hidden inside an Activity (state kept, effects off: it registers no focus, key or
 // video box), so a swipe from the left edge shows the real page under the finger and Back returns to it at once,
-// scrolled where it was. The page below never opens anything: it only reads caches (one stream rule). As ARVIO's
+// scrolled where it was. The page below never opens anything: it only reads caches (one stream rule). Between
 // pages, the page that goes fades out while the new one fades in (LEAVE_MS): it is not on top meanwhile (it starts
 // nothing, its trailer stops) and takes no key, touch or focus. Never for the player or a live TV page (one video).
 import {
@@ -38,7 +38,7 @@ const SHADOW = {
 } as const;
 /** A swipe starts this close to the left edge (iOS reserves the same width). */
 const EDGE = 20;
-/** The page that goes fades out over this (ARVIO: 140 ms while the new one fades in over 180). */
+/** The page that goes fades out over this (140 ms while the new one fades in over 180). */
 const LEAVE_MS = 140;
 
 /** What a released edge swipe does. dx in px, vx in px/ms (PanResponder), the page's width. */

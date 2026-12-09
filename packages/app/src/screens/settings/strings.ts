@@ -190,11 +190,11 @@ export interface SettingsStrings {
   appLanguage: string;
   audioLanguage: string;
   subtitleLanguage: string;
-  /** ARVIO's secondary subtitle language: when the first is missing. */
+  /** The secondary subtitle language: when the first is missing. */
   secondSubtitleLanguage: string;
   secondSubtitleNote: string;
   secondNone: string;
-  /** ARVIO's Filter subtitles by language (also the player's Subtitles panel). */
+  /** Filter subtitles by language (also the player's Subtitles panel). */
   subtitleFilter: string;
   subtitlesOff: string;
   deviceLanguage: string;
@@ -265,7 +265,7 @@ export interface SettingsStrings {
   turnOn: string;
   turnOff: string;
   deleteFilter: string;
-  /** ARVIO's presets, in FILTER_PRESETS order. */
+  /** The filter's presets, in FILTER_PRESETS order. */
   presets: [string, string, string];
   // Home rows
   homeValue: string;

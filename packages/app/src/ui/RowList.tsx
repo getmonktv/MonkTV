@@ -1,11 +1,11 @@
 // A virtual list of rows of one height (channels: the guide grid, the phone list, the player's list). Row i sits at
 // pad + i × row in a content as tall as every row, and only the rows in view (with a margin, the focused row, and more
-// ahead of a fling) are drawn (ui/rowWindow.ts). As ARVIO's LazyColumn (one contentType, compositions reused) and
-// RecyclerView, cells are recycled: a fixed pool keyed by position % pool, so a scroll gives drawn cells other positions
-// (only what changed renders) instead of mounting and unmounting rows; and the rows ahead of a scroll are drawn in idle
-// time, the scroll frame drawing only rows in view that are not drawn yet. Nothing is kept per row, so memory stays the same wherever the list is,
-// 300k channels or 30, and a jump to any row is one scroll. (LegendList keeps a key, a position and sizes for every item
-// it has been given: 300k channels held ~45 MB; ARVIO's growing prefix still grew with every row passed.)
+// ahead of a fling) are drawn (ui/rowWindow.ts). As Compose's LazyColumn (one contentType, compositions reused) and
+// RecyclerView, cells are recycled: a fixed pool keyed by position % pool, so a scroll gives drawn cells other
+// positions (only what changed renders) instead of mounting and unmounting rows; and the rows ahead of a scroll are
+// drawn in idle time, the scroll frame drawing only rows in view that are not drawn yet. Nothing is kept per row, so
+// memory stays the same wherever the list is, 300k channels or 30, and a jump to any row is one scroll. (LegendList
+// keeps a key, a position and sizes for every item it has been given: 300k channels held ~45 MB.)
 import {
   forwardRef,
   memo,
@@ -49,7 +49,7 @@ export interface RowListProps {
   style?: StyleProp<ViewStyle>;
   scrollEnabled?: boolean;
   /** During a scroll, the row it heads for (rowWindow's aheadOf: up to a second ahead, at most 200 rows): a list read
-   *  by pages reads that row's page before the view reaches it, as ARVIO asks for its next channels near the edge. */
+   *  by pages reads that row's page before the view reaches it. */
   onAhead?(pos: number): void;
   /** Platform scroll props (`platform.listScroll`) and a page's own (a phone page's pull-down to Search,
    *  `usePullSearch`): an `onScroll` among them is called after the list's. */

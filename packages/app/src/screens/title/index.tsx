@@ -313,7 +313,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   // ── The trailer: one video at a time (the player lends it the device's video only while nothing else plays) ──
   const [run, setRun] = useState<Run>();
   const [inside, setInside] = useState(false);
-  // As ARVIO's details: once the remote goes below the header (episodes, cast, more), the art dims to 35 %.
+  // Once the remote goes below the header (episodes, cast, more), the art dims to 35 %.
   const hadInside = useRef(false);
   if (inside) hadInside.current = true;
   const dimBox = useTo({ opacity: !u.stacked && hadInside.current && !inside ? 0.35 : 1 }, 240);
@@ -369,7 +369,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const closeFull = useCallback(() => setRun(undefined), []);
   const may = useRef({ top, busy, has: !!ids?.length });
   may.current = { top, busy, has: !!ids?.length };
-  // As ARVIO: full screen with sound; Back closes it, the focus still on Trailer. None: faded, nothing happens.
+  // Full screen with sound; Back closes it, the focus still on Trailer. None: faded, nothing happens.
   const onTrailer = useCallback(() => {
     const m = may.current;
     if (!m.has) return;
@@ -491,7 +491,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const onFocusRow = useCallback((pos: number) => setLimit((l) => Math.max(l, pos + 8)), []);
   const onRetryEpisodes = useCallback(() => setEpTries((n) => n + 1), []);
 
-  // ── The film's saga (as ARVIO): its films in release order, asked once the detail names it ──
+  // ── The film's saga: its films in release order, asked once the detail names it ──
   const sagaId = detail?.id === id ? detail.collection?.id : undefined;
   const [saga, setSaga] = useState<{ id: number; titles: Title[] } | undefined>();
   useEffect(() => {
@@ -609,7 +609,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     );
   }
 
-  // As ARVIO: what Play plays, and from where ("Resume 46:55", "Resume S1 E2 at 12:30", "Play S1 E3").
+  // What Play plays, and from where ("Resume 46:55", "Resume S1 E2 at 12:30", "Play S1 E3").
   const resume = target.resume;
   const at = resume ? clock(resume.position) : '';
   const playLabel =
@@ -847,7 +847,7 @@ function Shade({ height }: { height: number }): ReactElement {
   return <Fade edge="top" size={height} to="scrim" />;
 }
 
-/** The trailer full screen with sound, over everything (ARVIO's YouTubeTrailerModal). A TV fills the screen and Back
+/** The trailer full screen with sound, over everything. A TV fills the screen and Back
  *  closes it; touch screens and computers keep it 16:9 on black with a close button beside it (below it upright), and a
  *  tap anywhere closes it too. Every key stays here: the page's focus does not move under it. */
 function FullTrailer({
@@ -871,7 +871,7 @@ function FullTrailer({
     if (e.key === 'back' && e.type === 'down' && !e.repeat) close.current();
     return true;
   });
-  // ARVIO's 72 dp slot for the button, beside the picture when the screen is wide, under it when upright.
+  // A 72 dp slot for the button, beside the picture when the screen is wide, under it when upright.
   const slot = u.tv ? 0 : 72;
   const side = u.width > u.height;
   const room = { w: side ? u.width - 2 * slot : u.width * 0.96, h: side ? u.height : u.height - slot };
@@ -1071,7 +1071,7 @@ const Cast = memo(function Cast({
   );
 });
 
-/** One person: the photo on a stone circle (initials without one, as ARVIO), the name and the role. */
+/** One person: the photo on a stone circle (initials without one), the name and the role. */
 const CastCard = memo(function CastCard({
   u,
   t,

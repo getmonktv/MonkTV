@@ -288,9 +288,9 @@ export function coolTitle(id: string): void {
   warm = undefined;
 }
 let cards = new Map<string, AbortController>();
-/** The titles of the cards in view once the view rests (touch and mouse: `ui/Poster.tsx` `showInView`), as ARVIO's
- *  card logos: the backdrop their page shows first (the card's) and, by night, their logo (`catalog.logo`, TMDB's
- *  light images answer, kept by the catalog) start into the device's image cache, so a tap opens the page with them.
+/** The titles of the cards in view once the view rests (touch and mouse: `ui/Poster.tsx` `showInView`): the backdrop
+ *  their page shows first (the card's) and, by night, their logo (`catalog.logo`, TMDB's light images answer, kept by
+ *  the catalog) start into the device's image cache, so a tap opens the page with them.
  *  A title no longer given stops (its request with it). Never a detail, a stream or a source. */
 export function warmCards(titles: readonly Title[]): void {
   const next = new Map<string, AbortController>();

@@ -20,7 +20,7 @@ interface Item {
   /** It plays its own exit (LeavingContext) instead of the layer's fade. */
   own: boolean;
 }
-/** An overlay's exit (as ARVIO's sheets and menus close). */
+/** How long an overlay's exit takes (a sheet or menu closing). */
 const EXIT_MS = 150;
 const layer = createStore<{ items: readonly Item[] }>(() => ({ items: [] }));
 let lastId = 0;

@@ -9,7 +9,7 @@ import grain from './grain.png';
 import { keyRest } from './keyRest';
 import { color, useUi } from './theme';
 
-/** A URL that failed lately (a logo that 404s, a dead logo host: 10 minutes, as ARVIO), shown or prefetched: one
+/** A URL that failed lately (a logo that 404s, a dead logo host: 10 minutes), shown or prefetched: one
  *  memory in the platform, so neither a Picture nor a prefetch asks for it again. */
 export const failedLately = (uri: string): boolean => platform.imageFailed(uri);
 
@@ -35,7 +35,7 @@ export interface ImgProps {
  *  request. Nothing renders without one, so the parent's stone and text show through. */
 export const Img = memo(function Img(p: ImgProps): ReactElement | null {
   // One the device has in memory starts no request: it shows at once, also out of the window and while a key is held
-  // (as ARVIO's rows: art that was seen passes by, not grey cards).
+  // (art that was seen passes by, not grey cards).
   const cached = !!p.uri && platform.imageCached(p.uri);
   const want = (p.ready !== false || cached) && p.uri && !failedLately(p.uri) ? p.uri : undefined;
   const [shown, setShown] = useState(() => (keyRest.getState().resting || cached ? want : undefined));

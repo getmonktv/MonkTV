@@ -16,7 +16,7 @@ import {
   type Outcome,
 } from './model';
 
-describe('ranking (ARVIO)', () => {
+describe('ranking', () => {
   const title = (name: string, n: number) => ({ id: `tmdb:movie:${n}`, type: 'movie' as const, name });
   it('puts exact titles first, then without an article (English or Italian), then by word, keeping the order in a tier', () => {
     expect(matchTier('Matrix', 'The Matrix')).toBe(1);

@@ -196,7 +196,7 @@ export function useWatched(): ReadonlySet<string> {
 
 /** A grid's list: its first page loads at once, the next ones near its end. Hide watched leaves out what `watched`
  *  holds, Hide unavailable what none of the sources has (`useLists`); while either is on, pages load until the grid
- *  shows enough (`scanStep`: something new for Hide watched, as ARVIO's; `fill`, a view's worth, for Hide unavailable)
+ *  shows enough (`scanStep`: something new for Hide watched; `fill`, a view's worth, for Hide unavailable)
  *  or the list ends, and pages that show nothing wait for Load more. `more`: what the end of the grid offers (Retry a
  *  failed page, Load more). `failed`: the first page did not load. */
 export function useGridList(

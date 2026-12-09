@@ -1,9 +1,9 @@
 // A horizontal row with a fixed height from the first paint (a pulsing skeleton, then cards that fade in). It mounts
 // cards only up to a limit that only grows, shows images only around the visible cards, and scrolls once per focus
-// move, the focused card first: gliding for a step of 3 cards or fewer (ARVIO's home), else at once, and at once while
-// a key is held. On a TV its focused poster can open at rest into a wide card, and in the Cards layout its
-// focused large poster into a 16:9 card that plays the trailer (Card, `opens`); there every row keeps room under its
-// cards for what the focused row says of its title (`footer`).
+// move, the focused card first: gliding for a step of 3 cards or fewer, else at once, and at once while a key is
+// held. On a TV its focused poster can open at rest into a wide card, and in the Cards layout its focused large poster
+// into a 16:9 card that plays the trailer (Card, `opens`); there every row keeps room under its cards for what the
+// focused row says of its title (`footer`).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
@@ -139,7 +139,7 @@ export interface RowProps {
   trailer?: { id: string; ids: readonly string[] } | undefined;
   /** Large posters: what shows under the cards (the focused row's title), in room every such row keeps. */
   footer?: ReactNode;
-  /** A last tile that opens the row's whole list (as ARVIO's View all), at position `items.length`. */
+  /** A last tile that opens the row's whole list, at position `items.length`. */
   viewAll?: { label: string; onPress(rowId: string): void };
 }
 
@@ -287,7 +287,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       .filter((x): x is string => !!x);
     return urls.length ? atRest(() => platform.prefetchImages(urls)) : undefined;
   }, [images, ready, first, items, visible]);
-  // The titles in view, once the row and the page rest: their pages' logos and backdrops start (as ARVIO's card logos).
+  // The titles in view, once the row and the page rest: their pages' logos and backdrops start.
   useInView(focusPrefix, ready && p.inView ? items.slice(first, first + Math.min(visible, 8)).map((x) => x.of) : NONE);
   // Left and Right go to the neighbour by position (it is mounted: the limit runs ahead of the focus), never by a
   // geometry search over every card; Up and Down leave the row. A row entered for the first time starts at its first card.

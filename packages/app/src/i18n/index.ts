@@ -131,9 +131,9 @@ function today(now: Date = new Date()): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-/** A release still to come, as a card says it (ARVIO's card date): "12 mar", or "12 mar 2027" in another year than
- *  this one. The date is a calendar day ('YYYY-MM-DD', a time after it ignored), never moved by the time zone, and
- *  compared with the device's day. Undefined from that day on, or without a date. */
+/** A release still to come, as a card says it: "12 mar", or "12 mar 2027" in another year than this one. The date is
+ *  a calendar day ('YYYY-MM-DD', a time after it ignored), never moved by the time zone, and compared with the device's
+ *  day. Undefined from that day on, or without a date. */
 export function upcomingDate(released: string | undefined, lang: Lang, now: Date = new Date()): string | undefined {
   const m = released ? /^(\d{4})-(\d{2})-(\d{2})/.exec(released) : null;
   if (!m || m[0] <= today(now)) return undefined;

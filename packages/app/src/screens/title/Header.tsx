@@ -1,4 +1,4 @@
-// The header's text and actions: logo or name, facts, overview and the actions, as ARVIO's details (ui/Action.tsx), under
+// The header's text and actions: logo or name, facts, overview and the actions (ui/Action.tsx), under
 // the media box on a phone and beside it on a wide screen (logic.ts heroBox). The page draws the box over the place kept
 // for it here.
 import { memo, type ReactElement } from 'react';
@@ -94,7 +94,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const { title, detail, frame, box, playLabel, resume, watched, fav, trailer } = p;
   const u = frame.u;
   const t = strings[useLang()];
-  // Fingers get ARVIO's phone actions (phones and tablets); keys and a mouse its TV buttons.
+  // Fingers get the phone actions (phones and tablets); keys and a mouse the TV buttons.
   const idiom = useChrome().idiom;
   const touch = u.stacked || idiom !== 'plain';
   const d = detail && detail.id === title.id ? detail : undefined;
@@ -104,7 +104,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const catalog = useCatalog();
   const logo = d ? d.logo : catalog.knownLogo(title.id);
   const overview = d?.overview || title.overview;
-  // As ARVIO's: Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state.
+  // Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state.
   const play: ActionProps = {
     icon: 'play',
     label: playLabel,

@@ -309,9 +309,9 @@ export function orderSubtitles(all: readonly Subtitle[], languages: readonly str
 }
 
 /** The add-ons' subtitles, each language's versions timed to the release that plays first (its group, then its cut,
- *  resolution and frame rate: `releaseFit`, as ARVIO's match score), the plain before SDH among equal fits; the best
- *  fit of each language says it `matches`. No fit: the add-ons' order. Languages keep their places in the list, so
- *  the player's automatic pick (its language's first) takes the best fit. */
+ *  resolution and frame rate: `releaseFit`), the plain before SDH among equal fits; the best fit of each language says
+ *  it `matches`. No fit: the add-ons' order. Languages keep their places in the list, so the player's automatic pick
+ *  (its language's first) takes the best fit. */
 export function timedFirst(
   subs: readonly Subtitle[],
   video: Pick<Candidate, 'label' | 'release' | 'resolution'>,
@@ -566,7 +566,7 @@ export function createPlayController(d: PlayDeps): PlayController {
   ): Promise<Checked> {
     let check = !!source.inUse && (d.checkInUse?.() ?? true) && !unchecked.has(source.entry.id);
     // The app shows again after hiding closed it: the same item, where it was, through the same check (the provider may
-    // still count the stream that just closed: then the user is asked, as ARVIO's admission check does).
+    // still count the stream that just closed: then the user is asked).
     const again = (at: number | undefined) =>
       void single(
         gen,

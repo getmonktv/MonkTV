@@ -1,8 +1,8 @@
-// A page's actions as ARVIO's details draw them (docs/design.md › Title page action). With keys (TVs, a keyboard and
-// mouse): ActionButton, an icon alone at rest (what plays: a raised fill with its name and the Play glyph) that fills
-// and shows its name beside the icon while it has the focus or the mouse, Seal for what plays and solid for the rest,
-// with the ring and ×1.05. With touch: ActionPill (the two main actions side by side: Play solid with the Play glyph,
-// the other the surface with a line2 edge) and ActionTile (a wash disc over a two-line caption, solid when on).
+// A page's actions (docs/design.md › Title page action). With keys (TVs, a keyboard and mouse): ActionButton, an icon
+// alone at rest (what plays: a raised fill with its name and the Play glyph) that fills and shows its name beside the
+// icon while it has the focus or the mouse, Seal for what plays and solid for the rest, with the ring and ×1.05. With
+// touch: ActionPill (the two main actions side by side: Play solid with the Play glyph, the other the surface with a
+// line2 edge) and ActionTile (a wash disc over a two-line caption, solid when on).
 import { Fragment, memo, useCallback, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { animation, platform } from '../platform';
@@ -16,7 +16,7 @@ import { Text } from './Text';
 
 const styles = themed((u) => ({
   // Keys: 20 dp icons, 12 dp apart at rest; focused, a 36 dp tall rounded rectangle (12 dp corners) with 12 dp sides
-  // and the label 8 dp after the icon (ARVIO's PremiumActionButton; 1 dp = 2 token px).
+  // and the label 8 dp after the icon (1 dp = 2 token px).
   key: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

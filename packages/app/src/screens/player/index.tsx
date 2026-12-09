@@ -4,7 +4,7 @@
 //   film or episode shows its synopsis and when it would end. Episodes and Sources panels: browsing opens nothing, a
 //   pick goes through the normal play path (the old stream closes before the next opens).
 // - Channels: Up/Down and CH± zap, digits pick by number ('0' alone: the previous channel), Left or Guide opens the
-//   channel list and guide (Channels.tsx). Controls as ARVIO's (model.ts liveButtons, toLive): Restart (the programme
+//   channel list and guide (Channels.tsx). Controls (model.ts liveButtons, toLive): Restart (the programme
 //   on air through catch-up, else the channel again), previous channel, ±10 s inside what the stream holds, play/pause
 //   (the remote's first focus; pausing keeps the one connection), next channel, Back to live. The remote's media keys
 //   do the same with the HUD hidden.
@@ -279,7 +279,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const channelItem = !!shown && shown.kind === 'channel';
   const catchupItem = !!shown && shown.kind === 'channel' && !!shown.catchup;
   const pausable = seekable || channelItem;
-  // The live controls (as ARVIO's): what the open stream holds decides Back and Forward 10 s, how far behind live it
+  // The live controls: what the open stream holds decides Back and Forward 10 s, how far behind live it
   // plays decides Back to live (always over a past programme). Bits, so the screen renders only when one changes.
   const liveBits = usePlayback((s) => {
     const b = liveButtons(s, catchupItem);
@@ -532,7 +532,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
    *  its stream closed first like every open. */
   const backToLive = useCallback(() => {
     show(false);
-    // The button goes with what it did: the remote lands on play/pause, as ARVIO.
+    // The button goes with what it did: the remote lands on play/pause.
     focusSoon(PLAYPAUSE);
     const p = player.getState().playing;
     if (!p || p.kind !== 'channel') return;
@@ -962,7 +962,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       if (!e.repeat) openChannels(k === 'guide' ? 'pane' : 'list');
       return true;
     }
-    // Right with the HUD hidden goes back to the channel watched before (ARVIO's full screen; '0' does the same).
+    // Right with the HUD hidden goes back to the channel watched before ('0' does the same).
     if (live && k === 'right' && wasHidden && player.getState().previous) {
       if (!e.repeat) player.recall();
       return true;
@@ -1065,7 +1065,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     },
     [],
   );
-  /** Floats the picture, or brings it back (ARVIO's toggle). Straight from the press: a browser refuses it later. */
+  /** Floats the picture, or brings it back. Straight from the press: a browser refuses it later. */
   const togglePip = useCallback(() => {
     const on = !playback.state().pip;
     if (on) setHud(false);
@@ -1199,7 +1199,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         size={u.stacked ? 40 : u.button}
       />
     ) : null;
-  // As ARVIO's: where the build can float the picture, once the stream plays.
+  // Where the build can float the picture, once the stream plays.
   const canPip =
     !!pip && !failure && !working && (status === 'playing' || status === 'paused' || status === 'buffering');
   const lockButton =
@@ -1337,12 +1337,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} />
     </View>
   );
-  // ── Live controls (as ARVIO's): Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
-  //    Back to live; then the panels. Restart without catch-up opens the channel again, as ARVIO's. ──
+  // ── Live controls: Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
+  //    Back to live; then the panels. Restart without catch-up opens the channel again. ──
   const nowSec = Math.floor(Date.now() / 1000);
   const onAir = prog.now && prog.now.start <= nowSec && prog.now.end > nowSec ? prog.now : undefined;
   const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, nowSec);
-  /** Restart, as ARVIO's: the programme on air from its start through catch-up; without catch-up (or a programme on
+  /** Restart: the programme on air from its start through catch-up; without catch-up (or a programme on
    *  air) it opens the channel again, closed first as every open (a stuck picture comes back). */
   const restart = (): void => {
     show(false);
@@ -1426,7 +1426,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {seekable && !u.tv && !channelItem ? playPauseIcon() : null}
       {liveTransport}
       {panelIcons}
-      {/* What plays, each its own panel (as ARVIO's phone chips); the gear has the rest. */}
+      {/* What plays, each its own panel; the gear has the rest. */}
       {panels.audio ? icon(AUDIO, 'sound', t.audio, () => setSheet('audio')) : null}
       {panels.subtitles ? icon(SUBTITLES, 'tracks', t.subtitles, () => setSheet('subtitles')) : null}
       {panels.speed ? icon(SPEED, 'speed', t.speed, () => setSheet('speed')) : null}

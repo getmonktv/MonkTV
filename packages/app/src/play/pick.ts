@@ -1,7 +1,7 @@
 // Which candidates Play may pick by itself and in what order, shared by the play walk and the Sources sheet so the
-// sheet marks the one Play would open. Settings › Playback limits the automatic pick (ARVIO's lowest and highest
-// quality, largest file) and hides candidates by pattern on this device (ARVIO's quality filters); a hand pick in the
-// sheet ignores the limits.
+// sheet marks the one Play would open. Settings › Playback limits the automatic pick (lowest and highest quality,
+// largest file) and hides candidates by pattern on this device (quality filters); a hand pick in the sheet ignores the
+// limits.
 import type { Format, Support } from '@monktv/player/types';
 import type { Candidate } from '@monktv/sources';
 
@@ -23,11 +23,11 @@ export interface PickPrefs {
   qualityFilters: QualityFilter[];
 }
 
-/** ARVIO's choices: Any or No limit, 720p, 1080p, 4K; sizes in GB. */
+/** The choices: Any or No limit, 720p, 1080p, 4K; sizes in GB. */
 export const QUALITY_STEPS = [0, 720, 1080, 2160] as const;
 export const SIZE_STEPS_GB = [0, 1, 2, 3, 5, 10, 15, 20, 30, 50] as const;
 
-/** ARVIO's presets, the user's own next to them. */
+/** The built-in presets, the user's own next to them. */
 export const FILTER_PRESETS: ReadonlyArray<Omit<QualityFilter, 'id' | 'on'>> = [
   {
     name: '1080p+',
@@ -64,7 +64,7 @@ export function hiderOf(filters: readonly QualityFilter[]): (c: Candidate) => bo
   };
 }
 
-/** Within the automatic pick's limits. An unknown resolution or size passes only where nothing limits it (ARVIO). */
+/** Within the automatic pick's limits. An unknown resolution or size passes only where nothing limits it. */
 export function withinLimits(c: Candidate, p: PickPrefs): boolean {
   const res = c.resolution ?? 0;
   if (p.autoMinQuality && res < p.autoMinQuality) return false;

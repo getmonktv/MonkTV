@@ -1,10 +1,9 @@
-// Movies and Series (params.type). With no filter set, as ARVIO's service pages: a featured title of the type (the
-// billboard: Play and More info; phones swipe through a few; on a TV it follows the focused title at rest, as Home),
-// then a finite set of rows (Trending, Popular, New releases or Airing, Top rated, six genres; Cinemeta: its lists and
-// six genres), one page each, ending with View all, which opens the grid of that row (Grid.tsx). The filter chips (TMDB,
-// Filters.tsx) sit under the name: once any filter or sort is chosen the page is one endless grid of what matches, and
-// Clear brings the rows back. Searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to
-// the same card.
+// Movies and Series (params.type). With no filter set: a featured title of the type (the billboard: Play and More info;
+// phones swipe through a few; on a TV it follows the focused title at rest, as Home), then a finite set of rows
+// (Trending, Popular, New releases or Airing, Top rated, six genres; Cinemeta: its lists and six genres), one page
+// each, ending with View all, which opens the grid of that row (Grid.tsx). The filter chips (TMDB, Filters.tsx) sit
+// under the name: once any filter or sort is chosen the page is one endless grid of what matches, and Clear brings the
+// rows back. Searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to the same card.
 // A phone's Browse (no `type`): both pages in one place, the words Film | Series over them (ui/WordSwitch: the chosen
 // one underlined by a brush stroke), which alone switch sides: a sideways swipe scrolls a row or turns the billboard,
 // never the side. The old page fades out, the new one fades in, and each keeps its place. Pulled down from its top, a
@@ -543,7 +542,7 @@ function Rows({
 
   // Phones: the name, over the hero's art or above the grid (Browse: room for the Film | Series words above the grid,
   // none over the art, which runs under them); the chips under the billboard, or under the name above the grid. Wide:
-  // the name and the chips on one line, where ARVIO's service page has its header.
+  // the name and the chips on one line, as a header.
   const header =
     both && u.stacked ? (
       showHero ? null : (

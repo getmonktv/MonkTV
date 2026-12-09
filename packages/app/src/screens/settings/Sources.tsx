@@ -301,7 +301,7 @@ const needsSetUp = (e: SourceEntry): boolean => !!e.offers?.setup && !e.enabled;
 /** The one-time hint of a held press that moves a row (Sources and Home rows). */
 export const ORDER_HINT = 'order-hold';
 
-/** A row's name (dimmed when off) and its second line: while it syncs, how far (as ARVIO's playlist rows, with a bar). */
+/** A row's name (dimmed when off) and its second line: while it syncs, how far (with a bar). */
 const RowText = memo(function RowText({
   entry,
   line,

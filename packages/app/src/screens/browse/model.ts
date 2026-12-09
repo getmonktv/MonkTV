@@ -34,7 +34,7 @@ export interface Scan {
   seen: number;
   tries: number;
 }
-/** Pages in a row that add nothing to show before the grid waits for Load more (as ARVIO's Discover). */
+/** Pages in a row that add nothing to show before the grid waits for Load more. */
 export const SCAN = 5;
 
 /** The next step of such a grid showing `shown` titles: the next page until it shows `need` (a view's worth, or more
@@ -81,7 +81,7 @@ export function addPage(old: ListData | undefined, titles: readonly Title[], pag
   };
 }
 
-/** A page that did not load: the titles stay, and only Retry asks for that page again (as ARVIO). */
+/** A page that did not load: the titles stay, and only Retry asks for that page again. */
 export function failPage(old: ListData | undefined, page: number): ListData {
   return {
     titles: old ? old.titles : [],
@@ -92,7 +92,7 @@ export function failPage(old: ListData | undefined, page: number): ListData {
   };
 }
 
-// ── Discover filters (as ARVIO's DiscoverFilters): one model for Search and the Movies / Series grid ──
+// ── Discover filters: one model for Search and the Movies / Series grid ──
 
 /** What Discover lists: films, series, or anime (series of TMDB's animation genre and "anime" keyword). */
 export type Kind = 'movie' | 'series' | 'anime';
@@ -103,7 +103,7 @@ export const SORTS: readonly Sort[] = ['popular', 'rated', 'newest'];
 export interface Filters {
   /** Unset: TMDB's popularity, and the chip reads "Sort". An explicit choice (Popular too) is a filter. */
   sort?: Sort;
-  /** TMDB genre ids in the kind's numbering (anime: the films', as ARVIO). */
+  /** TMDB genre ids in the kind's numbering (anime: the films'). */
   genres: readonly number[];
   /** Titles with at least one of the genres (OR), instead of every one (AND). */
   any?: boolean;
@@ -129,7 +129,7 @@ export const NO_FILTERS: Filters = { genres: [] };
 export const filtersSet = (f: Filters): boolean =>
   !!f.sort || f.genres.length > 0 || !!(f.min || f.max || f.votes || f.decade || f.year || f.cert || f.lang || f.hide);
 
-/** The genres offered per kind, in ARVIO's order (their names come from the catalog). */
+/** The genres offered per kind, in this order (their names come from the catalog). */
 export const GENRES: Readonly<Record<Kind, readonly number[]>> = {
   movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 53, 10752, 37],
   series: [10759, 16, 35, 80, 99, 18, 10751, 10762, 9648, 10765, 10768, 37],
@@ -171,7 +171,7 @@ export function withMax(f: Filters, max: number | undefined): Filters {
   return out;
 }
 
-/** Original languages offered: ARVIO's three, then the app's own languages and two big ones. */
+/** Original languages offered: Japanese, Korean and Hindi, then the app's own languages and two big ones. */
 export const LANGUAGES: readonly string[] = ['ja', 'ko', 'hi', 'it', 'en', 'es', 'fr'];
 
 /** Age ratings by country (TMDB filters them for films only), mildest first; elsewhere the filter is off. */
@@ -204,8 +204,8 @@ export function yearsOf(decade: number, year: number): number[] {
   return out;
 }
 
-/** The filters as TMDB's discover row (as ARVIO's grid: only titles out by today, at least 50 votes unless chosen;
- *  Top rated keeps the catalog's higher floor). `region`: the catalog's country, for age ratings. */
+/** The filters as TMDB's discover row (only titles out by today, at least 50 votes unless chosen; Top rated
+ *  keeps the catalog's higher floor). `region`: the catalog's country, for age ratings. */
 export function filterDef(kind: Kind, f: Filters, region?: string): Extract<RowDef, { kind: 'discover' }> {
   const def: Extract<RowDef, { kind: 'discover' }> = {
     kind: 'discover',
@@ -246,7 +246,7 @@ export function filtersOf(p: Readonly<Record<string, unknown>>): Filters {
   return out;
 }
 
-/** Search's Discover rows while no filter is set (as ARVIO): sort, vote floor, how recent; Hidden gems is page 2. */
+/** Search's Discover rows while no filter is set: sort, vote floor, how recent; Hidden gems is page 2. */
 export const DISCOVER_ROWS = [
   { key: 'trending', sort: 'popular', votes: 50 },
   { key: 'year', sort: 'popular', votes: 20, days: 365 },
@@ -263,10 +263,10 @@ export function discoverRowDef(kind: Kind, r: (typeof DISCOVER_ROWS)[number]): E
   };
 }
 
-// ── The first screen's rows (as ARVIO's service page: what is hot, then a few genres) ──
+// ── The first screen's rows: what is hot, then a few genres ──
 
-/** TMDB genres of the genre rows: ARVIO's service page's first six (action, comedy, crime, drama, sci-fi, thriller;
- *  series have their own ids, and mystery for thriller). */
+/** TMDB genres of the genre rows (action, comedy, crime, drama, sci-fi, thriller; series have their own ids, and
+ *  mystery for thriller). */
 const GENRE_ROWS: Readonly<Record<MediaType, readonly number[]>> = {
   movie: [28, 35, 80, 18, 878, 53],
   series: [10759, 35, 80, 18, 10765, 9648],
@@ -289,7 +289,7 @@ export function rowSpecs(type: MediaType): RowSpec[] {
   ];
 }
 
-/** What carries a tick and what Hide watched leaves out (as ARVIO): films watched, series started. By title id, from
+/** What carries a tick and what Hide watched leaves out: films watched, series started. By title id, from
  *  the user's entries (an episode's entry names its series). */
 export function watchedIds(
   entries: Readonly<Record<string, { title?: Title; watched?: boolean; position?: number }>>,

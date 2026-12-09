@@ -1,6 +1,6 @@
-// The user's lists on screen (state/lists.ts): "Add to list" (as ARVIO's ListPickerMenu: every list, ticked where the
-// title is; a choice adds or takes it off and the picker stays open; New list at the end), the name dialog that makes or
-// renames one, and a list's own menu (Rename, Delete) for the Library. Centred dialogs; sheets on phones.
+// The user's lists on screen (state/lists.ts): "Add to list" (every list, ticked where the title is; a choice adds or
+// takes it off and the picker stays open; New list at the end), the name dialog that makes or renames one, and a list's
+// own menu (Rename, Delete) for the Library. Centred dialogs; sheets on phones.
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title } from '@monktv/catalog';

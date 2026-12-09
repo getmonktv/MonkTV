@@ -1,6 +1,6 @@
-// A streaming service's page (params.id: its TMDB watch provider id; name and logo from its Home tile), as ARVIO's
-// service pages: rows of what it streams in the catalog's region, popular, new and top rated, series and movies (TMDB
-// discover with the provider and region). A title opens its page; Back returns to the same card.
+// A streaming service's page (params.id: its TMDB watch provider id; name and logo from its Home tile): rows of what
+// it streams in the catalog's region, popular, new and top rated, series and movies (TMDB discover with the provider
+// and region). A title opens its page; Back returns to the same card.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { MediaType, Row as CatalogRow, Title } from '@monktv/catalog';

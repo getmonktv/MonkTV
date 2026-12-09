@@ -20,7 +20,7 @@ import { Text } from './Text';
 /** The watched tick's size and its inset from the art's edges. */
 const tickOf = (u: Ui): { s: number; pad: number } => ({ s: u.size(20, 36), pad: u.size(6, 12) });
 
-/** A watched title's mark, as ARVIO's: a small accent tick at the art's bottom right. Inside the art's box. */
+/** A watched title's mark: a small accent tick at the art's bottom right. Inside the art's box. */
 export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
   const { s, pad } = tickOf(u);
   return (
@@ -109,11 +109,11 @@ function useWarm(t: Title, on: boolean): void {
   }, [t, on]);
 }
 
-// The cards in view, once the view rests (as ARVIO's card logos): a phone never rests on a card (a tap is not a rest),
-// so their title pages' logos and backdrops start before the tap (state's `warmCards`). Each list says which of its
-// titles are in view, at most 8 a row (a row's, each grid row's); they warm once no list has scrolled for
-// `motion.viewRestMs` and the keys rest, and stop when the view moves. Never on a TV: the card the focus rests on is
-// warmed there (`useWarm`), and a slow TV's rest is the next key's time.
+// The cards in view, once the view rests: a phone never rests on a card (a tap is not a rest), so their title pages'
+// logos and backdrops start before the tap (state's `warmCards`). Each list says which of its titles are in view, at
+// most 8 a row (a row's, each grid row's); they warm once no list has scrolled for `motion.viewRestMs` and the keys
+// rest, and stop when the view moves. Never on a TV: the card the focus rests on is warmed there (`useWarm`), and a
+// slow TV's rest is the next key's time.
 const inView = new Map<string, readonly Title[]>();
 let viewTimer: ReturnType<typeof setTimeout> | undefined;
 let viewOff = (): void => undefined;
@@ -152,9 +152,9 @@ export function useInView(list: string, titles: readonly (Title | undefined)[]):
   useEffect(() => () => showInView(list, undefined), [list]);
 }
 
-/** What a title's card says at the bottom left of its art: the date of a release still to come ("12 mar", as ARVIO's
- *  card date), else "No source" when none of the user's sources has it. Nothing otherwise. Inside the art's box; it
- *  leaves room for the watched tick. */
+/** What a title's card says at the bottom left of its art: the date of a release still to come ("12 mar"), else
+ *  "No source" when none of the user's sources has it. Nothing otherwise. Inside the art's box; it leaves room for the
+ *  watched tick. */
 export const TitleNote = memo(function TitleNote({
   of,
   u,

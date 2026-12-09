@@ -94,12 +94,12 @@ export function createSeeker(d: SeekerDeps): Seeker {
   };
 }
 
-// ── Live controls (as ARVIO's full-screen live HUD) ──
+// ── Live controls (the full-screen live HUD) ──
 // Pause keeps the one connection (the engine holds up to 30 s, then waits on the server). Back and Forward 10 s move
 // inside what the open stream holds; Back to live shows from 10 s behind or over a past programme; Restart plays the
 // programme on air from its start through the channel's catch-up.
 
-/** Behind live by this much (or more), a channel shows Back to live (ARVIO's LIVE_THRESHOLD_MS). */
+/** Behind live by this much (or more), a channel shows Back to live. */
 export const LIVE_GAP_S = 10;
 /** Back and Forward on a live channel. */
 const LIVE_STEP_S = 10;
