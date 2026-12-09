@@ -297,7 +297,11 @@ export default defineConfig(({ mode, command }) => {
       dedupe: ['react', 'react-dom', 'react-native-web'],
     },
     ssr: { resolve: { conditions: [target, ...defaultServerConditions] } },
-    // react-native-svg's web code imports TurboModuleRegistry, which react-native-web does not have (it is unused there).
+    // react-native-svg's elements import its fabric/NativeSvg*Module files, which import TurboModuleRegistry from
+    // 'react-native'; react-native-web has none, and nothing on the web runs them. Without shimMissingExports, here
+    // and in build, every build stops on MISSING_EXPORT. The shim covers every module, ours too: a platform or player
+    // entry missing an export the app imports builds with `undefined` in its place, and only a typecheck of that entry
+    // against its contract catches it.
     optimizeDeps: { rolldownOptions: { resolve: { extensions: EXTENSIONS }, shimMissingExports: true } },
     plugins: [
       react(),
@@ -336,6 +340,7 @@ export default defineConfig(({ mode, command }) => {
       sourcemap: !tv,
       // The minifier writes modern syntax (template literals, arrows) back into Babel's ES5.
       ...(target === 'webos' ? { minify: false } : {}),
+      // react-native-svg's TurboModuleRegistry import (optimizeDeps above).
       rolldownOptions: { shimMissingExports: true },
       ...(tv ? {} : { target: ['chrome87', 'edge88', 'firefox78', 'safari15'] }),
     },
