@@ -95,49 +95,56 @@ export function createSeeker(d: SeekerDeps): Seeker {
 }
 
 // ── Live controls (the full-screen live HUD) ──
-// Pause keeps the one connection (the engine holds up to 30 s, then waits on the server). Back and Forward 10 s move
-// inside what the open stream holds; Back to live shows from 10 s behind or over a past programme; Restart plays the
-// programme on air from its start through the channel's catch-up.
+// Back and Forward only move inside what the open stream already holds, so they never cost a new request. Back to
+// live either seeks inside that stream or asks the caller to open the channel again. Nothing here touches a stream.
 
-/** Behind live by this much (or more), a channel shows Back to live. */
+/** From this far behind the live edge the picture counts as behind: Back to live shows and the badge shows a clock. */
 export const LIVE_GAP_S = 10;
-/** Back and Forward on a live channel. */
+/** One Back or Forward press on a live channel. */
 const LIVE_STEP_S = 10;
 
-type LiveState = Pick<PlaybackState, 'position' | 'behind' | 'back' | 'ahead'>;
+/** The part of the player's state the live controls read, in seconds. */
+type Live = Pick<PlaybackState, 'position' | 'behind' | 'back' | 'ahead'>;
 
-interface LiveButtons {
-  /** Back 10 s: the stream holds something behind the picture. */
+interface LiveControls {
   back: boolean;
-  /** Forward 10 s: behind live, with something held ahead. */
   forward: boolean;
-  /** Back to live: 10 s or more behind, or a past programme of the channel. */
   toLive: boolean;
 }
 
-export function liveButtons(s: LiveState, catchup: boolean): LiveButtons {
+/** Which controls a live channel shows. A past programme (catch-up) only offers the way back to live. Forward also
+ *  needs the picture behind live, since what an engine reports held ahead can run past the edge. */
+export function liveButtons(s: Live, catchup: boolean): LiveControls {
+  if (catchup) return { back: false, forward: false, toLive: true };
   return {
-    back: !catchup && s.back >= 1,
-    forward: !catchup && s.behind >= 1 && s.ahead >= 1,
-    toLive: catchup || s.behind >= LIVE_GAP_S,
+    back: s.back >= 1,
+    forward: s.behind >= 1 && s.ahead >= 1,
+    toLive: s.behind >= LIVE_GAP_S,
   };
 }
 
-/** Where Back (-1) or Forward (1) goes: 10 s, as far as the stream holds; undefined when it holds nothing that way. */
-export function liveStep(s: LiveState, dir: 1 | -1): number | undefined {
-  const room = dir > 0 ? Math.min(s.ahead, s.behind) : s.back;
-  return room >= 1 ? s.position + dir * Math.min(LIVE_STEP_S, room) : undefined;
+/** The position after one Back (-1) or Forward (1) press, or undefined when the stream holds less than a second that
+ *  way. Forward is also capped by the live edge, so a press never lands in the future. */
+export function liveStep(s: Live, dir: 1 | -1): number | undefined {
+  const limits = dir > 0 ? [s.ahead, s.behind] : [s.back];
+  const room = Math.min(...limits);
+  if (!(room >= 1)) return undefined;
+  const move = Math.min(LIVE_STEP_S, room);
+  return dir > 0 ? s.position + move : s.position - move;
 }
 
-/** Back to live: a seek to the end of what the stream holds when that reaches the edge (within LIVE_GAP_S), else the
- *  channel opens again (the stream closes first, as every open). */
-export function toLive(s: LiveState): { seek: number } | 'reopen' {
-  return s.behind - s.ahead < LIVE_GAP_S && s.ahead >= 1 ? { seek: s.position + s.ahead } : 'reopen';
+/** What Back to live does on the live stream. When what the stream holds ahead comes within LIVE_GAP_S of the edge, a
+ *  seek to its end is enough and costs no request; otherwise the channel has to be opened again. */
+export function toLive(s: Live): { seek: number } | 'reopen' {
+  // Where the held part ends, measured back from the live edge.
+  const endBehind = s.behind - s.ahead;
+  return s.ahead >= 1 && endBehind < LIVE_GAP_S ? { seek: s.position + s.ahead } : 'reopen';
 }
 
-/** The programme on air can play from its start: the channel keeps catch-up and the guide knows the programme. */
+/** Whether Restart can play the programme on air from its start: the channel must keep catch-up and the programme must
+ *  be on air at `now` (epoch seconds, like the guide). At its first second it has nothing to restart yet. */
 export const restartable = (channel: Channel, p: Programme | undefined, now: number): p is Programme =>
-  !!p && (channel.catchupDays ?? 0) > 0 && p.start < now && p.end > now;
+  p !== undefined && (channel.catchupDays ?? 0) > 0 && p.start < now && now < p.end;
 
 // ── Paused ──
 
