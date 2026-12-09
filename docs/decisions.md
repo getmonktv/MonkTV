@@ -5,6 +5,9 @@ applies it, so both owners and their agents share it.
 
 ## Decided
 
+- **MonkTV names no other app as its model** (owners, 9 Dec 2026, before going public): code, docs, tests and commit
+  messages say what MonkTV does and why, on its own terms. Apps and services MonkTV works with (Stremio add-ons,
+  Jellyfin, TMDB, the streaming services in the catalog) are named where it uses them.
 - **Free everywhere.** MonkTV is open source and free on every device, in every build, with every essential feature.
   No ads, no data sold, no build or feature that only paying users get for watching.
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
@@ -14,51 +17,47 @@ applies it, so both owners and their agents share it.
   native or desktop app for that device. It never just says "unsupported".
 - **The Library's lists are the user's own**, kept on the device: Watchlist, Favourites and the lists the user makes,
   only to keep titles in order. They never appear on Home; Home's rows live in Settings, a separate thing (Dec 2026).
-- **Continue watching is in the Library too** (owners, 8 Dec 2026; ARVIO's Library has none): a fixed section, first
-  and the one the Library opens on, beside Watchlist and Favourites; every title in progress, newest first, as Home's
-  row (a tap plays, the same held menu). Home keeps its row.
-- **More info from a Continue watching card** (owners, 8 Dec 2026): its tap plays, so its held menu has More info,
-  second as ARVIO's Details, opening the title page (a series' on that episode's season). Cards whose tap opens the
-  page do not repeat it.
-- **ARVIO is the reference** for UX (CLAUDE.md); better is welcome, extras that stray from it are not.
+- **Continue watching is in the Library too** (owners, 8 Dec 2026): a fixed section, first and the one the Library opens
+  on, beside Watchlist and Favourites; every title in progress, newest first, as Home's row (a tap plays, the same held
+  menu). Home keeps its row.
+- **More info from a Continue watching card** (owners, 8 Dec 2026): its tap plays, so its held menu has More info, its
+  second item, opening the title page (a series' on that episode's season). Cards whose tap opens the page do not repeat
+  it.
 - **Menu order** on wide screens and TVs: Search, Home, Movies, Series, TV, Library, Settings. TV sits with the other
-  things to watch, before the Library (ARVIO, which has no Movies and Series sections, puts it after its Library)
-  (Dec 2026).
+  things to watch, before the Library (Dec 2026).
 - **Phones' menu**: Home, Browse (Movies and Series on one page, a Film | Series switch), TV, Library, and Search apart
   at the bar's end as a round button, iOS 26's search tab (the system's own on an iPhone). Settings stays Home's gear
   (Dec 2026).
 - **One search**, started where it was opened (a removable chip: Movies, Series, Channels and its category, My
   library; everything from anywhere else), "Also in" for the rest; no page keeps its own search. On phones a page pulled
   down from its top opens it; no search field or button at the top of pages (Dec 2026).
-- **Picture in picture** as ARVIO's (a button, never on TVs): in browsers and on desktop first (Dec 2026). Only public
+- **Picture in picture** (a button, never on TVs): in browsers and on desktop first (Dec 2026). Only public
   APIs: on macOS the app's own window turns small, not Apple's private PiP framework. On iPhone, iPad and Android
   phones and tablets as other apps do (owners, Dec 2026): the button, and by itself when the user leaves the app while
   a video plays; play/pause, ±10 s and the next episode in the window where the system has the button (Android);
   the same stream while it floats, closed with the window, the full player back where it was on restore.
-- **Logos of the cards in view**, as ARVIO's card logos (owners, 8 Dec 2026): once a phone's (or a mouse's) view stops
-  scrolling, the cards in view (at most 8 a row) get their title page's logo (TMDB's images) and backdrop ahead, so
-  a tap opens the page complete. Only at rest, only the catalog: never while scrolling or with a key held, never a
-  source. A TV keeps warming the card the focus rests on.
-- **The player's audio, subtitles and speed** (owners, 8 Dec 2026; design A, as ARVIO's phone player): three
-  controls under a phone's bar (three buttons on wide screens and TVs), each opening only its own panel: Audio (always
-  there once a track is known, one too), Subtitles (each language once, a language of several versions opens its
-  page) and Speed; the gear keeps the rest (picture, next episode, skipping). A panel's list stays still while it is
-  open: tracks found later wait behind "3 new · Show". The subtitles' look is also in Settings › Audio and subtitles,
-  which replaces Languages (the app's language moves to Appearance). It answered the owner's complaints on an iPhone:
-  audio missing with one track, one list mixing audio and subtitles, rows jumping in while scrolling, two buttons
-  opening the same sheet.
-- **Subtitle versions say what they were made for, best timed first**, as ARVIO's (owners, 8 Dec 2026). The owner
-  asked "each language has several tracks, but what changes between them?": OpenSubtitles' versions were "File 1",
-  "File 2". Each now names the release it was timed to in short words ("BluRay · GalaxyRG", "WEB-DL · 1080p", SDH),
-  read from the add-on's own fields; the one whose release matches the source that plays (group, cut, resolution,
-  then frame rate where both are known) comes first with "Matches this source" and is what the profile's language
-  picks by itself. No match: the add-on's order. The file's own tracks always stay first.
-- **Search's typed query sets the filters aside**, as ARVIO's (owners, 8 Dec 2026): TMDB's text search cannot filter,
+- **Logos of the cards in view** (owners, 8 Dec 2026): once a phone's (or a mouse's) view stops scrolling, the cards in
+  view (at most 8 a row) get their title page's logo (TMDB's images) and backdrop ahead, so a tap opens the page
+  complete. Only at rest, only the catalog: never while scrolling or with a key held, never a source. A TV keeps warming
+  the card the focus rests on.
+- **The player's audio, subtitles and speed** (owners, 8 Dec 2026; design A): three controls under a phone's bar (three
+  buttons on wide screens and TVs), each opening only its own panel: Audio (always there once a track is known, one
+  too), Subtitles (each language once, a language of several versions opens its page) and Speed; the gear keeps the rest
+  (picture, next episode, skipping). A panel's list stays still while it is open: tracks found later wait behind
+  "3 new · Show". The subtitles' look is also in Settings › Audio and subtitles, which replaces Languages (the app's
+  language moves to Appearance). It answered the owner's complaints on an iPhone: audio missing with one track, one list
+  mixing audio and subtitles, rows jumping in while scrolling, two buttons opening the same sheet.
+- **Subtitle versions say what they were made for, best timed first** (owners, 8 Dec 2026). The owner asked "each
+  language has several tracks, but what changes between them?": OpenSubtitles' versions were "File 1", "File 2". Each
+  now names the release it was timed to in short words ("BluRay · GalaxyRG", "WEB-DL · 1080p", SDH), read from the
+  add-on's own fields; the one whose release matches the source that plays (group, cut, resolution, then frame rate
+  where both are known) comes first with "Matches this source" and is what the profile's language picks by itself. No
+  match: the add-on's order. The file's own tracks always stay first.
+- **Search's typed query sets the filters aside** (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
 - **Channels in Search's switch** (owner, 9 Dec 2026: «Aggiungi «Canali»»): the empty Search's switch is Movies |
   Series | Anime | Channels (Film | Serie | Anime | Canali), Channels only when a source has live channels. Picked, it
-  searches only channels and programmes, as TV's pulled-down Search (the same Channels scope and its recent
-  searches). Beyond ARVIO, whose switch is All / Movies / TV Shows / Anime with no channels.
+  searches only channels and programmes, as TV's pulled-down Search (the same Channels scope and its recent searches).
 - **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a
   remote or keys on the words elsewhere); a sideways swipe across the page scrolls a row or turns the billboard and
   never changes the side, since a swipe that sometimes scrolls and sometimes switches confused (owners, 8 Dec 2026).
@@ -87,27 +86,27 @@ applies it, so both owners and their agents share it.
   asked again every second, quietly, for 3 s; only then the dialog asks, and it still checks each second and goes by
   itself, opening the channel, once the count frees. A full count with no recent stream of ours asks at once. Each
   check is one account API call, never a stream; nothing opens while the count is full unless the user says so.
-- **Only my languages, as ARVIO's** ("tale e quale ad ARVIO", owner, 8 Dec 2026): no search in the Subtitles panel;
-  a per-profile switch, on by default, shows only the subtitles in the profile's subtitle languages (a first and, as
-  ARVIO's secondary, a second one), the file's own and what plays, all of them when none is in those languages or
-  subtitles are off. Settings › Audio and subtitles has the second language and the switch; the panel has the same
-  switch under its rows (ARVIO's Filter by App Language in the player's subtitle settings). Our own words, not ARVIO's.
+- **Only my languages** (owner, 8 Dec 2026): no search in the Subtitles panel; a per-profile switch, on by default,
+  shows only the subtitles in the profile's subtitle languages (a first and a second one), the file's own and what
+  plays, all of them when none is in those languages or subtitles are off. Settings › Audio and subtitles has the
+  second language and the switch; the panel has the same switch under its rows.
 - **First run: three questions, then in** — a new device and every profile added later answer Name, Avatar and,
   optionally, a first source (today's kind chooser, or Later), one full-screen question each, the monk above them
   drawing his ensō by thirds; the last answer stamps his Play and wakes him into Home. No empty picker, no creation
   dialog, no done page; Add profile in Settings ends in the new profile (owners, 8 Dec 2026).
 
-- **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace the emoji images ARVIO uses; no
-  avatar set from another app or an emoji font. Saved avatars map to the new ones without a prompt.
+- **Avatars are our own** (Dec 2026): 18 brush drawings in the Ink identity replace emoji images; no avatar set from
+  another app or an emoji font. Saved avatars map to the new ones without a prompt.
 - **Identity: Ink & seal.** A brush ensō that is a monk's head with closed eyes and a vermilion Play triangle on his
   forehead; his moods (Still, Drawing, One eye open, Awake) are the app's states. Paper by day, Night after dark,
-  vermilion only for Play, pressed and live. ARVIO's layouts, sections and behaviour do not change (`docs/design.md`,
+  vermilion only for Play, pressed and live. The identity changes no layout, section or behaviour (`docs/design.md`,
   `docs/motion.md`) (Dec 2026). The mark and wordmark are the first Ink board's, exactly: its dry-brush ensō, closed
   eyes and plain Play triangle, "Monk" in Shippori Mincho with TV in a solid vermilion box; the later spiral ring,
-  square seal, serif wordmark and flat eyes stay only as options in `docs/design/mark/options/` (Dec 2026). Compared side by side, the owners kept the first
-  board's closed eyes over the later N1 lids, and confirmed the open eyes drawn in its hand for Awake and One eye open
-  (Dec 2026). Themes: 4 grounds and 4 pigments (Warm and Vermilion by default), not asked in the first run,
-  changeable in Settings › Appearance on every device (Dec 2026). Later, not now: the vermilion tile with the monk
+  square seal, serif wordmark and flat eyes stay only as options in `docs/design/mark/options/` (Dec 2026). Compared
+  side by side, the owners kept the first board's closed eyes over the later N1 lids, and confirmed the open eyes drawn
+  in its hand for Awake and One eye open (Dec 2026). Themes: 4 grounds and 4 pigments (Warm and Vermilion by default),
+  not asked in the first run, changeable in Settings › Appearance on every device (Dec 2026). Later, not now: the
+  vermilion tile with the monk
   carved in it as a supporters' alternate icon (Dec 2026). The
   board's stamp too (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and
   the Night lockup; Play buttons carry the plain triangle, never a square. All app text in
@@ -130,13 +129,13 @@ applies it, so both owners and their agents share it.
 
 ## Later (not now: the app comes first)
 
-- **MonkTV account** (paid, optional, external): created and paid on our website through Ko-fi (as ARVIO's
-  memberships); the app only offers "Sign in with MonkTV" and works fully without it. It holds conveniences that need
-  our server or cost us money: sync of everything across devices (sources end-to-end encrypted: we cannot read them),
-  backup and restore, a new device set up by QR, managing from a phone or the website, "watch on the TV", notifications,
-  shared lists, a yearly recap, unlimited history, AI features (translated subtitles, recaps) to evaluate. An expired
-  account stops only these; the app keeps working locally. Needs one server of ours for accounts, encrypted sync and
-  Ko-fi's webhook only: CLAUDE.md's "no server" rule changes then, for that and nothing else.
+- **MonkTV account** (paid, optional, external): created and paid on our website through Ko-fi memberships; the app only
+  offers "Sign in with MonkTV" and works fully without it. It holds conveniences that need our server or cost us money:
+  sync of everything across devices (sources end-to-end encrypted: we cannot read them), backup and restore, a new
+  device set up by QR, managing from a phone or the website, "watch on the TV", notifications, shared lists, a yearly
+  recap, unlimited history, AI features (translated subtitles, recaps) to evaluate. An expired account stops only these;
+  the app keeps working locally. Needs one server of ours for accounts, encrypted sync and Ko-fi's webhook only:
+  CLAUDE.md's "no server" rule changes then, for that and nothing else.
 - **Supporters** on GitHub Sponsors: Discord roles, alternate app icons, exclusive themes, early betas, credits.
 - **Distribution**: first the IPA and APK given directly, so store payment rules do not apply. In the App Store,
   rule 3.1.3(b) may require the account to be purchasable in-app too: decide then.

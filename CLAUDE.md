@@ -7,12 +7,10 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 - One app for every device: phones, tablets, TVs, web, desktop. Support as many formats as possible.
 - One codebase. Platform differences live in packages behind a common API; the app does not know which implementation it uses.
   Each build contains only what its platform needs.
-- Content is separate from sources, as in ARVIO: posters, lists and details come from public catalogs (TMDB, Cinemeta, MDBList).
+- Content is separate from sources: posters, lists and details come from public catalogs (TMDB, Cinemeta, MDBList).
 - Users order their sources. Play tries them in that order, one at a time. The title page lets users pick any source found.
-- As little setup as possible. The UX follows ARVIO closely ([github.com/ProdigyV21/ARVIO](https://github.com/ProdigyV21/ARVIO),
-  Kotlin: read its code before designing): its sections, layouts, behaviour and minimalism, reproduced in our code without
-  its name or logo. Better than ARVIO is welcome; extras that stray from it are not. Every screen follows `docs/design.md`
-  and moves as `docs/motion.md` says.
+- As little setup as possible. The UX is minimal: few sections, few options, no extras that stray from watching. Every
+  screen follows `docs/design.md` and moves as `docs/motion.md` says.
 - Every option exists on every device, adapted to it. Essential features are free in every build.
 - Scrolling must be fast, even on slow TVs.
 
@@ -35,8 +33,10 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 - Fix the cause in the right layer, even if everything above it must change. No temporary patches.
 - Keep it simple: fewer files, less code, popular maintained libraries.
 - TypeScript only: no .js/.mjs/.cjs files; configs and scripts too; lean on inferred types.
-- Before big decisions, check how ARVIO, Stremio, Nuvio, TiviMate, Jellyfin and Swiftfin do it. Measure tools before
+- Before big decisions, research how mature media apps and the platforms' own guidelines solve it. Measure tools before
   choosing them: they must work for every build.
+- Never name other apps as models or inspiration: not in code, docs, tests or commit messages. Say what MonkTV does
+  and why, on its own terms.
 - Test like a user, with touch or a remote, and **look at the screenshots**. Passing tests do not prove that video is visible.
 - Tests are silent and use the mock servers. A real account only with its owner's permission and 0 active connections.
 - Emulators are not real devices. Never report something as working if it was not tested.
