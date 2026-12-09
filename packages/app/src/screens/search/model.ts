@@ -90,37 +90,56 @@ export function createSearchRunner<T>(o: {
 
 // ── Ranking ──
 
-/** Accents and punctuation out, & as "and", apostrophes dropped, lower case. */
-const norm = (s: string): string => foldText(s.replace(/&/g, ' and ').replace(/['\u2019]/g, ''));
-/** Without a leading article: English, and Italian (l', un' joined to the word). */
-const bare = (s: string): string =>
-  norm(s.replace(/^\s*(l|un)['\u2019]\s*/i, '')).replace(/^(the|an|a|il|lo|la|i|gli|le|un|uno|una) /, '');
+/** How a query and a name are compared: "&" reads as "and" and apostrophes join their letters ("Jodorowsky's" and
+ * "Jodorowskys" are one word), then the shared folding drops case, accents and punctuation. */
+const plain = (text: string): string => foldText(text.split('&').join(' and ').replace(APOSTROPHE_RE, ''));
+const APOSTROPHE_RE = /[\u0027\u2019]/g;
 
-/** How well a title matches, best 0: exact; exact without a leading article; starts with the query and a space; has it
- *  as whole words; has every word; starts with it; contains it; the rest. */
-export function matchTier(query: string, name: string): number {
-  const q = norm(query);
-  const t = norm(name);
-  if (t === q) return 0;
-  if (bare(name) === bare(query)) return 1;
-  if (t.indexOf(`${q} `) === 0) return 2;
-  if (` ${t} `.indexOf(` ${q} `) >= 0) return 3;
-  const words = t.split(' ');
-  const want = q.split(' ').filter((w) => !!w);
-  if (want.length && want.every((w) => words.indexOf(w) >= 0)) return 4;
-  if (t.indexOf(q) === 0) return 5;
-  if (t.indexOf(q) >= 0) return 6;
-  return 7;
+/** An Italian article elided onto the next word, at the very start ("L'amica", "Un'altra"). */
+const ELIDED = /^\s*(?:un|l)[\u0027\u2019]\s*/i;
+const ARTICLES = new Set(['the', 'an', 'a', 'il', 'lo', 'la', 'i', 'gli', 'le', 'un', 'uno', 'una']);
+
+/** The plain form without its leading article, so "Matrix" finds "The Matrix" and "amica geniale" "L'amica geniale".
+ * A lone article stays: "The" is a title of its own. */
+function withoutArticle(text: string): string {
+  const folded = plain(text.replace(ELIDED, ''));
+  const space = folded.indexOf(' ');
+  return space > 0 && ARTICLES.has(folded.slice(0, space)) ? folded.slice(space + 1) : folded;
 }
 
-/** The titles best match first, the catalog's order kept within a tier; each title once. */
+/** How well `name` matches `query`, 0 best to 7 none: the same name; the same once a leading article goes; the name
+ * opens with the query's words; has them together; has them all in any order; opens with the query mid-word; has it
+ * anywhere. */
+export function matchTier(query: string, name: string): number {
+  const q = plain(query);
+  const n = plain(name);
+  const nameWords = n.split(' ');
+  const queryWords = q === '' ? [] : q.split(' ');
+  // Each test in tier order; the first that holds names the tier, and none holding is the last one.
+  const tiers: (() => boolean)[] = [
+    () => n === q,
+    () => withoutArticle(name) === withoutArticle(query),
+    () => n.slice(0, q.length + 1) === q + ' ',
+    () => (' ' + n + ' ').indexOf(' ' + q + ' ') >= 0,
+    () => queryWords.length > 0 && queryWords.every((w) => nameWords.indexOf(w) >= 0),
+    () => n.slice(0, q.length) === q,
+    () => n.indexOf(q) >= 0,
+  ];
+  const tier = tiers.findIndex((holds) => holds());
+  return tier < 0 ? tiers.length : tier;
+}
+
+/** The titles best match first, each once (its first place wins), the catalog's order kept within a tier. Buckets
+ * rather than sort(): older TV engines do not keep equal items in order. */
 export function rankTitles(query: string, titles: readonly Title[]): Title[] {
+  const tiers: Title[][] = [[], [], [], [], [], [], [], []];
   const seen = new Set<string>();
-  return titles
-    .filter((x) => !seen.has(x.id) && (seen.add(x.id), true))
-    .map((x, i) => ({ x, i, k: matchTier(query, x.name) }))
-    .sort((a, b) => a.k - b.k || a.i - b.i)
-    .map((r) => r.x);
+  for (const title of titles) {
+    if (seen.has(title.id)) continue;
+    seen.add(title.id);
+    tiers[matchTier(query, title.name)]!.push(title);
+  }
+  return ([] as Title[]).concat(...tiers);
 }
 
 // ── Programmes ──
@@ -201,28 +220,27 @@ export async function searchProgrammes(
 
 // ── Recent searches ──
 
-/** A query of 2 characters or more is kept once it found something, on submit or when a result opens; typing alone
- *  never keeps one. Submitted before its answer, it is kept when the answer finds something. */
-export function createRecentRule(add: (query: string) => void): {
-  /** Submit, or a result opened. `found`: what the query shown found, undefined while it is searched. */
-  remember(query: string, found: number | undefined): void;
-  /** A query's answer arrived. */
-  answered(query: string, found: number): void;
-} {
-  let pending: string | undefined;
+/** When a query becomes a recent search: once the user commits to it (submits it or opens a result) and it found
+ * something. Typing alone never keeps one, nor does a single letter. `add` goes to the store, which handles order and
+ * duplicates. */
+export function createRecentRule(add: (query: string) => void) {
+  // A query committed to before its answer came: kept if that answer finds something.
+  let waiting: string | undefined;
   return {
-    remember(query, found) {
-      const q = query.trim();
-      pending = undefined;
-      if (q.length < 2) return;
-      if (found === undefined) pending = q;
-      else if (found > 0) add(q);
+    /** `found`: what the query on screen shows, undefined while its answer is pending. */
+    remember(query: string, found: number | undefined): void {
+      const kept = query.trim();
+      const long = kept.length >= 2;
+      waiting = long && found === undefined ? kept : undefined;
+      if (long && found !== undefined && found > 0) add(kept);
     },
-    answered(query, found) {
-      const q = query.trim();
-      if (!pending || pending.toLowerCase() !== q.toLowerCase()) return;
-      pending = undefined;
-      if (found > 0) add(q);
+    /** An answer arrived; only the waiting query's own answer counts, whatever its letter case. */
+    answered(query: string, found: number): void {
+      const answered = query.trim();
+      const mine = waiting !== undefined && waiting.toLowerCase() === answered.toLowerCase();
+      if (!mine) return;
+      waiting = undefined;
+      if (found > 0) add(answered);
     },
   };
 }
