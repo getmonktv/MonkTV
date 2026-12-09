@@ -1,7 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
   // What Node runs (`node file.ts`, type stripping) or loads as a tool's config: scripts, the fixture generator, the
-  // test servers and tools (tests/), the native shells' configs. Erasable syntax only; imports name their .ts files.
+  // test servers and tools (tests/), the root Vitest config, the native shells' configs. Erasable syntax only; imports
+  // name their .ts files.
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
@@ -17,6 +18,7 @@
     "tests",
     "packages/player/native/mpv-player/scripts",
     "apps/native/*.config.ts",
-    "apps/vega/*.config.ts"
+    "apps/vega/*.config.ts",
+    "vitest.config.ts"
   ]
 }

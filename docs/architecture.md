@@ -586,8 +586,9 @@ and no flex `gap` (Chromium 68, `scripts/oxlint-monktv.ts`). es-check gates the 
 
 TypeScript only, configs and scripts included. Node runs `.ts` itself (type stripping: erasable syntax only, imports
 name the `.ts` file); the root `tsconfig.json` typechecks what Node runs or loads as a tool's config (scripts,
-`fixtures/iptv`, the Expo, Metro, React Native and Babel configs of `apps/native` and `apps/vega`, which are ESM:
-`"type": "module"`). Expo evaluates `app.config.ts` as CommonJS through its own transform: no `import.meta` there.
+`fixtures/iptv`, the root `vitest.config.ts`, the Expo, Metro, React Native and Babel configs of `apps/native` and
+`apps/vega`, which are ESM: `"type": "module"`). Expo evaluates `app.config.ts` as CommonJS through its own
+transform: no `import.meta` there.
 `scripts/ts-only.ts` (first in `pnpm check`) fails on any `.js`/`.mjs`/`.cjs`/`.jsx` outside its allowlist; the only
 file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles only `index.js`).
 
