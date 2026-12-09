@@ -139,11 +139,13 @@ applies it, so both owners and their agents share it.
 - **Supporters** on GitHub Sponsors: Discord roles, alternate app icons, exclusive themes, early betas, credits.
 - **Distribution**: first the IPA and APK given directly, so store payment rules do not apply. In the App Store,
   rule 3.1.3(b) may require the account to be purchasable in-app too: decide then.
-- **GitHub organization**: the repo lives in the `getmonktv` organization (moved Dec 2026, still private). Make it
-  public later (check the git history for secrets
-  first, add the licence: Apache-2.0 or MPL-2.0, as GPL conflicts with the App Store; protect the name and logo). Then
-  move builds to GitHub Actions (free for public repos, macOS included): checks, e2e, web, desktop, APK, unsigned IPA,
-  tvOS, TV packages, published as GitHub Releases. Devices are still tested by hand.
+- **GitHub organization**: the repo lives in the `getmonktv` organization (moved Dec 2026, still private). It goes
+  public as 0.1.0-alpha (owners, 9 Dec 2026) under the **MPL-2.0** (file-level copyleft: changes to MonkTV's files stay
+  open, while the App Store and closed SDKs stay possible; the paid account's server is separate and closed, so no app
+  licence touches it). The name and logo are not under the licence (`TRADEMARKS.md`). Before publishing, the history
+  is rewritten so that no commit names another app (`git filter-repo`), then force-pushed once both owners have
+  pushed; both clone again. Then move builds to GitHub Actions (free for public repos, macOS included): checks, e2e,
+  web, desktop, APK, unsigned IPA, tvOS, TV packages, published as GitHub Releases. Devices are still tested by hand.
 - **Web app**: free, hosted as static files.
 
 The full monetization plan for people: `MonkTV-monetizzazione.pdf` (Dec 2026, shared with both owners).

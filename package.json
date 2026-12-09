@@ -1,6 +1,7 @@
 {
   "name": "monktv",
   "private": true,
+  "license": "MPL-2.0",
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @monktv/web dev",
