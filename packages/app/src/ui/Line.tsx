@@ -1,7 +1,8 @@
 // A full-width line (docs/design.md › Components: the surface with its line edge, radius panel; a remote's focus
 // inverts it to the solid fill with onSolid text and the ring, never moving it): an icon, a name (and a note), then a
 // value, a switch, a check or a chevron (it opens a page). Inside a Group it is a band of the block (ui/Group.tsx).
-// Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
+// Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws, and
+// SettingSwitch, a line bound to an on/off setting.
 import { memo, type ReactElement } from 'react';
 import { Switch as RNSwitch, View } from 'react-native';
 import { platform } from '../platform';

@@ -58,7 +58,7 @@ const styles = themed((u) => {
   };
 });
 
-/** One block of rows: each child is a row (a Line, a Toggle that draws one, a row of a screen's own); a child left out
+/** One block of rows: each child is a row (a Line, a SettingSwitch, a row of a screen's own); a child left out
  *  (null, false) is no row. Nothing when it has none. A child must draw one row: a component that may draw nothing is
  *  left out by its caller. */
 export function Group({ children, testID }: { children: ReactNode; testID?: string }): ReactElement | null {
