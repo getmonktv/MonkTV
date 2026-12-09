@@ -1,4 +1,6 @@
-// Each build contains only its own target's code.
+// Each build contains only its own target's code: `node tests/build-contents.ts [target…]`. Web/TV targets named (a
+// packaging script checks the build it made): only those builds; none (pnpm check): every web/TV build, then the
+// native and Vega bundles found on disk.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,7 +120,13 @@ const APPLE: Marker[] = [
   ['react-native-screens tab bar', /RNSTabsHostIOS/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
-for (const t of TARGETS) {
+const named = process.argv.slice(2);
+const unknown = named.filter((t) => !TARGETS.includes(t as Target));
+if (unknown.length) {
+  console.error(`unknown target ${unknown.join(', ')}: one of ${TARGETS.join(', ')}`);
+  process.exit(1);
+}
+for (const t of named.length ? (named as Target[]) : TARGETS) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
     console.error(`FAIL app ${t}: no build (run pnpm --filter @monktv/web build)`);
@@ -144,6 +152,7 @@ for (const t of TARGETS) {
     console.error(`FAIL app ${t}:\n  ${errs.join('\n  ')}`);
   } else console.log(`ok   app ${t}: ${files.length} chunks, no other target's code`);
 }
+if (named.length) process.exit(failed ? 1 : 0);
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Every one
 // carries the trailer extraction and none the WebView (only store builds have it); Apple TV's trailers play in

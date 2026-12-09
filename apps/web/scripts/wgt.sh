@@ -8,7 +8,7 @@ W=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$W/../.." && pwd); TO=$(cd "$(di
 command -v tizen >/dev/null || { echo "tizen not found: install Tizen Studio and put tools/ide/bin on PATH" >&2; exit 1; }
 cd "$W" && pnpm run build:tizen > /dev/null
 # The build holds only Tizen's code and passes the Chromium 68 syntax gate.
-(cd "$ROOT" && node tests/build-contents.ts && bash scripts/es-check.sh) > /dev/null
+(cd "$ROOT" && node tests/build-contents.ts tizen && bash scripts/es-check.sh tizen) > /dev/null
 D=$W/dist/tizen
 [ -f "$D/config.xml" ] && [ -f "$D/index.html" ] && [ -f "$D/icon.png" ] || { echo "dist/tizen lacks config.xml, index.html or icon.png" >&2; exit 1; }
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
