@@ -29,13 +29,7 @@ every rough edge and dry tail is a fixed filled shape, so every device draws the
   strokes (a centreline with a pressed width, rough edges from a fixed seed, an optional dry tail of strands), ink
   drops and brushed shapes. Change a drawing there, never in the outputs, and look at it at 160 and 48 px.
 
-## Ids and older avatars
+## Ids
 
-A profile stores its avatar's id (`Profile.avatar`, `state/profiles.ts` › `AVATAR_IDS`). Avatars saved by earlier
-builds map on load, without a prompt (`migrateProfile`):
-
-- the numbered images (1-84, four categories: six each, then fifteen each): the same category at the same place,
-  modulo six (animals → animals, media → media, nature → nature); a character, which has no category now, the avatar
-  at that place among all 18;
-- the emoji of the first builds: first to the numbered image they had become, then as above;
-- anything else: no avatar (the name's initial).
+A profile stores its avatar's id (`Profile.avatar`, `state/profiles.ts` › `AVATAR_IDS`). An id that is not one of
+today's is dropped on load (`migrateProfile`): the profile shows its initial.

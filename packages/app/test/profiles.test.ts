@@ -10,7 +10,6 @@ import {
   MAIN,
   migrateProfile,
   AVATAR_IDS,
-  avatarOfNumber,
   photoKey,
   recentKey,
   settingsKey,
@@ -52,40 +51,21 @@ describe('profiles', () => {
     expect(AVATAR_ART_IDS).toEqual(AVATAR_IDS);
   });
 
-  it('an avatar of before (a number, an emoji) becomes one of today’s; a photo is kept apart and leaves with its profile', async () => {
-    expect(migrateProfile({ id: 'a', name: 'A', color: 1, avatar: '🦊' as never })).toEqual({
-      id: 'a',
-      name: 'A',
-      color: 1,
-      avatar: 'rabbit',
-    });
-    // The numbered images: the same category at the same place (modulo six); a character, any of today's.
-    expect([1, 3, 6, 13, 30, 24, 84, 7, 40].map(avatarOfNumber)).toEqual([
-      'cat',
-      'rabbit',
-      'bear',
-      'popcorn',
-      'bear',
-      'bonsai',
-      'mountain',
-      'cat',
-      'popcorn',
-    ]);
-    expect(migrateProfile({ id: 'n', name: 'N', color: 0, avatar: 85 as never }).avatar).toBeUndefined();
-    // One with no image like it: its initial on its colour.
+  it('an avatar that is not one of today’s is dropped; a photo is kept apart and leaves with its profile', async () => {
     expect(migrateProfile({ id: 'b', name: 'B', color: 2, avatar: '🫠' as never })).toEqual({
       id: 'b',
       name: 'B',
       color: 2,
     });
+    expect(migrateProfile({ id: 'n', name: 'N', color: 0, avatar: 7 as never }).avatar).toBeUndefined();
     const today = { id: 'c', name: 'C', color: 0, avatar: 'bird' as const };
     expect(migrateProfile(today)).toBe(today);
 
     const kv = testKv();
     await kv.set('app:profiles', {
       list: [
-        { id: MAIN, name: 'Me', color: 0, avatar: '🍿' },
-        { id: 'p-1', name: 'Anna', color: 3, avatar: '🐼' },
+        { id: MAIN, name: 'Me', color: 0, avatar: 'popcorn' },
+        { id: 'p-1', name: 'Anna', color: 3, avatar: 'bear' },
       ],
       current: MAIN,
     });

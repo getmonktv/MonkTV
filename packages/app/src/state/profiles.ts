@@ -54,60 +54,8 @@ export const AVATAR_IDS: readonly AvatarId[] = [
   ...AVATAR_GROUPS.nature,
 ];
 
-/** The emoji avatars of the first builds, as the numbered images of the next ones (below). */
-const FROM_EMOJI: Readonly<Record<string, number>> = {
-  '🐱': 1,
-  '🐶': 2,
-  '🦊': 3,
-  '🦉': 4,
-  '🐧': 5,
-  '🐼': 6,
-  '🤖': 7,
-  '👽': 8,
-  '👻': 9,
-  '🍿': 13,
-  '🎬': 14,
-  '🎮': 15,
-  '🚀': 16,
-  '⭐': 17,
-  '🔥': 18,
-  '🌵': 19,
-  '🍄': 20,
-  '🦄': 21,
-  '🐲': 22,
-  '🌻': 24,
-  '🐸': 28,
-  '🐵': 29,
-  '🦁': 30,
-  '🐯': 31,
-  '🐨': 32,
-  '🐙': 35,
-  '🌊': 34,
-  '🦸': 40,
-  '🥷': 49,
-  '🎸': 57,
-  '🎧': 58,
-  '⚽': 59,
-  '🧙': 60,
-  '🍕': 13,
-  '🏀': 68,
-  '🌙': 81,
-};
-
-/** A numbered avatar of the builds before (1-84: four categories, six each then fifteen each) as one of today's: the
- *  same category at the same place, modulo its six; a character (no such category today) any of the eighteen. */
-export function avatarOfNumber(n: number): AvatarId | undefined {
-  if (!Number.isInteger(n) || n < 1 || n > 84) return undefined;
-  const cat = n <= 24 ? Math.floor((n - 1) / 6) : Math.floor((n - 25) / 15);
-  const at = n <= 24 ? (n - 1) % 6 : 6 + ((n - 25) % 15);
-  const group =
-    cat === 0 ? AVATAR_GROUPS.animals : cat === 2 ? AVATAR_GROUPS.media : cat === 3 ? AVATAR_GROUPS.nature : AVATAR_IDS;
-  return group[at % group.length];
-}
-
-/** A profile as stored, in today's shape: an avatar of before (a number, an emoji) becomes one of today's without a
- *  prompt; one that maps to none, the initial. A setup of before (`true`: its sources were next) is on List once named,
- *  else on Name. */
+/** A profile as stored, in today's shape: an avatar that is not one of today's ids is dropped (the profile shows its
+ *  initial). A setup of before (`true`: its sources were next) is on List once named, else on Name. */
 export function migrateProfile(p: Profile): Profile {
   const a: unknown = p.avatar;
   const step: unknown = p.setup;
@@ -115,12 +63,7 @@ export function migrateProfile(p: Profile): Profile {
   const stepOk = step === undefined || (SETUP_STEPS as readonly unknown[]).indexOf(step) >= 0;
   if (avatarOk && stepOk) return p;
   const out: Profile = { ...p };
-  if (!avatarOk) {
-    const n = typeof a === 'number' ? a : typeof a === 'string' ? FROM_EMOJI[a] : undefined;
-    const id = n === undefined ? undefined : avatarOfNumber(n);
-    if (id) out.avatar = id;
-    else delete out.avatar;
-  }
+  if (!avatarOk) delete out.avatar;
   if (!stepOk) {
     if (step === true) out.setup = p.name.trim() ? 'list' : 'name';
     else delete out.setup;

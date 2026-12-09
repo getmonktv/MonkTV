@@ -296,8 +296,8 @@ versions.
   (`dropOldAccounts`).
   - **Avatars** (the drawings our own): a profile shows its photo, else one of the 18 brush
     avatars (`Profile.avatar`, an id of `AVATAR_IDS`; `ui/avatars/`: SVG files and the path data `AvatarArt` draws with
-    react-native-svg, both written by `scripts/avatars.ts`), else its initial on its colour. Older profiles' numbered
-    or emoji avatars map at load (`migrateProfile`, `avatarOfNumber`; the README there). One chooser
+    react-native-svg, both written by `scripts/avatars.ts`), else its initial on its colour. A stored avatar that is not
+    one of today's ids is dropped at load (`migrateProfile`). One chooser
     (`AvatarRows`, `shell/Avatar.tsx`): a sideways row per category, then Yours (the initial, the photo: Photo picks one
     each time, `askPhoto`), in the first run's Avatar step (each choice saved at once) and in the edit dialog
     (`ProfileDialog`: preview, rows, Save); no dialog makes a profile. `chooseAvatar` writes a choice. A photo shows over the avatar, which it leaves as it was; any other choice
