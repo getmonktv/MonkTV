@@ -78,6 +78,11 @@ applies it, so both owners and their agents share it.
   went (owner, 9 Dec 2026: "togli tutto lo sloppy AI generated text… dove le cose già si capiscono"): a note stays only
   where the name cannot say something the user would not guess; the same for hints, taglines and empty states
   everywhere. The JustWatch credit TMDB's terms require stays, as "Source: JustWatch" (docs/design.md › Words).
+- **A busy account right after our own stream** (owner, 9 Dec 2026: zapping fast often leaves the provider full for a
+  few seconds): with Warn if the account is busy on, a full count within 30 s of our own stream from that source is
+  asked again every second, quietly, for 3 s; only then the dialog asks, and it still checks each second and goes by
+  itself, opening the channel, once the count frees. A full count with no recent stream of ours asks at once. Each
+  check is one account API call, never a stream; nothing opens while the count is full unless the user says so.
 - **Only my languages, as ARVIO's** ("tale e quale ad ARVIO", owner, 8 Dec 2026): no search in the Subtitles panel;
   a per-profile switch, on by default, shows only the subtitles in the profile's subtitle languages (a first and, as
   ARVIO's secondary, a second one), the file's own and what plays, all of them when none is in those languages or

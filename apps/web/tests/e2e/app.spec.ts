@@ -294,7 +294,8 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('screen-home')).toBeVisible();
 });
 
-const FULL = 'maxcons=1;maxconn=1;tslag=4000';
+/** Our own closed stream stays counted 15 s: past the app's 3 quiet checks, so the dialog shows and stays. */
+const FULL = 'maxcons=1;maxconn=1;tslag=15000';
 /** The calls to player_api without an action: the account checks (and the sync's first login). */
 const checks = async (): Promise<number> => (await stats()).apiByAction.auth ?? 0;
 
@@ -311,11 +312,13 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
   await expectVideoPlays(page, 1);
   expect((await stats()).streamOpens).toBe(1);
 
-  await test.step('11a: CH+ right after our own stream: the panel still counts it, the dialog asks', async () => {
+  await test.step('11a: CH+ right after our own stream: asked again quietly for 3 s, then the dialog asks', async () => {
     await press(page, 'PageUp', 1, 100);
+    await page.waitForTimeout(2000);
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('inuse-dialog')).toContainText('1 of 1');
-    await expect(page.getByTestId('inuse-dialog')).toContainText('probably the one you just left');
+    await expect(page.getByTestId('inuse-dialog')).toContainText('still counts the stream you just left');
     await expect.poll(() => focusedTestId(page)).toBe('inuse-open');
     expect((await stats()).streamOpens).toBe(1);
     await shot(page, '11a-inuse-dialog');
@@ -333,7 +336,10 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     expect(s.stream458).toBe(1);
   });
 
-  // Another device holds the only stream now, whatever the panel's lag.
+  // Another device holds the only stream now, once the panel let ours go.
+  await expect
+    .poll(async () => (await stats()).streams.filter((x) => x.t1 === null).length, { timeout: 20_000 })
+    .toBe(0);
   const other = await holdStream();
   await test.step('11c: Cancel (Back): nothing opens, Live says the account is in use', async () => {
     const opens = (await stats()).streamOpens;
@@ -344,7 +350,7 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
     await expect(page.getByTestId('live-failure')).toContainText('Nothing was opened');
     expect((await stats()).streamOpens).toBe(opens);
-    expect((await checks()) - before).toBe(1);
+    expect((await checks()) - before).toBeGreaterThanOrEqual(1);
   });
 
   await test.step('11d: Retry once the account is free: it plays', async () => {
@@ -352,15 +358,21 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
     other.release();
     // The test only: the panel forgets the other stream after its lag.
-    await expect.poll(async () => (await stats()).streams.filter((x) => x.t1 === null).length).toBe(0);
-    await page.getByTestId('inuse-retry').click();
+    await expect
+      .poll(async () => (await stats()).streams.filter((x) => x.t1 === null).length, { timeout: 20_000 })
+      .toBe(0);
+    // Within 30 s of our own stream the dialog goes by itself once the count frees; else Retry.
+    await page
+      .getByTestId('inuse-retry')
+      .click({ timeout: 2000 })
+      .catch(() => undefined);
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
     await expectVideoPlays(page, 1);
     expect((await stats()).maxStreams).toBe(1);
   });
 
   await test.step('11e: CH± through the dialog never zaps twice; the arrows stay inside it', async () => {
-    // Our own stream just closed: the panel counts it for 4 s more.
+    // Our own stream just closed: the panel counts it for 15 s more.
     await press(page, 'PageUp', 1, 100);
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
     const opens = (await stats()).streamOpens;
@@ -405,10 +417,61 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await page.waitForTimeout(1500);
     const s = await stats();
     expect(s.streamOpens).toBe(opens);
-    // Every stream is closed by the app (this panel counts one for 4 s more: that is the provider, not us).
+    // Every stream is closed by the app (this panel counts one for 15 s more: that is the provider, not us).
     expect(s.streams.filter((x) => !x.closed && x.t1 === null)).toEqual([]);
     expect(s.maxStreams).toBeLessThanOrEqual(1);
   });
+});
+
+test('11i. zapping on a one-stream account: our own stream still counted, the next opens once freed', async ({
+  page,
+}) => {
+  await openApp(page);
+  // The panel counts our closed stream 5 s: past the 3 quiet checks, so the dialog shows, then goes by itself.
+  await addPanel(page, 'click', 'maxcons=1;maxconn=1;tslag=5000');
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
+  await quiet(page);
+  await press(page, 'ArrowRight', 1, 400);
+  await press(page, 'Enter', 1, 300);
+  await expectVideoPlays(page, 1);
+  // Not resetStats(): it would forget the stream the panel still counts.
+  const before = await stats();
+  await press(page, 'PageUp', 1, 100);
+  await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('inuse-dialog')).toContainText('opens by itself');
+  await shot(page, '11i-inuse-waiting');
+  await expect(page.getByTestId('inuse-dialog')).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(async () => (await stats()).streamOpens, { timeout: 15_000 }).toBe(before.streamOpens + 1);
+  await expectVideoPlays(page, 1);
+  const s = await stats();
+  expect(s.streamOpens).toBe(before.streamOpens + 1);
+  expect(s.stream458 ?? 0).toBe(before.stream458 ?? 0);
+  expect(s.maxStreams).toBeLessThanOrEqual(1);
+});
+
+test('11j. zapping fast on a one-stream account: freed within the quiet checks, no dialog at all', async ({ page }) => {
+  await openApp(page);
+  await addPanel(page, 'click', 'maxcons=1;maxconn=1;tslag=2000');
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
+  await quiet(page);
+  await press(page, 'ArrowRight', 1, 400);
+  await press(page, 'Enter', 1, 300);
+  await expectVideoPlays(page, 1);
+  for (let i = 0; i < 2; i++) {
+    const before = await stats();
+    await press(page, 'PageUp', 1, 100);
+    await expect.poll(async () => (await stats()).streamOpens, { timeout: 15_000 }).toBe(before.streamOpens + 1);
+    await expectVideoPlays(page, 1);
+    const s = await stats();
+    expect(s.streamOpens).toBe(before.streamOpens + 1);
+    expect(s.stream458 ?? 0).toBe(before.stream458 ?? 0);
+    // Asked again quietly while the panel still counted ours: more than one check.
+    expect((s.apiByAction.auth ?? 0) - (before.apiByAction.auth ?? 0)).toBeGreaterThan(1);
+    expect(s.maxStreams).toBeLessThanOrEqual(1);
+  }
+  await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
 });
 
 test('11g. a title on an account someone else uses: the dialog says so; Cancel shows the error with Try again', async ({

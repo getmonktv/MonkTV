@@ -38,9 +38,9 @@ const en = {
   inUse: {
     title: 'Your account looks busy',
     recent:
-      'Your provider counts {active} of {max} streams in use. It is probably the one you just left: providers keep counting a stream for a few seconds after it stops.',
+      'Your provider still counts the stream you just left ({active} of {max}). It opens by itself as soon as that one frees up.',
     other:
-      'Your provider counts {active} of {max} streams in use: someone may be watching on another device. Opening anyway may stop their stream, or the provider may refuse it.',
+      'Your provider counts {active} of {max} streams in use: someone may be watching on another device. Opening anyway may stop their stream.',
     retry: 'Try again',
     open: 'Open anyway',
     cancel: 'Cancel',
@@ -127,9 +127,9 @@ export const shellStrings: Dict<typeof en> = {
     inUse: {
       title: 'L’account sembra occupato',
       recent:
-        'Il provider conta {active} stream su {max} in uso. Probabilmente è quello che hai appena lasciato: i provider lo contano ancora per qualche secondo dopo lo stop.',
+        'Il provider conta ancora lo stream che hai appena lasciato ({active} su {max}). Si apre da solo appena si libera.',
       other:
-        'Il provider conta {active} stream su {max} in uso: qualcuno potrebbe guardare su un altro dispositivo. Aprendo comunque potresti interrompere la sua visione, oppure il provider potrebbe rifiutare.',
+        'Il provider conta {active} stream su {max} in uso: forse qualcuno guarda da un altro dispositivo. Aprendo comunque potresti interromperlo.',
       retry: 'Riprova',
       open: 'Apri comunque',
       cancel: 'Annulla',

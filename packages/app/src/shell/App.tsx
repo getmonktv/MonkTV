@@ -425,7 +425,8 @@ function Handoff({ at }: { at: { x: number; y: number; size: number } }): ReactE
 
 const CH: readonly Key[] = ['chup', 'chdown'];
 
-/** The account looked full before anything was opened: Retry (one more check), Open anyway, or Cancel. Over every
+/** The account looked full before anything was opened: Retry (one more check), Open anyway, or Cancel; when the stream
+ *  counted is likely ours (after 3 quiet checks), no Retry: it goes by itself once that frees. Over every
  *  screen and the video; CH± goes on to the zap. */
 function InUseDialog(): ReactElement | null {
   const ask = usePlay((s) => s.ask);
@@ -456,15 +457,18 @@ function InUseDialog(): ReactElement | null {
         {`${name} · ${ask.item.sourceName}`}
       </Text>
       <View style={u.stacked ? { marginTop: 20 } : { flexDirection: 'row', marginTop: u.px(40) }}>
-        <View style={step}>
-          <Button
-            primary={!ask.recent}
-            label={t.retry}
-            focusKey="inuse-retry"
-            testID="inuse-retry"
-            onPress={() => player.answer('retry')}
-          />
-        </View>
+        {/* Likely our own stream: the controller checks again each second by itself. */}
+        {ask.recent ? null : (
+          <View style={step}>
+            <Button
+              primary
+              label={t.retry}
+              focusKey="inuse-retry"
+              testID="inuse-retry"
+              onPress={() => player.answer('retry')}
+            />
+          </View>
+        )}
         <View style={step}>
           <Button
             primary={ask.recent}

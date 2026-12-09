@@ -969,8 +969,12 @@ describe('play controller: the account in use', () => {
     playback.emit({ status: 'idle' });
     t += 5_000;
     void ctl.playChannel(a, channels[1]!);
-    await vi.advanceTimersByTimeAsync(0);
+    // Asked again quietly 3 times, a second apart, before the user is.
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(ctl.getState().ask).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
     expect(ctl.getState().ask?.recent).toBe(true);
+    expect(a.checks).toBe(5);
     void ctl.playChannel(b, channels[0]!);
     await vi.advanceTimersByTimeAsync(0);
     expect(ctl.getState().ask?.recent).toBe(false);
@@ -979,6 +983,36 @@ describe('play controller: the account in use', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(ctl.getState().ask?.recent).toBe(false);
     await ctl.stop();
+  });
+
+  it('our own stream still counted: asked again each second, it opens once freed, the user never asked', async () => {
+    vi.useFakeTimers();
+    const a = source('a', [FREE, FULL, FULL, FREE]);
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    const done = ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await done).toEqual({ ok: true });
+    expect(ctl.getState().ask).toBeUndefined();
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2']);
+    expect(a.checks).toBe(4);
+    expect(playback.maxHeld).toBe(1);
+  });
+
+  it('still counted after 3 s: the dialog asks, and goes by itself once it frees', async () => {
+    vi.useFakeTimers();
+    const a = source('a', [FREE, FULL, FULL, FULL, FULL, FULL, FREE]);
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    const done = ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(ctl.getState().ask?.recent).toBe(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(ctl.getState().ask).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await done).toEqual({ ok: true });
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2']);
+    expect(playback.maxHeld).toBe(1);
   });
 
   it('back from the background: the same film opens again where it was, through the check (asked when full)', async () => {
@@ -995,7 +1029,7 @@ describe('play controller: the account in use', () => {
     t += 1000;
     playback.emit({ status: 'idle' }); // hidden: the gate closed it
     playback.reopen!(42); // shown again
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(3000);
     // The provider still counts the stream that just closed: the user is asked, nothing opens by itself.
     expect(ctl.getState().ask).toMatchObject({ recent: true, item: { kind: 'title', title: movie } });
     expect(playback.opened).toHaveLength(1);
@@ -1110,17 +1144,17 @@ describe('play controller: previous channel', () => {
 
   it('recall while asking: the question goes at once, one open after the rest', async () => {
     vi.useFakeTimers();
-    const a = source('a', [FREE, FREE, FULL, FREE]);
+    const a = source('a', [FREE, FREE, FULL, FULL, FULL, FULL, FREE]);
     const { ctl, playback } = setup([a], {});
     await ctl.playChannel(a, channels[0]!);
     await ctl.playChannel(a, channels[1]!);
     void ctl.playChannel(a, channels[2]!);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(3000);
     expect(ctl.getState().ask).toBeDefined();
     expect(ctl.recall()).toBe(true);
     expect(ctl.getState().ask).toBeUndefined();
     await vi.advanceTimersByTimeAsync(350);
     expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2', 'a/1']);
-    expect(a.checks).toBe(4);
+    expect(a.checks).toBe(7);
   });
 });

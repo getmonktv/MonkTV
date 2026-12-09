@@ -232,9 +232,26 @@ export interface PlayController extends StoreApi<PlayState> {
 }
 
 const IDLE: readonly PlaybackState['status'][] = ['idle', 'ended', 'failed'];
-/** Providers count a closed stream for up to 17 s (measured). Only the dialog's wording and focus use this: it is never
- *  waited for. */
+/** Providers count a closed stream for up to 17 s (measured). Within this time of our own stream from the same source, a
+ *  full count is taken for that stream: it is asked again every CHECK_MS, quietly SETTLE_CHECKS times, then under the
+ *  dialog until it frees or the dialog closes. Never a stream: one API call each time. */
 const RECENT_MS = 30_000;
+const CHECK_MS = 1000;
+const SETTLE_CHECKS = 3;
+/** Waits `ms`, or rejects as soon as `signal` aborts. */
+const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((ok, no) => {
+    if (signal.aborted) return no(signal.reason);
+    const timer = setTimeout(ok, ms);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        no(signal.reason);
+      },
+      { once: true },
+    );
+  });
 
 export type Zap = { source: Source; channel: Channel };
 const same = (a: Zap, b: Zap): boolean => a.source.entry.id === b.source.entry.id && a.channel.id === b.channel.id;
@@ -421,11 +438,26 @@ export function createPlayController(d: PlayDeps): PlayController {
     store.setState({ ask: undefined });
     q.resolve(a);
   };
-  function ask(item: Playing, u: InUse): Promise<InUseAnswer | 'superseded'> {
+  /** Our own stream from `sourceId` played less than RECENT_MS ago: the provider may still count it. */
+  const ours = (sourceId: string): boolean => !!held && held.sourceId === sourceId && now() - held.at < RECENT_MS;
+  /** Asks the user about a full account. When the stream counted is likely ours, `source` is asked again every CHECK_MS
+   *  while the question shows: once it frees, the question ends as Retry (the open goes on by itself). */
+  function ask(item: Playing, u: InUse, source: Source): Promise<InUseAnswer | 'superseded'> {
     settle('superseded');
     const q = (asking = deferred<InUseAnswer | 'superseded'>());
-    const recent = !!held && held.sourceId === item.sourceId && now() - held.at < RECENT_MS;
+    const recent = ours(item.sourceId);
     store.setState({ ask: { item, active: u.active, max: u.max, recent } });
+    if (recent && source.inUse) {
+      const ctl = new AbortController();
+      void q.promise.then(() => ctl.abort());
+      void (async () => {
+        while (asking === q && ours(item.sourceId)) {
+          await pause(CHECK_MS, ctl.signal);
+          const c = await source.inUse!(ctl.signal);
+          if (asking === q && c && c.active < c.max) settle('retry');
+        }
+      })().catch(() => undefined);
+    }
     return q.promise;
   }
   /** 'refused' from a source with a stream limit (IPTV) says the account may be in use. */
@@ -547,21 +579,24 @@ export function createPlayController(d: PlayDeps): PlayController {
       const seen: { full?: InUse } = {};
       store.setState(retry ? { playing: item, retry } : { playing: item });
       const res = await open(async (signal) => {
-        if (check) {
+        // A full count right after our own stream from this source is likely that stream: asked again before the user.
+        for (let n = 0; check; n++) {
           const u = await source.inUse!(signal);
-          if (u && u.active >= u.max) {
+          if (!u || u.active < u.max) break;
+          if (n >= SETTLE_CHECKS || !ours(source.entry.id)) {
             seen.full = u;
             throw new StreamError(
               'refused',
               `The provider counts ${u.active} of ${u.max} streams in use; nothing was opened`,
             );
           }
+          await pause(CHECK_MS, signal);
         }
         return build(signal);
       }, again);
       if (res.ok) held = { sourceId: source.entry.id, at: now() };
       if (g !== gen || !seen.full || res.ok || 'superseded' in res) return res;
-      const a = await ask(item, seen.full);
+      const a = await ask(item, seen.full, source);
       if (a === 'superseded') return { ok: false, superseded: true };
       if (a === 'cancel') return { ok: false, cancelled: true };
       if (a === 'open') {
