@@ -10,8 +10,8 @@ for f in cmake ninja pkgconf mpv qtbase qtdeclarative qtwebengine qtwebchannel; 
   [ -d "$BREW/opt/$f" ] || { echo "missing: brew install $f" >&2; exit 1; }
 done
 # The web app (its own export conditions: packages/*/src/desktop*), checked like every web build.
-(cd "$ROOT/apps/web" && pnpm run build > /dev/null)
-(cd "$ROOT" && node tests/build-contents.ts && bash scripts/es-check.sh) > /dev/null
+(cd "$ROOT/apps/web" && pnpm run build:desktop > /dev/null)
+(cd "$ROOT" && node tests/build-contents.ts desktop && bash scripts/es-check.sh desktop) > /dev/null
 # libmpv's pkg-config file names libarchive, which Homebrew keeps out of the default path.
 export PKG_CONFIG_PATH="$BREW/opt/libarchive/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 cmake -S "$D" -B "$D/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$BREW" > /dev/null
