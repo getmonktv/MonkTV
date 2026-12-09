@@ -324,79 +324,132 @@ export function best<C extends Candidate>(list: readonly C[]): C[] {
     .map((x) => x.c);
 }
 
-// ── What a release was cut and timed from (subtitles: which version fits the video that plays) ──
+// ── Releases: which subtitle file was timed to the video that plays ──
 
-/** What a release name says of its timing: how it was made (its cut), by whom, its lines and its frame rate. */
+/** The release a file was made from, as far as its name tells: enough to say whether a subtitle is timed to a video. */
 export interface Release {
-  /** 'REMUX', 'BluRay', 'WEB-DL', 'WEBRip', 'WEB', 'HDTV', 'DVD', 'CAM'. */
+  /** How it was made: 'REMUX', 'BluRay', 'WEB-DL', 'WEBRip', 'WEB', 'HDTV', 'DVD' or 'CAM'. */
   type?: string;
-  /** Its release group, as written ("EXAMPLE", "GROUP.X"). */
+  /** Who made it, written as the name writes it. */
   group?: string;
+  /** Its lines: 2160, 1440, 1080, 720 or 480. */
   resolution?: number;
+  /** Its frames per second, when the name says (23.976). */
   fps?: number;
 }
 
+// The chip vocabulary of `fromText`, plus the plain WEB and DVD a subtitle's name often states. CAM stays last so a
+// name that also says how it was made is read as that.
 const TYPE: Array<[RegExp, string]> = [
-  ...RELEASE.filter(([, v]) => v !== 'CAM'),
+  ...RELEASE.filter(([, t]) => t !== 'CAM'),
   [/\bweb\b/i, 'WEB'],
-  [/\b(dvd(rip|r|scr|5|9)?)\b/i, 'DVD'],
-  [/\b(cam|hdcam|camrip|telesync|hdts)\b/i, 'CAM'],
+  [/\b(dvd|dvdrip|dvdr|dvdscr|dvd5|dvd9)\b/i, 'DVD'],
+  ...RELEASE.filter(([, t]) => t === 'CAM'),
 ];
-/** Releases of one family share their cut: a disc's (REMUX, BluRay), a service's (WEB-DL, WEBRip, WEB). */
-const FAMILY: Record<string, string> = { REMUX: 'BD', BluRay: 'BD', 'WEB-DL': 'WEB', WEBRip: 'WEB', WEB: 'WEB' };
-/** Words a subtitle's file name ends with that are not its release group: its kind and its language. */
-const TAIL =
-  /[\s._-]*(\((sdh|cc|hi)\)|\b(sdh|hi|cc|forced|foreign|eng?|english|ita?|italian|spa|esp?|spanish|fre|fra|fr|french|ger|deu|de|german|por|pt|pob|br|nld|nl|dutch)\b)$/i;
-/** A last "-word" that is a technical part of the name, not who released it. */
-const NOT_GROUP =
-  /^(dl|rip|hd|ma|sd|uhd|hdr|hdr10|dv|x26[45]|h26[45]|26[45]|hevc|avc|xvid|divx|aac|ac3|eac3|ddp?\d*|dts|atmos|truehd|\d+p|\d+)$/i;
-const NAME_EXT_RE = /\.(srt|sub|ass|ssa|vtt|txt|smi|mkv|mp4|m4v|avi|ts|mov|webm|wmv|m2ts|mpg)$/i;
+const FPS_RE = /(\d{2}(?:[.,]\d{1,3})?) ?fps\b/i;
+const FILE_EXT_RE = /\.(srt|sub|ass|ssa|vtt|txt|smi|mkv|mp4|m4v|avi|ts|mov|webm|wmv|m2ts|mpg)$/i;
+// Words at the end of a subtitle's name that say what kind of file it is or its language, not who made the release.
+const KIND_OR_LANG_RE =
+  /(^|[^\s._-])([\s._-]*)(?:sdh|hi|cc|forced|foreign|en|eng|english|it|ita|italian|spa|es|esp|spanish|fre|fra|fr|french|ger|deu|de|german|por|pt|pob|br|nld|nl|dutch)$/i;
+const KIND_TAG_RE = /[\s._-]*\((?:sdh|cc|hi)\)$/i;
+const GROUP_RE = /-\s*([a-z\d]{2,24})\s*$/i;
+const GROUP_TAG_RE = /\[([^\s\]]{2,24})\]\s*$/;
+// What ends many names after a hyphen but is a format, not a maker.
+const NOT_GROUP_RE =
+  /^(?:dl|rip|hd|ma|sd|uhd|hdr|hdr10|dv|x264|x265|h264|h265|264|265|hevc|avc|xvid|divx|aac|ac3|eac3|dd\d*|ddp\d*|dts|atmos|truehd|\d+p|\d+)$/i;
 
-/** What a release name says of its timing ("Sintel.2010.1080p.BluRay.x264-EXAMPLE.Sdh.srt"). */
-export function releaseOf(name: string | undefined): Release {
-  const out: Release = {};
-  const raw = (name || '').trim().replace(NAME_EXT_RE, '');
-  if (!raw) return out;
-  const t = raw.replace(/[._]/g, (c, i: number) =>
-    /\d/.test(raw.charAt(i - 1)) && /\d/.test(raw.charAt(i + 1)) ? c : ' ',
-  );
-  const type = first(TYPE, t),
-    res = first(RES, t);
-  if (type) out.type = type;
-  if (res) out.resolution = res;
-  const fps = /(\d{2}(?:[.,]\d{1,3})?)\s?fps\b/i.exec(t);
-  if (fps) out.fps = Number(fps[1]!.replace(',', '.'));
-  // The group: the name's last "-word" (or "[word]"), once its kind and language are off its end.
-  let rest = raw;
-  for (let prev = ''; prev !== rest;) rest = (prev = rest).replace(TAIL, '');
-  const m = /(?:-\s*\[([^\]\s]{2,24})\]|\[([^\]\s]{2,24})\]|-\s*([A-Za-z0-9]{2,24}))\s*$/.exec(rest);
-  const group = m && (m[1] || m[2] || m[3]);
-  if (group && !NOT_GROUP.test(group)) out.group = group;
+/** Takes a kind or language word off with the separators before it, when it is a word of its own: after a separator
+ *  other than "_" (which joins words), or after a sign or the start. "Delhi" keeps its "hi", "x_en" its "en". */
+const wordOff = (whole: string, before: string, gap: string): string =>
+  (gap ? gap.charAt(gap.length - 1) !== '_' : !/\w/.test(before)) ? before : whole;
+
+/** The maker at the end of a name, once its kind and language words are off. */
+function groupOf(name: string): string | undefined {
+  // "x264-GROUP.en.sdh": one word comes off at a time, until the maker is last.
+  let rest = name;
+  let before: string;
+  do {
+    before = rest;
+    rest = rest.replace(KIND_OR_LANG_RE, wordOff).replace(KIND_TAG_RE, '');
+  } while (rest !== before);
+  const m = GROUP_RE.exec(rest) || GROUP_TAG_RE.exec(rest);
+  return m && !NOT_GROUP_RE.test(m[1]!) ? m[1] : undefined;
+}
+
+const isDigit = (c: string): boolean => c >= '0' && c <= '9';
+
+/** Dots and underscores as spaces, except inside numbers: "H.264" is two words, "5.1" and "23.976" are one. */
+function spacedOut(name: string): string {
+  let out = '';
+  for (let at = 0; at < name.length; at++) {
+    const c = name.charAt(at);
+    const separates = (c === '.' || c === '_') && !(isDigit(name.charAt(at - 1)) && isDigit(name.charAt(at + 1)));
+    out += separates ? ' ' : c;
+  }
   return out;
 }
 
-/** How well a subtitle timed to `sub` fits the video `video`: 0 when nothing says it does, else higher is better. A
- *  fit needs the same release group or the same cut (a disc's, a service's, TV's); a different cut or frame rate never
- *  fits. Then the resolution, then the frame rate, where both say them. */
-export function releaseFit(sub: Release, video: Release): number {
-  if (sub.fps && video.fps && Math.abs(sub.fps - video.fps) > 0.05) return 0;
-  const family = (r: Release) => (r.type ? (FAMILY[r.type] ?? r.type) : undefined);
-  const a = family(sub),
-    b = family(video);
-  if (a && b && a !== b) return 0;
-  const group = !!sub.group && !!video.group && sub.group.toLowerCase() === video.group.toLowerCase();
-  const cut = !!a && a === b;
-  if (!group && !cut) return 0;
-  return (
-    (group ? 8 : 0) +
-    (cut ? 4 : 0) +
-    (sub.resolution && sub.resolution === video.resolution ? 2 : 0) +
-    (sub.fps && video.fps ? 1 : 0)
-  );
+/** What a release or file name says of the release it comes from; only what it states. */
+export function releaseOf(name: string | undefined): Release {
+  const out: Release = {};
+  const bare = (name || '').trim().replace(FILE_EXT_RE, '');
+  if (!bare) return out;
+  const words = spacedOut(bare);
+  const type = first(TYPE, words);
+  if (type) out.type = type;
+  const group = groupOf(bare);
+  if (group) out.group = group;
+  const resolution = first(RES, words);
+  if (resolution) out.resolution = resolution;
+  const fps = FPS_RE.exec(words);
+  if (fps) out.fps = parseFloat(fps[1]!.replace(',', '.'));
+  return out;
 }
 
-/** A release in a few words: its cut, then its group, else its lines ("BluRay · EXAMPLE", "WEB-DL · 1080p"). */
+/** The cut a type shares its timing with: a remux is the disc's, every web kind the service's. */
+function cutOf(type: string | undefined): string | undefined {
+  switch (type) {
+    case 'REMUX':
+      return 'BluRay';
+    case 'WEBRip':
+    case 'WEB':
+      return 'WEB-DL';
+    default:
+      return type || undefined;
+  }
+}
+
+/** How well a subtitle made for `sub` is timed to `video`; 0 when nothing says it fits. Another cut or frame rate means
+ *  other timing, so it never fits; otherwise the same group counts most (it is the same file), then the same cut, the
+ *  same lines and a known frame rate. */
+export function releaseFit(sub: Release, video: Release): number {
+  const fpsKnown = !!sub.fps && !!video.fps;
+  const subCut = cutOf(sub.type);
+  const videoCut = cutOf(video.type);
+  const otherTiming =
+    (fpsKnown && Math.abs((sub.fps ?? 0) - (video.fps ?? 0)) > FPS_SLACK) ||
+    (!!subCut && !!videoCut && subCut !== videoCut);
+  if (otherTiming) return 0;
+  const sameGroup = !!sub.group && sub.group.toLowerCase() === (video.group ?? '').toLowerCase();
+  const sameCut = !!subCut && subCut === videoCut;
+  if (!sameGroup && !sameCut) return 0;
+  let score = 0;
+  if (sameGroup) score += FIT.group;
+  if (sameCut) score += FIT.cut;
+  if (!!sub.resolution && sub.resolution === video.resolution) score += FIT.lines;
+  if (fpsKnown) score += FIT.fps;
+  return score;
+}
+/** Frame rates closer than this are the same rate written two ways (23.976 and 23.98). */
+const FPS_SLACK = 0.05;
+/** What each agreement adds to a fit: the group outweighs everything after it together, and so on down. */
+const FIT = { group: 8, cut: 4, lines: 2, fps: 1 };
+
+/** A release in a few words: how it was made, then who made it or, without a group, its lines ("BluRay · GROUPA"). */
 export function releaseWords(r: Release): string {
-  const second = r.group ?? (r.resolution ? resName(r.resolution) : undefined);
-  return [r.type, second].filter(Boolean).join(' · ');
+  const words: string[] = [];
+  if (r.type) words.push(r.type);
+  if (r.group) words.push(r.group);
+  else if (r.resolution) words.push(resName(r.resolution));
+  return words.join(' · ');
 }
