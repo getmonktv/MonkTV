@@ -563,9 +563,6 @@ importers:
       react:
         specifier: 19.3.0
         version: 19.3.0
-      react-dom:
-        specifier: 19.3.0
-        version: 19.3.0(react@19.3.0)
       react-native:
         specifier: npm:react-native-tvos@0.88.1-0
         version: react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1)
@@ -575,6 +572,10 @@ importers:
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+    devDependencies:
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/sources:
     dependencies:
