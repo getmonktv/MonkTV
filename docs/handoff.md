@@ -72,7 +72,7 @@ in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a brows
 in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel holding a paused stream, mpv, Media3 or
 Vega, which pause but report nothing held, so they show no ±10 s and Back to live opens the channel again).
 
-**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)**: built on branch `design/ink` (Dec 2026). Phase 1: the
+**Design (Ink & seal, `docs/design.md`, `docs/motion.md`)** (Dec 2026). Phase 1: the
 tokens (grounds, pigments, roles, one shape), Allo in every build, the Mark and the lockup, the motion kit, the kit's
 components, every build's icons, banners and splash images (`scripts/icons.ts`), the web and TV launch splash and the
 native splash's in-app copy. Phase 2: the screens compose the kit and write no colour or alpha (`scrim()`, `fade()`,
@@ -113,7 +113,7 @@ KB, Android's Hermes bundle 4.77 → 5.03 MB), Allo's four faces (321 KB, the fi
 before one Onest face, 15–34 KB) and the splash's sequence (the first screen fully shown 620 ms after ready, 200 ms on
 lowEnd TVs where it went at once).
 
-**Sources sheet details and order** (Dec 2026, branch `design/ink`): candidates carry what each source says without
+**Sources sheet details and order** (Dec 2026): candidates carry what each source says without
 opening a stream and are ordered best first (`docs/architecture.md`); Settings › Playback has the automatic pick's
 limits and quality filters. Checked: unit tests (the parser on Jellyfin, ffprobe and add-on fixtures; the Xtream mock:
 4K copy first, get_vod_info asked once per title, no stream), e2e S18 (phone taps and 1920×1080 keys, Day and Night, a
