@@ -53,6 +53,11 @@ export interface Look {
   /** The system draws the sections' tab bar (`Tabs`: iPhone on iOS 26.1+, where it sets Search apart): the app draws
    *  no menu of its own. */
   readonly systemTabs: boolean;
+  /** A focused card or poster: 'ring' around its art (the default), or 'shadow': it grows with one soft shadow and no
+   *  ring, as the system's own cards (tvOS). Buttons keep their focus either way. */
+  readonly cardFocus?: 'ring' | 'shadow';
+  /** The smallest text the system allows, in the app's units, per text role (tvOS: 23, 23 and 26). Absent: no floor. */
+  readonly minText?: { readonly label: number; readonly caption: number; readonly body: number };
 }
 
 export interface Tab {

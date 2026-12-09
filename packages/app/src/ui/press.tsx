@@ -409,9 +409,10 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: Corners; on?: bo
   );
 }
 
-/** The Siri Remote (tvOS): a focused card or poster grows with one soft Night shadow and no ring (buttons keep it). */
-const SHADOWED = platform.name === 'ios-tv';
-/** A card's or a poster's focus: the ring around its art, or on tvOS (`CardFocus.shadow` on the art's box) the shadow. */
+/** `look.cardFocus` 'shadow' (tvOS): a focused card or poster grows with one soft Night shadow and no ring (buttons
+ *  keep it). */
+const SHADOWED = platform.look.cardFocus === 'shadow';
+/** A card's or a poster's focus: the ring around its art, or the shadow (`CardFocus.shadow` on the art's box). */
 export function CardFocus({ u, radius, on }: { u: Ui; radius: number; on: boolean }): ReactElement | null {
   return SHADOWED ? null : <Ring u={u} radius={radius} on={on} />;
 }

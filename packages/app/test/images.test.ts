@@ -9,6 +9,7 @@ vi.mock('../src/platform', async () => ({
   // The platforms' one memory of failed images.
   platform: {
     lowEnd: false,
+    look: (await import('../../platform/src/common')).PLAIN,
     watchKeys: () => () => undefined,
     imageCached: () => false,
     imageFailed: (await import('../../platform/src/common')).imageFailed,

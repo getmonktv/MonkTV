@@ -222,9 +222,9 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `â
 5. Context menu actions that do not apply are hidden, and each one is also reachable without a long press.
 6. Ink & seal (`docs/design.md`): text is never under 23 pt (label and caption 23, body 26: under the 29 pt body
    advice, for density); focused cards and posters grow Ã—1.05 with one soft shadow and no ring, buttons
-   keep the fill flip, instead of parallax and glass. Done: the type table's floor on `ios-tv` (`ui/theme.ts`; the
-   guide's programme cells keep their 20 / 18 px in their 64 px rows) and `CardFocus` (`ui/press.tsx`); never seen on
-   an Apple TV.
+   keep the fill flip, instead of parallax and glass. Done: the platform's `look.minText` and `look.cardFocus`, which
+   the type table (`ui/theme.ts`; the guide's programme cells keep their 20 / 18 px in their 64 px rows) and
+   `CardFocus` (`ui/press.tsx`) read; never seen on an Apple TV.
 
 ## Android phones and tablets, Android TV / Google TV, Fire TV / Vega OS
 

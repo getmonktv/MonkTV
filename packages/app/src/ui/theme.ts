@@ -362,9 +362,8 @@ export interface Ui {
   billboard: number;
 }
 
-/** tvOS: no text under 23 pt, body 26 (docs/platforms.md › Apple TV). */
-const TVOS_FLOOR: Partial<Record<TypeName, number>> = { label: 23, caption: 23, body: 26 };
-const tvos = platform.name === 'ios-tv';
+/** The system's smallest text per role, where it has one (`look.minText`). */
+const FLOOR: Partial<Record<TypeName, number>> = platform.look.minText ?? {};
 
 function build(width: number, height: number, tv: boolean, low: boolean): Ui {
   const stacked = !tv && (width < 700 || height < 560);
@@ -373,7 +372,7 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
   const type = {} as Ui['type'];
   for (const name of Object.keys(WIDE) as TypeName[]) {
     const [size, line, weight, tracking] = (stacked ? STACKED : WIDE)[name];
-    const fontSize = stacked ? size : Math.max(12, px(size), tvos ? (TVOS_FLOOR[name] ?? 0) : 0);
+    const fontSize = stacked ? size : Math.max(12, px(size), FLOOR[name] ?? 0);
     type[name] = {
       fontSize,
       lineHeight: Math.round(fontSize * line),

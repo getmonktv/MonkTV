@@ -71,6 +71,10 @@ const look: Look = {
   material: glass ? 'glass' : 'solid',
   edgeSwipe: !RN.isTV && RN.OS === 'ios',
   systemTabs,
+  // Apple TV (docs/platforms.md › tvOS): focus is a lift, and no text under 23 pt (body 26).
+  ...(RN.isTV && RN.OS === 'ios'
+    ? { cardFocus: 'shadow' as const, minText: { label: 23, caption: 23, body: 26 } }
+    : {}),
 };
 
 /** The theme last set: immersive(false) shows the bars again in it. Navy-ink until the app sets its theme. */
