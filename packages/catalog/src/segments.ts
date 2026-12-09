@@ -1,8 +1,8 @@
-// Skip segments (intro, recap, credits) from public databases that need no key, looked up by catalog ids only:
-// IntroDB (api.introdb.app) by IMDb id, for series and films; then, for anime, AniSkip (api.aniskip.com) by the
-// MyAnimeList id that ARM (arm.haglund.dev) maps from the IMDb or TMDB id. IntroDB lets only its own site read it from
-// a browser (CORS), so it is asked only where browser rules do not apply (native apps). The catalog does not say which
-// shows are anime, so every first-season episode without IntroDB times is looked up on ARM (ids only).
+// Skip segments (intro, recap, credits) from public databases that need no key, looked up by catalog ids only: IntroDB
+// (api.introdb.app) by IMDb id, for series and films; then, for anime, AniSkip (api.aniskip.com) by the MyAnimeList id
+// that ARM (arm.haglund.dev) maps from the IMDb or TMDB id. IntroDB's API sends no CORS headers for other origins, so
+// only the native apps call it. The catalog does not say which shows are anime, so every first-season episode without
+// IntroDB times is looked up on ARM (ids only).
 import { platform } from '@monktv/platform';
 import { createGet } from './http';
 import type { Segment, SegmentQuery } from './types';

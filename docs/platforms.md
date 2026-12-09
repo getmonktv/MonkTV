@@ -1,10 +1,9 @@
 # Platforms: how each ecosystem expects an app to behave
 
 Read before any UI or interaction change. `docs/design.md` says what MonkTV looks like everywhere. This page says how
-each device's own conventions bend it, so the app feels native on each one (owner, Dec 2026: "every device must fit its
-own ecosystem"). It was researched once from the official guidelines (sources inline); add to it instead of
-researching again. Platforms are picked by `platform.look` and the chrome idioms (docs/architecture.md), never by
-`if (ios)` in screens.
+each device's own conventions bend it, so the app feels native on each one: every device fits its own ecosystem. It was
+researched once from the official guidelines (sources inline); add to it instead of researching again. Platforms are
+picked by `platform.look` and the chrome idioms (docs/architecture.md), never by `if (ios)` in screens.
 
 ## Decisions that differ by ecosystem
 
@@ -188,7 +187,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `â
 - **Typing.** Use the system keyboard; a nearby iPhone or iPad can type through Continuity Keyboard, so use real text fields with the right content type. (â€¦/virtual-keyboards)
 - **Alerts.** The remote's Back cancels them.
 - **Top Shelf.** A carousel or a row of content, with Play and More Info: what to resume and personal picks, no ads. (â€¦/top-shelf)
-- **Apple's TV app** (the reference).
+- **Apple's TV app** (the system's own).
   - A sidebar opened with Back or a swipe holds Search, Home, Library and profiles.
   - Home has a full-screen hero, then rows.
   - Leaving playback shows the title page with Resume.
@@ -228,7 +227,8 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `â
 
 ## Android phones and tablets, Android TV / Google TV, Fire TV / Vega OS
 
-M3 component rules come from Material 3. Its pages did not render for the research tool, so check them there before relying on a detail. Rules marked _(observed)_ describe Google's and Amazon's own apps, not an official document.
+M3 component rules come from Material 3, whose pages could not be read during the research: check them before relying
+on a detail.
 
 ### Android phones and tablets
 
@@ -309,9 +309,6 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 - **Type.** The M3 type scale. Display only for the main heading; headline for row headings, title for cards. [typography](https://developer.android.com/design/ui/tv/guides/styles/typography)
 - **Text.** The system keyboard, which has a voice key; the remote's microphone opens Assistant or voice input.
 - **Watch Next.** Continue watching goes to the system row with the title id and a deep link only. [Watch Next](https://developer.android.com/training/tv/discovery/watch-next-add-programs)
-- **Reference apps** _(observed)_.
-  - Google TV and YouTube: top tabs and a full-bleed hero; Back from a row goes to the menu.
-  - Prime Video title page: backdrop, Play / Trailer / Watchlist, then episodes and "More like this".
 
 ### Fire TV / Vega OS
 
@@ -529,7 +526,7 @@ No official documentation could be read; the store takes only partners' hosted H
 - **Full screen and PiP**:
   - `requestFullscreen()` needs a user gesture, and Esc always leaves.
   - `requestPictureInPicture()` works on `<video>`; Document PiP is Chromium only. WebKit reports
-    `pictureInPictureEnabled` where it cannot float (a WebKit build here): ask `webkitSupportsPresentationMode` first.
+    `pictureInPictureEnabled` where it cannot float (some WebKit builds): ask `webkitSupportsPresentationMode` first.
     A tab hidden with its video floating fires `visibilitychange` hidden like any hidden tab. ([Fullscreen](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API), [PiP](https://developer.mozilla.org/en-US/docs/Web/API/Picture-in-Picture_API))
 - **Media Session**: metadata plus play, pause, seekbackward, seekforward, seekto and stop handlers. ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API))
 - **Scrolling**: `scroll-snap-type: â€¦ proximity`, never mandatory, and `overscroll-behavior: contain` on rows so a sideways swipe does not go Back. ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior))

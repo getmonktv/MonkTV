@@ -2,10 +2,10 @@
 
 ## 0.1.0-alpha
 
-The first public alpha. We use it every day and so far it has been very stable; the beta is close.
+The first public alpha. So far it has been very stable on the devices we use every day; the beta is close.
 
 - Apps for iPhone, iPad, Android phones and tablets, Android TV and Google TV, Fire TV, Apple TV, Samsung, LG (webOS 3
-  and later) and Hisense TVs, macOS, Windows, Linux and the web.
+  and later) and Hisense TVs, macOS and the web (Windows and Linux are planned).
 - Sources: Xtream, M3U playlists, Stalker portals, Jellyfin and Stremio add-ons, in the order you choose.
 - Movie and series pages with posters, descriptions, cast and trailers from TMDB, or Cinemeta without a TMDB key. Home
   rows from TMDB and MDBList lists.

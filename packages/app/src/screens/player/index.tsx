@@ -1077,7 +1077,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (on) setHud(false);
     void playback.pip(on).then((now) => {
       if (!on || now === true) return;
-      // The system's reason and its codes (phones): the owner's report says what failed.
+      // The system's reason and its codes (phones), so a bug report says what failed.
       toast(now ? `${t.pipWhy[now.why]}${now.detail ? ` (${now.detail})` : ''}` : t.pipRefused, 'error');
     });
   }, [t]);

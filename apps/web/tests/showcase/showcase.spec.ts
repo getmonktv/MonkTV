@@ -454,8 +454,7 @@ function credits(): void {
 
 The screenshots and clips in this folder show MonkTV's own interface. The films in them are Blender Studio's open
 movies, © Blender Foundation, released under Creative Commons Attribution licences. MonkTV does not include, host or
-distribute these films. They were made
-by \`pnpm showcase\` (\`apps/web/tests/showcase\`).
+distribute these films. The screenshots and clips were made by \`pnpm showcase\` (\`apps/web/tests/showcase\`).
 
 | Film | Year | Directed by |
 | ---- | ---- | ----------- |

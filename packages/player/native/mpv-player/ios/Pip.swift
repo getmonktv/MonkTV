@@ -253,7 +253,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     return nil
   }
 
-  /// What JavaScript gets for a refusal (pip.ts): `why` and, for the owner's report, `detail` (codes, never a link).
+  /// What JavaScript gets for a refusal (pip.ts): `why` and, for a bug report, `detail` (codes, never a link).
   private static func refusal(_ why: String, _ detail: String? = nil) -> [String: Any] {
     var r: [String: Any] = ["why": why]
     if let d = detail { r["detail"] = d }

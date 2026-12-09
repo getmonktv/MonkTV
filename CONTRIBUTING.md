@@ -13,7 +13,7 @@ Thanks for helping. MonkTV is in alpha and some platforms have never run on a re
 
 ## Rules
 
-The full rules are in [CLAUDE.md](CLAUDE.md). These are the ones most often broken:
+The full rules (also read by coding assistants) are in [CLAUDE.md](CLAUDE.md). These are the ones most often broken:
 
 - **One IPTV connection, always.** Never open a second stream while one is open, never preload or probe a stream, and
   close the old one (cancel its requests and wait for that) before opening the next. No fixed waits.

@@ -502,7 +502,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Group it is a band of the block (below). **Section** (`Section`, settings): the caption in label type, text2; its
   note, when the whole group shares one, a caption in text2 right under it; then its rows as one Group.
   **Wide Settings category list**: selected washHi + text.
-- **Group** (`Group`, Settings' sections; owners, 9 Dec 2026: "Righe raggruppate", as iOS's and Android TV's settings,
+- **Group** (`Group`, Settings' sections; owners, 9 Dec 2026: grouped rows, as iOS's and Android TV's settings,
   in place of a card per row): one block, surface + line edge, radius panel, the rows' gap under it; its rows draw no
   fill, edge, corners or gap of their own, the same size as alone. Between them a hairline (line, 1 px) from the row's
   own padding (its text's start, or a leading icon's or number's) to the block's right edge; none at its edges. A
@@ -521,7 +521,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
-- **Word switch** (`WordSwitch`, Browse's Film | Series; owners, Dec 2026, in place of a Segmented that read as tabs):
+- **Word switch** (`WordSwitch`, Browse's Movies | Series; owners, Dec 2026, in place of a Segmented that read as tabs):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
   it (its width, 8 pt / 10 px, text colour), the others text2; each a tab, 44 pt tall to touch · ring on TV. They sit
   on a band of page colour from the screen's edge to under the stroke, then the page's own fade, so text and text2
@@ -667,7 +667,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
     fields; the plain before SDH among equals), else in the add-ons' order. Each is named by where it comes from; its
     note says "Matches this source" ("Adatto a questa fonte") on its language's best fit, Forced, SDH ("Per non
     udenti"), then the title when it says more (a file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else
-    the release it was made for in a few words ("BluRay · GalaxyRG", "WEB-DL · 1080p": never the raw file name or a
+    the release it was made for in a few words ("BluRay · EXAMPLE", "WEB-DL · 1080p": never the raw file name or a
     percentage), else "File 2" among the same add-on's unnamed files. The profile's language starts on its first:
     the file's own, else the best fit (a forced track only when its language has no other).
     Under a hairline, Only my languages (its switch, the same setting as Settings', only when the profile has subtitle
@@ -690,7 +690,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 - **Phones**: a bar of four sections, Home, Browse, TV and Library, and Search apart at its end as a round button
   (iOS 26's search tab: the system's own bar on an iPhone; Material 3 on Android; the dock elsewhere). Settings is
-  Home's gear. Browse is Movies and Series on one page: the words Film | Series at its top (Word switch) are the only
+  Home's gear. Browse is Movies and Series on one page: the words Movies | Series at its top (Word switch) are the only
   way between them (a sideways swipe scrolls a row or turns the billboard's page, never the side), each side kept where
   it was left (its filters too).
 - **Browse and Search follow one rule**: with no filter set, rows (Browse: the billboard, then its rows; Search: its
@@ -706,7 +706,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   page, a typed number first), My library (Library: Continue watching and every list). The scope's results come first, then one row "Also in: Series 3 ·
   Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
 - **Search's type switch** (the field empty): Movies | Series | Anime | Channels (owner, 9 Dec 2026; Channels only
-  when a source on gives live channels). Channels is the Channels scope (its chip, its recent searches, channels and
+  when an enabled source has live channels). Channels is the Channels scope (its chip, its recent searches, channels and
   programmes only): the switch stays, the filters and Discover rows go. Movies, Series or Anime picked from Channels
   search everything again.
 - **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
@@ -780,8 +780,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
 - A visual rework keeps today's strings; a new state brings its line in both languages.
-- **Settings say what they do in their name** (owners, Dec 2026: names alone were misread; then 9 Dec 2026: the notes
-  under every setting read as AI filler): a row's title names what it does in a few words ("Skip intros automatically",
+- **Settings say what they do in their name** (owners, Dec 2026: names alone were misread; 9 Dec 2026: notes that
+  repeated the name were removed): a row's title names what it does in a few words ("Skip intros automatically",
   "Max quality", "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice
   opens a dialog. No note repeats what the name says. A note stays only for what the name cannot say and the user would
   not guess: "Used when the first is missing." (second subtitle language), "It turns off again at every start." (adult

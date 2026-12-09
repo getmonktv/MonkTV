@@ -124,26 +124,26 @@ float by itself, paused, a title of known length, a next episode) and turns the 
   -1003 is "no picture"), and the player's toast shows it. The picture: in the foreground mpv's renderer draws it
   (`screenshot-sw=no`, mpv's default: the GPU, as the video), because the CPU path cannot read a VideoToolbox frame
   ("Input image format videotoolbox not supported by libswscale", seen on the Simulator with an HEVC Main 10 film) and an
-  iPhone decodes nearly everything so: with the CPU path alone (Dec 2026, f89ea43e) no picture ever reached the layer and
+  iPhone decodes nearly everything so: with the CPU path alone (Dec 2026) no picture ever reached the layer and
   the button said -1003. In the background (iOS refuses GPU work) and on the Simulator (its Metal driver crashes on
   `pl_tex_download`) only the CPU, which reads frames FFmpeg decoded itself. `UIBackgroundModes` audio
   (AVKit needs it). The audio session must be `.playback` without `.mixWithOthers`: mpv sets it so, but expo-video
   (trailers) sets `.mixWithOthers` whenever none of its players is heard, so the button and auto-float set it back to
-  mpv's. No picture from the past (Dec 2026, the owner saw older scenes at both ends): the window opens on a picture
-  taken at the moment of the switch (at `willStart`, and by the button before it asks: AVKit flies the layer's picture
-  out at once), never on the once-a-second one (except leaving the app with a VideoToolbox frame: no longer in the
-  foreground, the CPU cannot read it, so the window opens on the last in-app picture, up to 1 s old); mpv's `vo` change then rebuilds the decoder and seeks exactly where it
-  is (hr-seek: the frames before are decoded unseen), so the window goes on from there. While it floats the Metal layer
-  is hidden: it holds its last picture from before the window (seen: 12 s old on return), so the app, opened again from
-  its icon, shows AVKit's "playing in picture in picture" on the frames' layer, as AVKit's own players. Back from the
-  window, `Pip.still` (a layer over the Metal one) shows the window's last frames until gpu-next's first picture is on
-  screen: mpv's playback restart after the switch back (sent while that picture is being drawn, not yet shown: seen as
-  one black frame) and the drawable's presented handler (`Canvas.whenDrawn`; the Simulator's SDK has none: three
-  drawables later). Nothing renders more than before: the `still` shows the frames' own pixel buffers. Traps: freeing
-  the render context while mpv uses it disables video; every render call on one queue; the switch back waits for mpv's
-  core (never on the main thread); no GPU read back in the background or on the Simulator; never ask AVKit to start
-  before the layer displays a picture; not the frames' layer as the cover (AVKit draws its placeholder on it until the window has
-  gone).
+  mpv's. No picture from the past (Dec 2026, seen on an iPhone: older scenes at both ends): the window opens on a
+  picture taken at the moment of the switch (at `willStart`, and by the button before it asks: AVKit flies the layer's
+  picture out at once), never on the once-a-second one (except leaving the app with a VideoToolbox frame: no longer in
+  the foreground, the CPU cannot read it, so the window opens on the last in-app picture, up to 1 s old); mpv's `vo`
+  change then rebuilds the decoder and seeks exactly where it is (hr-seek: the frames before are decoded unseen), so the
+  window goes on from there. While it floats the Metal layer is hidden: it holds its last picture from before the window
+  (seen: 12 s old on return), so the app, opened again from its icon, shows AVKit's "playing in picture in picture" on
+  the frames' layer, as AVKit's own players. Back from the window, `Pip.still` (a layer over the Metal one) shows the
+  window's last frames until gpu-next's first picture is on screen: mpv's playback restart after the switch back (sent
+  while that picture is being drawn, not yet shown: seen as one black frame) and the drawable's presented handler
+  (`Canvas.whenDrawn`; the Simulator's SDK has none: three drawables later). Nothing renders more than before: the
+  `still` shows the frames' own pixel buffers. Traps: freeing the render context while mpv uses it disables video; every
+  render call on one queue; the switch back waits for mpv's core (never on the main thread); no GPU read back in the
+  background or on the Simulator; never ask AVKit to start before the layer displays a picture; not the frames' layer as
+  the cover (AVKit draws its placeholder on it until the window has gone).
 - **Android** (`native/picture-in-picture`, phone builds only): the module owns the activity's parameters (the
   video's shape, `setAutoEnterEnabled` on 12+, `onUserLeaveHint` before, RemoteActions: 10 s back, play/pause, 10 s
   forward, next, the first ones kept when the system shows fewer); react-native-video moves its picture over the
@@ -156,12 +156,12 @@ float by itself, paused, a title of known length, a next episode) and turns the 
 with sound over the page, and Back closes it with the focus still on Trailer; with Settings › Trailers on, a muted
 preview plays in the media box after 2 s of rest. One `<Trailer>` at a time. Only the bare picture shows, never
 YouTube's chrome, and nothing opens YouTube. Phones, tablets and TV builds take the stream from InnerTube
-(`native/youtube.ts`: a guest session's visitor id, then the visionOS, iOS and Quest apps, one request at a
+(`native/youtube.ts`: a guest session's visitor id, then the visionOS, iOS and Quest clients, one request at a
 time) and play it cropped in the device's player (`native/clip.*.ts`); on failure the art stays. Store builds
-(`MONKTV_TRAILER_EMBED=1`) leave the extraction out and use YouTube's player in a WebView. The web and VIDAA use
-YouTube's player framed so its chrome lies outside the box (`embedFrame`). Tizen, webOS and desktop run from `file://`,
-which YouTube refuses: art only. YouTube's terms allow only its own player, which is why store builds leave the
-extraction out. The client versions go stale: update them to the current YouTube apps' versions.
+(`MONKTV_TRAILER_EMBED=1`) leave `native/youtube.ts` out and use YouTube's embedded player in a WebView. The web and
+VIDAA use YouTube's player framed so its chrome lies outside the box (`embedFrame`). Tizen, webOS and desktop run from
+`file://`, which YouTube refuses: art only. The client versions go stale: update them to the current YouTube apps'
+versions.
 
 ## Data and flows
 

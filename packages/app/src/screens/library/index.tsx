@@ -1,4 +1,4 @@
-// Library: Continue watching (the owners' own, first: every title in progress, newest first, as Home's row:
+// Library: Continue watching (first: every title in progress, newest first, as Home's row:
 // a tap plays, a held card has Home's menu), the Watchlist, Favourites and My lists (the lists the user makes, as
 // covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
 // and the count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the

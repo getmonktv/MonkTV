@@ -1,7 +1,7 @@
 # Decisions
 
 Product decisions the owners took, and what is planned for later. Add every new decision here, in the commit that
-applies it, so both owners and their agents share it.
+applies it.
 
 ## Decided
 
@@ -25,9 +25,9 @@ applies it, so both owners and their agents share it.
   it.
 - **Menu order** on wide screens and TVs: Search, Home, Movies, Series, TV, Library, Settings. TV sits with the other
   things to watch, before the Library (Dec 2026).
-- **Phones' menu**: Home, Browse (Movies and Series on one page, a Film | Series switch), TV, Library, and Search apart
-  at the bar's end as a round button, iOS 26's search tab (the system's own on an iPhone). Settings stays Home's gear
-  (Dec 2026).
+- **Phones' menu**: Home, Browse (Movies and Series on one page, a Movies | Series switch), TV, Library, and Search
+  apart at the bar's end as a round button, iOS 26's search tab (the system's own on an iPhone). Settings stays Home's
+  gear (Dec 2026).
 - **One search**, started where it was opened (a removable chip: Movies, Series, Channels and its category, My
   library; everything from anywhere else), "Also in" for the rest; no page keeps its own search. On phones a page pulled
   down from its top opens it; no search field or button at the top of pages (Dec 2026).
@@ -45,20 +45,20 @@ applies it, so both owners and their agents share it.
   too), Subtitles (each language once, a language of several versions opens its page) and Speed; the gear keeps the rest
   (picture, next episode, skipping). A panel's list stays still while it is open: tracks found later wait behind
   "3 new · Show". The subtitles' look is also in Settings › Audio and subtitles, which replaces Languages (the app's
-  language moves to Appearance). It answered the owner's complaints on an iPhone: audio missing with one track, one list
-  mixing audio and subtitles, rows jumping in while scrolling, two buttons opening the same sheet.
-- **Subtitle versions say what they were made for, best timed first** (owners, 8 Dec 2026). The owner asked "each
-  language has several tracks, but what changes between them?": OpenSubtitles' versions were "File 1", "File 2". Each
-  now names the release it was timed to in short words ("BluRay · GalaxyRG", "WEB-DL · 1080p", SDH), read from the
-  add-on's own fields; the one whose release matches the source that plays (group, cut, resolution, then frame rate
-  where both are known) comes first with "Matches this source" and is what the profile's language picks by itself. No
-  match: the add-on's order. The file's own tracks always stay first.
+  language moves to Appearance). It fixes what was wrong on an iPhone: audio missing with one track, one list mixing
+  audio and subtitles, rows jumping in while scrolling, two buttons opening the same sheet.
+- **Subtitle versions say what they were made for, best timed first** (owners, 8 Dec 2026). OpenSubtitles' versions were
+  "File 1", "File 2", which did not say what changes between them. Each now names the release it was timed to in short
+  words ("BluRay · EXAMPLE", "WEB-DL · 1080p", SDH), read from the add-on's own fields; the one whose release matches
+  the source that plays (group, cut, resolution, then frame rate where both are known) comes first with "Matches this
+  source" and is what the profile's language picks by itself. No match: the add-on's order. The file's own tracks always
+  stay first.
 - **Search's typed query sets the filters aside** (owners, 8 Dec 2026): TMDB's text search cannot filter,
   so a typed query hides the chosen filters and shows its results; the filters come back when the field is empty.
-- **Channels in Search's switch** (owner, 9 Dec 2026: «Aggiungi «Canali»»): the empty Search's switch is Movies |
-  Series | Anime | Channels (Film | Serie | Anime | Canali), Channels only when a source has live channels. Picked, it
-  searches only channels and programmes, as TV's pulled-down Search (the same Channels scope and its recent searches).
-- **Browse switches sides only with its words**: on a phone, Film | Series change only with a tap on the words (a
+- **Channels in Search's switch** (owner, 9 Dec 2026): the empty Search's switch is Movies | Series | Anime | Channels
+  (Film | Serie | Anime | Canali), Channels only when a source has live channels. Picked, it searches only channels and
+  programmes, as TV's pulled-down Search (the same Channels scope and its recent searches).
+- **Browse switches sides only with its words**: on a phone, Movies | Series change only with a tap on the words (a
   remote or keys on the words elsewhere); a sideways swipe across the page scrolls a row or turns the billboard and
   never changes the side, since a swipe that sometimes scrolls and sometimes switches confused (owners, 8 Dec 2026).
 - **Sheets touch the screen's edges** on phones (narrow screens), as classic bottom sheets (owners, 8 Dec 2026):
@@ -78,9 +78,9 @@ applies it, so both owners and their agents share it.
   device cannot know (an add-on, Jellyfin, no source, before a first sync) stay visible (owners, 8 Dec 2026).
 - **Settings say what they do in their name** (owners, Dec 2026): every setting gets a clear name, in Italian and
   English, the same in Settings and the player's gear; the owners approved the Italian wording. The notes under them
-  went (owner, 9 Dec 2026: "togli tutto lo sloppy AI generated text… dove le cose già si capiscono"): a note stays only
-  where the name cannot say something the user would not guess; the same for hints, taglines and empty states
-  everywhere. The JustWatch credit TMDB's terms require stays, as "Source: JustWatch" (docs/design.md › Words).
+  went (owners, 9 Dec 2026): a note stays only where the name cannot say something the user would not guess; the same
+  for hints, taglines and empty states everywhere. The JustWatch credit TMDB's terms require stays, as "Source:
+  JustWatch" (docs/design.md › Words).
 - **A busy account right after our own stream** (owner, 9 Dec 2026: zapping fast often leaves the provider full for a
   few seconds): with Warn if the account is busy on, a full count within 30 s of our own stream from that source is
   asked again every second, quietly, for 3 s; only then the dialog asks, and it still checks each second and goes by
@@ -105,39 +105,33 @@ applies it, so both owners and their agents share it.
   square seal, serif wordmark and flat eyes stay only as options in `docs/design/mark/options/` (Dec 2026). Compared
   side by side, the owners kept the first board's closed eyes over the later N1 lids, and confirmed the open eyes drawn
   in its hand for Awake and One eye open (Dec 2026). Themes: 4 grounds and 4 pigments (Warm and Vermilion by default),
-  not asked in the first run, changeable in Settings › Appearance on every device (Dec 2026). Later, not now: the
-  vermilion tile with the monk
-  carved in it as a supporters' alternate icon (Dec 2026). The
-  board's stamp too (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and
-  the Night lockup; Play buttons carry the plain triangle, never a square. All app text in
-  Allo (Dec 2026). Eyes and Play: eyes closed when the app is calm or working and asks nothing, closed with the ring
-  turning while it works, one eye open when something did not go right, both open when ready, starting or done; the
-  Play is vermilion when you can watch and Stone whenever one eye is open (chosen over an always-red Play and over a
-  third, outline Play, now retired), absent while Drawing; no sources and nothing found are Still with the red Play,
-  not errors (Dec 2026). The hero brush everywhere: every size, icon and splash draws the board's dry-brush stroke and
-  tail, never the board's simplified symbol; the logo files are kept
-  reusable in `docs/design/brand/` (Dec 2026). One drawing of the monk everywhere, only scaled: the hero brush at every
-  size, in every icon, favicon and splash; no size-tuned cuts, heavier outlines, larger Play, other eyes or bare ring
-  in place of his face (owners, Dec 2026). The launch: he is off with his eyes closed (the app icon's drawing, ink at
-  .4, the Play Stone), then wakes up when the app is ready: he lights up, the Play is stamped vermilion, his eyes open,
-  the splash fades (620 ms; a cut where motion is off); it replaces the launch wipe (owners, Dec 2026). Every piece
-  of UI is a deterministic component of the design system (props, tokens and platform only; one per pattern) and
-  screens only compose them; iOS and iPadOS 26+ keep the system's Liquid Glass (tab bar and search tab, navigation
+  not asked in the first run, changeable in Settings › Appearance on every device (Dec 2026). The board's stamp too
+  (1.7 → 1, 320 ms, overshoot, from (110, 79)) and its soft light on the dark icon, the TV tile and the Night lockup;
+  Play buttons carry the plain triangle, never a square. All app text in Allo (Dec 2026). Eyes and Play: eyes closed
+  when the app is calm or working and asks nothing, closed with the ring turning while it works, one eye open when
+  something did not go right, both open when ready, starting or done; the Play is vermilion when you can watch and Stone
+  whenever one eye is open (chosen over an always-red Play and over a third, outline Play, now retired), absent while
+  Drawing; no sources and nothing found are Still with the red Play, not errors (Dec 2026). The hero brush everywhere:
+  every size, icon and splash draws the board's dry-brush stroke and tail, never the board's simplified symbol; the logo
+  files are kept reusable in `docs/design/brand/` (Dec 2026). One drawing of the monk everywhere, only scaled: the hero
+  brush at every size, in every icon, favicon and splash; no size-tuned cuts, heavier outlines, larger Play, other eyes
+  or bare ring in place of his face (owners, Dec 2026). The launch: he is off with his eyes closed (the app icon's
+  drawing, ink at .4, the Play Stone), then wakes up when the app is ready: he lights up, the Play is stamped vermilion,
+  his eyes open, the splash fades (620 ms; a cut where motion is off); it replaces the launch wipe (owners, Dec 2026).
+  Every piece of UI is a deterministic component of the design system (props, tokens and platform only; one per pattern)
+  and screens only compose them; iOS and iPadOS 26+ keep the system's Liquid Glass (tab bar and search tab, navigation
   bars, system sheets, menus and alerts, controls over video), tinted by Ink, with the flat Ink surfaces elsewhere
-  (`docs/design.md` › Principles) (Dec 2026). Open:
-  one loop on old TVs, the parts the board never drew and the trademark check (`docs/handoff.md` › Open decisions).
+  (`docs/design.md` › Principles) (Dec 2026). Open: one loop on old TVs, the parts the board never drew and the
+  trademark check (`docs/handoff.md` › Open decisions).
 
 ## Later (not now: the app comes first)
 
 - **Distribution**: first the IPA and APK given directly, then the stores.
-- **GitHub organization**: the repo lives in the `getmonktv` organization (moved Dec 2026, still private). It goes
-  public as 0.1.0-alpha (owners, 9 Dec 2026) under the **MPL-2.0** (file-level copyleft: changes to MonkTV's files stay
-  open, while the App Store and closed SDKs stay possible). The name and logo are not under the licence
-  (`TRADEMARKS.md`). Plans not yet announced stay off the repo (`docs/decisions.local.md`, gitignored). Before
-  publishing, the history is rewritten so that no commit names another app or holds those plans (`git filter-repo`),
-  with the owners' commits under their GitHub noreply addresses; it is force-pushed once both owners have pushed, and
-  both clone again. Then move builds to GitHub Actions (free for public repos, macOS included): checks, e2e, web,
-  desktop, APK, unsigned IPA, tvOS, TV packages, published as GitHub Releases. Devices are still tested by hand.
+- **GitHub organization**: the repo lives in the `getmonktv` organization and is public as 0.1.0-alpha (owners,
+  9 Dec 2026) under the **MPL-2.0** (file-level copyleft: changes to MonkTV's files stay open, while the App Store and
+  closed SDKs stay possible). The name and logo are not under the licence (`TRADEMARKS.md`). Next, builds move to GitHub
+  Actions (free for public repos, macOS included): checks, e2e, web, desktop, APK, unsigned IPA, tvOS, TV packages,
+  published as GitHub Releases. Devices are still tested by hand.
 - **Web app**: free, hosted as static files.
 - **Website** (owners, 9 Dec 2026): the public site lives in `getmonktv/website` (Astro, static, no JavaScript,
   cookies or analytics; English and Italian; the Ink look, the brand kit and `docs/media`'s screenshots). It stays

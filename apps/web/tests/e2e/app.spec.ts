@@ -626,7 +626,7 @@ test.describe('phone', () => {
     const go = (await page.getByTestId('title-add-go').boundingBox())!;
     expect(go.y + go.height).toBeLessThanOrEqual(844);
     await shot(page, '09-phone-add-sheet');
-    // On the screen's left, right and bottom edges, as classic bottom sheets (owners, 8 Dec 2026).
+    // On the screen's left, right and bottom edges, as classic bottom sheets.
     const panel = (await page.getByTestId('title-add-sheet-panel').boundingBox())!;
     expect([panel.x, panel.width, panel.y + panel.height]).toEqual([0, 390, 844]);
     // The screen's height changes while it is open (a keyboard, a resized window): it stays on the screen, never

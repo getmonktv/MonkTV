@@ -16,7 +16,8 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 
 ## One IPTV connection, always
 
-**Never open more than one stream at a time**, whatever the account allows. Accounts are shared: an extra stream can kick someone off.
+**Never open more than one stream at a time**, whatever the account allows. Providers count every open stream against
+the account's limit: an extra stream can stop one playing on another device.
 
 1. Really close the old stream (cancel its requests and wait for that), then open the new one at once. **No fixed waits.**
 2. This covers zapping, seeking, previews, source changes, retries, errors, background and multiple tabs.
@@ -56,5 +57,4 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 - Each package (`packages/*`, `apps/*`) has a `README.md` with its API and usage; its code examples are copies of its
   `examples/` files, which `pnpm check` compiles. Update it in the same commit as the API.
 - `docs/decisions.md`: the owners' product decisions and plans for later (distribution, GitHub). Read before proposing
-  anything about pricing, servers or distribution; add every new decision there. Plans the owners keep private are in
-  `docs/decisions.local.md` when it exists (gitignored).
+  anything about pricing, servers or distribution; add every new decision there.

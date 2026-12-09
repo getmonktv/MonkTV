@@ -16,8 +16,7 @@
 </p>
 
 > [!NOTE]
-> **This is the first alpha.** We are testing it every day on our own devices, and so far it has been very stable.
-> The beta is close.
+> **This is the first alpha.** So far it has been very stable on the devices we use every day. The beta is close.
 
 <p align="center">
   <a href="#get-it">Get it</a> ·
@@ -42,8 +41,8 @@ add-ons) and it turns them into one library of movies, series and channels. It d
   the title, and the title page lists all of them so you can choose.
 - **Live TV with a guide.** Channels by category, a TV guide, catch-up where your provider offers it, pause and rewind
   on live channels. Big channel lists stay fast, even on old TVs.
-- **Every device.** iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS,
-  Windows, Linux and the browser, with the same features on each.
+- **Every device.** iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS and the
+  browser, with the same features on each. Windows and Linux are planned but not built yet.
 - **Private.** Your sources and passwords stay on your device. No ads, no tracking, no account.
 
 <table>
