@@ -74,7 +74,8 @@ export type SourceErrorReason =
   | 'not-a-source'
   /** This build cannot talk to this server: CORS or mixed content on web. */
   | 'blocked-here'
-  /** This kind of source works only in the Android and iOS apps (Stalker portals need headers browsers cannot send). */
+  /** This kind of source needs request headers that the browser-based builds (web, Tizen, webOS, VIDAA, desktop)
+   *  cannot send: Stalker portals. */
   | 'app-only'
   /** find() only: the source's lists are not downloaded yet (its first sync is running, was stopped or failed). Never
    *  "not found": nothing was searched. */

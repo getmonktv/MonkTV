@@ -510,7 +510,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (platform.webSecurity)
     throw new SourceError(
       'app-only',
-      'Stalker portals need the Android or iOS app: browsers cannot send the headers portals require.',
+      'Stalker portals need request headers that browser-based builds (web, Tizen, webOS, VIDAA, desktop) cannot send.',
     );
   const l = Object.assign({}, claim.data) as unknown as Login;
   const s = await signIn(l, { signal, force: true });
