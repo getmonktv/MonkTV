@@ -758,14 +758,18 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **The next episode never interrupts.** Over an episode's credits (from the segment databases, else its last 15 s
   when it lasts 5 min or more) it plays on, and a Next episode pill stands in Skip's place: alone and focused for
   15 s with the HUD hidden (OK plays the next episode, Back hides it, every other key works as usual), then only
-  with the HUD. The Up Next card (Play now, the 10 s countdown, Cancel) opens only once the episode has ended.
+  with the HUD. The Up Next card (Play now, the 10 s countdown, Cancel) opens only once the episode has ended, and
+  only while it stays ended: played again later, it starts with no card.
 - **Picture in picture**: a button beside Playback (a phone's header, a wide screen's icon row) where the
   build can float the picture, never by itself, never on TVs. It toggles. In the browser the browser's own window,
   with 10 s back, play/pause and 10 s forward (a live channel: play/pause) and the next and previous episodes; on
   desktop the window turns small, above other apps, at the bottom right: only the picture, and under the pointer what
   plays at the top left (the name; a series' season, episode and its name), those buttons, a title's bar (as the full
   window's), back to the full window (also Esc) and stop at the top right; a press on the picture moves it, its
-  bottom-right corner sizes it. An episode's end brings the full window back for Up Next.
+  bottom-right corner sizes it. The next episode comes there too, without the pointer: over the credits a compact Next
+  episode pill at the bottom right (beside the bar under the pointer), and at the end the same pill in the middle with
+  "Starts in 10 s"; the window stays small and the next episode plays in it. The browser's window has no room for
+  it: the end brings the page back for the card.
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
   buttons, and never our mark. If a platform cannot, show the still image instead. Every line of HUD text sits on the
   scrim and is Paper.

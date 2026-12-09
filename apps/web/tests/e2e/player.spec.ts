@@ -204,6 +204,17 @@ test('Over the credits the episode plays on: Next episode in Skip’s place, not
   page,
 }) => {
   test.setTimeout(120_000);
+  // The page's media controls (the browser's previous track), to go back to an episode that ended.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __media: Record<string, (() => void) | null> };
+    w.__media = {};
+    const ms = navigator.mediaSession;
+    const set = ms.setActionHandler.bind(ms);
+    ms.setActionHandler = (a, h) => {
+      w.__media[a] = h as (() => void) | null;
+      set(a, h);
+    };
+  });
   await openApp(page);
   await resetStats();
   await addPanel(page);
@@ -248,6 +259,14 @@ test('Over the credits the episode plays on: Next episode in Skip’s place, not
   expect(await page.getByTestId('player-upnext').count()).toBe(0);
   await expect(page.getByTestId('player-upnext')).toBeVisible({ timeout: 15_000 });
   expect(await videoTime(page)).toBeGreaterThan(SEGMENTS.credits[1] - 1.5);
+  // Its next episode, then this one again: it plays from its start with no card (the card was its end's).
+  await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
+  await press(page, 'Enter', 1, 0);
+  await expectEpisode(page, 'S1 E2');
+  await page.evaluate(() => (window as unknown as { __media: Record<string, () => void> }).__media.previoustrack!());
+  await expectEpisode(page, 'S1 E1');
+  await expectVideoPlays(page, 1);
+  expect(await page.getByTestId('player-upnext').count()).toBe(0);
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 });
 

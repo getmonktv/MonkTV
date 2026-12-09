@@ -624,16 +624,14 @@ interface UpNextProps {
   onCancel(): void;
 }
 
-/** The next episode, Play now and Cancel. The countdown runs only while the card is mounted and the app is shown: a
- *  hidden app stops it, and it starts again from UP_NEXT_S when shown. The screen makes Play and Cancel happen once. */
-export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextProps): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
+/** Seconds left before the next episode plays, from UP_NEXT_S; at 0 `done` runs once. It counts only while `on`, the
+ *  caller mounted and the app shown: a hidden app stops it, and it starts again from UP_NEXT_S when shown. */
+export function useNextCountdown(on: boolean, done: () => void): number {
   const [left, setLeft] = useState(UP_NEXT_S);
-  const playNow = useRef(onPlay);
-  playNow.current = onPlay;
+  const playNow = useRef(done);
+  playNow.current = done;
   useEffect(() => {
-    if (!countdown) return undefined;
+    if (!on) return undefined;
     let c: { stop(): void } | undefined;
     const start = (): void => {
       c?.stop();
@@ -652,7 +650,16 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
       off();
       c?.stop();
     };
-  }, [countdown]);
+  }, [on]);
+  return left;
+}
+
+/** The next episode, Play now and Cancel, counting down (useNextCountdown) when `countdown`. The screen makes Play and
+ *  Cancel happen once. */
+export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextProps): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const left = useNextCountdown(countdown, onPlay);
 
   const artW = u.size(136, 272);
   const artH = Math.round((artW * 9) / 16);
@@ -798,20 +805,22 @@ export const LiveFull = memo(function LiveFull(): ReactElement | null {
 
 // ── Skip ──
 
-/** Skip intro, recap or credits (and Back to live): a scrim pill, solid under the remote's focus. On touch, a line
- *  under it runs out with the segment. */
+/** Skip intro, recap or credits, Next episode (and Back to live): a scrim pill, solid under the remote's focus. On
+ *  touch and with a mouse, a line under it runs out with the segment. `compact`: the desktop's small window's. */
 export function SkipPill({
   seg,
   icon = 'next',
   label,
   focusKey,
   onPress,
+  compact,
 }: {
   seg?: Segment;
   icon?: IconName;
   label: string;
   focusKey: string;
   onPress(): void;
+  compact?: boolean;
 }): ReactElement {
   const u = useUi();
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
@@ -837,8 +846,8 @@ export function SkipPill({
           {
             flexDirection: 'row',
             alignItems: 'center',
-            height: u.size(44, 68),
-            paddingHorizontal: u.size(18, 32),
+            height: compact ? 32 : u.size(44, 68),
+            paddingHorizontal: compact ? 12 : u.size(18, 32),
             borderRadius: u.radius.pill,
             backgroundColor: lit ? media.solid : media.scrim,
             borderWidth: 1,
@@ -847,8 +856,12 @@ export function SkipPill({
           moved as object,
         ]}
       >
-        <Icon name={icon} size={u.size(18, 28)} color={lit ? media.onSolid : media.bone} />
-        <Text variant="button" style={{ marginLeft: u.size(8, 14), color: lit ? media.onSolid : media.bone }}>
+        <Icon name={icon} size={compact ? 16 : u.size(18, 28)} color={lit ? media.onSolid : media.bone} />
+        <Text
+          variant={compact ? 'label' : 'button'}
+          numberOfLines={1}
+          style={{ marginLeft: compact ? 6 : u.size(8, 14), color: lit ? media.onSolid : media.bone }}
+        >
           {label}
         </Text>
         {!u.tv && left < 1 ? (

@@ -407,20 +407,19 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   );
 
   // ── Up Next ──
-  /** The episode whose end opened the card. */
+  /** The episode whose end opened the card: the card shows only while that episode stays ended (played again, from
+   *  the previous one's Next or the Episodes panel, it starts with no card). */
   const [upNext, setUpNext] = useState<string | undefined>();
-  const card = !!upNext && upNext === shown?.userKey && !!nextEp && !failure && !working;
+  const ended = status === 'ended' && !working;
+  const card = ended && !!upNext && upNext === shown?.userKey && !!nextEp && !failure;
   /** Play now or Cancel: at most one of them per card (OK, a tap, Back and the countdown can race). */
   const decided = useRef(false);
-  /** Opens the card for the episode that plays, once it ended. */
+  /** Opens the card for the episode that plays, at each of its ends. */
   const offerNext = useCallback(() => {
     const p = player.getState().playing;
     if (!p || p.kind !== 'title') return;
-    setUpNext((was) => {
-      if (was === p.userKey) return was;
-      decided.current = false;
-      return p.userKey;
-    });
+    decided.current = false;
+    setUpNext(p.userKey);
   }, []);
 
   // ── Lock (touch): the HUD and the gestures go, a tap or Back shows "Tap to unlock" ──
@@ -495,9 +494,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // sheet or the channel list.
   const sheetNow = useRef(sheet);
   sheetNow.current = sheet;
+  // Also when the full window comes back from the small one, which has none of these (the end: Play now).
   useEffect(() => {
-    if (defaultFocus && !sheetNow.current && !channelsNow.current) focusSoon(defaultFocus);
-  }, [defaultFocus]);
+    if (!small && defaultFocus && !sheetNow.current && !channelsNow.current) focusSoon(defaultFocus);
+  }, [defaultFocus, !!small]);
   const openChannels = useCallback((at: 'list' | 'pane') => {
     setHud(false);
     setChannels(at);
@@ -601,11 +601,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [leave, seeker]);
 
   // ── The end: the Up Next card when there is a next episode (once it is known), else the screen below ──
-  const ended = status === 'ended' && !working;
   useEffect(() => {
     if (!ended || !nextKnown) return;
     if (nextEp) {
-      void playback.pip(false); // the Up Next card and its countdown are the full window's
+      // The browser's window has no room for the card: the full page shows it. The desktop's small window stays and
+      // offers the next episode itself (PipWindow).
+      if (!small) void playback.pip(false);
       offerNext();
     } else leave();
   }, [ended, nextKnown]);
@@ -645,7 +646,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     [seekTo],
   );
   const skippable = !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && !nextKnown);
-  // Never in the small window (desktop), which shows no pill: its own Next button is there.
+  // Never in the small window (desktop): it shows its own Next episode button (PipWindow), for the pointer.
   const skipAlone = skippable && !hud && !isLocked && seg !== quiet && !small;
   useEffect(() => {
     if (skipAlone) focusSoon(SKIP);
@@ -1592,6 +1593,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {...(nextEp && !card ? { next: playNextNow } : {})}
           {...(hasPrevious && !card ? { previous: playPrevious } : {})}
           {...(seekable ? { seek: seekTo, ...(target === undefined ? {} : { target }) } : {})}
+          {...(card
+            ? { offer: { play: playUpNext, ended: true, countdown: autoplay } }
+            : toNext && seg
+              ? { offer: { play: playNextNow, seg } }
+              : {})}
           expand={() => void playback.pip(false)}
           stop={() => quit(true)}
         />
