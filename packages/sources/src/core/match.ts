@@ -3,8 +3,10 @@
 import type { Format } from '@monktv/player/types';
 import type { Channel, TitleQuery } from '../types';
 
-// Letters NFD cannot decompose; then NFD and the combining marks are removed.
-const FOLD_MAP: Record<string, string> = {
+// ── Cleaning provider names ──
+
+// Letters that NFD cannot split into a base letter and a mark, so they are spelled out before the marks go.
+const SPELLED: Record<string, string> = {
   ß: 'ss',
   ẞ: 'SS',
   ı: 'i',
@@ -24,121 +26,207 @@ const FOLD_MAP: Record<string, string> = {
   þ: 'th',
   Þ: 'TH',
 };
-const FOLD_RE = /[ßẞıİøØæÆœŒđĐðÐłŁþÞ]/g;
-const MARKS_RE = /[̀-ͯ]/g;
+const SPELLED_RE = new RegExp(`[${Object.keys(SPELLED).join('')}]`, 'g');
+const NON_ASCII_RE = /[^\x00-\x7f]/;
+const COMBINING_RE = /[\u0300-\u036f]/g;
 
-/** ß → ss, ø → o, é → e. Case and non-letters are kept. */
-function foldAscii(s: string): string {
-  if (/^[\x00-\x7f]*$/.test(s)) return s;
+/** Latin letters as plain ASCII ("Straße" → "Strasse", "Café" → "Cafe"); case, digits and other scripts are kept. */
+function toAscii(s: string): string {
+  if (!NON_ASCII_RE.test(s)) return s;
   return s
-    .replace(FOLD_RE, (c) => FOLD_MAP[c] ?? c)
+    .replace(SPELLED_RE, (c) => SPELLED[c] ?? c)
     .normalize('NFD')
-    .replace(MARKS_RE, '');
+    .replace(COMBINING_RE, '');
 }
 
-/** Folded, lowercased, punctuation → space. Apostrophes vanish ("Ocean's" → "oceans"). */
-function squash(s: string): string {
-  return foldAscii(s)
-    .toLowerCase()
-    .replace(/['’`´]/g, '')
-    .replace(/[^a-z0-9+]+/g, ' ')
-    .replace(/\+(?![0-9])/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** The text titles are compared in: lowercase ASCII words split by single spaces. Apostrophes join ("Ocean's" →
+ *  "oceans"), and a "+" survives only before a digit, where it is part of the name ("1+1", "Title +1"). */
+function normalise(s: string): string {
+  const spaced = toAscii(s).toLowerCase().replace(APOSTROPHES_RE, '').replace(NOT_A_WORD_RE, ' ');
+  return spaced
+    .split(' ')
+    .filter((word) => word !== '')
+    .join(' ');
+}
+const APOSTROPHES_RE = /['’`´]/g;
+/** What splits words: anything but a letter or a digit, except a "+" that leads a digit. */
+const NOT_A_WORD_RE = /\+(?!\d)|[^a-z0-9+]+/g;
+
+// Spellings that mean the same release word share one name, so "FHD" and "Full HD" read alike.
+const TAG_NAMES = new Map([
+  ['subita', 'SUB ITA'],
+  ['fullhd', '1080p'],
+  ['fhd', '1080p'],
+  ['h265', 'HEVC'],
+  ['x265', 'HEVC'],
+  ['h264', 'H264'],
+  ['x264', 'H264'],
+  ['uhd', '4K'],
+  ['2160p', '4K'],
+  ['hdrplus', 'HDR10+'],
+  ['dualaudio', 'DUAL AUDIO'],
+  ['webdl', 'WEB-DL'],
+  ['multisub', 'MULTI SUB'],
+  ['dovi', 'DV'],
+]);
+
+/** A release or quality word as it is listed in tags. */
+function tagName(word: string): string {
+  const known = TAG_NAMES.get(
+    word
+      .toLowerCase()
+      .split(/[\s._-]+/)
+      .join(''),
+  );
+  return (
+    known ??
+    word
+      .toUpperCase()
+      .split(/[\s_-]+/)
+      .join(' ')
+  );
 }
 
-/** "|DE| Title", "|DE|HD| Title". */
-const PIPE_TAGS_RE = /^\s*\|((?:[A-Za-z0-9]{1,6}\|)+)\s*/;
-/** "DE: Title", "GER - Title". Codes that are also English words or title starts (it, no, se, us) are left out. */
-const LANG_PREFIX_RE = new RegExp(
-  '^(de|deu|ger|en|eng|fr|fra|fre|es|esp|spa|pt|por|nl|ned|dut|pl|pol|tr|tur|ar|ara|ru|rus|ro|ron|rom|ita|ell|gre|cz|cze|' +
-    'hu|hun|swe|nor|dan|fin|bg|bul|hr|hrv|srp|sk|slo|slv|ua|ukr|mk|mkd|vip|multi|dual)\\s*(?::|\\||\\s-)\\s*',
-  'i',
+/** "|DE|HD| Title": marks of up to six letters or digits, each opened by a bar, the run closed by one more. */
+const MARKS_RE = /^\s*((?:\|[A-Za-z0-9]{1,6})+)\|\s*/;
+const QUALITY_MARKS = ['HD', 'SD', 'UHD', 'FHD'];
+
+/** Language codes a name may start with before a colon, a bar or a spaced hyphen ("DE: Title", "GER - Title"). */
+const LANG_CODES = new Set(
+  (
+    'de deu ger en eng fr fra fre es esp spa pt por nl ned dut pl pol tr tur ar ara ru rus ro ron rom ita ell gre cz ' +
+    'cze hu hun swe nor dan fin bg bul hr hrv srp sk slo slv ua ukr mk mkd vip multi dual'
+  ).split(' '),
 );
-/** With a pipe ("IT| Title") the ambiguous codes are safe. */
-const LANG_PIPE_RE = /^(it|us|uk|usa|no|se|ch|swiss|al|ca)\s*\|\s*/i;
-const BRACKET_RE = /\[([^\]]*)\]/g;
-const PAREN_RE = /\(([^)]*)\)/g;
-const YEAR_ONLY_RE = /^\s*((?:19|20)\d{2})(?:\s*[-–/]\s*(?:(?:19|20)\d{2})?)?\s*$/;
+/** Codes that are also words or title starts ("It Follows", "No Country…"): they count only before a bar. */
+const LANG_CODES_BAR = new Set('it us uk usa no se ch swiss al ca'.split(' '));
+/** A short word at the start, then its separator: a colon or a bar, or a hyphen with a space before it, so that
+ *  "GER-Title" keeps its start. */
+const PREFIX_RE = /^([a-z]{2,5})(?:\s*([:|])|\s+-)\s*/i;
+
+/** The language prefix at the start of `text`: its code and how many characters it takes. */
+function languagePrefix(text: string): { code: string; length: number } | undefined {
+  const m = PREFIX_RE.exec(text);
+  if (!m) return undefined;
+  const code = (m[1] ?? '').toLowerCase();
+  const known = LANG_CODES.has(code) || (m[2] === '|' && LANG_CODES_BAR.has(code));
+  return known ? { code: code.toUpperCase(), length: m[0].length } : undefined;
+}
+
+const BRACKETS_RE = /\[([^\]]*)\]/g;
+const PARENS_RE = /\(([^)]*)\)/g;
+const YEAR_RE = /^(?:19|20)\d\d$/;
+
+/** The starting year of a group that only dates the title ("2010", "2001-2005", "2001 – "), else undefined. */
+function datedGroup(inner: string): number | undefined {
+  const text = inner.trim();
+  const start = text.slice(0, 4);
+  if (!YEAR_RE.test(start)) return undefined;
+  const rest = text.slice(4).trim();
+  if (rest === '') return Number(start);
+  if ('-–/'.indexOf(rest.charAt(0)) < 0) return undefined;
+  const end = rest.slice(1).trim();
+  return end === '' || YEAR_RE.test(end) ? Number(start) : undefined;
+}
+
 const EPISODE_RE = /\bS\d{1,2}\s*E\d{1,3}\b/gi;
-/** "Verity - 2026": a year after a final dash, when no group gave one. */
-const DASH_YEAR_RE = /\s[-–]\s*((?:19|20)\d{2})\s*$/;
-const RELEASE_RE = new RegExp(
-  '(?:^|[\\s\\-_.|/])(sub[\\s\\-_]?ita|full[\\s\\-]?hd|hdr[\\s\\-]?plus|dual[\\s\\-]?audio|web[\\s\\-]?dl|2160p|1080p|720p|480p|' +
-    '4k|uhd|fhd|hdr10|hdr|hevc|h\\.?265|x265|x264|h\\.?264|remux|bluray|bdrip|webrip|proper|repack|multi[\\s\\-]?sub|multi|dubbed|' +
-    '3d|hd|sd|dovi|dv)(?=$|[\\s\\-_.|/)\\]])',
-  'gi',
-);
-const CANON_TAG: Record<string, string> = {
-  subita: 'SUB ITA',
-  fullhd: '1080p',
-  fhd: '1080p',
-  h265: 'HEVC',
-  x265: 'HEVC',
-  h264: 'H264',
-  x264: 'H264',
-  uhd: '4K',
-  '2160p': '4K',
-  hdrplus: 'HDR10+',
-  dualaudio: 'DUAL AUDIO',
-  webdl: 'WEB-DL',
-  multisub: 'MULTI SUB',
-  dovi: 'DV',
-};
-const canonTag = (t: string): string =>
-  CANON_TAG[t.toLowerCase().replace(/[\s\-_.]/g, '')] ?? t.toUpperCase().replace(/[\s\-_]+/g, ' ');
 
-interface CleanTitle {
-  title: string;
-  year?: number;
-  /** Release and quality chips found in the name. */
-  tags: string[];
-  /** Language from a prefix ("IT|", "DE:"), upper case. */
-  lang?: string;
-}
+/** Two words read as one, with at most one of `gaps` between them. */
+const phrase = (a: string, b: string, gaps: string): string => `${a}[${gaps}]?${b}`;
+// A release word stands alone: it eats the separator before it and leaves the one after it for the next word.
+// Phrases come before their first word, so "multi sub" is one word and not "multi" plus a title word.
+const RELEASE_WORDS = [
+  phrase('sub', 'ita', '\\s_-'),
+  phrase('full', 'hd', '\\s-'),
+  phrase('hdr', 'plus', '\\s-'),
+  phrase('dual', 'audio', '\\s-'),
+  phrase('web', 'dl', '\\s-'),
+  phrase('multi', 'sub', '\\s-'),
+  '2160p',
+  '1080p',
+  '720p',
+  '480p',
+  '4k',
+  'uhd',
+  'fhd',
+  'hdr10',
+  'hdr',
+  'hevc',
+  'h\\.?265',
+  'x265',
+  'x264',
+  'h\\.?264',
+  'remux',
+  'bluray',
+  'bdrip',
+  'webrip',
+  'proper',
+  'repack',
+  'multi',
+  'dubbed',
+  '3d',
+  'hd',
+  'sd',
+  'dovi',
+  'dv',
+];
+const RELEASE_RE = new RegExp(`(?:^|[\\s|/._-])(${RELEASE_WORDS.join('|')})(?=$|[\\s|/._)\\]-])`, 'gi');
+/** "Verity - 2026": a year after a final dash. Read after the release words, so "Verity - 2026 FHD" still has it. */
+const DASH_YEAR_RE = /\s[–-]\s*(19\d\d|20\d\d)\s*$/;
 
-/** Strips language prefixes, [..]/(..) groups (keeping a year), release tags, SxxEyy and a final " - 2026" (kept as the
- *  year); folds and lowercases. */
-export function cleanTitle(raw: string): CleanTitle {
+/** A provider name split into the title it compares by and what it says around it: the year, the language mark
+ *  ("|IT|", "DE:") and quality words ("FHD", "[Extended]"). Episode codes are dropped. A name made only of such
+ *  words keeps them as its title, so it still has one. */
+export function cleanTitle(raw: string): { title: string; year?: number; tags: string[]; lang?: string } {
   const tags: string[] = [];
-  let lang: string | undefined, year: number | undefined;
-  let s = raw.replace(/┃/g, '|').trim();
-  const pipe = PIPE_TAGS_RE.exec(s);
-  if (pipe) {
-    s = s.slice(pipe[0].length);
-    for (const t of (pipe[1] ?? '').split('|')) {
-      if (!t) continue;
-      if (!lang && /^[A-Za-z]{2,3}$/.test(t) && !/^(hd|sd|uhd|fhd|4k)$/i.test(t)) lang = t.toUpperCase();
-      else tags.push(canonTag(t));
+  let year: number | undefined;
+  let lang: string | undefined;
+  let text = raw.replace(/┃/g, '|').trim();
+
+  const marks = MARKS_RE.exec(text);
+  if (marks) {
+    text = text.slice(marks[0].length);
+    for (const mark of (marks[1] ?? '').slice(1).split('|')) {
+      const upper = mark.toUpperCase();
+      if (!lang && /^[A-Z]{2,3}$/.test(upper) && !QUALITY_MARKS.includes(upper)) lang = upper;
+      else tags.push(tagName(mark));
     }
   }
-  const lp = LANG_PREFIX_RE.exec(s) ?? LANG_PIPE_RE.exec(s);
-  if (lp) {
-    lang = lang ?? (lp[1] ?? '').toUpperCase();
-    s = s.slice(lp[0].length);
+
+  const prefix = languagePrefix(text);
+  if (prefix) {
+    text = text.slice(prefix.length);
+    if (!lang) lang = prefix.code;
   }
-  const group = (_m: string, inner: string): string => {
-    const y = YEAR_ONLY_RE.exec(inner),
-      t = inner.trim();
-    if (y) year = year ?? Number(y[1]);
-    else if (t) tags.push(canonTag(t));
+
+  const readGroup = (_: string, inner: string): string => {
+    const dated = datedGroup(inner);
+    const word = inner.trim();
+    if (dated !== undefined) year = year ?? dated;
+    else if (word) tags.push(tagName(word));
     return ' ';
   };
-  s = s.replace(BRACKET_RE, group).replace(PAREN_RE, group).replace(EPISODE_RE, ' ');
-  const beforeTags = s;
-  s = s.replace(RELEASE_RE, (_m, t: string) => {
-    tags.push(canonTag(t));
+  text = text.replace(BRACKETS_RE, readGroup).replace(PARENS_RE, readGroup).replace(EPISODE_RE, ' ');
+
+  const beforeRelease = text;
+  text = text.replace(RELEASE_RE, (_: string, word: string) => {
+    tags.push(tagName(word));
     return ' ';
   });
-  const dash = year === undefined ? DASH_YEAR_RE.exec(s) : null;
-  if (dash && Number(dash[1]) <= new Date().getFullYear() + 1) {
-    year = Number(dash[1]);
-    s = s.slice(0, dash.index);
+
+  if (!year) {
+    const dash = DASH_YEAR_RE.exec(text);
+    if (dash && Number(dash[1]) <= new Date().getFullYear() + 1) {
+      year = Number(dash[1]);
+      text = text.slice(0, dash.index);
+    }
   }
-  // A name that is only tags ("Raw (2016)") keeps its text.
-  const title = squash(s) || squash(beforeTags) || squash(raw);
-  const out: CleanTitle = { title, tags };
-  if (year !== undefined) out.year = year;
+
+  const out: { title: string; year?: number; tags: string[]; lang?: string } = {
+    title: normalise(text) || normalise(beforeRelease) || normalise(raw),
+    tags,
+  };
+  if (year) out.year = year;
   if (lang) out.lang = lang;
   return out;
 }
@@ -150,7 +238,7 @@ const LOST_RE = /[²³¹À-ÖØ-öø-ʯͰ-῿⁰-⁹Ⰰ-ⷿ぀-퟿\ud840-\udbff�
 /** A provider name as it is compared: '' cannot be compared and equals nothing. */
 export function comparable(raw: string): { title: string; year?: number } {
   const c = cleanTitle(raw);
-  const out: { title: string; year?: number } = { title: LOST_RE.test(foldAscii(raw)) ? '' : c.title };
+  const out: { title: string; year?: number } = { title: LOST_RE.test(toAscii(raw)) ? '' : c.title };
   if (c.year) out.year = c.year;
   return out;
 }
@@ -205,16 +293,19 @@ const FORMATS = new Map<string, Format>([
 /** Container extension (Xtream container_extension, URL suffix) → player format. */
 export const formatOfExt = (ext: string | undefined): Format => FORMATS.get((ext || '').toLowerCase()) ?? 'other';
 
-const SEP = '\\-=_*#~•●▬━─═';
-const SEP_ONLY_RE = new RegExp(`^[\\s${SEP}|]*$`);
-const SEP_RUN_RE = new RegExp(`[${SEP}]{4,}`);
-const SEP_LEAD_RE = new RegExp(`^[^A-Za-z0-9]*?[${SEP}]{2,}`);
-const SEP_TRAIL_RE = new RegExp(`[${SEP}]{2,}[^A-Za-z0-9]*$`);
+// Characters providers draw divider rows with. Dashes of other widths and stars are left out: they appear in names.
+const RULE = '[\\-=_*#~•●▬━─═]';
+const RULE_ONLY_RE = new RegExp(`^(?:\\s|\\||${RULE})+$`);
+const RULE_LONG_RE = new RegExp(`${RULE}{4}`);
+const RULE_OPENS_RE = new RegExp(`^[^A-Za-z0-9]*${RULE}{2}`);
+const RULE_CLOSES_RE = new RegExp(`${RULE}{2}[^A-Za-z0-9]*$`);
 
-/** Separator "channels" such as `---Top Italia---` or `⭐ ----- AURORA ----- ⭐`. */
+/** A divider row between channels, not a channel: "---Top Italia---", "⭐ ----- AURORA ----- ⭐", "|||". It is drawn
+ *  only with rule characters, holds a long rule, or is framed by short rules on both ends. */
 export function isSeparator(name: string): boolean {
   const t = name.trim();
-  return !!t && (SEP_ONLY_RE.test(t) || SEP_RUN_RE.test(t) || (SEP_LEAD_RE.test(t) && SEP_TRAIL_RE.test(t)));
+  if (!t) return false;
+  return RULE_ONLY_RE.test(t) || RULE_LONG_RE.test(t) || (RULE_OPENS_RE.test(t) && RULE_CLOSES_RE.test(t));
 }
 
 // ── Channel names ──
