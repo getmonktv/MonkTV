@@ -17,12 +17,15 @@ and the beta is close. What it does:
 - **One IPTV connection, always**: never a second stream, never a preload or a probe; a busy account is said, never
   worked around.
 - **The player**: audio, subtitles (add-on files named by the release they were timed to) and speed, skip intro and
-  recap, Up Next, picture in picture on phones, tablets, browsers and desktop.
+  recap, Up Next, picture in picture on phones, tablets, browsers and desktop (seen only in browsers and on the iPad
+  Simulator so far).
 - **Profiles**: names, our own brush avatars, kids profiles, a PIN, each with its sources, languages and lists.
 - **Library**: Continue watching, Watchlist, Favourites and your own lists, kept on the device.
 - **The Ink & seal look**: Paper by day, Night after dark, four grounds and four pigments; the monk shows what the app
   is doing.
 - English and Italian.
 
-Never run on a real device yet: Android phones, Android TV and Google TV, Fire TV, Samsung TVs, Windows and Linux. The
-platform list in the [README](README.md) says what was tested where.
+Never run on a real device yet: iPad and Apple TV (Simulator only), Android phones and tablets, Android TV and Google
+TV, Fire TV (Fire OS, and Vega OS on Amazon's virtual device only) and Samsung TVs; Windows and Linux were never
+built. On Hisense (VIDAA) TVs live channels do not play yet. The platform list in the [README](README.md) says
+what was tested where.
