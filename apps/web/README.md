@@ -11,8 +11,8 @@ it once per target, each with only its own code (`vite build --mode <target>` pi
 | `vidaa`   | `dist/vidaa`   | Hisense TVs: served over `http://` on the user's network, never by us                   |
 | `desktop` | `dist/desktop` | The page inside the [desktop app](../desktop/README.md)                                 |
 
-Each target's manifest and icons are in [targets/](targets). TVs load Onest's static weights, the others its variable
-font (`#font` in [package.json](package.json)).
+Each target's manifest and icons are in [targets/](targets). Every build loads Allo's four static WOFF2
+([packages/app/fonts/allo.css](../../packages/app/fonts/allo.css)) and ships its licence (`licenses/OFL.txt`).
 
 ## Develop
 

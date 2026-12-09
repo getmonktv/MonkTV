@@ -1,4 +1,4 @@
-// Web, Tizen and webOS: mount the app into #root.
+// Every DOM build (web, Tizen, webOS, VIDAA and the desktop's page): mount the app into #root.
 import { createRoot } from 'react-dom/client';
 import { App, configure } from '@monktv/app';
 import '@monktv/app/fonts/allo.css';
