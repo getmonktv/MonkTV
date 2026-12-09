@@ -1,5 +1,6 @@
-// The native engine: one source per native view. A view never changes its source; the next one is mounted only after
-// the previous one confirmed natively that its requests are closed (video.android.ts / video.ios.ts).
+// The view engine: one source per view. A view never changes its source; the next one is mounted only after the
+// previous one confirmed that its requests are closed. Not React Native's alone: its views are video.android.ts and
+// video.ios.ts (react-native), vega/video.ts (Vega) and mpv.ts under desktop/index.ts (the Qt shell's mpv).
 import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
 import { type Engine, type EngineEvent, type EnginePip, videoVolume } from '../gate';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, StreamError } from '../types';

@@ -140,8 +140,10 @@ Picked by export conditions in [package.json](package.json): `tizen` and `webos`
 `web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
 WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
 modules in [native/](native): `mpv-player` on iOS and Apple TV (and AVKit's picture in picture on iPhone and iPad),
-`stream-connections` on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default` → `src/node.ts` (Node: every open fails as `'unsupported'`). All share
-`src/gate.ts`, which keeps the rules.
+`stream-connections` on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default`
+→ `src/node.ts` (Node: every open fails as `'unsupported'`). All share `src/gate.ts`, which keeps the rules. The
+react-native, vega and desktop entries also share `src/native/engine.ts` (one view per source, mounted only after the
+one before confirmed its close): a change there reaches Vega and desktop too.
 
 ## Tests
 
