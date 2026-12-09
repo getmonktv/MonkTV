@@ -1,7 +1,7 @@
 # Name and logo
 
-The code is open under the [MPL-2.0](LICENSE). The **MonkTV** name, the monk mark (the brush ensō with closed eyes and
-a vermilion Play) and the wordmark are not: the licence covers the code, not the brand.
+The code is open under the [MPL-2.0](LICENSE). The **MonkTV** name, the monk logo and the wordmark are not covered
+by that licence.
 
 You may:
 

@@ -1,7 +1,7 @@
 # Security
 
 MonkTV keeps your sources' credentials and links on your device and has no server of its own. A bug that could leak
-them, open more than one stream on an account, or run code from a playlist, an add-on or a catalog answer is a
+them, open more than one stream on an account, or run code from a playlist, an add-on or a catalog response is a
 security issue.
 
 ## Report a vulnerability

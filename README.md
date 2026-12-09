@@ -6,14 +6,13 @@
 </p>
 
 <p align="center">
-  <b>Movies, series and live TV in one calm app, on every screen you own.</b><br>
-  Your own sources, tried in your order, one stream at a time.
+  <b>Movies, series and live TV from your IPTV, playlists, Jellyfin and Stremio add-ons.</b><br>
+  On phones, tablets, TVs, computers and the web.
 </p>
 
 <p align="center">
   <img alt="Version 0.1.0 alpha" src="https://img.shields.io/badge/version-0.1.0--alpha-E0432A?style=flat-square&labelColor=1B1713">
   <a href="LICENSE"><img alt="Licence MPL-2.0" src="https://img.shields.io/badge/licence-MPL--2.0-F2EBDD?style=flat-square&labelColor=1B1713"></a>
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-only-F2EBDD?style=flat-square&labelColor=1B1713">
 </p>
 
 > [!NOTE]
@@ -34,81 +33,76 @@
 
 ## What it is
 
-MonkTV is a player for what you already have: an IPTV subscription, an M3U playlist, a Jellyfin server, Stremio
-add-ons. It does not sell, host or find content.
+MonkTV is a media player: you bring the sources (an IPTV subscription, an M3U playlist, a Jellyfin server, Stremio
+add-ons) and it turns them into one library of movies, series and channels. It does not provide any content.
 
-- **Content apart from sources.** Posters, details, people, trailers and lists come from public catalogs (TMDB, or
-  Cinemeta with no key). Your sources only play, so every title looks complete even when your playlist is a mess.
-- **Your sources, your order.** Xtream panels, M3U playlists, Stalker portals, Jellyfin and Stremio add-ons. Play tries
-  them one at a time in the order you set; the title page lists every one it found, so you can pick.
-- **One stream, always.** Accounts are often shared and a second stream can push someone off. MonkTV closes the
-  old stream, waits until it is really closed, then opens the next. It never preloads or probes, and when your
-  provider still counts the last stream, it tells you instead of working around it.
-- **Every screen.** Phones, tablets, TVs, desktops and browsers, from one codebase. Every option exists on every
-  device, adapted to its remote, touch or mouse, and the guide scrolls fast even on old TVs.
-- **No server of ours.** Your sources, sign-ins and links stay on your device. No ads, no tracking, no account needed.
+- **Movie and series pages.** Posters, descriptions, cast and trailers come from TMDB (or Cinemeta without a
+  TMDB key), whichever source the title comes from.
+- **All your sources in one place.** Add as many as you want and put them in order: Play uses the first one that has
+  the title, and the title page lists all of them so you can choose.
+- **Live TV with a guide.** Channels by category, a TV guide, catch-up where your provider offers it, pause and rewind
+  on live channels. Big channel lists stay fast, even on old TVs.
+- **Every device.** iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS,
+  Windows, Linux and the browser, with the same features on each.
+- **Private.** Your sources and passwords stay on your device. No ads, no tracking, no account.
 
 <table>
   <tr>
-    <td width="50%"><img alt="Home on a TV" src="docs/media/tv-home.webp"><br><sub><b>Home</b> · posters and details from the catalog, rows you choose</sub></td>
-    <td width="50%"><img alt="A title's page on a TV" src="docs/media/tv-title.webp"><br><sub><b>A title</b> · Play tries your sources in your order</sub></td>
+    <td width="50%"><img alt="Home on a TV" src="docs/media/tv-home.webp"><br><sub>Home</sub></td>
+    <td width="50%"><img alt="A title's page on a TV" src="docs/media/tv-title.webp"><br><sub>Title page</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img alt="The TV guide" src="docs/media/tv-guide.webp"><br><sub><b>Live TV</b> · channels, the guide, catch-up</sub></td>
-    <td width="50%"><img alt="The player" src="docs/media/tv-player.webp"><br><sub><b>The player</b> · audio, subtitles, speed, one stream</sub></td>
+    <td width="50%"><img alt="The TV guide" src="docs/media/tv-guide.webp"><br><sub>TV guide</sub></td>
+    <td width="50%"><img alt="The player" src="docs/media/tv-player.webp"><br><sub>Player</sub></td>
   </tr>
 </table>
 <p align="center">
-  <img alt="Home on a phone, by day" src="docs/media/phone-home.webp" width="24%">
-  <img alt="A title on a phone, by day" src="docs/media/phone-title.webp" width="24%">
-  <img alt="Home in a browser, by day" src="docs/media/desktop-browse.webp" width="49%">
+  <img alt="Home on a phone, light theme" src="docs/media/phone-home.webp" width="24%">
+  <img alt="A title on a phone, light theme" src="docs/media/phone-title.webp" width="24%">
+  <img alt="Home in a browser, light theme" src="docs/media/desktop-browse.webp" width="49%">
 </p>
 
-## The monk
+## The logo
 
-The mark is a brush ensō that is a monk's head, with a vermilion Play on his forehead. He is not decoration: his eyes
-tell you what the app is doing, in the launch screen, while a video opens, when a source fails.
+The logo is a monk drawn with a single brush stroke. In the app, his face also shows what is happening:
 
 <table>
   <tr>
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/design/brand/mark-still-night-512.png">
-        <img alt="Still" src="docs/design/brand/mark-still-day-512.png" width="96">
+        <img alt="Idle" src="docs/design/brand/mark-still-day-512.png" width="96">
       </picture><br>
-      <b>Still</b><br><sub>Calm. Nothing is asked of you.</sub>
+      <sub>Idle</sub>
     </td>
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/design/brand/mark-drawing-night-512.png">
-        <img alt="Drawing" src="docs/design/brand/mark-drawing-day-512.png" width="96">
+        <img alt="Loading" src="docs/design/brand/mark-drawing-day-512.png" width="96">
       </picture><br>
-      <b>Drawing</b><br><sub>Working: opening, syncing, searching.</sub>
+      <sub>Loading</sub>
     </td>
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/design/brand/mark-one-eye-open-night-512.png">
-        <img alt="One eye open" src="docs/design/brand/mark-one-eye-open-day-512.png" width="96">
+        <img alt="Something went wrong" src="docs/design/brand/mark-one-eye-open-day-512.png" width="96">
       </picture><br>
-      <b>One eye open</b><br><sub>Something did not go right.</sub>
+      <sub>Something went wrong</sub>
     </td>
     <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/design/brand/mark-awake-night-512.png">
-        <img alt="Awake" src="docs/design/brand/mark-awake-day-512.png" width="96">
+        <img alt="Ready" src="docs/design/brand/mark-awake-day-512.png" width="96">
       </picture><br>
-      <b>Awake</b><br><sub>Ready, playing, done.</sub>
+      <sub>Ready</sub>
     </td>
   </tr>
 </table>
 
-The look is **Ink & seal**: Paper by day, Night after dark, and one red that only ever means Play, pressed or live.
-The rules are in [docs/design.md](docs/design.md) and [docs/motion.md](docs/motion.md).
-
 ## Get it
 
-MonkTV is in its first **alpha**, with the beta close. Builds are attached to each
-[release](https://github.com/getmonktv/MonkTV/releases); until a platform has one, [build it](#build-it) yourself.
+Builds are on the [releases page](https://github.com/getmonktv/MonkTV/releases). For a device without one yet,
+[build it](#build-it) yourself.
 
 | Device                         | Build                       | Tested                                       |
 | ------------------------------ | --------------------------- | -------------------------------------------- |
@@ -124,8 +118,8 @@ MonkTV is in its first **alpha**, with the beta close. Builds are attached to ea
 | macOS                          | `apps/desktop` (Qt and mpv) | On a Mac                                     |
 | Windows, Linux                 | `apps/desktop`              | Never built yet                              |
 
-What was checked where, in detail: [docs/handoff.md](docs/handoff.md). If you run MonkTV on a device marked
-"never", an [issue](https://github.com/getmonktv/MonkTV/issues/new/choose) saying how it went helps a lot.
+Details per device are in [docs/handoff.md](docs/handoff.md). If you try MonkTV on a device we haven't tested,
+please [open an issue](https://github.com/getmonktv/MonkTV/issues/new/choose) and tell us how it went.
 
 ## Build it
 
@@ -154,34 +148,34 @@ flowchart LR
     native["apps/native<br/>iOS, Android, tvOS, Android TV"]
     vega["apps/vega<br/>Fire TV on Vega OS"]
   end
-  app["packages/app<br/>every screen, once"]
+  app["packages/app<br/>screens and navigation"]
   web --> app
   native --> app
   vega --> app
   desktop -. hosts .-> web
-  app --> platform["platform<br/>keys, storage, look"]
-  app --> player["player<br/>one stream, every engine"]
-  app --> sources["sources<br/>Xtream, M3U, Stalker,<br/>Jellyfin, add-ons"]
+  app --> platform["platform<br/>device-specific code"]
+  app --> player["player<br/>video playback"]
+  app --> sources["sources<br/>IPTV, playlists,<br/>Jellyfin, add-ons"]
   app --> catalog["catalog<br/>TMDB, Cinemeta, MDBList"]
 ```
 
-The app is one React component that never knows which device it runs on: what differs lives in `platform` and
-`player`, picked per build, so each build carries only its own code. [docs/architecture.md](docs/architecture.md)
-has the layout, the mechanisms and the traps; each package's README has its API.
+The same React app runs on every device. Code that differs per device lives in the `platform` and `player`
+packages, and each build includes only the code its device needs. More in [docs/architecture.md](docs/architecture.md)
+and in each package's README.
 
 ## Contribute
 
-Bugs, tests on real devices and focused fixes are the most welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first:
-it has the few rules that never bend (one stream, no server, credentials stay on the device). Security issues go
-through [SECURITY.md](SECURITY.md), never a public issue.
+Bug reports, tests on real devices and small fixes are very welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Please report security issues privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Licence
 
 The code is under the [Mozilla Public License 2.0](LICENSE). The MonkTV name and logo are not:
 see [TRADEMARKS.md](TRADEMARKS.md).
 
-MonkTV plays only what you give it. Use it with sources you have the right to watch.
+MonkTV does not include any content. Only use it with sources you are allowed to watch.
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data comes from
+JustWatch.
 
 <sub>The films in the screenshots are Blender Studio's open movies, under CC BY: [credits](docs/media/CREDITS.md).</sub>

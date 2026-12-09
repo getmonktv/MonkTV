@@ -452,9 +452,9 @@ function credits(): void {
     join(OUT, 'CREDITS.md'),
     `# Credits
 
-The screenshots and clips in this folder show MonkTV's own interface. What plays in them is a stand-in catalogue of
-Blender Studio's open movies, © Blender Foundation, released under Creative Commons Attribution licences. MonkTV does
-not include, host or distribute these films; it shows them here only because their licences allow it. They were made
+The screenshots and clips in this folder show MonkTV's own interface. The films in them are Blender Studio's open
+movies, © Blender Foundation, released under Creative Commons Attribution licences. MonkTV does not include, host or
+distribute these films. They were made
 by \`pnpm showcase\` (\`apps/web/tests/showcase\`).
 
 | Film | Year | Directed by |
@@ -468,9 +468,9 @@ ${films}
   content [...] is available under the Creative Commons Attribution 4.0"). Shown resized inside the app; the
   posters are cropped above their credits block.
 - **Video**: [Sintel](${FILM.url}), © Blender Foundation (durian.blender.org),
-  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), its sound re-encoded: what every film plays in these
-  images. [Sintel's trailer](${TRAILER.url}), same author and licence, cut to ${TRAILER.seconds}
-  seconds (from 0:${TRAILER.from}) and re-encoded: what every channel plays.
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), with its audio re-encoded: every film in the
+  screenshots plays this video. [Sintel's trailer](${TRAILER.url}), same author and licence, cut to ${TRAILER.seconds}
+  seconds (from 0:${TRAILER.from}) and re-encoded: every channel in the screenshots plays this clip.
 - **Guide**: the documentaries' titles are Blender Studio's; the synopses are our own words. The channel names are
   invented and belong to no broadcaster; the accounts and providers are local test servers.
 `,

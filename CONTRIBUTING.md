@@ -1,20 +1,19 @@
 # Contributing
 
-Thanks for helping. MonkTV is in alpha: things move, and some platforms have never run on a real device
-([docs/handoff.md](docs/handoff.md) says which). Small, focused changes are the easiest to take.
+Thanks for helping. MonkTV is in alpha and some platforms have never run on a real device
+([docs/handoff.md](docs/handoff.md) lists them). Small, focused pull requests are the easiest to review.
 
 ## Before you start
 
 - **Bugs**: open an issue with the template. Say the device, the build and the source kind (Xtream, M3U, Stalker,
   Jellyfin, Stremio add-on), never the source itself.
-- **Features**: open an issue first. MonkTV stays minimal on purpose; an idea that adds a screen or an option is
-  discussed before it is built.
+- **Features**: open an issue first. MonkTV keeps screens and settings to a minimum, so new ones are discussed before
+  anyone builds them.
 - **Security**: never in a public issue. See [SECURITY.md](SECURITY.md).
 
-## The rules that never bend
+## Rules
 
-The full list is in [CLAUDE.md](CLAUDE.md) (it is written for people and coding agents alike). The ones a change most
-often breaks:
+The full rules are in [CLAUDE.md](CLAUDE.md). These are the ones most often broken:
 
 - **One IPTV connection, always.** Never open a second stream while one is open, never preload or probe a stream, and
   close the old one (cancel its requests and wait for that) before opening the next. No fixed waits.
@@ -41,8 +40,8 @@ Without a TMDB key the web app uses Cinemeta (English only). To use TMDB, put yo
 
 ## Find your way
 
-- [docs/architecture.md](docs/architecture.md): where code lives, how a platform is picked, the mechanisms and the
-  traps. Read it before changing a package, the player or a source.
+- [docs/architecture.md](docs/architecture.md): where code lives, how a platform is picked, and the known pitfalls.
+  Read it before changing a package, the player or a source.
 - Each package (`packages/*`, `apps/*`) has a README with its API.
 - UI: [docs/design.md](docs/design.md) (how every screen looks), [docs/motion.md](docs/motion.md) (how it moves),
   [docs/platforms.md](docs/platforms.md) (each ecosystem's conventions: back, focus, long press, safe areas).
@@ -58,15 +57,15 @@ pnpm format     # formats the files
 ```
 
 Tests are silent and use the mock servers in `tests/`; they never touch a real account. For a UI change, test it like
-a user (touch on a phone size, arrow keys at 1920×1080 for a TV) in both Day and Night, and attach screenshots to the
-pull request. A passing test does not prove that a video is visible: look at it.
+a user (touch on a phone size, arrow keys at 1920×1080 for a TV) in the light and the dark theme, and attach
+screenshots to the pull request. A passing test does not prove that a video is visible: look at it.
 
 ## Pull requests
 
 - One change per pull request, in small commits. Each commit passes `pnpm check` and updates the docs it makes stale.
 - The commit message says what changed and why, in plain English.
 - Fix the cause in the layer it belongs to, not a workaround above it.
-- Code, docs and messages describe MonkTV on its own terms: no other app is named as a model.
+- Describe what MonkTV does without comparing it to other apps.
 
 By opening a pull request you agree that your contribution is licensed under the [MPL-2.0](LICENSE), the project's
 licence. The MonkTV name and logo are not part of that licence: see [TRADEMARKS.md](TRADEMARKS.md).

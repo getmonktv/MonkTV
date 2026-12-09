@@ -5,12 +5,12 @@ body:
   - type: markdown
     attributes:
       value: >-
-        MonkTV stays minimal on purpose: few screens, few options. Ideas that make watching simpler have the best
-        chance.
+        MonkTV keeps screens and settings to a minimum, so not every idea will make it in. Tell us what you are
+        trying to do.
   - type: textarea
     id: problem
     attributes:
-      label: What gets in your way today
+      label: What problem are you trying to solve?
     validations:
       required: true
   - type: textarea
