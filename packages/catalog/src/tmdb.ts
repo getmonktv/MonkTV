@@ -38,8 +38,9 @@ const APPEARANCES = [10767, 10763];
 const KNOWN_FOR_MAX = 20;
 /** People a search shows. */
 const PEOPLE_MAX = 3;
-/** The streaming services Home offers, by TMDB watch provider id: the first id the region lists (some services have
- *  another id in some regions). */
+/** Home's Services row, in the order it prefers them. A service may be filed under another TMDB provider id in some
+ *  regions, so each lists every id it is known by, the usual one first. The names are MonkTV's short ones, shown in
+ *  place of TMDB's longer names ("Amazon Prime Video"). */
 const SERVICES: readonly { name: string; ids: readonly number[] }[] = [
   { name: 'Netflix', ids: [8] },
   { name: 'Disney+', ids: [337] },
@@ -180,13 +181,13 @@ interface TmdbPerson {
   combined_credits?: { cast?: Item[]; crew?: Item[] };
   translations?: { translations?: { iso_639_1?: string; iso_3166_1?: string; data?: { biography?: string } }[] };
 }
-interface Providers {
-  results?: {
-    provider_id: number;
-    provider_name?: string;
-    logo_path?: Path;
-    display_priorities?: Record<string, number>;
-  }[];
+/** A streaming service as TMDB lists it for a region. */
+interface WatchProvider {
+  provider_id: number;
+  provider_name?: string;
+  logo_path?: Path;
+  /** Rank by country code: the lower, the better known there. */
+  display_priorities?: Record<string, number>;
 }
 interface MdbRef {
   id?: number;
@@ -274,10 +275,19 @@ export function createTmdb(key: string, language: string): Provider {
   const region = country ? `&region=${country}` : '';
   // Where streaming services are looked up: the language's country, else the device's, else the US (TMDB needs one).
   const watch = country || regionOf(platform.locale) || 'US';
-  const providerList = (k: Kind, signal: AbortSignal): Promise<Providers> =>
-    get<Providers>(`watch/providers/${k}?${lp}&watch_region=${watch}`, signal);
-  const at = (p: { display_priorities?: Record<string, number> }): number =>
-    (p.display_priorities && p.display_priorities[watch]) ?? Infinity;
+  // The streaming services TMDB knows in the region, for films or series.
+  const providerList = async (k: Kind, signal: AbortSignal): Promise<WatchProvider[]> => {
+    const r = await get<{ results?: WatchProvider[] }>(`watch/providers/${k}?${lp}&watch_region=${watch}`, signal);
+    return r.results || [];
+  };
+  // Best known in the region first, unranked last. Ties keep the order given: older TV engines do not sort stably.
+  const byRank = <T>(items: readonly T[], providerOf: (item: T) => WatchProvider): T[] =>
+    items
+      .map((item, i) => ({ item, i, rank: providerOf(item).display_priorities?.[watch] ?? Infinity }))
+      .sort((a, b) => (a.rank === b.rank ? a.i - b.i : a.rank - b.rank))
+      .map(({ item }) => item);
+  const providerLogo = (p: WatchProvider, size: string): { logo?: string } =>
+    p.logo_path ? { logo: IMG + size + p.logo_path } : {};
   const small = platform.lowEnd;
   const size = {
     poster: small ? 'w185' : 'w342',
@@ -812,34 +822,28 @@ export function createTmdb(key: string, language: string): Provider {
         .map((g): Option => ({ id: g.id, name: g.name as string }));
     },
     async providers(type, signal) {
-      const r = await providerList(kindOf(type), signal);
-      return (r.results || [])
-        .filter((p) => p.provider_name)
-        .sort((a, b) => at(a) - at(b))
+      // Every provider of the region under TMDB's own name, for the row form; nameless entries cannot be shown.
+      const named = (await providerList(kindOf(type), signal)).filter((p) => p.provider_name);
+      return byRank(named, (p) => p)
         .slice(0, PROVIDERS_MAX)
-        .map((p): Option => ({
-          id: p.provider_id,
-          name: p.provider_name as string,
-          ...(p.logo_path ? { logo: IMG + 'w92' + p.logo_path } : {}),
-        }));
+        .map((p): Option => ({ id: p.provider_id, name: p.provider_name as string, ...providerLogo(p, 'w92') }));
     },
     async services(signal) {
-      const [m, tv] = await Promise.all([providerList('movie', signal), providerList('tv', signal)]);
-      const known = new Map<number, { logo_path?: Path; at: number }>();
-      for (const p of (m.results || []).concat(tv.results || [])) known.set(p.provider_id, { ...p, at: at(p) });
-      const out: (Option & { at: number })[] = [];
-      for (const s of SERVICES) {
-        const id = s.ids.find((x) => known.has(x));
-        const p = id === undefined ? undefined : known.get(id)!;
-        if (id !== undefined && p)
-          out.push({
-            id,
-            name: s.name,
-            at: p.at,
-            ...(p.logo_path ? { logo: IMG + (small ? 'w154' : 'w300') + p.logo_path } : {}),
-          });
+      const [films, series] = await Promise.all([providerList('movie', signal), providerList('tv', signal)]);
+      // Series go in last, so a provider listed for both keeps its series entry.
+      const listed = new Map(films.concat(series).map((p): [number, WatchProvider] => [p.provider_id, p]));
+      const found: { name: string; provider: WatchProvider }[] = [];
+      for (const { name, ids } of SERVICES) {
+        const id = ids.find((i) => listed.has(i));
+        if (id !== undefined) found.push({ name, provider: listed.get(id) as WatchProvider });
       }
-      return out.sort((a, b) => a.at - b.at).map(({ at: _at, ...o }) => o);
+      // Home shows these logos large, so they come at a bigger size than the row form's.
+      const logoSize = small ? 'w154' : 'w300';
+      return byRank(found, (s) => s.provider).map(({ name, provider }): Option => ({
+        id: provider.provider_id,
+        name,
+        ...providerLogo(provider, logoSize),
+      }));
     },
     region: watch,
   };
