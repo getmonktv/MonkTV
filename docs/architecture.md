@@ -597,7 +597,7 @@ is not checked. es-check gates the TV builds' syntax.
 
 TypeScript only, configs and scripts included. Node runs `.ts` itself (type stripping: erasable syntax only, imports
 name the `.ts` file); the root `tsconfig.json` typechecks what Node runs or loads as a tool's config (scripts,
-`fixtures/iptv`, the root `vitest.config.ts`, the Expo, Metro, React Native and Babel configs of `apps/native` and
+`fixtures/iptv`, `tests/`, the root `vitest.config.ts`, the Expo, Metro, React Native and Babel configs of `apps/native` and
 `apps/vega`, which are ESM: `"type": "module"`). Expo evaluates `app.config.ts` as CommonJS through its own
 transform: no `import.meta` there.
 `scripts/ts-only.ts` (first in `pnpm check`) fails on any `.js`/`.mjs`/`.cjs`/`.jsx` outside its allowlist; the only
@@ -609,11 +609,11 @@ file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles
   in `src/` (its README › Tests). Unit tests never wait on real timers meant for servers: the sources' host spacing (`http.ts` `spacing`) is
   shortened in tests.
 - `tests/` (the mocks, `build-contents.ts`, `test-streams.ts`) is TypeScript that Node runs as it is (type stripping:
-  erasable syntax only, imports name their `.ts` files), typechecked by `tests/tsconfig.json`; the mocks export the
+  erasable syntax only, imports name their `.ts` files), typechecked by the root `tsconfig.json` (`pnpm check`'s "typecheck node"); the mocks export the
   types of what they answer, and tests import them by their `.ts` names.
 
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
-  and PINs, the guide and channels, search, Library, keys and taps through the sections), 60 tests on 8
+  and PINs, the guide and channels, search, Library, keys and taps through the sections), about 120 tests on 8
   workers (about 2 min), each worker with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed:
   screenshots are looked at instead. Playwright on a production build of the web target (`vite preview`;
   `MONKTV_E2E_BUILD=1` keeps `?phone=1` and `?look=`) in Chromium (keys at 1920×1080, taps at 390×844), offline against
