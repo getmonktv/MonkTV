@@ -6,8 +6,8 @@ import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
-import { formatNumber, formatTime, useLang, useStrings } from '../../i18n';
-import { nav } from '../../nav';
+import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
+import { nav } from '../nav';
 import {
   messageTone,
   player,
@@ -17,9 +17,9 @@ import {
   useWaiting,
   type PlayMessage,
   type Playing,
-} from '../../play';
-import { platform } from '../../platform';
-import { sources, user, useKids, useSources, useUser } from '../../state';
+} from '../play';
+import { platform } from '../platform';
+import { sources, user, useKids, useSources, useUser } from '../state';
 import {
   font,
   Chip,
@@ -55,10 +55,10 @@ import {
   type Tone,
   type Ui,
   SyncNote,
-} from '../../ui';
-import { useFrame, useInitialFocus } from '../../shell/screen';
-import { openSettings } from '../../shell/sections';
-import { useVideoBox, type VideoBox } from '../../shell/video';
+} from '../ui';
+import { useFrame, useInitialFocus } from '../shell/screen';
+import { openSettings } from '../shell/sections';
+import { useVideoBox, type VideoBox } from '../shell/video';
 import { useGuideFor, useLiveData, useNow, useRow } from './data';
 import {
   liveRow,

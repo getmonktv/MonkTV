@@ -14,7 +14,7 @@ import {
   type SourceKind,
 } from '@monktv/sources';
 import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
-import { groupMatch } from '../live/model';
+import { groupMatch } from '../../live/model';
 
 export type AddErrorKey = Exclude<SourceErrorReason, 'not-ready'> | 'empty' | 'missing' | 'other';
 /** Sign-in fields; 'playlist' is a question, not a field. */

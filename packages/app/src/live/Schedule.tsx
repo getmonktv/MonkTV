@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
-import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
-import { useUser } from '../../state';
+import { formatDay, formatTime, useLang, useStrings, type Lang } from '../i18n';
+import { useUser } from '../state';
 import {
   font,
   Button,
@@ -24,7 +24,7 @@ import {
   FilterChip,
   Inverted,
   type Ui,
-} from '../../ui';
+} from '../ui';
 import { dayStart, days, kept, nearDay, programmeAt } from './grid';
 import { useDescription, useLoadedGuide, useNow } from './data';
 import type { LiveRow } from './model';

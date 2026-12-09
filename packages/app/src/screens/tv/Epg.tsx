@@ -31,12 +31,12 @@ import {
   useUi,
 } from '../../ui';
 import { useUser } from '../../state';
-import { useGuideFor, useNow, useRow } from '../live/data';
-import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snap } from '../live/grid';
-import { progressOf, type Rows } from '../live/model';
-import { LogoPlate, Star, pe, usePlayingKey } from '../live/parts';
-import { dayName } from '../live/Schedule';
-import { strings as liveStrings } from '../live/strings';
+import { useGuideFor, useNow, useRow } from '../../live/data';
+import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snap } from '../../live/grid';
+import { progressOf, type Rows } from '../../live/model';
+import { LogoPlate, Star, pe, usePlayingKey } from '../../live/parts';
+import { dayName } from '../../live/Schedule';
+import { strings as liveStrings } from '../../live/strings';
 import { strings } from './strings';
 
 export interface GridState {

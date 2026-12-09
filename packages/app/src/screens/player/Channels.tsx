@@ -37,9 +37,9 @@ import {
   MotionView,
   useFrom,
 } from '../../ui';
-import { dayStart, programmeAt } from '../live/grid';
-import { playsAlready, useGuides, useLive, useLoadedGuide, useNow, useRow } from '../live/data';
-import type { LiveRow, RailEntry, Rows, SourceLive } from '../live/model';
+import { dayStart, programmeAt } from '../../live/grid';
+import { playsAlready, useGuides, useLive, useLoadedGuide, useNow, useRow } from '../../live/data';
+import type { LiveRow, RailEntry, Rows, SourceLive } from '../../live/model';
 import {
   BAR_H,
   GroupSheet,
@@ -52,9 +52,9 @@ import {
   useRailCell,
   useRailRest,
   type ListUi,
-} from '../live/parts';
-import { ProgrammeRow, Schedule, catchupOf, dayName, scheduleDays } from '../live/Schedule';
-import { strings as liveStrings } from '../live/strings';
+} from '../../live/parts';
+import { ProgrammeRow, Schedule, catchupOf, dayName, scheduleDays } from '../../live/Schedule';
+import { strings as liveStrings } from '../../live/strings';
 import { strings } from './strings';
 
 type ListFocusKeyed = ListFocus & { prefix: string };

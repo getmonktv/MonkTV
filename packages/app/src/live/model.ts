@@ -12,7 +12,7 @@ import {
   type Programme,
   type Source,
 } from '@monktv/sources';
-import { groupHidden, groupShut, orderNames, type GroupPrefs, type OpenGroups } from '../../state/settings';
+import { groupHidden, groupShut, orderNames, type GroupPrefs, type OpenGroups } from '../state/settings';
 
 /** One source's channels and guide, as loaded for Live, the Guide and Search. */
 export interface SourceLive {

@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { onChannelsChanged, type Guide, type Programme, type Source } from '@monktv/sources';
-import { useStrings } from '../../i18n';
-import { player } from '../../play';
+import { useStrings } from '../i18n';
+import { player } from '../play';
 import {
   adultShown,
   openGroups,
@@ -21,7 +21,7 @@ import {
   useSettings,
   useUser,
   type UserEntry,
-} from '../../state';
+} from '../state';
 import {
   buildRail,
   createEpgBatcher,
@@ -39,7 +39,7 @@ import {
   type SourceLive,
 } from './model';
 import { strings } from './strings';
-import { atRest } from '../../ui';
+import { atRest } from '../ui';
 
 export interface LiveData {
   sources: readonly SourceLive[];

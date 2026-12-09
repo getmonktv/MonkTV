@@ -87,7 +87,7 @@ import {
   useLive,
   useNow,
   useRow,
-} from '../live/data';
+} from '../../live/data';
 import {
   GLIDE_STOP,
   atHour,
@@ -104,7 +104,7 @@ import {
   shiftStart,
   spanOf,
   windowSec,
-} from '../live/grid';
+} from '../../live/grid';
 import {
   allOf,
   createNumberEntry,
@@ -116,7 +116,7 @@ import {
   type LiveRow,
   type RailEntry,
   type Rows,
-} from '../live/model';
+} from '../../live/model';
 import {
   BAR_H,
   RowCell,
@@ -135,9 +135,9 @@ import {
   useMiniBox,
   usePreview,
   type Preview,
-} from '../live/parts';
-import { Schedule, dayName } from '../live/Schedule';
-import { strings as liveStrings, type LiveStrings } from '../live/strings';
+} from '../../live/parts';
+import { Schedule, dayName } from '../../live/Schedule';
+import { strings as liveStrings, type LiveStrings } from '../../live/strings';
 import {
   GridSkeleton,
   GuideRow,

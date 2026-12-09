@@ -23,7 +23,7 @@ import {
   type RailEntry,
   type Rows,
   type SourceLive,
-} from '../src/screens/live/model';
+} from '../src/live/model';
 import {
   SNAP_SEC,
   clipped,
@@ -38,7 +38,7 @@ import {
   programmeAt,
   shiftStart,
   windowSec,
-} from '../src/screens/live/grid';
+} from '../src/live/grid';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
 

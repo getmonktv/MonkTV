@@ -29,7 +29,7 @@ import {
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
-import { FadeIn } from '../live/parts';
+import { FadeIn } from '../../live/parts';
 import { discoverRow, rowById, useGenres, useGridList, useLists, useWatched } from './data';
 import { filtersOf, posterGrid } from './model';
 import { strings } from './strings';

@@ -40,7 +40,7 @@ import {
   useAvailable,
   user,
 } from '../../state';
-import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
+import { liveChoice, nowSec, startLive, useLive, useNow } from '../../live/data';
 import {
   matchGroups,
   nowNextOf,
@@ -51,10 +51,10 @@ import {
   type LiveRow,
   type RailEntry,
   type Rows,
-} from '../live/model';
-import { Schedule } from '../live/Schedule';
-import { strings as liveStrings } from '../live/strings';
-import { nearDay } from '../live/grid';
+} from '../../live/model';
+import { Schedule } from '../../live/Schedule';
+import { strings as liveStrings } from '../../live/strings';
+import { nearDay } from '../../live/grid';
 import { useGridList, useLists, useWatched } from '../browse/data';
 import { FilterChips, FilterDialog, rowNext, type FilterId } from '../browse/Filters';
 import { GridArea } from '../browse/Grid';

@@ -1,4 +1,4 @@
-import type { Dict } from '../../i18n';
+import type { Dict } from '../i18n';
 
 export interface LiveStrings {
   categoryA11y: string;

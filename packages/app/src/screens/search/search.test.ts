@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Guide, GuideHit, Programme, Source } from '@monktv/sources';
 import { listOf } from '@monktv/sources/testing';
 import { testKv } from '../../../test/kv';
-import { liveIndex, type SourceLive } from '../live/model';
+import { liveIndex, type SourceLive } from '../../live/model';
 import {
   DEBOUNCE_MS,
   PROGRAMME_AHEAD,

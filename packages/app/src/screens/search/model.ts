@@ -5,7 +5,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import { channelLabel, foldText, type Programme } from '@monktv/sources';
 import type { Title } from '@monktv/catalog';
-import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '../live/model';
+import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '../../live/model';
 
 /** One letter is searched too. */
 export const DEBOUNCE_MS = 260;
