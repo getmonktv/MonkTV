@@ -6,6 +6,7 @@
 // elsewhere it follows the fields.
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { View } from 'react-native';
+import { kindAvailable } from '@monktv/sources';
 import { platform } from '../../platform';
 import { plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
@@ -73,8 +74,6 @@ const KIND_ICON: Record<AddKind, IconName> = {
   stremio: 'addon',
   link: 'link',
 };
-/** Portals need headers a browser cannot send: web and TV builds offer them dimmed. */
-const PORTALS = !platform.webSecurity;
 
 /** The settings entry of the chooser: what a form added from it leaves along with itself. */
 const isChooser = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
@@ -110,7 +109,7 @@ export function KindList({
   const u = useUi();
   useInitialFocus(focus ?? 'add-kind-link');
   const line = (k: AddKind): ReactElement => {
-    const off = k === 'stalker' && !PORTALS;
+    const off = k !== 'link' && !kindAvailable(k);
     const key = `add-kind-${k}`;
     // Why it is dimmed: on the right where there is room, else in place of the note.
     const why = !off ? { chevron: true } : u.stacked ? { note: t.appOnly } : { value: t.appOnly };

@@ -5,6 +5,9 @@ import type { Claim } from '../core/registry';
 import type { SourceInput } from '../types';
 import { parseQuery, parseUrl, queryValue } from '../core/url';
 
+/** Portals need request headers that the browser-based builds cannot send: elsewhere this build has them. */
+export const portalsHere = (): boolean => !platform.webSecurity;
+
 const PORTAL_RE = /\/c(\/(index\.html?)?)?$|\/stalker_portal(\/|$)|\/(portal|load)\.php$/i;
 
 /** 00:1A:79:12:34:56, also typed without separators or with dashes; '' when it is not a MAC. */
@@ -38,6 +41,6 @@ export function detectStalker(input: SourceInput, url: string): Claim[] {
   }
   const c: Claim = { kind: 'stalker', score: 95, data };
   // Web builds refuse portals in the probe, before asking for anything.
-  if (!data.mac && !platform.webSecurity) c.needs = ['mac'];
+  if (!data.mac && portalsHere()) c.needs = ['mac'];
   return [c];
 }

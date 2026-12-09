@@ -4,7 +4,6 @@
 // the User-Agent goes with the stream (a redirect could take portal headers elsewhere).
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
-import { platform } from '@monktv/platform';
 import { get, jsonItems, readAll, statusError, streamError } from '../core/http';
 import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
@@ -18,6 +17,7 @@ import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
 import { isAbort, obj, pacer, raceAbort } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
+import { portalsHere } from './detect';
 import type { Source, SourceEntry, StreamOptions } from '../types';
 
 /** Only what the user typed, plus where the probe found the API. */
@@ -507,7 +507,7 @@ function playable(raw: string, l: Login, endpoint: string): string {
 // ── Probe and source ──
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
-  if (platform.webSecurity)
+  if (!portalsHere())
     throw new SourceError(
       'app-only',
       'Stalker portals need request headers that browser-based builds (web, Tizen, webOS, VIDAA, desktop) cannot send.',

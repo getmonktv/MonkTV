@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
-import { addSource, openSource, SourceError } from '../src/index';
+import { addSource, kindAvailable, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { add, allChannels, kvWrites, signal, startIptvMock } from './helpers';
 import type { Mock } from './helpers';
@@ -47,8 +47,11 @@ describe('adding', () => {
   });
 
   it('web builds refuse portals before any request', async () => {
+    expect(kindAvailable('stalker')).toBe(true);
     web(true);
     try {
+      expect(kindAvailable('stalker')).toBe(false);
+      expect(kindAvailable('xtream')).toBe(true);
       expect(await reason(addSource({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC }, signal()))).toBe(
         'app-only',
       );

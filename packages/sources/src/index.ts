@@ -103,6 +103,13 @@ export async function openSource(entry: SourceEntry): Promise<Source> {
   return (await kind.load()).open(entry);
 }
 
+/** Whether this build can add a source of `kind` and use it: false for a kind whose probe refuses it here
+ *  ('app-only'). Static, no request. */
+export function kindAvailable(kind: SourceKind): boolean {
+  const k = kinds[kind];
+  return !!k && (k.available?.() ?? true);
+}
+
 /** What a source gives: as saved with it, else as its kind or its stored data says (an entry saved before `offers`).
  *  Reads no network. */
 export async function offersOf(entry: SourceEntry): Promise<Offers> {

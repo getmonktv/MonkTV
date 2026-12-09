@@ -3,7 +3,7 @@
 import type { Need, Offers, Source, SourceEntry, SourceInput, SourceKind } from '../types';
 import { detectJellyfin } from '../jellyfin/detect';
 import { detectM3u } from '../m3u/detect';
-import { detectStalker } from '../stalker/detect';
+import { detectStalker, portalsHere } from '../stalker/detect';
 import { detectStremio } from '../stremio/detect';
 import { detectXtream } from '../xtream/detect';
 
@@ -39,6 +39,8 @@ export interface Kind {
   detect(input: SourceInput, url: string): Claim[];
   /** What every source of this kind gives; absent when each says (its probe, Source.offers). */
   offers?: Offers;
+  /** Whether this build can add and use it (its probe throws 'app-only' where not); absent: always. */
+  available?(): boolean;
   load(): Promise<KindModule>;
 }
 
@@ -47,7 +49,7 @@ const IPTV: Offers = { video: true, channels: true, films: true, series: true };
 export const kinds: Record<SourceKind, Kind | undefined> = {
   xtream: { detect: detectXtream, load: () => import('../xtream'), offers: IPTV },
   m3u: { detect: detectM3u, load: () => import('../m3u'), offers: { video: true, channels: true } },
-  stalker: { detect: detectStalker, load: () => import('../stalker'), offers: IPTV },
+  stalker: { detect: detectStalker, load: () => import('../stalker'), offers: IPTV, available: portalsHere },
   jellyfin: {
     detect: detectJellyfin,
     load: () => import('../jellyfin'),
