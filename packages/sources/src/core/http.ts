@@ -1,6 +1,6 @@
-// The only way this package talks to servers. Per host (scheme://host:port) one request at a time, held until its body
-// is read or cancelled, with a short spacing between starts: panels ban clients that burst. A 429/503 blocks the host
-// for its Retry-After (clamped), a 401/403 blocks it for 5 minutes, so a sync never hammers a server that said no.
+// The only way this package talks to servers. IPTV panels ban clients that send bursts, so each server (its origin)
+// serves one request at a time, and background requests start a little apart. When a server refuses a login or asks
+// for a pause, the source that asked leaves it alone for a while; a request the user is waiting for always goes through.
 // GETs stay simple requests (no headers where browser rules apply), so CORS needs no preflight unless a kind asks.
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
@@ -10,19 +10,24 @@ import { byteMeter } from './progress';
 import { parseUrl } from './url';
 import { abortError, pacer, raceAbort } from './util';
 
-/** Spacing between request starts on one host, ms (tests shorten it: test/helpers.ts). */
+/** The least time between two request starts on one server, ms. Read on every request, so tests can shorten it. */
 export const spacing = { ms: 200 };
 const HEAD_TIMEOUT_MS = 20_000;
 const BODY_IDLE_MS = 30_000;
 const CHUNK_MAX = 16 * 1024;
-const AUTH_COOLDOWN_MS = 300_000;
-const RETRY_AFTER_MS: [number, number, number] = [30_000, 900_000, 60_000]; // min, max, default
+/** How long a refused login keeps the source away from that server. */
+const LOGIN_REFUSED_MS = 5 * 60_000;
+/** How long a "slow down" (429/503) keeps the source away: its Retry-After, kept between the bounds. */
+const PAUSE_SHORTEST_MS = 30_000;
+const PAUSE_LONGEST_MS = 15 * 60_000;
+const PAUSE_UNSAID_MS = 60_000;
 
 export interface GetOptions {
   signal: AbortSignal;
-  /** Who is asking (a source id): a refusal blocks only this scope on that host. */
+  /** The source asking (its id). A server's refusal keeps away only this scope; none is the empty scope. */
   scope?: string;
-  /** User-initiated (adding a source, Play): ignore an earlier refusal, and no spacing. */
+  /** The user is waiting (adding a source, Play): an earlier refusal does not stop it and it is not spaced. It still
+   *  waits for the request in progress on that server. */
   force?: boolean;
   /** Time allowed for the response head, ms. */
   timeout?: number;
@@ -54,34 +59,122 @@ export interface Res {
   body: Body;
 }
 
-interface Lane {
-  tail: Promise<void>;
-  nextAt: number;
+/** One server's line: whether a request holds it, who waits for it in arrival order, and when the last one started. */
+interface Server {
+  busy: boolean;
+  waiting: (() => void)[];
+  startedAt: number;
 }
-const lanes = new Map<string, Lane>();
-const blocks = new Map<string, { until: number; reason: SourceErrorReason }>();
+const servers = new Map<string, Server>();
+
+/** What a server said no to, by scope then origin. Kept in memory only: a reload forgets it. */
+interface Refusal {
+  until: number;
+  reason: SourceErrorReason;
+}
+const refusals = new Map<string, Map<string, Refusal>>();
+
+/** Fails at once when this scope's last answer from the server told it to stay away and that time has not passed. */
+function honourRefusal(scope: string, origin: string): void {
+  const byServer = refusals.get(scope);
+  const r = byServer?.get(origin);
+  if (!byServer || !r) return;
+  const left = r.until - Date.now();
+  if (left <= 0) {
+    byServer.delete(origin);
+    if (!byServer.size) refusals.delete(scope);
+    return;
+  }
+  if (r.reason === 'auth') throw new SourceError('auth', 'The server refused the login recently.');
+  throw new SourceError(r.reason, `The server asked to wait. Try again in ${Math.ceil(left / 1000)} s.`);
+}
+
+/** Remembers a refused login (401/403) or a request to slow down (429/503); a newer answer replaces an older one. */
+function noteRefusal(scope: string, origin: string, status: number, retryAfter: string | null): void {
+  let r: Refusal;
+  if (status === 401 || status === 403) r = { until: Date.now() + LOGIN_REFUSED_MS, reason: 'auth' };
+  else if (status === 429 || status === 503) r = { until: Date.now() + pauseFor(retryAfter), reason: 'unreachable' };
+  else return;
+  let byServer = refusals.get(scope);
+  if (!byServer) refusals.set(scope, (byServer = new Map()));
+  byServer.set(origin, r);
+}
+
+/** Retry-After in ms: whole seconds or an HTTP date. Kept within bounds so a typo cannot lock a source out for days,
+ *  nor let it come back in a second. */
+function pauseFor(header: string | null): number {
+  const text = (header ?? '').trim();
+  const asked = /^\d+$/.test(text)
+    ? Number(text) * 1000
+    : /[a-z]/i.test(text)
+      ? Date.parse(text) - Date.now()
+      : Number.NaN;
+  if (Number.isNaN(asked)) return PAUSE_UNSAID_MS;
+  return asked < PAUSE_SHORTEST_MS ? PAUSE_SHORTEST_MS : asked > PAUSE_LONGEST_MS ? PAUSE_LONGEST_MS : asked;
+}
+
+/** Gives the server to the first request waiting for it, or marks it free. */
+function passOn(server: Server): void {
+  const next = server.waiting.shift();
+  if (next) next();
+  else server.busy = false;
+}
+
+/**
+ * Waits for this request's turn on the server, then for the spacing, and returns the function that frees the server
+ * for the next one in line (safe to call more than once). An abort while waiting rejects and leaves the line, so
+ * whoever is behind still waits only for those ahead of it.
+ */
+async function takeTurn(origin: string, signal: AbortSignal, force: boolean): Promise<() => void> {
+  if (signal.aborted) throw abortError();
+  let server = servers.get(origin);
+  if (!server) servers.set(origin, (server = { busy: false, waiting: [], startedAt: -Infinity }));
+  const line = server;
+  if (!line.busy) line.busy = true;
+  else {
+    let given = false;
+    let wake!: () => void;
+    const turn = new Promise<void>((resolve) => {
+      wake = () => {
+        given = true;
+        resolve();
+      };
+    });
+    line.waiting.push(wake);
+    try {
+      await raceAbort(turn, signal);
+    } catch (e) {
+      // Given the server just as the abort came: hand it on. Still in line: step out of it.
+      if (given) passOn(line);
+      else line.waiting.splice(line.waiting.indexOf(wake), 1);
+      throw e;
+    }
+  }
+  let holding = true;
+  const free = (): void => {
+    if (!holding) return;
+    holding = false;
+    passOn(line);
+  };
+  // Never more than one spacing: a device clock set back must not stall the server.
+  const gap = force ? 0 : Math.min(spacing.ms, line.startedAt + spacing.ms - Date.now());
+  if (gap > 0) {
+    try {
+      await raceAbort(new Promise<void>((r) => setTimeout(r, gap)), signal);
+    } catch (e) {
+      free();
+      throw e;
+    }
+  }
+  // A forced request counts as a start too: the background request after it is spaced from it.
+  line.startedAt = Date.now();
+  return free;
+}
 
 const pageIsHttps = (): boolean => {
   const loc = (globalThis as { location?: { protocol?: string } }).location;
   return !!loc && loc.protocol === 'https:';
 };
-
-const wait = (ms: number, signal: AbortSignal): Promise<void> =>
-  ms <= 0
-    ? Promise.resolve()
-    : raceAbort(
-        new Promise<void>((r) => {
-          setTimeout(r, ms);
-        }),
-        signal,
-      );
-
-function retryAfter(h: string | null): number {
-  let ms = RETRY_AFTER_MS[2];
-  if (h && /^\s*\d+\s*$/.test(h)) ms = Number(h) * 1000;
-  else if (h && !isNaN(Date.parse(h))) ms = Date.parse(h) - Date.now();
-  return Math.min(RETRY_AFTER_MS[1], Math.max(RETRY_AFTER_MS[0], ms));
-}
 
 /** The SourceError for an HTTP status that is not 2xx. */
 export function statusError(status: number): SourceError {
@@ -117,33 +210,10 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
   const web = platform.webSecurity;
   if (web && u.scheme === 'http' && pageIsHttps())
     throw new SourceError('blocked-here', 'An https page cannot reach an http:// server. Open the app over http://.');
-  const scopeKey = `${o.scope ?? ''}|${u.origin}`;
-  const block = blocks.get(scopeKey);
-  if (block && !o.force && Date.now() < block.until) {
-    const s = Math.ceil((block.until - Date.now()) / 1000);
-    throw new SourceError(
-      block.reason,
-      block.reason === 'auth'
-        ? 'The server refused the login recently.'
-        : `The server asked to wait. Try again in ${s} s.`,
-    );
-  }
-
-  let lane = lanes.get(u.origin);
-  if (!lane) lanes.set(u.origin, (lane = { tail: Promise.resolve(), nextAt: 0 }));
-  let release!: () => void;
-  const mine = new Promise<void>((r) => {
-    release = r;
-  });
-  const prev = lane.tail;
-  lane.tail = prev.then(() => mine);
-  let held = true;
-  const free = (): void => {
-    if (held) {
-      held = false;
-      release();
-    }
-  };
+  const scope = o.scope ?? '';
+  // A refused request is not queued and does not count as a start: nothing reaches the server.
+  if (!o.force) honourRefusal(scope, u.origin);
+  let free = (): void => undefined;
 
   const ac = new AbortController();
   // After the head, an abort also cancels the body: a caller that stops reading must not hold the lane.
@@ -153,11 +223,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let res: Response;
   try {
-    await raceAbort(prev, o.signal);
-    // Capped: a device clock set back must not stall the host. A request the user is waiting for (Play, adding a
-    // source) is not spaced: it runs between a closed stream and the next one.
-    if (!o.force) await wait(Math.min(spacing.ms, lane.nextAt - Date.now()), o.signal);
-    lane.nextAt = Date.now() + spacing.ms;
+    free = await takeTurn(u.origin, o.signal, !!o.force);
     o.signal.addEventListener('abort', onAbort);
     timer = setTimeout(() => {
       timedOut = true;
@@ -190,6 +256,8 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
   }
 
   const status = res.status;
+  // Forced or not, the answer is remembered: the background requests of this scope then leave the server alone.
+  noteRefusal(scope, u.origin, status, res.headers.get('retry-after'));
   const end = (): void => {
     free();
     o.signal.removeEventListener('abort', onAbort);
@@ -220,10 +288,6 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
       res.type !== 'cors' && res.type !== 'opaque',
       o.onBytes,
     );
-  if (status === 401 || status === 403) blocks.set(scopeKey, { until: Date.now() + AUTH_COOLDOWN_MS, reason: 'auth' });
-  else if (status === 429 || status === 503)
-    blocks.set(scopeKey, { until: Date.now() + retryAfter(res.headers.get('retry-after')), reason: 'unreachable' });
-
   const body: Body = {
     async read() {
       if (ended) return undefined;
@@ -287,11 +351,10 @@ export function bounded(body: Body, max = CHUNK_MAX): Body {
   };
 }
 
-/** Forgets the refusals that blocked `scope` (its source was replaced or removed). */
+/** Forgets every refusal remembered for exactly this scope, on all servers: its source was replaced or removed, so a
+ *  new login deserves a fresh try. */
 export function unblock(scope: string): void {
-  blocks.forEach((_b, k) => {
-    if (k.slice(0, scope.length + 1) === `${scope}|`) blocks.delete(k);
-  });
+  refusals.delete(scope);
 }
 
 /** Reads a whole body; past `max` bytes it cancels and fails. */
