@@ -51,6 +51,7 @@ pnpm e2e:iphone    # @phone tests in WebKit
 pnpm e2e:vidaa     # VIDAA's user agent and key codes
 pnpm perf          # the webOS build at CPU throttle (takes minutes)
 node scripts/old-engines.ts 38   # the webOS build in Chromium 38, 53 or 68 (Docker)
+pnpm showcase      # the README's screenshots and clips into docs/media/ (needs ffmpeg and libwebp)
 ```
 
 Run `pnpm fixtures` once first; in a worktree outside the main checkout set
