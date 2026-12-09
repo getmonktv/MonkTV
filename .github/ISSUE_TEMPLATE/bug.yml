@@ -1,0 +1,59 @@
+name: Bug
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Never paste a playlist URL, a server address, a username, a password or a MAC address, here or in a
+        screenshot. Describe the source by its kind only.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you saw instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - iPhone or iPad
+        - Android phone or tablet
+        - Android TV or Google TV
+        - Fire TV
+        - Apple TV
+        - Samsung TV (Tizen)
+        - LG TV (webOS)
+        - Hisense TV (VIDAA)
+        - Desktop (macOS, Windows, Linux)
+        - Web browser
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and system version
+      placeholder: e.g. iPhone 15, iOS 26.1 / LG OLED C3, webOS 23 / Chrome 140 on Windows
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source kind
+      options:
+        - Xtream
+        - M3U playlist
+        - Stalker portal
+        - Jellyfin
+        - Stremio add-on
+        - No source involved
+  - type: input
+    id: version
+    attributes:
+      label: MonkTV version
+      description: Settings › About.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots (with no credentials in them), how often it happens, whether it worked before.

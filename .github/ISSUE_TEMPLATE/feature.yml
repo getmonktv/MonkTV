@@ -1,0 +1,25 @@
+name: Idea
+description: Something MonkTV could do.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        MonkTV stays minimal on purpose: few screens, few options. Ideas that make watching simpler have the best
+        chance.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What gets in your way today
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like instead
+    validations:
+      required: true
+  - type: input
+    id: devices
+    attributes:
+      label: Which devices it matters on

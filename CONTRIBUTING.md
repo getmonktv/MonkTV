@@ -1,0 +1,72 @@
+# Contributing
+
+Thanks for helping. MonkTV is in alpha: things move, and some platforms have never run on a real device
+([docs/handoff.md](docs/handoff.md) says which). Small, focused changes are the easiest to take.
+
+## Before you start
+
+- **Bugs**: open an issue with the template. Say the device, the build and the source kind (Xtream, M3U, Stalker,
+  Jellyfin, Stremio add-on), never the source itself.
+- **Features**: open an issue first. MonkTV stays minimal on purpose; an idea that adds a screen or an option is
+  discussed before it is built.
+- **Security**: never in a public issue. See [SECURITY.md](SECURITY.md).
+
+## The rules that never bend
+
+The full list is in [CLAUDE.md](CLAUDE.md) (it is written for people and coding agents alike). The ones a change most
+often breaks:
+
+- **One IPTV connection, always.** Never open a second stream while one is open, never preload or probe a stream, and
+  close the old one (cancel its requests and wait for that) before opening the next. No fixed waits.
+- **No server or proxy of ours**, no transcoding or remuxing. If a platform cannot play something, the app says why.
+- **Credentials and links stay on the device**: never in logs, errors, issues, commits, screenshots or metadata
+  requests.
+- **One codebase.** Platform differences live in packages behind a common API; the app never knows which
+  implementation it runs on, and each build contains only its platform's code.
+- **TypeScript only**, configs and scripts included; lean on inferred types.
+
+## Set up
+
+You need Node 26+ and pnpm (`corepack enable` gives you the right version), and ffmpeg for the test media.
+
+```sh
+pnpm install
+pnpm fixtures   # test media into test-streams/ (needs ffmpeg)
+pnpm dev        # the web app on the Vite dev server
+```
+
+Without a TMDB key the web app uses Cinemeta (English only). To use TMDB, put your own key in `.env.local` as
+`MONKTV_TMDB_KEY`; it is gitignored and must never be committed. Native, desktop and TV builds:
+[docs/handoff.md](docs/handoff.md) and each app's README under [apps/](apps).
+
+## Find your way
+
+- [docs/architecture.md](docs/architecture.md): where code lives, how a platform is picked, the mechanisms and the
+  traps. Read it before changing a package, the player or a source.
+- Each package (`packages/*`, `apps/*`) has a README with its API.
+- UI: [docs/design.md](docs/design.md) (how every screen looks), [docs/motion.md](docs/motion.md) (how it moves),
+  [docs/platforms.md](docs/platforms.md) (each ecosystem's conventions: back, focus, long press, safe areas).
+- Words on screen live in a `strings.ts` beside the screen that shows them, in English and Italian. A new string needs
+  both.
+
+## Check your change
+
+```sh
+pnpm check      # types, lint, formatting, unit tests, every web and TV build
+pnpm e2e        # user-like browser tests against the mock servers (first: pnpm exec playwright install chromium)
+pnpm format     # formats the files
+```
+
+Tests are silent and use the mock servers in `tests/`; they never touch a real account. For a UI change, test it like
+a user (touch on a phone size, arrow keys at 1920×1080 for a TV) in both Day and Night, and attach screenshots to the
+pull request. A passing test does not prove that a video is visible: look at it.
+
+## Pull requests
+
+- One change per pull request, in small commits. Each commit passes `pnpm check` and updates the docs it makes stale.
+- The commit message says what changed and why, in plain English.
+- Fix the cause in the layer it belongs to, not a workaround above it.
+- Code, docs and messages describe MonkTV on its own terms: no other app is named as a model.
+
+By opening a pull request you agree that your contribution is licensed under the [MPL-2.0](LICENSE), the project's
+licence. The MonkTV name and logo are not part of that licence: see [TRADEMARKS.md](TRADEMARKS.md).
