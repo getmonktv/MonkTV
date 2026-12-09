@@ -87,10 +87,11 @@ export function NoSources({ onAdd }: { onAdd(): void }): ReactElement {
   );
 }
 
-export function Actions({ play, saved }: { play(): void; saved: boolean }): ReactElement {
+// A row of buttons: `Actions` spaces them with margins (the TV builds' Chromium 68 has no flex gap).
+export function TitleActions({ play, saved }: { play(): void; saved: boolean }): ReactElement {
   const u = useUi();
   return (
-    <View style={{ flexDirection: 'row', gap: u.gap }}>
+    <Actions>
       <Button play label="Resume S1 E3" focusKey="title-play" onPress={play} />
       <Button
         label="Watchlist"
@@ -105,7 +106,7 @@ export function Actions({ play, saved }: { play(): void; saved: boolean }): Reac
       <Text variant="caption" tone="ash">
         One stream at a time.
       </Text>
-    </View>
+    </Actions>
   );
 }
 // A Settings section: its rows in one block, a hairline between them (a row left out is no row).
