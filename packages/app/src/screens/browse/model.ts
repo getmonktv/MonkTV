@@ -34,21 +34,23 @@ export interface Scan {
   seen: number;
   tries: number;
 }
-/** Pages in a row that add nothing to show before the grid waits for Load more. */
+/** Pages in a row that add nothing new before the grid stops and offers Load more: enough to get past a stretch of
+ *  watched titles, few enough that a list of nothing but those does not page on alone. */
 export const SCAN = 5;
 
-/** The next step of such a grid showing `shown` titles: the next page until it shows `need` (a view's worth, or more
- *  once its end was reached), none at the list's end or after a failed page, a pause (Load more) after SCAN pages in
- *  a row that showed nothing new. */
+/** What a grid that leaves titles out does next, now that it shows `shown`: load another page while it shows fewer than
+ *  it wants, stop at the list's end or after a failed page, and pause for Load more after SCAN pages in a row that
+ *  showed nothing new. `s` keeps the count between calls. */
 export function scanStep(s: Scan, shown: number, list: Pick<ListData, 'done' | 'failed'>): 'load' | 'pause' | 'stop' {
-  if (shown > s.seen) {
-    s.seen = shown;
-    s.tries = 0;
+  // Something new showed: the count of pages that added nothing starts again.
+  if (shown > s.seen) Object.assign(s, { seen: shown, tries: 0 });
+  const finished = shown >= s.need || list.done || !!list.failed;
+  if (finished) return 'stop';
+  if (s.tries < SCAN) {
+    s.tries += 1;
+    return 'load';
   }
-  if (shown >= s.need || list.done || list.failed) return 'stop';
-  if (s.tries >= SCAN) return 'pause';
-  s.tries++;
-  return 'load';
+  return 'pause';
 }
 
 /** Columns of at least `min` px in `area` px with `gap` between them, and the width that fills the area. */
@@ -94,87 +96,93 @@ export function failPage(old: ListData | undefined, page: number): ListData {
 
 // ── Discover filters: one model for Search and the Movies / Series grid ──
 
-/** What Discover lists: films, series, or anime (series of TMDB's animation genre and "anime" keyword). */
+/** What Discover lists: films, series, or anime (which TMDB serves as series). */
 export type Kind = 'movie' | 'series' | 'anime';
 export const KINDS: readonly Kind[] = ['movie', 'series', 'anime'];
 export type Sort = 'popular' | 'rated' | 'newest';
 export const SORTS: readonly Sort[] = ['popular', 'rated', 'newest'];
 
+/** What the user picked in Discover. Unset fields filter nothing. */
 export interface Filters {
-  /** Unset: TMDB's popularity, and the chip reads "Sort". An explicit choice (Popular too) is a filter. */
+  /** Absent: popularity, with the Sort chip unset. 'popular' picked by hand is a choice of its own. */
   sort?: Sort;
-  /** TMDB genre ids in the kind's numbering (anime: the films'). */
+  /** TMDB genre ids in the kind's numbering (anime uses the films'). */
   genres: readonly number[];
-  /** Titles with at least one of the genres (OR), instead of every one (AND). */
+  /** Titles with at least one of the genres, instead of all of them. */
   any?: boolean;
-  /** TMDB score range (whole points) and the fewest votes. */
+  /** Whole-point TMDB score bounds. */
   min?: number;
   max?: number;
+  /** Fewest votes. */
   votes?: number;
-  /** A decade by its first year (OLDEST: the years before the five decades offered). */
+  /** A decade by its first year, or OLDEST for the years before the decades offered. */
   decade?: number;
   /** One year of that decade. */
   year?: number;
-  /** Films: at most this age rating of the catalog's country. */
+  /** Films only: the highest age rating allowed, in the catalog country's scale. */
   cert?: string;
   /** ISO 639-1 original language. */
   lang?: string;
-  /** Titles the user watched (films) or started (series) are left out, after loading. */
+  /** Leave out what the user watched (films) or started (series). Applied to loaded pages, never to the query. */
   hide?: boolean;
 }
-export const NO_FILTERS: Filters = { genres: [] };
 
-/** Whether any filter or sort is chosen (the kind is always set: it is not one). Browse and Search show their
- *  endless grid then, and their rows only when none is. */
+/** The start and the reset of every filter. Shared, so frozen. */
+export const NO_FILTERS: Filters = Object.freeze({ genres: Object.freeze([]) });
+
+/** Whether the user chose anything, a sort included: Browse and Search then show one grid instead of their rows. The
+ *  kind is not a filter, and "any genre" means nothing without genres. */
 export const filtersSet = (f: Filters): boolean =>
-  !!f.sort || f.genres.length > 0 || !!(f.min || f.max || f.votes || f.decade || f.year || f.cert || f.lang || f.hide);
+  f.sort !== undefined || f.genres.length > 0 || CHOICES.some((k) => !!f[k]);
+/** The filters that count as chosen whenever they hold a value. */
+const CHOICES = ['min', 'max', 'votes', 'decade', 'year', 'cert', 'lang', 'hide'] as const;
 
-/** The genres offered per kind, in this order (their names come from the catalog). */
+/** The genres each kind offers, in the order they are shown. */
 export const GENRES: Readonly<Record<Kind, readonly number[]>> = {
   movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 53, 10752, 37],
   series: [10759, 16, 35, 80, 99, 18, 10751, 10762, 9648, 10765, 10768, 37],
   anime: [28, 12, 35, 18, 14, 27, 10749, 878, 9648],
 };
-/** TMDB's numbering of a kind's genres: anime asks TMDB for series. */
+
+/** Anime is asked from TMDB as series. */
 export const genreType = (k: Kind): MediaType => (k === 'movie' ? 'movie' : 'series');
 
-/** A genre id in the numbering of `kind`: films and series name some genres differently (Action → Action & Adventure). */
-function remapGenre(id: number, kind: Kind): number {
-  const tv: Record<number, number> = { 28: 10759, 12: 10759, 14: 10765, 878: 10765, 10752: 10768 };
-  const film: Record<number, number> = { 10759: 28, 10765: 878, 10768: 10752, 10762: 10751 };
-  return (kind === 'series' ? tv[id] : film[id]) ?? id;
-}
+// TMDB merges some film genres into one series genre (Action and Adventure, Fantasy and Science Fiction) and names War
+// differently; Kids has no film genre, so Family stands in. Ids missing here are the same on both sides.
+const TO_SERIES: Readonly<Record<number, number>> = { 28: 10759, 12: 10759, 14: 10765, 878: 10765, 10752: 10768 };
+const TO_FILMS: Readonly<Record<number, number>> = { 10759: 28, 10765: 878, 10768: 10752, 10762: 10751 };
 
-/** The filters for another kind: genres remapped (those without a counterpart dropped), age ratings only for films. */
+/** A genre id in the numbering `kind` keeps its filters in: anime's are films'. */
+const genreFor = (id: number, kind: Kind): number => (kind === 'series' ? TO_SERIES : TO_FILMS)[id] ?? id;
+
+/** The same filters for another kind, so switching keeps the choice: each genre in the new numbering, once, if that
+ *  kind offers it; the age rating only for films, the one kind that has it. */
 export function forKind(f: Filters, kind: Kind): Filters {
-  const genres: number[] = [];
-  for (const g of f.genres) {
-    const id = remapGenre(g, kind);
-    if (GENRES[kind].indexOf(id) >= 0 && genres.indexOf(id) < 0) genres.push(id);
-  }
+  const genres = [...new Set(f.genres.map((g) => genreFor(g, kind)))].filter((g) => GENRES[kind].includes(g));
   const out: Filters = { ...f, genres };
   if (kind !== 'movie') delete out.cert;
   return out;
 }
 
+/** Score choices, highest first. */
 export const RATINGS: readonly number[] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+/** Vote floors offered. */
 export const VOTES: readonly number[] = [50, 100, 500, 1000];
-/** The lower end of the score; past the upper end it drags it along. */
+
+/** The lowest score; a max below it moves up with it, so the range never comes out empty. */
 export function withMin(f: Filters, min: number | undefined): Filters {
-  const out = { ...f, min };
-  if (min && f.max && min > f.max) out.max = min;
-  return out;
-}
-export function withMax(f: Filters, max: number | undefined): Filters {
-  const out = { ...f, max };
-  if (max && f.min && max < f.min) out.min = max;
-  return out;
+  return min && f.max && min > f.max ? { ...f, min, max: min } : { ...f, min };
 }
 
-/** Original languages offered: Japanese, Korean and Hindi, then the app's own languages and two big ones. */
+/** The highest score; a min above it moves down with it. */
+export function withMax(f: Filters, max: number | undefined): Filters {
+  return max && f.min && max < f.min ? { ...f, max, min: max } : { ...f, max };
+}
+
+/** Original languages offered, in the order they are shown. */
 export const LANGUAGES: readonly string[] = ['ja', 'ko', 'hi', 'it', 'en', 'es', 'fr'];
 
-/** Age ratings by country (TMDB filters them for films only), mildest first; elsewhere the filter is off. */
+/** Each country's age ratings, mildest first. A country missing here gets no age-rating filter. */
 export const CERTS: Readonly<Record<string, readonly string[]>> = {
   US: ['G', 'PG', 'PG-13', 'R', 'NC-17'],
   DE: ['0', '6', '12', '16', '18'],
@@ -184,69 +192,91 @@ export const CERTS: Readonly<Record<string, readonly string[]>> = {
   IT: ['T', '6+', '14+', '18+'],
 };
 
-/** The first year the year filter reaches. */
+/** The first year the year filter reaches; as a decade, it stands for every year before the decades offered. */
 export const OLDEST = 1950;
-/** The decades offered, newest first: five, then the years before them down to OLDEST (by first year). */
+
+const decadeOf = (year: number): number => year - (year % 10);
+
+/** The decades offered, newest first: this one, the four before it, then the older years together. */
 export function decades(year: number): number[] {
-  const now = Math.floor(year / 10) * 10;
-  return [now, now - 10, now - 20, now - 30, now - 40, OLDEST];
-}
-/** A decade's inclusive years (OLDEST: up to the oldest full decade offered). */
-export const decadeYears = (decade: number, year: number): { from: number; to: number } =>
-  decade === OLDEST
-    ? { from: OLDEST, to: Math.floor(year / 10) * 10 - 41 }
-    : { from: decade, to: Math.min(decade + 9, year) };
-/** The years of a decade, newest first. */
-export function yearsOf(decade: number, year: number): number[] {
-  const r = decadeYears(decade, year);
-  const out: number[] = [];
-  for (let y = r.to; y >= r.from; y--) out.push(y);
-  return out;
+  const latest = decadeOf(year);
+  return [0, 1, 2, 3, 4].map((back) => latest - back * 10).concat(OLDEST);
 }
 
-/** The filters as TMDB's discover row (only titles out by today, at least 50 votes unless chosen; Top rated
- *  keeps the catalog's higher floor). `region`: the catalog's country, for age ratings. */
-export function filterDef(kind: Kind, f: Filters, region?: string): Extract<RowDef, { kind: 'discover' }> {
-  const def: Extract<RowDef, { kind: 'discover' }> = {
+/** A decade's years, both ends included: the current one stops at this year, and the older years run up to the
+ *  oldest decade offered. */
+export function decadeYears(decade: number, year: number): { from: number; to: number } {
+  if (decade === OLDEST) return { from: OLDEST, to: decadeOf(year) - 41 };
+  return { from: decade, to: Math.min(decade + 9, year) };
+}
+
+/** A decade's years, newest first. */
+export function yearsOf(decade: number, year: number): number[] {
+  const { from, to } = decadeYears(decade, year);
+  return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => to - i);
+}
+
+type DiscoverDef = Extract<RowDef, { kind: 'discover' }>;
+
+/** The TMDB discover row the filters ask for; the catalog turns it into the query. Only titles already out; 50 votes
+ *  at least unless the user set a floor, except Top rated, which keeps the catalog's own higher one. The age rating
+ *  needs films and the country (`region`) whose scale it is in. Hide watched is not here: it filters loaded pages. */
+export function filterDef(kind: Kind, f: Filters, region?: string): DiscoverDef {
+  const sort = f.sort ?? 'popular';
+  // Anime goes to TMDB as series, so its genres take the series' numbering; the user's ids are kept as they are.
+  const genres = kind === 'anime' ? f.genres.map((g) => TO_SERIES[g] ?? g) : [...f.genres];
+  const votes = f.votes ?? (sort === 'rated' ? undefined : 50);
+  const years = f.decade ? decadeYears(f.decade, new Date().getFullYear()) : undefined;
+  return {
     kind: 'discover',
     type: genreType(kind),
-    sort: f.sort ?? 'popular',
+    sort,
     released: true,
+    ...(genres.length ? { genres } : {}),
+    ...(f.any && genres.length > 1 ? { anyGenre: true } : {}),
+    ...(kind === 'anime' ? { anime: true } : {}),
+    ...(f.min ? { rating: f.min } : {}),
+    ...(f.max ? { maxRating: f.max } : {}),
+    ...(votes ? { votes } : {}),
+    // One year wins over its decade.
+    ...(f.year ? { year: f.year } : years ? { years } : {}),
+    ...(f.cert && kind === 'movie' && region ? { cert: { country: region, max: f.cert } } : {}),
+    ...(f.lang ? { language: f.lang } : {}),
   };
-  const genres = kind === 'anime' ? f.genres.map((g) => remapGenre(g, 'series')) : f.genres.slice();
-  if (genres.length) def.genres = genres;
-  if (genres.length > 1 && f.any) def.anyGenre = true;
-  if (kind === 'anime') def.anime = true;
-  if (f.min) def.rating = f.min;
-  if (f.max) def.maxRating = f.max;
-  const votes = f.votes ?? (f.sort === 'rated' ? undefined : 50);
-  if (votes) def.votes = votes;
-  if (f.year) def.year = f.year;
-  else if (f.decade) def.years = decadeYears(f.decade, new Date().getFullYear());
-  if (f.cert && kind === 'movie' && region) def.cert = { country: region, max: f.cert };
-  if (f.lang) def.language = f.lang;
-  return def;
 }
 
-/** One id per kind and filters: a row of the first screen and its grid share their kept first page. Hide watched
- *  filters after loading: the same pages. */
+/** The id a filtered list's pages are kept under. A first-screen row and the grid its View all opens get the same id,
+ *  so the grid starts from the row's pages. It reads the values in a fixed order, so how the filters were built does
+ *  not matter. Hide watched filters the same pages, and Popular picked by hand loads the same pages as no sort, so
+ *  neither changes it. */
 export const filterId = (kind: Kind, f: Filters): string => {
-  const x: Filters = { ...f };
-  delete x.hide;
-  // Popular chosen asks for the same pages as no sort.
-  if (x.sort === 'popular') delete x.sort;
-  return `browse-${kind}-${JSON.stringify(x)}`;
+  const values = {
+    sort: f.sort === 'popular' ? undefined : f.sort,
+    genres: f.genres.join('.') || undefined,
+    any: f.any || undefined,
+    min: f.min,
+    max: f.max,
+    votes: f.votes,
+    decade: f.decade,
+    year: f.year,
+    cert: f.cert,
+    lang: f.lang,
+  };
+  const parts = Object.entries(values).flatMap(([k, v]) => (v === undefined ? [] : [`${k}=${v}`]));
+  return `browse-${kind}-${parts.join(',')}`;
 };
 
-/** Filters read back from a nav entry's params (a row's View all: its sort and genre); anything unknown is left out. */
+/** The filters of a View all grid, from its params: a row passes its sort and first genre. Anything else is not a
+ *  filter, and a value it does not know is dropped. */
 export function filtersOf(p: Readonly<Record<string, unknown>>): Filters {
-  const g = typeof p.genre === 'number' && p.genre > 0 ? p.genre : 0;
-  const out: Filters = { genres: g ? [g] : [] };
-  if (SORTS.indexOf(p.sort as Sort) >= 0) out.sort = p.sort as Sort;
-  return out;
+  const f: Filters = { genres: typeof p.genre === 'number' && p.genre > 0 ? [p.genre] : [] };
+  const sort = SORTS.find((s) => s === p.sort);
+  if (sort) f.sort = sort;
+  return f;
 }
 
-/** Search's Discover rows while no filter is set: sort, vote floor, how recent; Hidden gems is page 2. */
+/** Search's Discover rows, in order. `days`: released in the last that many days. `skip`: the row starts that many
+ *  pages in (Hidden gems: well rated, past the titles everyone already knows); the caller applies it. */
 export const DISCOVER_ROWS = [
   { key: 'trending', sort: 'popular', votes: 50 },
   { key: 'year', sort: 'popular', votes: 20, days: 365 },
@@ -256,36 +286,31 @@ export const DISCOVER_ROWS = [
 ] as const;
 export type DiscoverRowKey = (typeof DISCOVER_ROWS)[number]['key'];
 
-export function discoverRowDef(kind: Kind, r: (typeof DISCOVER_ROWS)[number]): Extract<RowDef, { kind: 'discover' }> {
-  return {
-    ...filterDef(kind, { sort: r.sort, genres: [], votes: r.votes }),
-    ...('days' in r ? { days: r.days } : {}),
-  };
+/** One of Search's Discover rows for a kind: the same discover row a filter would ask for, with its own vote floor. */
+export function discoverRowDef(kind: Kind, r: (typeof DISCOVER_ROWS)[number]): DiscoverDef {
+  const def = filterDef(kind, { sort: r.sort, genres: [], votes: r.votes });
+  return 'days' in r ? { ...def, days: r.days } : def;
 }
 
-// ── The first screen's rows: what is hot, then a few genres ──
-
-/** TMDB genres of the genre rows (action, comedy, crime, drama, sci-fi, thriller; series have their own ids, and
- *  mystery for thriller). */
-const GENRE_ROWS: Readonly<Record<MediaType, readonly number[]>> = {
+// The first screen's genres: six broad ones, so the screen ends after a few rows. Series have Mystery in place of
+// Thriller, which TMDB has no series genre for.
+const FIRST_GENRES: Readonly<Record<MediaType, readonly number[]>> = {
   movie: [28, 35, 80, 18, 878, 53],
   series: [10759, 35, 80, 18, 10765, 9648],
 };
 
-/** A row of the first screen: a catalog row (`row`: its id in `Catalog.rows`) or a discover filter. */
+/** A first-screen row: a catalog row by its id, or a discover filter. */
 type RowSpec = { key: string; row: string } | { key: string; filters: Filters };
 
-/** The first screen's rows on TMDB: Trending, Popular, New releases (series: Airing), Top rated, six genres. */
+/** The first screen of Movies or Series on TMDB: four lists, then six genres. Films get new releases where series
+ *  get what is on the air. */
 export function rowSpecs(type: MediaType): RowSpec[] {
   return [
     { key: 'trending', row: `trending-${type}` },
     { key: 'popular', filters: NO_FILTERS },
     type === 'movie' ? { key: 'new', filters: { sort: 'newest', genres: [] } } : { key: 'airing', row: 'on-the-air' },
     { key: 'rated', filters: { sort: 'rated', genres: [] } },
-    ...GENRE_ROWS[type].map((genre): RowSpec => ({
-      key: `genre-${genre}`,
-      filters: { genres: [genre] },
-    })),
+    ...FIRST_GENRES[type].map((id) => ({ key: `genre-${id}`, filters: { genres: [id] } })),
   ];
 }
 
