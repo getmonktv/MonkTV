@@ -785,7 +785,7 @@ describe('custom rows and typed search (items 6, 8)', () => {
     expect(discoverQuery(disc({ genre: 28, sort: 'oldest', rating: 7 }), T)).toBe(
       'with_genres=28&vote_average.gte=7&sort_by=primary_release_date.asc&vote_count.gte=50',
     );
-    // Search's Discover (as ARVIO): several genres, AND or OR, a rating range and a vote floor, one year, an age
+    // Search's Discover: several genres, AND or OR, a rating range and a vote floor, one year, an age
     // rating, anime, a window of the last days.
     expect(
       discoverQuery(
@@ -992,7 +992,7 @@ describe('custom rows and typed search (items 6, 8)', () => {
     expect((await bare.providers('movie', signal())).map((x) => x.name)).toContain('Hulu');
   });
 
-  it("services: ARVIO's services the region lists, by its priority, under their short names, with large logos", async () => {
+  it('services: the ones the region lists, by its priority, under their short names, with large logos', async () => {
     const svc = await tmdb().services(signal());
     expect(svc.map((x) => [x.id, x.name])).toEqual([
       [119, 'Prime Video'],

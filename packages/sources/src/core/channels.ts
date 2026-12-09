@@ -1,7 +1,6 @@
-// A source's live channels without the list in memory (as ARVIO's IptvChannelStore past 10,000 channels). The sync
-// stores, beside the list's pages of 1000 rows, a header: the categories with what Live counts of them, runs of
-// positions by category, the numbers, and an index of channel ids. Live keeps the header and reads only the pages near
-// what it shows, a few at a time.
+// A source's live channels without the list in memory. The sync stores, beside the list's pages of 1000 rows, a
+// header: the categories with what Live counts of them, runs of positions by category, the numbers, and an index of
+// channel ids. Live keeps the header and reads only the pages near what it shows, a few at a time.
 import { lru } from '@monktv/platform';
 import type { Channel, ChannelList, ChannelMatch } from '../types';
 import { channelLabel } from './match';
@@ -202,8 +201,8 @@ const toChannel = (r: Row, pos: number): Channel => {
 
 /** Pages of channels kept by a list (1000 each): the one in view and the one beside it. */
 const KEEP = 2;
-/** Channels read one by one that a list keeps beyond its pages (ARVIO keeps 240 of a big list and 256 favourites):
- *  Favourites, Recent and results spread over many pages stay readable without their pages. */
+/** Channels read one by one that a list keeps beyond its pages: Favourites, Recent and results spread over many
+ *  pages stay readable without their pages. */
 const KEEP_READ = 256;
 /** How long the ids index (read again from storage) and the folded names stay after their last use. */
 const IDS_IDLE = 3 * 60_000;

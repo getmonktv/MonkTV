@@ -1,6 +1,6 @@
-// TV (live channels and their guide on one screen, as ARVIO's TV screen), Search and the live player as a user meets
-// them: by taps on a phone (390×844, @phone: also WebKit as an iPhone) and by remote keys at 1920×1080. Every test that
-// plays ends with at most one stream at the mock.
+// TV (live channels and their guide on one screen), Search and the live player as a user meets them: by taps on a
+// phone (390×844, @phone: also WebKit as an iPhone) and by remote keys at 1920×1080. Every test that plays ends with
+// at most one stream at the mock.
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
@@ -168,7 +168,7 @@ test.describe('phone', () => {
     await resetStats();
     await page.getByTestId('menu-tv').click();
     await expect(page.getByTestId('screen-tv')).toBeVisible();
-    // ARVIO's touch home: the title and 🔍, the All channels tile, then every category.
+    // The touch home: the title and 🔍, the All channels tile, then every category.
     await expect(page.getByTestId('tv-tile-all')).toBeVisible();
     await expect(page.locator('[data-testid^="tv-cat-g:"]').first()).toBeVisible();
     await shot(page, 'T1-categories');
@@ -262,7 +262,7 @@ test.describe('phone', () => {
 
     await showHud(page);
     await page.getByTestId('player-restart').click();
-    // No catch-up: the channel opens again (closed first, as ARVIO's reload), live, never two at once.
+    // No catch-up: the channel opens again (closed first), live, never two at once.
     await expect.poll(async () => (await stats()).streamOpens).toBe(2);
     await expect(page.getByTestId('player-live')).toBeVisible();
     await expectVideoPlays(page, 1);
@@ -345,7 +345,7 @@ test.describe('TV', () => {
     await expect.poll(seen).toBe(true);
   });
 
-  test('T10. the drawer, the band and the guide in ARVIO’s places; focus alone opens nothing', async ({ page }) => {
+  test('T10. the drawer, the band and the guide in their places; focus alone opens nothing', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
     await resetStats();
@@ -375,7 +375,7 @@ test.describe('TV', () => {
     await toRows(page);
     await expect(page.getByTestId('tv-drawer')).toHaveCount(0);
     expect((await page.getByTestId('tv-ch-0').boundingBox())!.x).toBeLessThan(drawer.x + 200);
-    // As ARVIO's guide: rows in view never move the list; the focused channel is the inverted row: the solid fill (the
+    // The guide: rows in view never move the list; the focused channel is the inverted row: the solid fill (the
     // text colour: Paper by night, Ink by day; Warm unless MONKTV_E2E_THEME says otherwise).
     const scrolled = () =>
       page.getByTestId('tv-rows').evaluate((r) => {
@@ -667,7 +667,7 @@ test.describe('TV', () => {
     const opens = async (): Promise<number> => (await stats()).streamOpens - 1;
     const paused = () => page.evaluate(() => document.querySelector('video')!.paused);
 
-    await test.step('OK shows the controls on play/pause, as ARVIO; OK pauses: the stream stays open, behind live grows', async () => {
+    await test.step('OK shows the controls on play/pause; OK pauses: the stream stays open, behind live grows', async () => {
       // Back hides the controls (as they fade by themselves after a while).
       if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '0'))
         await press(page, 'Escape', 1, 300);

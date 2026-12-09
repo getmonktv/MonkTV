@@ -62,7 +62,7 @@ export interface Person {
   name: string;
   role?: string;
   photo?: string;
-  /** The title's director (first in the cast, as ARVIO): the app names the role. */
+  /** The title's director (first in the cast): the app names the role. */
   director?: boolean;
 }
 
@@ -90,7 +90,7 @@ export interface PersonDetail {
   birthday?: string;
   deathday?: string;
   placeOfBirth?: string;
-  /** As ARVIO: their best known titles (at most 20, most voted first), as an actor, or behind the camera for someone
+  /** Their best known titles (at most 20, most voted first), as an actor, or behind the camera for someone
    *  known for that. */
   knownFor: Credit[];
   /** Every title they acted in or made, newest first (each once; talk shows and news, where they only appear, left
@@ -110,7 +110,7 @@ export interface TitleDetail extends Title {
   cast?: Person[];
   /** The saga a film belongs to (TMDB collection): its films come from `preview` of that TMDB page. */
   collection?: { id: number; name: string };
-  /** More like this: TMDB's recommendations, else its similar titles (as ARVIO). */
+  /** More like this: TMDB's recommendations, else its similar titles. */
   similar?: Title[];
   /** Where it streams in the catalog's region (`region`), as JustWatch reports it through TMDB: subscriptions, then
    *  free, then with ads, best known first, at most 4. Absent when it streams nowhere there. */
@@ -163,9 +163,9 @@ export interface Catalog {
   /** Accepts every id form either provider produces ('tmdb:movie:603', 'tmdb:tv:1399', 'imdb:tt0133093'). */
   title(id: string, signal: AbortSignal): Promise<TitleDetail>;
   /** The logo `title` would give this id (the same pick, at the same size), from TMDB's light images answer (a few KB,
-   *  where a detail is 50-90 KB); undefined when it has none. As ARVIO's card logos. Cached. */
+   *  where a detail is 50-90 KB); undefined when it has none. Cached. */
   logo(id: string, signal: AbortSignal): Promise<string | undefined>;
-  /** The title's IMDb score (0..10) from Cinemeta, by its IMDb id (as ARVIO); undefined when IMDb has none. Only the
+  /** The title's IMDb score (0..10) from Cinemeta, by its IMDb id; undefined when IMDb has none. Only the
    *  catalog's ids are sent. Cached. */
   imdbRating(t: Title, signal: AbortSignal): Promise<number | undefined>;
   episodes(id: string, season: number, signal: AbortSignal): Promise<Episode[]>;
@@ -180,7 +180,7 @@ export interface Catalog {
   person(id: number, signal: AbortSignal): Promise<PersonDetail>;
   /** Titles of one type when `type` is given, else of both. */
   search(query: string, signal: AbortSignal, type?: MediaType): Promise<Title[]>;
-  /** People the same search found (the same request as `search` without a type), as ARVIO: the 3 best known, each
+  /** People the same search found (the same request as `search` without a type): the 3 best known, each
    *  with the titles they are known for (most voted first; none for some: `person` has them). [] on Cinemeta. */
   searchPeople(query: string, signal: AbortSignal): Promise<PersonHit[]>;
   /** A row the user made. undefined: this provider cannot make it (Cinemeta: none; MDBList where browser rules
@@ -198,7 +198,7 @@ export interface Catalog {
   /** The streaming services of the catalog's region, best known there first (at most 30). [] when the provider has
    *  none. */
   providers(type: MediaType, signal: AbortSignal): Promise<Option[]>;
-  /** Home's Services row, as ARVIO: the well-known subscription services (Netflix, Disney+, Prime Video…) that the
+  /** Home's Services row: the well-known subscription services (Netflix, Disney+, Prime Video…) that the
    *  region lists, best known there first, with their logos. [] when the provider has none. */
   services(signal: AbortSignal): Promise<Option[]>;
   /** Where streaming services are looked up ('IT'): the language's country, else the device's, else 'US'. undefined

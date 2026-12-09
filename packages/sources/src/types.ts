@@ -155,7 +155,7 @@ export interface Channel {
   pos?: number;
 }
 
-/** A source's channels as its last sync stored them (as ARVIO's channel store): counts, categories, numbers and runs
+/** A source's channels as its last sync stored them: counts, categories, numbers and runs
  *  in memory, the channels themselves read from storage page by page (a few pages kept). A sync gives a new one. */
 export interface ChannelList {
   /** Channels, in the provider's order: positions 0 … count − 1. */

@@ -32,11 +32,11 @@ class Now : Record {
   @Field var next: Boolean = false
 }
 
-// The activity's own picture in picture, as ARVIO's player: the window has the video's shape, floats by itself when the
-// user leaves the app while a stream plays (setAutoEnterEnabled on Android 12+, onUserLeaveHint before), and has the
-// player's buttons (RemoteActions: 10 s back, play/pause, 10 s forward over a title, the next episode). The stream is
-// the same: react-native-video moves its picture over the whole activity while it floats (its own listener) and plays
-// on. Closing the window stops the activity (it is CREATED when the mode ends), coming back from it resumes it.
+// The activity's own picture in picture: the window has the video's shape, floats by itself when the user leaves the
+// app while a stream plays (setAutoEnterEnabled on Android 12+, onUserLeaveHint before), and has the player's buttons
+// (RemoteActions: 10 s back, play/pause, 10 s forward over a title, the next episode). The stream is the same:
+// react-native-video moves its picture over the whole activity while it floats (its own listener) and plays on. Closing
+// the window stops the activity (it is CREATED when the mode ends), coming back from it resumes it.
 class PictureInPictureModule : Module() {
   private var now = Now()
   private var aspect: Rational? = null

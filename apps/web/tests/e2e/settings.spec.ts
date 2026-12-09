@@ -222,7 +222,7 @@ test.describe('TV', () => {
     // The rail marks Settings while the focus is elsewhere: its brush mark, never a fill.
     await expect(page.getByTestId('menu-settings').getByTestId('menu-current')).toBeVisible();
     await shot(page, 'SET10-tv-root');
-    // Sources, Playback (ARVIO's order).
+    // Sources, then Playback.
     await press(page, 'ArrowDown', 1, 400);
     expect(await focusedTestId(page)).toBe('settings-tab-playback');
     await expect(page.getByTestId('settings-playback')).toBeVisible();

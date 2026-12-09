@@ -41,10 +41,10 @@ const DISCOVER = {
 /** TMDB's Talk and News genres: a person's appearances, not their work. */
 const APPEARANCES = [10767, 10763];
 const KNOWN_FOR_MAX = 20;
-/** People a search shows (as ARVIO). */
+/** People a search shows. */
 const PEOPLE_MAX = 3;
-/** The streaming services Home offers, as ARVIO (ArvioCollections), by TMDB watch provider id: the first id the
- *  region lists (some services have another id in some regions). */
+/** The streaming services Home offers, by TMDB watch provider id: the first id the region lists (some services have
+ *  another id in some regions). */
 const SERVICES: readonly { name: string; ids: readonly number[] }[] = [
   { name: 'Netflix', ids: [8] },
   { name: 'Disney+', ids: [337] },
@@ -217,7 +217,7 @@ export function pickTrailers(videos: readonly Video[], lang: string): string[] {
   );
 }
 
-/** TMDB's animation genre and its "anime" keyword: what tells anime from western animation (as ARVIO). */
+/** TMDB's animation genre and its "anime" keyword: what tells anime from western animation. */
 const ANIMATION = 16;
 const ANIME_KEYWORD = 210024;
 const dayBefore = (today: string, days: number): string =>
@@ -270,7 +270,7 @@ const kindOf = (t: MediaType): Kind => (t === 'movie' ? 'movie' : 'tv');
 export function createTmdb(key: string, language: string): Provider {
   const get = createGet('TMDB', API, `api_key=${encodeURIComponent(key)}`);
   const mdb = createGet('MDBList', MDBLIST);
-  // IMDb scores, as ARVIO: Cinemeta's meta by IMDb id (no key).
+  // IMDb scores: Cinemeta's meta by IMDb id (no key).
   const cine = createGet('Cinemeta', 'https://v3-cinemeta.strem.io/');
   // BCP 47 may carry a script or a numeric region ('zh-Hant-TW', 'es-419'); TMDB takes only ISO 639-1 + ISO 3166-1.
   const lang = (language.split(/[-_]/)[0] || 'en').toLowerCase();
@@ -489,7 +489,7 @@ export function createTmdb(key: string, language: string): Provider {
     return out.length ? { streams: out } : {};
   }
 
-  /** The director first (as ARVIO), then the cast, each person once. */
+  /** The director first, then the cast, each person once. */
   function castOf(d: Detail): Person[] {
     const director = ((d.credits && d.credits.crew) || []).find((c) => c.job === 'Director' && c.name);
     const seen = new Set<number>();
@@ -542,7 +542,7 @@ export function createTmdb(key: string, language: string): Provider {
     };
     const votes = (x: Item): number => x.vote_count || 0;
     const directed = c.crew.filter((x) => x.job === 'Director');
-    // Known for: acting, as ARVIO; behind the camera for someone known for that (or who never acted).
+    // Known for: acting; behind the camera for someone known for that (or who never acted).
     const behind = !!r.known_for_department && r.known_for_department !== 'Acting';
     const main = (behind && c.crew.length) || !c.cast.length ? directed.concat(c.crew) : c.cast;
     const bios = (r.translations && r.translations.translations) || [];

@@ -1,7 +1,7 @@
 // A photo from the device's library (expo-image-picker: the system's photo picker), decoded at twice the avatar's size
 // at most, cut to its centre square and scaled to the avatar (expo-image-manipulator), kept as a JPEG data URL. Phones
 // and tablets crop it first in the system's square editor; Android TV, where an editor is no use with a remote, takes
-// the centre, as ARVIO.
+// the centre.
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { squareCrop } from '../common';

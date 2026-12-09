@@ -15,7 +15,7 @@ import type {
 } from './types';
 
 /** Slow device by its RAM: the 1 and 1.5 GB sticks (Fire TV Stick Lite and 3rd gen, Chromecast HD, Fire TV Stick 4K),
- *  as Android's low-RAM flag that ARVIO reads. The kernel reports a little less than the label. Unknown is not slow. */
+ *  as Android's low-RAM flag. The kernel reports a little less than the label. Unknown is not slow. */
 export const lowRam = (bytes: number | null | undefined): boolean => !!bytes && bytes < 1.75 * 2 ** 30;
 
 /** TVs, the web and Node: the app's own chrome. */
@@ -303,7 +303,7 @@ export function squareCrop(
 
 const FAILED_MS = 10 * 60_000;
 const failedImages = new Map<string, number>();
-/** A prefetch or a Picture of this image failed: neither asks for it again for 10 minutes (as ARVIO's failed URLs). */
+/** A prefetch or a Picture of this image failed: neither asks for it again for 10 minutes. */
 export function noteImageFailed(u: string): void {
   if (failedImages.size > 500) failedImages.clear();
   failedImages.set(u, Date.now());

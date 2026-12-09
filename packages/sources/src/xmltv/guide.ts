@@ -106,8 +106,8 @@ export function guideRows(data: GuideData): { rows: GuideRow[]; weight: (r: Guid
 const KEEP = 4;
 /** Pages of programmes kept by one guide (about 1000 programmes each): the one just read and the one before. */
 const KEEP_PAGES = 2;
-/** Channels whose programmes a guide keeps once read, apart from their pages: twice the rows a list draws (ARVIO keeps
- *  512 now-and-next entries; a block here is a channel's whole schedule, days of programmes). */
+/** Channels whose programmes a guide keeps once read, apart from their pages: twice the rows a list draws (a block here
+ *  is a channel's whole schedule, days of programmes). */
 const KEEP_CHANNELS = 128;
 /** How long a search keeps its programmes after the last one. */
 const SEARCH_IDLE = 60_000;

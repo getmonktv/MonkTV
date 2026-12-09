@@ -99,7 +99,7 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
   await expect(page.getByTestId('player-sub-lang-1')).toContainText('Mock subtitles · SDH');
   await shot(page, 'S4-stremio-subtitle-sheet');
-  // Picked: it plays and the panel closes, as ARVIO's.
+  // Picked: it plays and the panel closes.
   await page.getByTestId('player-sub-lang-1').click();
   await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
   // The file is fetched on selection, turned into cues, and drawn by the browser over the video.
@@ -136,7 +136,7 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   await shot(page, 'S4-stremio-subtitles');
 });
 
-test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-in OpenSubtitles gives subtitles to what plays, until it is switched off', async ({
+test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSubtitles gives subtitles to what plays, until it is switched off', async ({
   page,
 }) => {
   await openApp(page);

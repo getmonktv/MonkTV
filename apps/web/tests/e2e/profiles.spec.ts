@@ -145,7 +145,7 @@ test.describe('TV', () => {
       return [i.naturalWidth, i.naturalHeight];
     }, stored);
     expect(size).toEqual([256, 256]);
-    // An avatar instead (the bonsai, the last of its row): the photo goes, as ARVIO.
+    // An avatar instead (the bonsai, the last of its row): the photo goes.
     await page.getByTestId('settings-profile-avatar').click();
     await page.getByTestId('profile-avatar-bonsai').click();
     await expect(page.getByTestId('profile-avatar-photo').getByTestId('avatar-chosen')).toHaveCount(0);

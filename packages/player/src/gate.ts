@@ -163,7 +163,7 @@ export function notMedia(format: Format, contentType: string | null, head?: Uint
 }
 
 /** The first track of the first language in `langs` that has one, listed order (the file's own, then the files next
- *  to it, best timed first); a forced one only when its language has no other (as ARVIO's automatic pick). */
+ *  to it, best timed first); a forced one only when its language has no other. */
 const pick = (tracks: Track[], langs: string[]) => {
   for (const l of langs) {
     const all = tracks.filter((x) => !!x.language && languageKey(x.language) === languageKey(l));
@@ -512,8 +512,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   };
   /** What played or was opening when the app was hidden, or when a picture-in-picture window took it with it while the
    *  app was hidden (the `gen` of that close, where a title was, whether it was paused): it opens again once the app
-   *  shows, where it was, as ARVIO's does (its ON_STOP closes, its ON_START reopens). A browser's "back to tab" closes the
-   *  window before the page shows, so it looks just like the user closing it. */
+   *  shows, where it was. A browser's "back to tab" closes the window before the page shows, so it looks just like the
+   *  user closing it. */
   let back: { gen: number; at?: number; paused: boolean } | undefined;
   /** Closes what plays or opens here (hidden), kept to open again when the app shows. */
   const hide = () => {

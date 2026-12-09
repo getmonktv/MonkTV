@@ -316,10 +316,10 @@ interface Held {
 /** A key held at 20 Hz like a remote: repeats leave on a 20 Hz clock whatever the page is doing (a busy page finds them
  *  queued), then one keyup and 1.5 s of rest. `early`: image requests that started before 120 ms passed since the last
  *  key the page handled, for art this page had never asked for; `seen`: early ones for art it had shown before, which
- *  the app shows at once on purpose (ui/Image.tsx: art that was seen passes by, as ARVIO's rows). On a device that is
- *  the memory or HTTP cache (TMDB's art is cached for a year), but here Playwright's routes turn the HTTP cache off, so
- *  the browser asks again; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys (on a
- *  busy host the driver's clock can stall: images after such a pause are the app resting, as it should, not early). */
+ *  the app shows at once on purpose (ui/Image.tsx: art that was seen passes by). On a device that is the memory or
+ *  HTTP cache (TMDB's art is cached for a year), but here Playwright's routes turn the HTTP cache off, so the browser
+ *  asks again; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys (on a busy
+ *  host the driver's clock can stall: images after such a pause are the app resting, as it should, not early). */
 async function held(page: Page, key: string, n = 20): Promise<Held> {
   await settle(page, 1500);
   const from = await owner(page);

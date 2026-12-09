@@ -1,6 +1,6 @@
-// MonkTV for Windows, macOS and Linux: the web app (apps/web, `vite build --mode desktop`) in Qt WebEngine over libmpv,
-// as Plex, Jellyfin Desktop and Stremio 4 do. mpv draws into an OpenGL item under the transparent page, in the box the
-// page names (Player::place). The page talks to the one player over Qt WebChannel (`window.__monktvShell`).
+// MonkTV for Windows, macOS and Linux: the web app (apps/web, `vite build --mode desktop`) in Qt WebEngine over libmpv.
+// mpv draws into an OpenGL item under the transparent page, in the box the page names (Player::place). The page talks
+// to the one player over Qt WebChannel (`window.__monktvShell`).
 #include "Frame.h"
 #include "Player.h"
 

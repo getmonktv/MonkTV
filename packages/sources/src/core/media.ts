@@ -1,6 +1,6 @@
-// What a candidate says of its video without opening it, in one place: read from release names (as ARVIO's
-// presentSource) and from the metadata a source sends (ffprobe-like Xtream info, Jellyfin MediaStreams), turned into
-// display chips, and the order Play and the Sources sheet follow within a source. Only ES2017 regex features.
+// What a candidate says of its video without opening it, in one place: read from release names and from the metadata
+// a source sends (ffprobe-like Xtream info, Jellyfin MediaStreams), turned into display chips, and the order Play and
+// the Sources sheet follow within a source. Only ES2017 regex features.
 import type { Candidate, MediaInfo } from '../types';
 import { cleanTitle } from './match';
 import type { J } from './util';
@@ -308,7 +308,7 @@ export function described<C extends Candidate>(c: C, ...infos: Array<MediaInfo |
 const RELEASE_RANK: Record<string, number> = { REMUX: 6, BluRay: 5, 'WEB-DL': 4, WEBRip: 3, HDTV: 2, CAM: 0 };
 
 /** Within one source, best first: sure ones, then resolution (unknown last), release (REMUX, BluRay, WEB-DL, WEBRip,
- *  HDTV, unknown, CAM), size, and the provider's order (ARVIO's ordering inside an add-on). */
+ *  HDTV, unknown, CAM), size, and the provider's order (an add-on's own ordering). */
 export function best<C extends Candidate>(list: readonly C[]): C[] {
   return list
     .map((c, k) => ({ c, k }))

@@ -357,7 +357,7 @@ describe('gate', () => {
     await tick();
     expect(pb.state()).toMatchObject({ status: 'idle', pip: false });
     expect(log.slice(-2)).toEqual(['close', 'closed']);
-    // Back to the app (a browser's "back to tab" closes the window first): it opens again, as ARVIO's does.
+    // Back to the app (a browser's "back to tab" closes the window first): it opens again.
     p.show(true);
     await vi.waitFor(() => expect(eng.opens.length).toBe(2));
   });

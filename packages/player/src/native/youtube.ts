@@ -1,9 +1,8 @@
-// A trailer's stream without YouTube's player, as ARVIO's and Nuvio's previews get it: InnerTube's player API answers
-// YouTube's own apps with playable URLs. The visionOS and iOS apps' answers can have an HLS master (AVPlayer and Media3
-// play it as is); the Quest app's has a progressive MP4 (360p, sound included). Nothing else: separate video and audio
-// tracks would need a player that merges them. Since Dec 2026 YouTube answers most apps with a bot check unless the
-// request carries a guest session's visitor id (ARVIO's YouTubeExtractor.kt does the same): it is asked once, from the
-// service worker's data, and kept for 6 hours.
+// A trailer's stream without YouTube's player: InnerTube's player API answers YouTube's own apps with playable URLs.
+// The visionOS and iOS apps' answers can have an HLS master (AVPlayer and Media3 play it as is); the Quest app's has a
+// progressive MP4 (360p, sound included). Nothing else: separate video and audio tracks would need a player that merges
+// them. Since Dec 2026 YouTube answers most apps with a bot check unless the request carries a guest session's visitor
+// id: it is asked once, from the service worker's data, and kept for 6 hours.
 // This breaks YouTube's terms of service. The owner chose it for the builds he installs himself (Dec 2026); store
 // builds leave this file out (MONKTV_TRAILER_EMBED=1, docs/handoff.md) and play YouTube's embedded player.
 // One request at a time, a client after a failed one; the stream is never probed: the player's own first request is
@@ -63,14 +62,14 @@ const CLIENTS: Client[] = [
 ];
 const API = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
 const SESSION = 'https://www.youtube.com/sw.js_data?hl=en';
-/** A guest session lasts for hours; one that could not be had is asked again after a minute (as ARVIO). */
+/** A guest session lasts for hours; one that could not be had is asked again after a minute. */
 const SESSION_MS = 6 * 60 * 60_000;
 const SESSION_RETRY_MS = 60_000;
 /** Per request (the runner's 15 s limit covers the whole load). */
 const REQUEST_MS = 5000;
 /** The URLs last for hours; a short cache serves a title opened again. Dropped when the player fails on one. */
 const KEEP_MS = 5 * 60_000;
-/** After a 429 nothing is asked for a while: 1 min, doubling up to 15 min (as NuvioTV does). */
+/** After a 429 nothing is asked for a while: 1 min, doubling up to 15 min. */
 const PAUSE_MS = 60_000;
 const PAUSE_MAX = 15 * 60_000;
 

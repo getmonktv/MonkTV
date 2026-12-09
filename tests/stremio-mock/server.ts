@@ -56,7 +56,7 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   kinds: base('kinds'),
   headers: base('headers'),
   subtitles: base('subtitles'),
-  // A stream named by its release, as Torrentio's: the opensubs English files of that release fit it.
+  // A stream named by its release: the opensubs English files of that release fit it.
   releases: base('releases'),
   malformed: base('malformed'),
   cache: base('cache'),

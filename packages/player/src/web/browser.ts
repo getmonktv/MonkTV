@@ -12,12 +12,12 @@ export const Trailer = createTrailer(base, platform, () => animation.on);
 export const trailers: boolean = !platform.lowEnd;
 /** A page in a browser: what it cannot play (a format, CORS, http in https, headers) the MonkTV apps can. */
 export const browser: boolean = true;
-/** The browser's own small window, as ARVIO's web player; never on a TV (VIDAA's browser). */
+/** The browser's own small window; never on a TV (VIDAA's browser). */
 export const pip: Pip = !platform.isTV && pipSupported() ? 'system' : false;
 
 /** The browser's media controls (its picture-in-picture window, media keys, the lock screen) go through the player: play
- *  and pause, 10 s back and forward over a title (as ARVIO's; a live channel only plays and pauses), and the app's next
- *  and previous episode. */
+ *  and pause, 10 s back and forward over a title (a live channel only plays and pauses), and the app's next and
+ *  previous episode. */
 let episodes: Episodes = {};
 const session = ((p: Playback) => {
   const ms = typeof navigator === 'undefined' ? undefined : navigator.mediaSession;

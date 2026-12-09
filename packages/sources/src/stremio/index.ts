@@ -1,4 +1,4 @@
-// Stremio add-ons, as ARVIO takes them: any manifest, by what it offers. `stream`: /stream/{type}/{imdb[:season:episode]}.json
+// Stremio add-ons: any manifest, by what it offers. `stream`: /stream/{type}/{imdb[:season:episode]}.json
 // for the title being opened (only http(s) streams: no torrents, YouTube or external apps); `subtitles`: the files for
 // it, offered to the player next to any source's video; `catalog`: lists of IMDb titles (Home rows). A manifest that
 // needs a configuration is kept switched off. Built-in add-ons (BUILTIN) have no stored link: the app always lists
@@ -36,7 +36,7 @@ interface Saved extends Res {
   configurable?: boolean;
 }
 
-/** The add-ons every device has (ARVIO's defaultAddons): no link stored, never removed. */
+/** The add-ons every device has: no link stored, never removed. */
 const BUILTIN: Record<string, Saved> = {
   'builtin-opensubtitles': {
     url: 'https://opensubtitles-v3.strem.io/manifest.json',
@@ -50,7 +50,7 @@ interface Found {
   s: Stream;
 }
 
-/** What an add-on gives: video when its stream resource takes films or series (ARVIO's filter). */
+/** What an add-on gives: video when its stream resource takes films or series. */
 function offersOf(s: Saved): Offers {
   const o: Offers = { video: s.types.some((t) => t === 'movie' || t === 'series') };
   if (s.types.indexOf('movie') >= 0) o.films = true;
@@ -140,7 +140,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (hints.configurable === true) saved.configurable = true;
   return {
     name: name.slice(0, 80),
-    // One that must be configured first is kept switched off (ARVIO): the link its configure page gives replaces it.
+    // One that must be configured first is kept switched off: the link its configure page gives replaces it.
     ...(saved.setup ? { enabled: false } : {}),
     offers: offersOf(saved),
     save: (id) => secretSet(id, saved),
@@ -230,7 +230,7 @@ function parseStreams(json: unknown, prefix: string): Found[] {
     };
     const group = text(h.bingeGroup);
     if (group) c.group = group;
-    // The add-on's lines (name, description, file name) as ARVIO's presentSource reads them; its byte count and the
+    // The add-on's lines (name, description, file name); its byte count and the
     // file's or the link's extension over them.
     const size = typeof h.videoSize === 'number' && h.videoSize > 0 ? h.videoSize : undefined;
     const container = containerOfName(file) ?? containerOfName(url);
@@ -282,7 +282,7 @@ export function open(entry: SourceEntry): Source {
     const vid = videoId(q, s);
     if (!vid) return [];
     const list = (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
-    // An aggregator sorts on its server as its user set it up (ARVIO's keepsOwnStreamOrder): its order is kept.
+    // An aggregator sorts on its server as its user set it up: its order is kept.
     return AGGREGATOR_RE.test(`${entry.name} ${s.url}`) ? list : best(list);
   }
 

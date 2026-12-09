@@ -1,4 +1,4 @@
-// People, as ARVIO: the director first in the cast, TMDB's recommendations as More like this; a person opens their
+// People: the director first in the cast, TMDB's recommendations as More like this; a person opens their
 // page (photo, facts, biography, Known for, Filmography), whose titles open their own page; Back returns to the same
 // card; the first focus of a person whose page answers late. Silent, against the mock (helpers.ts).
 import { expect, test } from './fixtures';

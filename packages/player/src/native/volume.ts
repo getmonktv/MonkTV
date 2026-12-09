@@ -1,5 +1,5 @@
 // Phones and tablets: the device's media volume (native/system-volume: iOS through MPVolumeView's slider, Android
-// AudioManager's STREAM_MUSIC, as ARVIO's player). Kept apart from the native module so tests can give it a fake one.
+// AudioManager's STREAM_MUSIC). Kept apart from the native module so tests can give it a fake one.
 import type { Volume } from '../types';
 
 /** What native/system-volume exports. Its 'change' events flow only while a listener is added. */

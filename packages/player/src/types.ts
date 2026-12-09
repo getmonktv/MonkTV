@@ -212,7 +212,7 @@ export interface Episodes {
   previous?(): void;
 }
 
-/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player (as ARVIO's).
+/** Picture in picture: the picture plays on in a small window over other apps, from a button of the player.
  *  - 'system': the system's own window, with its own buttons. Browsers: play/pause, and 10 s back and forward over a
  *    title, from the Media Session; the page stays as it is. Phones and tablets (iPhone, iPad: AVKit's window fed with
  *    mpv's frames; Android: the activity's own window): also by itself when the user leaves the app while a stream
@@ -287,10 +287,9 @@ export interface Preferences {
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes
  *   'idle', unless the picture floats (`pip`): then it closes when the picture stops floating while still hidden (the
  *   user closed the small window, or a browser's "back to tab" before the page shows). Once the app shows, what played
- *   or was opening opens again (as ARVIO's ON_STOP / ON_START): a title where it was, a live channel live, paused if it
- *   was paused, through open()'s `reopen` when given (the app's own checks), else `resolve` again. Nothing opens again
- *   when something else opened or closed meanwhile. An open while hidden waits until visible. close() ends picture in
- *   picture.
+ *   or was opening opens again: a title where it was, a live channel live, paused if it was paused, through open()'s
+ *   `reopen` when given (the app's own checks), else `resolve` again. Nothing opens again when something else opened or
+ *   closed meanwhile. An open while hidden waits until visible. close() ends picture in picture.
  * - Seeks are coalesced (only the newest target is kept). Where an engine's own seek would overlap requests, a seek is
  *   a close plus a reopen at the new position.
  * - Across tabs and windows the newest open wins: it asks the holder to close and waits for its confirmation. The tab

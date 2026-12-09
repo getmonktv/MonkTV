@@ -322,8 +322,8 @@ async function measure(page: Page, rate: number): Promise<Result> {
     polling: 200,
   });
   await settle(page, 1000);
-  // The HUD shows on entering, its play/pause focused, where Left moves to −10 s (ARVIO's full-screen HUD): Back hides
-  // it first, as a user does, and Left from the bare picture opens the list.
+  // The HUD shows on entering, its play/pause focused, where Left moves to −10 s: Back hides it first, as a user does,
+  // and Left from the bare picture opens the list.
   if (await page.$('[data-testid="player-hud"]')) {
     await back(page);
     await page.waitForFunction(

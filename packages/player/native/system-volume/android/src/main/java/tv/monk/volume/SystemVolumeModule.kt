@@ -10,8 +10,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlin.math.roundToInt
 
-// The device's media volume (STREAM_MUSIC, the one its buttons set while a video plays), for the player's slide, as
-// ARVIO's player: set without the system's indicator (the app draws the level), and followed while JavaScript watches.
+// The device's media volume (STREAM_MUSIC, the one its buttons set while a video plays), for the player's slide:
+// set without the system's indicator (the app draws the level), and followed while JavaScript watches.
 class SystemVolumeModule : Module() {
   private val audio: AudioManager?
     get() = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager

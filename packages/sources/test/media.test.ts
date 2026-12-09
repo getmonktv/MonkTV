@@ -14,7 +14,7 @@ import {
 import type { Candidate } from '../src/types';
 
 describe('fromText', () => {
-  it('reads an add-on release line as ARVIO does', () => {
+  it('reads an add-on release line', () => {
     expect(fromText('Torrentio 4k HDR DV\nThe.Film.2160p.BluRay.REMUX.HEVC.DDP5.1.Atmos.ITA.ENG 💾 12,3 GB')).toEqual({
       resolution: 2160,
       release: 'REMUX',
