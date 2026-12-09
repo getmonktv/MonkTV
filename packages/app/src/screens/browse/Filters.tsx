@@ -7,18 +7,7 @@ import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
-import {
-  Button,
-  Dialog,
-  FocusGroup,
-  Sheet,
-  Text,
-  setFocus,
-  useUi,
-  FilterChip,
-  Segmented,
-  type IconName,
-} from '../../ui';
+import { Button, Dialog, FocusGroup, Sheet, setFocus, useUi, FilterChip, Segmented, type IconName } from '../../ui';
 import { Section } from '../settings/controls';
 import { useGenres } from './data';
 import {
@@ -251,11 +240,9 @@ export function FilterDialog({
     </View>
   );
   let title = '';
-  let hint = t.panelHint;
   let body: ReactElement[] = [];
   if (id === 'genre') {
     title = t.genre;
-    hint = t.genreHint;
     body = [
       wrap([choice('all', t.all, !f.any, without(f, 'any')), choice('some', t.some, !!f.any, { ...f, any: true })]),
       <Section key="s" label={t.genre} />,
@@ -274,7 +261,6 @@ export function FilterDialog({
     body = [wrap(SORTS.map((s) => choice(s, t.sorts[s], f.sort === s, { ...f, sort: s })))];
   } else if (id === 'rating') {
     title = t.rating;
-    hint = t.ratingHint;
     const scores = (end: 'min' | 'max'): ReactElement =>
       wrap(
         [choice(`${end}-any`, t.any, !f[end], without(f, end))].concat(
@@ -299,7 +285,6 @@ export function FilterDialog({
     ];
   } else if (id === 'year') {
     title = t.year;
-    hint = t.yearHint;
     body = [
       <Section key="a" label={t.decadeLabel} />,
       wrap(
@@ -321,7 +306,6 @@ export function FilterDialog({
       );
   } else if (id === 'cert') {
     title = t.age;
-    hint = t.ageHint;
     body = [
       wrap(
         [choice('any', t.any, !f.cert, without(f, 'cert'))].concat(
@@ -331,7 +315,6 @@ export function FilterDialog({
     ];
   } else {
     title = t.language;
-    hint = t.languageHint;
     body = [
       wrap(
         [choice('any', t.any, !f.lang, without(f, 'lang'))].concat(
@@ -349,9 +332,6 @@ export function FilterDialog({
       testID={`${prefix}-dialog`}
     >
       {body}
-      <Text variant="caption" tone="ash" style={{ marginTop: u.size(8, 12) }}>
-        {hint}
-      </Text>
     </Overlay>
   );
 }

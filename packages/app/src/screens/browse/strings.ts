@@ -15,31 +15,25 @@ export const strings: Dict<{
   /** Genres: titles with every one, or with at least one. */
   all: string;
   some: string;
-  genreHint: string;
   rating: string;
   from: string;
   to: string;
   votes: string;
   /** A score range: {from} and {to}. */
   range: string;
-  ratingHint: string;
   year: string;
   /** A decade: {n} is its first year. */
   decade: string;
   decadeLabel: string;
   exactYear: string;
-  yearHint: string;
   age: string;
-  ageHint: string;
   language: string;
   languages: Record<string, string>;
-  languageHint: string;
   hideWatched: string;
   clear: string;
   any: string;
   /** At least {n} (votes). */
   atLeast: string;
-  panelHint: string;
   retry: string;
   loadMore: string;
   catalogFailed: string;
@@ -60,21 +54,17 @@ export const strings: Dict<{
     genre: 'Genre',
     all: 'All of them',
     some: 'Any of them',
-    genreHint: 'All of them: titles with every genre ticked. Any of them: with at least one.',
     rating: 'Rating',
     from: 'From',
     to: 'Up to',
     votes: 'Minimum votes',
     range: '{from} – {to}',
-    ratingHint: 'A high vote floor hides new releases.',
     year: 'Year',
     decade: '{n}s',
     decadeLabel: 'Decade',
     exactYear: 'Exact year',
-    yearHint: 'The decade filters on its own; the exact year narrows it.',
     age: 'Age rating',
-    ageHint: 'Movies only: TMDB has no age ratings for series.',
-    language: 'Language',
+    language: 'Original language',
     languages: {
       ja: 'Japanese',
       ko: 'Korean',
@@ -84,12 +74,10 @@ export const strings: Dict<{
       es: 'Spanish',
       fr: 'French',
     },
-    languageHint: 'The language a title was made in, not the app’s.',
     hideWatched: 'Hide watched',
     clear: 'Clear filters',
     any: 'Any',
     atLeast: '{n}+',
-    panelHint: 'The list changes as you choose.',
     retry: 'Could not load titles · Retry',
     loadMore: 'Load more',
     catalogFailed: 'The catalog did not answer. Check the connection, then open this page again.',
@@ -110,21 +98,17 @@ export const strings: Dict<{
     genre: 'Genere',
     all: 'Tutti',
     some: 'Almeno uno',
-    genreHint: 'Tutti: titoli con ogni genere scelto. Almeno uno: con uno di essi.',
     rating: 'Voto',
     from: 'Da',
     to: 'Fino a',
     votes: 'Voti minimi',
     range: '{from} – {to}',
-    ratingHint: 'Molti voti minimi nascondono le nuove uscite.',
     year: 'Anno',
     decade: 'Anni {n}',
     decadeLabel: 'Decennio',
     exactYear: 'Anno esatto',
-    yearHint: 'Il decennio basta da solo; l’anno esatto lo restringe.',
     age: 'Età',
-    ageHint: 'Solo film: TMDB non ha divieti per le serie.',
-    language: 'Lingua',
+    language: 'Lingua originale',
     languages: {
       ja: 'Giapponese',
       ko: 'Coreano',
@@ -134,12 +118,10 @@ export const strings: Dict<{
       es: 'Spagnolo',
       fr: 'Francese',
     },
-    languageHint: 'La lingua in cui è stato girato un titolo, non quella dell’app.',
     hideWatched: 'Nascondi visti',
     clear: 'Azzera filtri',
     any: 'Tutti',
     atLeast: '{n}+',
-    panelHint: 'L’elenco cambia mentre scegli.',
     retry: 'Titoli non caricati · Riprova',
     loadMore: 'Carica altri',
     catalogFailed: 'Il catalogo non ha risposto. Controlla la connessione, poi riapri questa pagina.',
