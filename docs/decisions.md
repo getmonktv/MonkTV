@@ -140,7 +140,8 @@ applies it, so both owners and their agents share it.
 - **Supporters** on GitHub Sponsors: Discord roles, alternate app icons, exclusive themes, early betas, credits.
 - **Distribution**: first the IPA and APK given directly, so store payment rules do not apply. In the App Store,
   rule 3.1.3(b) may require the account to be purchasable in-app too: decide then.
-- **GitHub organization**: move the repo to an organization and make it public (check the git history for secrets
+- **GitHub organization**: the repo lives in the `getmonktv` organization (moved Dec 2026, still private). Make it
+  public later (check the git history for secrets
   first, add the licence: Apache-2.0 or MPL-2.0, as GPL conflicts with the App Store; protect the name and logo). Then
   move builds to GitHub Actions (free for public repos, macOS included): checks, e2e, web, desktop, APK, unsigned IPA,
   tvOS, TV packages, published as GitHub Releases. Devices are still tested by hand.
