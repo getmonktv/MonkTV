@@ -135,5 +135,10 @@ pnpm vitest run packages/app   # logic: state, navigation, keys, themes, strings
 pnpm e2e                       # the app like a user, in the web build, against the mocks
 ```
 
+Where a unit test goes: a pure module's test sits beside it in `src/` (a screen's `model.ts`, also `title/logic.ts`,
+`search` and `player/tracks.ts`; `shell/scope.ts`, `state/available.ts`, `ui/rowWindow.ts`); the tests of the layers
+(state, play, nav, i18n, live, the kit's mechanisms) and whatever needs the memory platform or several modules go in
+`test/`, with their helpers (`kv.ts`).
+
 `pnpm e2e` and its variants are described in [docs/architecture.md](../../docs/architecture.md#tooling-and-tests).
 Screens are checked by looking at screenshots, not by tests.
