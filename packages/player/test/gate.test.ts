@@ -78,6 +78,7 @@ function fakeEngine(log: string[], name = '') {
     },
     /** Nothing to change unless a test says so. */
     controls: {
+      subtitleFiles: false,
       speed: false,
       textDelay: false,
       audioDelay: false,
@@ -1254,6 +1255,7 @@ describe('hls.js', () => {
 
 describe('adjustments and subtitle style', () => {
   const all: Controls = {
+    subtitleFiles: true,
     speed: true,
     textDelay: true,
     audioDelay: false,

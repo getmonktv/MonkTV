@@ -54,7 +54,8 @@ export interface Stream {
   headers?: Record<string, string>;
   /** Start position in seconds. */
   startAt?: number;
-  /** Listed with the video's own text tracks (web and iOS; Android lists only the video's own). */
+  /** Listed with the video's own text tracks where `controls.subtitleFiles` (web, iOS, Apple TV and desktop; Android
+   *  and Vega list only the video's own). */
   subtitles?: Subtitle[];
 }
 
@@ -197,6 +198,9 @@ export const SUBTITLE_RGB: Record<SubtitleStyle['color'], string> = {
 /** What an engine can change while a stream plays. The picture's fit (VideoSurfaceProps.fit) works everywhere. The app
  *  shows a control only where it is true: nothing is faked. */
 export interface Controls {
+  /** Lists the subtitle files next to the video (Stream.subtitles): false on Android and Vega, which drop them, so
+   *  the app need not ask for them. */
+  subtitleFiles: boolean;
   speed: boolean;
   textDelay: boolean;
   audioDelay: boolean;

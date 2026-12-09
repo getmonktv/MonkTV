@@ -408,6 +408,7 @@ const volumeControl = ((): boolean => {
 // and a delay moves each cue's times (its own are kept). hls.js adds cues while it reads, so new ones are caught at the
 // next timeupdate. The sound has no delay in a browser.
 export const controls: Controls = {
+  subtitleFiles: true,
   speed: true,
   textDelay: true,
   audioDelay: false,

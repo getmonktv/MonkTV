@@ -62,7 +62,8 @@ From `@monktv/player` (each build's entry):
   draws no indicator of its own) or `'video'` elsewhere (the video's own, kept across opens); `get`, `set`, `watch`
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
-- `controls`: what this engine can change while a stream plays (speed, delays, subtitle look)
+- `controls`: what this engine can change while a stream plays (speed, delays, subtitle look), and whether it lists
+  subtitle files (`subtitleFiles`)
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop)
@@ -84,9 +85,9 @@ import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReas
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
-`codec`. A subtitle file of `Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from`
-that names who gives it (`''` when unknown), and its `sdh`, `release` and `matches`; the video's own tracks have no
-`from`. A `Subtitle` may say the `release` and `fps` it was made for, and the app marks the one that `matches` the
+`codec`. Where `controls.subtitleFiles` (web, iOS, Apple TV, desktop; not Android or Vega), a subtitle file of
+`Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from` that names who gives it
+(`''` when unknown), and its `sdh`, `release` and `matches`; the video's own tracks have no `from`. A `Subtitle` may say the `release` and `fps` it was made for, and the app marks the one that `matches` the
 release that plays (listed first in its language). `Preferences.text` picks the first track of the first language
 that has one, as listed (a forced one only when its language has no other).
 

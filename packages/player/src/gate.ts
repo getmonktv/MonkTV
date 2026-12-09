@@ -104,6 +104,7 @@ export type PlatformEvents = Pick<Platform, 'onVisibility' | 'onNetwork' | 'onli
 
 /** An engine that can change nothing while a stream plays. */
 export const NO_CONTROLS: Controls = {
+  subtitleFiles: false,
   speed: false,
   textDelay: false,
   audioDelay: false,

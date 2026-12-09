@@ -194,7 +194,9 @@ export const video: NativeVideo = {
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
   ...(pipModule ? { pip: nativePip(pipModule) } : {}),
   // react-native-video 6.19.3 has no subtitle or audio delay, and no caption colour or background (see subtitleStyle).
+  // The source is built from the URL alone: subtitle files next to the video are not listed.
   controls: {
+    subtitleFiles: false,
     speed: true,
     textDelay: false,
     audioDelay: false,

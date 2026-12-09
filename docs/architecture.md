@@ -56,7 +56,8 @@ as 'network'. `play/` in the app is its only caller (oxlint's `monktv/no-playbac
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live
   (iOS `HttpSource.swift`, Android `StreamConnections.kt`; Chromium's `<video>` does it by itself).
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
-  list them after the video's own tracks with `Track.from` (who gives them); the video's own tracks carry what the
+  list them after the video's own tracks with `Track.from` (who gives them), except Media3 and Vega
+  (`controls.subtitleFiles` false: the app does not ask the add-ons there); the video's own tracks carry what the
   engine knows (`forced`, `sdh`, `commentary`, `channels`, `codec`: mpv's track-list, HLS renditions, `kind` of
   `<video>` and Vega tracks, Media3's MIME type), and a title only when the file has one: the app names languages.
 - **Languages** (`packages/player/src/language.ts`): one canonical tag for any way a track, add-on or profile writes a

@@ -258,6 +258,7 @@ export function mpvVideo(MpvView: ComponentType<MpvProps>): NativeVideo {
     closeAll: () => Promise.resolve(true),
     support: (format) => (format === 'other' ? 'maybe' : 'yes'),
     controls: {
+      subtitleFiles: true,
       speed: true,
       textDelay: true,
       audioDelay: true,
