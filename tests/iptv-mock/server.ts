@@ -45,7 +45,7 @@ type Req = IncomingMessage;
 type Res = ServerResponse;
 type ServerKind = 'http' | 'http2' | 'https';
 
-/** What the panel's player_api answers depend on (fixtures/iptv/lib/xtream.mjs). */
+/** What the panel's player_api answers depend on (fixtures/iptv/lib/xtream.ts). */
 interface PlayerApiContext {
   user: string;
   pass: string;

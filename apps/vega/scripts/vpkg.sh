@@ -7,7 +7,7 @@
 set -euo pipefail
 V=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$V/../.." && pwd); TO=${1:-$ROOT/.build}
 command -v vega >/dev/null || export PATH="$HOME/vega/bin:$PATH"
-command -v vega >/dev/null || { echo "No Vega SDK: install it (docs/handoff.md, Vega OS)."; exit 1; }
+command -v vega >/dev/null || { echo "No Vega SDK: install it (docs/handoff.md › Building, Vega)."; exit 1; }
 node "$ROOT/scripts/tmdb-key.ts" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
 mkdir -p "$TO"
 # Allo and its licence beside the app (docs/design.md › Type); main.ts configures no font until Vega draws them.
