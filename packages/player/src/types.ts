@@ -283,7 +283,8 @@ export interface Preferences {
  *   target ends the playback as 'network'.
  * - A trailer borrows the one video through lend(); it never plays beside a stream.
  * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
- *   online change does the player reopen once, through the same open() path (so `resolve` runs again).
+ *   online change does the player reopen once, as when the app shows again: through open()'s `reopen` when given (the
+ *   app's own checks), else `resolve` again.
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes
  *   'idle', unless the picture floats (`pip`): then it closes when the picture stops floating while still hidden (the
  *   user closed the small window, or a browser's "back to tab" before the page shows). Once the app shows, what played
@@ -296,8 +297,9 @@ export interface Preferences {
  *   that lost its stream gets 'busy'; the new tab gets 'busy' only if the holder never confirms.
  */
 export interface Playback {
-  /** `reopen`: opens this stream again once the app shows after hiding closed it (`at`: where a title was, undefined
-   *  for a live channel or before the first picture); it must call open() at once. Without it `resolve` runs again. */
+  /** `reopen`: opens this stream again once the app shows after hiding closed it, or once back online after a live
+   *  drop (`at`: where a title was, undefined for a live channel or before the first picture); it must call open() at
+   *  once. Without it `resolve` runs again. */
   open(
     resolve: (signal: AbortSignal) => Promise<Stream>,
     reopen?: (at: number | undefined) => void,

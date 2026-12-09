@@ -213,8 +213,8 @@ export interface PlayController extends StoreApi<PlayState> {
   recall(): boolean;
   /** The user's answer to `ask`. Ignored when nothing is asked. */
   answer(a: InUseAnswer): void;
-  /** What the UI says for a failure the player reported by itself (a drop, the gate's reopen): 'refused' from a source
-   *  with a stream limit becomes 'refused-shared'. */
+  /** What the UI says for a failure the player reported by itself (a drop): 'refused' from a source with a stream
+   *  limit becomes 'refused-shared'. */
   message(reason: FailReason): PlayMessage;
   /** The episode after the one playing, from the catalog (metadata only: nothing is searched or opened), looked up
    *  once per playback. */
@@ -573,8 +573,8 @@ export function createPlayController(d: PlayDeps): PlayController {
     retry?: PlayState['retry'],
   ): Promise<Checked> {
     let check = !!source.inUse && (d.checkInUse?.() ?? true) && !unchecked.has(source.entry.id);
-    // The app shows again after hiding closed it: the same item, where it was, through the same check (the provider may
-    // still count the stream that just closed: then the user is asked).
+    // The app shows again after hiding closed it, or a live drop is back online: the same item, where it was, through
+    // the same check (the provider may still count the stream that just closed: then the user is asked).
     const again = (at: number | undefined) =>
       void single(
         gen,

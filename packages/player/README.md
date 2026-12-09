@@ -53,9 +53,10 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 From `@monktv/player` (each build's entry):
 
-- `playback`: `open(resolve, reopen?)` (`reopen(at)`: how it opens again once the app shows after hiding closed it;
-  else `resolve` runs again), `close()`, `pause`, `resume`, `seek`, tracks, `adjust`, `pip`, `setEpisodes` (the
-  system's own "next" and "previous": a browser's picture-in-picture window, media keys), `state`, `subscribe`, `lend`,
+- `playback`: `open(resolve, reopen?)` (`reopen(at)`: how it opens again once the app shows after hiding closed it,
+  or once back online after a live drop; else `resolve` runs again), `close()`, `pause`, `resume`, `seek`, tracks,
+  `adjust`, `pip`, `setEpisodes` (the system's own "next" and "previous": a browser's picture-in-picture window, media
+  keys), `state`, `subscribe`, `lend`,
   `volume` (a `Volume`, or undefined where none can be set: iOS browsers, Node): `kind` `'device'` on phones and
   tablets (the device's own media volume, its buttons' level; `watch` follows their changes, and while it does iOS
   draws no indicator of its own) or `'video'` elsewhere (the video's own, kept across opens); `get`, `set`, `watch`

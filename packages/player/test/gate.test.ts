@@ -558,22 +558,27 @@ describe('gate', () => {
     expect(resolve).toHaveBeenCalledTimes(2);
   });
 
-  it('a live drop while offline reopens once after offline → online, through resolve', async () => {
+  it("a live drop while offline reopens once after offline → online, through the caller's reopen", async () => {
     const eng = fakeEngine([]);
     const p = fakePlatform();
     const pb = createPlayback(eng, p);
     const resolve = resolveTo(live);
-    await pb.open(resolve);
+    // The caller's reopen opens again at once, with its own checks, and keeps itself for the next time.
+    const reopen = vi.fn((_at: number | undefined) => void pb.open(resolve, reopen));
+    await pb.open(resolve, reopen);
     p.network(false);
     eng.emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
     expect(pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'offline' } });
     p.network(true);
     await tick();
+    expect(reopen).toHaveBeenCalledTimes(1);
+    expect(reopen).toHaveBeenCalledWith(undefined);
     expect(resolve).toHaveBeenCalledTimes(2);
     expect(pb.state().status).toBe('buffering');
     p.network(false);
     p.network(true);
     await tick();
+    expect(reopen).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledTimes(2);
   });
 

@@ -588,7 +588,9 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     wentOffline = false;
     if (reopen && last) {
       reopen = false;
-      void open(last);
+      // As when the app shows again: through the caller's own reopen (its checks) when it gave one.
+      if (lastReopen) lastReopen(undefined);
+      else void open(last);
     }
   });
 

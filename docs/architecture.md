@@ -42,10 +42,9 @@ Only by **package export conditions**, never by runtime checks on the platform o
 `packages/player/src/types.ts`: close and confirm before opening, newest call wins, refusals are never retried, engines
 never retry by themselves, nothing probes or preloads, hidden means closed (a picture that floats in picture in
 picture closes when its window does) and what played or was opening opens again once the app shows: a title where it
-was, a live channel live, paused if it was, through `open`'s `reopen` (the controller's own open, with the account
-check: the provider may still count the stream that just closed), a live drop
-reopens only after a real offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the
-app is its only caller.
+was, a live channel live, paused if it was, through `open`'s `reopen` (the controller's own open, with the account check: the provider may still count the stream that just closed), a live drop
+reopens only after a real offline → online change (through the same `reopen`), a live stream buffering for 20 s ends
+as 'network'. `play/` in the app is its only caller.
 
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Warn if the account is busy_ on (default) a full
   account asks: Retry, Open anyway or Cancel. Within `RECENT_MS` (30 s) of our own stream from that source the full
