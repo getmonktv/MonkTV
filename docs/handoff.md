@@ -114,16 +114,15 @@ before one Onest face, 15–34 KB) and the splash's sequence (the first screen f
 lowEnd TVs where it went at once).
 
 **Sources sheet details and order** (Dec 2026, branch `design/ink`): candidates carry what each source says without
-opening a stream and are ordered best first (`docs/architecture.md`); Settings › Playback has ARVIO's automatic-pick
+opening a stream and are ordered best first (`docs/architecture.md`); Settings › Playback has the automatic pick's
 limits and quality filters. Checked: unit tests (the parser on Jellyfin, ffprobe and add-on fixtures; the Xtream mock:
 4K copy first, get_vod_info asked once per title, no stream), e2e S18 (phone taps and 1920×1080 keys, Day and Night, a
 filter hiding a copy) and the player's source switch. Not checked: a film with several copies in the e2e mock's search
 (its search finds a same-named title), a real Xtream panel's get_vod_info, a real Jellyfin server, a TV build (webOS,
-Tizen, Android TV) and the Settings › Playback rows by eye; ARVIO's "auto-play with a single source" switch is not
-reproduced.
+Tizen, Android TV) and the Settings › Playback rows by eye; there is no "auto-play with a single source" switch.
 
-**Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
-(ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
+**Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source; iOS still
+uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS
 master with a separate audio playlist; native low-end detection (RAM under 1.75 GB, `expo-device`) never ran on a slow stick, and Vega has none; Android TV's remote
 microphone key opens Google's assistant, not the app; an earlier build's account tokens may remain in the iOS Keychain

@@ -41,9 +41,9 @@ Only by **package export conditions**, never by runtime checks on the platform o
 `playback.open(resolve)` (packages/player) is the only way to open a stream; its rules are in
 `packages/player/src/types.ts`: close and confirm before opening, newest call wins, refusals are never retried, engines
 never retry by themselves, nothing probes or preloads, hidden means closed (a picture that floats in picture in
-picture closes when its window does) and what played or was opening opens again once the app shows (as ARVIO's
-ON_STOP / ON_START): a title where it was, a live channel live, paused if it was, through `open`'s `reopen` (the
-controller's own open, with the account check: the provider may still count the stream that just closed), a live drop
+picture closes when its window does) and what played or was opening opens again once the app shows: a title where it
+was, a live channel live, paused if it was, through `open`'s `reopen` (the controller's own open, with the account
+check: the provider may still count the stream that just closed), a live drop
 reopens only after a real offline → online change, a live stream buffering for 20 s ends as 'network'. `play/` in the
 app is its only caller.
 
@@ -72,10 +72,9 @@ app is its only caller.
   languages' ISO 639-3 codes: its table comes first.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
-- **Live controls** (as ARVIO's full-screen HUD): Restart is the programme on air through catch-up, else
-  (as ARVIO's) the channel opened again; Back to live seeks to
-  the end of what the stream holds when that reaches the edge, else opens the channel again through `playChannel`
-  (closed first, as every open). Over a past programme it always opens the channel.
+- **Live controls** (the full-screen HUD): Restart is the programme on air through catch-up, else the channel opened
+  again; Back to live seeks to the end of what the stream holds when that reaches the edge, else opens the channel
+  again through `playChannel` (closed first, as every open). Over a past programme it always opens the channel.
 - **Pausing live** keeps the one connection: the engine stops reading once it holds `LIVE_BUFFER_S` (30 s) ahead (web:
   hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, Media3 its
   default, never reported), and plays on from there. `behind` is the wall clock against the picture's since the first
@@ -85,7 +84,7 @@ app is its only caller.
 
 **Volume** (`playback.volume`, the player's slide): on phones and tablets it is the device's media volume
 (`native/volume.ts` over the `system-volume` module in `packages/player/native`: MPVolumeView's slider on iOS,
-`AudioManager` `STREAM_MUSIC` on Android, as ARVIO's), followed while the player watches it (the hardware buttons
+`AudioManager` `STREAM_MUSIC` on Android), followed while the player watches it (the hardware buttons
 show the same level); the video stays at its full level. Elsewhere it is the video's own (`videoVolume` in
 `gate.ts`), kept across opens; undefined where none can be set (iOS browsers, Node). TV builds link no
 `system-volume` (`apps/native/app.config.ts`). Trap: a volume library that sets the audio session (Ambient, mixing
@@ -147,16 +146,16 @@ float by itself, paused, a title of known length, a next episode) and turns the 
   `supportsPictureInPicture` and `smallestScreenSize` in its configChanges (`app.config.ts`): floating must not
   recreate it. Closed with its ✕, the activity is CREATED when the mode ends; brought back, it is STARTED.
 
-**Trailers** come from the catalog as YouTube ids. On the title page (as ARVIO) the Trailer action plays one full screen
+**Trailers** come from the catalog as YouTube ids. On the title page the Trailer action plays one full screen
 with sound over the page, and Back closes it with the focus still on Trailer; with Settings › Trailers on, a muted
 preview plays in the media box after 2 s of rest. One `<Trailer>` at a time. Only the bare picture shows, never
 YouTube's chrome, and nothing opens YouTube. Phones, tablets and TV builds take the stream from InnerTube
-(`native/youtube.ts`, as ARVIO: a guest session's visitor id, then the visionOS, iOS and Quest apps, one request at a
+(`native/youtube.ts`: a guest session's visitor id, then the visionOS, iOS and Quest apps, one request at a
 time) and play it cropped in the device's player (`native/clip.*.ts`); on failure the art stays. Store builds
 (`MONKTV_TRAILER_EMBED=1`) leave the extraction out and use YouTube's player in a WebView. The web and VIDAA use
 YouTube's player framed so its chrome lies outside the box (`embedFrame`). Tizen, webOS and desktop run from `file://`,
 which YouTube refuses: art only. The extraction breaks YouTube's terms (owner's choice). The client versions go stale:
-update them from ARVIO's `YouTubeExtractor.kt`.
+update them to the current YouTube apps' versions.
 
 ## Data and flows
 
@@ -164,8 +163,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`SourceEntry.offers`: set by the probe, filled once at load for older entries) splits it, never its kind: those with
   video are the Play order (`sources.enabled()`: Play, Live TV, Search), the rest are Extras (subtitles, Home rows);
   `withAddons()` adds the subtitle extras and the built-ins. Adding never fetches a link
-  that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min
-  (as ARVIO), so stored lists show and the start stays light. Sync runs in-thread with streaming parsers that yield,
+  that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min,
+  so stored lists show and the start stays light. Sync runs in-thread with streaming parsers that yield,
   only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`
   (Stalker's `get_all_channels` too, inside `js.data`: no size cap), lists and guide stored in pages of ~1000 rows
   (`kvSetRows`) into the slot not in use, switched last; where storage refuses a page for room (a TV engine's few MB),
@@ -183,7 +182,7 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   not XMLTV, no programmes, other channels' ids, only past ones), and of the guide in use the channels with programmes
   of all, the day most of them reach and when it was stored. A failure keeps the earlier guide and its numbers. Never a
   link. The source page, its row ("No guide") and TV's empty guide read it.
-- **Sync progress** (`core/progress.ts`, as ARVIO's `IptvLoadProgress` but with counts): `Source.sync(signal, progress)`
+- **Sync progress** (`core/progress.ts`, with counts): `Source.sync(signal, progress)`
   hears at most 4 times a second the list at work, downloading or storing, items found (channels, films, series,
   playlist entries, programmes) or rows stored of their total, bytes received and a share of the whole that never goes
   back. Each kind gives its stages with a weight (`ListKind.plan`); inside a stage the share moves only by what is known
@@ -192,22 +191,22 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   sent: it is trusted only when the answer shows no Content-Encoding (a browser hides that header cross-origin, so
   there only for a gzip file, seen by its first bytes), and dropped once more bytes arrive. The app keeps the latest in
   `sources` state (`progress`, of `syncing`); only `ui/SyncProgress.tsx`'s line reads it, so no list re-renders.
-- **Live without the lists in memory** (as ARVIO's channel store past 10,000 channels): beside a source's channel pages
+- **Live without the lists in memory** (for lists past 10,000 channels): beside a source's channel pages
   the sync stores a header built from the pages as they are written (`core/channels.ts`: category names, per category
   and adult flag the count, catch-up count, first position and common provider tag; runs of positions by category; runs
   of numbers; an index of ids, 12 bytes a channel, read when Favourites, Recent or a search need it and dropped after 3
   min unused). `Source.channels` gives a `ChannelList`: the header in memory, the channels read a page at a time (2
-  pages of 1000 kept, and the last 256 channels read one by one, as ARVIO's 240 of a big list and 256 favourites:
-  Favourites and Recent stay readable without their pages). Live builds its rail, counts, hidden, locked and adult rules from the header, and a list of rows (`Rows`
-  in `live/model.ts`: runs of positions, or the positions of Favourites and Recent found by id) reads the rows it shows;
+  pages of 1000 kept, and the last 256 channels read one by one, so Favourites and Recent stay readable without their
+  pages). Live builds its rail, counts, hidden, locked and adult rules from the header, and a list of rows (`Rows` in
+  `live/model.ts`: runs of positions, or the positions of Favourites and Recent found by id) reads the rows it shows;
   virtual lists get positions and each cell reads its row (blank until read); during a scroll the list reads ahead the
   page of the row it heads for (`Rows.prefetch` on RowList's `onAhead`: its speed × 1 s past the view, at most 200 rows,
-  so never two pages away), as ARVIO asks for its next channel window 30 rows before its edge. Number entry and CH± use the same runs.
+  so never two pages away). Number entry and CH± use the same runs.
   Channel search scans folded names kept until a minute after the last search. A list stored before headers gets one
   built from its pages once. The guide is read the same way (`PagedGuide`: its channels' index in memory, 2 pages of
-  programmes kept and the schedules of the last 128 channels read (twice the rows a list draws; ARVIO keeps 512
-  now-and-next entries), kept apart from their pages; `Guide.load` reads a channel's page; `nowNext`/`window` answer undefined until then); its search
-  reads every page once and keeps the window's programmes with folded titles a minute after the last search.
+  programmes kept and the schedules of the last 128 channels read (twice the rows a list draws), kept apart from their
+  pages; `Guide.load` reads a channel's page; `nowNext`/`window` answer undefined until then); its search reads every
+  page once and keeps the window's programmes with folded titles a minute after the last search.
   Descriptions are text pages apart (`guideText`, ~32k characters each, a text once per page), and `Guide.description`
   reads the one page a programme needs (4 kept), once the keys rest. A guide stored before them keeps its descriptions
   inline until the next sync; one stored before its page starts finds them by reading it once.
@@ -215,17 +214,17 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   are our own virtual list of rows of one height, not LegendList. Row i sits at i × height in a content as tall as
   every row; only the rows in view are drawn, with 2 rows of margin, by blocks of 8 (one render per block scrolled),
   the focused row's neighbours, and up to a viewport more on the side a fling is heading (its speed × 150 ms), drawn
-  in idle time: a scroll frame draws only rows in view not drawn yet. Cells are recycled, as ARVIO's LazyColumn (one
-  contentType) and RecyclerView: a fixed pool keyed by position % pool, so a scroll gives cells other positions instead
+  in idle time: a scroll frame draws only rows in view not drawn yet. Cells are recycled: a fixed
+  pool keyed by position % pool, so a scroll gives cells other positions instead
   of mounting rows; a recycled cell's focus key follows its position (`useRowFocusable`: norigin's hook registers a
   component once, under its first key). Nothing is kept per row, so the list's memory is the same at row 0, after 20,000 rows or after a jump to 99,999, and a jump
   is one scroll. A reveal glides 3 rows or fewer, else jumps. Trap: LegendList keeps a key, a position and sizes for
-  every item it was ever given (300k channels held ~45 MB; ARVIO's growing prefix and a trimmed window still grow,
+  every item it was ever given (300k channels held ~45 MB; fed a growing prefix or a trimmed window, it still grows,
   since its size caches keep every key). The content is count × height tall (as LegendList's was): Chromium caps an
   element near 33.5M px, about 520k rows of the guide and 300k of the player's list at 1080p.
 - **Candidate order and info** (`sources/src/core/media.ts`): each kind's `find` returns its candidates `best` first
-  (sure, resolution, release, size, provider order; ARVIO's order inside an add-on; an aggregator add-on keeps its
-  own) and `described` with `MediaInfo` read from the name and the source's metadata, its `tags` the chips in one fixed
+  (sure, resolution, release, size, provider order, inside an add-on too; an aggregator add-on keeps its own) and
+  `described` with `MediaInfo` read from the name and the source's metadata, its `tags` the chips in one fixed
   order. Xtream asks `get_vod_info` for the films `find` matched (at most 6, 4 s each, `memoRecent` per title) before
   ordering them: the only kind whose order needs a request, made only for the title asked (Play or the Sources sheet),
   never while scrolling; episodes take theirs from the `get_series_info` already fetched (cached with `v: 2`).
@@ -288,7 +287,7 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `shell/screen.ts`: the monk's place in the window, measured as each step lays out).
   Earlier builds' accounts elsewhere (kv `app:accounts<scope>`, their tokens in secrets) are deleted at start
   (`dropOldAccounts`).
-  - **Avatars** (the dialog as ARVIO's, the drawings our own): a profile shows its photo, else one of the 18 brush
+  - **Avatars** (the drawings our own): a profile shows its photo, else one of the 18 brush
     avatars (`Profile.avatar`, an id of `AVATAR_IDS`; `ui/avatars/`: SVG files and the path data `AvatarArt` draws with
     react-native-svg, both written by `scripts/avatars.ts`), else its initial on its colour. Older profiles' numbered
     or emoji avatars map at load (`migrateProfile`, `avatarOfNumber`; the README there). One chooser
@@ -306,23 +305,23 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   in. Subtitles of every add-on that has them are asked as a title starts; every file is kept, each says the add-on
   that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the Subtitles panel groups
   them by language, `screens/player/tracks.ts`; Only my languages, `Settings.subtitleFilter`, keeps the profile's
-  `textLanguages` there: `mySubtitles`, all when none matches). The player picks the first of `textLanguages` the
-  stream has, so a second one (Settings' Second subtitle language) is ARVIO's secondary. What OpenSubtitles says a file was made for (`subtitleFileName`,
-  else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`, `sdh`; its `m` and `g`
-  are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is chosen,
-  `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from the
-  candidate's label and details: never a probe) and marks the best `matches`; the player's automatic pick takes a
+  `textLanguages` there: `mySubtitles`, all when none matches). The player picks the first of `textLanguages` the stream
+  has, so a second one (Settings' Second subtitle language) is the fallback. What OpenSubtitles says a file was made for
+  (`subtitleFileName`, else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`,
+  `sdh`; its `m` and `g` are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is
+  chosen, `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from
+  the candidate's label and details: never a probe) and marks the best `matches`; the player's automatic pick takes a
   language's first. One that needs a
   configuration is added off; its row has Set up (its configure page: opened on touch, a QR code on TV), and the link
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,
   IMDb titles), after the built-in rows until moved; hidden like the built-in rows.
-- **People** (as ARVIO): the cast row starts with the director; a person TMDB knows opens `person` (one request:
+- **People**: the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
   the same `search/multi` answer (`Catalog.searchPeople`); one TMDB names no titles for is asked for by `person` (2 s at
   most) and added when it answers.
-- **Movies and Series** (`screens/browse`, as ARVIO's service pages): the filter chips, and while none is set
+- **Movies and Series** (`screens/browse`): the filter chips, and while none is set
   (`filtersSet`) a featured title of the type (Home's billboard; none in the Cards layout; the hero and the windowed
   rows are Home's hooks, `home/page.ts`), then a finite set of rows, one page each (TMDB: Trending, Popular, New
   releases or Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in
@@ -334,22 +333,22 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `browse-to-series`) on a band of page colour; the rows' billboard runs under the band, a grid starts below it
   (`room`). Only the words switch: a sideways swipe stays the rows' and the billboard pager's. The nav entry
   keeps the side and both places; the side saved is the one that leaves (only the side shown can be touched).
-- **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
+- **Discover filters**: one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
   floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs
   (`browse/Filters.tsx`), in Search and the Movies / Series pages. The sort is optional: unset, TMDB's popularity and
   the rows; any explicit choice (Popular too) is a filter, though Popular shares the unset list's id. `filterDef` → `RowDef` 'discover' → `discoverQuery`
   (TMDB discover: titles out by today, 50 votes unless chosen; anime is series with TMDB's animation genre and "anime"
   keyword; genres remapped between films and series). Age ratings are films only, by the catalog's country (`CERTS`).
   Hide watched (films watched, series started: `watchedIds`) filters after loading; with it, or Hide unavailable,
-  a grid pages until it shows something new (Hide watched, as ARVIO's) or a view's worth (`posterGrid` `fill`, Hide
+  a grid pages until it shows something new (Hide watched) or a view's worth (`posterGrid` `fill`, Hide
   unavailable) and waits for Load more after 5 pages in a row that show nothing (`useGridList`, `scanStep`); `useLists`
   gives every list as it shows (`listGone`: nothing left to show). Grids page to TMDB's 500th page; a failed page keeps
   the titles and ends with Retry. A row and its grid share one id, so the kept first page shows at once.
-- **Search** (`screens/search`, as ARVIO's): the field empty, recent searches (kept once a query found something, on
+- **Search** (`screens/search`): the field empty, recent searches (kept once a query found something, on
   submit or when a result opens: `createRecentRule`), the filter chips and five Discover rows of the chosen type, which
-  give way to the filtered grid once a filter or sort is set (as Browse). A query hides the chips (as ARVIO's) and keeps
+  give way to the filtered grid once a filter or sort is set (as Browse). A query hides the chips and keeps
   them for when the field is empty again. A query (260 ms of rest, one letter on) shows rows: Top results
-  (ARVIO's eight tiers, Italian articles too: `rankTitles`), Movies, Series, people, and the sources' channels,
+  (eight tiers, Italian articles too: `rankTitles`), Movies, Series, people, and the sources' channels,
   programmes on now and later, categories (channels first when one is a sure hit). Add-on catalog search is not
   merged: `sources/stremio` keeps only catalogs that need no extra. It is the app's only search: no page has its own.
 - **Search's scope** (`shell/scope.ts`): a phone's pull-down starts Search scoped to the page pulled, as a chip under
@@ -366,16 +365,16 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`scopeChannels`). Recent searches live per scope (`recentSuffix`: everything keeps the old key). The type switch's
   Channels (`FilterChips` `channels`, shown where an enabled source's `offers.channels`) sets the Channels scope; a
   kind picked from it sets everything.
-- **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
+- **Services**: Home's `services` row (after the first three catalog rows) shows the well-known streaming
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden
   (`HomePrefs.hidden`).
-- **The title page** (`screens/title`, as ARVIO's details): the media box fades into the page (`HeroFades`, as Home's
+- **The title page** (`screens/title`): the media box fades into the page (`HeroFades`, as Home's
   hero art); on a phone it runs under the status bar with Back over it, a TV has no Back button. The actions are
   `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills solid (Seal for what plays) and
   shows its name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
   label says where it starts ("Resume 46:55", "Play S1 E3").
-- **Opening a title** (as ARVIO's details: drawn from what is in memory, then merged): `state/app.ts` `warmTitle` is
+- **Opening a title** (drawn from what is in memory, then merged): `state/app.ts` `warmTitle` is
   called for the title the user rests on (`ui/Poster.tsx` `TitleNote`: a card focused at rest, or held by a finger
   80 ms, `HeldCell` in grids; a fling never) and by `openTitle` at the press. It starts the catalog's detail (kept as
   `knownTitle`) and prefetches the list's backdrop, then the detail's backdrop and (by night) logo, at the URLs the
@@ -384,9 +383,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   on a logo the device has in memory at once, with no fade; the backdrop is the card's until the detail answers
   (never a poster swapped for a backdrop); a series' season bar and episodes are skeletons until the detail.
   An image that fails (a logo that 404s), prefetched or shown, is not asked again for 10 minutes: one memory in the
-  platform (`noteImageFailed` / `imageFailed`), read by `ui/Image.tsx` `failedLately` and by every `prefetchImages`;
-  an opened title's page asks for its logo itself, so a failing logo is asked once. A phone or a mouse rests on no card, so, as ARVIO's card logos, the cards in view warm
-  too (`ui/Poster.tsx` `showInView`: each `Row` in its page's rested view and each `PosterGrid` with `titleOf` names
+  platform (`noteImageFailed` / `imageFailed`), read by `ui/Image.tsx` `failedLately` and by every `prefetchImages`; an
+  opened title's page asks for its logo itself, so a failing logo is asked once. A phone or a mouse rests on no card, so
+  the cards in view warm too (`ui/Poster.tsx` `showInView`: each `Row` in its page's rested view and each `PosterGrid`
+  with `titleOf` names
   its titles in view, 8 a row at most; never on a TV): once no list scrolled for `motion.viewRestMs` and the keys
   rest, `state` `warmCards` prefetches their card backdrop and, by night, their logo (`catalog.logo`: TMDB's
   `/images` answer, 6-14 KB gzipped where a detail is 43-92 KB, the same pick as the detail's; Cinemeta's metahub
@@ -395,10 +395,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
   `Catalog.attribution`). Not focusable, no links.
-- **A film's saga** (TMDB collection, as ARVIO): named in the details, its films (release order) asked once the page
+- **A film's saga** (TMDB collection): named in the details, its films (release order) asked once the page
   has them, as a row before More like this.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
-- **Locked categories** (as ARVIO's): a live group's menu locks it behind the profile's PIN (`GroupPrefs.locked`). Shut,
+- **Locked categories**: a live group's menu locks it behind the profile's PIN (`GroupPrefs.locked`). Shut,
   its channels are in no list (All channels, Favourites, Recent, Search, the guide, CH±), like a hidden group; TV lists
   it with a lock, and the PIN opens it until a restart or another profile (`openGroups`). Kids profiles never see it.
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`). A hint is asked for while its screen
@@ -412,17 +412,17 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   created styles, as `shell/Menu.tsx` does.
 - **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
-  are Settings' Home rows). "Add to list" (`shell/lists.tsx`, as ARVIO's ListPickerMenu) ticks every list holding the
+  are Settings' Home rows). "Add to list" (`shell/lists.tsx`) ticks every list holding the
   title and stays open; from the title page and the card actions.
 - **Library** (`screens/library`): Continue watching (first, the section it opens on), Watchlist, Favourites and My
   lists (covers; held or Menu: Rename, Delete). No request. Continue watching is `user.continueWatching(Infinity)`
   drawn as Home's row (`shell/continue.tsx`: its cards, `ContinueMenu`; `ui` `WideCell` in the grid); a tap plays
   (`useStartTitle`). Sort and Movies / Series work on the other sections' titles (`model.ts`); they live in the nav
   entry. Its search is Search's My library scope (`viewTitles` with the query over Continue watching and every list).
-- **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
+- **Card actions** (`shell/CardMenu.tsx`): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
-  on a Continue watching card that resumes (the title page's Play resumes; it has no Start over, as ARVIO). A Continue
-  watching card (its tap plays) also has More info, second as ARVIO's Details: `titlePage` opens it complete
+  on a Continue watching card that resumes (the title page's Play resumes; it has no Start over). A Continue
+  watching card (its tap plays) also has More info, second: `titlePage` opens it complete
   (`openTitle`), a series' on the episode's season (`params.season`); its lines are `<id>-details`, since `home-info`
   is the billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
@@ -522,9 +522,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   zIndex: a moved node loses every scroll inside it, so a quick Back would find the page at its top), except video routes,
   edge-swipe devices and two pages of one screen (they share focus keys; norigin keeps one component per key). On native a value already at its target is never set
   again (Fabric re-renders an animated view each time a native animation ends). Focus-driven scrolls glide (the
-  scroll view's own animation, `ui/reveal.ts` `glides()`): rows by 3 cards or fewer, Home by 4 rows or fewer, as
-  ARVIO's home; they snap while a key is held (`keyRest.held`), on `lowEnd` and with Animations off. Focus moves never
-  wait for a glide: lists move focus by position, and pages scroll as a whole.
+  scroll view's own animation, `ui/reveal.ts` `glides()`): rows by 3 cards or fewer, Home by 4 rows or fewer; they snap
+  while a key is held (`keyRest.held`), on `lowEnd` and with Animations off. Focus moves never wait for a glide: lists
+  move focus by position, and pages scroll as a whole.
 - **Images** draw through `platform`'s `Picture` (expo-image on native, `<img>` on the DOM). iOS draws images as they
   are: expo-image's downscaling runs on the main thread at every load.
 - **Ordered lists** (Play order, Home rows) are a `ReorderList`, numbered and moved in place: OK held carries a row,
@@ -567,9 +567,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
 - **Vega**: storage is Amazon's AsyncStorage (declared in `manifest.toml`), the player is the native engine over
   `react-native-w3cmedia` in URL mode (`deinitialize()` releases it); no request headers (Stalker fails as unsupported);
   `manifest.toml` must allow cleartext; no network state API (`online` stays true).
-- **Desktop**: the `desktop` web build in a see-through `WebEngineView` over libmpv's OpenGL render (as Plex and
-  Jellyfin Desktop); Qt was chosen over Electron and Tauri because only its scene graph composes mpv under the page on
-  every OS. The page reaches the player over Qt WebChannel (`apps/desktop/src/Player.h`), mirroring the iOS mpv module.
+- **Desktop**: the `desktop` web build in a see-through `WebEngineView` over libmpv's OpenGL render; Qt was chosen over
+  Electron and Tauri because only its scene graph composes mpv under the page on every OS. The page reaches the player
+  over Qt WebChannel (`apps/desktop/src/Player.h`), mirroring the iOS mpv module.
   One instance; a minimized window closes the stream. The window is `Frame` (`apps/desktop/src/Frame.h`, `frame` on the
   channel): full screen is the window's (no user gesture needed), and picture in picture turns the same window small,
   frameless and on top, on every Space: the same render context and stream (libmpv has one render context per core,

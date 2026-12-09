@@ -192,7 +192,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - **Unchanged**: pages (wide screens and the player fade 180; phones push 24 pt + fade 220, pop 200; tabs crossfade),
   focus lift (×1.03 controls, ×1.05 cards, fast 140), the
   TV card opening (open 280), the billboard crossfade (hero 300), lists gliding to the focused row, iOS's held sink
-  (×0.95 over the hold). No full-screen section wipe: ARVIO has none and it would stutter on a Fire TV stick.
+  (×0.95 over the hold). No full-screen section wipe: it would stutter on a Fire TV stick.
 
 ## Per platform
 

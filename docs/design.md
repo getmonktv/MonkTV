@@ -1,10 +1,8 @@
 # Design
 
-How MonkTV looks and behaves, on every screen and platform. Check a screen against this before it ships. The UX
-follows ARVIO closely: before designing anything, read how ARVIO does it (`app/src/main/kotlin/com/arflix/tv/ui/`) and
-reproduce it in our code, without its name or logo. Do better where it clearly is better; never add extras that stray
-from its minimalism. These rules cover what ARVIO leaves open. How each device's ecosystem bends them (back, exit,
-long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels native on every device.
+How MonkTV looks and behaves, on every screen and platform. Check a screen against this before it ships. The UX is
+minimal: never add extras that stray from it. How each device's ecosystem bends these rules (back, exit, long press,
+haptics, focus, safe areas) is in `docs/platforms.md`: the app feels native on every device.
 
 The look is **Ink & seal**. How it moves is in `docs/motion.md`. The visual spec to open in a browser is
 `docs/design/ink.html`; the mark's files are `docs/design/mark/*.svg`, the brush images `docs/design/brush/*.svg`.
@@ -150,7 +148,7 @@ except icons and labels of 19 px bold and up.
   `ui/theme.ts` is shared by TVs, web and desktop, so the new sizes reach those builds too.
 - **Boxes keep their size**: row heights, card sizes, the guide's row height and the rail width stay as today; text
   that does not fit is ellipsised, never grows its container.
-- **iOS** keeps its 15 pt body (ARVIO's density, today's size): a deliberate exception to the 17 pt advice, logged
+- **iOS** keeps its 15 pt body (today's density and size): a deliberate exception to the 17 pt advice, logged
   in `docs/platforms.md`.
 - **Faces, not weights**: `ui/theme.ts` takes the face for a weight from `configure` (`font(weight)`), and every
   `fontWeight` in `packages/app` goes through it. Web builds answer `{ fontFamily: 'Allo', fontWeight }`; native
@@ -253,7 +251,7 @@ bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and dr
   narrower, as the edit dialog's card; on phones the rows are as wide as six and centred, under the centred picture
   and title), then **Yours**: **Initial**, the name's
   first letter on the profile's colour (what you get, never "Aa"), and **Photo**, which picks one each time it is
-  pressed and then shows it; any other tile removes the photo (as ARVIO). Where the device has no photo picker Photo
+  pressed and then shows it; any other tile removes the photo. Where the device has no photo picker Photo
   stays, dimmed, and says why.
 - **Older avatars** map on load without a prompt (the README beside the files: same category, same place).
 
@@ -391,8 +389,8 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
   Still 88/176 with the red Play (not an error: he just sleeps), today's words, [Add a source]
 - **Syncing** (`SyncLine`, `SyncNote`): Drawing 16/24 beside the source's name; text-coloured bar on line2
-- **Opening** (player `working`): 0–400 ms: only the backdrop and scrim. Then the title's clear logo and its pulse, as
-  ARVIO; without one, Drawing 64/112, "Opening"
+- **Opening** (player `working`): 0–400 ms: only the backdrop and scrim. Then the title's clear logo and its pulse;
+  without one, Drawing 64/112, "Opening"
 - **Trying the next source** (player, between candidates (`not-found`, `unsupported`, no answer)): One eye open with the
   ring turning, 29/48 (`trying-next`, no Play while the ring turns, so no Stone Play on the backdrop where it would
   fall under 3), "{source} didn't play this. Trying {next}…" (Italian
@@ -402,7 +400,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   and when the next started) says it; a `network` failure (no answer) moves the walk to the next source the same way
 - **Searching sources** (title's Sources sheet): the ring 40/64 over "Searching your sources: 2 of 5 done"; a group's
   own Drawing 14/24
-- **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only, as ARVIO. Sheet: Still 48/72 with the
+- **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only. Sheet: Still 48/72 with the
   red Play (not an error, as No sources) over today's line. Grid: the line and [Reset], no mark
 - **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before today's line
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
@@ -427,7 +425,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 - **About** (Settings › About): the lockup 30/44, Still
 - **Crash** (`Crash` boundary): One eye open 88/176, Stone Play (brush on TV)
 - **No mark** (tips, PIN, the player lock, skeletons, NoGuide, a list's own empty state (Library), cards, rows, the
-  guide, the HUD): a list's empty state keeps ARVIO's icon disc: raised fill, line edge, text-coloured icon
+  guide, the HUD): a list's empty state keeps its icon disc: raised fill, line edge, text-coloured icon
 
 ### Components
 
@@ -589,38 +587,37 @@ What each component adds to that model (rest · focus · selected; pressed and d
   since the avatar rows and the kind chooser do not fit under the monk in 1080 px; on phones one column, the monk and
   the question in a fixed band over the answer.
 - **Content first.** Posters, backdrops and video take the space; chrome stays small and fades while watching.
-- **Choices and confirmations are centred dialogs**, as ARVIO (about 230 dialogs, a handful of side panels). A side
-  panel only where what is behind it must stay visible: over a playing video (tracks, episodes, sources, the live
-  channel list), or the title page's source list.
+- **Choices and confirmations are centred dialogs**. A side panel only where what is behind it must stay visible:
+  over a playing video (tracks, episodes, sources, the live channel list), or the title page's source list.
 - **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
-  phones. The title page follows ARVIO: Play first, then the other actions; on touch Play and Sources share a row.
-- **The title page opens complete** (as ARVIO's details). Its first frame draws, in their final places, all that is
-  known: the card's backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the
-  actions; what comes later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the
-  logo), so nothing moves. The title the user rests on (a TV card focused at rest, a card a finger holds) or opens
-  starts its detail, backdrop and logo at once, so on a TV the page usually opens with them all. A phone, a tablet or
-  a mouse rests on no card: as ARVIO's card logos, the cards in view once the page and its rows stop scrolling (at most
-  8 a row) start their backdrop and (by night) logo, so a tap usually opens the page with them.
+  phones. The title page puts Play first, then the other actions; on touch Play and Sources share a row.
+- **The title page opens complete**. Its first frame draws, in their final places, all that is known: the card's
+  backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the actions; what comes
+  later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the logo), so nothing
+  moves. The title the user rests on (a TV card focused at rest, a card a finger holds) or opens starts its detail,
+  backdrop and logo at once, so on a TV the page usually opens with them all. A phone, a tablet or a mouse rests on no
+  card: the cards in view once the page and its rows stop scrolling (at most 8 a row) start their backdrop and (by
+  night) logo, so a tap usually opens the page with them.
 - **Card notes.** A title's card says one thing at the bottom left of its art, in a small Night pill: the date of a
-  release still to come ("12 mar", with the year when it is not this one; ARVIO's card date), else "No source" when
-  none of the user's sources has it. Nothing on Continue watching or channels; an opened TV card has it top left. An
-  add-on or a server is asked only about the title the user rests on (a TV card focused at rest, a held card, the
-  title page): scrolling never sends a request. Once a phone's or a mouse's view rests, the catalog alone is asked
-  about the cards in view (their logos: TMDB's images, at most 8 a row), never a source.
-- **Card menus** (a held card, a held OK or the Menu key; ARVIO's MediaContextMenu): a sheet on phones, a centred
-  dialog elsewhere, titled with the title's name; what the card's tap does is not repeated. A Continue watching card
-  (Home's row, the Library's section), whose tap plays: Start over (when it resumes), More info (the info icon and the
-  billboard's words; second, as ARVIO's Details after Play; the title page complete, a series' on that episode's
-  season), Watchlist, watched (films), Add to list…, Remove from Continue watching (focused first on a remote). Every
-  other title card, whose tap opens the title page: Watchlist, watched, Add to list…. Search's results have no menu,
-  as ARVIO's. Back from what the menu opened comes to the held card.
-- **Library** (as ARVIO's, with one section of the owners'): the sections Continue watching, Watchlist, Favourites and
-  My lists as a Segmented, each label whole (a phone scrolls them sideways when they do not fit, as ARVIO's compact
-  tabs); it opens on Continue watching, and the nav entry keeps the section, the list and the card. Continue
-  watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are the user's. Continue watching
-  is every title in progress, the most recent first, drawn as Home's row: 16:9 cards (`WideCell`, card rules) with
-  the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a held card has Home's menu;
-  no Filters (its order is the point); empty: its own quiet line ("Nothing to continue"). Home keeps its row.
+  release still to come ("12 mar", with the year when it is not this one), else "No source" when none of the user's
+  sources has it. Nothing on Continue watching or channels; an opened TV card has it top left. An add-on or a server is
+  asked only about the title the user rests on (a TV card focused at rest, a held card, the title page): scrolling never
+  sends a request. Once a phone's or a mouse's view rests, the catalog alone is asked about the cards in view (their
+  logos: TMDB's images, at most 8 a row), never a source.
+- **Card menus** (a held card, a held OK or the Menu key): a sheet on phones, a centred dialog elsewhere, titled with
+  the title's name; what the card's tap does is not repeated. A Continue watching card (Home's row, the Library's
+  section), whose tap plays: Start over (when it resumes), More info (the info icon and the billboard's words; second in
+  the menu; the title page complete, a series' on that episode's season), Watchlist, watched (films), Add to list…,
+  Remove from Continue watching (focused first on a remote). Every other title card, whose tap opens the title page:
+  Watchlist, watched, Add to list…. Search's results have no menu. Back from what the menu opened comes to the held
+  card.
+- **Library**: the sections Continue watching, Watchlist, Favourites and My lists as a Segmented, each label whole (a
+  phone scrolls them sideways when they do not fit); it opens on Continue watching, and the nav entry keeps the section,
+  the list and the card. Continue watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are
+  the user's. Continue watching is every title in progress, the most recent first, drawn as Home's row: 16:9 cards
+  (`WideCell`, card rules) with the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a
+  held card has Home's menu; no Filters (its order is the point); empty: its own quiet line ("Nothing to continue").
+  Home keeps its row.
 - **Hide unavailable** (Settings › Sources, a switch under the Play order, "Hide unavailable titles"; per
   profile, off by default, on every device): catalog lists leave out the titles the device knows none of the sources
   has, wherever titles show (Home's rows and billboard, Movies and Series with View all and the filtered grid, Search
@@ -628,7 +625,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   watching. A list keeps its skeleton until its titles are known, then shows without them: no card appears and then
   goes, nothing moves under the focus; a row left empty is not shown; a grid loads pages until the view is full.
   Titles a source cannot tell about from the device (an add-on, a server, no source yet, before a first sync) stay.
-- **Sources sheet** (title page, the player's Sources panel; ARVIO's stream selector): one group per source in the
+- **Sources sheet** (title page, the player's Sources panel): one group per source in the
   user's order, each in the order Play tries it (the source's best first: resolution, release, size; the last used,
   then a format the device only may play, then one it cannot): the list's order is the retry order, so no row is
   marked as the one Play opens first. A row is the release name, then `Chip`s: Last used or Playing (strong), Maybe another title (outline), then the source's details (outline), always in this order:
@@ -636,7 +633,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
   moves row by row). Settings › Playback's automatic pick ("When you press Play": lowest and highest quality, largest file; none by default)
   only changes which row Play opens by itself; its quality filters hide matching rows on this device. A row picked by hand always plays.
-- **The player's panels** (`screens/player/Panels.tsx`; ARVIO's phone player; owners chose it on 8 Dec 2026): what
+- **The player's panels** (`screens/player/Panels.tsx`; owners chose it on 8 Dec 2026): what
   plays has three controls, each opening only its own panel, and the gear the rest; each control lives in one place.
   On phones, under the bar, three text chips with an icon: the audio ("Italiano 5.1": its language and channels, shown
   once any track is known, one too), the subtitles (the language that plays, else "Subtitles off"; once there are
@@ -645,27 +642,27 @@ What each component adds to that model (rest · focus · selected; pressed and d
   stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
   rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
   pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. It stays where the finger leaves it: only a key or a TV scrolls it. The focus and the check
-  start on what plays; only the rows in view are mounted (`FocusList`). A pick plays it and closes the panel, as
-  ARVIO's. Rows (`screens/player/tracks.ts`): Lines with a note joined by " · ", named by their language in the app's
+  start on what plays; only the rows in view are mounted (`FocusList`). A pick plays it and closes the panel.
+  Rows (`screens/player/tracks.ts`): Lines with a note joined by " · ", named by their language in the app's
   language ("Italiano", "Inglese"), with the region or script that reads differently in brackets, so it sorts next to
   its language ("Portoghese (Brasile)", "Spagnolo (America Latina)", "Cinese (tradizionale)", "Serbo (latino)"); a
   code with no name is itself in capitals ("ISV"). A track with no language: its title, else "Track 2", its number
   among such tracks only. Every device shows the same names (CLDR's, not the engine's).
   - **Audio**: every track in the stream's order; the note says Commentary, channels (Mono, Stereo, 5.1, 7.1), codec
-    (ARVIO's names: E-AC3, AAC, TrueHD…) and the track's own title when it says more. One track: that row, checked, and
+    (E-AC3, AAC, TrueHD…) and the track's own title when it says more. One track: that row, checked, and
     "This file has one audio track". Under a hairline, Delay (−, value, +) where the engine has it.
   - **Subtitles**: Off; then each language once: the profile's languages in order of preference, the tracks with no
     language, then "Other languages", every other language, by name. A region or script that reads differently is a
-    language of its own, as ARVIO's (Brazilian and European Portuguese, Latin American Spanish, Traditional Chinese
+    language of its own (Brazilian and European Portuguese, Latin American Spanish, Traditional Chinese
     are different subtitles to read), right after its language, which the profile's choice covers too ("Portoghese":
     Portoghese, then Portoghese (Brasile)); any other region is its language (`en-US` is English, OpenSubtitles' `spa`
-    and `spn` one Spanish). **Only my languages** (ARVIO's filter; on by default, per profile): the list keeps the
+    and `spn` one Spanish). **Only my languages** (on by default, per profile): the list keeps the
     profile's subtitle languages (the first and the second), the file's own tracks and what plays; when none of them is
     there, or subtitles are off in Settings, it shows them all. A language with one version is that track (its
     note says where it comes from: "In the file", else the add-on's or server's name, then Forced, SDH, its title or
     release when it says more). A language with several shows their count and a chevron, and when one plays, the check
     and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then the add-ons'
-    best timed to the source that plays first (as ARVIO's match score: the same release group, then the same cut,
+    best timed to the source that plays first (the same release group, then the same cut,
     a disc's or a service's, then resolution and frame rate, read from the source's release row and the add-on's own
     fields; the plain before SDH among equals), else in the add-ons' order. Each is named by where it comes from; its
     note says "Matches this source" ("Adatto a questa fonte") on its language's best fit, Forced, SDH ("Per non
@@ -679,12 +676,12 @@ What each component adds to that model (rest · focus · selected; pressed and d
     as Settings') and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
     languages; ✕, the cover and Back on the languages close it.
   - **Speed**: one Segmented row, 0.5× 0.75× 1× 1.25× 1.5× 2×.
-  - **The gear** (Playback, ARVIO's More settings): Picture (Fit, Stretch, Zoom), Next episode automatically and Skip
+  - **The gear** (Playback): Picture (Fit, Stretch, Zoom), Next episode automatically and Skip
     intros automatically (the same settings as Settings › Playback, with the same names). No speed, subtitle
     look or delay.
 - **Settings › Audio and subtitles** (in place of Languages): Languages (Audio language, Subtitle language: the
   languages a video starts with, each a choice sheet; once subtitles have a language, Second subtitle language, "Used
-  when the first is missing", None or a language other than the first, as ARVIO's secondary; then the switch Only my
+  when the first is missing", None or a language other than the first; then the switch Only my
   languages), then Subtitle appearance: a sample line over the backdrop of the
   last title Home showed, then size, colour, background and position (only those the engine can change). The app's
   language is in Appearance; Playback keeps the episodes, the stream check, trailers, the automatic pick and the quality filters.
@@ -720,7 +717,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 ## Interaction
 
-- **Filters are chips** (as ARVIO's Discover): one row, a set chip selected and showing its value ("Top rated"; unset,
+- **Filters are chips**: one row, a set chip selected and showing its value ("Top rated"; unset,
   its name: "Sort"); a chip with a chevron opens its choices in a centred dialog (a sheet on phones) that stays open,
   every choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
 - **Forms**: Return never submits. Each field's key says what it does: **Next** to the next field, **Done** on the
@@ -730,7 +727,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   scroll. A paste never needs Return.
 - **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
   or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
-  Left/Right). The player's transport is the exception, as ARVIO's: a live channel's row has the previous and next
+  Left/Right). The player's transport is the exception: a live channel's row has the previous and next
   channel, ±10 s and play/pause, for pointers (the Magic Remote) and remotes without media keys.
 - **Told once.** What a user could not guess (a gesture, a held press) is said the first time it is there, once per
   profile: the player's gestures over the first video until a tap, a held press as a tip at the bottom
@@ -742,14 +739,14 @@ What each component adds to that model (rest · focus · selected; pressed and d
   stack over it); never over a sheet, a dialog or the launch screen: it waits for them. A new gesture comes with its
   hint.
 - **Focus** on TV is always visible from the sofa, never colour alone: the fill flip, the ring and a small growth (see
-  Components). A page's action buttons (the title page's, as ARVIO's) are an icon alone at rest and, focused (or under
+  Components). A page's action buttons (the title page's) are an icon alone at rest and, focused (or under
   a mouse), a filled rounded rectangle with the name beside the icon, 5 % larger: Seal only for what plays. In dense
-  lists (the guide, channel and category lists) the focused row is inverted, as ARVIO's guide. A list moves only when
+  lists (the guide, channel and category lists) the focused row is inverted. A list moves only when
   the focused row is cut off, by that part, gliding unless a key is held. Never a jump: the focus moves to the nearest
   item in the key's direction, and Back always goes one step back.
 - **Instant.** A key or a tap answers in the next frame; anything slower shows where it is going (skeleton, the
   pressed state). No fixed waits; nothing heavy while a key is held. Nothing waits for an animation (`docs/motion.md`).
-- **A sync says how far it is** (as ARVIO's playlist load, with counts): wherever the app says a source is updating
+- **A sync says how far it is** (with counts): wherever the app says a source is updating
   (its row in Sources, its page, TV before its channels, a title's Sources while its lists are not stored), one line
   "Channels 120,345 / 300,000 · 40%" (the total only when known; bytes for the guide) over a thin progress bar, with
   the turning ring beside the source's name (`ui/SyncProgress.tsx`).
@@ -758,7 +755,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   link failed. Adding a source never asks for a guide link: the source's own comes
   by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
   its guide link.
-- **Picture in picture** (as ARVIO's): a button beside Playback (a phone's header, a wide screen's icon row) where the
+- **Picture in picture**: a button beside Playback (a phone's header, a wide screen's icon row) where the
   build can float the picture, never by itself, never on TVs. It toggles. In the browser the browser's own window,
   with 10 s back, play/pause and 10 s forward (a live channel: play/pause) and the next and previous episodes; on
   desktop the window turns small, above other apps, at the bottom right: only the picture, and under the pointer what
