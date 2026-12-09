@@ -406,8 +406,8 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
   tap target kept; after 3 s "Waiting for the stream…" on the scrim
 - **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: the refused line, no mark
-- **Busy lists** (`EpisodesSheet` and every other busy indicator): the ring (`Busy`: the same ensō and arc,
-  no face, as over video) 24/40, after 400 ms
+- **Busy lists** (`EpisodesSheet`, the profile being opened and every other wait not named here): the ring (`Busy`:
+  the same ensō and arc, no face, as over video) 24/40, after 400 ms
 - **Playback error** (player failure card): One eye open 64/112, Stone Play; no red; the focused action fills as
   usual; `refused-shared` and `in-use`: today's words
 - **Account in use** (`InUseDialog`): One eye open 48/72, Stone Play, in its head
