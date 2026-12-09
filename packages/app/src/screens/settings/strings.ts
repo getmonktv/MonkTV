@@ -1,4 +1,5 @@
 import type { Dict } from '../../i18n';
+import type { Catalog } from '@monktv/catalog';
 import type { GuideError, SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddGroup, AddKind } from './model';
@@ -225,6 +226,8 @@ export interface SettingsStrings {
   keyRejected: string;
   keyUnchecked: string;
   credits: string;
+  /** The notice the catalog's terms ask for (Catalog.attribution). */
+  attribution: Record<Catalog['attribution'], string>;
   licences: string;
   /** Each third-party work the app ships and its licence, one per line. */
   licenceList: string;
@@ -586,6 +589,10 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB did not accept this key. Check it and try again.',
     keyUnchecked: 'TMDB did not answer. Check your connection and try again.',
     credits: 'Credits',
+    attribution: {
+      tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.',
+      cinemeta: 'Data from Cinemeta, a free community service run for Stremio, in English only.',
+    },
     licences: 'Licences',
     licenceList: 'Allo typeface by Josh Puckett: SIL Open Font License 1.1 (OFL.txt ships with the app)',
     appearanceValue: '{theme} · {accent}',
@@ -960,6 +967,10 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB non ha accettato questa chiave. Controllala e riprova.',
     keyUnchecked: 'TMDB non ha risposto. Controlla la connessione e riprova.',
     credits: 'Crediti',
+    attribution: {
+      tmdb: "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB. Dove si guardano i titoli: dati di JustWatch.",
+      cinemeta: 'Dati da Cinemeta, un servizio gratuito della comunità di Stremio, solo in inglese.',
+    },
     licences: 'Licenze',
     licenceList: 'Carattere Allo di Josh Puckett: SIL Open Font License 1.1 (OFL.txt è incluso nell’app)',
     appearanceValue: '{theme} · {accent}',

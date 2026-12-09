@@ -24,10 +24,11 @@ From `@monktv/catalog`:
 A `Catalog` gives `rows(type?)`, `genreRows`, `title`, `logo` (the detail's logo from TMDB's light images answer),
 `episodes`, `knownTitle` / `knownEpisodes` / `knownLogo` (no request),
 `person`, `search`, `searchPeople`, `imdbRating`, `customRow`, `supports`, `preview`, `genres`, `providers`, `services`,
-`region`, `attribution` and `ready()`. A `Row` has `id`, `title`, `load(page, signal)` and `cached()`. Types: `Title`,
-`TitleDetail`, `Episode`, `Season`, `Person`, `PersonDetail`, `PersonHit`, `Credit`, `RowDef`, `ListLink`, `Option`,
-`Segment`, `SegmentQuery`, `CatalogOptions`, `CatalogStore`, `MediaType`. Ids look like `tmdb:movie:603`,
-`tmdb:tv:1399` or `imdb:tt0133093`.
+`region`, `attribution` (whose credit the terms ask for, `'tmdb'` or `'cinemeta'`: the app words it) and `ready()`. A
+`Row` has `id`, `title` (a built-in row's English name, the fallback for an id the app does not name; the app names
+the built-in rows), `load(page, signal)` and `cached()`. Types: `Title`, `TitleDetail`, `Episode`, `Season`,
+`Person`, `PersonDetail`, `PersonHit`, `Credit`, `RowDef`, `ListLink`, `Option`, `Segment`, `SegmentQuery`,
+`CatalogOptions`, `CatalogStore`, `MediaType`. Ids look like `tmdb:movie:603`, `tmdb:tv:1399` or `imdb:tt0133093`.
 
 ## Usage
 

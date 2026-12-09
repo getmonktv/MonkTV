@@ -16,11 +16,6 @@ import type {
   TitleDetail,
 } from './types';
 
-/** TMDB's terms ask for this notice; in Italian for Italian, else in English. */
-const ATTRIBUTION = {
-  en: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.',
-  it: "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB. Dove si guardano i titoli: dati di JustWatch.",
-};
 /** Provider logos a title page shows at most. */
 const STREAMS_MAX = 4;
 const API = 'https://api.themoviedb.org/3/';
@@ -670,22 +665,22 @@ export function createTmdb(key: string, language: string): Provider {
   }
 
   return {
-    attribution: lang === 'it' ? ATTRIBUTION.it : ATTRIBUTION.en,
+    attribution: 'tmdb',
     ready: () => Promise.resolve(),
     rows(type) {
       if (type === 'movie')
         return [
           row('trending-movie', 'Trending movies', 'trending/movie/week', 'movie'),
-          top('top10-movie', 'Top 10 movies today', 'movie'),
+          top('top10-movie', 'Top 10 movies', 'movie'),
           row('popular-movie', 'Popular movies', 'movie/popular', 'movie', region),
           row('top-rated-movie', 'Top rated movies', 'movie/top_rated', 'movie', region),
-          row('now-playing', 'Now playing', 'movie/now_playing', 'movie', region),
-          row('upcoming', 'Upcoming', 'movie/upcoming', 'movie', region, 'wide'),
+          row('now-playing', 'In cinemas now', 'movie/now_playing', 'movie', region),
+          row('upcoming', 'Coming soon', 'movie/upcoming', 'movie', region, 'wide'),
         ];
       if (type === 'series')
         return [
           row('trending-series', 'Trending series', 'trending/tv/week', 'series'),
-          top('top10-series', 'Top 10 series today', 'series'),
+          top('top10-series', 'Top 10 series', 'series'),
           row('popular-series', 'Popular series', 'tv/popular', 'series'),
           row('top-rated-series', 'Top rated series', 'tv/top_rated', 'series'),
           row('on-the-air', 'On the air', 'tv/on_the_air', 'series'),
@@ -693,8 +688,8 @@ export function createTmdb(key: string, language: string): Provider {
         ];
       return [
         row('trending', 'Trending today', 'trending/all/day'),
-        top('top10-movie', 'Top 10 movies today', 'movie'),
-        top('top10-series', 'Top 10 series today', 'series'),
+        top('top10-movie', 'Top 10 movies', 'movie'),
+        top('top10-series', 'Top 10 series', 'series'),
         row('popular-movie', 'Popular movies', 'movie/popular', 'movie', region),
         row('popular-series', 'Popular series', 'tv/popular', 'series'),
         rowOf('top-rated', 'Top rated', async (p, s) => {
@@ -704,9 +699,9 @@ export function createTmdb(key: string, language: string): Provider {
           ]);
           return interleave(m, tv);
         }),
-        row('now-playing', 'Now playing', 'movie/now_playing', 'movie', region),
+        row('now-playing', 'In cinemas now', 'movie/now_playing', 'movie', region),
         row('on-the-air', 'On the air', 'tv/on_the_air', 'series'),
-        row('upcoming', 'Upcoming', 'movie/upcoming', 'movie', region, 'wide'),
+        row('upcoming', 'Coming soon', 'movie/upcoming', 'movie', region, 'wide'),
       ];
     },
     async genreRows(type, signal) {

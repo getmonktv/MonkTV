@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LANGS, formatDate, formatDay, formatNumber, formatShortDate } from '../src/i18n';
+import { createCatalog } from '@monktv/catalog';
 import { genreName } from '../src/i18n/genres';
+import { rowTitle } from '../src/i18n/rows';
 import { atRest, keyRest } from '../src/ui/keyRest';
 
 /** Local noon, so the day is the same in every time zone the tests run in. */
@@ -26,6 +28,14 @@ describe('i18n', () => {
     expect(genreName('Action', 'it')).toBe('Azione');
     expect(genreName('Action', 'en')).toBe('Action');
     expect(genreName('Unknown', 'it')).toBe('Unknown');
+  });
+
+  it("names every built-in row of both catalogs, in English as the catalog's fallback does", () => {
+    for (const c of [createCatalog({ tmdbKey: 'k', language: 'en' }), createCatalog({ language: 'en' })])
+      for (const row of [...c.rows(), ...c.rows('movie'), ...c.rows('series')]) {
+        expect(rowTitle(row, 'en')).toBe(row.title);
+        expect(rowTitle(row, 'it')).not.toBe(row.title);
+      }
   });
 
   it('falls back when Intl cannot build a format', () => {

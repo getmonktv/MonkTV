@@ -67,7 +67,7 @@ export function listLink(def: Exclude<RowDef, { kind: 'discover' }>): string {
 }
 
 export function createCatalog(options: CatalogOptions): Catalog {
-  const inner = options.tmdbKey ? createTmdb(options.tmdbKey, options.language) : createCinemeta(options.language);
+  const inner = options.tmdbKey ? createTmdb(options.tmdbKey, options.language) : createCinemeta();
   // TMDB answers depend on the language; Cinemeta is English only. The key itself is never part of it.
   const id = options.tmdbKey ? `tmdb|${options.language}` : 'cinemeta';
   const catalog = remembered(inner);

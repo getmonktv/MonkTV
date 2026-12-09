@@ -1,4 +1,5 @@
-// Localized names of the catalog's rows (the catalog names them in English). Unknown ids keep the catalog's name.
+// The names of the catalog's built-in rows, in every app language: the app names them, not the catalog (whose
+// English titles are only a fallback). Unknown ids (genres, the user's rows) keep the catalog's name.
 import type { Row } from '@monktv/catalog';
 import type { Dict, Lang } from './index';
 

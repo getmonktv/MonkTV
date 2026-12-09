@@ -84,13 +84,8 @@ const cinemeta = () => createCatalog({ language: 'it-IT' });
 describe('TMDB', () => {
   it('Home, Movies and Series rows', () => {
     const c = tmdb();
-    // The terms' notice, in the catalog's language.
-    expect(c.attribution).toBe(
-      "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB. Dove si guardano i titoli: dati di JustWatch.",
-    );
-    expect(createCatalog({ tmdbKey: KEY, language: 'en-GB' }).attribution).toBe(
-      'This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.',
-    );
+    // Whose notice the terms ask for; the app words it.
+    expect(c.attribution).toBe('tmdb');
     expect(c.rows().map((r) => `${r.id}${r.style === 'top10' ? '*' : ''}`)).toEqual([
       'trending',
       'top10-movie*',
@@ -341,8 +336,6 @@ describe('TMDB', () => {
     expect(d.streams!.map((x) => x.name)).toEqual(['A', 'B', 'C', 'Free']);
     expect(d.streams![0]!.logo).toMatch(/\/w154\/8\.jpg$/);
     expect((await c.title('tmdb:movie:10009', signal())).streams).toBeUndefined();
-    expect(c.attribution).toMatch(/JustWatch/);
-    expect(createCatalog({ tmdbKey: KEY, language: 'en-US' }).attribution).toMatch(/JustWatch/);
   });
 
   it("a film's saga: named in its details, its films (in release order) from the collection page", async () => {
@@ -558,8 +551,7 @@ describe('Cinemeta', () => {
   it('rows: IMDb ids, TMDB ids from moviedb_id, medium posters, skip paging; follows redirects', async () => {
     prefix = `/x/${encodeURIComponent('redirect=cross-host')}`;
     const c = cinemeta();
-    expect(c.attribution).toMatch(/^Dati da Cinemeta/);
-    expect(createCatalog({ language: 'en' }).attribution).toMatch(/^Data from Cinemeta/);
+    expect(c.attribution).toBe('cinemeta');
     expect(c.rows().map((r) => r.id)).toEqual([
       'top10-movie',
       'top10-series',

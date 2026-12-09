@@ -3,11 +3,6 @@ import { platform } from '@monktv/platform';
 import { createGet, fail, interleave, isTitle, rowOf, top10, trailerIds, type Provider } from './http';
 import type { Episode, MediaType, Person, Row, Season, Title, TitleDetail } from './types';
 
-/** The credit for Stremio's service: in Italian for Italian, else in English. */
-const ATTRIBUTION = {
-  en: 'Data from Cinemeta, a free community service run for Stremio, in English only.',
-  it: 'Dati da Cinemeta, un servizio gratuito della comunità di Stremio, solo in inglese.',
-};
 const API = 'https://v3-cinemeta.strem.io/';
 const PAGE = 50; // catalogs page with skip=50
 
@@ -58,7 +53,7 @@ function minutes(s: string | undefined): number | undefined {
   return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0) || undefined;
 }
 
-export function createCinemeta(language: string): Provider {
+export function createCinemeta(): Provider {
   const get = createGet('Cinemeta', API);
   const posterSize = platform.lowEnd ? 'small' : 'medium';
   // IMDb id → type seen in a list, so title() asks for the right meta first.
@@ -104,7 +99,7 @@ export function createCinemeta(language: string): Provider {
     return [
       row(`popular-${type}`, `Popular ${name}`, type, 'top'),
       top10(`top10-${type}`, `Top 10 ${name}`, (s) => list(catalog(type, 'top', [], 1), type, s)),
-      row(`featured-${type}`, `Featured ${name}`, type, 'imdbRating'),
+      row(`featured-${type}`, `Highly rated ${name}`, type, 'imdbRating'),
       row(`new-${type}`, `New ${name}`, type, 'year', year),
     ];
   };
@@ -159,7 +154,7 @@ export function createCinemeta(language: string): Provider {
   return {
     // A Cinemeta title's rating is IMDb's.
     imdbRating: (t: Title) => Promise.resolve(t.rating),
-    attribution: /^it([-_]|$)/i.test(language) ? ATTRIBUTION.it : ATTRIBUTION.en,
+    attribution: 'cinemeta',
     ready: () => Promise.resolve(),
     rows(type) {
       if (type) return screen(type, type === 'movie' ? 'movies' : 'series');

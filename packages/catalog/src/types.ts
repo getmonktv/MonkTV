@@ -140,6 +140,8 @@ export interface SegmentQuery {
 
 export interface Row {
   id: string;
+  /** A built-in row's English name, a fallback for an id the app does not name itself; genre and user rows keep the
+   *  provider's name. */
   title: string;
   /** 'top10' shows rank numbers; 'wide' 16:9 cards (backdrops). */
   style?: 'poster' | 'top10' | 'wide';
@@ -151,9 +153,9 @@ export interface Row {
 }
 
 export interface Catalog {
-  /** Attribution required by the provider's terms (TMDB's, and JustWatch's for where titles stream), in the catalog's
-   *  language, shown in Settings. */
-  readonly attribution: string;
+  /** Whose credit the provider's terms ask the app to show: TMDB's (with JustWatch's, for where titles stream) or
+   *  Cinemeta's. The app words it in its own language, in Settings. */
+  readonly attribution: 'tmdb' | 'cinemeta';
   /** Resolves once the store was read (at once without a store). Rows answer `cached()` from then on. Never rejects. */
   ready(): Promise<void>;
   /** Rows for Home (no type) or for the Movies / Series screens. Synchronous: rows load lazily. */

@@ -737,7 +737,7 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       />
       <Section label={t.credits} />
       <Text variant="body" tone="ash" testID="settings-attribution">
-        {catalog.attribution}
+        {t.attribution[catalog.attribution]}
       </Text>
       <Section label={t.licences} />
       <Text variant="body" tone="ash" testID="settings-licences">
