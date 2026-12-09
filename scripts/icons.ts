@@ -269,6 +269,51 @@ for (const night of [false, true]) {
   );
 }
 add('seal.svg', "the Play seal alone: the mark's Seal triangle", 200, 200, place('seal', 0, 0, 200));
+// Social and community art: one avatar for every profile and community (a circle crop keeps the whole monk), and each
+// platform's header at the size it asks for: the Paper lockup centred on Night with its soft light, the faint monk off
+// the right edge as on the banner. X and Bluesky take the 3:1 banner as it is.
+add(
+  'avatar.svg',
+  'the avatar of every profile and community (Reddit, Discord, GitHub, YouTube, X, Bluesky, Ko-fi): the Paper monk on Night with its soft light, whole in a circle crop',
+  1024,
+  1024,
+  soft(1024, 1024) + place('still', 132, 132, 760, paper),
+  [256, 512, 1024],
+);
+for (const [file, use, w, h, lockH, monk] of [
+  [
+    'card-link.svg',
+    'the link preview (Open Graph and X cards of the website and its pages)',
+    1200,
+    630,
+    170,
+    [800, 700, -85],
+  ],
+  ['card-github.svg', "the GitHub repository's social preview", 1280, 640, 170, [820, 760, -90]],
+  ['header-reddit.svg', "the Reddit community's desktop banner", 4000, 364, 190, [728, 3332, -182]],
+  ['header-reddit-mobile.svg', "the Reddit community's app banner", 1600, 480, 200, [760, 1170, -200]],
+  [
+    'header-youtube.svg',
+    'the YouTube channel banner (the lockup inside the 1235 × 338 safe area every device shows)',
+    2560,
+    1440,
+    250,
+    [1500, 1600, -30],
+  ],
+  ['header-discord.svg', 'the Discord server banner', 960, 540, 130, [640, 600, -50]],
+] as const) {
+  const l = lockup(lockH);
+  const [mh, mx, my] = monk;
+  add(
+    file,
+    use,
+    w,
+    h,
+    soft(w, h) +
+      `<g opacity="0.07">${place('still', mx, my, mh, paper)}</g><g transform="translate(${r((w - l.width) / 2)} ${r((h - l.height) / 2)})">${l.svg.replace(/^[\s\S]*?<svg[^>]*>\s*|\s*<\/svg>\s*$/g, '')}</g>`,
+    [w],
+  );
+}
 mkdirSync(new URL(brand, root), { recursive: true });
 for (const k of kit) {
   writeFileSync(new URL(brand + k.file, root), k.svg);

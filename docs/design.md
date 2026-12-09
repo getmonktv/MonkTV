@@ -328,8 +328,11 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
   `<svg>` and no font, and PNGs at 512 and 1024 px wide (the TV tile and the banner larger): the mark in each mood in
   Ink and in Paper ink (Still also at 48 and 96 px), the wordmark, the horizontal and stacked lockups (Day and Night), the app icons
   (dark, light, one colour, on Seal), the 16:9 TV tile, the 3:1 banner and the Play alone, for store pages, press and
-  anyone who needs the logo. `node scripts/icons.ts` writes it with the builds' images, from the masters: never edit it
-  by hand.
+  anyone who needs the logo. Social art too, each at its platform's size: one avatar for every profile and community
+  (the Paper monk on Night, whole in a circle crop), the link and GitHub preview cards, and the Reddit (desktop and
+  app), YouTube and Discord headers (the lockup centred on Night, the faint monk off the right edge); X and Bluesky
+  take the 3:1 banner. `node scripts/icons.ts` writes it with the builds' images, from the masters: never edit it by
+  hand; a new platform is one line there, never a file made elsewhere.
 
 - **Never**: recolour, glow, shadow or outline the mark; rotate it; put the Play in a square, circle or border; draw
   its texture with a live filter; redraw, thicken or simplify it for a size; put a Play on the Drawing mood, a red Play on One eye open
