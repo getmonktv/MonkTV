@@ -1,6 +1,6 @@
 // Cinemeta's genres (always English) in the app's language. TMDB names its genres in the catalog's language already,
 // so they never match these keys and pass through.
-import type { Lang } from './index';
+import type { Dict, Lang } from './index';
 
 const IT: Readonly<Record<string, string>> = {
   Action: 'Azione',
@@ -31,6 +31,9 @@ const IT: Readonly<Record<string, string>> = {
   'Film-Noir': 'Noir',
 };
 
+/** Every language has its table: English keeps Cinemeta's names. */
+const NAMES: Dict<Readonly<Record<string, string>>> = { en: {}, it: IT };
+
 export function genreName(name: string, lang: Lang): string {
-  return lang === 'it' ? (IT[name] ?? name) : name;
+  return NAMES[lang][name] ?? name;
 }

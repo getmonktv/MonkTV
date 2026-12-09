@@ -4,14 +4,20 @@ import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { settings } from '../state/app';
 
-export type Lang = 'en' | 'it';
+/** The app's languages: each one's own name (Settings › App language) and the tag speech recognizers know. */
+export const LANGS = {
+  en: { endonym: 'English', speech: 'en-US' },
+  it: { endonym: 'Italiano', speech: 'it-IT' },
+} as const;
+export type Lang = keyof typeof LANGS;
+const ALL = Object.keys(LANGS) as Lang[];
 
 /** Every language has every key: a missing translation is a type error. */
 export type Dict<T> = { readonly [L in Lang]: T };
 
 function langOf(locale: string | undefined): Lang {
   const l = (locale || '').toLowerCase().split(/[-_]/)[0];
-  return l === 'it' ? 'it' : 'en';
+  return ALL.indexOf(l as Lang) >= 0 ? (l as Lang) : 'en';
 }
 /** A language setting: 'auto' is the device's. */
 const resolve = (l: Lang | 'auto'): Lang => (l === 'auto' ? langOf(platform.locale) : l);

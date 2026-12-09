@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatDay, formatNumber, formatShortDate } from '../src/i18n';
+import { LANGS, formatDate, formatDay, formatNumber, formatShortDate } from '../src/i18n';
+import { genreName } from '../src/i18n/genres';
 import { atRest, keyRest } from '../src/ui/keyRest';
 
 /** Local noon, so the day is the same in every time zone the tests run in. */
@@ -17,6 +18,14 @@ describe('i18n', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     formatNumber(2, 'en', 3);
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('declares every app language once, with its own name and speech tag', () => {
+    expect(Object.keys(LANGS)).toEqual(['en', 'it']);
+    expect(LANGS.it).toEqual({ endonym: 'Italiano', speech: 'it-IT' });
+    expect(genreName('Action', 'it')).toBe('Azione');
+    expect(genreName('Action', 'en')).toBe('Action');
+    expect(genreName('Unknown', 'it')).toBe('Unknown');
   });
 
   it('falls back when Intl cannot build a format', () => {

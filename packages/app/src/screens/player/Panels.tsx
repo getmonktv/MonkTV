@@ -8,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
 import { SUBTITLE_RGB, type Fit, type PlaybackState, type SubtitleStyle, type Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
-import { useLang, useStrings, type Lang } from '../../i18n';
+import { formatNumber, useLang, useStrings, type Lang } from '../../i18n';
 import { controls, playback, subtitleLanguages, usePlayback } from '../../play';
 import { videoBox } from '../../shell/video';
 import { settings, useSettings } from '../../state';
@@ -101,8 +101,9 @@ function useFrozen(
 const NO_LANGS: readonly string[] = [];
 const all = (list: readonly Track[]): readonly Track[] => list;
 
-/** "1.25×", "1,25×". */
-const speedText = (v: number, lang: Lang): string => `${lang === 'it' ? String(v).replace('.', ',') : v}×`;
+/** "1×", "1.5×", "1,25×": as many decimals as the speed has. */
+const speedText = (v: number, lang: Lang): string =>
+  `${formatNumber(v, lang, Number.isInteger(v) ? 0 : Math.round(v * 100) % 10 ? 2 : 1)}×`;
 
 // ── Phones: the chips under the bar ──
 

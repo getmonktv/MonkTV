@@ -12,7 +12,7 @@ import { trailers } from '@monktv/player';
 import { languageName } from '@monktv/player/types';
 import { platform } from '../../platform';
 import { config } from '../../config';
-import { currentLocale, useLang, useStrings } from '../../i18n';
+import { LANGS, currentLocale, useLang, useStrings, type Lang } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
 import {
   getCatalog,
@@ -529,8 +529,7 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
 
 const APP_LANGS: ReadonlyArray<{ value: SettingsState['language']; endonym?: string }> = [
   { value: 'auto' },
-  { value: 'en', endonym: 'English' },
-  { value: 'it', endonym: 'Italiano' },
+  ...(Object.keys(LANGS) as Lang[]).map((l) => ({ value: l, endonym: LANGS[l].endonym })),
 ];
 const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.find((x) => x.value === l)?.endonym;
 

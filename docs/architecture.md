@@ -460,7 +460,7 @@ update them to the current YouTube apps' versions.
 ## App
 
 `packages/app/src`: `ui/` (theme, motion and shared components), `nav/` (a stack per section, Back ladder, `useBack`,
-`useKey`), `i18n/` (`useStrings({ en, it })`), `state/`, `play/`, `live/` (the live-TV layer TV, the player, Search,
+`useKey`), `i18n/` (`LANGS`, the app languages; `useStrings({ en, it })`), `state/`, `play/`, `live/` (the live-TV layer TV, the player, Search,
 Browse and Settings share: channel store and guides, rows, grid, Schedule, shared cells; not a route), `shell/` (root,
 menu, routes, screen contract, video box), `screens/<id>/` (one per route). A piece two screens need lives in `ui/`
 (components) or a domain folder (`live/`, `play/`, `state/`). Known exceptions, left for later: some screens still

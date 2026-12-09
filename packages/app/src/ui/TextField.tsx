@@ -15,7 +15,7 @@ import { useContext, useEffect, useImperativeHandle, useRef, useState, type Reac
 import { TextInput, View, type TextInputInstance, type TextStyle, type ViewStyle } from 'react-native';
 import type { SpeechSession } from '@monktv/platform/types';
 import { useKey } from '../nav/keys';
-import { currentLang, useStrings } from '../i18n';
+import { LANGS, currentLang, useStrings } from '../i18n';
 import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
 import { Brush } from './Brush';
@@ -383,7 +383,7 @@ function useVoice(p: TextFieldProps): { listening: boolean; toggle(): void; canc
       }
       setListening(true);
       // The app's language in the region every recognizer has: the device's tag (e.g. 'en-IT') may be one iOS lacks.
-      const lang = currentLang() === 'it' ? 'it-IT' : 'en-US';
+      const lang = LANGS[currentLang()].speech;
       const s = speech.listen(
         lang,
         (text) => latest.current.p.onChangeText(text),

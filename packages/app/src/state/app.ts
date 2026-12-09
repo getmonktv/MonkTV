@@ -18,7 +18,7 @@ import { config } from '../config';
 import { color } from '../ui/theme';
 import { createProfiles, draftOf, dropOldAccounts, listsKey, settingsKey, userKey } from './profiles';
 import { createLists } from './lists';
-import { createSettings, orderNames, type OpenGroups } from './settings';
+import { createSettings, orderNames, type OpenGroups, type Settings } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
@@ -53,7 +53,7 @@ export const sources = createSources(
   },
 );
 
-function localeFor(language: 'auto' | 'en' | 'it'): string {
+function localeFor(language: Settings['language']): string {
   if (language === 'auto') return platform.locale || 'en';
   return (platform.locale || '').toLowerCase().indexOf(language) === 0 ? platform.locale : language;
 }

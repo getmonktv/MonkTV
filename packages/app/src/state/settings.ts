@@ -5,11 +5,12 @@ import type { RowDef } from '@monktv/catalog';
 import type { Kv } from '@monktv/platform/types';
 import { DEFAULT_SUBTITLE_STYLE, type Preferences, type SubtitleStyle } from '@monktv/player/types';
 import type { PickPrefs } from '../play/pick';
+import type { Lang } from '../i18n';
 
 /** Settings › Playback's limits of Play's automatic pick and its quality filters (play/pick.ts). */
 export interface Settings extends PickPrefs {
   /** 'auto' follows the device. */
-  language: 'auto' | 'en' | 'it';
+  language: Lang | 'auto';
   /** The user's own TMDB key; the bundled one when empty. */
   tmdbKey: string;
   showAdult: boolean;
