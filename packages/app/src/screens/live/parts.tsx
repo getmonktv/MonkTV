@@ -616,7 +616,7 @@ export function EmptyLive({
   testID,
 }: {
   title: string;
-  body: string;
+  body?: string | undefined;
   addSource: string;
   /** The title while a source syncs. */
   loading: string;
@@ -660,7 +660,7 @@ export function EmptyLive({
       <EmptyState
         mood="still"
         title={title}
-        body={body}
+        {...(body ? { body } : {})}
         {...(kids
           ? {}
           : {

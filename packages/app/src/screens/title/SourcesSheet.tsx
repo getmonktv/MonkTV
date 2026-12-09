@@ -363,7 +363,6 @@ export function AddSourceSheet({ onClose, onAddSource }: { onClose(): void; onAd
       <EmptyState
         mood="still"
         title={t.addTitle}
-        body={t.addBody}
         action={{
           label: t.addSource,
           icon: 'plus',

@@ -864,7 +864,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     return (
       <EmptyLive
         title={lt.emptyTitle}
-        body={hidden ? lt.allHidden.replace('{source}', hidden.source.entry.name) : lt.emptyBody}
+        body={hidden ? lt.allHidden.replace('{source}', hidden.source.entry.name) : undefined}
         addSource={lt.addSource}
         loading={lt.loading}
         testID="screen-tv"

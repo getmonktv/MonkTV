@@ -60,7 +60,6 @@ export interface TitleStrings {
   noneHint: string;
   addSource: string;
   addTitle: string;
-  addBody: string;
   errors: Record<SourceErrorReason, string>;
 }
 
@@ -103,7 +102,6 @@ export const strings: Dict<TitleStrings> = {
     noneHint: 'Add another source, or check back later.',
     addSource: 'Add a source',
     addTitle: 'No sources yet',
-    addBody: 'Movies and series play from your own sources: an IPTV list, a media server or an add-on.',
     errors: {
       auth: 'Sign-in failed. Check this source in Settings.',
       expired: 'The subscription has expired.',
@@ -156,7 +154,6 @@ export const strings: Dict<TitleStrings> = {
     noneHint: 'Aggiungi un’altra fonte o riprova più tardi.',
     addSource: 'Aggiungi una fonte',
     addTitle: 'Ancora nessuna fonte',
-    addBody: 'Film e serie si guardano dalle tue fonti: una lista IPTV, un media server o un add-on.',
     errors: {
       auth: 'Accesso non riuscito. Controlla questa fonte in Opzioni.',
       expired: 'L’abbonamento è scaduto.',

@@ -5,7 +5,6 @@ export const strings: Dict<{
   title: string;
   continueWatching: string;
   emptyCont: string;
-  emptyContBody: string;
   watchlist: string;
   favourites: string;
   lists: string;
@@ -18,7 +17,6 @@ export const strings: Dict<{
   emptyFav: string;
   emptyFavBody: string;
   noLists: string;
-  noListsBody: string;
   listEmpty: string;
   listEmptyBody: string;
   filters: string;
@@ -35,7 +33,6 @@ export const strings: Dict<{
     title: 'Library',
     continueWatching: 'Continue watching',
     emptyCont: 'Nothing to continue',
-    emptyContBody: 'What you start watching shows here, from where you stopped.',
     watchlist: 'Watchlist',
     favourites: 'Favourites',
     lists: 'My lists',
@@ -43,14 +40,13 @@ export const strings: Dict<{
     listCount: { one: '{n} list', other: '{n} lists' },
     newList: 'New list',
     emptyWatch: 'Your Watchlist is empty',
-    emptyWatchBody: 'Save a title with the bookmark on its page and it shows here.',
+    emptyWatchBody: 'Use the bookmark on a title’s page.',
     find: 'Find something',
     emptyFav: 'No favourites yet',
-    emptyFavBody: 'Add a title with Add to list on its page, or hold its card.',
+    emptyFavBody: 'Use Add to list on a title’s page, or hold its card.',
     noLists: 'No lists yet',
-    noListsBody: 'Make your own lists to keep titles in order. Only you see them, here.',
     listEmpty: 'This list is empty',
-    listEmptyBody: 'Add a title with Add to list on its page, or hold its card.',
+    listEmptyBody: 'Use Add to list on a title’s page, or hold its card.',
     filters: 'Filters',
     all: 'All',
     movies: 'Movies',
@@ -71,7 +67,6 @@ export const strings: Dict<{
     title: 'Libreria',
     continueWatching: 'Continua a guardare',
     emptyCont: 'Niente da continuare',
-    emptyContBody: 'Quello che inizi a guardare compare qui, dal punto in cui l’hai lasciato.',
     watchlist: 'Da guardare',
     favourites: 'Preferiti',
     lists: 'Le mie liste',
@@ -79,14 +74,13 @@ export const strings: Dict<{
     listCount: { one: '{n} lista', other: '{n} liste' },
     newList: 'Nuova lista',
     emptyWatch: 'La lista Da guardare è vuota',
-    emptyWatchBody: 'Salva un titolo con il segnalibro nella sua pagina e lo trovi qui.',
+    emptyWatchBody: 'Usa il segnalibro nella pagina di un titolo.',
     find: 'Trova qualcosa',
     emptyFav: 'Ancora nessun preferito',
-    emptyFavBody: 'Aggiungi un titolo con Aggiungi a una lista nella sua pagina, o tenendo premuta la sua card.',
+    emptyFavBody: 'Usa Aggiungi a una lista nella pagina di un titolo, o tieni premuta la sua card.',
     noLists: 'Ancora nessuna lista',
-    noListsBody: 'Crea le tue liste per tenere in ordine i titoli. Le vedi solo tu, qui.',
     listEmpty: 'Questa lista è vuota',
-    listEmptyBody: 'Aggiungi un titolo con Aggiungi a una lista nella sua pagina, o tenendo premuta la sua card.',
+    listEmptyBody: 'Usa Aggiungi a una lista nella pagina di un titolo, o tieni premuta la sua card.',
     filters: 'Filtri',
     all: 'Tutti',
     movies: 'Film',

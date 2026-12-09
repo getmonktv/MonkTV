@@ -8,7 +8,6 @@ export interface LiveStrings {
   allChannels: string;
   channels: { one: string; other: string };
   emptyTitle: string;
-  emptyBody: string;
   addSource: string;
   loading: string;
   emptyGroup: string;
@@ -63,7 +62,6 @@ export const strings: Dict<LiveStrings> = {
     allChannels: 'All channels',
     channels: { one: '{n} channel', other: '{n} channels' },
     emptyTitle: 'No live channels yet',
-    emptyBody: 'Add a source with live channels to watch TV here.',
     addSource: 'Add a source',
     loading: 'Loading channels',
     emptyGroup: 'No channels here.',
@@ -117,7 +115,6 @@ export const strings: Dict<LiveStrings> = {
     allChannels: 'Tutti i canali',
     channels: { one: '{n} canale', other: '{n} canali' },
     emptyTitle: 'Ancora nessun canale',
-    emptyBody: 'Aggiungi una fonte con canali in diretta per guardare la TV qui.',
     addSource: 'Aggiungi una fonte',
     loading: 'Caricamento dei canali',
     emptyGroup: 'Nessun canale qui.',

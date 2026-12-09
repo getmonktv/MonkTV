@@ -472,7 +472,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         />
       </FocusGroup>
     ) : (
-      pull.area(<EmptyState icon="play" title={t.emptyCont} body={t.emptyContBody} testID="library-empty" />)
+      pull.area(<EmptyState icon="play" title={t.emptyCont} testID="library-empty" />)
     );
   } else if (covers) {
     body = mine.length ? (
@@ -493,9 +493,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         />
       </FocusGroup>
     ) : (
-      pull.area(
-        <EmptyState icon="list" title={t.noLists} body={t.noListsBody} action={newAction} testID="library-empty" />,
-      )
+      pull.area(<EmptyState icon="list" title={t.noLists} action={newAction} testID="library-empty" />)
     );
   } else if (!items) {
     body = pull.area(<View style={{ flex: 1 }} testID="library-loading" />);

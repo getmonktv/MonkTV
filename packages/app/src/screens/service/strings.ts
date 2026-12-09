@@ -20,7 +20,7 @@ export const strings: Dict<{
     ratedMovies: 'Top rated movies',
     failed: 'This page did not load. Check the connection and try again.',
     retry: 'Try again',
-    source: 'What streams where: data from JustWatch.',
+    source: 'Source: JustWatch',
   },
   it: {
     popularSeries: 'Serie popolari',
@@ -31,6 +31,6 @@ export const strings: Dict<{
     ratedMovies: 'Film più votati',
     failed: 'Questa pagina non si è caricata. Controlla la connessione e riprova.',
     retry: 'Riprova',
-    source: 'Dove si guarda cosa: dati di JustWatch.',
+    source: 'Fonte: JustWatch',
   },
 };
