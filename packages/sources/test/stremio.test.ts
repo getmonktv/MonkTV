@@ -6,7 +6,7 @@ import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
 import { subtitlesOf } from '../src/stremio/index';
-import opensubs from './fixtures/opensubtitles-tt15398776.json';
+import opensubs from './fixtures/opensubtitles-tt1727587.json';
 import { start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
 
@@ -185,20 +185,20 @@ describe('a saved add-on', () => {
 });
 
 describe('subtitles and catalogs', () => {
-  it("keeps what OpenSubtitles says each file was made for: its release, its frame rate, SDH (Oppenheimer's answer)", () => {
+  it('keeps what OpenSubtitles says each file was made for: its release, its frame rate, SDH', () => {
     const all = subtitlesOf(opensubs.subtitles);
-    expect(all).toHaveLength(96);
+    expect(all).toHaveLength(23);
     expect(all.filter((x) => x.language === 'eng')).toEqual([
       expect.objectContaining({
-        release: 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)',
+        release: 'Sintel.2010.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)',
         fps: 23.976,
         sdh: true,
       }),
-      expect.objectContaining({ release: 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG.Sdh', sdh: true }),
-      expect.objectContaining({ release: 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG', fps: 23.976 }),
-      expect.objectContaining({ release: 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264' }),
-      expect.objectContaining({ release: 'Oppenheimer.2023.1080p.BluRay.x264-Will1869-HI', sdh: true }),
-      expect.objectContaining({ release: 'Oppenheimer.2023.1080p.BluRay.x264-Will1869' }),
+      expect.objectContaining({ release: 'Sintel.2010.720p.BluRay.x264-GROUPB.Sdh', sdh: true }),
+      expect.objectContaining({ release: 'Sintel.2010.720p.BluRay.x264-GROUPB', fps: 23.976 }),
+      expect.objectContaining({ release: 'Sintel.2010.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264' }),
+      expect.objectContaining({ release: 'Sintel.2010.1080p.BluRay.x264-GROUPA-HI', sdh: true }),
+      expect.objectContaining({ release: 'Sintel.2010.1080p.BluRay.x264-GROUPA' }),
     ]);
     expect(all.filter((x) => x.language === 'eng').map((x) => !!x.sdh)).toEqual([
       true,
@@ -210,12 +210,20 @@ describe('subtitles and catalogs', () => {
     ]);
     // Its file's own name over the release it is filed under; the label stays empty: the app names the language.
     expect(all[2]).toEqual({
-      url: 'https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1958345562',
+      url: 'https://example.org/subtitles/file/100003',
       label: '',
       language: 'eng',
       format: 'srt',
-      release: 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG',
+      release: 'Sintel.2010.720p.BluRay.x264-GROUPB',
       fps: 23.976,
+    });
+    // No file name: the release it is filed under. The format comes from the link, not from the file's name.
+    expect(all.find((x) => x.language === 'deu')!.release).toBe(
+      'Sintel.2010.1080p.Bluray.REMUX.AVC.DTS-HD.MA.5.1-GROUPE',
+    );
+    expect(all.find((x) => x.language === 'jpn')).toMatchObject({
+      release: 'Sintel.2010.1080p.BluRay.DD5.1.x264-GROUPB.jp',
+      format: 'srt',
     });
     // Neither the id nor `m` and `g` (unexplained by the add-on) are kept.
     expect(

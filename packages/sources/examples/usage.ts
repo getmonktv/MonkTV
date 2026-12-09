@@ -53,7 +53,7 @@ export async function play(source: Source, candidate: Candidate): Promise<void> 
 // Which add-on subtitle fits the candidate that plays: 0 none, higher better; and what it was made for, in a few words.
 export function subtitleFit(candidate: Candidate, subtitle: Subtitle): { fit: number; words: string } {
   const made = releaseOf(subtitle.release); // its release, as OpenSubtitles names it
-  return { fit: releaseFit(made, releaseOf(candidate.label)), words: releaseWords(made) }; // 'BluRay · GalaxyRG'
+  return { fit: releaseFit(made, releaseOf(candidate.label)), words: releaseWords(made) }; // 'BluRay · EXAMPLE'
 }
 
 // Read channels page by page: the list keeps its header in memory and a few pages of channels.

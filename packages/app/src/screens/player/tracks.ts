@@ -149,7 +149,7 @@ export function audioRows(s: TrackLists, lang: Lang, w: TrackWords): Row[] {
   });
 }
 
-/** The release a file next to the video was made for, in a few words ("BluRay · GalaxyRG"); '' when its name says
+/** The release a file next to the video was made for, in a few words ("BluRay · EXAMPLE"); '' when its name says
  *  neither its cut nor its group. */
 const releaseOfTrack = (t: Track): string => (t.release ? releaseWords(releaseOf(t.release)) : '');
 

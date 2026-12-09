@@ -408,10 +408,10 @@ describe('m3u parser', () => {
 
   it('tells repeated tvg-ids apart by URL, whatever their order', () => {
     const entries = [
-      '#EXTINF:-1 tvg-id="rai1.it",Rai 1 SD\nhttp://h/sd.ts?token=a',
-      '#EXTINF:-1 tvg-id="rai1.it",Rai 1 HD\nhttp://h/hd.ts?token=b',
-      '#EXTINF:-1 tvg-id="rai2.it",Rai 2\nhttp://h/r2.ts',
-      '#EXTINF:-1 tvg-id="rai2.it",Rai 2\nhttp://h/r2.ts',
+      '#EXTINF:-1 tvg-id="aurora1.it",Aurora Uno SD\nhttp://h/sd.ts?token=a',
+      '#EXTINF:-1 tvg-id="aurora1.it",Aurora Uno HD\nhttp://h/hd.ts?token=b',
+      '#EXTINF:-1 tvg-id="orsa2.it",Orsa Due\nhttp://h/o2.ts',
+      '#EXTINF:-1 tvg-id="orsa2.it",Orsa Due\nhttp://h/o2.ts',
     ];
     const ids = (list: string[]) => {
       const out: Record<string, string> = {};
@@ -421,8 +421,8 @@ describe('m3u parser', () => {
     const a = ids(entries),
       b = ids([entries[1]!, entries[0]!, entries[2]!, entries[3]!]);
     expect(a).toEqual(b);
-    expect(Object.keys(a).filter((k) => /^rai1\.it#h/.test(k)).length).toBe(2);
-    expect(Object.keys(a).filter((k) => /^rai2\.it#h\w+(#2)?$/.test(k)).length).toBe(2);
+    expect(Object.keys(a).filter((k) => /^aurora1\.it#h/.test(k)).length).toBe(2);
+    expect(Object.keys(a).filter((k) => /^orsa2\.it#h\w+(#2)?$/.test(k)).length).toBe(2);
   });
 
   it('marks adult groups and channels by name only', () => {
@@ -433,7 +433,7 @@ describe('m3u parser', () => {
         '#EXTINF:-1 group-title="IT| ADULTI",B\nhttp://h/2.ts',
         '#EXTINF:-1 group-title="Kids",Adult Swim\nhttp://h/3.ts',
         '#EXTINF:-1 group-title="Cartoons",Adultswim\nhttp://h/4.ts',
-        '#EXTINF:-1 group-title="News",Rai 1\nhttp://h/5.ts',
+        '#EXTINF:-1 group-title="News",Aurora Uno\nhttp://h/5.ts',
         '',
       ].join('\n'),
     );
@@ -442,7 +442,7 @@ describe('m3u parser', () => {
       ['B', true],
       ['Adult Swim', false],
       ['Adultswim', false],
-      ['Rai 1', false],
+      ['Aurora Uno', false],
     ]);
   });
 

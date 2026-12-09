@@ -30,12 +30,12 @@ describe('foldText', () => {
 describe('channelLabel', () => {
   it('takes the provider prefix apart, and nothing else', () => {
     expect(channelLabel('IT| AURORA UNO')).toEqual({ tag: 'IT', name: 'AURORA UNO' });
-    expect(channelLabel('|IT| Rai 1')).toEqual({ tag: 'IT', name: 'Rai 1' });
+    expect(channelLabel('|IT| Aurora Uno')).toEqual({ tag: 'IT', name: 'Aurora Uno' });
     expect(channelLabel('US: Orsa Due')).toEqual({ tag: 'US', name: 'Orsa Due' });
     expect(channelLabel('EX YU: Quarzo Due')).toEqual({ tag: 'EX YU', name: 'Quarzo Due' });
     expect(channelLabel('EXYU: Quarzo Due')).toEqual({ tag: 'EX YU', name: 'Quarzo Due' });
     expect(channelLabel('ITA| X')).toEqual({ tag: 'ITA', name: 'X' });
-    for (const n of ['SKY: Sport', 'Rai 1: News', '4K| X', 'Aurora Uno', 'IT|'])
+    for (const n of ['AUR: Sport', 'Aurora 1: News', '4K| X', 'Aurora Uno', 'IT|'])
       expect(channelLabel(n)).toEqual({ name: n });
   });
 

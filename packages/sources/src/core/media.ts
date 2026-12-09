@@ -330,7 +330,7 @@ export function best<C extends Candidate>(list: readonly C[]): C[] {
 export interface Release {
   /** 'REMUX', 'BluRay', 'WEB-DL', 'WEBRip', 'WEB', 'HDTV', 'DVD', 'CAM'. */
   type?: string;
-  /** Its release group, as written ("GalaxyRG", "YTS.MX"). */
+  /** Its release group, as written ("EXAMPLE", "GROUP.X"). */
   group?: string;
   resolution?: number;
   fps?: number;
@@ -352,7 +352,7 @@ const NOT_GROUP =
   /^(dl|rip|hd|ma|sd|uhd|hdr|hdr10|dv|x26[45]|h26[45]|26[45]|hevc|avc|xvid|divx|aac|ac3|eac3|ddp?\d*|dts|atmos|truehd|\d+p|\d+)$/i;
 const NAME_EXT_RE = /\.(srt|sub|ass|ssa|vtt|txt|smi|mkv|mp4|m4v|avi|ts|mov|webm|wmv|m2ts|mpg)$/i;
 
-/** What a release name says of its timing ("Oppenheimer.2023.1080p.BluRay.x264-GalaxyRG.Sdh.srt"). */
+/** What a release name says of its timing ("Sintel.2010.1080p.BluRay.x264-EXAMPLE.Sdh.srt"). */
 export function releaseOf(name: string | undefined): Release {
   const out: Release = {};
   const raw = (name || '').trim().replace(NAME_EXT_RE, '');
@@ -395,7 +395,7 @@ export function releaseFit(sub: Release, video: Release): number {
   );
 }
 
-/** A release in a few words: its cut, then its group, else its lines ("BluRay · GalaxyRG", "WEB-DL · 1080p"). */
+/** A release in a few words: its cut, then its group, else its lines ("BluRay · EXAMPLE", "WEB-DL · 1080p"). */
 export function releaseWords(r: Release): string {
   const second = r.group ?? (r.resolution ? resName(r.resolution) : undefined);
   return [r.type, second].filter(Boolean).join(' · ');

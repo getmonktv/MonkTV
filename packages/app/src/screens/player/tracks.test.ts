@@ -19,7 +19,7 @@ const it_ = strings.it;
 const en = strings.en;
 const rows = (items: Row[]) => items.map((x) => [x.head ?? '', x.title, x.note, x.count, x.selected]);
 
-// The owner's film, from an Xtream panel: the file's three Italian tracks (their titles only), the add-ons' files.
+// A film from an Xtream panel: the file's three Italian tracks (their titles only), then the add-ons' files.
 const file: Track[] = [
   { id: '1', label: 'FORCED', language: 'ita' },
   { id: '2', label: 'REGOLARI', language: 'ita' },
@@ -105,7 +105,7 @@ describe('the Audio panel', () => {
 });
 
 describe('the Subtitles panel', () => {
-  it("names each of the owner's languages once; one with several versions opens its page", () => {
+  it("names each of the profile's languages once; one with several versions opens its page", () => {
     const text = file.concat(os('x0', 'ita'), os('x1', 'eng'));
     const s = { audio: [], text, textId: '2' };
     expect(rows(subtitleRows(s, ['it', 'en'], 'it', it_))).toEqual([
@@ -137,26 +137,26 @@ describe('the Subtitles panel', () => {
     ]);
   });
 
-  it('names what each version was made for, the one timed to the source first and so noted (Oppenheimer)', () => {
-    // As play/controller.ts timedFirst lists them for a "1080p.BluRay.x264-Will1869" video.
+  it('names what each version was made for, the one timed to the source first and so noted', () => {
+    // As play/controller.ts timedFirst lists them for a "1080p.BluRay.x264-GROUPA" video.
     const rel = (id: string, release: string, more: Partial<Track> = {}): Track => ({
       ...os(id, 'eng'),
       release,
       ...more,
     });
     const text = [
-      rel('x4', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869', { matches: true }),
-      rel('x3', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869-HI', { matches: true, sdh: true }),
-      rel('x2', 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG'),
-      rel('x0', 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)', { sdh: true }),
-      rel('x5', 'Oppenheimer.2023'),
+      rel('x4', 'Sintel.2010.1080p.BluRay.x264-GROUPA', { matches: true }),
+      rel('x3', 'Sintel.2010.1080p.BluRay.x264-GROUPA-HI', { matches: true, sdh: true }),
+      rel('x2', 'Sintel.2010.720p.BluRay.x264-GROUPB'),
+      rel('x0', 'Sintel.2010.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)', { sdh: true }),
+      rel('x5', 'Sintel.2010'),
       os('x6', 'eng'),
     ];
     const s = { audio: [], text, textId: 'x4' };
     expect(rows(versionRows(s, 'en', 'it', it_))).toEqual([
-      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · BluRay · Will1869', 1, true],
-      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · Per non udenti · BluRay · Will1869', 1, false],
-      ['', 'OpenSubtitles v3', 'BluRay · GalaxyRG', 1, false],
+      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · BluRay · GROUPA', 1, true],
+      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · Per non udenti · BluRay · GROUPA', 1, false],
+      ['', 'OpenSubtitles v3', 'BluRay · GROUPB', 1, false],
       ['', 'OpenSubtitles v3', 'Per non udenti · WEB-DL · 1080p', 1, false],
       // A name that says no cut nor group, and none: numbered among those.
       ['', 'OpenSubtitles v3', 'File 1', 1, false],
@@ -165,7 +165,7 @@ describe('the Subtitles panel', () => {
     expect(rows(versionRows(s, 'en', 'en', en))[0]).toEqual([
       '',
       'OpenSubtitles v3',
-      'Matches this source · BluRay · Will1869',
+      'Matches this source · BluRay · GROUPA',
       1,
       true,
     ]);
@@ -173,7 +173,7 @@ describe('the Subtitles panel', () => {
     expect(rows(subtitleRows(s, ['en'], 'en', en))[1]).toEqual([
       '',
       'English',
-      'OpenSubtitles v3 · Matches this source · BluRay · Will1869',
+      'OpenSubtitles v3 · Matches this source · BluRay · GROUPA',
       6,
       true,
     ]);
@@ -213,7 +213,7 @@ describe('the Subtitles panel', () => {
 });
 
 describe('the Subtitles panel, every language named', () => {
-  // What OpenSubtitles v3 answered for one film (tt15398776), in its order, after the file's own tracks.
+  // The languages OpenSubtitles v3 answers for a widely subtitled film, in its order, after the file's own tracks.
   const V3 = (
     'ara ben bul ces dan deu ell eng fas fin fra hrv ind ita jpn kor msa nld pol ron rus sin spa spl spn sqi ' +
     'srp swe tha tur urd vie'

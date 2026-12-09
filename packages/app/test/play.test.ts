@@ -253,22 +253,22 @@ describe('play controller: title walk', () => {
       ...(release ? { release } : {}),
       ...(sdh ? { sdh } : {}),
     });
-    // OpenSubtitles' English for Oppenheimer, in its order, with Italian around it.
+    // OpenSubtitles' English for a film, in its order, with Italian around it.
     const given = [
-      sub('it0', 'ita', 'Oppenheimer.2023.1080p.WEB-DL.H.264-FLUX'),
-      sub('it1', 'ita', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869'),
-      sub('en0', 'eng', 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)', true),
-      sub('en1', 'eng', 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG.Sdh', true),
-      sub('en2', 'eng', 'Oppenheimer.2023.720p.BluRay.999MB.x264-GalaxyRG'),
-      sub('en3', 'eng', 'Oppenheimer.2023.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264'),
-      sub('en4', 'eng', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869-HI', true),
-      sub('en5', 'eng', 'Oppenheimer.2023.1080p.BluRay.x264-Will1869'),
+      sub('it0', 'ita', 'Sintel.2010.1080p.WEB-DL.H.264-GROUPC'),
+      sub('it1', 'ita', 'Sintel.2010.1080p.BluRay.x264-GROUPA'),
+      sub('en0', 'eng', 'Sintel.2010.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264 (SDH)', true),
+      sub('en1', 'eng', 'Sintel.2010.720p.BluRay.x264-GROUPB.Sdh', true),
+      sub('en2', 'eng', 'Sintel.2010.720p.BluRay.x264-GROUPB'),
+      sub('en3', 'eng', 'Sintel.2010.1080p.MA.WEB-DL.DDP5.1.Atmos.H.264'),
+      sub('en4', 'eng', 'Sintel.2010.1080p.BluRay.x264-GROUPA-HI', true),
+      sub('en5', 'eng', 'Sintel.2010.1080p.BluRay.x264-GROUPA'),
       sub('en6', 'eng'),
     ];
     const order = (label: string, more: Partial<Candidate> = {}) =>
       timedFirst(given, cand('x', { label, ...more })).map((x) => `${x.url}${x.matches ? '*' : ''}`);
     // The same group and cut first, the plain before SDH; then the same cut; languages keep their places.
-    expect(order('Oppenheimer.2023.1080p.BluRay.x264-Will1869')).toEqual([
+    expect(order('Sintel.2010.1080p.BluRay.x264-GROUPA')).toEqual([
       'it1*',
       'it0',
       'en5*',
@@ -280,7 +280,7 @@ describe('play controller: title walk', () => {
       'en6',
     ]);
     // A WEB-DL video: the service's cut first; the label says no cut but the source's details do.
-    expect(order('Oppenheimer 💾 3 GB', { release: 'WEB-DL', resolution: 1080 })).toEqual([
+    expect(order('Sintel 💾 3 GB', { release: 'WEB-DL', resolution: 1080 })).toEqual([
       'it0*',
       'it1',
       'en3*',
@@ -298,7 +298,7 @@ describe('play controller: title walk', () => {
     const a = source('a');
     const { ctl, playback, find } = setup(
       [a],
-      { a: { candidates: [cand('a1', { label: 'Oppenheimer.2023.1080p.BluRay.x264-Will1869' })] } },
+      { a: { candidates: [cand('a1', { label: 'Sintel.2010.1080p.BluRay.x264-GROUPA' })] } },
       {},
       { subtitles: async () => given },
     );

@@ -17,7 +17,7 @@ export interface Subtitle {
   /** Who gives it: the add-on's or the server's name, shown beside it. */
   from?: string;
   /** The release it was timed to, as the add-on names it (OpenSubtitles' file name, else its release name, without
-   *  the extension): "Oppenheimer.2023.720p.BluRay.x264-GalaxyRG". */
+   *  the extension): "Sintel.2010.1080p.BluRay.x264-EXAMPLE". */
   release?: string;
   /** Frames per second it was timed to, when the add-on says (OpenSubtitles' fpsMilli / 1000). */
   fps?: number;

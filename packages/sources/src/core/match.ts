@@ -211,7 +211,7 @@ const SEP_RUN_RE = new RegExp(`[${SEP}]{4,}`);
 const SEP_LEAD_RE = new RegExp(`^[^A-Za-z0-9]*?[${SEP}]{2,}`);
 const SEP_TRAIL_RE = new RegExp(`[${SEP}]{2,}[^A-Za-z0-9]*$`);
 
-/** Separator "channels" such as `---Top Italia---` or `⭐ ----- SKY ----- ⭐`. */
+/** Separator "channels" such as `---Top Italia---` or `⭐ ----- AURORA ----- ⭐`. */
 export function isSeparator(name: string): boolean {
   const t = name.trim();
   return !!t && (SEP_ONLY_RE.test(t) || SEP_RUN_RE.test(t) || (SEP_LEAD_RE.test(t) && SEP_TRAIL_RE.test(t)));
@@ -226,7 +226,7 @@ export interface ChannelLabel {
   tag?: string;
 }
 
-/** "EX YU: x", "|IT| x", "IT| x", "IT: x", "ITA| x" (three letters only with a pipe: "SKY: x" is a name). */
+/** "EX YU: x", "|IT| x", "IT| x", "IT: x", "ITA| x" (three letters only with a pipe: "AUR: x" is a name). */
 const CHANNEL_TAG_RE = /^\s*(?:(ex\s?yu)\s*[|:]|\|([a-z]{2})\||([a-z]{2})\s*[|:]|([a-z]{3})\s*\|)\s*(\S.*)$/i;
 const labels = new WeakMap<Channel, ChannelLabel>();
 

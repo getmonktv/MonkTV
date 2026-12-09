@@ -76,7 +76,7 @@ describe('addSource', () => {
     const base = srv.url,
       paths = srv.paths;
     try {
-      for (const path of ['/channel/1', '/stream?id=42', '/tv/rai1']) {
+      for (const path of ['/channel/1', '/stream?id=42', '/tv/aurora1']) {
         expect(await addSource({ url: base + path }, signal())).toEqual({ needs: ['playlist'] });
         // Not a playlist: another kind may still ask for a sign-in, but nothing is fetched.
         expect(

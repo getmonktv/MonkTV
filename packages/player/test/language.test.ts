@@ -24,8 +24,7 @@ const ISO = (
     return { one, three: three.split('/') };
   });
 
-// What OpenSubtitles v3 answered for one film (opensubtitles-v3.strem.io/subtitles/movie/tt15398776.json), named in
-// Italian.
+// The languages OpenSubtitles v3 answers with for a widely subtitled film, named in Italian.
 const OPENSUBTITLES_V3: Record<string, string> = {
   ara: 'Arabo',
   ben: 'Bengalese',

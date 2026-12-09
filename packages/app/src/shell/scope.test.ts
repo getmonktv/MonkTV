@@ -89,15 +89,15 @@ describe('search scope', () => {
     await Promise.all([all.load(), movie.load(), channels.load()]);
     all.add('dune');
     movie.add('matrix');
-    channels.add('rai');
-    channels.add('sky');
+    channels.add('aurora');
+    channels.add('orsa');
     expect(all.getState().list).toEqual(['dune']);
     expect(movie.getState().list).toEqual(['matrix']);
-    expect(channels.getState().list).toEqual(['sky', 'rai']);
+    expect(channels.getState().list).toEqual(['orsa', 'aurora']);
     expect([...kv.data.keys()].sort()).toEqual([base, `${base}:channels`, `${base}:movie`]);
     // Read again after a restart: each scope its own list.
     const again = of('channels');
     await again.load();
-    expect(again.getState().list).toEqual(['sky', 'rai']);
+    expect(again.getState().list).toEqual(['orsa', 'aurora']);
   });
 });
