@@ -497,9 +497,22 @@ What each component adds to that model (rest · focus · selected; pressed and d
   (28 pt / 44 px) before the name, sealed on the episode that plays (no check).
 - **Row end tile** ("View all"): raised + line edge, text label · solid, ring, ×1.05.
 - **Line** (settings row): surface + line edge, radius panel · solid fill, onSolid text, ring, no lift · check in text
-  colour; Switch. Its note: caption, text2, under the name, wrapping (the value keeps at most half the row).
-  **Section** (`Section`, settings): the caption in label type, text2; its note, when the whole group shares one, a
-  caption in text2 right under it. **Wide Settings category list**: selected washHi + text.
+  colour; Switch. Its note: caption, text2, under the name, wrapping (the value keeps at most half the row). Inside a
+  Group it is a band of the block (below). **Section** (`Section`, settings): the caption in label type, text2; its
+  note, when the whole group shares one, a caption in text2 right under it; then its rows as one Group.
+  **Wide Settings category list**: selected washHi + text.
+- **Group** (`Group`, Settings' sections; owners, 9 Dec 2026: "Righe raggruppate", as iOS's and Android TV's settings,
+  in place of a card per row): one block, surface + line edge, radius panel, the rows' gap under it; its rows draw no
+  fill, edge, corners or gap of their own, the same size as alone. Between them a hairline (line, 1 px) from the row's
+  own padding (its text's start, or a leading icon's or number's) to the block's right edge; none at its edges. A
+  focused row keeps its look, clipped to the block's corners at the first and last row (square between them), its
+  ring round it at the usual gap; it lies over the rows under it, so no hairline touches it (focus only on rows that
+  fill or ring as a whole: a Reorder or Extras row, whose body and switch take the focus apart, keeps them). Nothing
+  moves between rest, focus and press. Every Settings page: the root's categories, each section's Lines, Play order
+  and Home's rows (a Reorder list is one block), Extras, a profile's page, the subtitle look's size, colour,
+  background and position (the player's Appearance page too, the same component). A lone row is a block of one, which
+  looks as a Line alone. Tiles (Appearance's grounds, colours, layouts), the Mode Segmented, the subtitle sample, text
+  fields, sheets and dialogs, the player's panels and Live TV's lists stay as they are.
 - **Dense row** (guide, channel and category lists): flat, no edge · inverted: solid fill, onSolid text, playing bars
   accentOnSolid; snaps while a key is held · current category: washHi. Pressed: none, OK acts at once. A channel's
   number is a Seal number (24 pt / 44 px in the channel lists, 36 px in the guide's channel cell; a phone's guide has
@@ -548,7 +561,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current, line2 others.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
-- **Reorder row**: surface, its number a Seal number (28 pt / 48 px) · held: sealed; 'select' haptic on drop.
+- **Reorder row**: a band of its list's block (Group), its number a Seal number (28 pt / 48 px) · held: sealed, the row
+  washHi with all four corners rounded, over the others (×1.02 and a Seal edge under a finger): it lifts out of the
+  block, no hairline beside it; 'select' haptic on drop.
 - **Seal number** (`SealNumber`: `n`, `size`, `sealed`): the number (Allo 700, tabular, 0.46 of the side, never under
   the label type) in a square of `size`, wider for a long number. At rest: raised + line edge, radius chip, text (text2
   on a dimmed row); over art (`on="art"`): the scrim + Paper 24 % edge, Paper; on an inverted row: onSolid 12 % + 14 %

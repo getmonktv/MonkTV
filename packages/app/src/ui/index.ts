@@ -40,6 +40,7 @@ export {
   useFocusable,
   useRowFocusable,
   usePress,
+  type Corners,
   type Measurable,
 } from './press';
 export { Text, type AppTextProps, type Tone } from './Text';
@@ -72,4 +73,5 @@ export { FocusList } from './FocusList';
 export { ReorderList, carried } from './ReorderList';
 export { SealNumber } from './SealNumber';
 export { Line, LineLook, Switch, lineStyles } from './Line';
+export { Group, Rule, useRowFrame } from './Group';
 export { EmptyState, Notice } from './EmptyState';

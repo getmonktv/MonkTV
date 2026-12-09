@@ -2,8 +2,8 @@
 // Remote: OK held lifts the focused row ("Moving"), Up and Down carry it (the numbers follow), OK or Back drops it where
 // it is. Touch: a row held lifts and follows the finger; its number is a grip that drags at once; while a row is carried
 // the page scrolls only at its edges. One `onMove` per drop, never per step. Rows are keyed and focus-keyed by position
-// (`<prefix>-<pos>`), so a carried row's focus follows it to each new position. Not virtualized: for lists of tens of
-// rows in a ScrollPage.
+// (`<prefix>-<pos>`), so a carried row's focus follows it to each new position. The rows are one block (ui/Group.tsx);
+// a carried row lifts out of it, rounded, over the others. Not virtualized: for lists of tens of rows in a ScrollPage.
 import {
   memo,
   useCallback,
@@ -20,6 +20,7 @@ import type { DragY, DragYOptions } from '@monktv/platform/types';
 import { useBack } from '../nav';
 import { platform } from '../platform';
 import { MotionView, useTo } from './motion';
+import { Rule, blockStyle, useRowFrame } from './Group';
 import { Focusable, setFocus } from './press';
 import { PageScrollContext } from './ScrollPage';
 import { SealNumber } from './SealNumber';
@@ -179,10 +180,21 @@ export function ReorderList<T>(p: ReorderListProps<T>): ReactElement {
   // Back drops a carried row where it is (as OK does).
   useBack(() => ctl.drop(), !!carry);
   const view = carry ? carried(items, carry.from, carry.at) : items;
+  const u = useUi();
+  if (!items.length) return <View testID={p.testID} />;
   return (
-    <View testID={p.testID}>
+    <View style={blockStyle(u)} testID={p.testID}>
       {view.map((item, pos) => (
-        <ReorderRow key={pos} pos={pos} count={view.length} item={item} lifted={carry?.at === pos} ctl={ctl} p={p} />
+        <ReorderRow
+          key={pos}
+          pos={pos}
+          count={view.length}
+          item={item}
+          lifted={carry?.at === pos}
+          under={carry?.at === pos - 1}
+          ctl={ctl}
+          p={p}
+        />
       ))}
     </View>
   );
@@ -193,6 +205,7 @@ function ReorderRowImpl<T>({
   count,
   item,
   lifted,
+  under,
   ctl,
   p,
 }: {
@@ -200,6 +213,8 @@ function ReorderRowImpl<T>({
   count: number;
   item: T;
   lifted: boolean;
+  /** Right under the carried row: no rule between them. */
+  under: boolean;
   ctl: Ctl;
   p: ReorderListProps<T>;
 }): ReactElement {
@@ -223,6 +238,7 @@ function ReorderRowImpl<T>({
     [ctl, pos],
   );
   const dim = !!p.dim?.(item);
+  const frame = useRowFrame({ pos, count });
   return (
     <MotionView
       onLayout={onLayout}
@@ -232,13 +248,21 @@ function ReorderRowImpl<T>({
           flexDirection: 'row',
           alignItems: 'stretch',
           minHeight: u.size(64, 104),
-          marginBottom: u.size(8, 12),
-          borderRadius: u.radius.panel,
           ...surface(color),
         },
-        // A remote shows the carried row by its focus; a finger by the row's own edge.
+        frame.band,
+        // Carried, it lifts out of the block: rounded, over the rows (a remote shows it by its focus too; a finger
+        // by the row's own edge).
         lifted
-          ? { backgroundColor: color.cardFocus, zIndex: 1, ...(u.stacked ? { borderColor: color.accent } : {}) }
+          ? {
+              backgroundColor: color.cardFocus,
+              borderTopLeftRadius: u.radius.panel,
+              borderTopRightRadius: u.radius.panel,
+              borderBottomLeftRadius: u.radius.panel,
+              borderBottomRightRadius: u.radius.panel,
+              zIndex: 1,
+              ...(u.stacked ? { borderColor: color.accent } : {}),
+            }
           : null,
         // A drag never selects the rows' text.
         DRAGS ? NO_SELECT : null,
@@ -246,11 +270,12 @@ function ReorderRowImpl<T>({
       ]}
       testID={`${p.prefix}-row-${pos}`}
     >
+      {frame.rule ? <Rule inset={pad} hidden={lifted || under} /> : null}
       <Focusable
         focusKey={key}
         testID={key}
         label={`${pos + 1}. ${p.label(item, pos)}`}
-        ringRadius={u.radius.panel}
+        ringRadius={lifted ? u.radius.panel : frame.corners}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingLeft: pad }}
         onPress={() => (ctl.carry ? ctl.drop() : p.onPress(item, pos))}
         onLongPress={count > 1 ? () => ctl.lift(pos) : undefined}

@@ -201,6 +201,8 @@ test.describe('phone', () => {
   test("H12. @phone a carried row moves alone: the page stays still under the finger (a held row, the number), scrolls at the window's edge, and scrolls again after the drop", async ({
     page,
   }) => {
+    // A shorter phone: the rows (one block, no gaps) run well past its bottom, so no swipe below reaches the page's end.
+    await page.setViewportSize({ width: 390, height: 700 });
     await openApp(page);
     await openHomeRows(page);
     const names = (): Promise<string[]> =>

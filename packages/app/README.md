@@ -55,7 +55,7 @@ per input. Screens only compose them.
   (`scrim()`, `fade()`, `veil()`) stays inside the kit: screens use the roles and `Fade`
 - `Button` (`play`, `primary`, secondary, `selected`, `disabled`, `stays`), `IconButton`, `ActionButton` /
   `ActionPill` / `ActionTile`, `Chip` (`plain`, `outline`, `strong`, `live`, `behind`, `note`) and `FilterChip` (a
-  chip row's), `Segmented` (`hug`: each option its label's width, in a chip row and the Library), `WordSwitch` and its `WordPage` (pages told by their names: Browse), `Line` and `Switch`, `TextField` (`next`: Return reads Next; `then`:
+  chip row's), `Segmented` (`hug`: each option its label's width, in a chip row and the Library), `WordSwitch` and its `WordPage` (pages told by their names: Browse), `Line` and `Switch`, `Group` (a Settings section's rows in one block with hairlines between them; a row of a screen's own joins through `useRowFrame` and `Rule`), `TextField` (`next`: Return reads Next; `then`:
   the last field's Done gives the remote's focus to the main button; `onSearch`; Return never submits; a `url` field
   cleans and wraps a link; `big`: a page's one answer in the display type over the brush rule), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row`, `Sheet` / `Dialog`
   (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard; a sheet's `onBack`: a
@@ -103,6 +103,18 @@ export function Actions({ play, saved }: { play(): void; saved: boolean }): Reac
         One stream at a time.
       </Text>
     </View>
+  );
+}
+// A Settings section: its rows in one block, a hairline between them (a row left out is no row).
+export function Playback({ trailers, toggle }: { trailers: boolean; toggle(id: string): void }): ReactElement {
+  return (
+    <Group>
+      <Line label="Next episode automatically" checked focusKey="autoplay" onPress={() => toggle('autoplay')} />
+      <Line label="Skip intros automatically" checked={false} focusKey="skip" onPress={() => toggle('skip')} />
+      {trailers ? (
+        <Line label="Automatic trailers" checked focusKey="trailers" onPress={() => toggle('trailers')} />
+      ) : null}
+    </Group>
   );
 }
 ```

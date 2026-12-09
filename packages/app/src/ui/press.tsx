@@ -176,11 +176,18 @@ const HOVERS = !!platform.mouse;
 function hovered(props: PressableProps): PressableProps['children'] {
   const kids = props.children;
   const style = typeof props.style === 'function' ? undefined : StyleSheet.flatten(props.style);
-  const radius = style?.borderRadius;
+  // Its corners, one by one too (a row of a Group has only its ends').
+  const corners = style && {
+    borderRadius: style.borderRadius,
+    borderTopLeftRadius: style.borderTopLeftRadius,
+    borderTopRightRadius: style.borderTopRightRadius,
+    borderBottomLeftRadius: style.borderBottomLeftRadius,
+    borderBottomRightRadius: style.borderBottomRightRadius,
+  };
   return (s) => (
     <>
       {(s as { hovered?: boolean }).hovered ? (
-        <View style={[FILL, { backgroundColor: color.wash, borderRadius: radius }]} testID="hover" />
+        <View style={[FILL, { backgroundColor: color.wash }, corners]} testID="hover" />
       ) : null}
       {typeof kids === 'function' ? kids(s) : kids}
     </>
@@ -368,14 +375,19 @@ export function usePressed(): {
   return { pressed, onPressIn, onPressOut, onKeyDown, onKeyUp: onPressOut };
 }
 
-/** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element, hidden while a TV's pointer
- *  shows. It moves at once (never animated). Tests find the focused control as the parent of the view with testID "ring". */
-export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boolean }): ReactElement | null {
+/** A box's corner radius, or its top and bottom corners' (a row of a Group: only its ends are rounded). */
+export type Corners = number | readonly [top: number, bottom: number];
+
+/** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element, its corners `radius` and the
+ *  ring's own width and gap; hidden while a TV's pointer shows. It moves at once (never animated). Tests find the
+ *  focused control as the parent of the view with testID "ring". */
+export function Ring({ u, radius, on = true }: { u: Ui; radius: Corners; on?: boolean }): ReactElement | null {
   const p = usePalette();
   // A TV's pointer shows (webOS's Magic Remote): the fill flip stays, the ring hides until a key.
   const pointer = useStore(keyRest, (s) => u.tv && s.pointer);
   if (!on || pointer) return null;
   const out = u.ring + u.ringGap;
+  const [top, bottom] = typeof radius === 'number' ? [radius, radius] : radius;
   return (
     <View
       testID="ring"
@@ -387,7 +399,10 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
         bottom: -out,
         borderWidth: u.ring,
         borderColor: p.ring,
-        borderRadius: radius + out,
+        borderTopLeftRadius: top + out,
+        borderTopRightRadius: top + out,
+        borderBottomLeftRadius: bottom + out,
+        borderBottomRightRadius: bottom + out,
         pointerEvents: 'none',
       }}
     />
@@ -424,7 +439,7 @@ export interface FocusableProps extends PressOptions {
   /** Added to `style` while focused (a lighter card). */
   focusStyle?: StyleProp<ViewStyle>;
   /** Corner radius the ring follows; no ring when undefined. */
-  ringRadius?: number;
+  ringRadius?: Corners;
   /** Rises when focused and presses in under a held touch (default true). */
   lift?: boolean;
   ripple?: 'bounded' | 'borderless';

@@ -1,10 +1,11 @@
 // A full-width line (docs/design.md › Components: the surface with its line edge, radius panel; a remote's focus
 // inverts it to the solid fill with onSolid text and the ring, never moving it): an icon, a name (and a note), then a
-// value, a switch, a check or a chevron (it opens a page). Settings, choice lists and the player's audio and subtitle
-// sheet use it. Also the on/off Switch it draws.
+// value, a switch, a check or a chevron (it opens a page). Inside a Group it is a band of the block (ui/Group.tsx).
+// Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
 import { memo, type ReactElement } from 'react';
 import { Switch as RNSwitch, View } from 'react-native';
 import { platform } from '../platform';
+import { Rule, useRowFrame } from './Group';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { Focusable, Ring } from './press';
@@ -45,6 +46,8 @@ export const lineStyles = themed((u) => {
     knobTravel: switchW - knob - (switchH - knob),
     knobInset: (switchH - knob) / 2,
     focused: { backgroundColor: color.solid, borderColor: color.solid },
+    // In a block: over the rows under it (its fill covers their rule; its ring shows whole).
+    filledRaised: { backgroundColor: color.solid, borderColor: color.solid, zIndex: 1 },
     check: { width: u.size(22, 32), marginLeft: gap },
     icon: u.size(22, 36),
     chevron: u.size(18, 28),
@@ -170,16 +173,18 @@ export const Line = memo(function Line({
 }: LineProps): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
+  const frame = useRowFrame();
   const a11y = value && checked === undefined ? `${label}: ${value}` : label;
+  const fills = u.tv && !dim;
   return (
     <Focusable
       // A switch ticks as it turns, as the system's own do.
       onPress={checked === undefined ? onPress : toggled(onPress)}
-      ringRadius={u.radius.panel}
+      ringRadius={frame.corners}
       ripple="bounded"
       lift={false}
-      style={st.line}
-      focusStyle={u.tv && !dim ? st.focused : null}
+      style={frame.band ? [st.line, frame.band] : st.line}
+      focusStyle={fills ? (frame.band ? st.filledRaised : st.focused) : frame.raised}
       label={a11y}
       role={checked !== undefined ? 'switch' : 'button'}
       checked={checked}
@@ -188,7 +193,8 @@ export const Line = memo(function Line({
       testID={testID}
     >
       {(focused) => (
-        <Inverted.Provider value={u.tv && focused && !dim}>
+        <Inverted.Provider value={fills && focused}>
+          {frame.rule ? <Rule inset={st.line.paddingHorizontal} hidden={focused} /> : null}
           <LineBody {...{ label, note, icon, value, attention, chevron, dim, checked, selected }} />
         </Inverted.Provider>
       )}
