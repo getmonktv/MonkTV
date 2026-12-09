@@ -240,7 +240,7 @@ importers:
   apps/native:
     dependencies:
       '@monktv/app':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../../packages/app
       expo:
         specifier: 58.0.25
@@ -325,7 +325,7 @@ importers:
         specifier: 7.29.2
         version: 7.29.2
       '@monktv/app':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../../packages/app
       '@sinonjs/text-encoding':
         specifier: 0.7.3
@@ -365,7 +365,7 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
       '@monktv/app':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../../packages/app
       abortcontroller-polyfill:
         specifier: 1.7.8
@@ -405,16 +405,16 @@ importers:
         specifier: 3.9.2
         version: 3.9.2(react-dom@19.3.0(react@19.3.0))(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@monktv/catalog':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../catalog
       '@monktv/platform':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../platform
       '@monktv/player':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../player
       '@monktv/sources':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../sources
       '@noriginmedia/norigin-spatial-navigation':
         specifier: 3.4.0
@@ -444,7 +444,7 @@ importers:
   packages/catalog:
     dependencies:
       '@monktv/platform':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../platform
 
   packages/platform:
@@ -543,7 +543,7 @@ importers:
         specifier: 2.3.5
         version: 2.3.5(@amazon-devices/react-native-kepler@4.0.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(@babel/preset-env@7.29.14(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
       '@monktv/platform':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../platform
       expo:
         specifier: 58.0.25
@@ -580,10 +580,10 @@ importers:
   packages/sources:
     dependencies:
       '@monktv/platform':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../platform
       '@monktv/player':
-        specifier: workspace:0.1.0
+        specifier: workspace:*
         version: link:../player
       fflate:
         specifier: 0.8.3

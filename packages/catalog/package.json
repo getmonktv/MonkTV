@@ -12,6 +12,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@monktv/platform": "workspace:0.1.0"
+    "@monktv/platform": "workspace:*"
   }
 }

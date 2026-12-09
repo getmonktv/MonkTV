@@ -19,7 +19,7 @@
     "@amazon-devices/react-native-svg": "3.0.9000000002",
     "@amazon-devices/react-native-w3cmedia": "2.3.5",
     "@babel/runtime": "7.29.2",
-    "@monktv/app": "workspace:0.1.0",
+    "@monktv/app": "workspace:*",
     "@sinonjs/text-encoding": "0.7.3",
     "react": "19.2.0",
     "react-native": "0.83.0",

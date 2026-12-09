@@ -16,7 +16,7 @@
     "prebuild:tvos": "EXPO_TV=1 expo prebuild -p ios --clean --no-install"
   },
   "dependencies": {
-    "@monktv/app": "workspace:0.1.0",
+    "@monktv/app": "workspace:*",
     "expo": "58.0.25",
     "expo-application": "58.1.2",
     "expo-build-properties": "58.0.12",

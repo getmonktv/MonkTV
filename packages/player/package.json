@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@amazon-devices/react-native-w3cmedia": "2.3.5",
-    "@monktv/platform": "workspace:0.1.0",
+    "@monktv/platform": "workspace:*",
     "expo": "58.0.25",
     "expo-application": "58.1.2",
     "expo-video": "58.0.14",
