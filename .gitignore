@@ -9,7 +9,6 @@ playwright-report/
 # generated
 /.build/
 /test-streams/
-fixtures/iptv/out/
 
 # private
 .env*

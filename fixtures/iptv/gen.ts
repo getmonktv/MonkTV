@@ -1,15 +1,7 @@
-#!/usr/bin/env node
 // Synthetic IPTV fixture generator. Deterministic for a given seed; nothing comes from a real
 // provider. `generate({seed, scale})` returns lazy writers (each file is a generator of string chunks) plus
-// the route functions the mock server uses. CLI:
-//   node fixtures/iptv/gen.ts --seed 1 --scale small|user|huge --out fixtures/iptv/out/<scale>
+// the route functions the mock server uses (tests/iptv-mock/server.ts serves them from memory).
 import { createHash } from 'node:crypto';
-import { createWriteStream, mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { createGzip } from 'node:zlib';
-import { fileURLToPath } from 'node:url';
 import { buildCatalog, type Catalog, SCALES, type ScaleName } from './lib/catalog.ts';
 import { type AuthCtx, playerApi, authResponse, categories, streams, vodInfo, seriesInfo } from './lib/xtream.ts';
 import { m3u, m3uCounts, type M3uOptions } from './lib/m3u.ts';
@@ -227,44 +219,6 @@ export function generate(
       }
       return combine(per);
     },
-    async write(outDir: string) {
-      const t0 = performance.now();
-      const out: { path: string; bytes: number }[] = [];
-      const per = new Map<string, string>();
-      for (const f of files) {
-        const p = join(outDir, f.path);
-        mkdirSync(dirname(p), { recursive: true });
-        const ws = createWriteStream(p);
-        const h = f.gzip ? null : createHash('sha256');
-        const tap = function* () {
-          for (const c of f.chunks()) {
-            h?.update(c);
-            yield c;
-          }
-        };
-        if (f.gzip) await pipeline(Readable.from(tap()), createGzip({ level: 6 }), ws);
-        else await pipeline(Readable.from(tap()), ws);
-        if (h) per.set(f.path, h.digest('hex'));
-        out.push({ path: f.path, bytes: ws.bytesWritten });
-      }
-      const manifest = {
-        seed,
-        scale,
-        anchor,
-        generatedBy: 'fixtures/iptv/gen.ts',
-        counts: counts(cat),
-        files: out,
-        digest: combine(per),
-      };
-      const mp = join(outDir, 'manifest.json');
-      await pipeline(Readable.from([JSON.stringify(manifest, null, 2)]), createWriteStream(mp));
-      return {
-        ms: Math.round(performance.now() - t0),
-        bytes: out.reduce((a, f) => a + f.bytes, 0),
-        files: out.length + 1,
-        manifest,
-      };
-    },
   };
 }
 
@@ -394,28 +348,4 @@ function counts(cat: Catalog) {
     m3u: m3uCounts(cat),
     xmltv: xmltvCounts(cat),
   };
-}
-
-// ---------- CLI ----------
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
-  const arg = (k: string, d: string) => {
-    const i = args.indexOf(`--${k}`);
-    return (i >= 0 ? args[i + 1] : undefined) ?? d;
-  };
-  const scale = arg('scale', 'small');
-  const isScale = (x: string): x is ScaleName => x in SCALES;
-  if (!isScale(scale)) throw new Error(`--scale: ${Object.keys(SCALES).join(', ')}`);
-  const seed = Number(arg('seed', '1'));
-  const here = dirname(fileURLToPath(import.meta.url));
-  const out = resolve(arg('out', join(here, 'out', scale)));
-  const fx = generate({ seed, scale, adult: args.includes('--adult') });
-  const r = await fx.write(out);
-  console.log(
-    JSON.stringify(
-      { scale, seed, out, ms: r.ms, files: r.files, mb: +(r.bytes / 1048576).toFixed(1), counts: r.manifest.counts },
-      null,
-      1,
-    ),
-  );
 }
