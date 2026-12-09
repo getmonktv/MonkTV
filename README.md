@@ -107,13 +107,13 @@ The rules are in [docs/design.md](docs/design.md) and [docs/motion.md](docs/moti
 
 ## Get it
 
-MonkTV is in its first **alpha**, with the beta close. Builds are attached to each [release](https://github.com/getmonktv/MonkTV/releases); until a
-platform has one, [build it](#build-it) yourself.
+MonkTV is in its first **alpha**, with the beta close. Builds are attached to each
+[release](https://github.com/getmonktv/MonkTV/releases); until a platform has one, [build it](#build-it) yourself.
 
 | Device                         | Build                       | Tested                                       |
 | ------------------------------ | --------------------------- | -------------------------------------------- |
 | Web browsers                   | `apps/web`                  | Chromium and WebKit, by the end-to-end tests |
-| iPhone, iPad                   | `apps/native` (mpv)         | Used every day by the owners                 |
+| iPhone, iPad                   | `apps/native` (mpv)         | Daily on an iPhone; iPad Simulator only      |
 | Apple TV                       | `apps/native`, tvOS (mpv)   | Simulator only                               |
 | Android phones and tablets     | `apps/native` (Media3)      | Builds; never run on a device                |
 | Android TV, Google TV, Fire TV | `apps/native`, TV (Media3)  | Builds; never run on a device                |
@@ -134,8 +134,9 @@ You need Node 26+, pnpm (`corepack enable`) and ffmpeg for the test media.
 ```sh
 pnpm install
 pnpm dev          # the web app on the Vite dev server
-pnpm check        # types, lint, unit tests and every web and TV build
-pnpm e2e          # user-like browser tests against the mock servers
+pnpm check        # types, lint, formatting, unit tests and every web and TV build
+pnpm fixtures     # the test media, once (needs ffmpeg)
+pnpm e2e          # user-like browser tests against the mock servers (first: pnpm exec playwright install chromium)
 ```
 
 Posters in your language need a TMDB key: put yours in `.env.local` as `MONKTV_TMDB_KEY` (never committed); without
