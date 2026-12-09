@@ -168,7 +168,7 @@ export interface Catalog {
    *  where a detail is 50-90 KB); undefined when it has none. Cached. */
   logo(id: string, signal: AbortSignal): Promise<string | undefined>;
   /** The title's IMDb score (0..10) from Cinemeta, by its IMDb id; undefined when IMDb has none. Only the
-   *  catalog's ids are sent. Cached. */
+   *  catalog's ids are sent. Not cached here: the caller keeps the scores (the app keeps the last 300). */
   imdbRating(t: Title, signal: AbortSignal): Promise<number | undefined>;
   episodes(id: string, season: number, signal: AbortSignal): Promise<Episode[]>;
   /** What `title` answered for this id in the last 30 minutes (about the 30 most recent titles), without a request: a
