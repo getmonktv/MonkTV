@@ -104,82 +104,97 @@ export function queryValue(q: Record<string, string>, keys: readonly string[]): 
   return undefined;
 }
 
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-/** Some apps share playlist links as base64: decode only when the result is an http(s) URL. */
-function decodeBase64Url(value: string): string | null {
-  const t = value.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
-  if (t.length < 12 || !/^[A-Za-z0-9+/]+$/.test(t) || t.length % 4 === 1) return null;
-  let buf = 0,
-    bits = 0,
-    enc = '';
-  for (let i = 0; i < t.length; i++) {
-    buf = (buf << 6) | B64.indexOf(t.charAt(i));
+/** The http(s) link a base64 text stands for, or null. Some providers hand out their links encoded; plain text, a
+ *  link to anything else or bytes that are no UTF-8 give null, never an error. */
+function base64Link(text: string): string | null {
+  // URL-safe and standard letters may be mixed, and padding may be missing or doubled: only the letters count.
+  const letters = text.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (letters.length < 12 || letters.length % 4 === 1 || !/^[A-Za-z0-9+/]+$/.test(letters)) return null;
+  const bytes: number[] = [];
+  let acc = 0;
+  let bits = 0;
+  for (const ch of letters) {
+    acc = ((acc << 6) | BASE64.indexOf(ch)) & 0xfff;
     bits += 6;
     if (bits >= 8) {
       bits -= 8;
-      const b = (buf >> bits) & 0xff;
-      enc += `%${b < 16 ? '0' : ''}${b.toString(16)}`;
+      bytes.push((acc >> bits) & 0xff);
     }
   }
+  let decoded: string;
   try {
-    const d = decodeURIComponent(enc).trim();
-    return /^https?:\/\//i.test(d) ? d : null;
+    decoded = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)).trim();
   } catch (_e) {
     return null;
   }
+  // A decoder that ignores `fatal` (Hermes) puts U+FFFD where the bytes were not UTF-8.
+  if (decoded.indexOf('\ufffd') >= 0) return null;
+  return /^https?:\/\//i.test(decoded) ? decoded : null;
 }
 
-const XTREAM_PREFIX_RE = /^(?:xtream|xstream|xtreamcodes|xc):\/\//i;
-
-/** What the user pasted → an absolute URL: `&amp;`, base64 links, xtream:// prefixes, `http:/host`, missing scheme.
- *  Scheme and port stay as typed. */
+/** What the user pasted, as an absolute URL to check with `parseUrl` and `validHost`. Only the noise around a link is
+ *  removed (edges, HTML-escaped ampersands, base64, an Xtream app's pseudo-scheme, a lost slash); the scheme, host,
+ *  port and path stay as typed, and a missing scheme becomes http, the one every panel answers on. */
 export function normalizeInputUrl(raw: string): string {
-  let s = raw.replace(/^﻿/, '').trim().replace(/&amp;/gi, '&');
-  if (s.indexOf('://') < 0 && !/\s/.test(s)) s = decodeBase64Url(s) ?? s;
-  s = s.replace(XTREAM_PREFIX_RE, '').replace(/^(https?):\/(?!\/)/i, '$1://');
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${s}`;
+  let s = raw.trim().replace(/&amp;/gi, '&');
+  // A link copied in one piece has no spaces and no scheme yet; anything else is not worth decoding.
+  if (!s.includes('://') && !/\s/.test(s)) s = base64Link(s) ?? s;
+  s = s.replace(/^(?:xtream|xstream|xtreamcodes|xc):\/\//i, '');
+  s = s.replace(/^(https?:\/)(?!\/)/i, '$1/');
+  return SCHEME_RE.test(s) ? s : 'http://' + s;
 }
+/** Any scheme and its "://", in any case: rtmp:// and ftp:// count, so only a link with none gets http. */
+const SCHEME_RE = /^[a-z][a-z\d+.-]*:\/\//i;
 
 interface XtreamPath {
-  /** Undefined for the short live form `/U/P/ID`. */
+  /** Left out for the short form, which names no kind. */
   kind?: 'live' | 'movie' | 'series';
-  /** Origin plus any sub-path before the credentials, as typed. */
+  /** Origin plus any folders before the login, as typed. */
   base: string;
   user: string;
   pass: string;
+  /** The panel's stream_id. */
   id: number;
+  /** Lowercased; left out when the id has none. */
   ext?: string;
 }
 
-const KIND_SEG = /^(live|movie|series)$/i;
-const ID_SEG = /^(\d{1,15})(?:\.([A-Za-z0-9\]]{1,8}))?$/;
+type Kind = NonNullable<XtreamPath['kind']>;
+const KINDS: readonly string[] = ['live', 'movie', 'series'];
+// A panel's own words in these places mean another kind of link (catch-up, HLS, players), not a short-form login.
+const NOT_A_USER: readonly string[] = [...KINDS, 'timeshift', 'hls', 'play', 'streaming'];
+const NOT_A_FOLDER: readonly string[] = [...KINDS, 'timeshift'];
+const ID_RE = /^(\d{1,15})(?:\.([A-Za-z0-9\]]{1,8}))?$/;
 
-/** `{base}/live|movie|series/U/P/ID.ext` or the short `{base}/U/P/ID[.ext]`; null for anything else. */
+/** The parts of an Xtream stream link: `{base}/{kind}/{user}/{pass}/{id}[.ext]`, or the short form without the kind.
+ *  Read from the path alone, so a pasted stream is recognised without opening it. The login sits at the same two
+ *  places from the end in both forms, which the credential helpers below rely on. */
 export function parseXtreamPath(url: string): XtreamPath | null {
-  const u = parseUrl(url);
-  if (!u) return null;
-  const segs = u.path.split('/');
-  if (segs[segs.length - 1] === '') segs.pop();
-  const n = segs.length;
-  if (n < 4) return null;
-  const idm = ID_SEG.exec(segs[n - 1] ?? '');
-  const user = segs[n - 3] ?? '',
-    pass = segs[n - 2] ?? '';
-  if (!idm || !user || !pass) return null;
-  const id = Number(idm[1]);
-  const out: XtreamPath = { base: '', user: decode(user), pass: decode(pass), id };
-  if (idm[2]) out.ext = idm[2].toLowerCase();
-  const kind = segs[n - 4] ?? '';
-  if (n >= 5 && KIND_SEG.test(kind)) {
-    out.kind = kind.toLowerCase() as XtreamPath['kind'];
-    out.base = u.origin + segs.slice(0, n - 4).join('/');
-    return out;
+  const parts = parseUrl(url);
+  if (!parts) return null;
+  // One trailing slash is allowed; the path always starts with "/", so its first segment is the empty one before it.
+  const path = parts.path.endsWith('/') ? parts.path.slice(0, -1) : parts.path;
+  const segments = path.split('/');
+  if (segments.length < 4) return null;
+  const [user = '', pass = '', last = ''] = segments.slice(-3);
+  const folders = segments.slice(0, -3);
+  const idParts = ID_RE.exec(last);
+  if (!idParts || user === '' || pass === '') return null;
+
+  const found: XtreamPath = { base: '', user: decode(user), pass: decode(pass), id: Number(idParts[1]) };
+  if (idParts[2]) found.ext = idParts[2].toLowerCase();
+  const word = (folders[folders.length - 1] ?? '').toLowerCase();
+  if (KINDS.includes(word)) {
+    found.kind = word as Kind;
+    found.base = parts.origin + folders.slice(0, -1).join('/');
+    return found;
   }
-  if (KIND_SEG.test(user) || /^(timeshift|hls|play|streaming)$/i.test(user)) return null;
-  for (let i = 1; i < n - 3; i++) if (/^(live|movie|series|timeshift)$/i.test(segs[i] ?? '')) return null;
-  out.base = u.origin + segs.slice(0, n - 3).join('/');
-  return out;
+  if (NOT_A_USER.includes(user.toLowerCase()) || folders.some((f) => NOT_A_FOLDER.includes(f.toLowerCase())))
+    return null;
+  found.base = parts.origin + folders.join('/');
+  return found;
 }
 
 // Paths that are a stream, never a list or a server: requesting one opens a connection on the account. HLS: media
