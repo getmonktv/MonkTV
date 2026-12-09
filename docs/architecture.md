@@ -17,7 +17,7 @@ packages/platform  Keys, lifecycle, network, storage (kv + secrets), fetch, loca
                    entry per target.
 ```
 
-Each package's `src/types.ts` is its contract. Packages are consumed as TypeScript source (no prebuild).
+Each library package's `src/types.ts` (catalog, platform, player, sources) is its contract. Packages are consumed as TypeScript source (no prebuild).
 
 ## Platform selection
 
@@ -25,7 +25,7 @@ Only by **package export conditions**, never by runtime checks on the platform o
 
 - `exports` lists target keys before `default`, with no `browser` key:
   `{ "tizen", "webos", "vidaa", "desktop", "vega", "react-native", "web", "default" }` (`desktop` where a package has
-  its own Electron code: platform, player). `default` is Node (tests): memory storage.
+  its own code for the Qt desktop shell: platform, player). `default` is Node (tests): memory storage.
 - Vite: `resolve.conditions: [mode, ...defaultClientConditions]`, one build per mode.
 - Metro: package exports on; `.android`/`.ios` suffixes apply to relative imports inside the native entry. Build-time
   switches are inlined `EXPO_PUBLIC_*` values (`EXPO_PUBLIC_TV`, `EXPO_PUBLIC_TRAILER_EMBED`) so Metro drops the imports
@@ -33,8 +33,10 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - Vega (`apps/vega/metro.config.ts`): the `vega` condition (not `import`: Babel's ESM helpers break Vega's bundle),
   React Native resolved as `@amazon-devices/react-native-kepler`, Amazon's ports for svg and safe-area; platform
   `kepler` (`native/input.kepler.tsx`).
-- TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`
-  (the player's are checked against `PlayerEntry` in `packages/player/test/entries.ts`).
+- TypeScript: each package's tsconfig compiles every one of its entries (platform's `react-native` one through
+  `tsconfig.native.json`); each shell's sets its conditions (`customConditions`: `web`; `react-native`; `vega` then
+  `react-native`), so the app is checked against what each of them resolves. Platform's entries end with
+  `satisfies Platform`; the player's are checked against `PlayerEntry` in `packages/player/test/entries.ts`.
 - `tests/build-contents.ts` (in `pnpm check`) proves each bundle carries only its target's code.
 
 ## One connection
@@ -553,7 +555,7 @@ import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet
   card opens the title page, never plays); "Type on your phone" (`platform.phoneInput`): a one-time HTTP server on the
   TV's LAN address with a 128-bit token, private peers only, one POST, closed on Back, answer, 10 min or hide. The phone
   page never shows a value.
-- **Apple TV**: the TV bundle on iOS (`scripts/tvos.sh`), mpv engine, Siri Remote through react-native-tvos; Menu is Back.
+- **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), mpv engine, Siri Remote through react-native-tvos; Menu is Back.
 - **Web targets**: serve the web build over `http://` for IPTV (https pages block http streams). Chromium 68 (TVs,
   http://) lacks Web Locks, Wake Lock, `crypto.subtle`, `randomUUID`, `AbortSignal.any/timeout`: feature-detect.
   webOS 3 and 4 (Chromium 38, 53) also lack `Element.scrollTo`/`scrollBy` with options, `Node.isConnected` and
