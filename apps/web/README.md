@@ -22,8 +22,8 @@ pnpm --filter @monktv/web serve:vidaa     # the built VIDAA files on the network
                                           # relay of VIDAA's "Type on your phone" (vite.config.ts)
 ```
 
-Under the dev server only: `?look=apple|apple-glass|material` draws a phone's chrome, `?phone=1` stands in for Android
-TV's "Type on your phone".
+Under the dev server and in the e2e tests' build (`__MONKTV_DEV_LOOK__`, never in a shipped build):
+`?look=apple|apple-glass|material` draws a phone's chrome, `?phone=1` stands in for Android TV's "Type on your phone".
 
 ## Build and package
 

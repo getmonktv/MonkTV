@@ -1,2 +1,4 @@
-/** Defined by the web shell: true under the Vite dev server (the dev-only `?look=` and `?phone=1`), false in builds. */
+/** Defined by the web shell (apps/web/vite.config.ts): true under the Vite dev server and in the e2e tests' build
+ *  (MONKTV_E2E_BUILD=1), where `?look=` and `?phone=1` work (src/web.ts); false in shipped builds; undefined where no
+ *  shell defines it (Node tests, native builds). apps/web's tsconfig includes this file. */
 declare const __MONKTV_DEV_LOOK__: boolean | undefined;
