@@ -17,7 +17,7 @@ export interface Settings extends PickPrefs {
   /** Parental PIN (digits); '' for none. With one, adult content shows only after it was typed, until the app restarts. */
   pin: string;
   autoplayNext: boolean;
-  /** Intros and recaps whose times are known are skipped without a press (credits never: Up Next or Skip credits). */
+  /** Intros and recaps whose times are known are skipped without a press (credits never: Next episode or Skip credits). */
   autoSkip: boolean;
   /** BCP 47, in order of preference. Empty: the device language. */
   audioLanguages: string[];

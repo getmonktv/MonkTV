@@ -207,11 +207,8 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
 }
 
 // ── Up Next ──
-// The card that offers the next episode. It opens when an episode ends ('ended'); a later "credits started" signal opens
-// the same card before the end ('credits'), over the credits that go on playing. Back there hides it and the episode
-// plays on; at the end it leaves for the title page.
-
-export type UpNextReason = 'ended' | 'credits';
+// The card that offers the next episode, once an episode ends: never before, so the credits play on undisturbed (the
+// screen offers Next episode in Skip's place over them).
 
 /** Seconds the card counts down before the next episode plays (with Settings › Playback › Next episode automatically on). */
 export const UP_NEXT_S = 10;
@@ -270,6 +267,20 @@ export function segmentAt(list: readonly Segment[], position: number, duration: 
   for (const s of list) if (s.end <= duration + 5 && position >= s.start && position < s.end - 1) return s;
   return undefined;
 }
+
+/** An episode whose next one is known and that has no credits segment ends with one NEAR_END_S long (for the Next
+ *  episode button), when it lasts NEAR_END_MIN_S or more (`length`: whole seconds, 0 while not known). */
+export const NEAR_END_S = 15;
+export const NEAR_END_MIN_S = 300;
+export function withEnd(list: readonly Segment[], length: number, next: boolean): readonly Segment[] {
+  if (!next || length < NEAR_END_MIN_S || list.some((x) => x.kind === 'credits')) return list;
+  return [...list, { kind: 'credits', start: length - NEAR_END_S, end: length }];
+}
+
+/** One segment seen twice: the same kind over overlapping times. withEnd's moves when a length is corrected while it
+ *  plays (an HLS end, mpv's estimate for TS): it stays the one the user hid. */
+export const sameSegment = (a: Segment | undefined, b: Segment | undefined): boolean =>
+  a === b || (!!a && !!b && a.kind === b.kind && a.start < b.end && b.start < a.end);
 
 /** Where Skip goes: the segment's end, never past the file's last second. */
 export const skipTarget = (s: Segment, duration: number): number => Math.max(0, Math.min(s.end, duration - 1));

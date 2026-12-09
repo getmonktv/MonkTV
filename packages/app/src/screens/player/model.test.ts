@@ -19,6 +19,8 @@ import {
   toLive,
   segmentAt,
   skipTarget,
+  sameSegment,
+  withEnd,
   step,
   stepFor,
   untilNextMinute,
@@ -232,6 +234,27 @@ describe('skip segments', () => {
   it('a segment that ends well past the file belongs to another cut', () => {
     expect(segmentAt([credits], 15, 14.9)).toBeUndefined();
     expect(segmentAt([credits], 15, 15)).toBe(credits);
+  });
+  it('an episode with a next one and no credits ends with NEAR_END_S of them, once it is long enough', () => {
+    const end = { kind: 'credits', start: 1785, end: 1800 };
+    expect(withEnd([intro], 1800, true)).toEqual([intro, end]);
+    expect(segmentAt(withEnd([intro], 1800, true), 1790, 1800.4)).toEqual(end);
+    // Its own credits, no next episode, a short file or one not known yet: as it is.
+    const own = [intro, credits];
+    expect(withEnd(own, 1800, true)).toBe(own);
+    expect(withEnd([intro], 1800, false)).toEqual([intro]);
+    expect(withEnd([intro], 299, true)).toEqual([intro]);
+    expect(withEnd([], 0, true)).toEqual([]);
+  });
+  it('the end moved by a corrected length is still the same segment; another kind or time is not', () => {
+    const a = withEnd([intro], 1800, true)[1];
+    const b = withEnd([intro], 1801, true)[1];
+    expect(a).not.toBe(b);
+    expect(sameSegment(a, b)).toBe(true);
+    expect(sameSegment(a, undefined)).toBe(false);
+    expect(sameSegment(undefined, undefined)).toBe(true);
+    expect(sameSegment(intro, { ...intro, kind: 'recap' })).toBe(false);
+    expect(sameSegment(intro, { kind: 'intro', start: 9, end: 12 })).toBe(false);
   });
   it('Skip goes to the end, never past the last second', () => {
     expect(skipTarget(intro, 20)).toBe(9);

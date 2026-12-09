@@ -1,8 +1,8 @@
 // The player as a user meets it when a stream misbehaves or brings its own subtitles: a live channel that stops sending
 // (a stuck panel), and a Jellyfin film with a subtitle file on the server; the Up Next card at the end of an episode, by
-// remote and by touch, and the next episode it leaves on Home's Continue watching; a paused film or episode with its
-// synopsis and the time it ends; touch gestures; the Episodes and Sources panels. At 1920×1080 (390×844 and 844×390
-// for @phone), against the mocks.
+// remote and by touch (over its credits only a Next episode button), and the next episode it leaves on Home's Continue
+// watching; a paused film or episode with its synopsis and the time it ends; touch gestures; the Episodes and Sources
+// panels. At 1920×1080 (390×844 and 844×390 for @phone), against the mocks.
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
@@ -198,6 +198,57 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   expect(s.inFlight.streams).toBe(0);
   expect(s.maxStreams).toBeLessThanOrEqual(1);
   await shot(page, 'player-upnext-cancelled', false);
+});
+
+test('Over the credits the episode plays on: Next episode in Skip’s place, nothing takes the screen; OK plays it, Back hides it and the card comes only at the end', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  await mockSegments(page, SEGMENTS);
+  await playFirstEpisode(page, true);
+  const toCredits = () =>
+    page.evaluate((at) => {
+      document.querySelector('video')!.currentTime = at;
+    }, SEGMENTS.credits[0] + 0.2);
+  // The credits: the button alone (the HUD hidden) and focused, the picture moving, no card.
+  await toCredits();
+  const alone = page.getByTestId('player-skip-alone');
+  await expect(alone).toBeVisible({ timeout: 10_000 });
+  await expect(alone).toContainText('Next episode');
+  await expect.poll(() => focusedTestId(page)).toBe('player-skip');
+  expect(await page.getByTestId('player-upnext').count()).toBe(0);
+  const t0 = await videoTime(page);
+  await expect.poll(() => videoTime(page)).toBeGreaterThan(t0 + 0.5);
+  expect(await page.getByTestId('player-upnext').count()).toBe(0);
+  await shot(page, 'player-credits-next', false);
+  // OK plays the next episode at once (before this one could end and count down), with one stream.
+  const opens = (await stats()).streamOpens;
+  const okAt = Date.now();
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E2', { timeout: 6_000 });
+  expect(Date.now() - okAt).toBeLessThan(6_000);
+  await expectEpisode(page, 'S1 E2');
+  expect((await stats()).streamOpens).toBe(opens + 1);
+  // Back over the credits hides the button; the episode plays to its end, and only then the card.
+  await press(page, 'Escape', 1, 300);
+  if (await page.getByTestId('screen-player').count()) await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await quiet(page);
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown', 1, 400);
+  await press(page, 'Enter', 1, 0);
+  await expectVideoPlays(page, 1);
+  await toCredits();
+  await expect(alone).toBeVisible({ timeout: 10_000 });
+  await press(page, 'Escape', 1, 0);
+  await expect(alone).toHaveCount(0);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  expect(await page.getByTestId('player-upnext').count()).toBe(0);
+  await expect(page.getByTestId('player-upnext')).toBeVisible({ timeout: 15_000 });
+  expect(await videoTime(page)).toBeGreaterThan(SEGMENTS.credits[1] - 1.5);
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 });
 
 // ── Continue watching after an episode ends ──

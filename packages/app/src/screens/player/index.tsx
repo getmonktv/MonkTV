@@ -8,10 +8,13 @@
 //   on air through catch-up, else the channel again), previous channel, ±10 s inside what the stream holds, play/pause
 //   (the remote's first focus; pausing keeps the one connection), next channel, Back to live. The remote's media keys
 //   do the same with the HUD hidden.
-// - Up Next (`offerNext`): an episode with a next one ends, or reaches its credits, on a card: Play now, a 10 s
-//   countdown or OK plays it through playNext; Back or Cancel leaves for the title page.
+// - Up Next (`offerNext`): an episode with a next one ends on a card: Play now, a 10 s countdown or OK plays it through
+//   playNext; Back or Cancel leaves for the title page. Before the end nothing takes the screen: over its credits (or
+//   NEAR_END_S before the end of one with no credits segment) the episode plays on with a Next episode button in
+//   Skip's place.
 // - Skip segments (`findSegments`, by catalog ids only): a Skip button while one plays, alone (holding OK and Back) for
-//   15 s at most with the HUD hidden. Settings › Skip intros automatically skips those once each per playback.
+//   15 s at most with the HUD hidden; credits with a next episode: Next episode instead. Settings › Skip intros
+//   automatically skips those once each per playback.
 // - Touch builds: gestures on the picture (Gestures.tsx), and a lock that leaves only "Tap to unlock".
 // Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
@@ -99,10 +102,11 @@ import {
   restartable,
   segmentAt,
   skipTarget,
+  sameSegment,
+  withEnd,
   toLive,
   untilNextMinute,
   type FailAction,
-  type UpNextReason,
 } from './model';
 import { strings, type PlayerStrings } from './strings';
 
@@ -111,9 +115,6 @@ const HUD_MS = 5000;
 const HUD_TOUCH_MS = 3400;
 /** The bar alone (keys seeking with the HUD hidden) goes this long after the last press. */
 const STRIP_MS = 2200;
-/** Up Next opens this long before the end of an episode with no credits segment (of 5 min or more). */
-const NEAR_END_S = 15;
-const NEAR_END_MIN_S = 300;
 /** "Tap to unlock" stays this long. */
 const UNLOCK_MS = 2500;
 /** After a tap shows the HUD, its controls ignore touches this long. */
@@ -127,7 +128,7 @@ const SKIP = 'player-skip';
 const NEXT = 'player-next';
 /** The Skip button shows alone (the HUD hidden) this long, then only with the HUD. */
 const SKIP_ALONE_MS = 15_000;
-const NO_SEGMENTS: Segment[] = [];
+const NO_SEGMENTS: readonly Segment[] = [];
 const EPISODES = 'player-episodes';
 const SOURCES = 'player-sources';
 const CHANNELS = 'player-channels';
@@ -390,26 +391,35 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     });
     return () => ctl.abort();
   }, [userKey]);
-  const segmentList = segments && segments.key === shown?.userKey && !working ? segments.list : NO_SEGMENTS;
-  const seg = usePlayback((s) =>
-    segmentList.length && !s.live ? segmentAt(segmentList, s.position, s.duration) : undefined,
+  // The end of an episode with a next one and no credits segment counts as credits (withEnd).
+  const length = usePlayback((s) => (s.live ? 0 : Math.floor(s.duration)));
+  const hasNext = !!nextEp;
+  const segmentList = useMemo(
+    () =>
+      working
+        ? NO_SEGMENTS
+        : withEnd(segments && segments.key === shown?.userKey ? segments.list : NO_SEGMENTS, length, hasNext),
+    [working, segments, shown?.userKey, hasNext, length],
+  );
+  const seg = usePlayback(
+    (s) => (segmentList.length && !s.live ? segmentAt(segmentList, s.position, s.duration) : undefined),
+    sameSegment,
   );
 
   // ── Up Next ──
-  // `dismissed`: Back over the credits hid it; the episode plays on and its end leaves for the title page.
-  const [upNext, setUpNext] = useState<{ key: string; reason: UpNextReason; dismissed?: true } | undefined>();
-  const card = !!upNext && upNext.key === shown?.userKey && !upNext.dismissed && !!nextEp && !failure && !working;
+  /** The episode whose end opened the card. */
+  const [upNext, setUpNext] = useState<string | undefined>();
+  const card = !!upNext && upNext === shown?.userKey && !!nextEp && !failure && !working;
   /** Play now or Cancel: at most one of them per card (OK, a tap, Back and the countdown can race). */
   const decided = useRef(false);
-  /** Opens the card for the episode that plays. The end calls it with 'ended'; a credits signal will call it with
-   *  'credits' (never after Back hid it for this episode). */
-  const offerNext = useCallback((reason: UpNextReason) => {
+  /** Opens the card for the episode that plays, once it ended. */
+  const offerNext = useCallback(() => {
     const p = player.getState().playing;
     if (!p || p.kind !== 'title') return;
     setUpNext((was) => {
-      if (was && was.key === p.userKey && (was.dismissed || was.reason === reason)) return was;
+      if (was === p.userKey) return was;
       decided.current = false;
-      return { key: p.userKey, reason };
+      return p.userKey;
     });
   }, []);
 
@@ -594,12 +604,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const ended = status === 'ended' && !working;
   useEffect(() => {
     if (!ended || !nextKnown) return;
-    const hidden = !!upNext && upNext.key === shown?.userKey && upNext.dismissed;
-    if (nextEp && !hidden) {
+    if (nextEp) {
       void playback.pip(false); // the Up Next card and its countdown are the full window's
-      offerNext('ended');
-    } else if (nextEp) toTitle();
-    else leave();
+      offerNext();
+    } else leave();
   }, [ended, nextKnown]);
   const playUpNext = useCallback(() => {
     if (decided.current) return;
@@ -609,27 +617,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const cancelUpNext = useCallback(() => {
     if (decided.current) return;
     decided.current = true;
-    // Over the credits the episode plays on; at the end the user is done with it.
-    if (upNext && upNext.reason === 'credits' && playback.state().status !== 'ended')
-      setUpNext({ ...upNext, dismissed: true });
-    else toTitle();
-  }, [upNext, toTitle]);
+    toTitle();
+  }, [toTitle]);
 
   // ── Skip ──
-  // Credits with a next episode open Up Next (never again after Back hid it); without one, Skip credits.
-  const credits = !!seg && seg.kind === 'credits';
-  useEffect(() => {
-    if (credits && nextEp) offerNext('credits');
-  }, [credits, !!nextEp]);
-  // No credits segment: Up Next opens NEAR_END_S before the end of an episode long enough to have credits (it plays on;
-  // Back hides it).
-  const hasCredits = segmentList.some((x) => x.kind === 'credits');
-  const nearEnd = usePlayback(
-    (s) => !s.live && s.duration >= NEAR_END_MIN_S && s.duration - s.position <= NEAR_END_S && s.status !== 'ended',
-  );
-  useEffect(() => {
-    if (nearEnd && nextEp && !hasCredits && !working) offerNext('credits');
-  }, [nearEnd, !!nextEp, hasCredits, working]);
+  // Credits with a next episode: Next episode, while they play on (never a card before the end); without one, Skip
+  // credits (once whether there is a next one is known).
+  const toNext = !!seg && seg.kind === 'credits' && !!nextEp;
   /** Skipped or hidden with Back: no button until that segment plays again after leaving it. */
   const [skipOff, setSkipOff] = useState<Segment | undefined>();
   /** Shown alone for SKIP_ALONE_MS: from then on only with the HUD. */
@@ -650,9 +644,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     },
     [seekTo],
   );
-  const skippable =
-    !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && (!!nextEp || !nextKnown));
-  const skipAlone = skippable && !hud && !isLocked && seg !== quiet;
+  const skippable = !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && !nextKnown);
+  // Never in the small window (desktop), which shows no pill: its own Next button is there.
+  const skipAlone = skippable && !hud && !isLocked && seg !== quiet && !small;
   useEffect(() => {
     if (skipAlone) focusSoon(SKIP);
   }, [skipAlone]);
@@ -772,6 +766,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     const p = player.getState().playing;
     if (p && p.kind === 'title' && p.episode !== undefined) void player.playNext();
   }, []);
+  /** Skip's button: past the segment, or over credits with a next episode that episode. */
+  const pressSkip = (s: Segment): void => {
+    if (s.kind === 'credits' && nextEp) playNextNow();
+    else skip(s);
+  };
   /** The episode before this one in its season (the Previous key). */
   const playPrevious = useCallback(() => {
     const a = player.getState().asked;
@@ -888,7 +887,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       if (!e.repeat) flashUnlock();
       return true;
     }
-    // Skip alone holds OK (skips) and Back (hides it); every other key goes on as without it.
+    // Skip alone holds OK (skips, or plays the next episode over credits) and Back (hides it); every other key goes on
+    // as without it.
     // The bar alone: OK seeks now, Back drops the seek; the arrows go on below (Up and Down show the HUD).
     const stripOn = strip && !hud;
     if (stripOn && (k === 'ok' || k === 'back')) {
@@ -901,7 +901,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     }
     if (skipAlone && seg && (k === 'ok' || k === 'back')) {
       if (!e.repeat) {
-        if (k === 'ok') skip(seg);
+        if (k === 'ok') pressSkip(seg);
         else setSkipOff(seg);
       }
       return true;
@@ -1115,10 +1115,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
   const busy = working || status === 'opening' || status === 'buffering';
   // The show's art while the next title opens, and behind the Up Next card at the end.
-  const backdrop =
-    (working || (card && upNext?.reason === 'ended')) && shown && shown.kind === 'title'
-      ? shown.title.backdrop
-      : undefined;
+  const backdrop = (working || card) && shown && shown.kind === 'title' ? shown.title.backdrop : undefined;
   const visible = ((hud && !isLocked) || !!failure) && !channels;
   const stripOn = strip && !hud && seekable && !failure && !channels && !isLocked && !card;
   const fade = useTo({ opacity: visible ? 1 : 0 }, visible ? 150 : 200);
@@ -1334,7 +1331,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   const skipInRow = skippable && hud;
   const skipButton = seg ? (
-    <SkipPill seg={seg} label={t.skip[seg.kind]} focusKey={SKIP} onPress={() => skip(seg)} />
+    <SkipPill seg={seg} label={toNext ? t.next : t.skip[seg.kind]} focusKey={SKIP} onPress={() => pressSkip(seg)} />
   ) : null;
   const gapX = sp(18, 14);
   const icon = (key: string, name: IconName, label: string, onPress: () => void): ReactElement => (
@@ -1652,7 +1649,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             ]}
           >
             <UpNext
-              key={upNext?.key}
+              key={upNext}
               ep={nextEp}
               art={nextEp.still ?? shown.title.backdrop}
               show={shown.title.name}

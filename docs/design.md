@@ -755,6 +755,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   link failed. Adding a source never asks for a guide link: the source's own comes
   by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
   its guide link.
+- **The next episode never interrupts.** Over an episode's credits (from the segment databases, else its last 15 s
+  when it lasts 5 min or more) it plays on, and a Next episode pill stands in Skip's place: alone and focused for
+  15 s with the HUD hidden (OK plays the next episode, Back hides it, every other key works as usual), then only
+  with the HUD. The Up Next card (Play now, the 10 s countdown, Cancel) opens only once the episode has ended.
 - **Picture in picture**: a button beside Playback (a phone's header, a wide screen's icon row) where the
   build can float the picture, never by itself, never on TVs. It toggles. In the browser the browser's own window,
   with 10 s back, play/pause and 10 s forward (a live channel: play/pause) and the next and previous episodes; on
