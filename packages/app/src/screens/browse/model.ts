@@ -64,7 +64,7 @@ export function gridFit(area: number, min: number, gap: number): { cols: number;
 export function posterGrid(u: Ui, rail: number) {
   const fit = gridFit(u.width - rail - u.gutter * 2, u.stacked ? u.poster.width : u.px(180), u.gap);
   const posterH = Math.round(fit.cell * 1.5);
-  const rowH = u.ring + u.ringGap + u.lift + posterH + (u.stacked ? u.gap : u.px(28));
+  const rowH = u.focusRoom + posterH + (u.stacked ? u.gap : u.px(28));
   /** Titles that fill the view and a row more: what a grid that leaves titles out pages for. */
   const fill = fit.cols * (Math.ceil(u.height / rowH) + 1);
   return { ...fit, posterH, rowH, fill };

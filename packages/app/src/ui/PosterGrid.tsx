@@ -314,7 +314,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
             height: rowHeight,
             paddingLeft: inset,
             alignItems: 'flex-start',
-            paddingTop: u.ring + u.ringGap + u.lift,
+            paddingTop: u.focusRoom,
           }}
         >
           {cells}

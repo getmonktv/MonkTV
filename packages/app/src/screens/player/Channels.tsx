@@ -45,7 +45,6 @@ import {
   GroupSheet,
   RowCell,
   LogoPlate,
-  cellPad,
   sizes,
   useListUi,
   usePlayingKey,
@@ -255,7 +254,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       key={railId}
       rows={rows.length}
       onAhead={rows.prefetch}
-      itemHeight={sz.row + cellPad(u)}
+      itemHeight={sz.row + u.focusRoom}
       focus={listFocus}
       inset={u.size(8, 16)}
       renderCell={renderRow}
@@ -376,7 +375,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
           <View style={{ flex: 1 }}>
             <FocusList
               items={rail}
-              itemHeight={sz.railRow + cellPad(u)}
+              itemHeight={sz.railRow + u.focusRoom}
               focus={railFocus}
               inset={u.px(12)}
               renderCell={renderRail}
@@ -569,7 +568,7 @@ function Programmes({
         <View style={{ width: u.px(170) }}>
           <FocusList
             items={dayList}
-            itemHeight={u.px(64) + cellPad(u)}
+            itemHeight={u.px(64) + u.focusRoom}
             focus={dayFocus}
             inset={u.px(8)}
             renderCell={renderDay}
@@ -590,7 +589,7 @@ function Programmes({
             <FocusList
               key={day}
               items={progs}
-              itemHeight={progH + cellPad(u)}
+              itemHeight={progH + u.focusRoom}
               focus={progFocus}
               inset={u.px(8)}
               renderCell={renderProg}

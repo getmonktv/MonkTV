@@ -959,7 +959,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const fit = posterGrid(u, frame.rail);
   const posterH = fit.posterH;
   const capGap = u.size(6, 12);
-  const rowH = u.ring + u.ringGap + u.lift + posterH + capGap + (u.type.caption.lineHeight as number) + u.size(14, 28);
+  const rowH = u.focusRoom + posterH + capGap + (u.type.caption.lineHeight as number) + u.size(14, 28);
   const renderCell = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <PosterCell

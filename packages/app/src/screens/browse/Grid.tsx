@@ -241,7 +241,7 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
             flexDirection: 'row',
             flexWrap: 'wrap',
             paddingLeft: inset,
-            paddingTop: u.ring + u.ringGap + u.lift,
+            paddingTop: u.focusRoom,
             width: inset + cols * (cell + u.gap),
           }}
           testID={`${id}-loading`}

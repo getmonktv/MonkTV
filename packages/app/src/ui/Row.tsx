@@ -24,9 +24,7 @@ const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + u.size(
 const railPad = (u: Ui, shape?: CardShape): number =>
   u.stacked
     ? 8
-    : u.ring +
-      u.ringGap +
-      u.lift +
+    : u.focusRoom +
       u.px(4) +
       (u.low ? 0 : Math.ceil((shape === 'card' ? openSize(u, shape) : u.poster).height * 0.025));
 /** The Cards layout's room under a row's cards: a line of facts and two lines of synopsis, for the focused card (none

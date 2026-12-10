@@ -161,7 +161,7 @@ const MOST = Math.max(...Object.values(AVATAR_GROUPS).map((g) => g.length));
  *  scroll sideways. */
 const rowSizes = (u: ReturnType<typeof useUi>, room?: number) => {
   const gap = u.size(8, 16);
-  const pad = u.stacked ? 2 : u.ring + u.ringGap + u.lift + u.px(4);
+  const pad = u.stacked ? 2 : u.focusRoom + u.px(4);
   const fit = room ? Math.floor((room - 2 * pad - (MOST - 1) * gap) / MOST) : 48;
   return { cell: u.stacked ? Math.max(40, Math.min(48, fit)) : u.px(104), gap, pad };
 };

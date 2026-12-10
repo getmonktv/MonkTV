@@ -457,7 +457,7 @@ Focus by input:
   stamps 1–2; panels 16 px / 12 pt; chips 6; sheets 24. Spacing unchanged: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64
   (gutter 64 px TV / 16 pt phone). TV ring 3, `ringGap` 4; `ringRoom` = ring + gap + the growth of the largest
   focusable in that list (cards ×1.05: ceil(0.025 × card height), 8 px on a 300 px poster) = 15 px at 1080p, which
-  today's `ring + ringGap + lift + 2` also gives (13.5 today); `lift` unchanged. Phones and keyboard: ring 2, gap 2,
+  today's `focusRoom + 2` (ring + ringGap + lift + 2) also gives (13.5 today); `lift` unchanged. Phones and keyboard: ring 2, gap 2,
   `ringRoom` unchanged. Rows that need `ringRoom`: ScrollPage's
   `RingSpace`, `RowList`, `FocusList`, `PosterGrid`, and the title page's action row (ring + ×1.05).
 - **Surfaces without blur**: page, surface, raised, the cover and the scrims are flat fills that the app draws. The

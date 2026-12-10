@@ -30,7 +30,7 @@ import { useUi, type Ui } from './theme';
 import { glides } from './reveal';
 
 /** The room a focused control needs around it: its ring, the ring's gap and its lift. */
-export const ringRoom = (u: Ui): number => u.ring + u.ringGap + u.lift + 2;
+export const ringRoom = (u: Ui): number => u.focusRoom + 2;
 /** That room above a list's first item and below its last (a list's header and footer). */
 export function RingSpace(): ReactElement {
   return <View style={{ height: ringRoom(useUi()) }} />;

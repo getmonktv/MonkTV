@@ -357,6 +357,8 @@ export interface Ui {
   ringGap: number;
   /** Room kept around a focusable for its focus: the ring, its glow and the growth of a focused element. */
   lift: number;
+  /** ring + ringGap + lift: the room PosterGrid, rows and grids keep above a focusable. */
+  focusRoom: number;
   poster: Size;
   wide: Size;
   /** Rank numeral area of a Top 10 card. */
@@ -385,6 +387,10 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
       ...(name === 'label' && stacked ? { textTransform: 'uppercase' as const } : {}),
     };
   }
+  // A remote's ring is 3 at a 4 gap; touch and keyboard 2 at 2.
+  const ring = tv ? Math.max(2, px(3)) : 2;
+  const ringGap = tv ? Math.max(2, px(4)) : 2;
+  const lift = stacked ? 0 : px(6);
   return {
     width,
     height,
@@ -409,10 +415,10 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
       stamp: 2,
       pill: 999,
     },
-    // A remote's ring is 3 at a 4 gap; touch and keyboard 2 at 2.
-    ring: tv ? Math.max(2, px(3)) : 2,
-    ringGap: tv ? Math.max(2, px(4)) : 2,
-    lift: stacked ? 0 : px(6),
+    ring,
+    ringGap,
+    lift,
+    focusRoom: ring + ringGap + lift,
     poster: stacked ? { width: 108, height: 162 } : { width: px(200), height: px(300) },
     wide: stacked ? { width: 220, height: 124 } : { width: px(400), height: px(225) },
     rank: stacked ? 44 : px(96),

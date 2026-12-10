@@ -76,13 +76,10 @@ import {
 } from './model';
 import { strings } from './strings';
 
-/** Space PosterGrid leaves above each cell for the ring and the lift. */
-export const cellPad = (u: Ui): number => u.ring + u.ringGap + u.lift;
-
 export const sizes = themed((u) => ({
   rail: u.px(340),
   list: u.px(740),
-  /** Channel cell height (without cellPad). */
+  /** Channel cell height (without u.focusRoom). */
   row: u.size(72, 100),
   railRow: u.size(52, 60),
   logo: u.stacked ? { width: 64, height: 40 } : { width: u.px(120), height: u.px(72) },
@@ -525,7 +522,7 @@ export function GroupSheet({
   const [q, setQ] = useState('');
   const shown = useMemo(() => matchGroups(entries, q), [entries, q]);
   const focus = useMemo(() => createListFocus('group'), []);
-  const rowH = sz.railRow + cellPad(u);
+  const rowH = sz.railRow + u.focusRoom;
   const at = Math.max(
     0,
     entries.findIndex((e) => e.id === selected),

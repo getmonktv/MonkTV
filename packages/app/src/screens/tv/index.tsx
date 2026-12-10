@@ -128,7 +128,6 @@ import {
   NumberOverlay,
   ResumeCard,
   RailCell,
-  cellPad,
   fill,
   sizes as liveSizes,
   toggleFavourite,
@@ -1153,7 +1152,7 @@ function Drawer({
   return (
     <FocusList
       items={items}
-      itemHeight={liveSizes(u).railRow + cellPad(u)}
+      itemHeight={liveSizes(u).railRow + u.focusRoom}
       focus={focus}
       inset={ringRoom(u)}
       renderCell={render}
@@ -1551,7 +1550,7 @@ function PhoneTv(p: {
                 key={p.catId}
                 rows={rows.length}
                 onAhead={rows.prefetch}
-                itemHeight={liveSizes(u).row + cellPad(u)}
+                itemHeight={liveSizes(u).row + u.focusRoom}
                 focus={p.listFocus}
                 initialIndex={p.pos}
                 inset={8}

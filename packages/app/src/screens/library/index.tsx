@@ -150,9 +150,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const posters = posterGrid(u, frame.rail);
   const boxes = useMemo(() => gridFit(area, u.stacked ? area : u.px(440), u.gap), [area, u]);
   const coverH = Math.round(boxes.cell / 2.2);
-  const coverRow = u.ring + u.ringGap + u.lift + coverH + (u.stacked ? u.gap : u.px(28));
+  const coverRow = u.focusRoom + coverH + (u.stacked ? u.gap : u.px(28));
   const wides = useMemo(() => gridFit(area, u.stacked ? 160 : u.wide.width, u.gap), [area, u]);
-  const wideRow = u.ring + u.ringGap + u.lift + wideCellHeight(u, wides.cell) + (u.stacked ? u.gap : u.px(28));
+  const wideRow = u.focusRoom + wideCellHeight(u, wides.cell) + (u.stacked ? u.gap : u.px(28));
   const spotH = u.px(330);
 
   // ── Focus ──
