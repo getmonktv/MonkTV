@@ -41,8 +41,6 @@ const NONE: ReadonlyMap<string, ListData> = new Map();
 export function useRowPages(catalog: Catalog): {
   get(r: CatalogRow): ListData | undefined;
   load(r: CatalogRow, more: boolean): void;
-  /** Forgets a list (one that failed loads again). */
-  drop(id: string): void;
   /** Asks again for the page that failed. */
   retry(r: CatalogRow): void;
 } {
@@ -67,14 +65,14 @@ export function useRowPages(catalog: Catalog): {
     };
   }, [catalog]);
   const put = useCallback(
-    (id: string, d: ListData | undefined) => {
+    (id: string, d: ListData) => {
       const cache = cacheOf(catalog);
-      if (d && d.titles.length) cache.set(id, d);
+      if (d.titles.length) cache.set(id, d);
       else cache.delete(id);
       setData((s) => {
         const next = new Map(s.catalog === catalog ? s.failed : NONE);
-        if (d && !d.titles.length) next.set(id, d);
-        else next.delete(id);
+        if (d.titles.length) next.delete(id);
+        else next.set(id, d);
         return { catalog, failed: next };
       });
     },
@@ -113,10 +111,9 @@ export function useRowPages(catalog: Catalog): {
     },
     [known, put],
   );
-  const drop = useCallback((id: string) => put(id, undefined), [put]);
   const retry = useCallback((r: CatalogRow) => load(r, true, true), [load]);
   // One object while nothing changed: the page's rows and their cards are built from it.
-  return useMemo(() => ({ get, load, drop, retry }), [get, load, drop, retry]);
+  return useMemo(() => ({ get, load, retry }), [get, load, retry]);
 }
 
 interface Genres {
