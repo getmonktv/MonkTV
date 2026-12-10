@@ -225,10 +225,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
         />
       ) : ask === 'avatar' ? (
         <ProfileDialog
-          title={p.avatar}
-          confirm={t.save}
           profile={profile}
-          testID="profile-avatar-dialog"
           onClose={() => setAsk(undefined)}
           onDone={(c) => {
             setAsk(undefined);

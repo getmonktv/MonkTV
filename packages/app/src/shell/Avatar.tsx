@@ -348,25 +348,22 @@ interface ProfileChoice {
   photo?: string;
 }
 
+const ID = 'profile-avatar-dialog';
+
 /** A profile's picture (Settings › a profile › Avatar): the preview and the same rows as
  *  the first run's Avatar step; Save / Cancel. */
 export function ProfileDialog({
-  title,
-  confirm,
   profile,
   onDone,
   onClose,
-  testID,
 }: {
-  title: string;
-  confirm: string;
   profile: Who;
   onDone(c: ProfileChoice): void;
   onClose(): void;
-  testID: string;
 }): ReactElement {
   const u = useUi();
-  const t = useStrings(shellStrings).profiles;
+  const s = useStrings(shellStrings);
+  const t = s.profiles;
   const [choice, setChoice] = useState<AvatarChoice>(choiceOf(profile));
   const [photo, setPhoto] = useState<string | undefined>();
   const gap = u.size(12, 20);
@@ -385,9 +382,9 @@ export function ProfileDialog({
   );
   const buttons = (
     <View>
-      <Button primary label={confirm} focusKey={`${testID}-ok`} testID={`${testID}-ok`} onPress={done} />
+      <Button primary label={s.save} focusKey={`${ID}-ok`} testID={`${ID}-ok`} onPress={done} />
       <View style={{ marginTop: gap / 2 }}>
-        <Button label={t.cancel} focusKey={`${testID}-cancel`} testID={`${testID}-cancel`} onPress={onClose} />
+        <Button label={t.cancel} focusKey={`${ID}-cancel`} testID={`${ID}-cancel`} onPress={onClose} />
       </View>
     </View>
   );
@@ -408,11 +405,11 @@ export function ProfileDialog({
   );
   return (
     <Dialog
-      title={title}
-      focusKey={testID}
-      initialFocus={`${testID}-ok`}
+      title={t.avatar}
+      focusKey={ID}
+      initialFocus={`${ID}-ok`}
       onClose={onClose}
-      testID={testID}
+      testID={ID}
       wide
       // A phone: Save stays under the rows, above the home indicator.
       {...(u.stacked ? { actions: buttons } : {})}
