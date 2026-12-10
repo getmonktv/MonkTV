@@ -45,7 +45,7 @@ import type { Failure, PlayStrings } from '../../play/strings';
 import { platform } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
-import { useFrame, type ScreenProps } from '../../shell/screen';
+import { useFrame, useMinute, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, startLive } from '../../live/data';
 import { allOf, createNumberEntry, findByNumber, liveRow } from '../../live/model';
@@ -107,7 +107,6 @@ import {
   sameSegment,
   withEnd,
   toLive,
-  untilNextMinute,
   type FailAction,
 } from './model';
 import { strings, type PlayerStrings } from './strings';
@@ -178,24 +177,6 @@ function useFlash(ms: number): [boolean, () => void, () => void] {
 function below(): ReturnType<typeof shownStack>[number] | undefined {
   const stack = shownStack(nav.getState());
   return stack[stack.length - 2];
-}
-
-/** Epoch seconds, updated each minute (the clock and the programme on air). */
-function useMinute(): number {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const arm = (): void => {
-      const ms = untilNextMinute(Date.now()) + 50;
-      timer = setTimeout(() => {
-        setNow(Math.floor(Date.now() / 1000));
-        arm();
-      }, ms);
-    };
-    arm();
-    return () => clearTimeout(timer);
-  }, []);
-  return now;
 }
 
 /** On air now and next on the playing channel, from its source's saved guide. `known`: the guide answered. */

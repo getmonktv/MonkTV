@@ -6,7 +6,7 @@
 // Settings an icon on its right beside the clock. Phones: a bar of four tabs (Home, Browse, TV, Library; Settings is
 // Home's gear) and, apart from it, the round button of Search (Material 3 on Android, the dock elsewhere), as iOS 26
 // sets its search tab apart. Search starts from the page shown (`openSection`).
-import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { memo, useCallback, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
@@ -21,7 +21,7 @@ import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
 import { profiles, useProfiles } from '../state';
 import { Avatar } from './Avatar';
-import { topBarHeight, useCards } from './screen';
+import { topBarHeight, useCards, useMinute } from './screen';
 import { shellStrings } from './strings';
 
 export function Menu({ active }: { active: SectionId | undefined }): ReactElement {
@@ -161,20 +161,11 @@ function ProfileItem({ u, label }: { u: Ui; label: string }): ReactElement | nul
 
 /** The time, as the bar's last thing (minutes: one render a minute). */
 function Clock({ u }: { u: Ui }): ReactElement {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
-    const tick = (): void => {
-      setNow(new Date());
-      t = setTimeout(tick, 60_000 - (Date.now() % 60_000));
-    };
-    t = setTimeout(tick, 60_000 - (Date.now() % 60_000));
-    return () => clearTimeout(t);
-  }, []);
+  const now = useMinute();
   const lang = useLang();
   return (
     <Text variant="body" tone="ash" style={{ marginLeft: u.px(24) }} testID="menu-clock">
-      {formatTime(now.getTime() / 1000, lang)}
+      {formatTime(now, lang)}
     </Text>
   );
 }

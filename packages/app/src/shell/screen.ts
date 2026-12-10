@@ -71,6 +71,27 @@ export function useFrame(): Frame {
   );
 }
 
+/** Epoch seconds, updated just after each minute turns (a clock, the programme on air): 50 ms late, so that a timer
+ *  firing a little early still lands in the new minute. */
+export function useMinute(): number {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = (): void => {
+      timer = setTimeout(
+        () => {
+          setNow(Math.floor(Date.now() / 1000));
+          arm();
+        },
+        60000 - (Date.now() % 60000) + 50,
+      );
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, []);
+  return now;
+}
+
 /** Settings › Appearance › Layout is Cards, on every device: Home's large cards with no billboard everywhere; the menu
  *  along the top only on wide screens (a phone keeps its bar at the bottom, where the thumb is). */
 export function useCards(): boolean {
