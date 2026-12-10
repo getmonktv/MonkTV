@@ -187,33 +187,22 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
 }
 
 /** A page's title (docs/design.md › Texture): the title, and under it the brush rule as wide as the column (12 pt on
- *  phones, 10 px on wide screens, in the text colour); a 1 px line on a TV. `right`: what sits beside the title. */
+ *  phones, 10 px on wide screens, in the text colour); a 1 px line on a TV. */
 export function PageTitle({
   title,
-  right,
   style,
   testID,
 }: {
   title: string;
-  right?: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }): ReactElement {
   const u = useUi();
   return (
     <View style={style}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text
-          variant="title"
-          numberOfLines={1}
-          accessibilityRole="header"
-          style={right ? { flex: 1 } : { flexShrink: 1 }}
-          testID={testID}
-        >
-          {title}
-        </Text>
-        {right}
-      </View>
+      <Text variant="title" numberOfLines={1} accessibilityRole="header" testID={testID}>
+        {title}
+      </Text>
       {u.tv ? (
         <View style={{ height: 1, marginTop: u.px(12), backgroundColor: color.hairline }} />
       ) : (
