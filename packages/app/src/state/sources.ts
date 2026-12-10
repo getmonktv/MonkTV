@@ -9,7 +9,16 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
-import type { Added, Offers, Source, SourceEntry, SourceErrorReason, SourceInput, SyncProgress } from '@monktv/sources';
+import {
+  SourceError,
+  type Added,
+  type Offers,
+  type Source,
+  type SourceEntry,
+  type SourceErrorReason,
+  type SourceInput,
+  type SyncProgress,
+} from '@monktv/sources';
 
 interface SourcesApi {
   addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
@@ -115,12 +124,9 @@ function uniqueName(name: string, entries: readonly SourceEntry[]): string {
   return n;
 }
 
-const reasonOf = (e: unknown): SyncFailure => {
-  const r = e && typeof e === 'object' ? (e as { reason?: unknown }).reason : undefined;
-  return typeof r === 'string' && /^(auth|expired|unreachable|not-a-source|blocked-here|app-only)$/.test(r)
-    ? (r as SyncFailure)
-    : 'other';
-};
+/** Why adding, updating or syncing a source failed: a SourceError's reason ('not-ready' is find()'s only), else 'other'. */
+export const reasonOf = (e: unknown): SyncFailure =>
+  e instanceof SourceError && e.reason !== 'not-ready' ? e.reason : 'other';
 
 export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesStore {
   const store = createStore<SourcesState>(() => ({

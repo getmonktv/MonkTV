@@ -68,11 +68,11 @@ import {
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
+import { reasonOf } from '../../state/sources';
 import { useHintToast } from '../../shell/hints';
 import { AppButton, Page, after } from './controls';
 import {
   ADD_KEY,
-  addErrorKey,
   SHIFT_STEPS,
   accountLine,
   filterGroups,
@@ -506,7 +506,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
       },
       (e: unknown) => {
         setUpdating(false);
-        toast(t.errors[addErrorKey(e)], 'error');
+        toast(t.errors[reasonOf(e)], 'error');
       },
     );
   };
@@ -810,7 +810,7 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
       (e: unknown) => {
         if (ctl.signal.aborted) return;
         setBusy(false);
-        setError(t.errors[addErrorKey(e)]);
+        setError(t.errors[reasonOf(e)]);
       },
     );
   };

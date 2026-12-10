@@ -9,32 +9,16 @@ import {
   type GuideFrom,
   type GuideStatus,
   type SourceEntry,
-  type SourceErrorReason,
   type SourceInput,
   type SourceKind,
 } from '@monktv/sources';
 import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
+import type { SyncFailure } from '../../state/sources';
 import { groupMatch } from '../../live/model';
 
-export type AddErrorKey = Exclude<SourceErrorReason, 'not-ready'> | 'empty' | 'missing' | 'other';
+export type AddErrorKey = SyncFailure | 'empty' | 'missing';
 /** Sign-in fields; 'playlist' is a question, not a field. */
 export type Need = 'user' | 'pass' | 'mac';
-
-/** The message key for what addSource threw. */
-export function addErrorKey(e: unknown): AddErrorKey {
-  const reason = e && typeof e === 'object' ? (e as { reason?: unknown }).reason : undefined;
-  switch (reason) {
-    case 'auth':
-    case 'expired':
-    case 'unreachable':
-    case 'not-a-source':
-    case 'blocked-here':
-    case 'app-only':
-      return reason;
-    default:
-      return 'other';
-  }
-}
 
 export interface AddForm {
   url: string;

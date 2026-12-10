@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SourceError } from '@monktv/sources';
 import { listOf } from '@monktv/sources/testing';
+import { reasonOf } from '../../state/sources';
 import {
   ADD_GROUP,
   ADD_KINDS,
   SHIFT_STEPS,
   accountLine,
-  addErrorKey,
   addInput,
   audioChoice,
   audioPatch,
@@ -67,10 +67,11 @@ describe('settings model', () => {
   });
 
   it('maps addSource failures to messages', () => {
-    expect(addErrorKey(new SourceError('auth', 'x'))).toBe('auth');
-    expect(addErrorKey(new SourceError('blocked-here', 'x'))).toBe('blocked-here');
-    expect(addErrorKey(new Error('boom'))).toBe('other');
-    expect(addErrorKey(undefined)).toBe('other');
+    expect(reasonOf(new SourceError('auth', 'x'))).toBe('auth');
+    expect(reasonOf(new SourceError('blocked-here', 'x'))).toBe('blocked-here');
+    expect(reasonOf(new Error('boom'))).toBe('other');
+    expect(reasonOf(undefined)).toBe('other');
+    expect(reasonOf(new SourceError('not-ready', 'x'))).toBe('other');
   });
 
   it('any link sends only the fields the source asked for', () => {

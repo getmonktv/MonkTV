@@ -28,13 +28,13 @@ import {
 } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
+import { reasonOf } from '../../state/sources';
 import { AppButton, FormPage, Page, after } from './controls';
 import { GonePage, givesText } from './Sources';
 import {
   ADD_GROUP,
   ADD_KINDS,
   KIND_FORM,
-  addErrorKey,
   addInput,
   visibleNeeds,
   type AddErrorKey,
@@ -280,7 +280,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         if (c.signal.aborted) return;
         setBusy(false);
         setAskedPlaylist(undefined);
-        setError(addErrorKey(e));
+        setError(reasonOf(e));
         void setFocus('add-url');
       },
     );
