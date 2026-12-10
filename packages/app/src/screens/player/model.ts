@@ -24,9 +24,6 @@ interface SeekerDeps {
   seek(seconds: number): void;
   /** The target changed (undefined: nothing pending). */
   onTarget(target: number | undefined): void;
-  now?(): number;
-  setTimer?(f: () => void, ms: number): unknown;
-  clearTimer?(t: unknown): void;
 }
 
 interface Seeker {
@@ -46,16 +43,13 @@ export function stepFor(heldMs: number): number {
 }
 
 export function createSeeker(d: SeekerDeps): Seeker {
-  const now = d.now ?? (() => Date.now());
-  const setTimer = d.setTimer ?? ((f: () => void, ms: number) => setTimeout(f, ms));
-  const clearTimer = d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));
   let to: number | undefined;
   let heldSince = 0;
   let lastStep = -Infinity;
-  let timer: unknown;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const stopTimer = (): void => {
-    if (timer !== undefined) clearTimer(timer);
+    if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
   };
   const commit = (): void => {
@@ -70,7 +64,7 @@ export function createSeeker(d: SeekerDeps): Seeker {
   return {
     press(dir, repeat, position, duration) {
       if (!(duration > 0)) return;
-      const t = now();
+      const t = Date.now();
       if (!repeat) heldSince = t;
       else if (t - lastStep < STEP_MS) return;
       lastStep = t;
@@ -80,7 +74,7 @@ export function createSeeker(d: SeekerDeps): Seeker {
       to = Math.max(0, Math.min(Math.max(0, duration - 1), Math.round(from + dir * step)));
       d.onTarget(to);
       stopTimer();
-      timer = setTimer(commit, REST_MS);
+      timer = setTimeout(commit, REST_MS);
     },
     release: commit,
     target: () => to,
@@ -226,24 +220,18 @@ interface CountdownDeps {
   onTick(left: number): void;
   /** Reached 0: once, and never after stop(). */
   onDone(): void;
-  now?(): number;
-  setTimer?(f: () => void, ms: number): unknown;
-  clearTimer?(t: unknown): void;
 }
 
 /** Counts to a deadline, not in ticks: a late timer (a slow TV, a throttled tab) skips seconds instead of stretching
  *  them. One timer at a time, none after the end or stop(). */
 export function createCountdown(d: CountdownDeps): { stop(): void } {
-  const now = d.now ?? (() => Date.now());
-  const setTimer = d.setTimer ?? ((f: () => void, ms: number) => setTimeout(f, ms));
-  const clearTimer = d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));
-  const end = now() + d.seconds * 1000;
-  let timer: unknown;
+  const end = Date.now() + d.seconds * 1000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let over = false;
   const tick = (): void => {
     timer = undefined;
     if (over) return;
-    const ms = end - now();
+    const ms = end - Date.now();
     if (ms <= 0) {
       over = true;
       d.onDone();
@@ -252,13 +240,13 @@ export function createCountdown(d: CountdownDeps): { stop(): void } {
     const left = Math.ceil(ms / 1000);
     d.onTick(left);
     // Wake when the shown second changes.
-    timer = setTimer(tick, ms - (left - 1) * 1000);
+    timer = setTimeout(tick, ms - (left - 1) * 1000);
   };
   tick();
   return {
     stop() {
       over = true;
-      if (timer !== undefined) clearTimer(timer);
+      if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
     },
   };
