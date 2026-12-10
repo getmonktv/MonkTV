@@ -7,7 +7,7 @@
 import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { platform } from '../platform';
-import { Img, failedLately } from './Image';
+import { Img } from './Image';
 import { Appear, MotionView, useFrom, useSettled } from './motion';
 import { color, motion } from './theme';
 
@@ -23,7 +23,7 @@ export const Logo = memo(function Logo(p: {
   center?: boolean;
   children: ReactNode;
 }): ReactElement {
-  const uri = color.dark && p.uri && !failedLately(p.uri) ? p.uri : undefined;
+  const uri = color.dark && p.uri && !platform.imageFailed(p.uri) ? p.uri : undefined;
   // A logo may still come: the detail is on its way, or its image loads.
   const wait = color.dark && (!!p.pending || !!uri);
   // A logo the device has in memory (the title was rested on or opened: state's warmTitle) is decided at once and

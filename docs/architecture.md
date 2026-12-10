@@ -391,10 +391,10 @@ versions.
   on a logo the device has in memory at once, with no fade; the backdrop is the card's until the detail answers
   (never a poster swapped for a backdrop); a series' season bar and episodes are skeletons until the detail.
   An image that fails (a logo that 404s), prefetched or shown, is not asked again for 10 minutes: one memory in the
-  platform (`noteImageFailed` / `imageFailed`), read by `ui/Image.tsx` `failedLately` and by every `prefetchImages`; an
-  opened title's page asks for its logo itself, so a failing logo is asked once. A phone or a mouse rests on no card, so
-  the cards in view warm too (`ui/Poster.tsx` `showInView`: each `Row` in its page's rested view and each `PosterGrid`
-  with `titleOf` names
+  platform (`noteImageFailed` / `imageFailed`), read by `ui/Image.tsx` `Img`, `ui/Logo.tsx` and every
+  `prefetchImages`; an opened title's page asks for its logo itself, so a failing logo is asked once. A phone or a mouse
+  rests on no card, so the cards in view warm too (`ui/Poster.tsx` `showInView`: each `Row` in its page's rested view
+  and each `PosterGrid` with `titleOf` names
   its titles in view, 8 a row at most; never on a TV): once no list scrolled for `motion.viewRestMs` and the keys
   rest, `state` `warmCards` prefetches their card backdrop and, by night, their logo (`catalog.logo`: TMDB's
   `/images` answer, 6-14 KB gzipped where a detail is 43-92 KB, the same pick as the detail's; Cinemeta's metahub

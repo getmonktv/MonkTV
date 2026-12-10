@@ -24,7 +24,8 @@ vi.mock('../src/platform', async () => ({
     return null;
   },
 }));
-const { Img, failedLately } = await import('../src/ui/Image');
+const { Img } = await import('../src/ui/Image');
+const { platform } = await import('../src/platform');
 // react-native is react-native-web here: its render() is react-dom's createRoot.
 const { render } = (await import('react-native')) as unknown as {
   render(el: unknown, host: Element): { render(el: unknown): void; unmount(): void };
@@ -48,17 +49,17 @@ describe('images', () => {
         if (root) root.render(el);
         else root = render(el, host);
       });
-    expect(failedLately(logo)).toBe(false);
+    expect(platform.imageFailed(logo)).toBe(false);
     await show('a');
     expect(drawn).toEqual([logo]);
-    expect(failedLately(logo)).toBe(true);
+    expect(platform.imageFailed(logo)).toBe(true);
     // Another mount (Back, then the same title again): no new request.
     await show('b');
     expect(drawn).toEqual([logo]);
     vi.advanceTimersByTime(10 * 60_000 - 1);
-    expect(failedLately(logo)).toBe(true);
+    expect(platform.imageFailed(logo)).toBe(true);
     vi.advanceTimersByTime(1);
-    expect(failedLately(logo)).toBe(false);
+    expect(platform.imageFailed(logo)).toBe(false);
     await show('c');
     expect(drawn).toEqual([logo, logo]);
     await act(() => root!.unmount());
