@@ -518,7 +518,9 @@ SubtitleLook).
   glow, glass or gradient drawn by the app. `ui/theme.ts` `paletteOf()` gives the doc's roles (the old field names
   where the doc keeps them); `theme.test.ts` checks the doc's contrast gates for every combination. Saved families
   and accents become grounds and pigments when settings load (`state/settings.ts`). A change swaps `color` in place
-  and the app tree remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video
+  and the app tree remounts once under a key (so `ScrollPage keep` restores offsets). `useUi` reads one Ui that `App`
+  provides from a single window listener, rebuilt on resize and on a theme or accent change; outside the shell (tests)
+  it reads the window once. The `media` palette keeps video
   surfaces Night. The kit (`ui/`) is one deterministic component per pattern; screens compose it
   (`packages/app/README.md` › UI kit). The monk is `ui/Mark.tsx`, drawn from `ui/markPaths.ts` (written by
   `scripts/mark.ts` from `docs/design/mark/`): each layer a static Svg in its own animated View.

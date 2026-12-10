@@ -4,7 +4,7 @@
 // everything themed once. A theme is a ground (Warm, Indigo, Moss, Graphite) by day (Paper) or night (Night, or Pure
 // black) with a pigment that recolours only the accent role. Fills are flat: no glow, glass, blur or gradient.
 import { createContext, useContext } from 'react';
-import { StyleSheet, useWindowDimensions, type TextStyle } from 'react-native';
+import { Dimensions, StyleSheet, type TextStyle } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import type { Look } from '@monktv/platform/types';
 import { platform } from '../platform';
@@ -440,9 +440,14 @@ export function uiFor(width: number, height: number, tv = platform.isTV, low = p
   return u;
 }
 
+/** The shell's Ui (one window listener for the app); undefined outside the shell (tests, examples). */
+export const UiContext = createContext<Ui | undefined>(undefined);
+
 export function useUi(): Ui {
-  const { width, height } = useWindowDimensions();
-  return uiFor(width, height);
+  const u = useContext(UiContext);
+  if (u) return u;
+  const w = Dimensions.get('window');
+  return uiFor(w.width, w.height);
 }
 
 /** Styles made once per Ui. */

@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Key } from '@monktv/platform/types';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform, Root, Tabs } from '../platform';
 import { underPage, VideoSurface } from '@monktv/player';
@@ -33,7 +33,7 @@ import { LayerHost } from '../ui/Layer';
 import { Mark } from '../ui/Mark';
 import { MotionView, useTo } from '../ui/motion';
 import { Dialog } from '../ui/Sheet';
-import { BRAND, color, media, motion, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
+import { BRAND, UiContext, color, media, motion, scheme, setTheme, theme, uiFor, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
@@ -167,8 +167,9 @@ function CrashScreen({ onRestart }: { onRestart(): void }): ReactElement {
 
 export function App(): ReactElement {
   useState(boot);
-  // The root's background follows the theme.
-  useStore(theme, (s) => s.id);
+  // The root's background and the Ui follow the theme (its accent too: themed styles are made per Ui).
+  useStore(theme, (s) => `${s.id}-${s.pigment}`);
+  const { width, height } = useWindowDimensions();
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // The first screen waits for the stores and for the font (web, TVs), so no text is drawn twice, and draws in the
@@ -191,15 +192,17 @@ export function App(): ReactElement {
   }, []);
   return (
     <Root>
-      {/* Where the picture is under the page (desktop), the VideoSurface paints the ink around it. */}
-      <View style={{ flex: 1, backgroundColor: underPage ? undefined : color.ink, overflow: 'hidden' }}>
-        {underPage ? null : <Grain />}
-        {ready ? (
-          <Crash>
-            <Shell />
-          </Crash>
-        ) : null}
-      </View>
+      <UiContext.Provider value={uiFor(width, height)}>
+        {/* Where the picture is under the page (desktop), the VideoSurface paints the ink around it. */}
+        <View style={{ flex: 1, backgroundColor: underPage ? undefined : color.ink, overflow: 'hidden' }}>
+          {underPage ? null : <Grain />}
+          {ready ? (
+            <Crash>
+              <Shell />
+            </Crash>
+          ) : null}
+        </View>
+      </UiContext.Provider>
     </Root>
   );
 }
