@@ -38,13 +38,12 @@ export {
   startProfile,
   cancelProfile,
   isAdding,
-  type AddedFrom,
 } from './app';
 export { MAX_CUSTOM, moveName, type CustomRow, type HomePrefs, type OpenGroups, type Settings } from './settings';
 export { minutesLeft, titleKey, type ContinueEntry, type UserEntry } from './user';
 export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { canPlay, playable } from './sources';
-export { lookupHas, shownList, useAvailable, type Available } from './available';
+export { lookupHas, shownList, useAvailable } from './available';
 export type { Entry as SourceItem } from './sources';
 export {
   AVATAR_COLORS,
@@ -52,7 +51,6 @@ export {
   AVATAR_IDS,
   MAX_PROFILES,
   type AvatarId,
-  isDraft,
   stepsOf,
   type SetupStep,
   recentKey,
