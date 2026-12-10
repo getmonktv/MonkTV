@@ -4,11 +4,10 @@
 // on its channel cell or on the programme at the chosen time (the store's zone), so a key renders two rows at most.
 // Each row renders only the programmes of a span around the window; a move of the window re-renders only what crosses
 // its edges. Nothing here opens a stream.
-import { memo, useEffect, useMemo, useRef, type ReactElement } from 'react';
+import { memo, useEffect, useMemo, type ReactElement } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
-import type { KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
 import type { Guide, Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import {
@@ -26,6 +25,7 @@ import {
   color,
   motion,
   themed,
+  useHeldOk,
   useRowFocusable,
   useShowFocus,
   useUi,
@@ -113,8 +113,7 @@ export interface RowCtx {
   mounted(pos: number): void;
 }
 
-const held = (d: KeyPressDetails | undefined): boolean =>
-  ((d?.pressedKeys as Record<string, number> | undefined)?.enter ?? 1) > 1;
+const NO_PROPS = {};
 
 /** One channel. The row is the focusable part; the ring is on its channel cell or its programme at the chosen time. A
  *  tap on the channel plays it, one on the time picks the programme under the finger; a long press opens the menu. A
@@ -146,32 +145,18 @@ export const GuideRow = memo(function GuideRow({
     // `read`: its programmes were read.
     [guide, id, from, to, read],
   );
-  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const unhold = (): boolean => {
-    if (hold.current === undefined) return false;
-    clearTimeout(hold.current);
-    hold.current = undefined;
-    return true;
-  };
+  const ok = useHeldOk(
+    () => ctx.press(pos, ctx.store.getState().zone),
+    () => ctx.menu(pos),
+  );
   // A held OK belongs to the position it started on (RowList recycles the row for another).
-  useEffect(() => () => void unhold(), [pos]);
+  useEffect(() => ok.cancel, [pos, ok.cancel]);
   const { ref, focused } = useRowFocusable({
     focusKey: rowKey(pos),
     onFocus: () => ctx.onFocus(pos),
-    onBlur: () => {
-      unhold();
-    },
-    onEnterPress: (d: KeyPressDetails) => {
-      if (held(d)) return;
-      unhold();
-      hold.current = setTimeout(() => {
-        hold.current = undefined;
-        ctx.menu(pos);
-      }, motion.longPressMs);
-    },
-    onEnterRelease: () => {
-      if (unhold()) ctx.press(pos, ctx.store.getState().zone);
-    },
+    onBlur: ok.cancel,
+    onEnterPress: (d) => ok.onEnterPress(NO_PROPS, d),
+    onEnterRelease: ok.onEnterRelease,
     onArrowPress: (dir: string) => ctx.arrow(pos, dir),
   });
   useEffect(() => {

@@ -39,6 +39,7 @@ export {
   getCurrentFocusKey,
   setFocus,
   useFocusable,
+  useHeldOk,
   useRowFocusable,
   usePress,
   type Corners,
