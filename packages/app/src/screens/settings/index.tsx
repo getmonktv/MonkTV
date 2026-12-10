@@ -4,7 +4,7 @@
 // and TVs: the root is two panes, the categories on the left and the open one on the right (a focused category opens
 // after the remote rests on it, OK enters it, Back in it returns to its category); deeper pages are pushed. The add /
 // change-link form and the Home row form are pages of their own without the menu.
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { CatalogError, createCatalog } from '@monktv/catalog';
@@ -294,6 +294,12 @@ function WideRoot({
   };
 
   const pane = useFocusable({ focusKey: PANE, trackChildren: true, saveLastFocusedChild: false });
+  // The pane tracks its children (Back in it), so it re-renders as the focus enters or leaves it: the open category
+  // does not.
+  const body = useMemo(
+    () => <CategoryBody id={section} t={t} go={go(section)} keep={keep(section)} />,
+    [section, t, go, keep],
+  );
   // Back in the pane goes to its tab; on a tab it reaches the shell (menu, then the exit prompt).
   useBack(() => {
     if (!pane.hasFocusedChild) return false;
@@ -330,7 +336,7 @@ function WideRoot({
                   maxWidth: u.px(1240),
                 }}
               >
-                <CategoryBody id={section} t={t} go={go(section)} keep={keep(section)} />
+                {body}
               </ScrollPage>
             </View>
           </FocusContext.Provider>
