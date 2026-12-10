@@ -17,8 +17,38 @@ export interface ChoiceOption {
   label: string;
 }
 
+/** A setting's line (its label, the current value as `shown`, a chevron) that opens a sheet of its options; `id` is its
+ *  focus key and test id. */
+export function ChoiceLine({
+  label,
+  shown,
+  note,
+  id,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  shown: string;
+  note?: string;
+  id: string;
+  options: readonly ChoiceOption[];
+  value: string;
+  onPick(v: string): void;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Line label={label} value={shown} note={note} chevron focusKey={id} testID={id} onPress={() => setOpen(true)} />
+      {open ? (
+        <ChoiceSheet title={label} options={options} value={value} onPick={onPick} onClose={() => setOpen(false)} />
+      ) : null}
+    </>
+  );
+}
+
 /** Picks one option. The focus starts on the current one. */
-export function ChoiceSheet({
+function ChoiceSheet({
   title,
   options,
   value,

@@ -51,9 +51,8 @@ import {
   useUi,
   type IconName,
   Actions,
-  ChoiceSheet,
+  ChoiceLine,
   Section,
-  type ChoiceOption,
   SettingSwitch,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
@@ -510,15 +509,12 @@ const APP_LANGS: ReadonlyArray<{ value: SettingsState['language']; endonym?: str
 ];
 const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.find((x) => x.value === l)?.endonym;
 
-type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
-
-/** The languages: the audio track and the subtitles a video starts with, each opening the same choice sheet;
+/** The languages: the audio track and the subtitles a video starts with, each opening a choice sheet;
  *  then the subtitles' look (the same setting as the player's Subtitles panel changes), over a picture Home showed. */
 function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   const audio = useSettings(audioChoice);
   const text = useSettings(textChoice);
   const second = useSettings(secondChoice);
-  const [choice, setChoice] = useState<Choice | undefined>();
   const art = useSampleArt();
   const lang = useLang();
   const name = (v: string): string => (v ? (languageName(v, lang) ?? v) : t.deviceLanguage);
@@ -528,55 +524,34 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
     <View testID="settings-tracks">
       <Section label={t.languagesSection} />
       <Group>
-        <Line
+        <ChoiceLine
           label={t.audioLanguage}
-          value={name(audio)}
-          chevron
-          focusKey="settings-audio"
-          testID="settings-audio"
-          onPress={() =>
-            setChoice({
-              title: t.audioLanguage,
-              options: withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) })),
-              value: audio,
-              onPick: (v) => settings.update(audioPatch(v)),
-            })
-          }
+          shown={name(audio)}
+          id="settings-audio"
+          options={withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) }))}
+          value={audio}
+          onPick={(v) => settings.update(audioPatch(v))}
         />
-        <Line
+        <ChoiceLine
           label={t.subtitleLanguage}
-          value={textName(text)}
-          chevron
-          focusKey="settings-subtitles"
-          testID="settings-subtitles"
-          onPress={() =>
-            setChoice({
-              title: t.subtitleLanguage,
-              options: withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) })),
-              value: text,
-              onPick: (v) => settings.update(textPatch(v, settings.getState())),
-            })
-          }
+          shown={textName(text)}
+          id="settings-subtitles"
+          options={withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) }))}
+          value={text}
+          onPick={(v) => settings.update(textPatch(v, settings.getState()))}
         />
         {text === 'off' ? null : (
-          <Line
+          <ChoiceLine
             label={t.secondSubtitleLanguage}
             note={t.secondSubtitleNote}
-            value={secondName(second)}
-            chevron
-            focusKey="settings-subtitles-second"
-            testID="settings-subtitles-second"
-            onPress={() =>
-              setChoice({
-                title: t.secondSubtitleLanguage,
-                options: withCurrent([''].concat(MEDIA_LANGS.filter((v) => v !== text)), second).map((v) => ({
-                  value: v,
-                  label: secondName(v),
-                })),
-                value: second,
-                onPick: (v) => settings.update(secondPatch(v, settings.getState())),
-              })
-            }
+            shown={secondName(second)}
+            id="settings-subtitles-second"
+            options={withCurrent([''].concat(MEDIA_LANGS.filter((v) => v !== text)), second).map((v) => ({
+              value: v,
+              label: secondName(v),
+            }))}
+            value={second}
+            onPick={(v) => settings.update(secondPatch(v, settings.getState()))}
           />
         )}
         <SettingSwitch name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
@@ -587,7 +562,6 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
           <SubtitleLook id="settings-sub" art={art} />
         </>
       ) : null}
-      {choice ? <ChoiceSheet {...choice} onClose={() => setChoice(undefined)} /> : null}
     </View>
   );
 }
@@ -613,27 +587,15 @@ function useSampleArt(): string | undefined {
 /** The app's own language (Appearance), with its choice sheet. */
 function AppLanguage({ t }: { t: SettingsStrings }): ReactElement {
   const language = useSettings((s) => s.language);
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Line
-        label={t.appLanguage}
-        value={endonym(language) ?? t.deviceLanguage}
-        chevron
-        focusKey="settings-lang"
-        testID="settings-lang"
-        onPress={() => setOpen(true)}
-      />
-      {open ? (
-        <ChoiceSheet
-          title={t.appLanguage}
-          options={APP_LANGS.map((l) => ({ value: l.value, label: l.endonym ?? t.deviceLanguage }))}
-          value={language}
-          onPick={(v) => settings.update({ language: v as SettingsState['language'] })}
-          onClose={() => setOpen(false)}
-        />
-      ) : null}
-    </>
+    <ChoiceLine
+      label={t.appLanguage}
+      shown={endonym(language) ?? t.deviceLanguage}
+      id="settings-lang"
+      options={APP_LANGS.map((l) => ({ value: l.value, label: l.endonym ?? t.deviceLanguage }))}
+      value={language}
+      onPick={(v) => settings.update({ language: v as SettingsState['language'] })}
+    />
   );
 }
 

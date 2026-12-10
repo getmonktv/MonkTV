@@ -61,7 +61,7 @@ import {
   Pulse,
   Skel,
   Actions,
-  ChoiceSheet,
+  ChoiceLine,
   Confirm,
   NameDialog,
   SettingSwitch,
@@ -441,7 +441,7 @@ const ExtraRow = memo(function ExtraRow({
 
 // ── One source ──
 
-type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | 'order' | 'setup' | undefined;
+type SourceOverlay = 'rename' | 'guide' | 'remove' | 'setup' | undefined;
 
 export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: string }): ReactElement {
   const u = useUi();
@@ -614,13 +614,18 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           />
         ) : null}
         {own && pos >= 0 && plays.length > 1 ? (
-          <Line
+          <ChoiceLine
             label={t.order}
-            value={t.orderOf.replace('{i}', String(pos + 1)).replace('{n}', String(plays.length))}
-            chevron
-            focusKey="src-order"
-            testID="src-order"
-            onPress={() => setOverlay('order')}
+            shown={t.orderOf.replace('{i}', String(pos + 1)).replace('{n}', String(plays.length))}
+            id="src-order"
+            options={plays.map((e, j) => ({
+              value: String(j),
+              label: (j === pos ? t.orderHere : j < pos ? t.orderBefore : t.orderAfter)
+                .replace('{nth}', t.nth(j + 1))
+                .replace('{name}', e.name),
+            }))}
+            value={String(pos)}
+            onPick={(v) => sources.move(id, Number(v))}
           />
         ) : null}
       </Group>
@@ -644,13 +649,16 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               />
             ) : null}
             {source?.setGuideShift ? (
-              <Line
+              <ChoiceLine
                 label={t.shift}
-                value={shiftLabel(shift, t.shiftNone)}
-                chevron
-                focusKey="src-shift"
-                testID="src-shift"
-                onPress={() => setOverlay('shift')}
+                shown={shiftLabel(shift, t.shiftNone)}
+                id="src-shift"
+                options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone) }))}
+                value={String(shift)}
+                onPick={(v) => {
+                  setShift(Number(v));
+                  void sources.setGuideShift(id, Number(v)).catch(() => undefined);
+                }}
               />
             ) : null}
           </Group>
@@ -691,18 +699,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
       {overlay === 'guide' && source ? (
         <GuideDialog t={t} source={source} status={guideStatus} onClose={close} />
       ) : null}
-      {overlay === 'shift' ? (
-        <ChoiceSheet
-          title={t.shift}
-          options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone) }))}
-          value={String(shift)}
-          onPick={(v) => {
-            setShift(Number(v));
-            void sources.setGuideShift(id, Number(v)).catch(() => undefined);
-          }}
-          onClose={close}
-        />
-      ) : null}
       {/* The Sources page then gives the focus to the row that took its place, or to Add. */}
       {overlay === 'remove' ? (
         <Confirm
@@ -719,20 +715,6 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         />
       ) : null}
       {overlay === 'setup' ? <SetUpDialog t={t} entry={entry} onClose={close} /> : null}
-      {overlay === 'order' ? (
-        <ChoiceSheet
-          title={t.order}
-          options={plays.map((e, j) => ({
-            value: String(j),
-            label: (j === pos ? t.orderHere : j < pos ? t.orderBefore : t.orderAfter)
-              .replace('{nth}', t.nth(j + 1))
-              .replace('{name}', e.name),
-          }))}
-          value={String(pos)}
-          onPick={(v) => sources.move(id, Number(v))}
-          onClose={close}
-        />
-      ) : null}
     </Page>
   );
 }

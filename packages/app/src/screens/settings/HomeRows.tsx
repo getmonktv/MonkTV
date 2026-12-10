@@ -35,7 +35,7 @@ import {
   setFocus,
   toast,
   useUi,
-  ChoiceSheet,
+  ChoiceLine,
   Confirm,
   Section,
   type ChoiceOption,
@@ -343,7 +343,6 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
   const [linkError, setLinkError] = useState<string | undefined>();
   const [genres, setGenres] = useState<Option[]>([]);
   const [providers, setProviders] = useState<Option[]>([]);
-  const [choice, setChoice] = useState<Choice | undefined>();
   const [preview, setPreview] = useState<Preview | undefined>();
   useInitialFocus(`row-kind-${kind}`);
 
@@ -458,49 +457,43 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
 
   // ── Choices ──
   const any = { value: ANY, label: t.any };
-  const choices: Record<Choice, { title: string; options: ChoiceOption[]; value: string; pick(v: string): void }> = {
+  const choices: Record<Choice, { options: ChoiceOption[]; value: string; onPick(v: string): void }> = {
     genre: {
-      title: t.genre,
       options: [any, ...genres.map((g) => ({ value: String(g.id), label: g.name }))],
       value: filters.genre === undefined ? ANY : String(filters.genre),
-      pick: (v) => setFilters((f) => ({ ...f, genre: v === ANY ? undefined : Number(v) })),
+      onPick: (v) => setFilters((f) => ({ ...f, genre: v === ANY ? undefined : Number(v) })),
     },
     years: {
-      title: t.years,
       options: [
         any,
         ...yearChoices(new Date().getFullYear()).map((y) => ({ value: yearsKey(y), label: yearsLabel(y, lang) })),
       ],
       value: yearsKey(filters.years),
-      pick: (v) =>
+      onPick: (v) =>
         setFilters((f) => ({
           ...f,
           years: yearChoices(new Date().getFullYear()).find((y) => yearsKey(y) === v),
         })),
     },
     language: {
-      title: t.language,
       options: [any, ...ROW_LANGS.map((l) => ({ value: l, label: t.langNames[l] }))],
       value: filters.language ?? ANY,
-      pick: (v) => setFilters((f) => ({ ...f, language: v === ANY ? undefined : v })),
+      onPick: (v) => setFilters((f) => ({ ...f, language: v === ANY ? undefined : v })),
     },
     service: {
-      title: t.service,
       options: [any, ...providers.map((p) => ({ value: String(p.id), label: p.name }))],
       value: filters.provider === undefined ? ANY : String(filters.provider),
-      pick: (v) => setFilters((f) => ({ ...f, provider: v === ANY ? undefined : Number(v) })),
+      onPick: (v) => setFilters((f) => ({ ...f, provider: v === ANY ? undefined : Number(v) })),
     },
     order: {
-      title: t.order,
       options: SORTS.map((s) => ({ value: s, label: sortName(t, s) })),
       value: filters.sort,
-      pick: (v) => setFilters((f) => ({ ...f, sort: v as Sort })),
+      onPick: (v) => setFilters((f) => ({ ...f, sort: v as Sort })),
     },
   };
-  const line = (c: Choice, label: string, value: string): ReactElement => (
-    <Line label={label} value={value} chevron focusKey={`row-${c}`} testID={`row-${c}`} onPress={() => setChoice(c)} />
+  const line = (c: Choice, label: string, shown: string): ReactElement => (
+    <ChoiceLine label={label} shown={shown} id={`row-${c}`} {...choices[c]} />
   );
-  const open = choice ? choices[choice] : undefined;
 
   const gap = u.size(12, 24);
   const go = (
@@ -603,15 +596,6 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
         </>
       ) : null}
       {u.stacked ? null : <View style={{ marginTop: gap * 2, flexDirection: 'row' }}>{go}</View>}
-      {open ? (
-        <ChoiceSheet
-          title={open.title}
-          options={open.options}
-          value={open.value}
-          onPick={open.pick}
-          onClose={() => setChoice(undefined)}
-        />
-      ) : null}
     </FormPage>
   );
 }

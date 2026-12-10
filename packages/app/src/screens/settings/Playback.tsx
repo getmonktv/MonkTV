@@ -1,23 +1,10 @@
 // Settings › Playback: the automatic pick's lowest and highest quality and largest file, and the quality
 // filters that hide matching sources on this device (play/pick.ts). A source picked by hand ignores the limits.
 import { useRef, useState, type ReactElement } from 'react';
-import {
-  Button,
-  Dialog,
-  Group,
-  Line,
-  TextField,
-  type TextFieldHandle,
-  Actions,
-  ChoiceSheet,
-  Section,
-  type ChoiceOption,
-} from '../../ui';
+import { Button, Dialog, Group, Line, TextField, type TextFieldHandle, Actions, ChoiceLine, Section } from '../../ui';
 import { settings, useSettings } from '../../state';
 import { FILTER_PRESETS, QUALITY_STEPS, SIZE_STEPS_GB, patternOf, type QualityFilter } from '../../play/pick';
 import type { SettingsStrings } from './strings';
-
-type Limit = 'autoMinQuality' | 'autoMaxQuality' | 'autoMaxSizeGb';
 
 const qualityName = (v: number, none: string): string => (!v ? none : v >= 2160 ? '4K' : `${v}p`);
 const sizeName = (v: number, none: string): string => (v ? `${v} GB` : none);
@@ -26,61 +13,44 @@ export function AutoPick({ t }: { t: SettingsStrings }): ReactElement {
   const min = useSettings((s) => s.autoMinQuality);
   const max = useSettings((s) => s.autoMaxQuality);
   const size = useSettings((s) => s.autoMaxSizeGb);
-  const [open, setOpen] = useState<Limit | undefined>();
-  const choices: Record<Limit, { title: string; options: ChoiceOption[]; value: number }> = {
-    // The lowest never above the highest.
-    autoMinQuality: {
-      title: t.minQuality,
-      options: QUALITY_STEPS.filter((v) => !max || v <= max).map((v) => ({
-        value: String(v),
-        label: qualityName(v, t.anyQuality),
-      })),
-      value: min,
-    },
-    autoMaxQuality: {
-      title: t.maxQuality,
-      options: QUALITY_STEPS.map((v) => ({ value: String(v), label: qualityName(v, t.noLimit) })),
-      value: max,
-    },
-    autoMaxSizeGb: {
-      title: t.maxSize,
-      options: SIZE_STEPS_GB.map((v) => ({ value: String(v), label: sizeName(v, t.noLimit) })),
-      value: size,
-    },
-  };
-  const line = (name: Limit, shown: string): ReactElement => (
-    <Line
-      label={choices[name].title}
-      value={shown}
-      chevron
-      focusKey={`settings-${name}`}
-      testID={`settings-${name}`}
-      onPress={() => setOpen(name)}
-    />
-  );
-  const c = open && choices[open];
   return (
     <>
       <Section label={t.autoPick} note={t.autoPickNote} />
       <Group>
-        {line('autoMinQuality', qualityName(min, t.anyQuality))}
-        {line('autoMaxQuality', qualityName(max, t.noLimit))}
-        {line('autoMaxSizeGb', sizeName(size, t.noLimit))}
-      </Group>
-      {open && c ? (
-        <ChoiceSheet
-          title={c.title}
-          options={c.options}
-          value={String(c.value)}
+        <ChoiceLine
+          label={t.minQuality}
+          shown={qualityName(min, t.anyQuality)}
+          id="settings-autoMinQuality"
+          // The lowest never above the highest.
+          options={QUALITY_STEPS.filter((v) => !max || v <= max).map((v) => ({
+            value: String(v),
+            label: qualityName(v, t.anyQuality),
+          }))}
+          value={String(min)}
+          onPick={(v) => settings.update({ autoMinQuality: Number(v) })}
+        />
+        <ChoiceLine
+          label={t.maxQuality}
+          shown={qualityName(max, t.noLimit)}
+          id="settings-autoMaxQuality"
+          options={QUALITY_STEPS.map((v) => ({ value: String(v), label: qualityName(v, t.noLimit) }))}
+          value={String(max)}
           onPick={(v) => {
             const n = Number(v);
             // A highest quality under the lowest brings the lowest down with it.
-            if (open === 'autoMaxQuality' && n && min > n) settings.update({ autoMaxQuality: n, autoMinQuality: n });
-            else settings.update({ [open]: n });
+            if (n && min > n) settings.update({ autoMaxQuality: n, autoMinQuality: n });
+            else settings.update({ autoMaxQuality: n });
           }}
-          onClose={() => setOpen(undefined)}
         />
-      ) : null}
+        <ChoiceLine
+          label={t.maxSize}
+          shown={sizeName(size, t.noLimit)}
+          id="settings-autoMaxSizeGb"
+          options={SIZE_STEPS_GB.map((v) => ({ value: String(v), label: sizeName(v, t.noLimit) }))}
+          value={String(size)}
+          onPick={(v) => settings.update({ autoMaxSizeGb: Number(v) })}
+        />
+      </Group>
     </>
   );
 }
