@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
-import { Confirm, Dialog, Line, NameDialog, Sheet, Text, toast, useUi } from '../ui';
+import { Confirm, Line, MenuOverlay, NameDialog, Text, toast, useUi } from '../ui';
 
 const strings = {
   en: {
@@ -52,10 +52,9 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
   useUser((s) => s.entries[title.id]?.fav);
   const all = lists.all();
   const [making, setMaking] = useState(false);
-  const Overlay = u.stacked ? Sheet : Dialog;
   return (
     <>
-      <Overlay title={t.addTo} focusKey={`${id}-lists`} onClose={onClose} testID={`${id}-lists`}>
+      <MenuOverlay title={t.addTo} focusKey={`${id}-lists`} onClose={onClose} testID={`${id}-lists`}>
         <Text
           variant="body"
           tone="ash"
@@ -87,7 +86,7 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
           testID={`${id}-list-new`}
           onPress={() => setMaking(true)}
         />
-      </Overlay>
+      </MenuOverlay>
       {making ? (
         <ListNameDialog
           title={t.newList}
@@ -139,15 +138,13 @@ export function ListMenu({
   /** Before it goes, so the screen can move the focus from its cover. */
   onDeleted?(): void;
 }): ReactElement {
-  const u = useUi();
   const t = useStrings(strings);
   // Rename and Delete open over the menu, which stays: when they close, so does the menu, and the focus goes back to
   // where it was before the menu (an overlay that replaced it would have no way back).
   const [step, setStep] = useState<'rename' | 'delete' | undefined>();
-  const Overlay = u.stacked ? Sheet : Dialog;
   return (
     <>
-      <Overlay title={list.name} focusKey="list-menu" onClose={onClose} testID="list-menu">
+      <MenuOverlay title={list.name} focusKey="list-menu" onClose={onClose} testID="list-menu">
         <Line
           icon="edit"
           label={t.rename}
@@ -162,7 +159,7 @@ export function ListMenu({
           testID="list-delete"
           onPress={() => setStep('delete')}
         />
-      </Overlay>
+      </MenuOverlay>
       {step === 'rename' ? (
         <ListNameDialog
           title={t.renameTitle}

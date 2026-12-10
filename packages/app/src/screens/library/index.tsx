@@ -17,7 +17,6 @@ import { FAVOURITES, WATCHLIST, lists, useLists, user, useUser, type ContinueEnt
 import {
   PageTitle,
   Button,
-  Dialog,
   EmptyState,
   FocusGroup,
   HeroArt,
@@ -25,13 +24,13 @@ import {
   Img,
   Line,
   Logo,
+  MenuOverlay,
   Poster,
   asTitle,
   posterOf,
   PosterGrid,
   Pressable,
   Segmented,
-  Sheet,
   Text,
   WideCell,
   useAtRest,
@@ -578,9 +577,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     covers && mine.length ? (
       <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
     ) : null;
-  const Overlay = u.stacked ? Sheet : Dialog;
   const filtersSheet = filters ? (
-    <Overlay
+    <MenuOverlay
       title={t.filters}
       focusKey="library-filters-sheet"
       onClose={() => setFilters(false)}
@@ -620,7 +618,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           }}
         />
       )}
-    </Overlay>
+    </MenuOverlay>
   ) : null;
   const back = opened ? (
     <View

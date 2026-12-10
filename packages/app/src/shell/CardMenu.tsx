@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { lookupHas, useUser, user } from '../state';
-import { Dialog, Line, Sheet, toast, useUi } from '../ui';
+import { Line, MenuOverlay, toast, useUi } from '../ui';
 import { useHintToast } from './hints';
 import { ListPicker } from './lists';
 import { useWatchlist } from './watchlist';
@@ -73,7 +73,6 @@ export function CardMenu({
    *  a card that left its row. */
   onDone?(what: 'watchlist' | 'watched' | 'lists'): void;
 }): ReactElement {
-  const u = useUi();
   const t = useStrings(strings);
   const toggle = useWatchlist();
   const entry = useUser((s) => s.entries[title.id]);
@@ -86,7 +85,6 @@ export function CardMenu({
     lookupHas(title, ctl.signal).catch(() => undefined);
     return () => ctl.abort();
   }, [title]);
-  const Overlay = u.stacked ? Sheet : Dialog;
   // The picker opens over the actions, which stay: both close together and the focus goes back to the card.
   const picker = picking ? (
     <ListPicker
@@ -100,7 +98,7 @@ export function CardMenu({
   ) : null;
   return (
     <>
-      <Overlay
+      <MenuOverlay
         title={title.name}
         focusKey={`${id}-actions`}
         {...(onDismiss ? { initialFocus: `${id}-dismiss` } : {})}
@@ -172,7 +170,7 @@ export function CardMenu({
             onPress={onDismiss}
           />
         ) : null}
-      </Overlay>
+      </MenuOverlay>
       {picker}
     </>
   );

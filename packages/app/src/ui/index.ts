@@ -56,7 +56,7 @@ export { PosterGrid, createListFocus, type ListFocus, type GridCellArgs } from '
 export { TextField, type TextFieldHandle } from './TextField';
 export { PhoneInput } from './PhoneInput';
 export { QrCode } from './QrCode';
-export { Sheet, Dialog } from './Sheet';
+export { Sheet, Dialog, MenuOverlay } from './Sheet';
 export { Portal, useLayerOpen, KeyboardRoom } from './Layer';
 export { Header, BackButton, BackPage, ChromeButton, PageTitle, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';

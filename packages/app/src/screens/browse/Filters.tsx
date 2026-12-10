@@ -10,9 +10,8 @@ import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
 import {
   Button,
-  Dialog,
   FocusGroup,
-  Sheet,
+  MenuOverlay,
   setFocus,
   useUi,
   FilterChip,
@@ -243,7 +242,6 @@ export function FilterDialog({
   const t = useStrings(strings);
   const { genres, certs } = useChoices(kind);
   const year = new Date().getFullYear();
-  const Overlay = u.stacked ? Sheet : Dialog;
   let first: string | undefined;
   const choice = (key: string, label: string, selected: boolean, next: Filters): ReactElement => {
     const fk = `${prefix}-${id}-${key}`;
@@ -345,7 +343,7 @@ export function FilterDialog({
     ];
   }
   return (
-    <Overlay
+    <MenuOverlay
       title={title}
       focusKey={`${prefix}-dialog`}
       initialFocus={first}
@@ -353,6 +351,6 @@ export function FilterDialog({
       testID={`${prefix}-dialog`}
     >
       {body}
-    </Overlay>
+    </MenuOverlay>
   );
 }

@@ -398,3 +398,5 @@ export const Dialog = (p: DialogProps): ReactElement => (
     <DialogBody {...p} />
   </Portal>
 );
+/** A menu or a choice: a sheet on phones (stacked), a centred dialog elsewhere (docs/design.md › Card menus). */
+export const MenuOverlay = (p: OverlayProps): ReactElement => (useUi().stacked ? <Sheet {...p} /> : <Dialog {...p} />);
