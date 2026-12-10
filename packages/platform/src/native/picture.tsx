@@ -11,7 +11,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-import { LINEAR_ENDS, imageFailed, noteImageFailed } from '../common';
+import { LINEAR_ENDS, imageMemory } from '../common';
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // React Native draws CSS radial gradients itself (backgroundImage); expo-linear-gradient has no radial one.
@@ -69,27 +69,9 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
   );
 });
 
-const asked = new Set<string>();
-/** Loaded by a Picture or prefetched in this session: in the image cache's memory. */
-const seen = new Set<string | number>();
-const see = (u: string | number): void => {
-  if (seen.size > 2000) seen.clear();
-  seen.add(u);
-};
-export const imageCached = (u: string): boolean => seen.has(u);
 /** Into expo-image's memory and disk cache, the same key (the URL) a Picture reads. */
-export function prefetchImages(urls: readonly string[]): void {
-  const fresh = urls.filter((u) => !!u && !asked.has(u) && !imageFailed(u));
-  if (!fresh.length) return;
-  if (asked.size > 1000) asked.clear();
-  for (const u of fresh) asked.add(u);
-  // One by one: a URL that fails (a logo that 404s) is known, and not asked again by a Picture.
-  for (const u of fresh)
-    Image.prefetch(u, 'memory-disk').then(
-      (ok) => (ok ? see(u) : noteImageFailed(u)),
-      () => noteImageFailed(u),
-    );
-}
+const { see, imageCached, prefetchImages } = imageMemory((u) => Image.prefetch(u, 'memory-disk'));
+export { imageCached, prefetchImages };
 
 declare const process: { env: { EXPO_PUBLIC_TV?: string } };
 declare const require: (id: string) => unknown;

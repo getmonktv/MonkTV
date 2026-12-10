@@ -316,3 +316,32 @@ export function imageFailed(u: string): boolean {
   failedImages.delete(u);
   return false;
 }
+
+/** The image memory of the builds whose image library keeps its own cache (native, Vega): what a Picture loaded or a
+ *  prefetch put there this session (`see`, `imageCached`), and a prefetch that asks for each URL once through
+ *  `prefetch`, skipping one that failed lately. */
+export function imageMemory(prefetch: (u: string) => Promise<boolean>) {
+  const asked = new Set<string>();
+  const seen = new Set<string | number>();
+  const see = (u: string | number): void => {
+    if (seen.size > 2000) seen.clear();
+    seen.add(u);
+  };
+  return {
+    see,
+    imageCached: (u: string): boolean => seen.has(u),
+    prefetchImages(urls: readonly string[]): void {
+      const fresh = urls.filter((u) => !!u && !asked.has(u) && !imageFailed(u));
+      if (!fresh.length) return;
+      if (asked.size > 1000) asked.clear();
+      // One by one: a URL that fails (a logo that 404s) is known, and not asked again by a Picture.
+      for (const u of fresh) {
+        asked.add(u);
+        prefetch(u).then(
+          (ok) => (ok ? see(u) : noteImageFailed(u)),
+          () => noteImageFailed(u),
+        );
+      }
+    },
+  };
+}

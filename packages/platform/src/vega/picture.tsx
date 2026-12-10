@@ -11,7 +11,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-import { LINEAR_ENDS, imageFailed, noteImageFailed } from '../common';
+import { LINEAR_ENDS, imageMemory } from '../common';
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // The pages' soft glows: Amazon's gradient port draws no radial one.
@@ -40,27 +40,9 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
   );
 });
 
-const asked = new Set<string>();
-/** Loaded by a Picture or prefetched in this session: in the image cache's memory. */
-const seen = new Set<string | number>();
-const see = (u: string | number): void => {
-  if (seen.size > 2000) seen.clear();
-  seen.add(u);
-};
-export const imageCached = (u: string): boolean => seen.has(u);
 /** Into the image cache a Picture of the same URL reads. */
-export function prefetchImages(urls: readonly string[]): void {
-  const fresh = urls.filter((u) => !!u && !asked.has(u) && !imageFailed(u));
-  if (!fresh.length) return;
-  if (asked.size > 1000) asked.clear();
-  for (const u of fresh) {
-    asked.add(u);
-    Image.prefetch(u).then(
-      (ok) => (ok ? see(u) : noteImageFailed(u)),
-      () => noteImageFailed(u),
-    );
-  }
-}
+const { see, imageCached, prefetchImages } = imageMemory((u) => Image.prefetch(u));
+export { imageCached, prefetchImages };
 
 export const Surface: SurfaceComponent = function Surface(p: SurfaceProps): ReactNode {
   return (
