@@ -408,7 +408,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Lock (touch): the HUD and the gestures go, a tap or Back shows "Tap to unlock" ──
   const [locked, setLocked] = useState(false);
   const isLocked = locked && !failure && !card;
-  const lockedNow = useLatest(isLocked);
   const [unlockShown, flashUnlock, hideUnlock] = useFlash(UNLOCK_MS);
 
   // ── HUD ──
@@ -1010,7 +1009,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const [guarded, guard] = useFlash(REVEAL_TAP_MS);
   const tap = useCallback(() => {
     if (card) return;
-    if (lockedNow.current) {
+    if (isLocked) {
       flashUnlock();
       return;
     }
@@ -1020,7 +1019,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     }
     if (!hud) guard();
     show(false);
-  }, [card, hud, show, flashUnlock, guard]);
+  }, [card, hud, isLocked, show, flashUnlock, guard]);
   const lock = useCallback(() => {
     setLocked(true);
     setHud(false);
