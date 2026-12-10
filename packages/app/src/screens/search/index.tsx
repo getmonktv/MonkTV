@@ -68,7 +68,6 @@ import {
   type Filters,
   type Kind,
 } from '../browse/model';
-import { strings as browseStrings } from '../browse/strings';
 import { DEFAULT_VIEW, viewTitles } from '../library/model';
 import {
   chipHeight,
@@ -244,7 +243,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const frame = useFrame();
   const { u } = frame;
   const t = useStrings(strings);
-  const bt = useStrings(browseStrings);
   const lt = useStrings(liveStrings);
   const lang = useLang();
   const catalog = useCatalog();
@@ -1150,13 +1148,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       <GridArea
         key={gridRow?.id ?? ''}
         id="search"
-        u={u}
         items={grid.titles}
         cols={fit.cols}
         cell={fit.cell}
         posterH={posterH}
         rowH={rowH}
-        inset={u.gutter}
         focus={gridFocus}
         renderCell={renderCell}
         onPress={onPressCell}
@@ -1164,8 +1160,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         onEndReached={grid.onEndReached}
         emptyText={grid.failed ? t.catalogDown : t.noTitles}
         onReset={() => onFilters(NO_FILTERS)}
-        resetLabel={bt.clear}
-        more={grid.more && { label: grid.more === 'retry' ? bt.retry : bt.loadMore, onPress: grid.onMore }}
+        more={grid.more}
+        onMore={grid.onMore}
         header={u.stacked ? header : undefined}
       />
     ) : undefined;

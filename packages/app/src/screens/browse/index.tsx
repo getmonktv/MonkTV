@@ -579,13 +579,11 @@ function Rows({
     <GridArea
       key={gridRow?.id ?? ''}
       id={pre}
-      u={u}
       items={grid.titles}
       cols={fit.cols}
       cell={fit.cell}
       posterH={fit.posterH}
       rowH={fit.rowH}
-      inset={u.gutter}
       focus={gridFocus}
       renderCell={renderCell}
       onPress={onPressCell}
@@ -593,8 +591,8 @@ function Rows({
       onEndReached={grid.onEndReached}
       emptyText={grid.failed ? t.failed : t.noMatch}
       onReset={() => onFilters(NO_FILTERS)}
-      resetLabel={t.clear}
-      more={grid.more && { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore }}
+      more={grid.more}
+      onMore={grid.onMore}
       header={
         u.stacked ? (
           <View>

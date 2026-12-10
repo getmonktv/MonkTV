@@ -25,9 +25,9 @@ import {
   doesFocusableExist,
   setFocus,
   themed,
+  useUi,
   type GridCellArgs,
   type ListFocus,
-  type Ui,
 } from '../../ui';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
@@ -140,21 +140,19 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
       </View>
       <GridArea
         id="browse"
-        u={u}
         items={items}
         cols={cols}
         cell={cell}
         posterH={posterH}
         rowH={rowH}
-        inset={u.gutter}
         focus={focus}
         renderCell={renderCell}
         onPress={onPress}
         onExit={stay}
         onEndReached={grid.onEndReached}
         emptyText={missing || grid.failed ? t.failed : t.empty}
-        more={grid.more && { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore }}
-        resetLabel={t.clear}
+        more={grid.more}
+        onMore={grid.onMore}
       />
     </View>
   );
@@ -165,13 +163,11 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
 interface GridAreaProps<T> {
   /** Test ids `<id>-grid`, `-loading`, `-empty`, `-more`; the grid's focus group `<id>-grid`. */
   id: string;
-  u: Ui;
   items: readonly T[] | undefined;
   cols: number;
   cell: number;
   posterH: number;
   rowH: number;
-  inset: number;
   focus: ListFocus;
   renderCell(a: GridCellArgs<T>): ReactElement;
   onPress(x: T, pos: number): void;
@@ -181,20 +177,29 @@ interface GridAreaProps<T> {
   emptyText: string;
   /** Filters that match nothing: one button that clears them. */
   onReset?(): void;
-  resetLabel: string;
   /** The last item: Retry a page that failed, or Load more. */
-  more?: { label: string; onPress(): void };
+  more?: 'retry' | 'more';
+  onMore(): void;
   /** Scrolls with the grid (phones: the page above it). */
   header?: ReactElement;
 }
 
 export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
-  const { u, items, cols, cell, posterH, rowH, inset, id } = p;
+  const u = useUi();
+  const t = useStrings(strings);
+  const inset = u.gutter;
+  const { items, cols, cell, posterH, rowH, id } = p;
   // The grid that replaces the skeleton fades in; a list known at once shows at once.
   const skeleton = useRef(false);
   const moreKey = `${id}-more`;
   const moreButton = p.more ? (
-    <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
+    <Button
+      icon="refresh"
+      label={p.more === 'retry' ? t.retry : t.loadMore}
+      focusKey={moreKey}
+      testID={moreKey}
+      onPress={p.onMore}
+    />
   ) : undefined;
   const more = moreButton ? (
     <FocusGroup
@@ -259,7 +264,7 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
           {moreButton || p.onReset ? (
             <FocusGroup style={{ flexDirection: 'row', marginTop: u.size(12, 24) }}>
               {moreButton ?? (
-                <Button icon="restart" label={p.resetLabel} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
+                <Button icon="restart" label={t.clear} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
               )}
             </FocusGroup>
           ) : null}
