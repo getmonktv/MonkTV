@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { createStore } from 'zustand/vanilla';
 import type { Title } from '@monktv/catalog';
-import { nav, useTop, type Params } from '../nav';
+import { nav, shownStack, useNav, type Params } from '../nav';
 import { openTitle, useSettings } from '../state';
 import { userMoves } from '../ui/keyRest';
 import { tabsBottom, useChrome, useUi, type Ui } from '../ui/theme';
@@ -53,8 +53,11 @@ export function useFrame(): Frame {
   const u = useUi();
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const top = useTop();
-  const menu = menuOn(top);
+  // Only whether the top page has the menu: a push, a save or a pop that keeps it re-renders nothing.
+  const menu = useNav((s) => {
+    const stack = shownStack(s);
+    return menuOn(stack[stack.length - 1]!);
+  });
   const cards = useCards();
   return useMemo(
     () => ({
