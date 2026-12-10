@@ -64,6 +64,7 @@ import {
   ChoiceSheet,
   Confirm,
   NameDialog,
+  SettingSwitch,
   Section,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
@@ -237,7 +238,6 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
   const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
   const [setting, setSetting] = useState<SourceEntry | undefined>();
-  const hideMissing = useSettings((s) => s.hideMissing);
   const note = { marginTop: u.size(-2, -6), marginBottom: u.size(10, 16) };
   const playLine = (e: SourceEntry): RowLine =>
     rowLine(e, t, lang, {
@@ -268,13 +268,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
           {t.playEmpty}
         </Text>
       )}
-      <Line
-        label={t.hideMissing}
-        checked={hideMissing}
-        focusKey="src-hide-missing"
-        testID="src-hide-missing"
-        onPress={() => settings.update({ hideMissing: !settings.getState().hideMissing })}
-      />
+      <SettingSwitch name="hideMissing" label={t.hideMissing} id="src-hide-missing" />
       <Section label={t.extras} testID="src-extras" />
       <Group>
         {extras.map((e, i) => (
