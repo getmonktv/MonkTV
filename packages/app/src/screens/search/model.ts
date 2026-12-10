@@ -23,14 +23,13 @@ interface SearchRunner {
 }
 
 /**
- * `onQuery` runs when a query is committed (after the rest), `onResult` when its answer comes. An empty query commits at
+ * `onQuery`, if given, runs when a query is committed (after the rest), `onResult` when its answer comes. An empty query commits at
  * once with no request. Only the newest query answers: older requests are aborted and their late answers dropped.
  */
 export function createSearchRunner<T>(o: {
   run(query: string, signal: AbortSignal): Promise<T>;
-  onQuery(query: string): void;
+  onQuery?(query: string): void;
   onResult(query: string, outcome: Outcome<T>): void;
-  delayMs?: number;
 }): SearchRunner {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let ctl: AbortController | undefined;
@@ -43,7 +42,7 @@ export function createSearchRunner<T>(o: {
   };
   const go = (q: string): void => {
     committed = q;
-    o.onQuery(q);
+    o.onQuery?.(q);
     if (!q) return;
     const mine = new AbortController();
     ctl = mine;
@@ -75,7 +74,7 @@ export function createSearchRunner<T>(o: {
       timer = setTimeout(() => {
         timer = undefined;
         go(q);
-      }, o.delayMs ?? DEBOUNCE_MS);
+      }, DEBOUNCE_MS);
     },
     now(text) {
       stop();
@@ -249,7 +248,6 @@ export interface RecentStore extends StoreApi<{ list: readonly string[]; loaded:
   load(): Promise<void>;
   /** Puts `query` first (case-insensitive duplicates go), keeps RECENT_MAX. */
   add(query: string): void;
-  remove(query: string): void;
   clear(): void;
 }
 
@@ -300,9 +298,6 @@ export function createRecent(kv: Kv, key: () => string = () => 'app:search:recen
       if (!q) return;
       const low = q.toLowerCase();
       save([q].concat(store.getState().list.filter((x) => x.toLowerCase() !== low)).slice(0, RECENT_MAX));
-    },
-    remove(query: string) {
-      save(store.getState().list.filter((x) => x !== query));
     },
     clear() {
       save([]);

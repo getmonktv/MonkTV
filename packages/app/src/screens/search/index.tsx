@@ -387,7 +387,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           programmeQuery(q)
             ? searchProgrammes(liveNow.current.data.sources, liveNow.current.all, q, nowSec(), signal)
             : Promise.resolve({ onNow: [], later: [] }),
-        onQuery: () => undefined,
         onResult: (q, outcome) => setProgs({ q, outcome }),
       }),
     [],
@@ -409,7 +408,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           await Promise.all(Array.from(by, ([g, ids]) => g.load(ids)));
           return found;
         },
-        onQuery: () => undefined,
         onResult: (q, outcome) => setChans({ q, v: 'value' in outcome ? outcome.value : [] }),
       }),
     [],
