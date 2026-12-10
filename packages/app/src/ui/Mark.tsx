@@ -81,15 +81,7 @@ export const Mark = memo(function Mark({
   const one = mood === 'one-eye-open' || mood === 'trying-next';
   // The Play: Seal when you can watch, Stone with one eye open or off, absent while the ring turns and while the first
   // run's ring is on its way.
-  const play: 'seal' | 'stone' | 'none' = bare
-    ? 'none'
-    : mood === 'drawing' || mood === 'trying-next'
-      ? 'none'
-      : one || off
-        ? 'stone'
-        : drawn
-          ? 'none'
-          : 'seal';
+  const play: 'seal' | 'stone' | 'none' = bare || working ? 'none' : one || off ? 'stone' : drawn ? 'none' : 'seal';
   const body = working ? (
     spin ? (
       <>
@@ -118,7 +110,7 @@ export const Mark = memo(function Mark({
     >
       <MotionView style={[FILL, light as ViewStyle]}>
         {body}
-        {bare ? null : <Face mood={mood} fill={fill} size={size} blink={blink} />}
+        {bare ? null : <Face mood={mood} one={one} fill={fill} size={size} blink={blink} />}
       </MotionView>
       <Play play={play} d={paths.seal} size={size} origin={at(110, 79)} lit={lit.current} />
     </View>
@@ -126,8 +118,19 @@ export const Mark = memo(function Mark({
 });
 
 /** The eyes of a mood. */
-function Face({ mood, fill, size, blink }: { mood: Mood; fill: string; size: number; blink: number }): ReactElement {
-  const one = mood === 'one-eye-open' || mood === 'trying-next';
+function Face({
+  mood,
+  one,
+  fill,
+  size,
+  blink,
+}: {
+  mood: Mood;
+  one: boolean;
+  fill: string;
+  size: number;
+  blink: number;
+}): ReactElement {
   return (
     <>
       <Lid show={mood === 'still' || mood === 'drawing'}>
