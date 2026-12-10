@@ -163,8 +163,6 @@ interface TvSaved {
   start?: number;
   time?: number;
   zone?: GridState['zone'];
-  /** Wide: the drawer was open. */
-  drawer?: boolean;
   /** Phones: a category's page (else the categories), as its guide (else its channel list). */
   page?: boolean;
   guide?: boolean;
@@ -200,7 +198,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const wide = !u.stacked;
 
   // ── Layout: the drawer pushes the screen; the timeline keeps its scale and shows less time ──
-  const [drawer, setDrawer] = useState(() => wide && (saved?.drawer ?? !asked));
+  // Wide: open on a fresh visit that asked no category; closed when coming back (from full screen).
+  const [drawer, setDrawer] = useState(() => wide && !saved && !params.cat);
   const [page, setPage] = useState(() => !!saved?.page || !!asked);
   // A phone's page pulled down: Search in Channels, from a category's page in that category ("Channels · Sport").
   useSearchScope(entry && page ? { kind: 'channels', cat: entry.id, catName: entry.label } : undefined);
@@ -390,7 +389,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       start: x.start,
       time: x.time,
       zone: x.zone,
-      drawer: false,
       page,
       guide: asGuide,
     });
