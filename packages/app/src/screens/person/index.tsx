@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';
 import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
-import { nav, useLatest, type Params } from '../../nav';
+import { useLatest, type Params } from '../../nav';
 import { lru } from '../../platform';
-import { openTitle, perCatalog, useAvailable, useCatalog } from '../../state';
+import { perCatalog, useAvailable, useCatalog } from '../../state';
 import {
   BackPage,
   Button,
@@ -23,7 +23,7 @@ import {
   ringRoom,
   type CardItem,
 } from '../../ui';
-import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { strings } from './strings';
 
 // The last people opened, per catalog: Back to a person shows them at once.
@@ -90,8 +90,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
       if (!c) return;
       const focus = getCurrentFocusKey();
       save(focus ? { focus } : {});
-      openTitle(c);
-      nav.push('title', { id: c.id });
+      showTitle(c);
     },
     [save],
   );

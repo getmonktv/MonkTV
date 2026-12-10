@@ -23,7 +23,6 @@ import { nav, useKey, useLatest, type Params } from '../../nav';
 import { player, usePlay, type Zap } from '../../play';
 import { animation, platform } from '../../platform';
 import {
-  openTitle,
   recentHeroes,
   shownList,
   sources,
@@ -51,7 +50,7 @@ import {
   type CardShape,
   useChrome,
 } from '../../ui';
-import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { ContinueMenu, episodeLabel, useContinueCards } from '../../shell/continue';
 import { useAddonRows } from './addons';
@@ -543,8 +542,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       const title = titleAt(rowId, pos);
       if (title) {
         leave();
-        openTitle(title);
-        nav.push('title', { id: title.id });
+        showTitle(title);
       }
     },
     [leave, startTitle, t],
@@ -579,9 +577,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     [startTitle],
   );
   const openEntry = useCallback(
-    (p: Params) => {
+    (e: ContinueEntry) => {
       leave();
-      nav.push('title', p);
+      showTitle(e.title!, e.season);
     },
     [leave],
   );
@@ -643,8 +641,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     const h = heroNow.current;
     if (h) {
       leave();
-      openTitle(h);
-      nav.push('title', { id: h.id });
+      showTitle(h);
     }
   }, [leave]);
 

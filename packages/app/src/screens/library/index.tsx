@@ -12,18 +12,8 @@ import { ScrollView, View } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
-import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
-import {
-  FAVOURITES,
-  WATCHLIST,
-  lists,
-  openTitle,
-  useLists,
-  user,
-  useUser,
-  type ContinueEntry,
-  type ListInfo,
-} from '../../state';
+import { useBack, useKey, useLatest, type Params } from '../../nav';
+import { FAVOURITES, WATCHLIST, lists, useLists, user, useUser, type ContinueEntry, type ListInfo } from '../../state';
 import {
   PageTitle,
   Button,
@@ -57,9 +47,9 @@ import {
 } from '../../ui';
 import { OnMedia, media } from '../../ui/theme';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
-import { ContinueMenu, titlePage, useContinueCards } from '../../shell/continue';
+import { ContinueMenu, useContinueCards } from '../../shell/continue';
 import { ListMenu, ListNameDialog } from '../../shell/lists';
-import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { usePullSearch } from '../../shell/pull';
 import { openSearch } from '../../shell/sections';
 import { gridFit, gridRowH, posterGrid } from '../browse/model';
@@ -194,10 +184,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const press = useCallback(
     (x: Title, pos: number) => {
-      openTitle(x);
-      pushFrom<LibrarySaved>(save, { section, list: open, pos, sort: view.sort, kind: view.kind }, 'title', {
-        id: x.id,
-      });
+      save({ section, list: open, pos, sort: view.sort, kind: view.kind });
+      showTitle(x);
     },
     [save, section, open, view],
   );
@@ -226,7 +214,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       }
       place.current = at;
       leave();
-      nav.push('title', titlePage(cont[at]!));
+      showTitle(cont[at]!.title!, cont[at]!.season);
     },
     [cont, resuming, press, leave],
   );
@@ -274,10 +262,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [actions, startTitle],
   );
   const openEntry = useCallback(
-    (p: Params) => {
+    (e: ContinueEntry) => {
       if (actions) place.current = actions.pos;
       leave();
-      nav.push('title', p);
+      showTitle(e.title!, e.season);
     },
     [actions, leave],
   );

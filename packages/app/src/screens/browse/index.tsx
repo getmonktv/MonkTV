@@ -15,7 +15,7 @@ import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useLatest, type Params } from '../../nav';
 import { platform } from '../../platform';
-import { openTitle, perCatalog, recentHeroes, useAvailable, useCatalog, user, useUser } from '../../state';
+import { perCatalog, recentHeroes, useAvailable, useCatalog, user, useUser } from '../../state';
 import {
   Text,
   PageTitle,
@@ -32,7 +32,7 @@ import {
   type CardItem,
   type WordOption,
 } from '../../ui';
-import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { usePullSearch } from '../../shell/pull';
 import { useSearchScope } from '../../shell/scope';
@@ -377,8 +377,7 @@ function Rows({
       const title = titleAtNow.current(rowId, pos);
       if (!title) return;
       leave();
-      openTitle(title);
-      nav.push('title', { id: title.id });
+      showTitle(title);
     },
     [leave],
   );
@@ -417,15 +416,13 @@ function Rows({
     const h = heroNow.current;
     if (!h) return;
     leave();
-    openTitle(h);
-    nav.push('title', { id: h.id });
+    showTitle(h);
   }, [leave]);
   const onPressCell = useCallback(
     (x: Title, pos: number) => {
       place.current = { pos };
       leave();
-      openTitle(x);
-      nav.push('title', { id: x.id });
+      showTitle(x);
     },
     [leave],
   );

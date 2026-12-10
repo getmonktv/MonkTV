@@ -29,7 +29,6 @@ import {
   FAVOURITES,
   WATCHLIST,
   lists as userLists,
-  openTitle,
   playable,
   profiles,
   recentKey,
@@ -97,7 +96,7 @@ import {
   type CardShape,
   type GridCellArgs,
 } from '../../ui';
-import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import {
   ALL,
   alsoIn,
@@ -594,11 +593,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [save]);
   const state = useLatest({ kind, filters });
   const foundNow = useLatest(found);
-  const showTitle = useCallback(
+  const pressTitle = useCallback(
     (title: Title) => {
       leave();
-      openTitle(title);
-      nav.push('title', { id: title.id });
+      showTitle(title);
     },
     [leave],
   );
@@ -667,7 +665,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           items: titles ? titleCards(titles, watched) : undefined,
           press: (pos) => {
             const x = titles?.[pos];
-            if (x) showTitle(x);
+            if (x) pressTitle(x);
           },
         });
       }
@@ -680,7 +678,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       items: resultCards(list, watched, t),
       press: (pos) => {
         const x = list[pos];
-        if (x) showTitle(x);
+        if (x) pressTitle(x);
       },
     });
     const waiting = (id: string, label: string): Block => ({
@@ -828,7 +826,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     lt,
     lang,
     watched,
-    showTitle,
+    pressTitle,
     loading,
     ranked,
     people,
@@ -965,7 +963,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     ),
     [watched, fit.cell, posterH, capGap],
   );
-  const onPressCell = useCallback((x: Title) => showTitle(x), [showTitle]);
+  const onPressCell = useCallback((x: Title) => pressTitle(x), [pressTitle]);
   const onExit = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
     // Up from the first line: the filters.
     if (dir === 'up') void setFocus(CHIPS);

@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { createStore } from 'zustand/vanilla';
 import { nav, useTop, type Params } from '../nav';
-import { useSettings } from '../state';
+import type { Title } from '@monktv/catalog';
+import { openTitle, useSettings } from '../state';
 import { userMoves } from '../ui/keyRest';
 import { tabsBottom, useChrome, useUi, type Ui } from '../ui/theme';
 import { menuOn } from './routes';
@@ -125,4 +126,11 @@ export function useInitialFocus(key: string | undefined, ready = true): void {
 export function pushFrom<S>(save: (s: S) => void, state: S, ...to: Parameters<typeof nav.push>): void {
   save(state);
   nav.push(...to);
+}
+
+/** Opens a title's page, a series' on `season`: it draws its header from `t` at once and its detail and art start now
+ *  (`openTitle`). */
+export function showTitle(t: Title, season?: number): void {
+  openTitle(t);
+  nav.push('title', season !== undefined ? { id: t.id, season } : { id: t.id });
 }

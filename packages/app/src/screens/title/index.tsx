@@ -16,7 +16,6 @@ import { episodeAfter, player, usePlay } from '../../play';
 import {
   getCatalog,
   minutesLeft,
-  openTitle,
   lists,
   lookupHas,
   openedTitle,
@@ -67,7 +66,7 @@ import {
   useTo,
   useUi,
 } from '../../ui';
-import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { ListPicker } from '../../shell/lists';
 import { useWatchlist } from '../../shell/watchlist';
@@ -518,8 +517,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       const next = rowTitles.current[row]?.[pos];
       if (next && next.id !== id) {
         leave();
-        openTitle(next);
-        nav.push('title', { id: next.id });
+        showTitle(next);
       }
     },
     [leave, id],

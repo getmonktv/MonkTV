@@ -7,7 +7,7 @@ import type { MediaType, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { type Params } from '../../nav';
-import { openTitle, useCatalog } from '../../state';
+import { useCatalog } from '../../state';
 import {
   PageTitle,
   BackButton,
@@ -28,7 +28,7 @@ import {
   type ListFocus,
   type Ui,
 } from '../../ui';
-import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { FadeIn } from '../../live/parts';
 import { discoverRow, rowById, useGenres, useGridList, useRowPages, useWatched } from './data';
@@ -98,8 +98,8 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   const renderCell = usePosterCell(cell, posterH, row?.style === 'top10', watched);
   const onPress = useCallback(
     (x: Title, pos: number) => {
-      openTitle(x);
-      pushFrom<GridSaved>(save, { pos }, 'title', { id: x.id });
+      save({ pos });
+      showTitle(x);
     },
     [save],
   );

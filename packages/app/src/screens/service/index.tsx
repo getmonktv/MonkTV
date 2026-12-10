@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { View } from 'react-native';
 import type { MediaType, Row as CatalogRow, Title } from '@monktv/catalog';
 import { useStrings } from '../../i18n';
-import { nav, useLatest, type Params } from '../../nav';
-import { openTitle, useAvailable, useCatalog } from '../../state';
+import { useLatest, type Params } from '../../nav';
+import { useAvailable, useCatalog } from '../../state';
 import {
   BackPage,
   Button,
@@ -19,7 +19,7 @@ import {
   ringRoom,
   type CardItem,
 } from '../../ui';
-import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { firstRow } from '../home/model';
 import { strings } from './strings';
 
@@ -149,8 +149,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
       if (!title) return;
       const focus = getCurrentFocusKey();
       save(focus ? { focus } : {});
-      openTitle(title);
-      nav.push('title', { id: title.id });
+      showTitle(title);
     },
     [shown, save],
   );

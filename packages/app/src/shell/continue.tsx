@@ -4,8 +4,7 @@
 // plays it (the screen's `useStartTitle`).
 import { useMemo, type ReactElement } from 'react';
 import { episodeCode, useStrings } from '../i18n';
-import type { Params } from '../nav';
-import { minutesLeft, openTitle, user, type ContinueEntry, type UserEntry } from '../state';
+import { minutesLeft, user, type ContinueEntry, type UserEntry } from '../state';
 import type { CardItem } from '../ui';
 import { CardMenu } from './CardMenu';
 
@@ -44,16 +43,8 @@ export function useContinueCards(cont: readonly ContinueEntry[], large = false):
   );
 }
 
-/** The title page of a Continue watching card, ready to open complete (`openTitle`): a series' on the episode's
- *  season. The params of `nav.push('title', …)`. */
-export function titlePage(e: ContinueEntry): Params {
-  const x = e.title!;
-  openTitle(x);
-  return e.season !== undefined ? { id: x.id, season: e.season } : { id: x.id };
-}
-
 /** A held Continue watching card's menu. `play(e, true)` plays it from the start (offered when it resumes), `open` opens
- *  its title page (`titlePage`), `onRemove` runs just before it leaves Continue watching (the focus' next place). */
+ *  its title page (a series' on the episode's season), `onRemove` runs just before it leaves Continue watching (the focus' next place). */
 export function ContinueMenu({
   id,
   entry,
@@ -66,7 +57,7 @@ export function ContinueMenu({
   id: string;
   entry: ContinueEntry;
   play(e: ContinueEntry, fromStart: boolean): void;
-  open(params: Params): void;
+  open(e: ContinueEntry): void;
   onClose(): void;
   onDone?(what: 'watchlist' | 'watched' | 'lists'): void;
   onRemove?(): void;
@@ -78,7 +69,7 @@ export function ContinueMenu({
       onClose={onClose}
       onDone={onDone}
       onStartOver={!entry.upNext && user.resumeAt(entry.key) !== undefined ? () => play(entry, true) : undefined}
-      onInfo={() => open(titlePage(entry))}
+      onInfo={() => open(entry)}
       onDismiss={() => {
         onClose();
         onRemove?.();
