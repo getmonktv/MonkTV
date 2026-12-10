@@ -60,7 +60,9 @@ export interface EpisodeMark {
 interface RowProps {
   ep: Episode;
   pos: number;
-  mark: EpisodeMark;
+  watched: boolean;
+  /** How far it was watched (0-1), when it is in progress. */
+  progress?: number;
   /** What Play resumes: its number is sealed. */
   sealed: boolean;
   images: boolean;
@@ -74,7 +76,8 @@ interface RowProps {
 const EpisodeRow = memo(function EpisodeRow({
   ep,
   pos,
-  mark,
+  watched,
+  progress,
   sealed,
   images,
   u,
@@ -113,16 +116,16 @@ const EpisodeRow = memo(function EpisodeRow({
         <>
           <Fade edge="bottom" to="scrim" size={still.height * 0.4} />
           <View
-            style={{ position: 'absolute', left: 8, bottom: mark.progress ? 2 * pad + 4 : 8 }}
+            style={{ position: 'absolute', left: 8, bottom: progress ? 2 * pad + 4 : 8 }}
             testID={`title-ep-${pos}-play`}
           >
             <Icon name="seal" size={u.size(16, 24)} color={media.accent} />
           </View>
         </>
       ) : null}
-      {mark.progress ? (
+      {progress ? (
         <View style={{ position: 'absolute', left: pad, right: pad, bottom: pad }}>
-          <Progress value={mark.progress} onArt />
+          <Progress value={progress} onArt />
         </View>
       ) : null}
     </View>
@@ -136,7 +139,7 @@ const EpisodeRow = memo(function EpisodeRow({
       >
         {ep.name}
       </Text>
-      {mark.watched ? (
+      {watched ? (
         <View style={{ marginLeft: u.size(6, 12) }} testID={`title-ep-${pos}-done`} accessibilityLabel={t.watched}>
           <Icon name="check" size={u.size(16, 26)} color={color.bone} />
         </View>
@@ -165,9 +168,9 @@ const EpisodeRow = memo(function EpisodeRow({
       <View style={{ width: u.size(8, 16) }} />
       <IconButton
         icon="check"
-        label={mark.watched ? t.watched : t.markWatched}
+        label={watched ? t.watched : t.markWatched}
         hint
-        on={mark.watched}
+        on={watched}
         focusKey={`${episodeKey(pos)}-w`}
         onPress={() => onWatched(pos)}
         testID={`title-ep-${pos}-watched`}
@@ -419,7 +422,8 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
                   key={pos}
                   ep={ep}
                   pos={pos}
-                  mark={marks[pos] ?? NONE}
+                  watched={!!marks[pos]?.watched}
+                  progress={marks[pos]?.progress}
                   sealed={!!p.resumes && ep.season === p.resumes.season && ep.episode === p.resumes.episode}
                   images={pos >= imagesFrom && pos <= imagesTo}
                   u={u}
@@ -437,5 +441,3 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
     </View>
   );
 });
-
-const NONE: EpisodeMark = { watched: false };
