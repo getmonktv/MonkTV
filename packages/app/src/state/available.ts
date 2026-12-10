@@ -96,21 +96,25 @@ function watch(): void {
 }
 const list = (): Promise<Source[]> => (enabled ??= sources.enabled());
 
+/** `f` on the next tick, once however many times it is asked for before then. */
+const nextTick = (f: () => void): (() => void) => {
+  let on = false;
+  return () => {
+    if (on) return;
+    on = true;
+    setTimeout(() => {
+      on = false;
+      f();
+    }, 0);
+  };
+};
 const flush = (): void => {
   const q = queue;
   queue = [];
   q.forEach((f) => f());
 };
-let soon = false;
 /** A list waits: the batch goes now, not at the next idle moment. */
-function flushSoon(): void {
-  if (soon) return;
-  soon = true;
-  setTimeout(() => {
-    soon = false;
-    flush();
-  }, 0);
-}
+const flushSoon = nextTick(flush);
 
 /** The kept answer: null when not asked yet. */
 export function knownHas(t: Title): Has | null {
@@ -182,15 +186,7 @@ export async function lookupHas(t: Title, signal: AbortSignal): Promise<Has> {
 
 /** Titles some list waits for: their answers wake the lists (`known`), once per batch. */
 const waited = new Set<string>();
-let waking = false;
-function wake(): void {
-  if (waking) return;
-  waking = true;
-  setTimeout(() => {
-    waking = false;
-    availability.setState((s) => ({ known: s.known + 1 }));
-  }, 0);
-}
+const wake = nextTick(() => availability.setState((s) => ({ known: s.known + 1 })));
 
 /** Each list's answer, by the list itself, with the answers' generation. */
 const shownOf = new WeakMap<readonly Title[], { gen: number; out: readonly Title[] }>();
