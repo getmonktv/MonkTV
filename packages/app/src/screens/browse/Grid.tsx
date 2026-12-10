@@ -9,6 +9,7 @@ import { rowTitle } from '../../i18n/rows';
 import { type Params } from '../../nav';
 import { useCatalog } from '../../state';
 import {
+  Appear,
   PageTitle,
   BackButton,
   Button,
@@ -30,7 +31,6 @@ import {
 } from '../../ui';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
-import { FadeIn } from '../../live/parts';
 import { discoverRow, rowById, useGenres, useGridList, useRowPages, useWatched } from './data';
 import { filtersOf, posterGrid } from './model';
 import { strings } from './strings';
@@ -274,7 +274,7 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
   }
   return (
     <FocusGroup focusKey={`${id}-grid`} style={{ flex: 1 }}>
-      <FadeIn on={skeleton.current}>
+      <Appear after={skeleton.current} style={{ flex: 1 }}>
         <PosterGrid
           items={items}
           cols={cols}
@@ -292,7 +292,7 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
           footer={more}
           testID={`${id}-grid`}
         />
-      </FadeIn>
+      </Appear>
     </FocusGroup>
   );
 }

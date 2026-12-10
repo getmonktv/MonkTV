@@ -46,11 +46,19 @@ export function useSpin(active: boolean, lapMs: number = motion.lapMs): unknown 
  *  Wipe): the wipe is 0 → 360 at mount, the first run's thirds 120, 240 and 360. */
 export const useSweep = (deg: number, from?: number) => animation.useSweep(deg, from);
 
-/** Its children fade in once at mount when `after` (they replace a skeleton or an empty slot); at once otherwise. */
-export function Appear({ after, children }: { after: boolean; children: ReactNode }): ReactElement {
-  return (
-    <MotionView style={useFrom(after ? { opacity: 0 } : undefined, motion.fadeMs) as ViewStyle}>{children}</MotionView>
-  );
+/** Its children fade in once at mount when `after` (they replace a skeleton or an empty slot); at once otherwise.
+ *  `style` lays out the wrapper. */
+export function Appear({
+  after,
+  style,
+  children,
+}: {
+  after: boolean;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}): ReactElement {
+  const enter = useFrom(after ? { opacity: 0 } : undefined, motion.fadeMs) as ViewStyle;
+  return <MotionView style={style ? [style, enter] : enter}>{children}</MotionView>;
 }
 
 /** How long a slot waits for what decides it (the detail, a logo) before it settles on what it has. */

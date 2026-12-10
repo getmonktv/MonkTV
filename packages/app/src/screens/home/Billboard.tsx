@@ -1,12 +1,13 @@
 // The billboard: the hero over its backdrop, with Play and More info. It only shows; the screen decides what. Phones
 // swipe through the visit's heroes (a pager of art; the text, buttons and dots follow the page). Before the first hero
 // is known, a pulsing skeleton holds the same places.
-import { memo, useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { useImdbRating } from '../../state';
 import { useLang } from '../../i18n';
 import {
+  Appear,
   Button,
   Facts,
   FocusContext,
@@ -19,9 +20,7 @@ import {
   Text,
   color,
   Fade,
-  motion,
   useFocusable,
-  useFrom,
   useUi,
   type Ui,
 } from '../../ui';
@@ -49,11 +48,8 @@ interface BillboardProps {
 /** The phone billboard's height. */
 const phoneHeight = (u: Ui): number => Math.round(Math.min(u.width * 1.05, u.height * 0.5));
 
-/** Text that fades in whenever the hero changes (keyed by the title). */
-function FadeIn({ children }: { children: ReactNode }): ReactElement {
-  const enter = useFrom({ opacity: 0 }, motion.fadeMs);
-  return <MotionView style={[{ pointerEvents: 'none' }, enter as object]}>{children}</MotionView>;
-}
+/** The hero's text takes no touches; it fades in whenever the hero changes (an Appear keyed by the title). */
+const passThrough = { pointerEvents: 'none' } as const;
 
 export const Billboard = memo(function Billboard({
   id = 'home',
@@ -145,7 +141,7 @@ export const Billboard = memo(function Billboard({
           }}
         >
           {title ? (
-            <FadeIn key={title.id}>
+            <Appear key={title.id} after style={passThrough}>
               <View style={{ marginBottom: 10 }}>
                 <Logo
                   uri={logo}
@@ -159,7 +155,7 @@ export const Billboard = memo(function Billboard({
                 </Logo>
               </View>
               <Facts title={d ?? title} detail={d} imdb={imdb} center genres={2} testID={`${id}-facts`} />
-            </FadeIn>
+            </Appear>
           ) : (
             <PhoneSkeleton id={id} />
           )}
@@ -184,7 +180,7 @@ export const Billboard = memo(function Billboard({
       testID={`${id}-billboard`}
     >
       {title ? (
-        <FadeIn key={title.id}>
+        <Appear key={title.id} after style={passThrough}>
           <View style={{ marginBottom: u.px(20) }}>
             <Logo uri={logo} pending={!d} width={u.px(900)} height={u.px(180)} logoWidth={u.px(620)}>
               {name}
@@ -198,7 +194,7 @@ export const Billboard = memo(function Billboard({
               </Text>
             ) : null}
           </View>
-        </FadeIn>
+        </Appear>
       ) : (
         <WideSkeleton id={id} u={u} textH={textH} />
       )}
@@ -346,7 +342,7 @@ export const About = memo(function About({
   if (!title) return null;
   const overview = d?.overview || title.overview;
   return (
-    <FadeIn key={title.id}>
+    <Appear key={title.id} after style={passThrough}>
       <View style={{ marginTop: u.px(14), marginBottom: -u.px(10) }}>
         <Facts title={d ?? title} detail={d} imdb={imdb} genres={1} testID="home-about-facts" />
       </View>
@@ -355,6 +351,6 @@ export const About = memo(function About({
           {overview}
         </Text>
       ) : null}
-    </FadeIn>
+    </Appear>
   );
 });

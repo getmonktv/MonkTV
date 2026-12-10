@@ -43,6 +43,7 @@ import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } fro
 import { moveName } from '../../state/settings';
 import { toggleHidden } from '../settings/model';
 import {
+  Appear,
   PageTitle,
   font,
   Button,
@@ -123,7 +124,6 @@ import {
   BAR_H,
   RowCell,
   EmptyLive,
-  FadeIn,
   LogoPlate,
   MiniPlayer,
   NumberOverlay,
@@ -893,7 +893,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       <Ruler store={store} width={timeline} onNow={toNow} onDay={wide ? undefined : () => setSheet(true)} />
       <View style={{ height: 1, backgroundColor: color.hairline }} />
       <View style={{ flex: 1 }} testID="tv-rows">
-        <FadeIn on={skeleton.current}>
+        <Appear after={skeleton.current} style={{ flex: 1 }}>
           {rows.length ? (
             <RowList
               ref={list}
@@ -913,7 +913,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               {t.noChannels}
             </Text>
           )}
-        </FadeIn>
+        </Appear>
         <NowLine store={store} />
       </View>
     </View>

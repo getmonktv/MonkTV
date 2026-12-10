@@ -1,7 +1,7 @@
 // Live TV pieces shared by TV, Search and the player: the logo plate, the channel name with its provider tag, the
 // channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box under the header), the
 // last-channel card and the number overlay.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -45,7 +45,6 @@ import {
   media,
   motion,
   pe,
-  useFrom,
   useLift,
   themed,
   toast,
@@ -668,12 +667,6 @@ export function EmptyLive({
       />
     </View>
   );
-}
-
-/** Content that replaces a skeleton fades in (once, when it mounts); content that was there already shows at once. */
-export function FadeIn({ on, children }: { on: boolean; children: ReactNode }): ReactElement {
-  const enter = useFrom(on ? { opacity: 0 } : undefined, motion.fadeMs);
-  return <MotionView style={[{ flex: 1 }, enter as object]}>{children}</MotionView>;
 }
 
 /** As many skeleton lines as fill `height`. */
