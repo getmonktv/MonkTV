@@ -17,7 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Look } from '@monktv/platform/types';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
@@ -29,7 +29,6 @@ import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 
-const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 const SHADOW = {
   shadowColor: '#000',
   shadowOpacity: 0.25,
@@ -158,7 +157,7 @@ export const Stack = memo(function Stack({
     <FocusContext.Provider value={focusKey}>
       <View
         ref={ref}
-        style={[FILL, { left, top: barH }]}
+        style={[StyleSheet.absoluteFill, { left, top: barH }]}
         {...(swipe ? (pan.handlers as object) : {})}
         {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
       >
@@ -171,7 +170,7 @@ export const Stack = memo(function Stack({
               <Page
                 gone={gone}
                 style={[
-                  FILL,
+                  StyleSheet.absoluteFill,
                   { backgroundColor: route.video || barH ? 'transparent' : color.ink },
                   // Only while a swipe or its slide runs: afterwards every page rests where it is. The page that moves
                   // casts a shadow on the one below (iOS).
@@ -181,7 +180,9 @@ export const Stack = memo(function Stack({
               >
                 {route.video || !barH ? null : (
                   // The page's colour runs on under the top bar: one page, no seam.
-                  <View style={[FILL, { top: -barH, backgroundColor: color.ink, pointerEvents: 'none' }]} />
+                  <View
+                    style={[StyleSheet.absoluteFill, { top: -barH, backgroundColor: color.ink, pointerEvents: 'none' }]}
+                  />
                 )}
                 {route.video ? null : <Grain />}
                 <PushedContext.Provider value={e.key !== stack[0]!.key}>
@@ -192,7 +193,13 @@ export const Stack = memo(function Stack({
                   </EntryContext.Provider>
                 </PushedContext.Provider>
                 {!isTop && peek ? (
-                  <MotionView style={[FILL, { backgroundColor: '#000', pointerEvents: 'none' }, pan.shade as object]} />
+                  <MotionView
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: '#000', pointerEvents: 'none' },
+                      pan.shade as object,
+                    ]}
+                  />
                 ) : null}
               </Page>
             </Activity>

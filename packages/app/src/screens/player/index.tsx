@@ -19,7 +19,7 @@
 // Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import type { BrowserLimit } from '@monktv/player/types';
 import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -231,7 +231,7 @@ function useProgramme(p: Playing | undefined, now: number): { now?: Programme; n
   return { now: out.now, next: out.next, known: true };
 }
 
-const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+const fill = StyleSheet.absoluteFill;
 
 function failureText(
   t: PlayerStrings,

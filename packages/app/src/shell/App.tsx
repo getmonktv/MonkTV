@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Key } from '@monktv/platform/types';
-import { View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform, Root, Tabs } from '../platform';
 import { underPage, VideoSurface } from '@monktv/player';
@@ -56,7 +56,6 @@ import { videoBox } from './video';
 import { useStore } from 'zustand';
 
 const EXIT_PROMPT_MS = 4000;
-const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 /** Hidden, never 0×0 (the player's rule). */
 const HIDDEN = { position: 'absolute', left: 0, top: 0, width: 1, height: 1, opacity: 0 } as const;
 
@@ -309,7 +308,7 @@ function Shell(): ReactElement {
       <VideoSurface
         style={
           route.video === 'full'
-            ? { ...FILL, backgroundColor: media.ink }
+            ? { ...StyleSheet.absoluteFill, backgroundColor: media.ink }
             : route.video === 'box' && box
               ? { position: 'absolute', ...box, top: box.top + frame.bar, backgroundColor: media.ink }
               : HIDDEN
@@ -376,7 +375,7 @@ function LaunchCopy({ done }: { done(): void }): ReactElement {
   return (
     <MotionView
       style={[
-        FILL,
+        StyleSheet.absoluteFill,
         { backgroundColor: BRAND.night, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
         fade as object,
       ]}
@@ -415,7 +414,11 @@ function Handoff({ at }: { at: { x: number; y: number; size: number } }): ReactE
   const fade = useTo({ opacity: step === 2 ? 0 : 1 }, 200, 'linear');
   return (
     <MotionView
-      style={[FILL, { backgroundColor: color.ink, pointerEvents: 'none', zIndex: 20 }, fade as object]}
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: color.ink, pointerEvents: 'none', zIndex: 20 },
+        fade as object,
+      ]}
       testID="setup-handoff"
     >
       <Grain />

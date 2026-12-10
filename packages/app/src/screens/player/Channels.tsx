@@ -7,7 +7,7 @@
 // go on to the player. Touch: ✕ or a tap on the picture closes; where the guide column does not fit (phones, a tablet in
 // portrait) ⓘ on a row opens its schedule (days, programmes); phones show the category pill instead of the column.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel, type Programme } from '@monktv/sources';
@@ -64,7 +64,7 @@ interface ChannelsProps {
   pass(e: KeyEvent): boolean;
 }
 
-const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+const fill = StyleSheet.absoluteFill;
 
 export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement {
   const frame = useFrame();
