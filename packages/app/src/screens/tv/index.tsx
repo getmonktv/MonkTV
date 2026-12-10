@@ -1614,10 +1614,8 @@ function ChannelMenu({
   const now = nowSec();
   const fav = useUser((s) => !!s.entries[row.key]?.fav);
   useGuideFor(guide, row.channel.id);
-  const progs = windowOf(guide, row.channel.id, now - 60, now + 12 * 3600) ?? [];
-  const at = programmeAt(progs, now);
-  const onAir = at >= 0 && progs[at]!.start <= now && progs[at]!.end > now ? progs[at] : undefined;
-  const next = onAir ? progs[at + 1] : at >= 0 && progs[at]!.start > now ? progs[at] : undefined;
+  const [onAir, after] = guide?.nowNext(row.channel.id, now) ?? [];
+  const next = after && after.start < now + 12 * 3600 ? after : undefined;
   const restart = onAir && (row.channel.catchupDays ?? 0) > 0 ? onAir : undefined;
   return (
     <Dialog title={channelLabel(row.channel).name} focusKey="tv-menu" onClose={onClose} testID="tv-menu">
