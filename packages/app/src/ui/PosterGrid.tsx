@@ -89,20 +89,16 @@ interface CellProps<T> {
   item: T;
   ctx: CellContext<T>;
 }
-interface CellContext<T> {
-  focus: ListFocus;
-  cols: number;
+type CellContext<T> = Pick<
+  PosterGridProps<T>,
+  'focus' | 'cols' | 'renderCell' | 'onPress' | 'onLongPress' | 'onFocusItem' | 'onExit'
+> & {
   count: number;
   width: number;
   gap: number;
-  renderCell(args: GridCellArgs<T>): ReactNode;
-  onPress(item: T, pos: number): void;
-  onLongPress?(item: T, pos: number): void;
-  onFocusItem?(item: T, pos: number): void;
-  onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
   nearEnd(pos: number): void;
   ahead(pos: number): void;
-}
+};
 
 function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
   const show = useShowFocus();
