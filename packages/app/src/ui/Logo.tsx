@@ -32,8 +32,8 @@ export const Logo = memo(function Logo(p: {
     !wait ? 'name' : uri && platform.imageCached(uri) ? 'logo' : undefined,
   );
   const late = useRef(pick === undefined);
-  // Waited long enough (a slow detail or image): the name, for good.
-  const settled = useSettled(!wait);
+  // Until the pick is decided, waited long enough (a slow detail or image): the name, for good.
+  const settled = useSettled(!wait || pick !== undefined);
   useEffect(() => {
     if (settled) setPick((x) => x ?? 'name');
   }, [settled]);
