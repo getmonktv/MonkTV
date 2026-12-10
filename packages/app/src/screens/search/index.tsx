@@ -24,7 +24,6 @@ import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useBack, useKey, usePushed, useLatest, type Params } from '../../nav';
-import { messageTone, player, playStrings } from '../../play';
 import {
   FAVOURITES,
   WATCHLIST,
@@ -39,7 +38,7 @@ import {
   useAvailable,
   user,
 } from '../../state';
-import { liveChoice, nowSec, startLive, useLive, useNow } from '../../live/data';
+import { liveChoice, nowSec, playLive, startLive, useLive, useNow } from '../../live/data';
 import {
   matchGroups,
   nowNextOf,
@@ -91,7 +90,6 @@ import {
   glides,
   rowHeight,
   setFocus,
-  toast,
   type CardItem,
   type CardShape,
   type GridCellArgs,
@@ -249,7 +247,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const t = useStrings(strings);
   const bt = useStrings(browseStrings);
   const lt = useStrings(liveStrings);
-  const pt = useStrings(playStrings);
   const lang = useLang();
   const catalog = useCatalog();
   const discover = catalog.supports('discover');
@@ -605,12 +602,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     (row: LiveRow, list: Rows | readonly LiveRow[], catchup?: Programme) => {
       leave();
       nav.push('player');
-      void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
-        if (!out.ok && 'message' in out && nav.top().screen === 'search')
-          toast(pt.failures[out.message].toast, messageTone(out.message));
-      });
+      playLive(row.source, row.channel, { zap: list, catchup }, 'search');
     },
-    [leave, pt],
+    [leave],
   );
   const [schedule, setSchedule] = useState<ProgrammeResult | undefined>(undefined);
   const openCategory = useCallback((e: RailEntry) => {

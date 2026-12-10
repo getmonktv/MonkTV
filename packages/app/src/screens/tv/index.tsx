@@ -31,7 +31,7 @@ import type { DragX, DragXOptions } from '@monktv/platform/types';
 import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
 import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
-import { messageTone, player, playStrings } from '../../play';
+import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
@@ -69,7 +69,6 @@ import {
   focusIfLost,
   getCurrentFocusKey,
   setFocus,
-  toast,
   useUi,
   RowList,
   type RowListRef,
@@ -80,6 +79,7 @@ import {
 } from '../../ui';
 import {
   nowSec,
+  playLive,
   playsAlready,
   startLive,
   useDescription,
@@ -188,7 +188,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const { u } = frame;
   const t = useStrings(strings);
   const lt = useStrings(liveStrings);
-  const pt = useStrings(playStrings);
   const kids = useKids();
   // A category opened from Search shows its channels.
   const asked = saved ? undefined : params.cat;
@@ -408,12 +407,9 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       if (here) return;
       const shown = latest.current.rows;
       const list = zap ?? (shown.indexOf(row.source.entry.id, row.channel) >= 0 ? shown : [row]);
-      void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
-        if (!out.ok && 'message' in out && nav.top().screen === 'tv')
-          toast(pt.failures[out.message].toast, messageTone(out.message));
-      });
+      playLive(row.source, row.channel, { zap: list, catchup }, 'tv');
     },
-    [full, pt],
+    [full],
   );
   const press = useCallback(
     (pos: number, where: 'ch' | 'epg', p?: Programme) => {

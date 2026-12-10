@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { onChannelsChanged, type Guide, type Programme, type Source } from '@monktv/sources';
-import { useStrings } from '../i18n';
-import { player } from '../play';
+import { onChannelsChanged, type Channel, type Guide, type Programme, type Source } from '@monktv/sources';
+import { currentLang, useStrings } from '../i18n';
+import { nav, type ScreenId } from '../nav';
+import { messageTone, player, playStrings } from '../play';
 import {
   adultShown,
   openGroups,
@@ -40,7 +41,7 @@ import {
   type SourceLive,
 } from './model';
 import { strings } from './strings';
-import { atRest } from '../ui';
+import { atRest, toast } from '../ui';
 
 export interface LiveData {
   sources: readonly SourceLive[];
@@ -313,6 +314,20 @@ export function playsAlready(key: string): boolean {
   const s = player.getState();
   const p = s.playing;
   return !!p && p.kind === 'channel' && !p.catchup && p.userKey === key && !s.failure;
+}
+
+/** Plays a live channel. A failure shows as a toast while `on`, the screen that asked, is still on top (any screen
+ *  when omitted); the player screen shows its own failures. */
+export function playLive(
+  source: Source,
+  channel: Channel,
+  opt?: Parameters<typeof player.playChannel>[2],
+  on?: ScreenId,
+): void {
+  void player.playChannel(source, channel, opt).then((out) => {
+    if (out.ok || !('message' in out) || (on !== undefined && nav.top().screen !== on)) return;
+    toast((playStrings[currentLang()] ?? playStrings.en).failures[out.message].toast, messageTone(out.message));
+  });
 }
 
 // ── Guides ──

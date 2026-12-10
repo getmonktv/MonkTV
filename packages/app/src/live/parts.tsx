@@ -8,16 +8,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
 import { nav, useLatest } from '../nav';
-import {
-  messageTone,
-  player,
-  playStrings,
-  usePlay,
-  usePlayback,
-  useWaiting,
-  type PlayMessage,
-  type Playing,
-} from '../play';
+import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../play';
 import { sources, user, useKids, useSources, useUser } from '../state';
 import { channelSnapshot } from '../state/user';
 import {
@@ -48,7 +39,6 @@ import {
   pe,
   useLift,
   themed,
-  toast,
   usePalette,
   useUi,
   Fade,
@@ -59,7 +49,7 @@ import {
 import { useFrame, useInitialFocus } from '../shell/screen';
 import { openSettings } from '../shell/sections';
 import { useVideoBox, type VideoBox } from '../shell/video';
-import { useGuideFor, useLiveData, useNow, useRow } from './data';
+import { playLive, useGuideFor, useLiveData, useNow, useRow } from './data';
 import {
   liveRow,
   matchGroups,
@@ -701,12 +691,9 @@ export function usePreview(box: VideoBox | undefined): Preview {
 }
 
 /** Opens the preview's channel again (Try again, Play again). */
-function replay(item: Extract<Playing, { kind: 'channel' }>, onFail?: (m: PlayMessage) => void): void {
+function replay(item: Extract<Playing, { kind: 'channel' }>): void {
   void sources.get(item.sourceId).then((source) => {
-    if (!source) return;
-    void player.playChannel(source, item.channel).then((out) => {
-      if (!out.ok && 'message' in out) onFail?.(out.message);
-    });
+    if (source) playLive(source, item.channel);
   });
 }
 
@@ -767,7 +754,7 @@ export function MiniPlayer({
   const nn = nowNextOf(guide, item.channel.id, now);
   const onAir = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
   const plate = !plays || preview.stopped !== undefined;
-  const again = (): void => replay(item, (m) => toast(pt.failures[m].toast, messageTone(m)));
+  const again = (): void => replay(item);
   const btn = 44;
   // Over video (or its plate): the media palette, in every theme.
   return (
