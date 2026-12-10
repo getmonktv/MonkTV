@@ -17,7 +17,6 @@ export const REST_MS = 2000;
  *  `column` is the text's width on its left. */
 export interface HeroBox {
   left: number;
-  top: number;
   width: number;
   height: number;
   column: number;
@@ -26,7 +25,6 @@ export function heroBox(u: Ui, frame: Frame): HeroBox {
   if (u.stacked) {
     return {
       left: 0,
-      top: 0,
       width: u.width,
       height: frame.top + Math.round((u.width * 9) / 16),
       column: u.width - 2 * u.gutter,
@@ -34,7 +32,7 @@ export function heroBox(u: Ui, frame: Frame): HeroBox {
   }
   const width = Math.round((u.width - frame.rail) * 0.6);
   const left = u.width - frame.rail - width;
-  return { left, top: 0, width, height: Math.round((width * 9) / 16), column: left - u.gutter - u.px(48) };
+  return { left, width, height: Math.round((width * 9) / 16), column: left - u.gutter - u.px(48) };
 }
 
 /** What the muted preview in the media box needs to go on. */

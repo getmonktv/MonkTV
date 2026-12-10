@@ -215,7 +215,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       <View
         style={{
           width: box.column,
-          minHeight: box.top + box.height,
+          minHeight: box.height,
           paddingTop: frame.top + u.px(48),
           justifyContent: 'flex-end',
         }}

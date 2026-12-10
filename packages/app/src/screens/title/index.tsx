@@ -684,7 +684,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   onActions={setInside}
                 />
                 {/* After the header, so nothing of it lies over the box. */}
-                <MotionView style={[boxStyle(u, box), dimBox as object]} testID="title-box">
+                <MotionView style={[boxStyle(box), dimBox as object]} testID="title-box">
                   <Backdrop uri={backdrop} width={box.width} height={box.height} />
                   {run === 'preview' && top && ids ? (
                     <Trailer
@@ -823,11 +823,12 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
  *  everywhere). They dim with the box. */
 function Seams({ u, box, dim }: { u: Ui; box: HeroBox; dim: unknown }): ReactElement {
   const band = u.size(120, 240);
-  const top = u.stacked ? 0 : box.top;
   return (
     <MotionView style={[{ position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' }, dim as object]}>
-      {u.stacked ? null : <Fade edge="right" size={band} style={{ top, left: box.left - band, height: box.height }} />}
-      <Fade edge="top" size={band} style={{ top: top + box.height, left: box.left, width: box.width }} />
+      {u.stacked ? null : (
+        <Fade edge="right" size={band} style={{ top: 0, left: box.left - band, height: box.height }} />
+      )}
+      <Fade edge="top" size={band} style={{ top: box.height, left: box.left, width: box.width }} />
     </MotionView>
   );
 }
@@ -900,11 +901,11 @@ function FullTrailer({
 
 /** The media box inside the page: at its top on a phone (the bar is above the scroll view), top-right on wide screens.
  *  Media stay dark in every theme. */
-const boxStyle = (u: Ui, box: HeroBox) =>
+const boxStyle = (box: HeroBox) =>
   ({
     position: 'absolute',
     left: box.left,
-    top: u.stacked ? 0 : box.top,
+    top: 0,
     width: box.width,
     height: box.height,
     overflow: 'hidden',
@@ -935,11 +936,11 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
     );
   return (
     <Pulse testID="title-loading" style={{ paddingLeft: u.gutter }}>
-      <Skel w={box.width} h={box.height} r={0} style={{ position: 'absolute', left: box.left, top: box.top }} />
+      <Skel w={box.width} h={box.height} r={0} style={{ position: 'absolute', left: box.left, top: 0 }} />
       <View
         style={{
           width: box.column,
-          minHeight: box.top + box.height,
+          minHeight: box.height,
           paddingTop: frame.top + u.px(48),
           justifyContent: 'flex-end',
         }}

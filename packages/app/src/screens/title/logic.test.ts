@@ -200,9 +200,9 @@ describe('media box and trailers', () => {
 
   it('puts the box from the top edge on phones (16:9 under the status bar) and a 16:9 box of at least 200×200 top-right on wide screens', () => {
     const phone = uiFor(390, 844, false, false);
-    expect(heroBox(phone, frameOf(phone, 47))).toEqual({ left: 0, top: 0, width: 390, height: 47 + 219, column: 358 });
+    expect(heroBox(phone, frameOf(phone, 47))).toEqual({ left: 0, width: 390, height: 47 + 219, column: 358 });
     const tv = uiFor(1920, 1080, true, false);
-    expect(heroBox(tv, frameOf(tv))).toEqual({ left: 723, top: 0, width: 1085, height: 610, column: 611 });
+    expect(heroBox(tv, frameOf(tv))).toEqual({ left: 723, width: 1085, height: 610, column: 611 });
     for (const [w, h, isTV] of [
       [1280, 720, true],
       [1024, 768, false],
