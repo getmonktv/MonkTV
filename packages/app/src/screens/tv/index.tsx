@@ -128,7 +128,7 @@ import {
   MiniPlayer,
   NumberOverlay,
   ResumeCard,
-  RailCell,
+  useRailCell,
   fill,
   sizes as liveSizes,
   toggleFavourite,
@@ -1138,16 +1138,7 @@ function Drawer({
   onExit(dir: string): boolean;
 }): ReactElement {
   const u = useUi();
-  const marked = useState(() => createStore<{ id?: string }>(() => ({ id: chosen })))[0];
-  useEffect(() => {
-    marked.setState({ id: chosen });
-  }, [marked, chosen]);
-  const render = useCallback(
-    ({ item, focused }: { item: RailEntry; focused: boolean }) => (
-      <RailCell entry={item} focused={focused} chosen={marked} />
-    ),
-    [marked],
-  );
+  const render = useRailCell(chosen);
   return (
     <FocusList
       items={items}

@@ -374,7 +374,7 @@ const ChannelCell = memo(function ChannelCell({
 });
 
 /** One rail entry: its name and count; the chosen one is bright with a bar. */
-export const RailCell = memo(function RailCell({
+const RailCell = memo(function RailCell({
   entry,
   focused,
   chosen,
