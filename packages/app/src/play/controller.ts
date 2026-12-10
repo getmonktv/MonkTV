@@ -508,7 +508,9 @@ export function createPlayController(d: PlayDeps): PlayController {
     );
     return Promise.race([asked, late]);
   };
-  const begin = (req?: TitleRequest): number => {
+  /** Ends what the last request started (its question, walk, search and CH± wait) and starts `req`; `patch` is the new
+   *  request's state, by default working. stop() ends everything with no request and nothing working. */
+  const begin = (req?: TitleRequest, patch: Partial<PlayState> = { working: true }): number => {
     settle('superseded');
     // What played keeps its position: the next open (another source, another episode) resumes it.
     saveProgress();
@@ -520,7 +522,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     cancelZap();
     // A search still waiting for the source list never starts after this request.
     ++searches;
-    store.setState({ working: true, failure: undefined, zapping: undefined, asked: req, retry: undefined });
+    store.setState({ ...patch, failure: undefined, zapping: undefined, asked: req, retry: undefined });
     return ++gen;
   };
   const fail = (g: number, reason: PlayMessage, detail?: string, browser?: BrowserLimit): PlayOutcome => {
@@ -960,23 +962,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       if (store.getState().found?.userKey === userKey && keyOf(request) !== userKey) dropSearch();
     },
     async stop() {
-      settle('superseded');
-      saveProgress();
-      ++gen;
-      walk?.abort();
-      walk = undefined;
-      request = undefined;
-      ++searches;
-      dropSearch();
-      cancelZap();
-      store.setState({
-        working: false,
-        playing: undefined,
-        zapping: undefined,
-        failure: undefined,
-        asked: undefined,
-        retry: undefined,
-      });
+      begin(undefined, { working: false, playing: undefined });
       await d.playback.close();
     },
     clearFailure() {
