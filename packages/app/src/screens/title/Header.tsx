@@ -65,6 +65,7 @@ function Streams({ u, detail }: { u: Ui; detail: TitleDetail | undefined }): Rea
 
 export interface HeaderProps {
   title: Title;
+  /** The title's detail once it answered (`title` is then this detail). */
   detail: TitleDetail | undefined;
   frame: Frame;
   /** The media box: the header keeps its place free. */
@@ -97,13 +98,12 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   // Fingers get the phone actions (phones and tablets); keys and a mouse the TV buttons.
   const idiom = useChrome().idiom;
   const touch = u.stacked || idiom !== 'plain';
-  const d = detail && detail.id === title.id ? detail : undefined;
   // Asked at once with the IMDb id (the detail brings it): no lookup of ours first.
-  const imdb = useImdbRating(d ?? (title.imdb ? title : undefined), 0);
+  const imdb = useImdbRating(detail ?? (title.imdb ? title : undefined), 0);
   // Until the detail answers, the logo the card in view found (state's warmCards): the same URL, maybe in memory already.
   const catalog = useCatalog();
-  const logo = d ? d.logo : catalog.knownLogo(title.id);
-  const overview = d?.overview || title.overview;
+  const logo = detail ? detail.logo : catalog.knownLogo(title.id);
+  const overview = detail?.overview || title.overview;
   // Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state.
   const play: ActionProps = {
     icon: 'play',
@@ -191,11 +191,11 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     return (
       <View style={{ paddingTop: box.height + 12, paddingHorizontal: u.gutter }} testID="title-header">
         <View style={{ marginBottom: 10 }}>
-          <Logo key={title.id} uri={logo} pending={!d} width={box.column} height={84} logoWidth={u.width * 0.66}>
+          <Logo key={title.id} uri={logo} pending={!detail} width={box.column} height={84} logoWidth={u.width * 0.66}>
             {name}
           </Logo>
         </View>
-        <Facts key={title.id} title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
+        <Facts key={title.id} title={detail ?? title} detail={detail} imdb={imdb} testID="title-facts" />
         <View style={{ height: 16 }} />
         {resumeLine}
         {actions}
@@ -204,7 +204,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
             {overview}
           </Text>
         ) : null}
-        <Streams u={u} detail={d} />
+        <Streams u={u} detail={detail} />
       </View>
     );
   }
@@ -224,7 +224,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
           <Logo
             key={title.id}
             uri={logo}
-            pending={!d}
+            pending={!detail}
             width={box.column}
             height={u.px(200)}
             logoWidth={Math.min(box.column, u.px(640))}
@@ -232,7 +232,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
             {name}
           </Logo>
         </View>
-        <Facts key={title.id} title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
+        <Facts key={title.id} title={detail ?? title} detail={detail} imdb={imdb} testID="title-facts" />
         <View style={{ minHeight: (u.type.body.lineHeight as number) * 4 }}>
           {overview ? (
             <Text variant="body" numberOfLines={4} testID="title-overview">
@@ -243,7 +243,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         {resume ? <View style={{ marginTop: u.px(20) }}>{resumeLine}</View> : null}
       </View>
       {touch ? <View style={{ width: box.column, marginTop: u.px(24) }}>{actions}</View> : actions}
-      <Streams u={u} detail={d} />
+      <Streams u={u} detail={detail} />
     </View>
   );
 });
