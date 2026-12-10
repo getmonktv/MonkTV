@@ -553,7 +553,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             ) : null}
             {account.connections ? (
               <Text variant="body" style={{ marginTop: gap }}>
-                {(account.connections === 1 ? t.connection : t.connections).replace('{n}', String(account.connections))}
+                {plural(account.connections, lang, { one: t.connection, other: t.connections })}
               </Text>
             ) : null}
           </View>
