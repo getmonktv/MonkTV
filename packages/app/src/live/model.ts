@@ -78,6 +78,10 @@ export function liveRow(source: Source, channel: Channel): LiveRow {
   return r;
 }
 
+/** Reads the row of the channel at `pos` of a source's list. */
+export const readRow = (w: { d: SourceLive; pos: number }): Promise<LiveRow | undefined> =>
+  w.d.list.read(w.pos).then((c) => (c ? liveRow(w.d.source, c) : undefined));
+
 /** Where a source's channel is in its list: as read, else as found for the channels the user keeps. */
 const posOf = (sourceId: string, c: Channel): number => c.pos ?? known.get(channelKey(sourceId, c.id)) ?? -1;
 
@@ -118,10 +122,9 @@ abstract class BaseRows implements Rows {
     const w = this.where(i);
     if (w && !w.d.list.peek(w.pos)) void w.d.list.read(w.pos);
   };
-  async get(i: number): Promise<LiveRow | undefined> {
+  get(i: number): Promise<LiveRow | undefined> {
     const w = this.where(i);
-    const c = w ? await w.d.list.read(w.pos) : undefined;
-    return c && w ? liveRow(w.d.source, c) : undefined;
+    return w ? readRow(w) : Promise.resolve(undefined);
   }
   indexOf(sourceId: string, channel: Channel): number {
     const i = this.indexAt(sourceId, posOf(sourceId, channel));
@@ -440,24 +443,36 @@ export function rowsFor(
   return gi > 0 ? sourceRows(s, (b) => b >> 1 === gi) : NO_ROWS;
 }
 
+/** A channel found by its number: `at` is its index in the list shown (−1 when it is not there), `zap()` the list CH±
+ *  walks after the jump to it (that list, else all of its source; built only when asked). */
+export interface NumberHit {
+  d: SourceLive;
+  pos: number;
+  at: number;
+  zap(): Rows;
+}
+
 /** The channel with this number: in the list shown first, then in its source, then in any source. */
 export function findByNumber(
   n: number,
   shown: Rows,
   idx: LiveIndex,
   sourceId: string | undefined,
-): { d: SourceLive; pos: number } | undefined {
+): NumberHit | undefined {
   let best = -1;
   for (const d of idx.sources)
     for (const pos of d.list.withNumber(n)) {
       const i = shown.indexAt(d.source.entry.id, pos);
       if (i >= 0 && (best < 0 || i < best)) best = i;
     }
-  if (best >= 0) return shown.where(best);
-  const first = (d: SourceLive | undefined): { d: SourceLive; pos: number } | undefined => {
+  if (best >= 0) {
+    const w = shown.where(best);
+    return w && { d: w.d, pos: w.pos, at: best, zap: () => shown };
+  }
+  const first = (d: SourceLive | undefined): NumberHit | undefined => {
     if (!d) return undefined;
     const pos = d.list.withNumber(n).find((p) => shows(idx, d.source.entry.id, p));
-    return pos === undefined ? undefined : { d, pos };
+    return pos === undefined ? undefined : { d, pos, at: -1, zap: () => allOf(idx, d.source.entry.id) };
   };
   const mine = sourceId ? first(idx.of.get(sourceId)?.d) : undefined;
   if (mine) return mine;

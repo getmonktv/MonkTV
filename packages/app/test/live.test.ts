@@ -222,6 +222,12 @@ describe('live rail and rows', () => {
     // Number 1 exists in source b (by position): found when nothing nearer has it.
     expect(at(findByNumber(1, NO_ROWS, all, 'a'))).toBe('b:x');
     expect(at(findByNumber(1, allOf(all, 'b'), all, 'b'))).toBe('b:x');
+    // In the list shown: its index there, and CH± walks that list; else CH± walks all of its source.
+    const shownB = allOf(all, 'b');
+    const inShown = findByNumber(1, shownB, all, 'b')!;
+    expect([inShown.at, inShown.zap() === shownB]).toEqual([0, true]);
+    const away = findByNumber(1, NO_ROWS, all, 'a')!;
+    expect([away.at, away.zap().length]).toEqual([-1, allOf(all, 'b').length]);
     expect(findByNumber(999, NO_ROWS, all, undefined)).toBeUndefined();
   });
 

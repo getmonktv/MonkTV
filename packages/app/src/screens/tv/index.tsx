@@ -110,10 +110,9 @@ import {
   windowSec,
 } from '../../live/grid';
 import {
-  allOf,
   createNumberEntry,
   findByNumber,
-  liveRow,
+  readRow,
   programmeMinutesLeft,
   progressOf,
   type LiveIndex,
@@ -556,8 +555,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   }, []);
   const readNumber = useCallback(
     (n: number) => {
-      const at = findNumber(n);
-      return at ? at.d.list.read(at.pos).then((c) => (c ? liveRow(at.d.source, c) : undefined)) : undefined;
+      const f = findNumber(n);
+      return f && readRow(f);
     },
     [findNumber],
   );
@@ -565,14 +564,11 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     () =>
       createNumberEntry({
         commit: (n) => {
-          const found = findNumber(n);
-          if (!found) return false;
-          const { rows: shown, all: a } = latest.current;
-          const sid = found.d.source.entry.id;
-          const at = shown.indexAt(sid, found.pos);
-          if (at >= 0 && wide) focusRow(at);
-          void found.d.list.read(found.pos).then((c) => {
-            if (c) watch(liveRow(found.d.source, c), undefined, at >= 0 ? shown : allOf(a, sid));
+          const f = findNumber(n);
+          if (!f) return false;
+          if (f.at >= 0 && wide) focusRow(f.at);
+          void readRow(f).then((r) => {
+            if (r) watch(r, undefined, f.zap());
           });
           return true;
         },

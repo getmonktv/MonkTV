@@ -49,7 +49,7 @@ import { openSettings } from '../../shell/sections';
 import { useFrame, useMinute, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../../live/data';
-import { allOf, createNumberEntry, findByNumber, liveRow } from '../../live/model';
+import { createNumberEntry, findByNumber, readRow } from '../../live/model';
 import { ChannelName, NumberOverlay } from '../../live/parts';
 import {
   font,
@@ -144,6 +144,14 @@ const NEXT_CH = 'player-next-ch';
 const BACK_10 = 'player-back10';
 const FWD_10 = 'player-fwd10';
 type Panel = 'audio' | 'subtitles' | 'speed' | 'episodes' | 'sources' | 'playback';
+
+/** The channel a typed number reaches: in the live list shown, then in the source of the channel playing (or that
+ *  failed), then anywhere. */
+const numberAt = (n: number) => {
+  const p = player.getState().playing ?? player.getState().failure?.item;
+  const { all, shown } = liveNow();
+  return findByNumber(n, shown, all, p?.sourceId);
+};
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
 function focusSoon(key: string): void {
@@ -790,23 +798,17 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // ── Number entry (live): digits, then OK or 2 s of rest; '0' alone recalls the previous channel ──
   const findNumber = useCallback((n: number) => {
-    const p = player.getState().playing ?? player.getState().failure?.item;
-    const { all, shown: list } = liveNow();
-    const at = findByNumber(n, list, all, p?.sourceId);
-    return at ? at.d.list.read(at.pos).then((c) => (c ? liveRow(at.d.source, c) : undefined)) : undefined;
+    const f = numberAt(n);
+    return f && readRow(f);
   }, []);
   const numbers = useMemo(
     () =>
       createNumberEntry({
         commit: (n) => {
-          const p = player.getState().playing ?? player.getState().failure?.item;
-          const { all, shown: list } = liveNow();
-          const at = findByNumber(n, list, all, p?.sourceId);
-          if (!at) return false;
-          const sid = at.d.source.entry.id;
-          const zap = list.indexAt(sid, at.pos) >= 0 ? list : allOf(all, sid);
-          void at.d.list.read(at.pos).then((c) => {
-            if (c) void player.playChannel(at.d.source, c, { zap });
+          const f = numberAt(n);
+          if (!f) return false;
+          void readRow(f).then((r) => {
+            if (r) void player.playChannel(r.source, r.channel, { zap: f.zap() });
           });
           return true;
         },

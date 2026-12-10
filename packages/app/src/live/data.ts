@@ -28,8 +28,8 @@ import {
   createEpgBatcher,
   known,
   liveIndex,
-  liveRow,
   nowSec,
+  readRow,
   shows,
   rowsFor,
   type EpgBatcher,
@@ -397,8 +397,8 @@ export function useKeptRow(key: string | undefined, idx: LiveIndex): LiveRow | u
       return undefined;
     }
     let on = true;
-    void d.list.read(pos).then((c) => {
-      if (on) setGot(c ? liveRow(d.source, c) : undefined);
+    void readRow({ d, pos }).then((r) => {
+      if (on) setGot(r);
     });
     return () => {
       on = false;
