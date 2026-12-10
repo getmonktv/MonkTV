@@ -35,7 +35,6 @@ export const strings: Dict<{
   channelCount: { one: string; other: string };
   noResults: string;
   catalogDown: string;
-  retry: string;
   noTitles: string;
 }> = {
   en: {
@@ -76,7 +75,6 @@ export const strings: Dict<{
     channelCount: { one: '{n} channel', other: '{n} channels' },
     noResults: 'No results for “{q}”.',
     catalogDown: 'Movies and series did not load. Check the connection.',
-    retry: 'Try again',
     noTitles: 'No titles match these filters.',
   },
   it: {
@@ -117,7 +115,6 @@ export const strings: Dict<{
     channelCount: { one: '{n} canale', other: '{n} canali' },
     noResults: 'Nessun risultato per «{q}».',
     catalogDown: 'Film e serie non caricati. Controlla la connessione.',
-    retry: 'Riprova',
     noTitles: 'Nessun titolo con questi filtri.',
   },
 };
