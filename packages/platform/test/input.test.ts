@@ -107,6 +107,28 @@ describe('onKey order', () => {
     expect(log.splice(0)).toEqual(['focus info up']);
   });
 
+  it('runs layer handlers before the others, whenever either was added, and keeps a held key with its layer owner', () => {
+    const log: string[] = [];
+    const hub = keyHub((e) => log.push(`focus ${e.key} ${e.type}`));
+    const named = (name: string, take: boolean) => (e: KeyEvent) => {
+      log.push(`${name} ${e.key} ${e.type}${e.repeat ? ' again' : ''}`);
+      return take;
+    };
+    hub.onKey(named('screen', false));
+    hub.onKey(named('sheet', false), { layer: true });
+    hub.onKey(named('field', true), { layer: true });
+    hub.dispatch(ev('ok'));
+    // A screen that registers while the field holds OK: the field keeps the rest of its press.
+    const offLate = hub.onKey(named('late', false));
+    hub.dispatch({ key: 'ok', type: 'down', repeat: true });
+    hub.dispatch(ev('ok', 'up'));
+    expect(log.splice(0)).toEqual(['field ok down', 'field ok down again', 'field ok up']);
+    hub.onKey(named('newer field', false), { layer: true });
+    hub.dispatch(ev('left'));
+    expect(log.splice(0)).toEqual(['newer field left down', 'field left down']);
+    offLate();
+  });
+
   it('a watcher sees every event, repeats of a press others took included, and takes none', () => {
     const log: string[] = [];
     const hub = keyHub((e) => log.push(`focus ${e.key} ${e.type}${e.repeat ? ' again' : ''}`));

@@ -215,9 +215,9 @@ export function domPlatform(t: DomTarget) {
     listScroll: {},
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
     ...browserStorage(),
-    onKey: (h: Parameters<Platform['onKey']>[0]) => {
+    onKey: (h: Parameters<Platform['onKey']>[0], opts?: Parameters<Platform['onKey']>[1]) => {
       start();
-      return keys.onKey(h);
+      return keys.onKey(h, opts);
     },
     watchKeys: (w: Parameters<Platform['watchKeys']>[0]) => {
       start();

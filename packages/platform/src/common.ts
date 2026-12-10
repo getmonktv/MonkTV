@@ -148,19 +148,23 @@ type KeyHandler = (e: KeyEvent) => boolean | 'focus' | void;
 
 /** onKey handlers, newest first. `rest` gets what no handler consumed (the focus system, Back leaving the app). A
  *  handler answering 'focus' sends the press to `rest` at once: older handlers never see it (a modal overlay).
+ *  Handlers added with `layer` (an open overlay's) always come before the others, each group newest first.
  *  Whoever took a key's down gets its repeats and its up, and no one else: a handler added during a press never sees
  *  half of it, and the focus system always sees the release of what it saw pressed. Watchers see every event first,
  *  repeats included, and never take one. */
 export function keyHub(rest: (e: KeyEvent) => void) {
-  type Entry = { h: KeyHandler };
+  type Entry = { h: KeyHandler; layer: boolean };
   const handlers: Entry[] = [];
   const watchers = new Set<(e: KeyEvent) => void>();
   /** The handler that took each held key's down, or null for `rest`. */
   const owner = new Map<Key, Entry | null>();
   return {
-    onKey(h: KeyHandler): () => void {
-      const entry = { h };
-      handlers.push(entry);
+    onKey(h: KeyHandler, opts?: { readonly layer?: boolean }): () => void {
+      const entry = { h, layer: !!opts?.layer };
+      // Dispatch walks from the end: a layer handler goes last, any other just before the first layer handler.
+      let at = handlers.length;
+      if (!entry.layer) while (at > 0 && handlers[at - 1]!.layer) at--;
+      handlers.splice(at, 0, entry);
       return () => {
         const i = handlers.indexOf(entry);
         if (i >= 0) handlers.splice(i, 1);

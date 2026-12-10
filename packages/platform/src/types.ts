@@ -493,9 +493,10 @@ export interface Platform {
   readonly secrets: SecretStore;
   /**
    * Newest handler first, before the focus system. true consumes the key; 'focus' gives it to the focus system at once
-   * (no older handler sees it: an overlay holds the remote). Returns an unsubscribe.
+   * (no older handler sees it: an overlay holds the remote). `layer`: an overlay's handler; layer handlers always run
+   * before the others, whenever either was added. Returns an unsubscribe.
    */
-  onKey(handler: (e: KeyEvent) => boolean | 'focus' | void): () => void;
+  onKey(handler: (e: KeyEvent) => boolean | 'focus' | void, opts?: { readonly layer?: boolean }): () => void;
   /** Every key event, held repeats included, whoever takes it; a watcher cannot consume one. Returns an unsubscribe. */
   watchKeys(watcher: (e: KeyEvent) => void): () => void;
   /** Whether the app is shown now. */

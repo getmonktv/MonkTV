@@ -116,9 +116,9 @@ class NativeLayoutAdapter {
 
 let focusReady = false;
 /** The platform's onKey and watchKeys: the remote starts with the first handler. */
-export const onKey: Platform['onKey'] = (h) => {
+export const onKey: Platform['onKey'] = (h, opts) => {
   startInput();
-  return keys.onKey(h);
+  return keys.onKey(h, opts);
 };
 export const watchKeys: Platform['watchKeys'] = (w) => {
   startInput();

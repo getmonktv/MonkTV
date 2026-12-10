@@ -1,6 +1,6 @@
 // Screen keys. Handlers run before norigin, newest first: an overlay that mounts later sees Back before its screen, and
-// a screen sees it before the shell's Back ladder (registered first, at startup). Handlers inside the overlay layer
-// always come before the screen's, whenever the screen registered its own (a screen that loads after its overlay
+// a screen sees it before the shell's Back ladder (registered first, at startup). The platform keeps handlers inside
+// the overlay layer before the screen's, whenever the screen registered its own (a screen that loads after its overlay
 // opened, a handler that turns on later): a screen never takes a key from an open overlay.
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { platform } from '../platform';
@@ -13,31 +13,10 @@ export const LayerContext = createContext(false);
 /** True inside an overlay that is leaving (its short exit, ui/Layer.tsx): it takes no key and no focus. */
 export const LeavingContext = createContext(false);
 
-/** The layer's handlers in the order they came, each with its current subscription. */
-const layer: Array<{ h: Handler; off: () => void }> = [];
-
-/** Subscribes the layer's handlers again, in their order: they become the newest. */
-function raiseLayer(): void {
-  for (const x of layer) {
-    x.off();
-    x.off = platform.onKey(x.h);
-  }
-}
-
-/** Adds a handler of a screen, or of the layer (`inLayer`). Returns an unsubscribe. */
+/** Adds a handler of a screen, or of the layer (`inLayer`), which the platform keeps ahead of every screen's. Returns
+ *  an unsubscribe. */
 export function addKeyHandler(h: Handler, inLayer: boolean): () => void {
-  if (!inLayer) {
-    const off = platform.onKey(h);
-    if (layer.length) raiseLayer();
-    return off;
-  }
-  const x = { h, off: platform.onKey(h) };
-  layer.push(x);
-  return () => {
-    x.off();
-    const i = layer.indexOf(x);
-    if (i >= 0) layer.splice(i, 1);
-  };
+  return platform.onKey(h, inLayer ? { layer: true } : undefined);
 }
 
 /** A ref that always holds `value` from the latest render, for callbacks that must not change identity. */
