@@ -39,7 +39,6 @@ export interface ListInfo {
 }
 
 export interface ListsStore extends StoreApi<ListsState> {
-  load(): Promise<void>;
   /** Another profile's lists (its kv key). */
   open(key: string): Promise<void>;
   /** Every list: the Watchlist, Favourites, then the user's. */
@@ -111,7 +110,6 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
   const fixed = (id: string): boolean => id === WATCHLIST || id === FAVOURITES;
 
   return Object.assign(store, {
-    load: () => read(gen),
     async open(key) {
       if (key === KEY && store.getState().loaded) return;
       const g = ++gen;

@@ -100,8 +100,9 @@ describe('lists store', () => {
       { id: 'old', name: 'Old', items: [] },
     ]);
     const lists = createLists(kv, createUser(kv));
+    const opening = lists.open('app:lists');
     const n = lists.create('Early')!;
-    await lists.load();
+    await opening;
     expect(lists.all().map((l) => l.name)).toEqual(['', '', 'Old', 'Early']);
     expect(lists.all()[3]!.id).toBe(n);
   });

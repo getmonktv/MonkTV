@@ -84,7 +84,7 @@ describe('user store', () => {
     expect(user.get(titleKey(series, 1, 2))!.watched).toBeFalsy();
     await vi.advanceTimersByTimeAsync(10);
     const again = createUser(kv);
-    await again.load();
+    await again.open('app:user');
     expect(again.continueWatching().map((e) => e.key)).toEqual([titleKey(movie)]);
     vi.setSystemTime(4000);
     again.setProgress(titleKey(series, 1, 2), 450, 3000, { title: series, season: 1, episode: 2 });
@@ -242,7 +242,7 @@ describe('user store', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(set).toHaveBeenCalledTimes(1);
     const again = createUser(kv);
-    await again.load();
+    await again.open('app:user');
     expect(again.get(titleKey(movie))).toMatchObject({ position: 110, last: { sourceId: 's', key: 'k', group: 'g' } });
   });
 

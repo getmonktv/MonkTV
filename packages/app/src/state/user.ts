@@ -131,7 +131,6 @@ export function refreshed(old: Title, t: Title): Title | undefined {
 }
 
 export interface UserStore extends StoreApi<UserState> {
-  load(): Promise<void>;
   /** Another profile's data (its kv key): what is pending for the one in use is written first. */
   open(key: string): Promise<void>;
   get(key: string): UserEntry | undefined;
@@ -257,7 +256,6 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   };
 
   return Object.assign(store, {
-    load: () => read(gen),
     open(key) {
       if (key === KEY && (opening || store.getState().loaded)) return opening ?? Promise.resolve();
       // The pending write goes to the profile it belongs to (write reads the key and the entries at once). While that
