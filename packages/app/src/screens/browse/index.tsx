@@ -82,26 +82,22 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
   // Each side's place: the side that leaves saves both (the other one's from its snapshot).
   const kept = useRef<BothSaved>(saved ?? { side });
   const snaps = useRef<Partial<Record<MediaType, () => RowsSaved>>>({});
-  const saves = useMemo(() => {
-    const of = (type: MediaType) => (s: RowsSaved) => {
+  const sides = useMemo(() => {
+    const of = (type: MediaType) => {
       const other = type === 'movie' ? 'series' : 'movie';
-      const o = snaps.current[other]?.();
-      kept.current = { ...kept.current, side: type, [type]: s, ...(o ? { [other]: o } : {}) };
-      save(kept.current);
+      return {
+        save: (s: RowsSaved) => {
+          const o = snaps.current[other]?.();
+          kept.current = { ...kept.current, side: type, [type]: s, ...(o ? { [other]: o } : {}) };
+          save(kept.current);
+        },
+        register: (f: () => RowsSaved) => {
+          snaps.current[type] = f;
+        },
+      };
     };
     return { movie: of('movie'), series: of('series') };
   }, [save]);
-  const registers = useMemo(
-    () => ({
-      movie: (f: () => RowsSaved) => {
-        snaps.current.movie = f;
-      },
-      series: (f: () => RowsSaved) => {
-        snaps.current.series = f;
-      },
-    }),
-    [],
-  );
   const options = useMemo(
     () =>
       SIDES.map((s): WordOption<MediaType> => ({
@@ -120,9 +116,9 @@ function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElemen
             <Rows
               params={s === 'movie' ? MOVIE : SERIES}
               saved={saved?.[s]}
-              save={saves[s]}
+              save={sides[s].save}
               top={top && side === s}
-              register={registers[s]}
+              register={sides[s].register}
               room={room}
             />
           ) : null}
