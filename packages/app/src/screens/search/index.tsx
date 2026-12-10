@@ -168,17 +168,33 @@ interface Block {
   press(pos: number): void;
 }
 
-const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): CardItem[] =>
-  titles.map((x) => ({ id: x.id, title: x.name, of: x, image: x.poster, watched: watched.has(x.id) }));
+/** A Discover row's cards (its first 20 titles), made once per list and watched set: a render that changes nothing
+ *  else (the clock, another row's page) keeps them, so no card redraws. */
+const discoverOf = new WeakMap<readonly Title[], { watched: ReadonlySet<string>; items: CardItem[] }>();
+const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): CardItem[] => {
+  const kept = discoverOf.get(titles);
+  if (kept && kept.watched === watched) return kept.items;
+  const items = titles
+    .slice(0, 20)
+    .map((x): CardItem => ({ id: x.id, title: x.name, of: x, image: x.poster, watched: watched.has(x.id) }));
+  discoverOf.set(titles, { watched, items });
+  return items;
+};
 
 /** A result row's cards: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it,
- *  so a typed query's hits are told apart at a glance. */
+ *  so a typed query's hits are told apart at a glance. Made once per list, watched set and words, as Discover's. */
+const resultsOf = new WeakMap<
+  readonly Title[],
+  { watched: ReadonlySet<string>; kinds: { movie: string; show: string }; items: CardItem[] }
+>();
 const resultCards = (
   titles: readonly Title[],
   watched: ReadonlySet<string>,
   kinds: { movie: string; show: string },
-): CardItem[] =>
-  titles.map((x) => {
+): CardItem[] => {
+  const kept = resultsOf.get(titles);
+  if (kept && kept.watched === watched && kept.kinds === kinds) return kept.items;
+  const items = titles.map((x): CardItem => {
     const kind = x.type === 'series' ? kinds.show : kinds.movie;
     return {
       id: x.id,
@@ -189,6 +205,9 @@ const resultCards = (
       watched: watched.has(x.id),
     };
   });
+  resultsOf.set(titles, { watched, kinds, items });
+  return items;
+};
 
 /** A grid cell: the poster (a tick when watched) and its name on one line. */
 const PosterCell = memo(function PosterCell({
@@ -526,7 +545,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const later = guideAsked && progsNow ? progsNow.later : NO_PROGS;
   const liveFound = channels.length + categories.length + onNow.length + later.length;
   foundLive.current = { q: query, n: liveFound };
-  const movieHits = ranked.filter((x) => x.type === 'movie').length;
+  // The results of each type, kept while the ranking stands: their rows' cards are kept with them.
+  const byType = useMemo(
+    () => ({ movies: ranked.filter((x) => x.type === 'movie'), series: ranked.filter((x) => x.type === 'series') }),
+    [ranked],
+  );
+  const movieHits = byType.movies.length;
   // A type's scope: its own search, ranked (the mixed one's while it has none: another scope asked).
   const typedList = useMemo(() => {
     const sk = scope.kind;
@@ -637,14 +661,13 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       for (const r of rowsOfKind) {
         const d = lists.get(r.row);
         if (d && listGone(d)) continue;
-        const titles = d?.titles.slice(0, 20);
         out.push({
           id: `search-${r.key}`,
           title: discover ? t.rows[r.key as keyof typeof t.rows] : rowTitle(r.row, lang),
           shape: 'poster',
-          items: titles ? titleCards(titles, watched) : undefined,
+          items: d ? titleCards(d.titles, watched) : undefined,
           press: (pos) => {
-            const x = titles?.[pos];
+            const x = pos < 20 ? d?.titles[pos] : undefined;
             if (x) pressTitle(x);
           },
         });
@@ -680,10 +703,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     if (loading) titles.push(waiting('search-top', t.top));
     else if (ranked.length) {
       titles.push(titleRow('search-top', t.top, ranked));
-      const movies = ranked.filter((x) => x.type === 'movie');
-      const series = ranked.filter((x) => x.type === 'series');
-      if (movies.length) titles.push(titleRow('search-movies', t.movies, movies));
-      if (series.length) titles.push(titleRow('search-series', t.series, series));
+      if (byType.movies.length) titles.push(titleRow('search-movies', t.movies, byType.movies));
+      if (byType.series.length) titles.push(titleRow('search-series', t.series, byType.series));
     }
     for (const p of people) {
       const list = known(p);
@@ -809,6 +830,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     pressTitle,
     loading,
     ranked,
+    byType,
     people,
     credits,
     channels,
