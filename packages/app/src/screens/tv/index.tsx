@@ -40,8 +40,7 @@ import { openSettings } from '../../shell/sections';
 import { useSearchScope } from '../../shell/scope';
 import { usePullSearch } from '../../shell/pull';
 import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } from '../../state';
-import { moveName } from '../../state/settings';
-import { toggleHidden } from '../settings/model';
+import { moveName, toggleHidden } from '../../state/settings';
 import {
   Appear,
   PageTitle,

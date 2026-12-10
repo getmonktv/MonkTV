@@ -259,13 +259,6 @@ export function filterGroups(rows: readonly GroupRow[], q: string): readonly Gro
   return f ? rows.filter((r) => groupMatch(r.name, f) >= 0) : rows;
 }
 
-/** The prefs after showing or hiding `name`. */
-export function toggleHidden(p: GroupPrefs | undefined, name: string): GroupPrefs {
-  const hidden = p?.hidden ?? [];
-  const next = hidden.indexOf(name) >= 0 ? hidden.filter((n) => n !== name) : hidden.concat([name]);
-  return { ...p, hidden: next };
-}
-
 /** Languages offered for audio and subtitles (BCP 47 primary tags). */
 export const MEDIA_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt'] as const;
 

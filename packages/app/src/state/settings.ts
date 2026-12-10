@@ -140,6 +140,13 @@ export const groupHidden = (name: string | undefined, p: GroupPrefs | undefined)
 export const groupShut = (name: string | undefined, p: GroupPrefs | undefined, open: readonly string[] = []): boolean =>
   !!name && !!p?.locked && p.locked.indexOf(name) >= 0 && open.indexOf(name) < 0;
 
+/** The prefs after showing or hiding `name`. */
+export function toggleHidden(p: GroupPrefs | undefined, name: string): GroupPrefs {
+  const hidden = p?.hidden ?? [];
+  const next = hidden.indexOf(name) >= 0 ? hidden.filter((n) => n !== name) : hidden.concat([name]);
+  return { ...p, hidden: next };
+}
+
 /** The order after moving `name` to the top or one step, as the whole list to save (`order`: every name, as shown). */
 export function moveName(order: readonly string[], name: string, to: 'top' | 1 | -1): string[] {
   const out = order.slice();

@@ -24,7 +24,6 @@ import {
   secondPatch,
   textChoice,
   textPatch,
-  toggleHidden,
   visibleNeeds,
   withCurrent,
 } from './model';
@@ -226,15 +225,13 @@ describe('settings model', () => {
     ]);
   });
 
-  it('filters groups by folded text and toggles one', () => {
+  it('filters groups by folded text', () => {
     const rows = ['🌍 Sport', 'IT | SPORT HD', 'Notizie', 'Città'].map((name) => ({ name, count: 1, hidden: false }));
     expect(filterGroups(rows, 'spo').map((r) => r.name)).toEqual(['🌍 Sport', 'IT | SPORT HD']);
     expect(filterGroups(rows, 'citta').map((r) => r.name)).toEqual(['Città']);
     // As in Live: every word, in any order.
     expect(filterGroups(rows, 'sport it').map((r) => r.name)).toEqual(['IT | SPORT HD']);
     expect(filterGroups(rows, '  ')).toBe(rows);
-    expect(toggleHidden(undefined, 'Sport')).toEqual({ hidden: ['Sport'] });
-    expect(toggleHidden({ order: ['A'], hidden: ['Sport', 'B'] }, 'Sport')).toEqual({ order: ['A'], hidden: ['B'] });
   });
 
   it('shows the account end and the streams it allows', () => {

@@ -27,7 +27,7 @@ import {
   useSources,
   type SourceItem,
 } from '../../state';
-import { moveName } from '../../state/settings';
+import { moveName, toggleHidden } from '../../state/settings';
 import {
   font,
   Button,
@@ -85,7 +85,6 @@ import {
   shiftLabel,
   sourcesValue,
   syncDay,
-  toggleHidden,
   type GroupRow,
 } from './model';
 import { strings, type SettingsStrings } from './strings';

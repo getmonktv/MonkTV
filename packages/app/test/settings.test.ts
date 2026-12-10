@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, type PlaybackState, type Preferences } from '@monktv/player/types';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
-import { createSettings, groupHidden, groupShut, moveName, orderNames } from '../src/state/settings';
+import { createSettings, groupHidden, groupShut, moveName, orderNames, toggleHidden } from '../src/state/settings';
 import { createSources } from '../src/state/sources';
 import { testKv } from './kv';
 
@@ -125,6 +125,11 @@ describe('settings', () => {
     expect(groupHidden('News', { hidden: ['Kids'] })).toBe(false);
     expect(groupHidden(undefined, { hidden: [''] })).toBe(false);
     expect(groupHidden('Kids', undefined)).toBe(false);
+  });
+
+  it('hides a group, or shows it again, keeping the other prefs', () => {
+    expect(toggleHidden(undefined, 'Sport')).toEqual({ hidden: ['Sport'] });
+    expect(toggleHidden({ order: ['A'], hidden: ['Sport', 'B'] }, 'Sport')).toEqual({ order: ['A'], hidden: ['B'] });
   });
 
   it("edits one source's groups and keeps the others'", async () => {
