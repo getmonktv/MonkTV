@@ -286,7 +286,7 @@ export function createTmdb(key: string, language: string): Provider {
       .map((item, i) => ({ item, i, rank: providerOf(item).display_priorities?.[watch] ?? Infinity }))
       .sort((a, b) => (a.rank === b.rank ? a.i - b.i : a.rank - b.rank))
       .map(({ item }) => item);
-  const providerLogo = (p: WatchProvider, size: string): { logo?: string } =>
+  const providerLogo = (p: { logo_path?: Path }, size: string): { logo?: string } =>
     p.logo_path ? { logo: IMG + size + p.logo_path } : {};
   const small = platform.lowEnd;
   const size = {
@@ -488,7 +488,7 @@ export function createTmdb(key: string, language: string): Provider {
           out.push({
             id: p.provider_id,
             name: p.provider_name,
-            ...(p.logo_path ? { logo: IMG + (small ? 'w92' : 'w154') + p.logo_path } : {}),
+            ...providerLogo(p, small ? 'w92' : 'w154'),
           });
         }
     return out.length ? { streams: out } : {};
@@ -734,10 +734,10 @@ export function createTmdb(key: string, language: string): Provider {
     async imdbRating(t, signal) {
       let imdb = t.imdb;
       if (!imdb && t.tmdb) {
-        const kind = t.type === 'movie' ? 'movie' : 'tv';
-        const ids = await get<{ imdb_id?: string | null }>(`${kind}/${t.tmdb}/external_ids?${lp}`, signal).catch(
-          () => ({}),
-        );
+        const ids = await get<{ imdb_id?: string | null }>(
+          `${kindOf(t.type)}/${t.tmdb}/external_ids?${lp}`,
+          signal,
+        ).catch(() => ({}));
         imdb = (ids as { imdb_id?: string | null }).imdb_id || undefined;
       }
       if (!imdb || !/^tt\d+$/.test(imdb)) return undefined;
