@@ -62,11 +62,25 @@ export const dayName = (d: number, now: number, t: LiveStrings, lang: Lang): str
 };
 
 /** The days the guide has programmes for on this channel, a week either way (today always). */
-export function scheduleDays(guide: Guide | null | undefined, id: string, now: number): number[] {
+function scheduleDays(guide: Guide | null | undefined, id: string, now: number): number[] {
   const today = dayStart(now);
   return days(now, SPAN, SPAN).filter(
     (d) => d === today || (!!guide && (guide.window(id, d, dayStart(d, 1))?.length ?? 0) > 0),
   );
+}
+
+/** One channel's guide on `day`: the guide once its programmes are read (undefined until then), the days it has, that
+ *  day's programmes, the one on air, and whether the guide has nothing at all for the channel. */
+export function useDaySchedule(all: Guide | null | undefined, id: string, now: number, day: number) {
+  // Loading until the page of the guide with this channel's programmes is read.
+  const guide = useLoadedGuide(all, id);
+  const today = dayStart(now);
+  const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
+  const progs = useMemo(() => (guide ? (guide.window(id, day, dayStart(day, 1)) ?? []) : []), [guide, id, day]);
+  const onAirAt = day === today ? progs.findIndex((p) => p.start <= now && p.end > now) : -1;
+  // The guide has nothing at all for this channel: said once, like a source without a guide.
+  const none = guide === null || (!!guide && dayList.length === 1 && day === today && !progs.length);
+  return { guide, today, dayList, progs, onAirAt, none };
 }
 
 /** What a programme's action does: its catch-up when it ended and the channel keeps it, else the channel live. */
@@ -80,13 +94,8 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
   const lang = useLang();
   const now = useNow();
   const id = row.channel.id;
-  // Loading until the page of the guide with this channel's programmes is read.
-  const guide = useLoadedGuide(all, id);
-  const today = dayStart(now);
-  const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
   const [day, setDay] = useState(() => dayStart(at ?? now));
-  const progs = useMemo(() => (guide ? (guide.window(id, day, dayStart(day, 1)) ?? []) : []), [guide, id, day]);
-  const onAirAt = day === today ? progs.findIndex((p) => p.start <= now && p.end > now) : -1;
+  const { guide, today, dayList, progs, onAirAt, none } = useDaySchedule(all, id, now, day);
   const [picked, setPicked] = useState<number | undefined>(undefined);
   const first = useRef(at);
   const fallback = (): number => {
@@ -97,8 +106,6 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
     return onAirAt >= 0 ? onAirAt : Math.max(0, programmeAt(progs, now));
   };
   const sel = progs.length ? Math.min(progs.length - 1, picked ?? fallback()) : -1;
-  // The guide has nothing at all for this channel: said once, like a source without a guide.
-  const none = guide === null || (!!guide && dayList.length === 1 && day === today && !progs.length);
   const p = sel >= 0 ? progs[sel] : undefined;
 
   const focus = useMemo(() => createListFocus('schedule-p'), []);

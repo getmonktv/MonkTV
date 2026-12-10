@@ -38,7 +38,7 @@ import {
   useFrom,
 } from '../../ui';
 import { dayStart, programmeAt } from '../../live/grid';
-import { playsAlready, useGuides, useLive, useLoadedGuide, useNow, useRow } from '../../live/data';
+import { playsAlready, useGuides, useLive, useNow, useRow } from '../../live/data';
 import type { LiveRow, RailEntry, Rows, SourceLive } from '../../live/model';
 import {
   BAR_H,
@@ -52,7 +52,7 @@ import {
   useRailRest,
   type ListUi,
 } from '../../live/parts';
-import { ProgrammeRow, Schedule, catchupOf, dayName, scheduleDays } from '../../live/Schedule';
+import { ProgrammeRow, Schedule, catchupOf, dayName, useDaySchedule } from '../../live/Schedule';
 import { strings as liveStrings } from '../../live/strings';
 import { strings } from './strings';
 
@@ -450,7 +450,7 @@ function GuidePane(p: PaneProps): ReactElement {
 
 function Programmes({
   row,
-  guide,
+  guide: all,
   width,
   dayFocus,
   progFocus,
@@ -464,16 +464,11 @@ function Programmes({
   const lang = useLang();
   const now = useNow();
   const id = row.channel.id;
-  // Loading until the page of the guide with this channel's programmes is read.
-  guide = useLoadedGuide(guide, id);
-  const today = dayStart(now);
-  const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
   // A store, not a prop: the day list keeps its rendered cells, and a new day re-renders the two it concerns.
-  const dayStore = useState(() => createStore<{ day: number }>(() => ({ day: today })))[0];
+  const dayStore = useState(() => createStore<{ day: number }>(() => ({ day: dayStart(now) })))[0];
   const day = useStore(dayStore, (s) => s.day);
   const setDay = useCallback((d: number) => dayStore.setState({ day: d }), [dayStore]);
-  const progs = useMemo(() => (guide ? (guide.window(id, day, dayStart(day, 1)) ?? []) : []), [guide, id, day]);
-  const onAirAt = day === today ? progs.findIndex((x) => x.start <= now && x.end > now) : -1;
+  const { guide, today, dayList, progs, onAirAt, none } = useDaySchedule(all, id, now, day);
   const sel = !progs.length ? -1 : onAirAt >= 0 ? onAirAt : day === today ? Math.max(0, programmeAt(progs, now)) : 0;
   const latest = useRef({ sel, dayAt: 0 });
   latest.current = { sel, dayAt: Math.max(0, dayList.indexOf(day)) };
@@ -545,7 +540,6 @@ function Programmes({
   );
 
   const label = channelLabel(row.channel);
-  const none = guide === null || (!!guide && dayList.length === 1 && day === today && !progs.length);
   return (
     <View style={{ width, paddingHorizontal: u.px(20) }} testID="ov-guide">
       <View style={{ flexDirection: 'row', alignItems: 'center', height: u.px(96), paddingBottom: u.px(12) }}>
