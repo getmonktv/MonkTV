@@ -24,7 +24,7 @@ import type { BrowserLimit } from '@monktv/player/types';
 import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { findSegments, type Segment } from '@monktv/catalog';
-import { channelLabel, type Candidate, type Guide, type Programme, type Source } from '@monktv/sources';
+import { channelLabel, type Candidate, type Programme, type Source } from '@monktv/sources';
 import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, useLatest, type Params } from '../../nav';
@@ -47,7 +47,7 @@ import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
 import { useFrame, useMinute, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
-import { liveNow, startLive } from '../../live/data';
+import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../../live/data';
 import { allOf, createNumberEntry, findByNumber, liveRow } from '../../live/model';
 import { ChannelName, NumberOverlay } from '../../live/parts';
 import {
@@ -179,37 +179,13 @@ function below(): ReturnType<typeof shownStack>[number] | undefined {
   return stack[stack.length - 2];
 }
 
-/** On air now and next on the playing channel, from its source's saved guide. `known`: the guide answered. */
-function useProgramme(p: Playing | undefined, now: number): { now?: Programme; next?: Programme; known: boolean } {
-  const guides = useRef(new Map<string, Promise<Guide | undefined>>());
-  const [out, setOut] = useState<{ id: string; now?: Programme; next?: Programme } | undefined>();
+/** On air now and next on the playing channel, from its source's guide in the live data. `known`: the guide answered. */
+function useProgramme(p: Playing | undefined): { now?: Programme; next?: Programme; known: boolean } {
   const channel = p && p.kind === 'channel' && !p.catchup ? p : undefined;
-  const id = channel ? `${channel.sourceId}|${channel.channel.id}` : '';
-  // Asked again when the programme on air ends.
-  const ends = out && out.id === id && out.now ? out.now.end : 0;
-  const stale = ends > 0 && now >= ends;
-  useEffect(() => {
-    if (!channel) return undefined;
-    const ctl = new AbortController();
-    const { sourceId } = channel;
-    let g = guides.current.get(sourceId);
-    if (!g) {
-      g = sources
-        .get(sourceId)
-        .then((s) => (s && s.guide ? s.guide(ctl.signal) : undefined))
-        .catch(() => undefined);
-      guides.current.set(sourceId, g);
-    }
-    void g.then(async (guide) => {
-      if (guide) await guide.load([channel.channel.id]);
-      if (ctl.signal.aborted) return;
-      const [a, b] = (guide ? guide.nowNext(channel.channel.id, Math.floor(Date.now() / 1000)) : undefined) ?? [];
-      setOut({ id, now: a, next: b });
-    });
-    return () => ctl.abort();
-  }, [id, stale]);
-  if (!out || out.id !== id) return { known: false };
-  return { now: out.now, next: out.next, known: true };
+  const guide = useLoadedGuide(useSourceGuide(channel?.sourceId), channel?.channel.id);
+  if (!channel || guide === undefined) return { known: false };
+  const [now, next] = (guide && guide.nowNext(channel.channel.id, nowSec())) || [];
+  return { now, next, known: true };
 }
 
 const fill = StyleSheet.absoluteFill;
@@ -1056,7 +1032,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // says what it is) over the bar. Phones: back, lock and Playback at the top, play/pause in the middle, the title, its
   // icons, the bar and what plays (audio, subtitles, speed: a tap opens them) at the bottom.
   const now = useMinute();
-  const prog = useProgramme(shown, now);
+  const prog = useProgramme(shown);
   const touch = !u.tv;
   const g = u.gutter;
   // Landscape on a phone: nothing under the notch, the Dynamic Island or the rounded corners.
@@ -1312,9 +1288,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   );
   // ── Live controls: Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
   //    Back to live; then the panels. Restart without catch-up opens the channel again. ──
-  const nowSec = Math.floor(Date.now() / 1000);
-  const onAir = prog.now && prog.now.start <= nowSec && prog.now.end > nowSec ? prog.now : undefined;
-  const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, nowSec);
+  const sec = nowSec();
+  const onAir = prog.now && prog.now.start <= sec && prog.now.end > sec ? prog.now : undefined;
+  const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, sec);
   /** Restart: the programme on air from its start through catch-up; without catch-up (or a programme on
    *  air) it opens the channel again, closed first as every open (a stuck picture comes back). */
   const restart = (): void => {

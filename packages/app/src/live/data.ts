@@ -200,6 +200,10 @@ export function useLiveData(): LiveData {
   return useStore(liveData);
 }
 
+/** One source's guide in the live data (undefined while it loads or when the source is not there; null: none). */
+export const useSourceGuide = (sourceId: string | undefined): Guide | null | undefined =>
+  useStore(liveData, (s) => (sourceId ? s.sources.find((d) => d.source.entry.id === sourceId)?.guide : undefined));
+
 const RECENT_MAX = 30;
 /** Channel keys that opened, newest first. */
 function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
