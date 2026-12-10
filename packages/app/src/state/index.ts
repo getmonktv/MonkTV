@@ -43,7 +43,7 @@ export {
 export { MAX_CUSTOM, moveName, type CustomRow, type HomePrefs, type OpenGroups, type Settings } from './settings';
 export { minutesLeft, titleKey, type ContinueEntry, type UserEntry } from './user';
 export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
-export { playable } from './sources';
+export { canPlay, playable } from './sources';
 export { lookupHas, shownList, useAvailable, type Available } from './available';
 export type { Entry as SourceItem } from './sources';
 export {

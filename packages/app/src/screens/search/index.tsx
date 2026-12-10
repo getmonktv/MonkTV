@@ -29,7 +29,7 @@ import {
   FAVOURITES,
   WATCHLIST,
   lists as userLists,
-  playable,
+  canPlay,
   profiles,
   recentKey,
   useCatalog,
@@ -369,10 +369,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── Live: channels, categories and the guides, once a query needs them ──
-  const none = !useSources((s) => s.entries.some((e) => e.enabled && playable(e)));
+  const none = !useSources((s) => s.entries.some(canPlay));
   // The type switch's Channels, only where an enabled source has live channels: the Channels scope (a category's kept
   // when it is picked again).
-  const withChannels = useSources((s) => s.entries.some((e) => e.enabled && playable(e) && !!e.offers?.channels));
+  const withChannels = useSources((s) => s.entries.some((e) => canPlay(e) && !!e.offers?.channels));
   const pickChannels = useCallback(() => {
     if (scopeNow.current.kind !== 'channels') setScope({ kind: 'channels' });
   }, []);

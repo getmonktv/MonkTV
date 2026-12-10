@@ -20,7 +20,7 @@ import {
   lookupHas,
   openedTitle,
   perCatalog,
-  playable,
+  canPlay,
   sources as sourcesStore,
   titleKey,
   useCatalog,
@@ -389,7 +389,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const [sheet, setSheet] = useState<SheetState>();
   const latest = useLatest({ base, episodes, target });
   const noSource = (): boolean => {
-    if (sourcesStore.getState().entries.some((e) => e.enabled && playable(e))) return false;
+    if (sourcesStore.getState().entries.some(canPlay)) return false;
     opener.current = getCurrentFocusKey();
     setSheet({ kind: 'add' });
     return true;

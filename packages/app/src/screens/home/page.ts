@@ -7,7 +7,7 @@ import { useStrings } from '../../i18n';
 import { nav, useLatest } from '../../nav';
 import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
-import { playable, rememberHero, sources, type ContinueEntry } from '../../state';
+import { canPlay, rememberHero, sources, type ContinueEntry } from '../../state';
 import { atRest, focusScrolls, glides, keyRest, motion, noteScroll, toast } from '../../ui';
 import { mountedRows } from './model';
 
@@ -176,7 +176,7 @@ export function useStartTitle(leave: () => void) {
   const pt = useStrings(playStrings);
   return useCallback(
     (title: Title, e: ContinueEntry | undefined, fromStart: boolean | undefined = e?.upNext) => {
-      if (!sources.getState().entries.some((x) => x.enabled && playable(x))) {
+      if (!sources.getState().entries.some(canPlay)) {
         toast(pt.failures['no-sources'].toast, 'still');
         return;
       }

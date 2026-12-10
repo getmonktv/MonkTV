@@ -24,6 +24,9 @@ interface SourcesApi {
 /** It gives something to play: Play, Live TV and Search use it, in the user's order. An entry not yet known plays. */
 export const playable = (e: Pick<SourceEntry, 'offers'>): boolean => e.offers?.video !== false;
 
+/** Play may try it: switched on and gives something to play. */
+export const canPlay = (e: Pick<SourceEntry, 'enabled' | 'offers'>): boolean => e.enabled && playable(e);
+
 /** A source as kept: `owner` is the profile it belongs to; none for a global one. */
 export type Entry = SourceEntry & { owner?: string };
 
@@ -164,7 +167,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     );
     return out.filter((s): s is Source => !!s);
   };
-  const plays = (): Entry[] => store.getState().entries.filter((e) => e.enabled && playable(e));
+  const plays = (): Entry[] => store.getState().entries.filter(canPlay);
 
   const open = (entry: SourceEntry): Promise<Source> => {
     let p = opened.get(entry.id);
