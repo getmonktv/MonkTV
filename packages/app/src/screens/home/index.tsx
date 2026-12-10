@@ -76,7 +76,7 @@ import {
   visitHeroes,
   type RowData,
 } from './model';
-import { useHero, useRowWindow, useStartTitle } from './page';
+import { useBillboardActions, useHero, useRowWindow, useStartTitle } from './page';
 import { strings } from './strings';
 
 const ROW_LIMIT = 30;
@@ -625,24 +625,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     : resumeOf
       ? t.resume
       : t.play;
-  const onPlay = useCallback(() => {
-    const h = heroNow.current;
-    if (!h) return;
-    startTitle(
-      details.current.get(h.id) ?? h,
-      latest.current.cont.find((x) => x.title?.id === h.id),
-    );
-  }, [startTitle]);
+  const { onPlay, onInfo } = useBillboardActions(heroNow, details, latest, leave);
   const onSettings = useCallback(() => {
     leave();
     openSettings();
-  }, [leave]);
-  const onInfo = useCallback(() => {
-    const h = heroNow.current;
-    if (h) {
-      leave();
-      showTitle(h);
-    }
   }, [leave]);
 
   // ── Focus: the saved card (Back), else Play; in the Cards layout the first row, once the rows before it answered ──

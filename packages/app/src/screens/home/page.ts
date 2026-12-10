@@ -1,6 +1,6 @@
 // What Home and Movies / Series share: the billboard's hero, Play, and rows of fixed heights windowed by hand that the
 // remote keeps at the top of the view.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import type { Catalog, Title, TitleDetail } from '@monktv/catalog';
 import { useStrings } from '../../i18n';
@@ -8,6 +8,7 @@ import { nav, useLatest } from '../../nav';
 import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { canPlay, rememberHero, sources, type ContinueEntry } from '../../state';
+import { showTitle } from '../../shell/screen';
 import { atRest, focusScrolls, glides, keyRest, motion, noteScroll, toast } from '../../ui';
 import { mountedRows } from './model';
 
@@ -194,4 +195,30 @@ export function useStartTitle(leave: () => void) {
     },
     [leave, pt],
   );
+}
+
+/** The billboard's Play (the hero, from where Continue watching stopped) and Info (its title page), `leave`ing the
+ *  page first. */
+export function useBillboardActions(
+  heroNow: RefObject<Title | undefined>,
+  details: RefObject<ReadonlyMap<string, TitleDetail>>,
+  latest: RefObject<{ readonly cont: readonly ContinueEntry[] }>,
+  leave: () => void,
+) {
+  const startTitle = useStartTitle(leave);
+  const onPlay = useCallback(() => {
+    const h = heroNow.current;
+    if (!h) return;
+    startTitle(
+      details.current.get(h.id) ?? h,
+      latest.current.cont.find((x) => x.title?.id === h.id),
+    );
+  }, [startTitle]);
+  const onInfo = useCallback(() => {
+    const h = heroNow.current;
+    if (!h) return;
+    leave();
+    showTitle(h);
+  }, [leave]);
+  return { onPlay, onInfo };
 }

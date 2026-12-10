@@ -38,7 +38,7 @@ import { usePullSearch } from '../../shell/pull';
 import { useSearchScope } from '../../shell/scope';
 import { Billboard, BillboardArt } from '../home/Billboard';
 import { firstRow, heroPages, heroPool, pickHero, shortOverview } from '../home/model';
-import { useHero, useRowWindow, useStartTitle } from '../home/page';
+import { useBillboardActions, useHero, useRowWindow } from '../home/page';
 import { strings as homeStrings } from '../home/strings';
 import { discoverRow, pageRows, useGenres, useGridList, useRowPages, useWatched, type PageRow } from './data';
 import { FilterChips, FilterDialog, type FilterId } from './Filters';
@@ -398,23 +398,9 @@ function Rows({
     }),
     [t, openGrid],
   );
-  const startTitle = useStartTitle(leave);
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
   const playLabel = resumeOf ? ht.resume : ht.play;
-  const onPlay = useCallback(() => {
-    const h = heroNow.current;
-    if (!h) return;
-    startTitle(
-      details.current.get(h.id) ?? h,
-      latest.current.cont.find((x) => x.title?.id === h.id),
-    );
-  }, [startTitle]);
-  const onInfo = useCallback(() => {
-    const h = heroNow.current;
-    if (!h) return;
-    leave();
-    showTitle(h);
-  }, [leave]);
+  const { onPlay, onInfo } = useBillboardActions(heroNow, details, latest, leave);
   const onPressCell = useCallback(
     (x: Title, pos: number) => {
       place.current = { pos };
