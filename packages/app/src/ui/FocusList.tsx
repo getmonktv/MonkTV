@@ -49,17 +49,11 @@ export type FocusListProps<T> = BaseProps<T> &
     | { rows: number; items?: undefined; onAhead?(pos: number): void }
   );
 
-interface Ctx<T> {
-  focus: ListFocus & { prefix: string };
+type Ctx<T> = Pick<BaseProps<T>, 'focus' | 'renderCell' | 'onPress' | 'onLongPress' | 'onFocusItem' | 'onExit'> & {
   count: number;
-  renderCell: BaseProps<T>['renderCell'];
-  onPress(item: T, pos: number): void;
-  onLongPress?(item: T, pos: number): void;
-  onFocusItem?(item: T, pos: number): void;
-  onExit?: BaseProps<T>['onExit'];
   /** The footer's focus key, when there is one. */
   footer?: string;
-}
+};
 
 function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }): ReactElement {
   const show = useShowFocus();
@@ -181,10 +175,10 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       count,
       renderCell,
       onPress,
-      ...(onLongPress ? { onLongPress } : {}),
-      ...(onFocusItem ? { onFocusItem } : {}),
-      ...(onExit ? { onExit } : {}),
-      ...(hasFooter ? { footer: `${focus.prefix}-footer` } : {}),
+      onLongPress,
+      onFocusItem,
+      onExit,
+      footer: hasFooter ? `${focus.prefix}-footer` : undefined,
     }),
     [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit, hasFooter],
   );
@@ -214,7 +208,6 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
   const renderItem = useCallback(({ item, index }: { item: T; index: number }) => renderAt(item, index), [renderAt]);
   // A list of positions: each cell's item is its position.
   const renderRow = useCallback((pos: number) => renderAt(pos as T, pos), [renderAt]);
-  const fixed = useCallback((item: T) => heightOf(item), [heightOf]);
   // A list of positions has one height; the first item's stands for the rest when drawing ahead.
   const base = typeof itemHeight === 'number' ? itemHeight : items.length ? itemHeight(items[0]!) : 0;
   const start = initialIndex && initialIndex > 0 && initialIndex < count ? initialIndex : 0;
@@ -230,7 +223,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           pad={ringRoom(u)}
           style={{ flex: 1 }}
           scrollProps={p.scroll ? { ...platform.listScroll, ...p.scroll } : platform.listScroll}
-          {...(p.onAhead ? { onAhead: p.onAhead } : null)}
+          onAhead={p.onAhead}
         />
       ) : (
         <LegendList
@@ -238,7 +231,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           data={items}
           renderItem={renderItem}
           keyExtractor={posKey}
-          getFixedItemSize={fixed}
+          getFixedItemSize={heightOf}
           estimatedItemSize={base}
           recycleItems={false}
           drawDistance={base * 2}
