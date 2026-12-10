@@ -7,7 +7,7 @@ import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
-import { nav, useLatest } from '../nav';
+import { nav } from '../nav';
 import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../play';
 import { sources, user, useKids, useSources, useUser } from '../state';
 import { channelSnapshot } from '../state/user';
@@ -35,7 +35,6 @@ import {
   color,
   createListFocus,
   media,
-  motion,
   pe,
   useLift,
   themed,
@@ -414,31 +413,6 @@ export function useRailCell(chosenId: string | undefined): (a: { item: RailEntry
     chosen.setState({ id: chosenId });
   }, [chosen, chosenId]);
   return useCallback(({ item, focused }) => <RailCell entry={item} focused={focused} chosen={chosen} />, [chosen]);
-}
-
-/** A rail's choice: `later` applies the focused entry once the focus rests on it (motion.railRestMs), `now` (OK) at
- *  once; each drops the one still waiting. */
-export function useRailRest(apply: (id: string) => void): { later(id: string): void; now(id: string): void } {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const fn = useLatest(apply);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return useMemo(
-    () => ({
-      later(id) {
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => {
-          timer.current = undefined;
-          fn.current(id);
-        }, motion.railRestMs);
-      },
-      now(id) {
-        clearTimeout(timer.current);
-        timer.current = undefined;
-        fn.current(id);
-      },
-    }),
-    [],
-  );
 }
 
 /** Where the remote is on a channel list: `cur`, the focused (or last focused) position; `pane`, the position the pane

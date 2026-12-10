@@ -26,6 +26,7 @@ import {
   Ring,
   Text,
   useAtRest,
+  useRailRest,
   color,
   createListFocus,
   doesFocusableExist,
@@ -49,7 +50,6 @@ import {
   useListUi,
   usePlayingKey,
   useRailCell,
-  useRailRest,
   type ListUi,
 } from '../../live/parts';
 import { ProgrammeRow, Schedule, catchupOf, dayName, useDaySchedule } from '../../live/Schedule';
@@ -124,7 +124,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   }, []);
 
   // ── Categories: the focused one applies once it rests; OK applies it now and moves to the channels ──
-  const rest = useRailRest((id) => {
+  const rest = useRailRest((id: string) => {
     if (latest.current.railId === id) return;
     // Another list opens at its top.
     first.current.pos = 0;

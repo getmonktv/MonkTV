@@ -1,6 +1,6 @@
 // Seasons and episodes. Seasons are pills that apply after the focus rests; episodes are rows of one fixed height,
 // mounted up to a limit that only grows (spacer below), with stills only inside the window the page reports.
-import { memo, useCallback, useEffect, useRef, type ReactElement } from 'react';
+import { memo, useCallback, useRef, type ReactElement } from 'react';
 import { useLatest } from '../../nav';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
@@ -23,7 +23,7 @@ import {
   Skel,
   Text,
   color,
-  motion,
+  useRailRest,
   useLift,
   usePress,
   type Ui,
@@ -273,13 +273,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   const rowH = episodeRowHeight(u);
 
   // Seasons: the focus applies after a short rest (a held key does not load every season), OK applies at once.
-  const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (rest.current !== undefined) clearTimeout(rest.current);
-    },
-    [],
-  );
+  const rest = useRailRest(onSeason);
   const pills = useRef<ScrollViewInstance>(null);
   const pillBox = useRef<Array<{ x: number; w: number }>>([]);
   const pillView = useRef({ x: 0, w: 0 });
@@ -296,18 +290,12 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   };
   const pick = useCallback(
     (i: number, now: boolean) => {
-      if (rest.current !== undefined) clearTimeout(rest.current);
-      rest.current = undefined;
       const n = seasons[i]?.number;
       if (n === undefined) return;
-      if (now) onSeason(n);
-      else
-        rest.current = setTimeout(() => {
-          rest.current = undefined;
-          onSeason(n);
-        }, motion.railRestMs);
+      if (now) rest.now(n);
+      else rest.later(n);
     },
-    [seasons, onSeason],
+    [seasons, rest],
   );
   const selectedAt = Math.max(
     0,

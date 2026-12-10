@@ -1,9 +1,10 @@
 // Key rest: 120 ms without a key. Every key press ends the rest, so images, the billboard and anything that loads on
 // focus wait for it: a held key (or a quick run of presses) never queues requests or decodes, however slowly a device
 // handles each press.
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
+import { useLatest } from '../nav';
 import { platform } from '../platform';
 import { motion } from './theme';
 
@@ -89,6 +90,31 @@ export function useAtRest(): (fn?: () => void) => void {
     cancel.current();
     cancel.current = fn ? atRest(fn) : () => undefined;
   }, []);
+}
+
+/** A rail's choice: `later` applies the focused entry once the focus rests on it (motion.railRestMs), `now` (OK) at
+ *  once; each drops the one still waiting. */
+export function useRailRest<T>(apply: (id: T) => void): { later(id: T): void; now(id: T): void } {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fn = useLatest(apply);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return useMemo(
+    () => ({
+      later(id) {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          timer.current = undefined;
+          fn.current(id);
+        }, motion.railRestMs);
+      },
+      now(id) {
+        clearTimeout(timer.current);
+        timer.current = undefined;
+        fn.current(id);
+      },
+    }),
+    [],
+  );
 }
 
 type Idle = (cb: () => void, o?: { timeout: number }) => number;

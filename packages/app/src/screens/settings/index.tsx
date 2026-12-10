@@ -44,7 +44,7 @@ import {
   ScrollPage,
   Text,
   TextField,
-  motion,
+  useRailRest,
   ringRoom,
   setFocus,
   toast,
@@ -286,22 +286,9 @@ function WideRoot({
   useInitialFocus(saved?.focus ? (section === 'sources' ? sourcesKey : saved.focus) : tabKey(section));
 
   // A focused tab opens its pane once the remote rests on it.
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const hold = (): void => {
-    if (timer.current !== undefined) clearTimeout(timer.current);
-    timer.current = undefined;
-  };
-  useEffect(() => hold, []);
-  const onTabFocus = (id: CategoryId): void => {
-    hold();
-    timer.current = setTimeout(() => {
-      timer.current = undefined;
-      setSection(id);
-    }, motion.railRestMs);
-  };
+  const rest = useRailRest((id: CategoryId) => setSection(id));
   const onTabPress = (id: CategoryId): void => {
-    hold();
-    setSection(id);
+    rest.now(id);
     // OK enters the pane (it mounts with the section).
     after(() => void setFocus(PANE));
   };
@@ -326,7 +313,7 @@ function WideRoot({
                 id={id}
                 label={t.sections[id]}
                 selected={id === section}
-                onFocus={onTabFocus}
+                onFocus={rest.later}
                 onPress={onTabPress}
               />
             ))}
