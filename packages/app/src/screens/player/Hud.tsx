@@ -3,6 +3,8 @@
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from 'react';
 import { useLatest } from '../../nav';
 import { StyleSheet, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
 import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import { usePlayback, type NextEpisode } from '../../play';
@@ -135,10 +137,12 @@ const SeekTrack = memo(function SeekTrack({
   );
 });
 
+/** Where a seek is going, shown instead of the position until it lands: the remote's pending one (`key`) or where a
+ *  finger or the mouse is (`scrub`). A store: only the parts that show it render at each step, not the whole screen. */
+export const seekTarget = createStore<{ key?: number; scrub?: number }>(() => ({}));
+
 interface PositionProps {
   focusKey: string;
-  /** Where a seek is going (shown instead of the position until it lands). */
-  target: number | undefined;
   /** OK on the bar. */
   onPress(): void;
   /** A finger or the mouse let go at `seconds`. */
@@ -147,26 +151,21 @@ interface PositionProps {
   onScrub(seconds: number | undefined): void;
 }
 
-/** Where the file is (or where a seek is going) and its length, in whole seconds. */
-function useAt(target: number | undefined): { at: number; duration: number } {
+/** Where the file is (or where a seek is going: `seeking`) and its length, in whole seconds. */
+function useAt(): { at: number; duration: number; seeking: boolean } {
+  const target = useStore(seekTarget, (s) => s.scrub ?? s.key);
   const pos = usePlayback((s) => Math.floor(s.position));
   const duration = usePlayback((s) => Math.floor(s.duration));
-  return { at: Math.min(duration, target ?? pos), duration };
+  return { at: Math.min(duration, target ?? pos), duration, seeking: target !== undefined };
 }
 
 /** The position of a film or an episode, the only part that follows the time (about once a second): where it is, the
  *  bar and what is left ("−12:04"; a tap on it shows the whole length instead, and back). */
-export const Position = memo(function Position({
-  focusKey,
-  target,
-  onPress,
-  onSeek,
-  onScrub,
-}: PositionProps): ReactElement {
+export const Position = memo(function Position({ focusKey, onPress, onSeek, onScrub }: PositionProps): ReactElement {
   const u = useUi();
   const st = bars(u);
   const t = useStrings(strings);
-  const { at, duration } = useAt(target);
+  const { at, duration } = useAt();
   const paused = usePlayback((s) => s.status === 'paused');
   const { ref, focused } = usePress({ focusKey, onPress });
   const [total, setTotal] = useState(false);
@@ -244,10 +243,10 @@ export const Position = memo(function Position({
 });
 
 /** The bar alone while the remote seeks with the HUD hidden (not focusable: the screen has the keys). */
-export const SeekStrip = memo(function SeekStrip({ target }: { target: number | undefined }): ReactElement {
+export const SeekStrip = memo(function SeekStrip(): ReactElement {
   const u = useUi();
   const st = bars(u);
-  const { at, duration } = useAt(target);
+  const { at, duration, seeking } = useAt();
   const time = u.stacked ? 'caption' : 'body';
   return (
     <View testID="player-seekstrip" style={st.row}>
@@ -255,7 +254,7 @@ export const SeekStrip = memo(function SeekStrip({ target }: { target: number | 
         {clock(at)}
       </Text>
       <View style={[st.box, { marginHorizontal: st.gap }]}>
-        <SeekTrack value={duration > 0 ? at / duration : 0} on={target !== undefined} label={clock(at)} />
+        <SeekTrack value={duration > 0 ? at / duration : 0} on={seeking} label={clock(at)} />
       </View>
       <Text variant={time} tone="ash" style={[st.time, { textAlign: 'right' }]} numberOfLines={1}>
         {duration > 0 ? `−${clock(Math.max(0, duration - at))}` : ''}
@@ -336,18 +335,12 @@ export const HudIcon = memo(function HudIcon({
   );
 });
 
-/** "Ends at 22:47": when a paused film or episode ends if played on from `target` (a seek on its way) or the position.
+/** "Ends at 22:47": when a paused film or episode ends if played on from where a seek is going or the position.
  *  Mounted only while paused: its one timer wakes when that minute turns, so playing costs nothing. */
-export const EndsAt = memo(function EndsAt({
-  target,
-  variant,
-}: {
-  target: number | undefined;
-  variant: AppTextProps['variant'];
-}): ReactElement | null {
+export const EndsAt = memo(function EndsAt({ variant }: { variant: AppTextProps['variant'] }): ReactElement | null {
   const t = useStrings(strings);
   const lang = useLang();
-  const { at, duration } = useAt(target);
+  const { at, duration } = useAt();
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const end = endsAt(Date.now(), at, duration);
   useEffect(() => {

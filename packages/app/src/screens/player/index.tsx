@@ -20,6 +20,7 @@
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
+import { useStore } from 'zustand';
 import type { BrowserLimit } from '@monktv/player/types';
 import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -94,6 +95,7 @@ import {
   SkipPill,
   UP_NEXT_PLAY,
   UpNext,
+  seekTarget,
 } from './Hud';
 import { AudioSheet, PlaybackSheet, SpeedSheet, SubtitlesSheet, TrackChips, usePanels } from './Panels';
 import {
@@ -457,13 +459,16 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, []);
   const closeChannels = useCallback(() => setChannels(undefined), []);
 
-  // ── Seeking ──
-  const [keyTarget, setTarget] = useState<number | undefined>();
-  /** Where a finger's horizontal drag would seek (touch). */
-  const [scrubTo, setScrubTo] = useState<number | undefined>();
-  const target = scrubTo ?? keyTarget;
-  const seeker = useMemo(() => createSeeker({ seek: (s) => playback.seek(s), onTarget: setTarget }), []);
+  // ── Seeking: where a seek is going is in seekTarget, read by the parts that show it ──
+  const seeker = useMemo(
+    () => createSeeker({ seek: (s) => playback.seek(s), onTarget: (key) => seekTarget.setState({ key }) }),
+    [],
+  );
   useEffect(() => () => seeker.cancel(), [seeker]);
+  // A finger or the mouse on the bar or the picture (touch, the small window); a drag cut off by the window changing
+  // size or the screen going leaves nothing behind.
+  const scrubbing = useStore(seekTarget, (s) => s.scrub !== undefined);
+  useEffect(() => () => seekTarget.setState({ scrub: undefined }), [!!small]);
   useEffect(() => {
     seeker.cancel();
   }, [userKey, seeker]);
@@ -1182,7 +1187,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       </View>
       {synopsis || endsShown ? (
         <View style={{ marginTop: 10 }}>
-          {endsShown ? <EndsAt target={target} variant="caption" /> : null}
+          {endsShown ? <EndsAt variant="caption" /> : null}
           {synopsis ? (
             <Text
               variant="caption"
@@ -1216,7 +1221,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         </Text>
         {endsShown ? (
           <View style={{ marginTop: u.px(4) }}>
-            <EndsAt target={target} variant="body" />
+            <EndsAt variant="body" />
           </View>
         ) : null}
       </View>
@@ -1303,13 +1308,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     show(false);
   };
   const scrub = (s: number | undefined): void => {
-    setScrubTo(s);
+    seekTarget.setState({ scrub: s });
     show(false);
   };
   const bar = seekable ? (
     <Position
       focusKey={BAR}
-      target={target}
       onPress={togglePause}
       onScrub={scrub}
       onSeek={(s) => {
@@ -1387,7 +1391,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // Phones: play/pause in the middle (with ±10 s where no double tap does it); a scrub's preview takes its place.
   const transport =
-    u.stacked && pausable && !failure && !working && scrubTo === undefined ? (
+    u.stacked && pausable && !failure && !working && !scrubbing ? (
       <View style={[fill, through, { alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
         {/* A channel's 10 s go inside what its stream holds; no gesture does them. */}
         {stepBack ? (
@@ -1533,7 +1537,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {...(sub ? { sub } : {})}
           {...(nextEp && !card ? { next: playNextNow } : {})}
           {...(hasPrevious && !card ? { previous: playPrevious } : {})}
-          {...(seekable ? { seek: seekTo, ...(target === undefined ? {} : { target }) } : {})}
+          {...(seekable ? { seek: seekTo } : {})}
           {...(card
             ? { offer: { play: playUpNext, ended: true, countdown: autoplay } }
             : toNext && seg
@@ -1689,7 +1693,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <View style={[fill, pe.none, { justifyContent: 'flex-end' }]}>
             <Fade edge="bottom" to="scrim" size={u.size(140, 260)} />
             <View style={{ paddingLeft: left, paddingRight: right, paddingBottom: bottom }}>
-              <SeekStrip target={target} />
+              <SeekStrip />
             </View>
           </View>
         ) : null}

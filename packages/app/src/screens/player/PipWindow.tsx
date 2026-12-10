@@ -7,10 +7,11 @@
 // window stays small. A press on the picture moves the window, the bottom-right corner sizes it.
 import { useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useStore } from 'zustand';
 import type { Segment } from '@monktv/catalog';
 import type { PipWindow as Frame } from '@monktv/player/types';
 import { Busy, Fade, IconButton, Text, useUi } from '../../ui';
-import { Position, SkipPill, useNextCountdown } from './Hud';
+import { Position, SkipPill, seekTarget, useNextCountdown } from './Hud';
 import type { PlayerStrings } from './strings';
 
 export interface PipWindowProps {
@@ -30,9 +31,8 @@ export interface PipWindowProps {
   /** The episodes around this one, while there are some. */
   next?(): void;
   previous?(): void;
-  /** A title: its bar seeks there; `target` is where a seek is going. */
+  /** A title: its bar seeks there. */
   seek?(seconds: number): void;
-  target?: number;
   /** The next episode without the pointer: over the credits (`seg`: its line runs out with them), or once the episode
    *  `ended`, counting down when `countdown`. */
   offer?: { play(): void; seg?: Segment; ended?: boolean; countdown?: boolean };
@@ -46,14 +46,15 @@ const GAP = 12;
 /** Narrower than this, Next episode over the credits takes the bar's place under the pointer: beside it the bar would
  *  have no room left (its two times and the pill take about 300 of it). */
 const BAR_BESIDE = 400;
+/** Where the mouse holds the bar. */
+const drag = (scrub: number | undefined): void => seekTarget.setState({ scrub });
 
 export function PipWindow(p: PipWindowProps): ReactElement {
   const u = useUi();
   const [over, setOver] = useState(false);
-  /** Where the mouse holds the bar. */
-  const [drag, setDrag] = useState<number | undefined>(undefined);
+  const dragging = useStore(seekTarget, (s) => s.scrub !== undefined);
   const ended = !!p.offer?.ended && !p.failure;
-  const shown = over || p.paused || !!p.failure || drag !== undefined || ended;
+  const shown = over || p.paused || !!p.failure || dragging || ended;
   const credits =
     p.offer && !ended && !p.failure ? (
       <SkipPill compact seg={p.offer.seg} label={p.t.next} focusKey="pip-upnext" onPress={p.offer.play} />
@@ -155,13 +156,7 @@ export function PipWindow(p: PipWindowProps): ReactElement {
         <View style={styles.bar} pointerEvents="box-none">
           <View style={{ flex: 1 }} pointerEvents="box-none">
             {bar && p.seek ? (
-              <Position
-                focusKey="pip-bar"
-                target={drag ?? p.target}
-                onPress={() => p.togglePause?.()}
-                onScrub={setDrag}
-                onSeek={p.seek}
-              />
+              <Position focusKey="pip-bar" onPress={() => p.togglePause?.()} onScrub={drag} onSeek={p.seek} />
             ) : null}
           </View>
           {credits}
