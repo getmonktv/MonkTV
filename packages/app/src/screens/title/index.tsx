@@ -698,7 +698,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   ) : null}
                   {/* Into the page with no edge, as Home's hero art; on a phone a shade under the status bar too. */}
                   <HeroFades width={box.width} height={box.height} left={!u.stacked} />
-                  {u.stacked ? <Shade height={frame.top + 56} /> : null}
+                  {u.stacked ? <Fade edge="top" size={frame.top + 56} to="scrim" /> : null}
                 </MotionView>
               </>,
             )}
@@ -718,29 +718,27 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                 </FocusGroup>
               </View>,
             )}
-            {season !== undefined || seasonsPending
-              ? section(
-                  'episodes',
-                  <Episodes
-                    u={u}
-                    seasons={seasons}
-                    seasonsPending={seasonsPending}
-                    season={season ?? -1}
-                    onSeason={setPicked}
-                    episodes={episodes}
-                    marks={marks}
-                    resumes={target.resume ? target.ep : undefined}
-                    mountLimit={limit}
-                    imagesFrom={win.from}
-                    imagesTo={win.to}
-                    onRetry={onRetryEpisodes}
-                    onPlay={play}
-                    onSources={openSources}
-                    onWatched={onEpisodeWatched}
-                    onFocusRow={onFocusRow}
-                  />,
-                )
-              : null}
+            {section(
+              'episodes',
+              <Episodes
+                u={u}
+                seasons={seasons}
+                seasonsPending={seasonsPending}
+                season={season ?? -1}
+                onSeason={setPicked}
+                episodes={episodes}
+                marks={marks}
+                resumes={target.resume ? target.ep : undefined}
+                mountLimit={limit}
+                imagesFrom={win.from}
+                imagesTo={win.to}
+                onRetry={onRetryEpisodes}
+                onPlay={play}
+                onSources={openSources}
+                onWatched={onEpisodeWatched}
+                onFocusRow={onFocusRow}
+              />,
+            )}
             {section(
               'cast',
               <Cast
@@ -831,11 +829,6 @@ function Seams({ u, box, dim }: { u: Ui; box: HeroBox; dim: unknown }): ReactEle
       <Fade edge="top" size={band} style={{ top: box.height, left: box.left, width: box.width }} />
     </MotionView>
   );
-}
-
-/** A dark shade from the top edge: the status bar and Back stay legible over bright art. */
-function Shade({ height }: { height: number }): ReactElement {
-  return <Fade edge="top" size={height} to="scrim" />;
 }
 
 /** The trailer full screen with sound, over everything. A TV fills the screen and Back
