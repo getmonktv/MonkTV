@@ -420,8 +420,12 @@ export function useProgrammes(
   from: number,
   to: number,
 ): Programme[] | undefined {
-  const g = useLoadedGuide(guide, id);
-  return useMemo(() => (id === undefined ? undefined : windowOf(g, id, from, to)), [g, id, from, to]);
+  const read = useGuideFor(guide, id);
+  return useMemo(
+    () => (id === undefined ? undefined : windowOf(guide, id, from, to)),
+    // `read`: the channel's programmes were read.
+    [guide, id, from, to, read],
+  );
 }
 
 /** The row of a channel the user keeps (Recent's first: the categories page's card), when it shows. */
