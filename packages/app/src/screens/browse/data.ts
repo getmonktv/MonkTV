@@ -28,10 +28,15 @@ const KEPT_TITLES = 2000;
 const cacheOf = perCatalog(() => lru<string, ListData>(KEPT_TITLES, { weigh: (d) => d.titles.length }));
 const genresOf = perCatalog((): Partial<Record<MediaType, Genres>> => ({}));
 
-/** A list's first page as the device keeps it: the rows show posters at once on a warm start. */
+/** A list's first page as the device keeps it: the rows show posters at once on a warm start. One object per kept page,
+ *  so the list keeps its identity across renders (the grid's effects and `shownList`'s views key on it). */
+const storeView = new WeakMap<readonly Title[], ListData>();
 const fromStore = (r: CatalogRow): ListData | undefined => {
   const titles = r.cached();
-  return titles ? { titles, page: 1, done: r.style === 'top10' } : undefined;
+  if (!titles) return undefined;
+  let d = storeView.get(titles);
+  if (!d) storeView.set(titles, (d = { titles, page: 1, done: r.style === 'top10' }));
+  return d;
 };
 
 const NONE: ReadonlyMap<string, ListData> = new Map();
