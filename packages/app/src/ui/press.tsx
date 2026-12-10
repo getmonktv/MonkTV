@@ -456,6 +456,15 @@ export interface FocusableProps extends PressOptions {
   onAction?(name: string): void;
 }
 
+/** A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md) and counts
+ *  as the user's move (keyRest's userMoves). */
+export function hoverFocus(key: string): void {
+  if (platform.isTV && keyRest.getState().pointer) {
+    noteHover();
+    void setFocus(key);
+  }
+}
+
 /** A pressable, remote-focusable box with the focus signature: the accent ring and a slight growth. */
 export function Focusable({
   children,
@@ -479,12 +488,8 @@ export function Focusable({
   // It sinks itself: the Pressable must not animate the view this one does.
   const sinks = SINKS && !!long;
   const moved = useLift(u, lift && focused, (lift || sinks) && pressed, false, sinks) as ViewStyle;
-  // A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md).
   const hover = useCallback(() => {
-    if (platform.isTV && keyRest.getState().pointer && press.focusable !== false) {
-      noteHover();
-      void setFocus(focusKey);
-    }
+    if (press.focusable !== false) hoverFocus(focusKey);
   }, [focusKey, press.focusable]);
   return (
     <MotionPressable

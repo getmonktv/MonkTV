@@ -7,9 +7,8 @@ import { Fragment, memo, useCallback, useState, type ReactElement } from 'react'
 import { View } from 'react-native';
 import { animation, platform } from '../platform';
 import { Icon, type IconName } from './Icon';
-import { keyRest } from './keyRest';
 import { MotionView, useFrom, useLift, useTo } from './motion';
-import { MotionPressable, Ring, setFocus, usePress } from './press';
+import { hoverFocus, MotionPressable, Ring, usePress } from './press';
 import { buttonLook } from './Button';
 import { font, motion, themed, usePalette, useUi } from './theme';
 import { Text } from './Text';
@@ -121,7 +120,7 @@ export const ActionButton = memo(function ActionButton({
   // A TV's pointer moves the remote's focus (docs/platforms.md); a computer's mouse only shows where it is.
   const hoverIn = useCallback(() => {
     if (!platform.isTV) setHovered(true);
-    else if (keyRest.getState().pointer) void setFocus(key);
+    else hoverFocus(key);
   }, [key]);
   const hoverOut = useCallback(() => setHovered(false), []);
   const look = buttonLook(u.tv ? u : { ...u, tv: true }, p, {
