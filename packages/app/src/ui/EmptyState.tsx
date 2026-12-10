@@ -9,7 +9,7 @@ import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Mark, type Mood } from './Mark';
 import { FocusGroup } from './press';
-import { color, useUi } from './theme';
+import { color, surface, useUi } from './theme';
 import { Text } from './Text';
 
 interface EmptyStateAction {
@@ -131,9 +131,7 @@ export function Notice({
           paddingLeft: u.size(10, 18),
           paddingRight: u.size(16, 32),
           borderRadius: u.radius.panel,
-          backgroundColor: color.stone,
-          borderWidth: 1,
-          borderColor: color.hairline,
+          ...surface(),
         },
         style,
       ]}

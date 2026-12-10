@@ -17,7 +17,7 @@ import { useLayerOpen } from './Layer';
 import { Mark, type Mood } from './Mark';
 import { MotionView, useFrom, useTo } from './motion';
 import { Pressable } from './press';
-import { color, themed, useUi, type Ui } from './theme';
+import { color, surface, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 interface ToastItem {
@@ -139,9 +139,7 @@ const styles = themed((u) => ({
     paddingVertical: u.size(10, 18),
     paddingHorizontal: u.size(16, 32),
     borderRadius: u.radius.panel,
-    backgroundColor: color.stone,
-    borderWidth: 1,
-    borderColor: color.hairline,
+    ...surface(),
   },
   /** The tip's row of the box, the touch passing beside the card: the card is centred in it. */
   tipRow: { alignSelf: 'stretch' as const, alignItems: 'center' as const },
