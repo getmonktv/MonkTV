@@ -3,6 +3,7 @@
 import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { settings } from '../state/app';
+import { isoDay } from '../state/user';
 
 /** The app's languages: each one's own name (Settings › App language) and the tag speech recognizers know. */
 export const LANGS = {
@@ -134,17 +135,12 @@ export const formatDate = (iso: string | number, lang: Lang): string => fullDate
 /** "21 ago 2027" / "21 Aug 2027". */
 export const formatShortDate = (iso: string | number, lang: Lang): string => fullDate(iso, lang, 'short');
 
-/** The device's calendar day now, 'YYYY-MM-DD'. */
-function today(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
-
 /** A release still to come, as a card says it: "12 mar", or "12 mar 2027" in another year than this one. The date is
  *  a calendar day ('YYYY-MM-DD', a time after it ignored), never moved by the time zone, and compared with the device's
  *  day. Undefined from that day on, or without a date. */
 export function upcomingDate(released: string | undefined, lang: Lang, now: Date = new Date()): string | undefined {
   const m = released ? /^(\d{4})-(\d{2})-(\d{2})/.exec(released) : null;
-  if (!m || m[0] <= today(now)) return undefined;
+  if (!m || m[0] <= isoDay(now)) return undefined;
   const y = Number(m[1]);
   // The day itself, written in UTC: neither the device's zone nor a formatter made in another one moves it.
   const d = new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[3]), 12));

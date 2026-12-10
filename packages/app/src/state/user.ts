@@ -77,7 +77,7 @@ export function titleKey(title: Pick<Title, 'id'>, season?: number, episode?: nu
   return season !== undefined && episode !== undefined ? `${title.id}:${season}:${episode}` : title.id;
 }
 /** The local day, as catalogs write air dates. */
-function isoDay(d: Date): string {
+export function isoDay(d: Date): string {
   const two = (n: number): string => (n < 10 ? '0' : '') + n;
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
