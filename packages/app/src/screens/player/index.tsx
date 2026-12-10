@@ -264,7 +264,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   useHintToast('live-keys', t.liveKeysHint, liveOn && livePlayed);
   const previous = usePlay((s) => s.previous);
   const asked = usePlay((s) => s.asked);
-  // Number entry needs the channels.
+  // Number entry needs the channels, the programme on air their guides.
   useEffect(() => {
     if (live) startLive();
   }, [live]);
