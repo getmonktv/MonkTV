@@ -908,7 +908,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               pad={ringRoom(u)}
               style={[{ flex: 1 }, drag.scrollStyle]}
               scrollProps={pull.handlers}
-              {...(drag.scrollEnabled === undefined ? null : { scrollEnabled: drag.scrollEnabled })}
+              scrollEnabled={drag.scrollEnabled}
             />
           ) : (
             <Text variant="body" tone="ash" style={{ padding: wide ? u.px(24) : 16 }}>

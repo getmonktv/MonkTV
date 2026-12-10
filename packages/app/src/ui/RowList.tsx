@@ -210,7 +210,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
       scrollEventThrottle={16}
       onLayout={onLayout}
       testID={p.testID}
-      {...(p.scrollEnabled === undefined ? null : { scrollEnabled: p.scrollEnabled })}
+      scrollEnabled={p.scrollEnabled}
       {...p.scrollProps}
       onScroll={onScroll}
     >
