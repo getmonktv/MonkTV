@@ -347,10 +347,9 @@ export const EndsAt = memo(function EndsAt({
 }): ReactElement | null {
   const t = useStrings(strings);
   const lang = useLang();
-  const pos = usePlayback((s) => Math.floor(s.position));
-  const duration = usePlayback((s) => Math.floor(s.duration));
+  const { at, duration } = useAt(target);
   const [, tick] = useReducer((n: number) => n + 1, 0);
-  const end = endsAt(Date.now(), target ?? pos, duration);
+  const end = endsAt(Date.now(), at, duration);
   useEffect(() => {
     if (end === undefined) return undefined;
     const timer = setTimeout(tick, untilNextMinute(end) + 50);
