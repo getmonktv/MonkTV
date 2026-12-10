@@ -458,6 +458,19 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     setChannels(at);
   }, []);
   const closeChannels = useCallback(() => setChannels(undefined), []);
+  const listChannels = useCallback(() => openChannels('list'), [openChannels]);
+  /** The HUD's panels, one opener each: the same functions every render, so its icons do not render again. */
+  const open = useMemo(
+    () => ({
+      episodes: () => setSheet('episodes'),
+      sources: () => setSheet('sources'),
+      audio: () => setSheet('audio'),
+      subtitles: () => setSheet('subtitles'),
+      speed: () => setSheet('speed'),
+      playback: () => setSheet('playback'),
+    }),
+    [],
+  );
 
   // ── Seeking: where a seek is going is in seekTarget, read by the parts that show it ──
   const seeker = useMemo(
@@ -501,6 +514,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     },
     [seekTo, show],
   );
+  const liveBack = useCallback(() => liveSeek(-1), [liveSeek]);
+  const liveForward = useCallback(() => liveSeek(1), [liveSeek]);
   /** Back to live: a seek when the open stream holds the edge; else (or from a past programme) the channel opens again,
    *  its stream closed first like every open. */
   const backToLive = useCallback(() => {
@@ -1180,7 +1195,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             label={t.playback}
             focusKey={PLAYBACK}
             testID={PLAYBACK}
-            onPress={() => setSheet('playback')}
+            onPress={open.playback}
             size={40}
           />
         )}
@@ -1293,35 +1308,42 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, sec);
   /** Restart: the programme on air from its start through catch-up; without catch-up (or a programme on
    *  air) it opens the channel again, closed first as every open (a stuck picture comes back). */
-  const restart = (): void => {
+  const restartFrom = useLatest(canRestart && onAir ? onAir : undefined);
+  const restart = useCallback(() => {
     show(false);
     const p = player.getState().playing;
     if (!p || p.kind !== 'channel') return;
+    const from = restartFrom.current;
     void sources.get(p.sourceId).then((source) => {
       if (!source) toast(t.sourceGone, 'error');
-      else if (canRestart && onAir) void player.playChannel(source, p.channel, { catchup: onAir });
+      else if (from) void player.playChannel(source, p.channel, { catchup: from });
       else void player.playChannel(source, p.channel);
     });
-  };
-  const zapBy = (dir: 1 | -1): void => {
-    player.zap(dir);
-    show(false);
-  };
-  const scrub = (s: number | undefined): void => {
-    seekTarget.setState({ scrub: s });
-    show(false);
-  };
-  const bar = seekable ? (
-    <Position
-      focusKey={BAR}
-      onPress={togglePause}
-      onScrub={scrub}
-      onSeek={(s) => {
-        seekTo(s);
-        show(false);
-      }}
-    />
-  ) : null;
+  }, [show, t]);
+  const zapBy = useCallback(
+    (dir: 1 | -1) => {
+      player.zap(dir);
+      show(false);
+    },
+    [show],
+  );
+  const zapDown = useCallback(() => zapBy(-1), [zapBy]);
+  const zapUp = useCallback(() => zapBy(1), [zapBy]);
+  const scrub = useCallback(
+    (s: number | undefined) => {
+      seekTarget.setState({ scrub: s });
+      show(false);
+    },
+    [show],
+  );
+  const barSeek = useCallback(
+    (s: number) => {
+      seekTo(s);
+      show(false);
+    },
+    [seekTo, show],
+  );
+  const bar = seekable ? <Position focusKey={BAR} onPress={togglePause} onScrub={scrub} onSeek={barSeek} /> : null;
   /** A phone's ±10 s: the title's seek, or inside what a channel's stream holds. */
   const step = (dir: 1 | -1): void => {
     if (!seekable) return liveSeek(dir);
@@ -1341,11 +1363,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     ? [
         icon(RESTART, 'restart', t.restart, restart),
         <View key="gap" style={{ width: gapX * 2 }} />,
-        icon(PREV_CH, 'previous', t.chDown, () => zapBy(-1)),
-        canBack ? icon(BACK_10, 'rewind', t.rewind, () => liveSeek(-1)) : null,
+        icon(PREV_CH, 'previous', t.chDown, zapDown),
+        canBack ? icon(BACK_10, 'rewind', t.rewind, liveBack) : null,
         playPauseIcon(),
-        canForward ? icon(FWD_10, 'forward', t.forward, () => liveSeek(1)) : null,
-        icon(NEXT_CH, 'next', t.chUp, () => zapBy(1)),
+        canForward ? icon(FWD_10, 'forward', t.forward, liveForward) : null,
+        icon(NEXT_CH, 'next', t.chUp, zapUp),
         <View key="flex" style={{ flex: 1 }} />,
         toLiveButton,
       ]
@@ -1354,10 +1376,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       : null;
   // Each panel once; a remote's OK already plays and pauses, so a TV has no play button.
   const panelIcons = [
-    episode ? icon(EPISODES, 'episodes', t.episodes, () => setSheet('episodes')) : null,
-    isTitle ? icon(SOURCES, 'sources', t.sources, () => setSheet('sources')) : null,
+    episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes) : null,
+    isTitle ? icon(SOURCES, 'sources', t.sources, open.sources) : null,
     nextEp && !card ? icon(NEXT, 'next', t.next, playNextNow) : null,
-    live ? icon(CHANNELS, 'list', t.channels, () => openChannels('list')) : null,
+    live ? icon(CHANNELS, 'list', t.channels, listChannels) : null,
   ];
   const buttons = (
     <FocusGroup
@@ -1375,11 +1397,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {liveTransport}
       {panelIcons}
       {/* What plays, each its own panel; the gear has the rest. */}
-      {panels.audio ? icon(AUDIO, 'sound', t.audio, () => setSheet('audio')) : null}
-      {panels.subtitles ? icon(SUBTITLES, 'tracks', t.subtitles, () => setSheet('subtitles')) : null}
-      {panels.speed ? icon(SPEED, 'speed', t.speed, () => setSheet('speed')) : null}
+      {panels.audio ? icon(AUDIO, 'sound', t.audio, open.audio) : null}
+      {panels.subtitles ? icon(SUBTITLES, 'tracks', t.subtitles, open.subtitles) : null}
+      {panels.speed ? icon(SPEED, 'speed', t.speed, open.speed) : null}
       {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
-      {icon(PLAYBACK, 'settings', t.playback, () => setSheet('playback'))}
+      {icon(PLAYBACK, 'settings', t.playback, open.playback)}
       {skipInRow ? (
         <>
           <View style={{ flex: 1 }} />
@@ -1457,11 +1479,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         </FocusGroup>
       </View>
       {bar}
-      <TrackChips
-        onAudio={() => setSheet('audio')}
-        onSubtitles={() => setSheet('subtitles')}
-        onSpeed={() => setSheet('speed')}
-      />
+      <TrackChips onAudio={open.audio} onSubtitles={open.subtitles} onSpeed={open.speed} />
       {skipInRow ? <View style={{ alignItems: 'flex-end', marginTop: 10 }}>{skipButton}</View> : null}
     </>
   );
@@ -1475,14 +1493,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       <View style={[{ position: 'absolute', right, top: 0, bottom: 0, justifyContent: 'center' }, through]}>
         {sideZap ? (
           <View style={zapStep}>
-            <IconButton
-              overVideo
-              icon="chevron-up"
-              label={t.chUp}
-              size={52}
-              onPress={() => zapBy(1)}
-              testID="player-ch-up"
-            />
+            <IconButton overVideo icon="chevron-up" label={t.chUp} size={52} onPress={zapUp} testID="player-ch-up" />
           </View>
         ) : null}
         {previous ? (
@@ -1506,7 +1517,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             icon="chevron-down"
             label={t.chDown}
             size={52}
-            onPress={() => zapBy(-1)}
+            onPress={zapDown}
             testID="player-ch-down"
           />
         ) : null}
@@ -1529,8 +1540,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {...(seekable
             ? { back: () => seekBy(-1, false), forward: () => seekBy(1, false) }
             : {
-                ...(canBack ? { back: () => liveSeek(-1) } : {}),
-                ...(canForward ? { forward: () => liveSeek(1) } : {}),
+                ...(canBack ? { back: liveBack } : {}),
+                ...(canForward ? { forward: liveForward } : {}),
               })}
           {...(pausable ? { togglePause } : {})}
           name={isTitle ? name : channelLabel(name).name}

@@ -3,7 +3,7 @@
 // rest (Playback: the picture, the next episode, skipping). Each control lives in one place. A panel's title says what
 // it is and stays while its rows scroll; its list is still while it is open: tracks found later wait behind "3 new ·
 // Show". Only what this build's engine can change (`controls`). Also the subtitles' look, which Settings shows too.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
 import { SUBTITLE_RGB, type Fit, type PlaybackState, type SubtitleStyle, type Track } from '@monktv/player/types';
@@ -110,7 +110,7 @@ const speedText = (v: number, lang: Lang): string =>
 
 /** Phones, under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Subtitles off") and the speed that
  *  play, each opening its own panel. */
-export function TrackChips({
+export const TrackChips = memo(function TrackChips({
   onAudio,
   onSubtitles,
   onSpeed,
@@ -155,7 +155,7 @@ export function TrackChips({
       ))}
     </View>
   );
-}
+});
 
 // ── The panels' parts ──
 
