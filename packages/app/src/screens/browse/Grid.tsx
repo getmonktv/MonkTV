@@ -25,6 +25,7 @@ import {
   setFocus,
   themed,
   type GridCellArgs,
+  type ListFocus,
   type Ui,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
@@ -171,7 +172,7 @@ interface GridAreaProps<T> {
   posterH: number;
   rowH: number;
   inset: number;
-  focus: ReturnType<typeof createListFocus>;
+  focus: ListFocus;
   renderCell(a: GridCellArgs<T>): ReactElement;
   onPress(x: T, pos: number): void;
   onExit(dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean;

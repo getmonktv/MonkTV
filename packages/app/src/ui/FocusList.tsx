@@ -22,7 +22,7 @@ interface BaseProps<T> {
   itemHeight: number | ((item: T) => number);
   /** Drawn above an item's cell, outside its pressable, within its height: a section's heading. */
   renderAbove?(item: T, pos: number): ReactNode;
-  focus: ListFocus & { prefix: string };
+  focus: ListFocus;
   renderCell(args: { item: T; pos: number; focused: boolean }): ReactNode;
   /** Touch-only controls beside the cell (outside its pressable: a button never sits inside another). */
   renderAside?(item: T, pos: number): ReactNode;

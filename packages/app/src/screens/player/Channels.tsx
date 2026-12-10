@@ -56,8 +56,6 @@ import { ProgrammeRow, Schedule, catchupOf, dayName, scheduleDays } from '../../
 import { strings as liveStrings } from '../../live/strings';
 import { strings } from './strings';
 
-type ListFocusKeyed = ListFocus & { prefix: string };
-
 interface ChannelsProps {
   /** Where the remote starts: the channel list, or the guide of the channel that plays. */
   start: 'list' | 'pane';
@@ -433,8 +431,8 @@ interface PaneProps {
   rows: Rows;
   guides: ReturnType<typeof useGuides>['guides'];
   width: number;
-  dayFocus: ListFocusKeyed;
-  progFocus: ListFocusKeyed;
+  dayFocus: ListFocus;
+  progFocus: ListFocus;
   enter: { current: () => boolean };
   onPlay(row: LiveRow, catchup?: Programme): void;
   /** Left from the days: back to the channels. */

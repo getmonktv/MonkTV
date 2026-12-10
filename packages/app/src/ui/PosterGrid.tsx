@@ -15,6 +15,8 @@ import { Pressable, useHeldOk, usePressed } from './press';
 import { useUi } from './theme';
 
 export interface ListFocus extends StoreApi<{ focused: number }> {
+  /** Makes the cells' focus keys: `<prefix>-<pos>`. */
+  readonly prefix: string;
   /** Set by the mounted list: brings a position into view. */
   readonly reveal: { current: ((pos: number) => void) | undefined };
   /** Focuses `pos` now, or as soon as its cell mounts. */
@@ -24,7 +26,7 @@ export interface ListFocus extends StoreApi<{ focused: number }> {
 }
 
 /** Per-list focus store. `prefix` makes the cells' focus keys: `<prefix>-<pos>`, stable by position. */
-export function createListFocus(prefix: string): ListFocus & { prefix: string } {
+export function createListFocus(prefix: string): ListFocus {
   const store = createStore<{ focused: number }>(() => ({ focused: -1 }));
   let wanted = -1;
   const key = (pos: number): string => `${prefix}-${pos}`;
@@ -58,7 +60,7 @@ export interface PosterGridProps<T> {
   cellWidth: number;
   /** Fixed row height (cell plus spacing). */
   rowHeight: number;
-  focus: ListFocus & { prefix: string };
+  focus: ListFocus;
   renderCell(args: GridCellArgs<T>): ReactNode;
   onPress(item: T, pos: number): void;
   /** A touch or an OK held `motion.longPressMs` (then OK presses on its release). */
@@ -89,7 +91,7 @@ interface CellProps<T> {
   ctx: CellContext<T>;
 }
 interface CellContext<T> {
-  focus: ListFocus & { prefix: string };
+  focus: ListFocus;
   cols: number;
   count: number;
   width: number;

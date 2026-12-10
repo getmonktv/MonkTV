@@ -64,6 +64,7 @@ import {
   atRest,
   color,
   createListFocus,
+  type ListFocus,
   doesFocusableExist,
   focusIfLost,
   getCurrentFocusKey,
@@ -1133,7 +1134,7 @@ function Drawer({
 }: {
   items: readonly RailEntry[];
   chosen: string | undefined;
-  focus: ReturnType<typeof createListFocus>;
+  focus: ListFocus;
   onPress(e: RailEntry): void;
   onLong(e: RailEntry): void;
   onExit(dir: string): boolean;
@@ -1346,7 +1347,7 @@ function PhoneTv(p: {
   setAsGuide(v: boolean): void;
   label: string;
   rows: Rows;
-  listFocus: ReturnType<typeof createListFocus>;
+  listFocus: ListFocus;
   /** The row to open the list on. */
   pos: number;
   rail: readonly RailEntry[];
