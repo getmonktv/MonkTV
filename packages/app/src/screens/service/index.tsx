@@ -154,7 +154,6 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
     [shown, save],
   );
   const onEnd = useCallback((rowId: string) => load(rowId.slice('service-'.length), true), [load]);
-  const noop = useCallback(() => undefined, []);
 
   const titles: Record<string, string> = {
     'popular-series': t.popularSeries,
@@ -224,7 +223,6 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
                 inset={u.gutter}
                 mounted
                 images
-                onFocusItem={noop}
                 onPressItem={onPress}
                 onEndReached={onEnd}
               />
