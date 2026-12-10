@@ -88,6 +88,7 @@ import {
   glides,
   rowHeight,
   setFocus,
+  useUi,
   type CardItem,
   type CardShape,
   type GridCellArgs,
@@ -1218,8 +1219,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 
 /** The recent searches' label: an icon and "Recent", not a chip. */
 function RecentLabel({ label }: { label: string }): ReactElement {
-  const frame = useFrame();
-  const { u } = frame;
+  const u = useUi();
   return (
     <View
       style={{
