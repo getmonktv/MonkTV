@@ -23,8 +23,9 @@ interface SearchRunner {
 }
 
 /**
- * `onQuery`, if given, runs when a query is committed (after the rest), `onResult` when its answer comes. An empty query commits at
- * once with no request. Only the newest query answers: older requests are aborted and their late answers dropped.
+ * `onQuery`, if given, runs when a query is committed (after the rest), `onResult` when its answer comes. An empty
+ * query commits at once with no request. Only the newest query answers: older requests are aborted and their late
+ * answers dropped.
  */
 export function createSearchRunner<T>(o: {
   run(query: string, signal: AbortSignal): Promise<T>;
