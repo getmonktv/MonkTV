@@ -28,15 +28,35 @@ interface ServiceSaved {
 }
 
 type Sort = 'popular' | 'newest' | 'rated';
-const ROWS: readonly { key: string; type: MediaType; sort: Sort }[] = [
-  { key: 'popular-series', type: 'series', sort: 'popular' },
-  { key: 'popular-movie', type: 'movie', sort: 'popular' },
-  { key: 'new-series', type: 'series', sort: 'newest' },
-  { key: 'new-movie', type: 'movie', sort: 'newest' },
-  { key: 'rated-series', type: 'series', sort: 'rated' },
-  { key: 'rated-movie', type: 'movie', sort: 'rated' },
+const ROWS: readonly {
+  key: string;
+  label: 'popularSeries' | 'popularMovies' | 'newSeries' | 'newMovies' | 'ratedSeries' | 'ratedMovies';
+  type: MediaType;
+  sort: Sort;
+}[] = [
+  { key: 'popular-series', label: 'popularSeries', type: 'series', sort: 'popular' },
+  { key: 'popular-movie', label: 'popularMovies', type: 'movie', sort: 'popular' },
+  { key: 'new-series', label: 'newSeries', type: 'series', sort: 'newest' },
+  { key: 'new-movie', label: 'newMovies', type: 'movie', sort: 'newest' },
+  { key: 'rated-series', label: 'ratedSeries', type: 'series', sort: 'rated' },
+  { key: 'rated-movie', label: 'ratedMovies', type: 'movie', sort: 'rated' },
 ];
 const MAX_PAGES = 3;
+
+/** A row's cards, made once per list of titles: a page that answers for one row redraws no card in the others. */
+const cardsOf = new WeakMap<readonly Title[], readonly CardItem[]>();
+function cards(titles: readonly Title[]): readonly CardItem[] {
+  let out = cardsOf.get(titles);
+  if (!out) {
+    out = titles.map((x): CardItem => {
+      const item: CardItem = { id: x.id, title: x.name, of: x };
+      if (x.poster) item.image = x.poster;
+      return item;
+    });
+    cardsOf.set(titles, out);
+  }
+  return out;
+}
 
 interface Loaded {
   titles: Title[];
@@ -123,46 +143,30 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
     }
     return out;
   }, [data, avail]);
-  const items = useMemo(() => {
-    const out: Record<string, CardItem[]> = {};
-    for (const r of ROWS) {
-      const d = shown[r.key];
-      if (d)
-        out[r.key] = d.map((x) => ({
-          id: x.id,
-          title: x.name,
-          of: x,
-          ...(x.poster ? { image: x.poster } : {}),
-        }));
-    }
-    return out;
-  }, [shown]);
+  const items: Record<string, readonly CardItem[]> = {};
+  for (const r of ROWS) {
+    const d = shown[r.key];
+    if (d) items[r.key] = cards(d);
+  }
   const failed = ROWS.every((r) => data[r.key] === null);
   // The first row with titles, once the rows before it answered (a failed one is skipped).
   const firstAt = firstRow(ROWS.length, (i) => (data[ROWS[i]!.key] === null ? [] : items[ROWS[i]!.key]));
   const first = firstAt >= 0 ? ROWS[firstAt]!.key : undefined;
   useInitialFocus(saved?.focus ?? (first ? `service-${first}-0` : undefined), !!first);
 
+  const shownNow = useLatest(shown);
   const onPress = useCallback(
     (rowId: string, pos: number) => {
-      const title = shown[rowId.slice('service-'.length)]?.[pos];
+      const title = shownNow.current[rowId.slice('service-'.length)]?.[pos];
       if (!title) return;
       const focus = getCurrentFocusKey();
       save(focus ? { focus } : {});
       showTitle(title);
     },
-    [shown, save],
+    [save],
   );
   const onEnd = useCallback((rowId: string) => load(rowId.slice('service-'.length), true), [load]);
 
-  const titles: Record<string, string> = {
-    'popular-series': t.popularSeries,
-    'popular-movie': t.popularMovies,
-    'new-series': t.newSeries,
-    'new-movie': t.newMovies,
-    'rated-series': t.ratedSeries,
-    'rated-movie': t.ratedMovies,
-  };
   const tile = u.size(56, 96);
   return (
     <BackPage top={frame.top} bottom={frame.bottom} testID="screen-service">
@@ -217,7 +221,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
               <Row
                 id={`service-${r.key}`}
                 focusPrefix={`service-${r.key}`}
-                title={titles[r.key]!}
+                title={t[r.label]}
                 shape="poster"
                 items={items[r.key]}
                 inset={u.gutter}
