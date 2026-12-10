@@ -562,17 +562,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         : scope.kind === 'library'
           ? libraryHits.length
           : undefined;
-  const nothing =
-    !!query &&
-    liveDone &&
-    current &&
-    !failed &&
-    !channels.length &&
-    !categories.length &&
-    !onNow.length &&
-    !later.length &&
-    !ranked.length &&
-    !people.length;
+  const nothing = !!query && liveDone && current && !failed && !liveFound && !ranked.length && !people.length;
   const found = (): number | undefined =>
     current ? ranked.length + people.length + foundLive.current.n + libraryHits.length : undefined;
 
