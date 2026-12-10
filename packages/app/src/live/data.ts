@@ -387,6 +387,28 @@ export function useLoadedGuide(
   return guide && channelId !== undefined && guide.nowNext(channelId, 0) === undefined ? undefined : guide;
 }
 
+/** The programmes of a channel from `from` to `to`: undefined while its guide (or the page of it that holds the
+ *  channel's programmes: useProgrammes) loads; [] without one. */
+export function windowOf(
+  guide: Guide | null | undefined,
+  id: string,
+  from: number,
+  to: number,
+): Programme[] | undefined {
+  return guide === undefined ? undefined : guide ? guide.window(id, from, to) : [];
+}
+
+/** A channel's programmes from `from` to `to` (windowOf), its page of the guide read first when it is not in memory. */
+export function useProgrammes(
+  guide: Guide | null | undefined,
+  id: string | undefined,
+  from: number,
+  to: number,
+): Programme[] | undefined {
+  const g = useLoadedGuide(guide, id);
+  return useMemo(() => (id === undefined ? undefined : windowOf(g, id, from, to)), [g, id, from, to]);
+}
+
 /** The row of a channel the user keeps (Recent's first: the categories page's card), when it shows. */
 export function useKeptRow(key: string | undefined, idx: LiveIndex): LiveRow | undefined {
   const [got, setGot] = useState<LiveRow | undefined>(undefined);

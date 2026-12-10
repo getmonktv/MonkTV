@@ -85,6 +85,8 @@ import {
   startLive,
   useDescription,
   useGuideFor,
+  useProgrammes,
+  windowOf,
   useGuides,
   useKeptRow,
   useLive,
@@ -147,7 +149,6 @@ import {
   Ruler,
   rowKey,
   sizes,
-  windowOf,
   type GridState,
   type GridStore,
   type RowCtx,
@@ -1190,12 +1191,7 @@ function Band({
   const row = atPos ?? atPlaying;
   const time = timeStr ? Number(timeStr) : now;
   const g = row ? guides.get(row.source.entry.id) : undefined;
-  const read = useGuideFor(g, row?.channel.id);
-  const progs = useMemo(
-    () => (row ? windowOf(g, row.channel.id, time - NEAR_SEC, time + NEAR_SEC) : undefined),
-    // `read`: the row's programmes were read.
-    [g, row, time, read],
-  );
+  const progs = useProgrammes(g, row?.channel.id, time - NEAR_SEC, time + NEAR_SEC);
   const p = progs && progs.length ? progs[programmeAt(progs, time)] : undefined;
   const on = !!p && p.start <= time && p.end > time ? p : timeStr ? p : undefined;
   const live = !!on && on.start <= now && on.end > now;

@@ -4,7 +4,7 @@
 // on its channel cell or on the programme at the chosen time (the store's zone), so a key renders two rows at most.
 // Each row renders only the programmes of a span around the window; a move of the window re-renders only what crosses
 // its edges. Nothing here opens a stream.
-import { memo, useEffect, useMemo, type ReactElement } from 'react';
+import { memo, useEffect, type ReactElement } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
@@ -32,7 +32,7 @@ import {
   pe,
 } from '../../ui';
 import { useUser } from '../../state';
-import { useGuideFor, useNow, useRow } from '../../live/data';
+import { useNow, useProgrammes, useRow } from '../../live/data';
 import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snapTime } from '../../live/grid';
 import { progressOf, type Rows } from '../../live/model';
 import { LogoPlate, Star, usePlayingKey } from '../../live/parts';
@@ -83,17 +83,6 @@ export const sizes = themed((u) => ({
 
 export const rowKey = (pos: number): string => `tv-row-${pos}`;
 
-/** The programmes of a row from `from` to `to`: undefined while its guide (or the page of it that holds the row's
- *  programmes: useGuideFor) loads; [] without one. */
-export function windowOf(
-  guide: Guide | null | undefined,
-  id: string,
-  from: number,
-  to: number,
-): Programme[] | undefined {
-  return guide === undefined ? undefined : guide ? guide.window(id, from, to) : [];
-}
-
 export interface RowCtx {
   store: GridStore;
   guides: ReadonlyMap<string, Guide | null | undefined>;
@@ -139,12 +128,7 @@ export const GuideRow = memo(function GuideRow({
   const to = useStore(ctx.store, (s) => s.to);
   const guide = row ? ctx.guides.get(row.source.entry.id) : undefined;
   const id = row?.channel.id;
-  const read = useGuideFor(guide, id);
-  const progs = useMemo(
-    () => (id === undefined ? undefined : windowOf(guide, id, from, to)),
-    // `read`: its programmes were read.
-    [guide, id, from, to, read],
-  );
+  const progs = useProgrammes(guide, id, from, to);
   const ok = useHeldOk(
     () => ctx.press(pos, ctx.store.getState().zone),
     () => ctx.menu(pos),
