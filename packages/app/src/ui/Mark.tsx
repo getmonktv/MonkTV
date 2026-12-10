@@ -331,29 +331,14 @@ export function Busy({
 
 /** The lockup (docs/design.md › Wordmark): the mark, 1.83 em tall, 0.3 em before the wordmark ("Monk" in the ink, TV
  *  Paper on its Seal box on both grounds); its height is the mark's. Below a 20 px font size, the mark alone. */
-export const Lockup = memo(function Lockup({
-  height,
-  mood = 'still',
-  ink,
-  testID,
-}: {
-  height: number;
-  mood?: Mood;
-  ink?: string;
-  testID?: string;
-}): ReactElement {
+export const Lockup = memo(function Lockup({ height, mood = 'still' }: { height: number; mood?: Mood }): ReactElement {
   const p = usePalette();
-  const fill = ink ?? p.bone;
   const em = height / 1.83;
   const [x, y, w, h] = WORD_BOX;
   const [deg, cx, cy] = WORDMARK.turn;
   return (
-    <View
-      style={{ flexDirection: 'row', alignItems: 'center' }}
-      testID={testID ?? 'lockup'}
-      accessibilityLabel="MonkTV"
-    >
-      <Mark mood={mood} size={height} ink={fill} />
+    <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="lockup" accessibilityLabel="MonkTV">
+      <Mark mood={mood} size={height} />
       {em < 20 ? null : (
         <Svg
           width={(w * em) / 100}
@@ -361,7 +346,7 @@ export const Lockup = memo(function Lockup({
           viewBox={`${x} ${y} ${w} ${h}`}
           style={{ marginLeft: 0.3 * em }}
         >
-          <Path d={WORDMARK.monk} fill={fill} />
+          <Path d={WORDMARK.monk} fill={p.bone} />
           <G transform={`rotate(${deg} ${cx} ${cy})`}>
             <Path d={WORDMARK.tvBox} fill={BRAND.seal} />
             <Path d={WORDMARK.tvLetters} fill={BRAND.paper} />
