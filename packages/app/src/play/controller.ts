@@ -10,7 +10,6 @@ import type {
   Format,
   OpenResult,
   Playback,
-  PlaybackState,
   Stream,
   Subtitle,
   Support,
@@ -229,7 +228,6 @@ export interface PlayController extends StoreApi<PlayState> {
   clearFailure(): void;
 }
 
-const IDLE: readonly PlaybackState['status'][] = ['idle', 'ended', 'failed'];
 /** Providers count a closed stream for up to 17 s (measured). Within this time of our own stream from the same source, a
  *  full count is taken for that stream: it is asked again every CHECK_MS, quietly SETTLE_CHECKS times, then under the
  *  dialog until it frees or the dialog closes. Never a stream: one API call each time. */
@@ -548,13 +546,6 @@ export function createPlayController(d: PlayDeps): PlayController {
     if (g === gen) store.setState({ working: false, retry: undefined });
     return { ok: false, superseded: true };
   };
-  const open = (
-    resolve: (signal: AbortSignal) => Promise<Stream>,
-    reopen: (at: number | undefined) => void,
-  ): Promise<OpenResult> => {
-    d.beforeOpen?.();
-    return d.playback.open(resolve, reopen);
-  };
   const usable = (c: Candidate): boolean => c.sure && (!c.format || d.support(c.format) !== 'no');
   const NO_PICK: PickPrefs = { autoMinQuality: 0, autoMaxQuality: 0, autoMaxSizeGb: 0, qualityFilters: [] };
 
@@ -586,7 +577,8 @@ export function createPlayController(d: PlayDeps): PlayController {
       // An object: TypeScript does not follow assignments made inside the closure.
       const seen: { full?: InUse } = {};
       store.setState(retry ? { playing: item, retry } : { playing: item });
-      const res = await open(async (signal) => {
+      d.beforeOpen?.();
+      const res = await d.playback.open(async (signal) => {
         // A full count right after our own stream from this source is likely that stream: asked again before the user.
         for (let n = 0; check; n++) {
           const u = await source.inUse!(signal);
@@ -868,7 +860,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     if (!playingNow && progressTimer !== undefined) {
       clearInterval(progressTimer);
       progressTimer = undefined;
-      if (IDLE.indexOf(s.status) >= 0 && s.status !== 'ended') saveProgress();
+      if (s.status === 'idle' || s.status === 'failed') saveProgress();
     }
     if (s.status === 'ended') {
       const p = store.getState().playing;
