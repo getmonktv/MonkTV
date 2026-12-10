@@ -26,7 +26,7 @@ import {
   Inverted,
   type Ui,
 } from '../ui';
-import { dayStart, days, kept, nearDay, programmeAt } from './grid';
+import { dayProgrammes, dayStart, days, kept, nearDay, programmeAt } from './grid';
 import { useDescription, useLoadedGuide, useNow } from './data';
 import { programmeMinutesLeft, type LiveRow } from './model';
 import { LineBar, LogoPlate, toggleFavourite } from './parts';
@@ -64,9 +64,7 @@ export const dayName = (d: number, now: number, t: LiveStrings, lang: Lang): str
 /** The days the guide has programmes for on this channel, a week either way (today always). */
 function scheduleDays(guide: Guide | null | undefined, id: string, now: number): number[] {
   const today = dayStart(now);
-  return days(now, SPAN, SPAN).filter(
-    (d) => d === today || (!!guide && (guide.window(id, d, dayStart(d, 1))?.length ?? 0) > 0),
-  );
+  return days(now, SPAN, SPAN).filter((d) => d === today || dayProgrammes(guide, id, d).length > 0);
 }
 
 /** One channel's guide on `day`: the guide once its programmes are read (undefined until then), the days it has, that
@@ -76,7 +74,7 @@ export function useDaySchedule(all: Guide | null | undefined, id: string, now: n
   const guide = useLoadedGuide(all, id);
   const today = dayStart(now);
   const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
-  const progs = useMemo(() => (guide ? (guide.window(id, day, dayStart(day, 1)) ?? []) : []), [guide, id, day]);
+  const progs = useMemo(() => dayProgrammes(guide, id, day), [guide, id, day]);
   const onAirAt = day === today ? progs.findIndex((p) => p.start <= now && p.end > now) : -1;
   // The guide has nothing at all for this channel: said once, like a source without a guide.
   const none = guide === null || (!!guide && dayList.length === 1 && day === today && !progs.length);

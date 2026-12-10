@@ -95,6 +95,7 @@ import {
   GLIDE_STOP,
   atHour,
   clampStart,
+  dayProgrammes,
   dayStart,
   days,
   glide,
@@ -1769,10 +1770,7 @@ function TimeSheet({
       if (r) peek.push(r);
     }
     const covers = (d: number): boolean =>
-      peek.some((r) => {
-        const g = guides.get(r.source.entry.id);
-        return !!g && (g.window(r.channel.id, d, dayStart(d, 1))?.length ?? 0) > 0;
-      });
+      peek.some((r) => dayProgrammes(guides.get(r.source.entry.id), r.channel.id, d).length > 0);
     const out: Array<{ k: number; day: number }> = [];
     if (rows.catchup) out.push({ k: -1, day: dayStart(now, -1) });
     out.push({ k: 0, day: dayStart(now) });

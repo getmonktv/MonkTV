@@ -3,7 +3,7 @@
 // pushes; the rows render only the programmes of a span around the window. The programme at a time by binary search,
 // the now line, the days a guide covers, and what OK does on a programme. Pure functions; times in epoch s, `win` is
 // the window's width in seconds.
-import type { Channel, Programme } from '@monktv/sources';
+import type { Channel, Guide, Programme } from '@monktv/sources';
 
 export const SNAP_SEC = 30 * 60;
 /** How far the window moves from now, either way. */
@@ -96,6 +96,11 @@ export function dayStart(t: number, offset = 0): number {
   const d = new Date(t * 1000);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime() / 1000;
 }
+
+/** A channel's programmes on the day that starts at `day` (a local midnight); [] without a guide or while its page
+ *  is not read. */
+export const dayProgrammes = (g: Guide | null | undefined, id: string, day: number): Programme[] =>
+  (g && g.window(id, day, dayStart(day, 1))) || [];
 
 /** The local midnights from `back` days before the day of `now` to `ahead` days after it (DST-safe). */
 export function days(now: number, back: number, ahead: number): number[] {
