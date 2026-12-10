@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import type { PhoneForm, PhoneSession } from '@monktv/platform/types';
 import { platform } from '../platform';
 import { useStrings, type Dict } from '../i18n';
+import { shellStrings } from '../shell/strings';
 import { Button } from './Button';
 import { QrCode } from './QrCode';
 import { Dialog } from './Sheet';
@@ -23,7 +24,6 @@ const strings: Dict<{
   network: string;
   starting: string;
   failed: string;
-  close: string;
   received: string;
   nothing: string;
   expired: string;
@@ -36,7 +36,6 @@ const strings: Dict<{
     network: 'Your phone must be on the same network as this TV.',
     starting: 'Starting…',
     failed: 'This TV is not on a local network. Connect it to Wi-Fi or Ethernet, or type here.',
-    close: 'Close',
     received: 'Filled in from your phone',
     nothing: 'Nothing was typed on the phone',
     expired: 'The phone code expired',
@@ -54,7 +53,6 @@ const strings: Dict<{
     network: 'Il telefono deve essere sulla stessa rete di questa TV.',
     starting: 'Avvio…',
     failed: 'Questa TV non è su una rete locale. Collegala al Wi-Fi o via cavo, oppure scrivi qui.',
-    close: 'Chiudi',
     received: 'Compilato dal telefono',
     nothing: 'Dal telefono non è arrivato niente',
     expired: 'Il codice per il telefono è scaduto',
@@ -92,6 +90,7 @@ export function PhoneInput(p: PhoneInputProps): ReactElement | null {
 function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
+  const shell = useStrings(shellStrings);
   /** null while it starts, undefined when it could not. */
   const [session, setSession] = useState<PhoneSession | undefined | null>(null);
   const latest = useRef({ p, t });
@@ -165,7 +164,7 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
         </Text>
       )}
       <View style={{ flexDirection: 'row' }}>
-        <Button label={t.close} focusKey="phone-close" testID="phone-close" onPress={p.onClose} />
+        <Button label={shell.close} focusKey="phone-close" testID="phone-close" onPress={p.onClose} />
       </View>
     </Dialog>
   );
