@@ -1306,9 +1306,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const sec = nowSec();
   const onAir = prog.now && prog.now.start <= sec && prog.now.end > sec ? prog.now : undefined;
   const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, sec);
+  const restartFrom = useLatest(canRestart && onAir ? onAir : undefined);
   /** Restart: the programme on air from its start through catch-up; without catch-up (or a programme on
    *  air) it opens the channel again, closed first as every open (a stuck picture comes back). */
-  const restartFrom = useLatest(canRestart && onAir ? onAir : undefined);
   const restart = useCallback(() => {
     show(false);
     const p = player.getState().playing;
