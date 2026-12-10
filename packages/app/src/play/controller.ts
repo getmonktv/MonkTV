@@ -361,8 +361,8 @@ const titlePlaying = (
   sourceId: source.entry.id,
   sourceName: source.entry.name,
   candidate,
-  ...(season !== undefined ? { season } : {}),
-  ...(episode !== undefined ? { episode } : {}),
+  season,
+  episode,
 });
 /** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles (those timed to it first). */
 const titleStream =
@@ -375,11 +375,7 @@ const titleStream =
 const rememberUsed = (user: UserStore, p: Extract<Playing, { kind: 'title' }>): LastUsed => {
   const c = p.candidate;
   const last = { sourceId: p.sourceId, key: c.key, ...(c.group ? { group: c.group } : {}) };
-  user.setLastUsed(p.userKey, last, {
-    title: p.title,
-    ...(p.season !== undefined ? { season: p.season } : {}),
-    ...(p.episode !== undefined ? { episode: p.episode } : {}),
-  });
+  user.setLastUsed(p.userKey, last, { title: p.title, season: p.season, episode: p.episode });
   return last;
 };
 
@@ -533,13 +529,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         working: false,
         playing: undefined,
         retry: undefined,
-        failure: {
-          message,
-          ...(detail ? { detail } : {}),
-          ...(browser ? { browser } : {}),
-          ...(what ? { item: what } : {}),
-          ...(request ? { request } : {}),
-        },
+        failure: { message, detail, browser, item: what, request },
       });
     }
     return { ok: false, message };
@@ -615,11 +605,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     prefer?: { sourceId: string; group?: string },
     fromStart?: boolean,
   ): Promise<PlayOutcome> {
-    const g = begin({
-      title,
-      ...(ep?.season !== undefined ? { season: ep.season } : {}),
-      ...(ep?.episode !== undefined ? { episode: ep.episode } : {}),
-    });
+    const g = begin({ title, season: ep?.season, episode: ep?.episode });
     zapList = zapListOf([]);
     const subs = addonSubtitles(title, ep);
     const mine = await d.sources();
@@ -806,14 +792,14 @@ export function createPlayController(d: PlayDeps): PlayController {
       userKey: channelKey(source.entry.id, channel.id),
       sourceId: source.entry.id,
       sourceName: source.entry.name,
-      ...(catchup ? { catchup } : {}),
+      catchup,
     };
     return single(
       g,
       playing,
       source,
       // A panel's live link as MPEG-TS where this device plays it.
-      (signal) => source.stream(channel.id, signal, { ts: d.support('ts') === 'yes', ...(catchup ? { catchup } : {}) }),
+      (signal) => source.stream(channel.id, signal, { ts: d.support('ts') === 'yes', catchup }),
       () => {
         if (!catchup) moved({ source, channel });
       },
@@ -883,11 +869,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     playCandidate(source: Source, candidate: Candidate, title: Title, ep?: Partial<EpisodeRef>) {
       const season = ep?.season,
         episode = ep?.episode;
-      const g = begin({
-        title,
-        ...(season !== undefined ? { season } : {}),
-        ...(episode !== undefined ? { episode } : {}),
-      });
+      const g = begin({ title, season, episode });
       note(source);
       zapList = zapListOf([]);
       const subs = addonSubtitles(title, ep);
@@ -947,10 +929,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       const p = store.getState().playing;
       const next = await nextEpisode();
       if (!p || p.kind !== 'title' || !next) return { ok: false, message: 'nothing-found' } as PlayOutcome;
-      return playTitle(p.title, next, {
-        sourceId: p.sourceId,
-        ...(p.candidate.group ? { group: p.candidate.group } : {}),
-      });
+      return playTitle(p.title, next, { sourceId: p.sourceId, group: p.candidate.group });
     },
     async search(title: Title | TitleDetail, ep?: Partial<EpisodeRef>) {
       const n = ++searches;
