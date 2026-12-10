@@ -123,7 +123,7 @@ export const ActionButton = memo(function ActionButton({
     else hoverFocus(key);
   }, [key]);
   const hoverOut = useCallback(() => setHovered(false), []);
-  const look = buttonLook(u.tv ? u : { ...u, tv: true }, p, {
+  const look = buttonLook(true, p, {
     play: watch,
     disabled: off,
     focused: lit,
@@ -184,7 +184,7 @@ export const ActionPill = memo(function ActionPill({
   const st = styles(u);
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey, holds: true });
   const moved = useLift(u, focused, pressed);
-  const look = buttonLook(u, p, { play: primary, focused, pressed });
+  const look = buttonLook(u.tv, p, { play: primary, focused, pressed });
   return (
     <MotionPressable
       ref={ref}

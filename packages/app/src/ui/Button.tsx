@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { Bleed, MotionPressable, Ring, usePress, type PressOptions } from './press';
-import { themed, usePalette, useUi, type Palette, type Ui } from './theme';
+import { themed, usePalette, useUi, type Palette } from './theme';
 import { Text } from './Text';
 
 const styles = themed((u) => ({
@@ -50,16 +50,16 @@ interface Look {
   glyph: string;
 }
 
-/** The fill, edge and label colours of a state (docs/design.md › Components, per input). */
+/** The fill, edge and label colours of a state (docs/design.md › Components, per input). `remote`: the remote's look. */
 export function buttonLook(
-  u: Ui,
+  remote: boolean,
   p: Palette,
   s: { play?: boolean; primary?: boolean; selected?: boolean; disabled?: boolean; focused: boolean; pressed: boolean },
 ): Look {
   const glyphAtRest = s.play ? p.accent : undefined;
-  if (s.disabled) return { bg: p.card, edge: u.tv ? p.hairline : p.card, fg: p.ash, glyph: p.ash };
+  if (s.disabled) return { bg: p.card, edge: remote ? p.hairline : p.card, fg: p.ash, glyph: p.ash };
   if (s.pressed) return { bg: p.accentHi, edge: p.accentHi, fg: p.onPressed, glyph: p.onPressed };
-  if (u.tv) {
+  if (remote) {
     if (s.focused && s.play) return { bg: p.accent, edge: p.accent, fg: p.onAccent, glyph: p.onAccent };
     if (s.focused) return { bg: p.solid, edge: p.solid, fg: p.onSolid, glyph: p.onSolid };
     if (s.selected) return { bg: p.cardFocus, edge: p.bone, edgeWidth: 1.5, fg: p.bone, glyph: p.bone };
@@ -102,7 +102,7 @@ export const Button = memo(function Button({
   // Every action that starts watching carries the Play glyph; the transport's play/pause is an IconButton.
   const watch = play || icon === 'play';
   const glyph = watch ? 'seal' : icon;
-  const look = buttonLook(u, p, { play: watch, primary, selected, disabled, focused, pressed: held });
+  const look = buttonLook(u.tv, p, { play: watch, primary, selected, disabled, focused, pressed: held });
   const moved = useLift(u, focused && !disabled, held);
   return (
     <MotionPressable

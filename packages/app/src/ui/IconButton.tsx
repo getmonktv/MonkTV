@@ -3,6 +3,7 @@
 // fill. Dimmed: raised with a text2 glyph, still focusable.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { buttonLook } from './Button';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
@@ -58,20 +59,9 @@ export const IconButton = memo(function IconButton({
   const d = size ?? u.button;
   const held = pressed && !dim;
   const lit = focused && u.tv && !dim;
-  const bg = held
-    ? p.accentHi
-    : lit
-      ? p.solid
-      : dim
-        ? p.card
-        : on
-          ? p.cardFocus
-          : overVideo
-            ? p.scrim
-            : u.tv
-              ? p.card
-              : p.stone;
-  const fg = held ? p.onPressed : lit ? p.onSolid : dim ? p.ash : p.bone;
+  // The button's state table (its edge is its own); at rest over video, the scrim.
+  const look = buttonLook(u.tv, p, { selected: on, disabled: dim, focused, pressed: held });
+  const bg = overVideo && !lit && !held && !on && !dim ? p.scrim : look.bg;
   const moved = useLift(u, focused && !dim, held);
   return (
     <MotionPressable
@@ -100,7 +90,7 @@ export const IconButton = memo(function IconButton({
       ]}
     >
       <View>
-        <Icon name={icon} size={Math.round(d * 0.46)} color={fg} />
+        <Icon name={icon} size={Math.round(d * 0.46)} color={look.fg} />
       </View>
       <Ring u={u} radius={d / 2} on={focused} />
       {hint && focused ? (
