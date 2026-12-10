@@ -174,29 +174,48 @@ const EpisodeRow = memo(function EpisodeRow({
       />
     </View>
   );
+  // The still, its ring and the text beside it: what OK and a tap press.
+  const row = (
+    <MotionPressable
+      ref={ref}
+      onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={`${ep.episode}. ${ep.name}`}
+      testID={`title-ep-${pos}`}
+      style={[
+        u.stacked ? { flex: 1, flexDirection: 'row', alignItems: 'center' } : { flex: 1, flexDirection: 'row' },
+        moved,
+      ]}
+    >
+      <View>
+        {art}
+        <Ring u={u} radius={u.radius.poster} on={focused} />
+      </View>
+      {u.stacked ? (
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          {name}
+          {meta}
+        </View>
+      ) : (
+        <View style={{ flex: 1, marginLeft: u.px(32), paddingTop: u.px(8), maxWidth: u.px(1100) }}>
+          {name}
+          {meta}
+          {about ? (
+            <Text variant="body" tone={focused ? 'bone' : 'ash'} numberOfLines={3} style={{ marginTop: u.px(10) }}>
+              {about}
+            </Text>
+          ) : null}
+        </View>
+      )}
+    </MotionPressable>
+  );
   if (u.stacked) {
     return (
       <View style={{ height: episodeRowHeight(u), paddingHorizontal: u.gutter }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <MotionPressable
-            ref={ref}
-            onPress={press}
-            onPressIn={onPressIn}
-            onPressOut={onPressOut}
-            accessibilityRole="button"
-            accessibilityLabel={`${ep.episode}. ${ep.name}`}
-            testID={`title-ep-${pos}`}
-            style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }, moved]}
-          >
-            <View>
-              {art}
-              <Ring u={u} radius={u.radius.poster} on={focused} />
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              {name}
-              {meta}
-            </View>
-          </MotionPressable>
+          {row}
           {actions}
         </View>
         {about ? (
@@ -217,30 +236,7 @@ const EpisodeRow = memo(function EpisodeRow({
         paddingRight: u.gutter,
       }}
     >
-      <MotionPressable
-        ref={ref}
-        onPress={press}
-        onPressIn={onPressIn}
-        onPressOut={onPressOut}
-        accessibilityRole="button"
-        accessibilityLabel={`${ep.episode}. ${ep.name}`}
-        testID={`title-ep-${pos}`}
-        style={[{ flex: 1, flexDirection: 'row' }, moved]}
-      >
-        <View>
-          {art}
-          <Ring u={u} radius={u.radius.poster} on={focused} />
-        </View>
-        <View style={{ flex: 1, marginLeft: u.px(32), paddingTop: u.px(8), maxWidth: u.px(1100) }}>
-          {name}
-          {meta}
-          {about ? (
-            <Text variant="body" tone={focused ? 'bone' : 'ash'} numberOfLines={3} style={{ marginTop: u.px(10) }}>
-              {about}
-            </Text>
-          ) : null}
-        </View>
-      </MotionPressable>
+      {row}
       <View style={{ height: u.px(180), justifyContent: 'center' }}>{actions}</View>
     </View>
   );
