@@ -231,7 +231,6 @@ describe('media box and trailers', () => {
       ids: 2,
       played: false,
       motion: true,
-      reduced: false,
     };
     expect(autoplayAllowed(ok)).toBe(true);
     const off: Partial<typeof ok>[] = [
@@ -244,7 +243,6 @@ describe('media box and trailers', () => {
       { ids: 0 },
       { played: true },
       { motion: false },
-      { reduced: true },
     ];
     for (const x of off) expect(autoplayAllowed({ ...ok, ...x }), JSON.stringify(x)).toBe(false);
   });

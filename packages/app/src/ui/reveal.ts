@@ -2,11 +2,11 @@
 // is cut off comes in by the part that is cut off (and a little more, so the next one peeks), gliding unless a key is
 // held, animations are off or the device is slow. Only the first placement centres it.
 import type { LegendListRef } from '@legendapp/list/react-native';
-import { animation } from '../platform';
 import { keyRest } from './keyRest';
+import { moves } from './motion';
 
 /** Whether a scroll the focus asks for glides now. */
-export const glides = (): boolean => animation.on && !animation.reduced && !keyRest.getState().held;
+export const glides = (): boolean => moves() && !keyRest.getState().held;
 
 /** The offset that shows [start, start + size) in a viewport at `scroll` of `length`, with `margin` around it; the same
  *  offset when it is already in view. */

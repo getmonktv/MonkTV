@@ -35,7 +35,7 @@ import { animation, platform } from '../platform';
 import { LeavingContext, useLatest } from '../nav/keys';
 import { useStore } from 'zustand';
 import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
-import { MotionView, heldTo, useFrom, useLift } from './motion';
+import { MotionView, heldTo, moves, useFrom, useLift } from './motion';
 import { BRAND, color, motion, pe, usePalette, useUi, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, navigateByDirection, setFocus, useFocusable };
@@ -198,7 +198,7 @@ const AnimatedPressable = animation.animatable(RNPressable);
 /** A Pressable that sinks under a held finger (heldTo 'sink') and comes back once its long press fired. */
 function Sinking({ style, onPressIn, onPressOut, onLongPress, ...props }: PressableProps & { ref?: unknown }) {
   const held = usePressed();
-  const to = heldTo('sink', held.pressed, animation.on && !animation.reduced);
+  const to = heldTo('sink', held.pressed, moves());
   const sunk = animation.useTo({ scale: to.scale }, to.ms);
   return (
     <AnimatedPressable

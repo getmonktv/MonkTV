@@ -21,7 +21,7 @@ import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useKey, useLatest, type Params } from '../../nav';
 import { player, usePlay, type Zap } from '../../play';
-import { animation, platform } from '../../platform';
+import { platform } from '../../platform';
 import {
   recentHeroes,
   shownList,
@@ -42,6 +42,7 @@ import {
   cardSize,
   doesFocusableExist,
   getCurrentFocusKey,
+  moves,
   rowHeight,
   setFocus,
   toast,
@@ -452,8 +453,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const trailerOn = useSettings((s) => s.trailers);
   const heroTrailers = known?.trailers;
   const cardTrailer = useMemo(() => {
-    if (!large || !trailers || !trailerOn || !top || overlay || busy || !animation.on || animation.reduced)
-      return undefined;
+    if (!large || !trailers || !trailerOn || !top || overlay || busy || !moves()) return undefined;
     if (!heroId || !heroTrailers?.length || !focusedRow) return undefined;
     const b = blocks.find((x) => x.id === focusedRow);
     const id =

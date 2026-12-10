@@ -64,10 +64,9 @@ interface AutoplayGate extends TrailerGate {
   played: boolean;
   /** Animations are on and the system does not ask for reduced motion. */
   motion: boolean;
-  reduced: boolean;
 }
 export function autoplayAllowed(g: AutoplayGate): boolean {
-  return trailerMayRun(g) && g.device && g.setting && g.ids > 0 && !g.played && g.motion && !g.reduced;
+  return trailerMayRun(g) && g.device && g.setting && g.ids > 0 && !g.played && g.motion;
 }
 
 /** A person's initials for the cast circle: the first letters of the first and last names. */

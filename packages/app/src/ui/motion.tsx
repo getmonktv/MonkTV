@@ -23,6 +23,9 @@ export const useFrom = (
   delay = 0,
   curve?: Curve,
 ): unknown => animation.useFrom(from, ms, delay, curve);
+/** Movement may play: animations are on and the system does not ask for reduced motion (docs/motion.md). Opacity fades
+ *  follow animation.on alone. */
+export const moves = (): boolean => animation.on && !animation.reduced;
 /** On TVs at most this many rings turn; the others show the pose (docs/motion.md › One loop on screen). */
 const TV_RINGS = 3;
 /** The rings asking to turn, in the order they asked. */
@@ -96,7 +99,7 @@ export function heldTo(how: 'press' | 'sink', pressed: boolean, moves: boolean):
 /** Focus grows slightly on wide screens while animations are on (cards 5 %, controls 3 %); a held touch presses in, or
  *  sinks (`sink`: see heldTo). The ring is not animated: it moves at once. */
 export function useLift(u: Ui, focused: boolean, pressed: boolean, grow = false, sink = false): unknown {
-  const held = heldTo(sink ? 'sink' : 'press', pressed, animation.on && !animation.reduced);
+  const held = heldTo(sink ? 'sink' : 'press', pressed, moves());
   return animation.useTo(
     { scale: pressed ? held.scale : focused && !u.stacked && animation.on ? (grow ? 1.05 : 1.03) : 1 },
     held.ms,

@@ -5,9 +5,9 @@
 // line2 edge) and ActionTile (a wash disc over a two-line caption, solid when on).
 import { Fragment, memo, useCallback, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { animation, platform } from '../platform';
+import { platform } from '../platform';
 import { Icon, type IconName } from './Icon';
-import { MotionView, useFrom, useLift, useTo } from './motion';
+import { MotionView, moves, useFrom, useLift, useTo } from './motion';
 import { hoverFocus, MotionPressable, Ring, usePress } from './press';
 import { buttonLook } from './Button';
 import { font, motion, themed, usePalette, useUi } from './theme';
@@ -116,7 +116,7 @@ export const ActionButton = memo(function ActionButton({
   const open = focused || hovered || watch;
   const lit = focused || hovered;
   const fill = useTo({ opacity: lit || watch ? 1 : 0 }, motion.fastMs);
-  const grow = useTo({ scale: lit && animation.on && !animation.reduced && !off ? 1.05 : 1 }, motion.fastMs);
+  const grow = useTo({ scale: lit && moves() && !off ? 1.05 : 1 }, motion.fastMs);
   // A TV's pointer moves the remote's focus (docs/platforms.md); a computer's mouse only shows where it is.
   const hoverIn = useCallback(() => {
     if (!platform.isTV) setHovered(true);

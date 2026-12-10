@@ -20,7 +20,7 @@ export {
   useChrome,
   type Ui,
 } from './theme';
-export { MotionView, useTo, useFrom, useLift, useAfter, Pulse, Skel, Appear } from './motion';
+export { MotionView, useTo, useFrom, useLift, useAfter, moves, Pulse, Skel, Appear } from './motion';
 export { Busy, Lockup, Mark } from './Mark';
 export { AvatarArt } from './AvatarArt';
 export { atRest, focusScrolls, keyRest, useAtRest, useShowFocus } from './keyRest';

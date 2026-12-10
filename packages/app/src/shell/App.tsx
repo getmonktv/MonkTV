@@ -31,7 +31,7 @@ import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Mark } from '../ui/Mark';
-import { MotionView, useTo } from '../ui/motion';
+import { MotionView, moves, useTo } from '../ui/motion';
 import { Dialog } from '../ui/Sheet';
 import { BRAND, UiContext, color, media, motion, scheme, setTheme, theme, uiFor, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
@@ -351,7 +351,7 @@ function LaunchCopy({ done }: { done(): void }): ReactElement {
   // 0 off, 1 lit, 2 awake, 3 fading.
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const cut = !animation.on || animation.reduced;
+    const cut = !moves();
     const timers: ReturnType<typeof setTimeout>[] = [];
     const r = requestAnimationFrame(() => {
       setStep(cut ? 3 : 1);

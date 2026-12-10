@@ -11,7 +11,7 @@ import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
 import { nav, useKey, useLatest, type Params } from '../../nav';
-import { animation, lru, platform } from '../../platform';
+import { lru, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
 import {
   getCatalog,
@@ -52,6 +52,7 @@ import {
   color,
   getCurrentFocusKey,
   media,
+  moves,
   Fade,
   ringRoom,
   toast,
@@ -323,8 +324,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     setting: autoOn,
     ids: ids?.length ?? 0,
     played: played.has(id),
-    motion: animation.on,
-    reduced: animation.reduced,
+    motion: moves(),
   });
   // The preview goes as soon as the page stops showing it; the full-screen trailer (itself an overlay) once the page is
   // left or something plays.
