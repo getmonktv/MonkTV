@@ -8,23 +8,7 @@
 import { languageEndonym, languageKey, languageName, languageTag, type Track } from '@monktv/player/types';
 import { releaseOf, releaseWords } from '@monktv/sources';
 import type { Lang } from '../../i18n';
-
-export interface TrackWords {
-  audio: string;
-  subtitles: string;
-  off: string;
-  track: string;
-  inFile: string;
-  forced: string;
-  sdh: string;
-  commentary: string;
-  mono: string;
-  stereo: string;
-  file: string;
-  matches: string;
-  otherLanguages: string;
-  subtitlesOff: string;
-}
+import type { PlayerStrings } from './strings';
 
 // ── What a track is ──
 
@@ -102,7 +86,7 @@ export function codecName(codec: string | undefined, label = ''): string | undef
   return format;
 }
 
-function channelsName(n: number | undefined, w: TrackWords): string | undefined {
+function channelsName(n: number | undefined, w: PlayerStrings): string | undefined {
   if (!n || n < 1) return undefined;
   if (n === 1) return w.mono;
   if (n === 2) return w.stereo;
@@ -139,7 +123,7 @@ export interface TrackLists {
 }
 
 /** Every audio track in the stream's order: its language, then Commentary, channels, codec and its own title. */
-export function audioRows(s: TrackLists, lang: Lang, w: TrackWords): Row[] {
+export function audioRows(s: TrackLists, lang: Lang, w: PlayerStrings): Row[] {
   const sel = s.audioId ?? s.audio[0]?.id;
   return s.audio.map((t, i) => {
     const k = kindOf(t);
@@ -166,7 +150,7 @@ const releaseOfTrack = (t: Track): string => (t.release ? releaseWords(releaseOf
 /** A subtitle track's version: where it comes from, whether it is timed to the source that plays, its kind, its own
  *  title, else the release it was made for, else its number among the same add-on's unnamed files of its language
  *  (`nth`; 0: the only one). */
-function versionNote(t: Track, nth: number, lang: Lang, w: TrackWords): { from: string; rest: string } {
+function versionNote(t: Track, nth: number, lang: Lang, w: PlayerStrings): { from: string; rest: string } {
   const k = kindOf(t);
   const detail = (languageName(t.language, lang) ? detailOf(t, lang) : '') || releaseOfTrack(t);
   return {
@@ -213,7 +197,7 @@ const keysOf = (langs: readonly string[]): string[] =>
 /** The Subtitles panel's rows: Off; each language once (`langs`: the profile's, in order of preference, first, each
  *  followed by its regions and scripts by name; then each track with no language; then Other languages by name). A
  *  language with one version is that track; one with several says how many and, when one of them plays, which. */
-export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang, w: TrackWords): Row[] {
+export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang, w: PlayerStrings): Row[] {
   const out: Row[] = [{ key: 'off', id: null, count: 1, title: w.off, note: '', selected: !s.textId }];
   const { groups, nth } = byLanguage(s.text);
   const byName = (a: string, b: string): number => languageName(a, lang)!.localeCompare(languageName(b, lang)!, lang);
@@ -272,7 +256,7 @@ export function mySubtitles(
 /** A language's page: its versions, the file's first, then the add-ons' (best timed to the source first). Each is
  *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else
  *  "File 2". */
-export function versionRows(s: TrackLists, key: string, lang: Lang, w: TrackWords): Row[] {
+export function versionRows(s: TrackLists, key: string, lang: Lang, w: PlayerStrings): Row[] {
   const { groups, nth } = byLanguage(s.text);
   return (groups.get(key) ?? []).map((i) => {
     const t = s.text[i]!;
@@ -294,7 +278,7 @@ export function newTracks(frozen: readonly Track[], live: readonly Track[]): num
 
 /** The name of `list[i]` alone: its language's, else its title, else "Track 2", its number among the tracks of the
  *  list with neither. */
-function trackTitle(list: readonly Track[], i: number, lang: Lang, w: Pick<TrackWords, 'track'>): string {
+function trackTitle(list: readonly Track[], i: number, lang: Lang, w: PlayerStrings): string {
   const named = (t: Track): string | undefined => languageName(t.language, lang) ?? (t.label.trim() || undefined);
   const name = named(list[i]!);
   if (name) return name;
@@ -304,7 +288,7 @@ function trackTitle(list: readonly Track[], i: number, lang: Lang, w: Pick<Track
 }
 
 /** The phone's audio chip: the playing track's name and channels ("Italiano 5.1"); undefined: no audio known. */
-export function audioLabel(s: TrackLists, lang: Lang, w: TrackWords): string | undefined {
+export function audioLabel(s: TrackLists, lang: Lang, w: PlayerStrings): string | undefined {
   const i = Math.max(
     0,
     s.audio.findIndex((a) => a.id === s.audioId),
@@ -314,7 +298,7 @@ export function audioLabel(s: TrackLists, lang: Lang, w: TrackWords): string | u
 }
 
 /** The phone's subtitles chip: the playing subtitle's name, else "Subtitles off". */
-export function subtitleLabel(s: TrackLists, lang: Lang, w: TrackWords): string {
+export function subtitleLabel(s: TrackLists, lang: Lang, w: PlayerStrings): string {
   const i = s.text.findIndex((t) => t.id === s.textId);
   return i >= 0 ? trackTitle(s.text, i, lang, w) : w.subtitlesOff;
 }
