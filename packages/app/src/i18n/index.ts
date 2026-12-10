@@ -19,8 +19,10 @@ function langOf(locale: string | undefined): Lang {
   const l = (locale || '').toLowerCase().split(/[-_]/)[0];
   return ALL.indexOf(l as Lang) >= 0 ? (l as Lang) : 'en';
 }
+/** The device's language, fixed for the session (platform.locale never changes): not parsed again on every render. */
+const DEVICE: Lang = langOf(platform.locale);
 /** A language setting: 'auto' is the device's. */
-const resolve = (l: Lang | 'auto'): Lang => (l === 'auto' ? langOf(platform.locale) : l);
+const resolve = (l: Lang | 'auto'): Lang => (l === 'auto' ? DEVICE : l);
 
 /** The app language now (outside React). */
 export function currentLang(): Lang {
@@ -30,7 +32,7 @@ export function currentLang(): Lang {
 /** BCP 47 for Intl and the catalog: the device locale when it matches the language (keeps the region), else the language. */
 export function currentLocale(): string {
   const lang = currentLang();
-  return langOf(platform.locale) === lang ? platform.locale : lang;
+  return DEVICE === lang ? platform.locale : lang;
 }
 
 export function useLang(): Lang {
