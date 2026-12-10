@@ -2,9 +2,6 @@ import type { Dict } from '../../i18n';
 
 export interface TvStrings {
   title: string;
-  now: string;
-  noGuide: string;
-  noChannels: string;
   noGuideAny: string;
   /** The one source has no guide, or its guide did not load; the button to its guide link. */
   noGuideOne: string;
@@ -18,13 +15,9 @@ export interface TvStrings {
   /** Phones: the group page's switch between the channel list and the guide. */
   showGuide: string;
   showList: string;
-  categories: string;
-  back: string;
   menu: {
     restart: string;
     next: string;
-    favAdd: string;
-    favRemove: string;
     hideGroup: string;
     lock: string;
     unlock: string;
@@ -40,7 +33,6 @@ export interface TvStrings {
     noPinTitle: string;
     noPin: string;
     setPin: string;
-    cancel: string;
   };
   /** The one-time hint for the held channel or group, by touch and by remote. */
   holdHint: string;
@@ -50,9 +42,6 @@ export interface TvStrings {
 export const strings: Dict<TvStrings> = {
   en: {
     title: 'TV',
-    now: 'Now',
-    noGuide: 'No guide for this channel',
-    noChannels: 'No channels here.',
     noGuideAny: 'Your sources have no guide.',
     noGuideOne: '{name} has no programme guide.',
     noGuideFailed: 'The programme guide of {name} did not load.',
@@ -64,13 +53,9 @@ export const strings: Dict<TvStrings> = {
     archive: 'ARCHIVE',
     showGuide: 'Channel guide',
     showList: 'All channels',
-    categories: 'Categories',
-    back: 'Back',
     menu: {
       restart: 'Watch from the start',
       next: 'Next show',
-      favAdd: 'Add to favourites',
-      favRemove: 'Remove from favourites',
       hideGroup: 'Hide category',
       lock: 'Lock with PIN',
       unlock: 'Unlock',
@@ -85,16 +70,12 @@ export const strings: Dict<TvStrings> = {
       noPinTitle: 'Profile PIN needed',
       noPin: 'Set a PIN for this profile to lock categories.',
       setPin: 'Set a PIN',
-      cancel: 'Cancel',
     },
     holdHint: 'Hold a channel to add it to your favourites, or a category to hide, lock or move it',
     holdHintTv: 'Hold OK on a channel to add it to your favourites, or on a category to hide, lock or move it',
   },
   it: {
     title: 'TV',
-    now: 'Adesso',
-    noGuide: 'Nessuna guida per questo canale',
-    noChannels: 'Nessun canale qui.',
     noGuideAny: 'Le tue fonti non hanno una guida.',
     noGuideOne: '{name} non ha una guida dei programmi.',
     noGuideFailed: 'La guida dei programmi di {name} non è arrivata.',
@@ -106,13 +87,9 @@ export const strings: Dict<TvStrings> = {
     archive: 'ARCHIVIO',
     showGuide: 'Guida canali',
     showList: 'Tutti i canali',
-    categories: 'Categorie',
-    back: 'Indietro',
     menu: {
       restart: 'Guarda dall’inizio',
       next: 'Prossimo programma',
-      favAdd: 'Aggiungi ai preferiti',
-      favRemove: 'Rimuovi dai preferiti',
       hideGroup: 'Nascondi categoria',
       lock: 'Blocca con PIN',
       unlock: 'Sblocca',
@@ -127,7 +104,6 @@ export const strings: Dict<TvStrings> = {
       noPinTitle: 'Serve il PIN del profilo',
       noPin: 'Imposta un PIN per questo profilo per bloccare le categorie.',
       setPin: 'Imposta un PIN',
-      cancel: 'Annulla',
     },
     holdHint:
       'Tieni premuto un canale per aggiungerlo ai preferiti, o una categoria per nasconderla, bloccarla o spostarla',

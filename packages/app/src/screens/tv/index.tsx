@@ -138,6 +138,7 @@ import {
 } from '../../live/parts';
 import { Schedule, dayName } from '../../live/Schedule';
 import { strings as liveStrings, type LiveStrings } from '../../live/strings';
+import { shellStrings } from '../../shell/strings';
 import {
   GridSkeleton,
   GuideRow,
@@ -709,6 +710,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           guide={guides.get(menu.row.source.entry.id)}
           inFavourites={catId === 'fav'}
           t={t}
+          lt={lt}
           onClose={() => setMenu(undefined)}
           onRestart={(p) => {
             setMenu(undefined);
@@ -910,7 +912,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
             />
           ) : (
             <Text variant="body" tone="ash" style={{ padding: wide ? u.px(24) : 16 }}>
-              {t.noChannels}
+              {lt.emptyGroup}
             </Text>
           )}
         </Appear>
@@ -1291,7 +1293,7 @@ function Band({
                   .filter(Boolean)
                   .join('  ·  ')
               : progs
-                ? t.noGuide
+                ? lt.noGuide
                 : lt.guideLoading}
           </Text>
           {live ? (
@@ -1362,6 +1364,7 @@ function PhoneTv(p: {
 }): ReactElement {
   const { u, top, bottom } = useFrame();
   const lang = useLang();
+  const st = useStrings(shellStrings);
   const tag = !p.rows.tag;
   const rows = p.rows;
   const recentRow = useKeptRow(p.recentKey, p.all);
@@ -1404,7 +1407,7 @@ function PhoneTv(p: {
       }}
     >
       {p.page ? (
-        <IconButton icon="arrow-back" label={p.t.back} onPress={p.onBack} testID="tv-back" />
+        <IconButton icon="arrow-back" label={st.back} onPress={p.onBack} testID="tv-back" />
       ) : (
         <View style={{ width: 8 }} />
       )}
@@ -1466,7 +1469,7 @@ function PhoneTv(p: {
                   ))}
                 </View>
                 <Text variant="label" tone="ash" style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 8 }}>
-                  {p.t.categories.toUpperCase()}
+                  {p.lt.categories.toUpperCase()}
                 </Text>
               </View>
             }
@@ -1553,7 +1556,7 @@ function PhoneTv(p: {
             ) : (
               pull.area(
                 <Text variant="body" tone="ash" style={{ padding: 16 }}>
-                  {p.t.noChannels}
+                  {p.lt.emptyGroup}
                 </Text>,
               )
             )}
@@ -1593,6 +1596,7 @@ function ChannelMenu({
   guide,
   inFavourites,
   t,
+  lt,
   onClose,
   onRestart,
   onNext,
@@ -1602,6 +1606,7 @@ function ChannelMenu({
   /** Shown from Favourites: the channel moves in that list (Move up / Move down). */
   inFavourites: boolean;
   t: TvStrings;
+  lt: LiveStrings;
   onClose(): void;
   onRestart(p: Programme): void;
   onNext(p: Programme): void;
@@ -1624,7 +1629,7 @@ function ChannelMenu({
       ) : null}
       <Line
         icon={fav ? 'star' : 'star-on'}
-        label={fav ? t.menu.favRemove : t.menu.favAdd}
+        label={fav ? lt.removeFavourite : lt.addFavourite}
         onPress={() => {
           toggleFavourite(row);
           onClose();
@@ -1715,6 +1720,7 @@ function CategoryMenu({
 /** Locking a group asks the profile's PIN, and this profile has none: Settings › Profiles opens on it. */
 function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void; onSettings(): void }): ReactElement {
   const u = useUi();
+  const st = useStrings(shellStrings);
   const gap = u.size(10, 16);
   return (
     <Dialog title={t.lock.noPinTitle} focusKey="tv-nopin" onClose={onClose} testID="tv-nopin">
@@ -1725,7 +1731,7 @@ function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void
         <View style={{ marginRight: gap }}>
           <Button primary label={t.lock.setPin} focusKey="tv-nopin-set" testID="tv-nopin-set" onPress={onSettings} />
         </View>
-        <Button label={t.lock.cancel} focusKey="tv-nopin-cancel" testID="tv-nopin-cancel" onPress={onClose} />
+        <Button label={st.cancel} focusKey="tv-nopin-cancel" testID="tv-nopin-cancel" onPress={onClose} />
       </View>
     </Dialog>
   );
@@ -1782,7 +1788,7 @@ function TimeSheet({
   return (
     <Sheet title={t.goTo} focusKey="time-sheet" onClose={onClose} testID="time-sheet">
       <View style={{ flexDirection: 'row', marginBottom: gap * 2 }}>
-        <Button label={t.now} focusKey="time-now" testID="time-now" onPress={onNow} />
+        <Button label={lt.schedule.now} focusKey="time-now" testID="time-now" onPress={onNow} />
       </View>
       {list.map(({ k, day }) => (
         <View key={day} style={{ flexDirection: 'row', marginBottom: gap * 1.5 }}>

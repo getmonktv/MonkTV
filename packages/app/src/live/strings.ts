@@ -2,7 +2,6 @@ import type { Dict } from '../i18n';
 
 export interface LiveStrings {
   categoryA11y: string;
-  title: string;
   favourites: string;
   recent: string;
   allChannels: string;
@@ -16,7 +15,6 @@ export interface LiveStrings {
   noGuideShort: string;
   guideLoading: string;
   minLeft: string;
-  watch: string;
   full: string;
   stop: string;
   resume: string;
@@ -28,7 +26,6 @@ export interface LiveStrings {
   noNumber: string;
   live: string;
   viewChannels: string;
-  search: string;
   everywhere: string;
   lastChannel: string;
   categories: string;
@@ -56,7 +53,6 @@ export interface LiveStrings {
 
 export const strings: Dict<LiveStrings> = {
   en: {
-    title: 'Live TV',
     favourites: 'Favourites',
     recent: 'Recent',
     allChannels: 'All channels',
@@ -70,7 +66,6 @@ export const strings: Dict<LiveStrings> = {
     noGuideShort: 'No guide',
     guideLoading: 'Loading the guide',
     minLeft: '{n} min left',
-    watch: 'Watch',
     full: 'Full screen',
     stop: 'Stop',
     resume: 'Play again',
@@ -82,7 +77,6 @@ export const strings: Dict<LiveStrings> = {
     noNumber: 'No channel {n}',
     live: 'Live',
     viewChannels: 'Channels',
-    search: 'Search channels and programmes',
     everywhere: 'Search everywhere for “{q}”',
     lastChannel: 'Last channel',
     categories: 'Categories',
@@ -109,7 +103,6 @@ export const strings: Dict<LiveStrings> = {
     categoryA11y: '{category}, {count}',
   },
   it: {
-    title: 'TV in diretta',
     favourites: 'Preferiti',
     recent: 'Recenti',
     allChannels: 'Tutti i canali',
@@ -123,7 +116,6 @@ export const strings: Dict<LiveStrings> = {
     noGuideShort: 'Nessuna guida',
     guideLoading: 'Guida in caricamento',
     minLeft: 'Mancano {n} min',
-    watch: 'Guarda',
     full: 'Schermo intero',
     stop: 'Interrompi',
     resume: 'Riprendi',
@@ -135,7 +127,6 @@ export const strings: Dict<LiveStrings> = {
     noNumber: 'Nessun canale {n}',
     live: 'Diretta',
     viewChannels: 'Canali',
-    search: 'Cerca canali e programmi',
     everywhere: 'Cerca «{q}» ovunque',
     lastChannel: 'Ultimo canale',
     categories: 'Categorie',

@@ -584,7 +584,7 @@ export const Ruler = memo(function Ruler({
           <Pressable
             onPress={onNow}
             accessibilityRole="button"
-            accessibilityLabel={t.now}
+            accessibilityLabel={lt.schedule.now}
             style={{
               position: 'absolute',
               top: u.size(6, 4),
