@@ -570,7 +570,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       return;
     }
     seeker.cancel();
-    player.clearFailure();
     void player.stop();
     const under = below();
     if (under && under.screen === 'title' && under.params.id === p.title.id) nav.back();
@@ -681,7 +680,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         : p && p.kind === 'title' && p.season !== undefined && p.episode !== undefined
           ? { season: p.season, episode: p.episode }
           : {};
-    player.clearFailure();
     void player.stop();
     // The title page opens its sources panel at once (for this episode): restore state in its nav entry.
     const under = below();
@@ -694,7 +692,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     }
   }, [otherId, titleBelow]);
   const settingsAction = useCallback(() => {
-    player.clearFailure();
     void player.stop();
     openSettings(undefined, { gear });
   }, [gear]);
@@ -842,16 +839,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       return false;
     }
     if (card) {
-      // The card holds the remote: Back cancels, Stop leaves, play plays, OK and the arrows move on its buttons.
-      if (k === 'back') {
+      // The card holds the remote: Back and Stop cancel it (to the title page), play plays, OK and the arrows move on
+      // its buttons.
+      if (k === 'back' || k === 'stop') {
         if (!e.repeat) cancelUpNext();
-        return true;
-      }
-      if (k === 'stop') {
-        if (!e.repeat && !decided.current) {
-          decided.current = true;
-          toTitle();
-        }
         return true;
       }
       if (k === 'play' || k === 'playpause' || k === 'next') {
