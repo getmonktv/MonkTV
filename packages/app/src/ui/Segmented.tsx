@@ -1,12 +1,10 @@
 // A choice between a few views (Channels | Guide), docs/design.md › Segmented: a wash track with a line edge (the
 // system's glass on iOS 26), the chosen option a surface pill with a 1.5 px text edge and text, the others text2; a
 // remote's focus fills the option solid with the ring. Each option is a Focusable as tall as the track (44 pt on touch),
-// so touch, the mouse and the remote pick it the same way. When every option has an icon, the track shows icons only
-// and each label is what assistive technology reads.
+// so touch, the mouse and the remote pick it the same way.
 import type { ReactElement } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Surface, platform } from '../platform';
-import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { FocusGroup, Focusable } from './press';
 import { Inverted, color, font, scheme, useUi } from './theme';
@@ -15,7 +13,6 @@ import { Text } from './Text';
 export interface SegmentedOption<T extends string> {
   id: T;
   label: string;
-  icon?: IconName;
   testID?: string;
 }
 
@@ -55,19 +52,15 @@ export function Segmented<T extends string>({
   style?: StyleProp<ViewStyle>;
 }): ReactElement {
   const u = useUi();
-  const icons = options.every((o) => !!o.icon);
   const h = u.stacked ? u.button : u.px(56);
   const pad = u.size(3, 4);
   const track = [
     { flexDirection: 'row' as const, height: h, paddingHorizontal: pad, borderRadius: u.radius.control },
     { borderWidth: 1, borderColor: color.hairline },
-    icons || hug ? { alignSelf: 'flex-start' as const } : null,
+    hug ? { alignSelf: 'flex-start' as const } : null,
   ];
   const body = (
-    <View
-      style={icons || hug ? { flexDirection: 'row' } : { flex: 1, flexDirection: 'row' }}
-      accessibilityRole="tablist"
-    >
+    <View style={hug ? { flexDirection: 'row' } : { flex: 1, flexDirection: 'row' }} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.id === value;
         return (
@@ -87,10 +80,7 @@ export function Segmented<T extends string>({
             holds
             focusStyle={u.tv ? { backgroundColor: color.solid } : null}
             testID={o.testID}
-            style={[
-              { paddingVertical: pad, borderRadius: u.radius.control },
-              icons ? { width: u.size(52, 88) } : hug ? null : { flex: 1 },
-            ]}
+            style={[{ paddingVertical: pad, borderRadius: u.radius.control }, hug ? null : { flex: 1 }]}
           >
             {(focused) => (
               <Inverted.Provider value={u.tv && focused}>
@@ -99,30 +89,19 @@ export function Segmented<T extends string>({
                     flex: 1,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    paddingHorizontal: icons ? 0 : u.size(14, 28),
+                    paddingHorizontal: u.size(14, 28),
                     borderRadius: u.radius.control,
                   }}
                 >
                   <Pill on={on && !(u.tv && focused)} radius={u.radius.control} />
-                  {o.icon && icons ? (
-                    // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
-                    <View>
-                      <Icon
-                        name={o.icon}
-                        size={u.size(22, 32)}
-                        color={u.tv && focused ? color.onSolid : on ? color.bone : color.ash}
-                      />
-                    </View>
-                  ) : (
-                    <Text
-                      variant="caption"
-                      tone={on || (u.tv && focused) ? 'bone' : 'ash'}
-                      numberOfLines={1}
-                      style={font('600')}
-                    >
-                      {o.label}
-                    </Text>
-                  )}
+                  <Text
+                    variant="caption"
+                    tone={on || (u.tv && focused) ? 'bone' : 'ash'}
+                    numberOfLines={1}
+                    style={font('600')}
+                  >
+                    {o.label}
+                  </Text>
                 </View>
               </Inverted.Provider>
             )}
