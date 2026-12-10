@@ -30,8 +30,8 @@ import {
   NameDialog,
   Section,
 } from '../../ui';
-import { Avatar, ProfileDialog, chooseAvatar } from '../../shell/Avatar';
-import { PinDialog, profileName } from '../../shell/Profiles';
+import { Avatar, ProfileDialog, chooseAvatar, profileName } from '../../shell/Avatar';
+import { PinDialog } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import { Page } from './controls';
 import type { Go } from './Sources';

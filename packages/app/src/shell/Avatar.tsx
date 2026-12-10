@@ -59,7 +59,7 @@ function usePhoto(id: string | undefined, version: number | undefined): string |
 }
 
 /** A picture's rounded square of side `size`, its content centred. */
-const tileOf = (size: number) =>
+export const tileOf = (size: number) =>
   ({
     width: size,
     height: size,
@@ -68,6 +68,11 @@ const tileOf = (size: number) =>
     alignItems: 'center',
     justifyContent: 'center',
   }) as const;
+
+/** A profile's name as shown: the main profile's default until it is named. */
+export function profileName(p: Pick<Profile, 'name'>, main: string): string {
+  return p.name.trim() || main;
+}
 
 type Who = Pick<Profile, 'name' | 'color' | 'avatar'> & Partial<Pick<Profile, 'id' | 'photo'>>;
 
@@ -109,7 +114,7 @@ export function Avatar({
       </View>
     );
   }
-  const initial = Array.from(profile.name.trim() || t.main)[0]!.toUpperCase();
+  const initial = Array.from(profileName(profile, t.main))[0]!.toUpperCase();
   const tint = AVATAR_COLORS[profile.color % AVATAR_COLORS.length]!;
   return (
     <View style={[box, { backgroundColor: tint.ground }]}>

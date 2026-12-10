@@ -21,14 +21,9 @@ import {
   color,
   useUi,
 } from '../ui';
-import { Avatar } from './Avatar';
+import { Avatar, profileName, tileOf } from './Avatar';
 import { useInitialFocus } from './screen';
 import { shellStrings } from './strings';
-
-/** A profile's name as shown: the main profile's default until it is named. */
-export function profileName(p: Profile, main: string): string {
-  return p.name.trim() || main;
-}
 
 const tileKey = (id: string): string => `profile-${id}`;
 const ADD = 'profile-add';
@@ -87,7 +82,7 @@ export function ProfilePicker(): ReactElement {
     const j = d === 'left' ? i - 1 : d === 'right' ? i + 1 : d === 'up' ? i - cols : d === 'down' ? i + cols : -1;
     return keys[j];
   };
-  const radius = Math.round(side * 0.18);
+  const tile = tileOf(side);
   return (
     <View
       style={{ flex: 1, backgroundColor: color.ink, alignItems: 'center', justifyContent: 'center', padding: gap }}
@@ -123,7 +118,7 @@ export function ProfilePicker(): ReactElement {
             focusKey={tileKey(p.id)}
             testID={tileKey(p.id)}
             label={profileName(p, t.main)}
-            ringRadius={radius + u.ringGap}
+            ringRadius={tile.borderRadius + u.ringGap}
             onPress={() => choose(p)}
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
@@ -155,21 +150,11 @@ export function ProfilePicker(): ReactElement {
             focusKey={ADD}
             testID={ADD}
             label={t.add}
-            ringRadius={radius + u.ringGap}
+            ringRadius={tile.borderRadius + u.ringGap}
             onPress={add}
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
-            <View
-              style={{
-                width: side,
-                height: side,
-                borderRadius: radius,
-                borderWidth: 1,
-                borderColor: color.line2,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
+            <View style={[tile, { borderWidth: 1, borderColor: color.line2 }]}>
               <Icon name="plus" size={Math.round(side * 0.36)} color={color.bone} />
             </View>
             <Text

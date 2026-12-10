@@ -27,7 +27,8 @@ import {
   useSources,
   type Settings as SettingsState,
 } from '../../state';
-import { PinDialog, profileName } from '../../shell/Profiles';
+import { profileName } from '../../shell/Avatar';
+import { PinDialog } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
   groundOf,
