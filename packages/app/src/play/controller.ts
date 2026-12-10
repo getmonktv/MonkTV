@@ -179,8 +179,6 @@ export interface PlayDeps {
   checkInUse?(): boolean;
   /** Settings › Playback's limits of the automatic pick and its quality filters. Read at every walk. Default: none. */
   pick?(): PickPrefs;
-  zapRestMs?: number;
-  progressMs?: number;
   /** Tests. */
   now?(): number;
 }
@@ -238,6 +236,10 @@ const IDLE: readonly PlaybackState['status'][] = ['idle', 'ended', 'failed'];
 const RECENT_MS = 30_000;
 const CHECK_MS = 1000;
 const SETTLE_CHECKS = 3;
+/** CH± and recall presses become one open after this much rest. */
+const ZAP_REST_MS = 350;
+/** Progress is saved this often while something plays. */
+const PROGRESS_MS = 10_000;
 /** Waits `ms`, or rejects as soon as `signal` aborts. */
 const pause = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((ok, no) => {
@@ -398,8 +400,6 @@ export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): Title
 
 export function createPlayController(d: PlayDeps): PlayController {
   const store = createStore<PlayState>(() => ({ working: false }));
-  const zapRestMs = d.zapRestMs ?? 350;
-  const progressMs = d.progressMs ?? 10000;
   const now = d.now ?? (() => Date.now());
   /** Bumped by every new request: an older walk stops at its next step. */
   let gen = 0;
@@ -793,7 +793,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         return;
       }
       void openChannel(x.source, x.channel);
-    }, zapRestMs);
+    }, ZAP_REST_MS);
   }
 
   /** The live channel that plays, opens or just failed; undefined over a film or catch-up. */
@@ -864,7 +864,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     // The last stream that opened played until now (or until it stopped).
     if (held && (playingNow || wasPlaying)) held.at = now();
     wasPlaying = playingNow;
-    if (playingNow && progressTimer === undefined) progressTimer = setInterval(saveProgress, progressMs);
+    if (playingNow && progressTimer === undefined) progressTimer = setInterval(saveProgress, PROGRESS_MS);
     if (!playingNow && progressTimer !== undefined) {
       clearInterval(progressTimer);
       progressTimer = undefined;

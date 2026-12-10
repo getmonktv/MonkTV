@@ -290,8 +290,6 @@ export const motion = {
   viewRestMs: 250,
   /** A category rail applies the focused entry after this much rest. */
   railRestMs: 200,
-  /** CH± presses become one open after this much rest. */
-  zapRestMs: 350,
 } as const;
 
 /** docs/design.md › Type. `label`: a small caption over a group (capitals on phones). */
