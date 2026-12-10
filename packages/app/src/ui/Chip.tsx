@@ -1,8 +1,8 @@
-// A small tag (docs/design.md › Components): `plain` a wash pill (raised on TV), `outline` a quality or certification
-// chip (line2 edge, text2 caption), `strong` what stands out among tags ("Last used": solid, onSolid), `live` the LIVE
-// or NOW stamp (the accent, Night label, 700, tilted −2°) and `behind` the LIVE stamp behind the live edge (Night fill,
-// an accent frame, Paper label); `note` says something over a picture (a scrim pill, Paper caption: a card's date, the
-// preview's "Waiting"). Only the stamps are red.
+// A small tag (docs/design.md › Components): `outline` a quality or certification chip (line2 edge, text2 caption),
+// `strong` what stands out among tags ("Last used": solid, onSolid), `live` the LIVE or NOW stamp (the accent, Night
+// label, 700, tilted −2°) and `behind` the LIVE stamp behind the live edge (Night fill, an accent frame, Paper label);
+// `note` says something over a picture (a scrim pill, Paper caption: a card's date, the preview's "Waiting"). Only the
+// stamps are red.
 import { memo, type ReactElement } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
@@ -10,16 +10,16 @@ import { Bleed, Focusable } from './press';
 import { color, font, media, usePalette, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
-export type ChipTone = 'plain' | 'outline' | 'strong' | 'live' | 'behind' | 'note';
+export type ChipTone = 'outline' | 'strong' | 'live' | 'behind' | 'note';
 
 export const Chip = memo(function Chip({
   label,
-  tone = 'plain',
+  tone,
   style,
   testID,
 }: {
   label: string;
-  tone?: ChipTone;
+  tone: ChipTone;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }): ReactElement {
@@ -28,7 +28,6 @@ export const Chip = memo(function Chip({
   const stamp = tone === 'live' || tone === 'behind';
   const size = u.type.label.fontSize as number;
   const fill = {
-    plain: u.tv ? p.card : p.wash,
     outline: 'transparent',
     strong: p.solid,
     live: p.accent,
@@ -36,7 +35,6 @@ export const Chip = memo(function Chip({
     note: media.scrim,
   }[tone];
   const edge = {
-    plain: u.tv ? p.hairline : 'transparent',
     outline: p.line2,
     strong: p.solid,
     live: p.accent,
@@ -44,7 +42,6 @@ export const Chip = memo(function Chip({
     note: 'transparent',
   }[tone];
   const fg = {
-    plain: p.bone,
     outline: p.ash,
     strong: p.onSolid,
     live: p.onAccent,
