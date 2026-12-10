@@ -76,7 +76,6 @@ export interface PosterGridProps<T> {
   imageOf?(item: T): string | undefined;
   /** Horizontal padding of each row. */
   inset?: number;
-  gap?: number;
   header?: ReactElement;
   /** After the last row (Search's people). */
   footer?: ReactElement;
@@ -197,7 +196,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     testID,
   } = p;
   const u = useUi();
-  const gap = p.gap ?? u.gap;
+  const gap = u.gap;
   const inset = p.inset ?? u.gutter;
   const list = useRef<LegendListRef>(null);
   const rows = useMemo(() => {
