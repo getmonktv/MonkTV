@@ -1,12 +1,11 @@
 // Settings pieces: a pushed page (header and its scrolling column), a full-screen form, a phone form's key bar and the
 // button to the app. The dialogs and section captions every screen uses are the kit's (ui/Dialogs, ui/Group).
 import { type ReactElement, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { platform } from '../../platform';
 import { config } from '../../config';
 import { useStrings } from '../../i18n';
-import { Button, Header, ScrollPage, color, useUi, type HeaderProps } from '../../ui';
+import { Button, Header, KeyboardRoom, ScrollPage, color, useUi, type HeaderProps } from '../../ui';
 import { strings as playerStrings } from '../player/strings';
 import { useFrame } from '../../shell/screen';
 
@@ -59,8 +58,7 @@ export function Page({
 }
 
 /** A full-screen form without the menu (a source, a Home row): the header, then its column. On a phone `bar`, its main
- *  action, sits on the keyboard (KeyboardAvoidingView pads the page by it); the bar keeps clear of the home indicator,
- *  which the keyboard covers too, so the padding leaves it out. */
+ *  action, sits on the keyboard (KeyboardRoom). */
 export function FormPage({
   header,
   bar,
@@ -73,30 +71,23 @@ export function FormPage({
   children: ReactNode;
 }): ReactElement {
   const u = useUi();
-  const insets = useSafeAreaInsets();
   const gap = u.size(12, 24);
   const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
-      <KeyboardAvoidingView
-        enabled={!platform.keyboardOverlay}
-        behavior="padding"
-        keyboardVerticalOffset={-insets.bottom}
-        style={{ flex: 1 }}
-        testID={testID}
-      >
+      <KeyboardRoom style={{ flex: 1 }} testID={testID}>
         <View style={column}>
           <Header {...header} />
         </View>
         <ScrollPage contentStyle={[column, { paddingTop: gap, paddingBottom: gap * 2 }]}>{children}</ScrollPage>
         {u.stacked && bar ? <KeyBar>{bar}</KeyBar> : null}
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
     </View>
   );
 }
 
 /** A phone form's main action at the bottom, on the keyboard when it shows: the page fill with a hairline top edge,
- *  clear of the home indicator. Inside a KeyboardAvoidingView whose offset leaves the inset out. */
+ *  clear of the home indicator. Inside a KeyboardRoom. */
 export function KeyBar({ children }: { children: ReactNode }): ReactElement {
   const u = useUi();
   const insets = useSafeAreaInsets();

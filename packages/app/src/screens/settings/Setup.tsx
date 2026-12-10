@@ -7,7 +7,7 @@
 // Back steps back; on Name it is the root's Back on a new device and cancels an added profile. It asks nothing about
 // the look (docs/decisions.md).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
-import { KeyboardAvoidingView, View, useWindowDimensions, type HostInstance, type ViewStyle } from 'react-native';
+import { View, useWindowDimensions, type HostInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { animation, platform } from '../../platform';
 import { useStrings } from '../../i18n';
@@ -27,6 +27,7 @@ import {
 import {
   BackButton,
   Button,
+  KeyboardRoom,
   Mark,
   MotionView,
   ScrollPage,
@@ -315,13 +316,7 @@ function Frame({
   if (u.stacked)
     return (
       <View style={{ flex: 1 }} testID="screen-settings">
-        <KeyboardAvoidingView
-          enabled={!platform.keyboardOverlay}
-          behavior="padding"
-          keyboardVerticalOffset={-insets.bottom}
-          style={{ flex: 1 }}
-          testID={`setup-step-${step}`}
-        >
+        <KeyboardRoom style={{ flex: 1 }} testID={`setup-step-${step}`}>
           <View style={{ paddingTop: insets.top, paddingHorizontal: u.gutter, alignItems: 'center' }}>
             <View style={{ alignSelf: 'stretch', height: c.idiom === 'material' ? 64 : 56, justifyContent: 'center' }}>
               {back}
@@ -339,7 +334,7 @@ function Frame({
             {answer}
           </ScrollPage>
           <KeyBar>{button}</KeyBar>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </View>
     );
   // Wide: the guide's column stands still, the monk at the same place on every step (his foot just over the middle,

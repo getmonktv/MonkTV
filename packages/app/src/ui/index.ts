@@ -57,7 +57,7 @@ export { TextField, type TextFieldHandle } from './TextField';
 export { PhoneInput } from './PhoneInput';
 export { QrCode } from './QrCode';
 export { Sheet, Dialog } from './Sheet';
-export { Portal, useLayerOpen } from './Layer';
+export { Portal, useLayerOpen, KeyboardRoom } from './Layer';
 export { Header, BackButton, BackPage, ChromeButton, PageTitle, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { WordSwitch, WordPage, wordSwitchHeight, type WordOption } from './WordSwitch';

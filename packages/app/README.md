@@ -61,7 +61,8 @@ per input. Screens only compose them.
   cleans and wraps a link; `big`: a page's one answer in the display type over the brush rule), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row`, `Sheet` / `Dialog`
   (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard; a sheet's `onBack`: a
   page inside it, Back and a ‹ before its title go back; a sheet slides up from below the screen and off it) in
-  `Portal` (the layer; `exitMs`: the overlay plays its own exit), the dialogs on them (`ChoiceSheet`: one option of
+  `Portal` (the layer; `exitMs`: the overlay plays its own exit; `KeyboardRoom`: the room the keyboard leaves, above
+  the home-indicator strip), the dialogs on them (`ChoiceSheet`: one option of
   several; `Confirm`: before what cannot be undone, the focus on Cancel; `NameDialog`: a name, trimmed, `saveLabel`;
   `Actions`: the row of buttons they end with), `FocusList` (`footer`: controls after the rows, brought into view by the remote), `AvatarArt` (a profile
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,

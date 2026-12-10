@@ -1,10 +1,10 @@
 // Overlays render here, above the screen, the menu and the video: a sheet or a dialog covers the tab bar and takes
 // every touch. A screen mounts <Portal> where it wants the overlay; the shell mounts <LayerHost> once. The layer pads its
-// bottom by the keyboard (KeyboardAvoidingView), so a dialog re-centres above it and a bottom sheet sits on it. An
+// bottom by the keyboard (KeyboardRoom), so a dialog re-centres above it and a bottom sheet sits on it. An
 // overlay that closes fades out for EXIT_MS, or plays its own exit (a sheet slides off), taking no key, touch or focus
 // meanwhile; nothing waits for it.
 import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import { LayerContext, LeavingContext, useLatest } from '../nav/keys';
@@ -72,20 +72,39 @@ function LayerItem({ item }: { item: Item }): ReactElement {
   );
 }
 
-/** Once, in the shell, after the menu: nothing while no overlay is open. Its frame fills the screen, and every overlay
- *  keeps clear of the home indicator itself (insets.bottom). The keyboard covers that strip too, so the padding is the
- *  keyboard less the strip: a sheet's button sits on the keyboard, not 34 pt above it. */
-export function LayerHost(): ReactElement | null {
-  const items = useStore(layer, (s) => s.items);
+/** The room the system keyboard leaves: padded at the bottom by the keyboard less the home-indicator strip, which the
+ *  keyboard also covers, so what sits at its bottom keeps clear of that strip itself (KeyBar: 12 + insets.bottom) and
+ *  lands on the keyboard, not 34 pt above it. Off where the keyboard is a window of its own (platform.keyboardOverlay). */
+export function KeyboardRoom({
+  style,
+  testID,
+  children,
+}: {
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  children: ReactNode;
+}): ReactElement {
   const insets = useSafeAreaInsets();
-  if (!items.length) return null;
   return (
     <KeyboardAvoidingView
       enabled={!platform.keyboardOverlay}
       behavior="padding"
       keyboardVerticalOffset={-insets.bottom}
-      style={[FILL, NO_HIT]}
+      style={style}
+      testID={testID}
     >
+      {children}
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Once, in the shell, after the menu: nothing while no overlay is open. Its frame fills the screen (a KeyboardRoom),
+ *  and every overlay keeps clear of the home indicator itself. */
+export function LayerHost(): ReactElement | null {
+  const items = useStore(layer, (s) => s.items);
+  if (!items.length) return null;
+  return (
+    <KeyboardRoom style={[FILL, NO_HIT]}>
       {/* In flow, so the keyboard padding shrinks it; the overlays fill it. */}
       <View style={[{ flex: 1 }, NO_HIT]}>
         <LayerContext.Provider value={true}>
@@ -94,6 +113,6 @@ export function LayerHost(): ReactElement | null {
           ))}
         </LayerContext.Provider>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }

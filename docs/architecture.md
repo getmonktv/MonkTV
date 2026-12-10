@@ -549,7 +549,7 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   view's own pan, so the page moved with the row on iOS: `ScrollPage` turns `scrollEnabled` off while a row is carried
   (`PageScroll.lock`). On the DOM a drag cancels its touch's moves only while it drags; one that cancelled every move
   while its grip was armed (always) kept the finger from scrolling the page.
-- **Forms** are full-screen pages; `KeyboardAvoidingView` wraps the form and the layer. Phone touch targets: 44 pt.
+- **Forms** are full-screen pages; `KeyboardRoom` (ui) wraps the form and the layer. Phone touch targets: 44 pt.
 - Shells call `configure({ tmdbKey, version, … })` before mounting `App`. Keys come from the
   repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed. The web target also takes
   `MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID`: the "Use the MonkTV app" button when the browser cannot play
