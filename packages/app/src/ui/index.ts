@@ -3,6 +3,7 @@ export {
   color,
   media,
   surface,
+  pe,
   font,
   GROUNDS,
   GROUND,

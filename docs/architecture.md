@@ -417,7 +417,7 @@ versions.
   the first asked for unless the layer is open (`useLayerOpen`) or the launch copy shows (`hold`). Trap:
   react-native-web applies `pointerEvents` only from `StyleSheet.create`; inline, `'box-none'` is no CSS value and the
   view takes every touch (the toasts' box blocked the screen's width above the bar), so its box and the tip's row use
-  created styles, as `shell/Menu.tsx` does.
+  the kit's created `pe` (`ui/theme.ts`), as the menu, the player and the guide do.
 - **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
   are Settings' Home rows). "Add to list" (`shell/lists.tsx`) ticks every list holding the

@@ -2,7 +2,7 @@
 // channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box under the header), the
 // last-channel card and the number overlay.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
@@ -45,6 +45,7 @@ import {
   createListFocus,
   media,
   motion,
+  pe,
   useFrom,
   useLift,
   themed,
@@ -74,9 +75,6 @@ import {
   type Rows,
 } from './model';
 import { strings } from './strings';
-
-/** Created styles: react-native-web applies pointerEvents only from StyleSheet.create, not from inline styles. */
-export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 /** Space PosterGrid leaves above each cell for the ring and the lift. */
 export const cellPad = (u: Ui): number => u.ring + u.ringGap + u.lift;

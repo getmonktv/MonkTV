@@ -49,7 +49,7 @@ import { useFrame, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, startLive } from '../../live/data';
 import { allOf, createNumberEntry, findByNumber, liveRow } from '../../live/model';
-import { ChannelName, NumberOverlay, pe } from '../../live/parts';
+import { ChannelName, NumberOverlay } from '../../live/parts';
 import {
   font,
   Backdrop,
@@ -70,6 +70,7 @@ import {
   Mark,
   motion,
   toast,
+  pe,
   useAfter,
   useChrome,
   useTo,

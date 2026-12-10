@@ -10,7 +10,7 @@ import { useStrings } from '../i18n';
 import { usePushed } from '../nav';
 import { platform } from '../platform';
 import { Icon } from '../ui/Icon';
-import { color } from '../ui/theme';
+import { color, pe } from '../ui/theme';
 import { useHintToast } from './hints';
 import { scopeHere } from './scope';
 import { openSearch } from './sections';
@@ -20,8 +20,7 @@ import { shellStrings } from './strings';
 /** Builds without touch (TVs): nothing pulls. */
 const noPull = (o: PullDownOptions): object => (o.onScroll ? { onScroll: o.onScroll } : {});
 const usePullDown = platform.usePullDown ?? noPull;
-/** react-native-web applies pointerEvents from created styles. */
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, fill: { flexGrow: 1 } });
+const fill = StyleSheet.create({ fill: { flexGrow: 1 } }).fill;
 
 /** The page's pull-down to Search. `top`: the page is the top of the section shown (ScreenProps.top). `onScroll`: the
  *  page's own. `leave`: what the page saves before another section shows (its focus, its place). Gives the `handlers`
@@ -80,7 +79,7 @@ export function usePullSearch(o: {
   const area = useCallback(
     (el: ReactElement): ReactElement =>
       on ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={pe.fill} {...handlers}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={fill} {...handlers}>
           {el}
         </ScrollView>
       ) : (

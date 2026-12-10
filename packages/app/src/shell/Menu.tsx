@@ -7,7 +7,7 @@
 // Home's gear) and, apart from it, the round button of Search (Material 3 on Android, the dock elsewhere), as iOS 26
 // sets its search tab apart. Search starts from the page shown (`openSection`).
 import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { formatTime, useLang, useStrings } from '../i18n';
@@ -15,7 +15,7 @@ import { Brush } from '../ui/Brush';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom, useLift } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { DOCK_EDGE, color, font, motion, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
+import { DOCK_EDGE, color, font, motion, pe, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
 import { Fade } from '../ui/HeroArt';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
@@ -23,9 +23,6 @@ import { profiles, useProfiles } from '../state';
 import { Avatar } from './Avatar';
 import { topBarHeight, useCards } from './screen';
 import { shellStrings } from './strings';
-
-/** react-native-web applies pointerEvents from created styles. */
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 export function Menu({ active }: { active: SectionId | undefined }): ReactElement {
   const u = useUi();

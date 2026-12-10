@@ -15,8 +15,7 @@ import { playback, usePlayback } from '../../play';
 import { clock, useStrings } from '../../i18n';
 import { shellStrings } from '../../shell/strings';
 import { useHint } from '../../state';
-import { font, Icon, MotionView, Pressable, Text, media, useFrom, useUi } from '../../ui';
-import { pe } from '../../live/parts';
+import { font, Icon, MotionView, Pressable, Text, media, pe, useFrom, useUi } from '../../ui';
 import { strings } from './strings';
 
 const SEEK_S = 10;

@@ -42,11 +42,11 @@ import {
   usePress,
   useUi,
   type AppTextProps,
+  pe,
   type IconName,
   type Ui,
 } from '../../ui';
 import { LIVE_GAP_S, UP_NEXT_S, createCountdown, endsAt, untilNextMinute } from './model';
-import { pe } from '../../live/parts';
 import { strings } from './strings';
 
 // ── Bars ──

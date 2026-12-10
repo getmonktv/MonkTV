@@ -29,12 +29,13 @@ import {
   useRowFocusable,
   useShowFocus,
   useUi,
+  pe,
 } from '../../ui';
 import { useUser } from '../../state';
 import { useGuideFor, useNow, useRow } from '../../live/data';
 import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snapTime } from '../../live/grid';
 import { progressOf, type Rows } from '../../live/model';
-import { LogoPlate, Star, pe, usePlayingKey } from '../../live/parts';
+import { LogoPlate, Star, usePlayingKey } from '../../live/parts';
 import { dayName } from '../../live/Schedule';
 import { strings as liveStrings } from '../../live/strings';
 import { strings } from './strings';

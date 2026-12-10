@@ -4,7 +4,7 @@
 // everything themed once. A theme is a ground (Warm, Indigo, Moss, Graphite) by day (Paper) or night (Night, or Pure
 // black) with a pigment that recolours only the accent role. Fills are flat: no glow, glass, blur or gradient.
 import { createContext, useContext } from 'react';
-import { useWindowDimensions, type TextStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, type TextStyle } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import type { Look } from '@monktv/platform/types';
 import { platform } from '../platform';
@@ -193,6 +193,10 @@ export const surface = (p: Palette = color): { backgroundColor: string; borderWi
   borderWidth: 1,
   borderColor: p.hairline,
 });
+
+/** Views that take no touch, or only their children's. Created styles: react-native-web applies pointerEvents only from
+ *  StyleSheet.create (inline, 'box-none' is no CSS value and the view takes every touch). */
+export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);

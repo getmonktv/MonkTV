@@ -7,7 +7,7 @@
 // closed: a tap or a swipe on it (it takes the touch, nothing under it gets it), a click, or on a TV (and with a
 // keyboard) the first key press, which still does its own job. Only then is it seen.
 import { memo, useEffect, type ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { KeyEvent } from '@monktv/platform/types';
@@ -17,7 +17,7 @@ import { useLayerOpen } from './Layer';
 import { Mark, type Mood } from './Mark';
 import { MotionView, useFrom, useTo } from './motion';
 import { Pressable } from './press';
-import { color, surface, themed, useUi, type Ui } from './theme';
+import { color, pe, surface, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 interface ToastItem {
@@ -118,10 +118,6 @@ export function closeOnKey(
   });
   return off;
 }
-
-/** Created styles: react-native-web applies pointerEvents only from StyleSheet.create (inline, 'box-none' is no CSS
- *  value: the box took every touch across the screen's width). */
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 const styles = themed((u) => ({
   box: {
