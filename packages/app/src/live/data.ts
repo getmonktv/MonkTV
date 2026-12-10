@@ -241,7 +241,6 @@ export interface LiveModel {
   /** What shows of each source. */
   all: LiveIndex;
   rail: RailEntry[];
-  favs: string[];
   recent: string[];
   /** The rail entry shown: the one chosen (saved, or last this session), else Favourites, else the first source. */
   entry: RailEntry | undefined;
@@ -286,7 +285,7 @@ export function useLive(savedRail?: string, withShut = false, active = true): Li
     if (railId) liveChoice.setState({ railId });
   }, [railId]);
   const rows = useMemo(() => rowsFor(entry, all, favs, recent, keptName), [entry, all, favs, recent]);
-  return { data, all, rail, favs, recent, entry, rows, choose };
+  return { data, all, rail, recent, entry, rows, choose };
 }
 
 /** Outside React (the player's number entry), with the rules of useLive: what shows of each source, and the rows of

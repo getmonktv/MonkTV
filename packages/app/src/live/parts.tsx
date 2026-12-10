@@ -76,8 +76,6 @@ import {
 import { strings } from './strings';
 
 export const sizes = themed((u) => ({
-  rail: u.px(340),
-  list: u.px(740),
   /** Channel cell height (without u.focusRoom). */
   row: u.size(72, 100),
   railRow: u.size(52, 60),
@@ -663,8 +661,6 @@ export const fill = (height: number, line: number): number[] =>
 export interface Preview {
   /** The live channel in the preview: what plays or opens, else what just failed. */
   item?: Extract<Playing, { kind: 'channel' }>;
-  /** Its user key. */
-  playingKey?: string;
   /** The video shows in the box (it opens or plays). */
   video: boolean;
   /** Opening (or the account question is asked). */
@@ -695,7 +691,7 @@ export function usePreview(box: VideoBox | undefined): Preview {
   const waiting = useWaiting(video && !working && status === 'buffering');
   useVideoBox(video ? box : undefined);
   return {
-    ...(item ? { item, playingKey: item.userKey } : {}),
+    ...(item ? { item } : {}),
     video,
     working: working && !!item,
     waiting,

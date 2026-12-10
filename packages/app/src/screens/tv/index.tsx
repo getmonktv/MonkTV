@@ -761,7 +761,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           row={schedule.row}
           guide={guides.get(schedule.row.source.entry.id)}
           at={schedule.at}
-          playing={preview.playingKey === schedule.row.key && preview.video}
+          playing={preview.item?.userKey === schedule.row.key && preview.video}
           onWatch={(row, catchup) => {
             setSchedule(undefined);
             watch(row, catchup);
