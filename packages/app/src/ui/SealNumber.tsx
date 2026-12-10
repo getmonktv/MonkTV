@@ -24,9 +24,9 @@ export interface SealNumberProps {
 }
 
 /** The number's size in a square of `size`, never under the label type (tvOS's 23 included). */
-export const sealFont = (size: number, floor: number): number => Math.max(Math.round(size * 0.46), floor);
+const sealFont = (size: number, floor: number): number => Math.max(Math.round(size * 0.46), floor);
 /** The Seal box's corner radius. */
-export const sealRadius = (size: number): number => Math.round(0.18 * size);
+const sealRadius = (size: number): number => Math.round(0.18 * size);
 
 export function SealNumber({ n, size, sealed, on = 'page', bare, dim, testID }: SealNumberProps): ReactElement {
   const u = useUi();

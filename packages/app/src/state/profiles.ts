@@ -27,7 +27,7 @@ export interface Profile {
 
 /** The first run's questions, in order: a name, a picture, a first source (optional). */
 export type SetupStep = 'name' | 'avatar' | 'list';
-export const SETUP_STEPS: readonly SetupStep[] = ['name', 'avatar', 'list'];
+const SETUP_STEPS: readonly SetupStep[] = ['name', 'avatar', 'list'];
 /** The steps of a profile's first run: a kids profile adds no sources. */
 export const stepsOf = (p: Pick<Profile, 'kids'>): readonly SetupStep[] =>
   p.kids ? SETUP_STEPS.filter((x) => x !== 'list') : SETUP_STEPS;

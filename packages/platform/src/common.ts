@@ -79,12 +79,12 @@ export const CURVES: Record<Exclude<Curve, 'linear'>, readonly [number, number, 
 /** The longest transition: the mark's stamp. */
 export const MAX_MS = 320;
 /** The wipe's halves (ms): a sweep of the whole ring. */
-export const WIPE = [270, 300] as const;
+const WIPE = [270, 300] as const;
 /** Any other sweep (a third drawn), whatever its angle (ms). */
-export const SWEEP_MS = 240;
+const SWEEP_MS = 240;
 
 /** A turn's part in one half of the sweep: that half's rotor from `from` to `to` (0–180°), after `delay`. */
-export interface SweepLeg {
+interface SweepLeg {
   half: 0 | 1;
   from: number;
   to: number;

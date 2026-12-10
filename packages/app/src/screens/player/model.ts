@@ -278,7 +278,7 @@ export function segmentAt(list: readonly Segment[], position: number, duration: 
 /** An episode whose next one is known and that has no credits segment ends with one NEAR_END_S long (for the Next
  *  episode button), when it lasts NEAR_END_MIN_S or more (`length`: whole seconds, 0 while not known). */
 export const NEAR_END_S = 15;
-export const NEAR_END_MIN_S = 300;
+const NEAR_END_MIN_S = 300;
 export function withEnd(list: readonly Segment[], length: number, next: boolean): readonly Segment[] {
   if (!next || length < NEAR_END_MIN_S || list.some((x) => x.kind === 'credits')) return list;
   return [...list, { kind: 'credits', start: length - NEAR_END_S, end: length }];

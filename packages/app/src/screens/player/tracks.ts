@@ -294,7 +294,7 @@ export function newTracks(frozen: readonly Track[], live: readonly Track[]): num
 
 /** The name of `list[i]` alone: its language's, else its title, else "Track 2", its number among the tracks of the
  *  list with neither. */
-export function trackTitle(list: readonly Track[], i: number, lang: Lang, w: Pick<TrackWords, 'track'>): string {
+function trackTitle(list: readonly Track[], i: number, lang: Lang, w: Pick<TrackWords, 'track'>): string {
   const named = (t: Track): string | undefined => languageName(t.language, lang) ?? (t.label.trim() || undefined);
   const name = named(list[i]!);
   if (name) return name;
