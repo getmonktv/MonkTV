@@ -13,7 +13,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel, type Programme } from '@monktv/sources';
 import type { KeyEvent } from '@monktv/platform/types';
 import { formatNumber, plural, useLang, useStrings } from '../../i18n';
-import { useKey } from '../../nav';
+import { useKey, useLatest } from '../../nav';
 import { player } from '../../play';
 import { useFrame } from '../../shell/screen';
 import {
@@ -95,8 +95,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
 
   /** Where the channel that plays sits in the list the overlay opened with (0 once another list shows). */
   const first = useRef<{ pos?: number; moved?: boolean }>({});
-  const latest = useRef({ rows, rail, railId });
-  latest.current = { rows, rail, railId };
+  const latest = useLatest({ rows, rail, railId });
 
   // ── Play: only here, on OK or a tap ──
   const play = useCallback(

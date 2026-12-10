@@ -7,7 +7,7 @@ import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
-import { nav } from '../nav';
+import { nav, useLatest } from '../nav';
 import {
   messageTone,
   player,
@@ -449,8 +449,7 @@ export function useRailCell(chosenId: string | undefined): (a: { item: RailEntry
  *  once; each drops the one still waiting. */
 export function useRailRest(apply: (id: string) => void): { later(id: string): void; now(id: string): void } {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const fn = useRef(apply);
-  fn.current = apply;
+  const fn = useLatest(apply);
   useEffect(() => () => clearTimeout(timer.current), []);
   return useMemo(
     () => ({

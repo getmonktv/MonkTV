@@ -1,5 +1,6 @@
 // The app's play controller, wired to this build's player and sources. Screens call it; nothing else opens a stream.
 import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useLatest } from '../nav/keys';
 import { useStore } from 'zustand';
 import type { Playback, PlaybackState } from '@monktv/player/types';
 import { browser, controls, pip, playback as own, support } from '@monktv/player';
@@ -62,10 +63,8 @@ const subscribe = (cb: () => void): (() => void) => playback.subscribe(() => cb(
 
 /** A slice of the player's state, without re-rendering on every time update: only when `same` says it changed. */
 export function usePlayback<T>(select: (s: PlaybackState) => T, same: (a: T, b: T) => boolean = Object.is): T {
-  const sel = useRef(select);
-  sel.current = select;
-  const eq = useRef(same);
-  eq.current = same;
+  const sel = useLatest(select);
+  const eq = useLatest(same);
   const last = useRef<{ v: T } | undefined>(undefined);
   const get = useCallback((): T => {
     const v = sel.current(playback.state());

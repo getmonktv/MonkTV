@@ -1,5 +1,6 @@
 // App state: settings, sources, user data and the catalog. Hooks select a slice, so a screen re-renders only when it changes.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLatest } from '../nav/keys';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { lru } from '../platform';
@@ -113,8 +114,7 @@ const imdbScores = lru<string, number | null>(300);
 export function useImdbRating(t: Title | undefined, wait = 400): number | null | undefined {
   const key = t ? t.id : '';
   const [score, setScore] = useState<number | null | undefined>(() => imdbScores.get(key));
-  const latest = useRef(t);
-  latest.current = t;
+  const latest = useLatest(t);
   useEffect(() => {
     const title = latest.current;
     if (!title) return setScore(undefined);

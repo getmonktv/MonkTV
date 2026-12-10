@@ -3,11 +3,11 @@
 // bottom by the keyboard (KeyboardAvoidingView), so a dialog re-centres above it and a bottom sheet sits on it. An
 // overlay that closes fades out for EXIT_MS, or plays its own exit (a sheet slides off), taking no key, touch or focus
 // meanwhile; nothing waits for it.
-import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
-import { LayerContext, LeavingContext } from '../nav/keys';
+import { LayerContext, LeavingContext, useLatest } from '../nav/keys';
 import { animation, platform } from '../platform';
 import { MotionView, useTo } from './motion';
 import { createStore } from 'zustand/vanilla';
@@ -38,8 +38,7 @@ export function Portal({ children, exitMs }: { children: ReactNode; exitMs?: num
     const item = { id, node: children, own };
     layer.setState({ items: i < 0 ? items.concat([item]) : items.map((x) => (x.id === id ? item : x)) });
   }, [id, children, own]);
-  const ms = useRef(exitMs ?? EXIT_MS);
-  ms.current = exitMs ?? EXIT_MS;
+  const ms = useLatest(exitMs ?? EXIT_MS);
   useLayoutEffect(
     () => () => {
       const drop = (): void => layer.setState({ items: layer.getState().items.filter((x) => x.id !== id) });

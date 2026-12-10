@@ -40,11 +40,17 @@ export function addKeyHandler(h: Handler, inLayer: boolean): () => void {
   };
 }
 
+/** A ref that always holds `value` from the latest render, for callbacks that must not change identity. */
+export function useLatest<T>(value: T) {
+  const ref = useRef(value);
+  ref.current = value;
+  return ref;
+}
+
 /** Every key event while mounted and `enabled`. Return true to consume it; 'focus' gives it to the focus system at once,
  *  so no older handler sees it (a modal overlay). The latest handler is always used. */
 export function useKey(handler: Handler, enabled = true): void {
-  const latest = useRef(handler);
-  latest.current = handler;
+  const latest = useLatest(handler);
   const inLayer = useContext(LayerContext);
   const leaving = useContext(LeavingContext);
   const on = enabled && !leaving;

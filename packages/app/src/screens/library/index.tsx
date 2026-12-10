@@ -12,7 +12,7 @@ import { ScrollView, View } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
-import { nav, useBack, useKey, type Params } from '../../nav';
+import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
 import {
   FAVOURITES,
   WATCHLIST,
@@ -285,14 +285,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const [listMenu, setListMenu] = useState<{ list: ListInfo; pos: number } | undefined>();
   const onLongPressCover = useCallback((l: Cover, pos: number) => setListMenu({ list: l.list, pos }), []);
   const [naming, setNaming] = useState(false);
-  const itemsNow = useRef(shownTitles);
-  itemsNow.current = shownTitles;
-  const contNow = useRef(cont);
-  contNow.current = cont;
-  const resumingNow = useRef(resuming);
-  resumingNow.current = resuming;
-  const listsNow = useRef(mine);
-  listsNow.current = mine;
+  const itemsNow = useLatest(shownTitles);
+  const contNow = useLatest(cont);
+  const resumingNow = useLatest(resuming);
+  const listsNow = useLatest(mine);
   useKey((e) => {
     if (e.key !== 'menu' || e.type !== 'down') return false;
     if (e.repeat) return true;
@@ -317,8 +313,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   useCardHint(!!shownTitles?.length);
   // A title or a list that left what shows through a dialog: once the dialogs gave the focus back (the next frame), a
   // focus left on nothing goes to what took its place, else the one before it, else the way up.
-  const toSectionsNow = useRef(toSections);
-  toSectionsNow.current = toSections;
+  const toSectionsNow = useLatest(toSections);
   const regain = useCallback(
     (what: 'cell' | 'cover', at: number) =>
       requestAnimationFrame(() => {

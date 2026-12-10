@@ -1,6 +1,7 @@
 // What Movies and Series load, shared by the first screen and the grid: the rows, their pages (the recent lists kept
 // per catalog, so Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLatest } from '../../nav';
 import { lru } from '../../platform';
 import { perCatalog, shownList, useAvailable, useUser } from '../../state';
 import type { Catalog, MediaType, Option, Row as CatalogRow, Title } from '@monktv/catalog';
@@ -52,8 +53,7 @@ export function useRowPages(catalog: Catalog): {
     failed: NONE,
   }));
   const failed = data.catalog === catalog ? data.failed : NONE;
-  const failedNow = useRef(failed);
-  failedNow.current = failed;
+  const failedNow = useLatest(failed);
   const known = useCallback(
     (id: string): ListData | undefined => failedNow.current.get(id) ?? cacheOf(catalog).get(id),
     [catalog],

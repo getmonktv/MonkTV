@@ -10,7 +10,7 @@ import type { Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
-import { nav, useKey, type Params } from '../../nav';
+import { nav, useKey, useLatest, type Params } from '../../nav';
 import { animation, lru, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
 import {
@@ -173,8 +173,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const base: Title | TitleDetail | undefined = detail ?? snapshot;
   // Whether a source has it, asking the sources that must be asked too (the cards that show it say "No source").
   const known = !!base;
-  const baseNow = useRef(base);
-  baseNow.current = base;
+  const baseNow = useLatest(base);
   useEffect(() => {
     if (!known || !baseNow.current) return undefined;
     const ctl = new AbortController();
@@ -363,8 +362,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     [t],
   );
   const closeFull = useCallback(() => setRun(undefined), []);
-  const may = useRef({ top, busy, has: !!ids?.length });
-  may.current = { top, busy, has: !!ids?.length };
+  const may = useLatest({ top, busy, has: !!ids?.length });
   // Full screen with sound; Back closes it, the focus still on Trailer. None: faded, nothing happens.
   const onTrailer = useCallback(() => {
     const m = may.current;
@@ -378,8 +376,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [id, t]);
 
   // ── Leaving and coming back ──
-  const seasonNow = useRef(season);
-  seasonNow.current = season;
+  const seasonNow = useLatest(season);
   const opener = useRef<string | undefined>(undefined);
   const leave = useCallback(() => {
     setRun(undefined);
@@ -391,8 +388,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
 
   // ── Actions ──
   const [sheet, setSheet] = useState<SheetState>();
-  const latest = useRef({ base, episodes, target });
-  latest.current = { base, episodes, target };
+  const latest = useLatest({ base, episodes, target });
   const noSource = (): boolean => {
     if (sourcesStore.getState().entries.some((e) => e.enabled && playable(e))) return false;
     opener.current = getCurrentFocusKey();
@@ -861,8 +857,7 @@ function FullTrailer({
 }): ReactElement {
   const u = useUi();
   const t = strings[useLang()];
-  const close = useRef(onClose);
-  close.current = onClose;
+  const close = useLatest(onClose);
   useKey((e) => {
     if (e.key === 'back' && e.type === 'down' && !e.repeat) close.current();
     return true;

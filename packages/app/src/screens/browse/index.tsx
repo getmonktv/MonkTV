@@ -13,7 +13,7 @@ import { ScrollView, View } from 'react-native';
 import type { MediaType, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
-import { nav, type Params } from '../../nav';
+import { nav, useLatest, type Params } from '../../nav';
 import { platform } from '../../platform';
 import { openTitle, perCatalog, recentHeroes, useAvailable, useCatalog, user, useUser } from '../../state';
 import {
@@ -335,11 +335,9 @@ function Rows({
   } = useHero(catalog, u.stacked, pages, saved?.hero, undefined, !hasHero);
 
   // ── Actions ──
-  const latest = useRef({ blocks, cont });
-  latest.current = { blocks, cont };
+  const latest = useLatest({ blocks, cont });
   const place = useRef<{ row?: string; pos?: number }>({});
-  const filtersNow = useRef(filters);
-  filtersNow.current = filters;
+  const filtersNow = useLatest(filters);
   const snapshot = useCallback(
     (focus?: string): RowsSaved => ({
       focus: focus || undefined,
@@ -356,8 +354,7 @@ function Rows({
     const b = latest.current.blocks.find((x) => x.id === rowId);
     return b ? lists.get(b.page.row)?.titles[pos] : undefined;
   };
-  const titleAtNow = useRef(titleAt);
-  titleAtNow.current = titleAt;
+  const titleAtNow = useLatest(titleAt);
   const onFocusItem = useCallback(
     (rowId: string, pos: number) => {
       place.current = { row: rowId, pos };

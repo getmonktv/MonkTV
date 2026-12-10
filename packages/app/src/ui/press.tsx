@@ -32,7 +32,7 @@ import {
   type UseFocusableResult,
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
-import { LeavingContext } from '../nav/keys';
+import { LeavingContext, useLatest } from '../nav/keys';
 import { useStore } from 'zustand';
 import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
 import { MotionView, heldTo, useFrom, useLift } from './motion';
@@ -60,8 +60,7 @@ export function useRowFocusable(cfg: RowFocusConfig): Pick<UseFocusableResult, '
   const ref: UseFocusableResult['ref'] = useRef(null);
   const parentFocusKey = useContext(FocusContext);
   const [focused, setFocused] = useState(false);
-  const h = useRef(cfg);
-  h.current = cfg;
+  const h = useLatest(cfg);
   const { focusKey } = cfg;
   useEffect(() => {
     SpatialNavigation.addFocusable({
@@ -254,8 +253,7 @@ function unhold(hold: { current: Hold }): boolean {
  *  with it OK down starts the hold, its release presses, or the hold ends as a long press. A held OK repeats: only its
  *  first press counts. Spread the result into useFocusable, and call `cancel` on blur. */
 export function useHeldOk(press: () => void, longPress: (() => void) | undefined) {
-  const latest = useRef({ press, longPress });
-  latest.current = { press, longPress };
+  const latest = useLatest({ press, longPress });
   const hold = useRef<Hold>(undefined);
   useEffect(
     () => () => {
@@ -285,8 +283,7 @@ export function useHeldOk(press: () => void, longPress: (() => void) | undefined
 /** norigin focus + OK. A held OK repeats: only its first press counts. */
 export function usePress(o: PressOptions) {
   const reveal = useContext(RevealContext);
-  const latest = useRef(o);
-  latest.current = o;
+  const latest = useLatest(o);
   // With a long press, OK down only starts the hold: its release presses, or the hold ends as a long press. A release
   // without a down here (OK held from the screen before) does nothing.
   const ok = useHeldOk(() => latest.current.onPress?.(), o.onLongPress && (() => latest.current.onLongPress?.()));
@@ -539,8 +536,7 @@ type NextChild = (direction: string, from: string) => string | undefined;
 export function useNextChild(
   next: NextChild | undefined,
 ): Pick<UseFocusableConfig, 'nextFocusResolver' | 'measureChildrenLayout'> {
-  const latest = useRef(next);
-  latest.current = next;
+  const latest = useLatest(next);
   const on = !!next;
   return useMemo(
     () =>
@@ -588,8 +584,7 @@ export function FocusGroup({
   if (focusKey) cfg.focusKey = focusKey;
   if (preferred) cfg.preferredChildFocusKey = preferred;
   const { ref, focusKey: key, hasFocusedChild } = useFocusable(cfg);
-  const told = useRef(onInside);
-  told.current = onInside;
+  const told = useLatest(onInside);
   useEffect(() => {
     told.current?.(hasFocusedChild);
   }, [hasFocusedChild]);

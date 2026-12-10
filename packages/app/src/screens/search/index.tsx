@@ -23,7 +23,7 @@ import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
-import { nav, useBack, useKey, usePushed, type Params } from '../../nav';
+import { nav, useBack, useKey, usePushed, useLatest, type Params } from '../../nav';
 import { messageTone, player, playStrings } from '../../play';
 import {
   FAVOURITES,
@@ -258,11 +258,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 
   // ── Scope: where Search was opened from, until the chip goes ──
   const [scope, setScope] = useState<Scope>(() => saved?.scope ?? scopeOf(params));
-  const scopeNow = useRef(scope);
-  scopeNow.current = scope;
+  const scopeNow = useLatest(scope);
   const recent = recents[scope.kind];
-  const ruleNow = useRef(rules[scope.kind]);
-  ruleNow.current = rules[scope.kind];
+  const ruleNow = useLatest(rules[scope.kind]);
   const recentList = useStore(recent, (s) => s.list);
   useEffect(() => {
     void recent.load();
@@ -273,8 +271,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   // ── Query: `text` is the field, `query` what was searched (after the rest) ──
   const start = saved?.q ?? (typeof params.q === 'string' ? params.q : '');
   const [text, setText] = useState(start);
-  const textNow = useRef(text);
-  textNow.current = text;
+  const textNow = useLatest(text);
   const [query, setQuery] = useState(() => start.trim());
   const [result, setResult] = useState<{ q: string; outcome: Outcome<Found> } | undefined>(() =>
     lastResult && lastResult.catalog === catalog && lastResult.q === start.trim()
@@ -387,8 +384,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const asked = useRef(false);
   if (query && !none) asked.current = true;
   const live = useLive(undefined, false, asked.current);
-  const liveNow = useRef(live);
-  liveNow.current = live;
+  const liveNow = useLatest(live);
   const [progs, setProgs] = useState<{ q: string; outcome: Outcome<Programmes> } | undefined>(undefined);
   const progRunner = useMemo(
     () =>
@@ -442,8 +438,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [runner, catalog]);
   useEffect(() => () => progRunner.dispose(), [progRunner]);
   // Another type's scope: its own search, once (the answer shown was the other type's, or everything's).
-  const resultNow = useRef(result);
-  resultNow.current = result;
+  const resultNow = useLatest(result);
   useEffect(() => {
     const sk = scope.kind;
     const q = textNow.current.trim();
@@ -597,10 +592,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       focus: focus && focus.indexOf('search-') === 0 ? focus : undefined,
     });
   }, [save]);
-  const state = useRef({ kind, filters });
-  state.current = { kind, filters };
-  const foundNow = useRef(found);
-  foundNow.current = found;
+  const state = useLatest({ kind, filters });
+  const foundNow = useLatest(found);
   const showTitle = useCallback(
     (title: Title) => {
       leave();
@@ -850,8 +843,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     categories,
     openCategory,
   ]);
-  const blocksNow = useRef(blocks);
-  blocksNow.current = blocks;
+  const blocksNow = useLatest(blocks);
   const onPressItem = useCallback((rowId: string, pos: number) => {
     blocksNow.current.find((b) => b.id === rowId)?.press(pos);
   }, []);

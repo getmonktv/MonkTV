@@ -2,7 +2,8 @@
 // opens a dialog with a QR code; the page's server runs only while the dialog is open, and the dialog closes when the
 // phone has sent the fields (they fill the form, the user still confirms on the TV), after 10 minutes, when the app is
 // hidden, or on Back.
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useLatest } from '../nav/keys';
 import { View } from 'react-native';
 import type { PhoneForm, PhoneSession } from '@monktv/platform/types';
 import { platform } from '../platform';
@@ -93,8 +94,7 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
   const shell = useStrings(shellStrings);
   /** null while it starts, undefined when it could not. */
   const [session, setSession] = useState<PhoneSession | undefined | null>(null);
-  const latest = useRef({ p, t });
-  latest.current = { p, t };
+  const latest = useLatest({ p, t });
   // One server while the dialog is open: the form as it was when it opened.
   useEffect(() => {
     let live = true;

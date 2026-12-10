@@ -2,11 +2,11 @@
 // name, birth and place, the biography, then their best known titles and every title they made, newest first. A title
 // opens its page; Back returns to the same card. On a wide screen the photo and facts sit on the left of the
 // biography; on a phone everything is stacked and centred.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';
 import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
-import { nav, type Params } from '../../nav';
+import { nav, useLatest, type Params } from '../../nav';
 import { lru } from '../../platform';
 import { openTitle, perCatalog, useAvailable, useCatalog } from '../../state';
 import {
@@ -82,8 +82,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const listed = !!knownList && !!creditList;
   useInitialFocus(saved?.focus ?? (knownFor.length ? 'person-known-0' : 'person-all-0'), listed);
 
-  const lists = useRef({ knownList, creditList });
-  lists.current = { knownList, creditList };
+  const lists = useLatest({ knownList, creditList });
   const onPress = useCallback(
     (row: string, pos: number) => {
       const { knownList: k, creditList: c0 } = lists.current;

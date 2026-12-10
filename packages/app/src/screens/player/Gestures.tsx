@@ -9,6 +9,7 @@
 // channel a swipe zaps (left: the next channel). Locked, or over the Up Next card or an error, only the tap remains.
 // A screen reader activates the picture as one tap.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useLatest } from '../../nav';
 import { StyleSheet, View } from 'react-native';
 import { platform } from '../../platform';
 import { playback, usePlayback } from '../../play';
@@ -81,8 +82,7 @@ export function Gestures({
   const [level, setLevel] = useState<Level | undefined>();
   /** 2× while held ('held'), kept after a slide up ('kept'). */
   const [fast, setFast] = useState<'held' | 'kept' | undefined>();
-  const fastNow = useRef(fast);
-  fastNow.current = fast;
+  const fastNow = useLatest(fast);
   /** Where a scrub would land, and how far that is. */
   const [scrubbing, setScrubbing] = useState<{ to: number; by: number; duration: number } | undefined>();
   /** The last middle double tap (a streak's further taps do not toggle again). */

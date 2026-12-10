@@ -4,20 +4,10 @@
 // the page scrolls only at its edges. One `onMove` per drop, never per step. Rows are keyed and focus-keyed by position
 // (`<prefix>-<pos>`), so a carried row's focus follows it to each new position. The rows are one block (ui/Group.tsx);
 // a carried row lifts out of it, rounded, over the others. Not virtualized: for lists of tens of rows in a ScrollPage.
-import {
-  memo,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { memo, useCallback, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Dimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import type { DragY, DragYOptions } from '@monktv/platform/types';
-import { useBack } from '../nav';
+import { useBack, useLatest } from '../nav';
 import { platform } from '../platform';
 import { MotionView, useTo } from './motion';
 import { Rule, blockStyle, useRowFrame } from './Group';
@@ -94,8 +84,7 @@ export function ReorderList<T>(p: ReorderListProps<T>): ReactElement {
   const { items, prefix, onMove } = p;
   const [carry, setCarryState] = useState<Carry | undefined>();
   const scroll = useContext(PageScrollContext);
-  const ref = useRef({ items, onMove, scroll });
-  ref.current = { items, onMove, scroll };
+  const ref = useLatest({ items, onMove, scroll });
   const ctl = useMemo<Ctl>(() => {
     const drag = {
       y0: 0,

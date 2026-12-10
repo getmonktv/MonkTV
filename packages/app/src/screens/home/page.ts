@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import type { Catalog, Title, TitleDetail } from '@monktv/catalog';
 import { useStrings } from '../../i18n';
-import { nav } from '../../nav';
+import { nav, useLatest } from '../../nav';
 import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { playable, rememberHero, sources, type ContinueEntry } from '../../state';
@@ -29,8 +29,7 @@ export function useHero(
   const [page, setPage] = useState(() => Math.max(0, pages && saved ? pages.findIndex((x) => x.id === saved.id) : 0));
   const [picked, setPicked] = useState<Title | undefined>(stacked ? undefined : saved);
   const hero = off ? undefined : ((stacked ? pages?.[Math.min(page, pages.length - 1)] : (picked ?? pick)) ?? fallback);
-  const heroNow = useRef(hero);
-  heroNow.current = hero;
+  const heroNow = useLatest(hero);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hold = useCallback(() => {
     if (timer.current !== undefined) clearTimeout(timer.current);
@@ -112,8 +111,7 @@ export function useRowWindow(
     () => mountedRows((i) => !!blocks[i]?.items?.length, blocks.length, seen, rested, focusedAt, !platform.isTV),
     [blocks, seen, rested, focusedAt],
   );
-  const now = useRef({ blocks, mounted });
-  now.current = { blocks, mounted };
+  const now = useLatest({ blocks, mounted });
 
   const followed = useRef(savedRow ? { row: savedRow, at: Date.now() } : undefined);
   const follow = useCallback(
@@ -152,8 +150,7 @@ export function useRowWindow(
   // A card took the focus: its row is the focused one; the page scrolls once per row change, only where a focus may
   // move it (a TV, a key): a finger scrolls by itself.
   const rowNow = useRef(focusedRow);
-  const followNow = useRef(follow);
-  followNow.current = follow;
+  const followNow = useLatest(follow);
   const focusRow = useCallback((row: string) => {
     if (rowNow.current === row && followed.current) return;
     rowNow.current = row;

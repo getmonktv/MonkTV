@@ -19,7 +19,7 @@ import type { Channel } from '@monktv/sources';
 import { useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
-import { nav, useKey, type Params } from '../../nav';
+import { nav, useKey, useLatest, type Params } from '../../nav';
 import { player, usePlay, type Zap } from '../../play';
 import { animation, platform } from '../../platform';
 import {
@@ -196,8 +196,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // ── Catalog rows: loaded when first mounted, more pages near their end ──
   const [state, setState] = useState(() => ({ catalog, rows: cachedRows(catalog, extra) }));
   const data = state.catalog === catalog ? state.rows : cachedRows(catalog, extra);
-  const dataNow = useRef(data);
-  dataNow.current = data;
+  const dataNow = useLatest(data);
   // The rows as they show: without what Hide unavailable leaves out, and absent while their titles are asked (their
   // skeleton). Loading reads `data`.
   const avail = useAvailable();
@@ -464,8 +463,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   }, [large, trailerOn, top, overlay, busy, heroId, heroTrailers, focusedRow, blocks, cont]);
 
   // ── Actions ──
-  const latest = useRef({ blocks, data: view, cont, favs, mine, services: serviceList });
-  latest.current = { blocks, data: view, cont, favs, mine, services: serviceList };
+  const latest = useLatest({ blocks, data: view, cont, favs, mine, services: serviceList });
   const place = useRef<{ row?: string; pos?: number }>({});
   // Left from a held card's menu (Start over, More info): Back comes to that card, not to the menu's line.
   const leave = useCallback(() => {
@@ -557,8 +555,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const [actions, setActions] = useState<
     { title: Title; row: string; pos: number; entry?: ContinueEntry; remote: boolean } | undefined
   >();
-  const actionsNow = useRef(actions);
-  actionsNow.current = actions;
+  const actionsNow = useLatest(actions);
   const onLongPressItem = useCallback((row: string, pos: number) => {
     const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
     const title = entry ? entry.title : titleAt(row, pos);

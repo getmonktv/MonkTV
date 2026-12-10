@@ -30,7 +30,7 @@ import { createStore } from 'zustand/vanilla';
 import type { DragX, DragXOptions } from '@monktv/platform/types';
 import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
 import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
-import { nav, useBack, useKey, type Params } from '../../nav';
+import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
 import { messageTone, player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
@@ -227,8 +227,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     const x = store.getState();
     if (win !== x.win) store.setState({ win, ...spanOf(x.start, win) });
   }, [store, win]);
-  const latest = useRef({ rows, guides, rail, catId, all });
-  latest.current = { rows, guides, rail, catId, all };
+  const latest = useLatest({ rows, guides, rail, catId, all });
   const list = useRef<RowListRef>(null);
   const placed = useRef(false);
   const reveal = useCallback((pos: number) => {
@@ -332,8 +331,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   );
 
   // ── The finger: the time follows it sideways, then glides ──
-  const ppsRef = useRef(pps);
-  ppsRef.current = pps;
+  const ppsRef = useLatest(pps);
   const gliding = useRef(0);
   /** A touch that stopped a glide is no tap. */
   const caught = useRef(false);
@@ -1324,8 +1322,7 @@ function Band({
 /** `pick` of the store, updated once the keys rest: the band does not render on each press. */
 function useRested(store: GridStore, pick: (s: GridState) => string): string {
   const [v, setV] = useState(() => pick(store.getState()));
-  const fn = useRef(pick);
-  fn.current = pick;
+  const fn = useLatest(pick);
   useEffect(() => {
     let cancel = (): void => undefined;
     const off = store.subscribe(() => {

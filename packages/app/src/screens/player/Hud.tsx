@@ -1,6 +1,7 @@
 // The player's parts: the position bar, the end time of a paused file, the episodes sheet, the Up Next card and the live
 // line (the panels of what plays are in Panels.tsx). They only show; the screen decides what they do.
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from 'react';
+import { useLatest } from '../../nav';
 import { StyleSheet, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
 import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n';
@@ -628,8 +629,7 @@ interface UpNextProps {
  *  caller mounted and the app shown: a hidden app stops it, and it starts again from UP_NEXT_S when shown. */
 export function useNextCountdown(on: boolean, done: () => void): number {
   const [left, setLeft] = useState(UP_NEXT_S);
-  const playNow = useRef(done);
-  playNow.current = done;
+  const playNow = useLatest(done);
   useEffect(() => {
     if (!on) return undefined;
     let c: { stop(): void } | undefined;

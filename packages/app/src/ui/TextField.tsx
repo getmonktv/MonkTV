@@ -14,7 +14,7 @@
 import { useContext, useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputInstance, type TextStyle, type ViewStyle } from 'react-native';
 import type { SpeechSession } from '@monktv/platform/types';
-import { useKey } from '../nav/keys';
+import { useKey, useLatest } from '../nav/keys';
 import { LANGS, currentLang, useStrings } from '../i18n';
 import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
@@ -358,8 +358,7 @@ function useVoice(p: TextFieldProps): { listening: boolean; toggle(): void; canc
   const t = useStrings(shellStrings);
   const [listening, setListening] = useState(false);
   const session = useRef<SpeechSession | undefined>(undefined);
-  const latest = useRef({ p, t });
-  latest.current = { p, t };
+  const latest = useLatest({ p, t });
   const cancel = (): void => {
     session.current?.cancel();
     session.current = undefined;

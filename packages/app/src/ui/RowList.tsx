@@ -17,6 +17,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { useLatest } from '../nav/keys';
 import {
   ScrollView,
   View,
@@ -88,8 +89,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     /** A reveal asked before the first layout. */
     pending: undefined as { pos: number; first: boolean } | undefined,
   });
-  const latest = useRef({ count, row, pad, onAhead: p.onAhead, also: p.scrollProps?.onScroll });
-  latest.current = { count, row, pad, onAhead: p.onAhead, also: p.scrollProps?.onScroll };
+  const latest = useLatest({ count, row, pad, onAhead: p.onAhead, also: p.scrollProps?.onScroll });
   const [span, setSpan] = useState<Span>(() =>
     spanOf(count, row, pad, { y: view.current.y, height: u.height, speed: 0 }, view.current.focus),
   );
@@ -97,8 +97,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
   // The pool never shrinks (a new size would remount every cell); a span longer than it (never, by poolOf) grows it.
   const pool = useRef(0);
   pool.current = Math.max(pool.current, poolOf(row, Math.max(u.height, view.current.height)), span.to - span.from);
-  const drawn = useRef(span);
-  drawn.current = span;
+  const drawn = useLatest(span);
   const draw = useCallback((next: Span) => {
     const s = drawn.current;
     if (s.from === next.from && s.to === next.to) return;

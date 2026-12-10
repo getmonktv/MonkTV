@@ -19,7 +19,7 @@ import {
 import type { Key } from '@monktv/platform/types';
 import { animation, Surface } from '../platform';
 import { useStrings } from '../i18n';
-import { LeavingContext, useKey } from '../nav/keys';
+import { LeavingContext, useKey, useLatest } from '../nav/keys';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Mark, type Mood } from './Mark';
@@ -138,10 +138,8 @@ function useOverlayFocus(p: OverlayProps & { onBack?(): void }) {
   useEffect(() => {
     if (leaving) restore();
   }, [leaving, restore]);
-  const close = useRef(p.onClose);
-  close.current = p.onClose;
-  const back = useRef(p.onBack ?? p.onClose);
-  back.current = p.onBack ?? p.onClose;
+  const close = useLatest(p.onClose);
+  const back = useLatest(p.onBack ?? p.onClose);
   // Modal: Back closes it (or goes back from a page inside), every other key goes to the focus system (or on, for
   // `pass`).
   useKey((e) => {

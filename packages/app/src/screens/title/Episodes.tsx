@@ -1,6 +1,7 @@
 // Seasons and episodes. Seasons are pills that apply after the focus rests; episodes are rows of one fixed height,
 // mounted up to a limit that only grows (spacer below), with stills only inside the window the page reports.
 import { memo, useCallback, useEffect, useRef, type ReactElement } from 'react';
+import { useLatest } from '../../nav';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
@@ -314,8 +315,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   );
 
   // Latest callbacks for memoized rows.
-  const latest = useRef(p);
-  latest.current = p;
+  const latest = useLatest(p);
   const refOf = (pos: number): { ref: EpisodeRef; name: string } | undefined => {
     const e = latest.current.episodes?.[pos];
     return e ? { ref: { season: e.season, episode: e.episode }, name: e.name } : undefined;

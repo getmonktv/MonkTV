@@ -1,6 +1,7 @@
 // A virtualized grid: a LegendList of rows of N cells with fixed sizes. One focused position per list lives in a small
 // store, and each cell selects `focused === pos`, so a key press re-renders two cells, never the list.
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
+import { useLatest } from '../nav/keys';
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import type { Title } from '@monktv/catalog';
@@ -217,8 +218,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       if (focus.reveal.current === show) focus.reveal.current = undefined;
     };
   }, [focus, cols]);
-  const end = useRef(onEndReached);
-  end.current = onEndReached;
+  const end = useLatest(onEndReached);
   const askedAt = useRef(-1);
   const nearEnd = useCallback(
     (pos: number) => {
@@ -230,10 +230,8 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     [items.length, cols],
   );
   // The row after the drawn one (the list draws one row ahead on a TV), once the focus rests in a new row.
-  const imageOf = useRef(p.imageOf);
-  imageOf.current = p.imageOf;
-  const itemsNow = useRef(items);
-  itemsNow.current = items;
+  const imageOf = useLatest(p.imageOf);
+  const itemsNow = useLatest(items);
   const aheadRow = useRef(-1);
   const rest = useAtRest();
   const ahead = useCallback(
@@ -255,8 +253,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
   );
   // The titles in view (the first 8 of each row), as the list says what is in view: once it rests, their pages' logos
   // and backdrops start. Not on a TV (the focused card is warmed there).
-  const titleOf = useRef(p.titleOf);
-  titleOf.current = p.titleOf;
+  const titleOf = useLatest(p.titleOf);
   const warms = !!p.titleOf && !platform.isTV;
   const onViewable = useCallback(
     ({ viewableItems }: { viewableItems: { item: number }[] }) => {

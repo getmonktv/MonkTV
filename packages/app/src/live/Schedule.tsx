@@ -2,6 +2,7 @@
 // and the day's programmes. Opening it opens nothing. Touch: a tap picks a programme, a tap on the picked one (or the
 // button) acts. Remote: the focused programme is described once the keys rest, OK acts, Back closes.
 import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useLatest } from '../nav/keys';
 import { ScrollView, View } from 'react-native';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../i18n';
@@ -121,8 +122,7 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
   // Remote: the focused programme is described at rest; touch: the first tap picks, the second acts.
   const rest = useAtRest();
   const onFocusItem = useCallback((_x: Programme, i: number) => rest(() => pick(i)), [pick]);
-  const latest = useRef({ sel, act, progs });
-  latest.current = { sel, act, progs };
+  const latest = useLatest({ sel, act, progs });
   const onPress = useCallback(
     (x: Programme, i: number) => {
       if (i === latest.current.sel) latest.current.act(x);

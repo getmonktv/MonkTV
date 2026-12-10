@@ -1,7 +1,8 @@
 // A poster as a grid shows it: 2:3 art on stone with the name as a fallback, an optional rank, no shadow, radius 6, the
 // ring and a slight lift when focused. The grid cell around it is the focusable; this only shows. `children` go under
 // the art (captions).
-import { createContext, memo, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, memo, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useLatest } from '../nav/keys';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
@@ -143,8 +144,7 @@ export function showInView(list: string, titles: readonly (Title | undefined)[] 
 }
 /** `showInView` for a mounted list: none once it unmounts. */
 export function useInView(list: string, titles: readonly (Title | undefined)[]): void {
-  const now = useRef(titles);
-  now.current = titles;
+  const now = useLatest(titles);
   const key = titles.map((t) => (t ? t.id : '')).join(' ');
   useEffect(() => {
     showInView(list, now.current);

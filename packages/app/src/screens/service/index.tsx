@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { View } from 'react-native';
 import type { MediaType, Row as CatalogRow, Title } from '@monktv/catalog';
 import { useStrings } from '../../i18n';
-import { nav, type Params } from '../../nav';
+import { nav, useLatest, type Params } from '../../nav';
 import { openTitle, useAvailable, useCatalog } from '../../state';
 import {
   BackPage,
@@ -79,8 +79,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
       map.clear();
     };
   }, []);
-  const dataNow = useRef(data);
-  dataNow.current = data;
+  const dataNow = useLatest(data);
   const load = useCallback(
     (key: string, more: boolean) => {
       const r = rows.find((x) => x.key === key)?.row;

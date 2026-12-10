@@ -27,7 +27,7 @@ import { findSegments, type Segment } from '@monktv/catalog';
 import { channelLabel, type Candidate, type Guide, type Programme, type Source } from '@monktv/sources';
 import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
-import { nav, shownStack, useKey, type Params } from '../../nav';
+import { nav, shownStack, useKey, useLatest, type Params } from '../../nav';
 import {
   pip,
   player,
@@ -427,8 +427,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Lock (touch): the HUD and the gestures go, a tap or Back shows "Tap to unlock" ──
   const [locked, setLocked] = useState(false);
   const isLocked = locked && !failure && !card;
-  const lockedNow = useRef(isLocked);
-  lockedNow.current = isLocked;
+  const lockedNow = useLatest(isLocked);
   const [unlockShown, flashUnlock, hideUnlock] = useFlash(UNLOCK_MS);
 
   // ── HUD ──
@@ -436,11 +435,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const [sheet, setSheet] = useState<Panel | undefined>();
   /** The channel list over the picture, and where its focus starts. */
   const [channels, setChannels] = useState<'list' | 'pane' | undefined>();
-  const channelsNow = useRef(channels);
-  channelsNow.current = channels;
+  const channelsNow = useLatest(channels);
   const sticky = working || waiting || !!failure || !!sheet || status === 'paused' || status === 'opening';
-  const stickyNow = useRef(sticky);
-  stickyNow.current = sticky;
+  const stickyNow = useLatest(sticky);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hudMs = u.tv ? HUD_MS : HUD_TOUCH_MS;
   const arm = useCallback(() => {
@@ -479,8 +476,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                   : panels.subtitles
                     ? SUBTITLES
                     : PLAYBACK;
-  const defaultNow = useRef(defaultFocus);
-  defaultNow.current = defaultFocus;
+  const defaultNow = useLatest(defaultFocus);
   /** Shows the HUD a while more; `focus`: also puts the remote on its usual control when it was hidden. */
   const show = useCallback(
     (focus = true) => {
@@ -494,8 +490,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   );
   // The usual control when it appears: the bar once the file is known, Play now on the Up Next card. Never out of the
   // sheet or the channel list.
-  const sheetNow = useRef(sheet);
-  sheetNow.current = sheet;
+  const sheetNow = useLatest(sheet);
   // Also when the full window comes back from the small one, which has none of these (the end: Play now).
   useEffect(() => {
     if (!small && defaultFocus && !sheetNow.current && !channelsNow.current) focusSoon(defaultFocus);
