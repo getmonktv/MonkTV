@@ -1,12 +1,11 @@
 // The kit's dialogs on Sheet and Dialog: a choice among options, a confirmation, a name to type, and the row of buttons
 // they end with. Every screen uses these; none draws its own.
-import { Children, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Children, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../i18n';
 import { shellStrings } from '../shell/strings';
 import { Button } from './Button';
 import { Line, lineStyles } from './Line';
-import { setFocus } from './press';
 import { ScrollPage } from './ScrollPage';
 import { Dialog, Sheet } from './Sheet';
 import { Text } from './Text';
@@ -36,15 +35,14 @@ export function ChoiceSheet({
     0,
     options.findIndex((o) => o.value === value),
   );
-  // After the sheet focused its first option.
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      void setFocus(`choice-${at}`);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [at]);
   return (
-    <Sheet title={title} focusKey="settings-choice" onClose={onClose} testID="settings-choice">
+    <Sheet
+      title={title}
+      focusKey="settings-choice"
+      initialFocus={`choice-${at}`}
+      onClose={onClose}
+      testID="settings-choice"
+    >
       <ScrollPage fit>
         {options.map((o, i) => (
           <Line
