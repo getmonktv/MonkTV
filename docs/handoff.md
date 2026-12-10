@@ -207,6 +207,12 @@ after it was deleted and this one installed (no record names them, so the start-
 
 **Playback**
 
+- Samsung Tizen 6 (UE50AU7170, 10 Dec): its MSE keeps nothing of an H.264 stream with no IDR picture. Broadcast
+  rebroadcasts (a real panel's Rai channels: 1080i, open GOP, I slices with recovery points, NAL types 1/6/7/8/9 only)
+  append without an error and buffer nothing; audio buffers alone, and after 20 s the player says the provider did not
+  answer. Proved on the set with the same x264 clip with and without its IDR (6 s buffered vs none) and with ffmpeg's own
+  remux of the captured frames (none). `webapis.avplay` plays the same channel (one connection on a live stream, 245
+  ms to close); `<video>` and AVPlay open a finite file 3 times. LG and VIDAA not checked.
 - Native players report the old position until a seek lands: add repeated presses to the target.
 - MPVKit reads the Metal layer size only once: a 1×1 layer gives sound on a black screen. mpv `sub-add` needs a loaded file.
 - Media3 logs nothing in release builds; never pass react-native-video's `debug` prop. mpv logs contain URLs: never expose them.
