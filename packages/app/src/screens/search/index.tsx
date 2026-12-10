@@ -53,15 +53,13 @@ import {
 import { Schedule } from '../../live/Schedule';
 import { strings as liveStrings } from '../../live/strings';
 import { nearDay } from '../../live/grid';
-import { useGridList, useRowPages, useWatched } from '../browse/data';
+import { discoverRow, useGridList, useRowPages, useWatched } from '../browse/data';
 import { FilterChips, FilterDialog, rowNext, type FilterId } from '../browse/Filters';
 import { GridArea } from '../browse/Grid';
 import {
   DISCOVER_ROWS,
   NO_FILTERS,
   discoverRowDef,
-  filterDef,
-  filterId,
   filtersSet,
   forKind,
   genreType,
@@ -316,7 +314,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const lists = useRowPages(catalog);
   const rowsOfKind = useMemo(() => discoverRows(catalog, kind), [catalog, kind]);
   const gridRow = useMemo(
-    () => (filtered ? catalog.customRow(filterId(kind, filters), filterDef(kind, filters, catalog.region)) : undefined),
+    () => (filtered ? discoverRow(catalog, kind, filters) : undefined),
     [filtered, catalog, kind, filters],
   );
   const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched, posterGrid(u, frame.rail).fill);
