@@ -342,7 +342,6 @@ export function usePress(o: PressOptions) {
     ref: f.ref,
     focused: f.focused && show,
     focusKey: f.focusKey,
-    focusSelf: f.focusSelf,
     press,
     pressed,
     onPressIn,
