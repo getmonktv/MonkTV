@@ -121,14 +121,13 @@ export const openSize = (u: Ui, shape: CardShape = 'poster'): { width: number; h
 export const artSize = (u: Ui, shape: CardShape): { width: number; height: number } =>
   shape === 'wide' ? u.wide : shape === 'card' ? largeSize(u) : u.poster;
 
+/** A wide card's caption under its art: its gap and two caption lines. */
+const wideCaption = (u: Ui): number => u.size(6, 12) + (u.type.caption.lineHeight as number) * 2;
+
 /** Width of one card (with its rank area) and the height of the whole cell (caption included). */
 export function cardSize(u: Ui, shape: CardShape): { width: number; height: number } {
   if (shape === 'card') return largeSize(u);
-  if (shape === 'wide')
-    return {
-      width: u.wide.width,
-      height: u.wide.height + u.size(6, 12) + (u.type.caption.lineHeight as number) * 2,
-    };
+  if (shape === 'wide') return { width: u.wide.width, height: u.wide.height + wideCaption(u) };
   if (shape === 'top10') return { width: u.poster.width + u.rank * 0.86, height: u.poster.height };
   return u.poster;
 }
@@ -388,8 +387,7 @@ export const WideCell = memo(function WideCell({
 /** A WideCell's art height at `width`. */
 const wideCellArt = (width: number): number => Math.round((width * 9) / 16);
 /** A WideCell's height at `width`: its art and its two caption lines. */
-export const wideCellHeight = (u: Ui, width: number): number =>
-  wideCellArt(width) + u.size(6, 12) + (u.type.caption.lineHeight as number) * 2;
+export const wideCellHeight = (u: Ui, width: number): number => wideCellArt(width) + wideCaption(u);
 
 /** An opened card's art: the backdrop, a scrim, the logo (else the name) and, for a poster, the synopsis, fading in
  *  once; a large poster's trailer over the backdrop, under its logo, once it plays. */
