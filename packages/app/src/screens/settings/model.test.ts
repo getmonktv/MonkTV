@@ -3,8 +3,8 @@ import { SourceError } from '@monktv/sources';
 import { listOf } from '@monktv/sources/testing';
 import { reasonOf } from '../../state/sources';
 import {
-  ADD_GROUP,
-  ADD_KINDS,
+  ADD_BLOCKS,
+  KIND_FORM,
   SHIFT_STEPS,
   accountLine,
   addInput,
@@ -14,6 +14,7 @@ import {
   groupRows,
   guideLine,
   guideLink,
+  isAddKind,
   noGuide,
   rowState,
   shiftLabel,
@@ -59,9 +60,14 @@ describe('settings model', () => {
   });
 
   it('offers any link first, then the kinds under IPTV, Media server and Add-ons', () => {
-    expect(ADD_KINDS[0]).toBe('link');
-    expect(ADD_GROUP.link).toBeUndefined();
-    expect(ADD_KINDS.map((k) => ADD_GROUP[k])).toEqual([undefined, 'iptv', 'iptv', 'iptv', 'server', 'addons']);
+    expect(ADD_BLOCKS.map((b) => [b.group, b.kinds])).toEqual([
+      [undefined, ['link']],
+      ['iptv', ['xtream', 'm3u', 'stalker']],
+      ['server', ['jellyfin']],
+      ['addons', ['stremio']],
+    ]);
+    expect(ADD_BLOCKS.flatMap((b) => b.kinds).sort()).toEqual(Object.keys(KIND_FORM).sort());
+    expect([isAddKind('m3u'), isAddKind('constructor'), isAddKind(undefined)]).toEqual([true, false, false]);
   });
 
   it('maps addSource failures to messages', () => {

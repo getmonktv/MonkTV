@@ -42,19 +42,15 @@ export function visibleNeeds(asked: Asked | undefined, url: string): readonly Ne
 
 /** A kind of source the Add page offers, or any link (detected). */
 export type AddKind = SourceKind | 'link';
-/** The chooser's order: any link first (MonkTV works out what it is), then the kinds in their groups. */
-export const ADD_KINDS: readonly AddKind[] = ['link', 'xtream', 'm3u', 'stalker', 'jellyfin', 'stremio'];
 /** The chooser's section of each kind (any link has none). */
 export type AddGroup = 'iptv' | 'server' | 'addons';
-export const ADD_GROUP: Readonly<Record<AddKind, AddGroup | undefined>> = {
-  link: undefined,
-  xtream: 'iptv',
-  m3u: 'iptv',
-  stalker: 'iptv',
-  jellyfin: 'server',
-  stremio: 'addons',
-};
-export const isAddKind = (v: unknown): v is AddKind => ADD_KINDS.indexOf(v as AddKind) >= 0;
+/** The chooser: any link first, alone (MonkTV works out what it is), then each group's kinds under its name. */
+export const ADD_BLOCKS: readonly { group?: AddGroup; kinds: readonly AddKind[] }[] = [
+  { kinds: ['link'] },
+  { group: 'iptv', kinds: ['xtream', 'm3u', 'stalker'] },
+  { group: 'server', kinds: ['jellyfin'] },
+  { group: 'addons', kinds: ['stremio'] },
+];
 
 interface KindForm {
   /** What the link field is (its label). */
@@ -82,6 +78,8 @@ export const KIND_FORM: Readonly<Record<AddKind, KindForm>> = {
   stremio: { url: 'addon', fields: [], guide: false, placeholder: 'https://…/manifest.json' },
   link: { url: 'link', fields: [], guide: true, placeholder: 'http://' },
 };
+export const isAddKind = (v: unknown): v is AddKind =>
+  typeof v === 'string' && Object.prototype.hasOwnProperty.call(KIND_FORM, v);
 
 /** The input for addSource, or what is still missing. A chosen kind sends itself (a playlist says it is one) and those
  *  of its fields that are filled: an empty one the source needs comes back as `needs` (the link may carry it, as a

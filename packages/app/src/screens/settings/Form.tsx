@@ -32,14 +32,12 @@ import { reasonOf } from '../../state/sources';
 import { AppButton, FormPage, Page, after } from './controls';
 import { GonePage, givesText } from './Sources';
 import {
-  ADD_GROUP,
-  ADD_KINDS,
+  ADD_BLOCKS,
   KIND_FORM,
   addInput,
   visibleNeeds,
   type AddErrorKey,
   type AddForm,
-  type AddGroup,
   type AddKind,
   type Asked,
   type Need,
@@ -127,16 +125,9 @@ export function KindList({
       />
     );
   };
-  // Each group's kinds in one block under its name; any link alone first.
-  const blocks: Array<{ group: AddGroup | undefined; kinds: AddKind[] }> = [];
-  for (const k of ADD_KINDS) {
-    const last = blocks[blocks.length - 1];
-    if (last && last.group === ADD_GROUP[k]) last.kinds.push(k);
-    else blocks.push({ group: ADD_GROUP[k], kinds: [k] });
-  }
   return (
     <View>
-      {blocks.map((b) => (
+      {ADD_BLOCKS.map((b) => (
         <View key={b.kinds[0]}>
           {b.group ? <Section label={t.addGroups[b.group]} /> : null}
           <Group>{b.kinds.map(line)}</Group>
