@@ -48,7 +48,6 @@ export interface TitleStrings {
   found: Plural;
   notHere: string;
   lastUsed: string;
-  /** The candidate Play opens first. */
   /** The player's Sources panel: the candidate that plays. */
   playingNow: string;
   possible: string;

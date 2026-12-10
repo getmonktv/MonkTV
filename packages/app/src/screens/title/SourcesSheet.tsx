@@ -233,14 +233,10 @@ export function SourcesSheet({
   const list = found?.sources;
   const results = found?.results ?? NO_RESULTS;
   const last = playing ?? user.get(key)?.last ?? user.get(title.id)?.last;
-  const autoMinQuality = useSettings((s) => s.autoMinQuality);
-  const autoMaxQuality = useSettings((s) => s.autoMaxQuality);
-  const autoMaxSizeGb = useSettings((s) => s.autoMaxSizeGb);
   const qualityFilters = useSettings((s) => s.qualityFilters);
   const panel = useMemo(
-    () =>
-      panelOf(list ?? [], results, last, supportOf, { autoMinQuality, autoMaxQuality, autoMaxSizeGb, qualityFilters }),
-    [list, results, last, autoMinQuality, autoMaxQuality, autoMaxSizeGb, qualityFilters],
+    () => panelOf(list ?? [], results, last, supportOf, qualityFilters),
+    [list, results, last, qualityFilters],
   );
   const total = list ? list.length : 0;
   const pending = !list || panel.answered < total;

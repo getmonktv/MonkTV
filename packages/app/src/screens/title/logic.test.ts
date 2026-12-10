@@ -98,7 +98,7 @@ describe('title page logic', () => {
       c: { error: new SourceError('auth', 'x') },
       d: { candidates: [] },
     };
-    const p = panelOf([a, b, c, d], results, { sourceId: 'a', key: 'a3' }, (f) => (f === 'mkv' ? 'no' : 'yes'), NONE);
+    const p = panelOf([a, b, c, d], results, { sourceId: 'a', key: 'a3' }, (f) => (f === 'mkv' ? 'no' : 'yes'), []);
     expect(p.pinned?.item.candidate.key).toBe('a3');
     expect(p.groups.map((g) => g.state)).toEqual(['done', 'pending', 'error', 'done']);
     expect(p.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a2', 'a1']);
@@ -114,7 +114,7 @@ describe('title page logic', () => {
       { b: { error: new SourceError('not-ready', 'x') }, c: results.c!, d: { candidates: [] } },
       undefined,
       () => 'yes',
-      NONE,
+      [],
     );
     expect(q).toMatchObject({ answered: 3, found: 0, failed: 2, waiting: true });
     expect(q.groups.map((g) => [g.state, g.error])).toEqual([
@@ -150,34 +150,32 @@ describe('sources panel and the automatic pick', () => {
   };
   const yes = (): 'yes' => 'yes';
 
-  it('marks what Play opens first, after every source before it answered', () => {
-    expect(panelOf([a, b], results, undefined, yes, NONE).first?.key).toBe('a-4k');
-    expect(panelOf([b, a], { a: results.a! }, undefined, yes, NONE).first).toBeUndefined();
+  it('pins the last used on top, and puts what the device only may play after what it plays', () => {
     // The last used goes first in its source, and stays pinned on top.
-    const p = panelOf([a, b], results, { sourceId: 'a', key: 'a-1080' }, yes, NONE);
-    expect(p.first?.key).toBe('a-1080');
+    const p = panelOf([a, b], results, { sourceId: 'a', key: 'a-1080' }, yes, []);
     expect(p.pinned?.item.candidate.key).toBe('a-1080');
+    expect(p.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a-4k', 'a-cam', 'a-maybe']);
     // A format the device only may play goes after the ones it plays.
-    const tv = panelOf([a, b], results, undefined, (f) => (f === 'mkv' ? 'maybe' : 'yes'), NONE);
+    const tv = panelOf([a, b], results, undefined, (f) => (f === 'mkv' ? 'maybe' : 'yes'), []);
     expect(tv.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a-1080', 'a-cam', 'a-maybe', 'a-4k']);
-    expect(tv.first?.key).toBe('a-1080');
   });
 
   it('keeps the automatic pick within the limits, and the filters hide what matches', () => {
     const max1080 = { ...NONE, autoMaxQuality: 1080 };
-    expect(panelOf([a, b], results, undefined, yes, max1080).first?.key).toBe('a-1080');
-    // An unknown resolution passes no limit: the next source.
-    expect(
-      panelOf([a, b], results, undefined, yes, { ...NONE, autoMinQuality: 2160, autoMaxSizeGb: 20 }).first?.key,
-    ).toBe(undefined);
-    expect(panelOf([a, b], results, undefined, yes, { ...NONE, autoMaxSizeGb: 5 }).first?.key).toBe('a-1080');
-    const filters = { ...NONE, qualityFilters: [{ id: '1', name: 'No 4K', pattern: '\\b4k\\b', on: true }] };
+    expect(withinLimits(c('x', { resolution: 2160, sizeBytes: 40e9 }), max1080)).toBe(false);
+    expect(withinLimits(c('x', { resolution: 1080, sizeBytes: 4e9 }), max1080)).toBe(true);
+    // An unknown size passes no size limit, an unknown resolution no quality limit.
+    expect(withinLimits(c('x', { resolution: 2160 }), { ...NONE, autoMinQuality: 2160, autoMaxSizeGb: 20 })).toBe(
+      false,
+    );
+    expect(withinLimits(c('x'), { ...NONE, autoMinQuality: 2160 })).toBe(false);
+    expect(withinLimits(c('x', { sizeBytes: 4e9 }), { ...NONE, autoMaxSizeGb: 5 })).toBe(true);
+    expect(withinLimits(c('x', { sizeBytes: 40e9 }), { ...NONE, autoMaxSizeGb: 5 })).toBe(false);
+    const filters = [{ id: '1', name: 'No 4K', pattern: '\\b4k\\b', on: true }];
     const p = panelOf([a, b], results, undefined, yes, filters);
     expect(p.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a-1080', 'a-cam', 'a-maybe']);
-    expect(p.first?.key).toBe('a-1080');
     expect(p.found).toBe(4);
-    const off = { ...NONE, qualityFilters: [{ ...filters.qualityFilters[0]!, on: false }] };
-    expect(panelOf([a, b], results, undefined, yes, off).groups[0]!.items).toHaveLength(4);
+    expect(panelOf([a, b], results, undefined, yes, [{ ...filters[0]!, on: false }]).groups[0]!.items).toHaveLength(4);
     // The presets.
     const hide = hiderOf(FILTER_PRESETS.map((f, i) => ({ ...f, id: String(i), on: i === 0 })));
     expect(hide(c('x', { label: 'Film CAM' }))).toBe(true);

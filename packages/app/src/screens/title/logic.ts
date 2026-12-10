@@ -4,7 +4,7 @@ import type { Season, Title } from '@monktv/catalog';
 import type { Format, Support } from '@monktv/player/types';
 import type { Candidate, FindResult, Source, SourceErrorReason } from '@monktv/sources';
 import type { EpisodeRef } from '../../play/controller';
-import { hiderOf, playOrder, withinLimits, type PickPrefs } from '../../play/pick';
+import { hiderOf, playOrder, type QualityFilter } from '../../play/pick';
 import type { Frame } from '../../shell/screen';
 import type { LastUsed, UserEntry } from '../../state/user';
 import type { Ui } from '../../ui';
@@ -149,8 +149,6 @@ export interface Group {
 export interface Panel {
   /** The candidate used last time, when this search found it again. */
   pinned?: { source: Source; index: number; item: Shown };
-  /** The candidate Play opens first, once every source before it answered: sure, playable, within the limits. */
-  first?: Candidate;
   groups: Group[];
   answered: number;
   found: number;
@@ -167,23 +165,18 @@ export function panelOf(
   results: Readonly<Record<string, FindResult>>,
   last: LastUsed | undefined,
   support: (f: Format) => Support,
-  prefs: PickPrefs,
+  qualityFilters: readonly QualityFilter[],
 ): Panel {
-  let pinned: Panel['pinned'], first: Candidate | undefined;
+  let pinned: Panel['pinned'];
   let answered = 0,
     found = 0,
     failed = 0,
-    waiting = false,
-    open = true;
-  const hidden = hiderOf(prefs.qualityFilters);
+    waiting = false;
+  const hidden = hiderOf(qualityFilters);
   const supportOf = (c: Candidate): Support => (c.format ? support(c.format) : 'maybe');
   const groups = list.map((source, index): Group => {
     const r = results[source.entry.id];
-    // Play waits for each source in turn: nothing after one still searching is sure to open first.
-    if (!r) {
-      open = false;
-      return { source, index, state: 'pending', items: [], total: 0 };
-    }
+    if (!r) return { source, index, state: 'pending', items: [], total: 0 };
     answered++;
     if ('error' in r) {
       failed++;
@@ -199,13 +192,11 @@ export function panelOf(
     const items: Shown[] = [];
     for (const candidate of ordered) {
       const shown = { candidate, support: supportOf(candidate) };
-      if (open && !first && candidate.sure && shown.support !== 'no' && withinLimits(candidate, prefs))
-        first = candidate;
       if (!pinned && pin && pin.key === candidate.key) pinned = { source, index, item: shown };
       else items.push(shown);
     }
     found += ordered.length;
     return { source, index, state: 'done', items, total: ordered.length };
   });
-  return { pinned, first, groups, answered, found, failed, waiting };
+  return { pinned, groups, answered, found, failed, waiting };
 }
