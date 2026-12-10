@@ -25,7 +25,7 @@ import {
   Pressable,
   Ring,
   Text,
-  atRest,
+  useAtRest,
   color,
   createListFocus,
   doesFocusableExist,
@@ -490,19 +490,17 @@ function Programmes({
   }, [enter, progFocus, dayFocus]);
 
   // A focused day shows once the keys rest; OK shows it now and moves to its programmes.
-  const rest = useRef<() => void>(() => undefined);
-  useEffect(() => () => rest.current(), []);
+  const rest = useAtRest();
   const onDayFocus = useCallback(
     (d: number) => {
       onFocus();
-      rest.current();
-      rest.current = atRest(() => setDay(d));
+      rest(() => setDay(d));
     },
     [onFocus, setDay],
   );
   const onDayPress = useCallback(
     (d: number) => {
-      rest.current();
+      rest();
       setDay(d);
       requestAnimationFrame(() => {
         if (latest.current.sel >= 0) progFocus.want(latest.current.sel);

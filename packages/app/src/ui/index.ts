@@ -23,7 +23,7 @@ export {
 export { MotionView, useTo, useFrom, useLift, useAfter, Pulse, Skel, Appear } from './motion';
 export { Busy, Lockup, Mark } from './Mark';
 export { AvatarArt } from './AvatarArt';
-export { atRest, focusScrolls, keyRest, useShowFocus } from './keyRest';
+export { atRest, focusScrolls, keyRest, useAtRest, useShowFocus } from './keyRest';
 export { glides, offsetToShow } from './reveal';
 export { RowList, type RowListRef } from './RowList';
 export {

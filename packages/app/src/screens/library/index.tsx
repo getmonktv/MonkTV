@@ -44,7 +44,7 @@ import {
   Sheet,
   Text,
   WideCell,
-  atRest,
+  useAtRest,
   color,
   createListFocus,
   doesFocusableExist,
@@ -175,12 +175,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   // The spotlight follows the focused title once the keys rest.
   const [spot, setSpot] = useState<Title | undefined>();
-  const rest = useRef<() => void>(() => undefined);
-  useEffect(() => () => rest.current(), []);
-  const onFocusItem = useCallback((x: Title) => {
-    rest.current();
-    rest.current = atRest(() => setSpot(x));
-  }, []);
+  const rest = useAtRest();
+  const onFocusItem = useCallback((x: Title) => rest(() => setSpot(x)), []);
   const onFocusEntry = useCallback((e: ContinueEntry) => onFocusItem(e.title!), [onFocusItem]);
   const shown =
     shownTitles && shownTitles.length ? (spot && shownTitles.indexOf(spot) >= 0 ? spot : shownTitles[0]) : undefined;

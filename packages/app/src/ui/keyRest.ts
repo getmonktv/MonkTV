@@ -1,6 +1,7 @@
 // Key rest: 120 ms without a key. Every key press ends the rest, so images, the billboard and anything that loads on
 // focus wait for it: a held key (or a quick run of presses) never queues requests or decodes, however slowly a device
 // handles each press.
+import { useCallback, useEffect, useRef } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { platform } from '../platform';
@@ -77,6 +78,17 @@ export function atRest(fn: () => void): () => void {
     fn();
   });
   return off;
+}
+
+/** `atRest` for a component: each call replaces the pending one, a call without `fn` only cancels it, and unmount
+ *  cancels it. */
+export function useAtRest(): (fn?: () => void) => void {
+  const cancel = useRef<() => void>(() => undefined);
+  useEffect(() => () => cancel.current(), []);
+  return useCallback((fn?: () => void) => {
+    cancel.current();
+    cancel.current = fn ? atRest(fn) : () => undefined;
+  }, []);
 }
 
 type Idle = (cb: () => void, o?: { timeout: number }) => number;

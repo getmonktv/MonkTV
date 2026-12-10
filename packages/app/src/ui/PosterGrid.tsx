@@ -8,7 +8,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
-import { atRest, focusScrolls, useShowFocus } from './keyRest';
+import { focusScrolls, useAtRest, useShowFocus } from './keyRest';
 import { glides } from './reveal';
 import { HeldCell, noteScroll, showInView } from './Poster';
 import { Pressable, useHeldOk, usePressed } from './press';
@@ -235,16 +235,14 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
   const itemsNow = useRef(items);
   itemsNow.current = items;
   const aheadRow = useRef(-1);
-  const later = useRef<() => void>(() => undefined);
-  useEffect(() => () => later.current(), []);
+  const rest = useAtRest();
   const ahead = useCallback(
     (pos: number) => {
       const of = imageOf.current;
       const r = Math.floor(pos / cols) + 2;
       if (!of || r === aheadRow.current) return;
       aheadRow.current = r;
-      later.current();
-      later.current = atRest(() =>
+      rest(() =>
         platform.prefetchImages(
           itemsNow.current
             .slice(r * cols, (r + 1) * cols)

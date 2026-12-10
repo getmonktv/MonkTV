@@ -1,7 +1,7 @@
 // One channel's schedule, in a sheet (Live, the Guide and Search): its days, the chosen programme with its one action,
 // and the day's programmes. Opening it opens nothing. Touch: a tap picks a programme, a tap on the picked one (or the
 // button) acts. Remote: the focused programme is described once the keys rest, OK acts, Back closes.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../i18n';
@@ -15,7 +15,7 @@ import {
   IconButton,
   Sheet,
   Text,
-  atRest,
+  useAtRest,
   color,
   createListFocus,
   themed,
@@ -119,15 +119,8 @@ export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: Sch
     [now, row, onWatch],
   );
   // Remote: the focused programme is described at rest; touch: the first tap picks, the second acts.
-  const rest = useRef<() => void>(() => undefined);
-  useEffect(() => () => rest.current(), []);
-  const onFocusItem = useCallback(
-    (_x: Programme, i: number) => {
-      rest.current();
-      rest.current = atRest(() => pick(i));
-    },
-    [pick],
-  );
+  const rest = useAtRest();
+  const onFocusItem = useCallback((_x: Programme, i: number) => rest(() => pick(i)), [pick]);
   const latest = useRef({ sel, act, progs });
   latest.current = { sel, act, progs };
   const onPress = useCallback(

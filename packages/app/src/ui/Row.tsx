@@ -9,7 +9,7 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
 import { Card, artSize, cardSize, openSize, type CardItem, type CardShape } from './Card';
-import { atRest } from './keyRest';
+import { atRest, useAtRest } from './keyRest';
 import { glides } from './reveal';
 import { Icon } from './Icon';
 import { MotionView, Pulse, Skel, useFrom, useLift } from './motion';
@@ -235,15 +235,13 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const scroll = useRef<ScrollViewInstance>(null);
   const [first, setFirst] = useState(0);
   const [limit, setLimit] = useState(() => Math.max(visible + 3, (p.minMount ?? 0) + 3));
-  const later = useRef<() => void>(() => undefined);
+  const rest = useAtRest();
   const lastPos = useRef(-1);
-  useEffect(() => () => later.current(), []);
   // Touch: the image window follows the swipe at once. Keys: at the next rest, so a held Right re-renders no card.
   const at = useCallback(
     (pos: number) => {
       setLimit((l) => Math.max(l, pos + visible + 3));
-      later.current();
-      later.current = atRest(() => setFirst(pos));
+      rest(() => setFirst(pos));
     },
     [visible],
   );

@@ -49,7 +49,7 @@ import {
   Row,
   Skel,
   Text,
-  atRest,
+  useAtRest,
   color,
   getCurrentFocusKey,
   media,
@@ -249,8 +249,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const shown = useRef<Section[]>([]);
   const seasonCount = useRef(0);
   const castWaited = useRef(false);
-  const later = useRef<() => void>(() => undefined);
-  useEffect(() => () => later.current(), []);
+  const rest = useAtRest();
   const measure = useCallback(() => {
     const at = (s: Section): number | undefined => {
       let y = 0;
@@ -281,10 +280,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [rowH, u, box.height]);
   // While the keys rest: at once on touch (photos and posters load while the page still moves), after the key rest on
   // a remote.
-  const look = useCallback(() => {
-    later.current();
-    later.current = atRest(measure);
-  }, [measure]);
+  const look = useCallback(() => rest(measure), [measure]);
   const onLayout = useMemo(() => {
     const of = {} as Record<Section, (e: LayoutChangeEvent) => void>;
     for (const s of SECTIONS)
