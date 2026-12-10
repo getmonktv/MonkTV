@@ -523,7 +523,7 @@ export function Focusable({
       aria-selected={selected}
       accessibilityActions={actions?.slice()}
       onAccessibilityAction={actions && ((e) => onAction?.(e.nativeEvent.actionName))}
-      // The lift first: a caller's opacity (a dimmed line) wins over the pressed one.
+      // The lift first: a caller's style wins over it.
       style={[moved, style, focused ? focusStyle : null]}
     >
       {typeof children === 'function' ? children(focused) : children}
