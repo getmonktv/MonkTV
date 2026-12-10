@@ -51,6 +51,7 @@ import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { usePullSearch } from '../../shell/pull';
 import { openSearch } from '../../shell/sections';
+import { useWatched } from '../browse/data';
 import { gridFit, gridRowH, posterGrid } from '../browse/model';
 import { useStartTitle } from '../home/page';
 import {
@@ -370,6 +371,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [t],
   );
   const newList = useCallback(() => setNaming(true), []);
+  // Films the user watched: their tick.
+  const films = useWatched(true);
   const renderPoster = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <Poster
@@ -378,11 +381,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         focused={focused}
         width={posters.cell}
         height={posters.posterH}
-        watched={item.type === 'movie' && !!entries[item.id]?.watched}
+        watched={films.has(item.id)}
         of={item}
       />
     ),
-    [posters.cell, posters.posterH, entries],
+    [posters.cell, posters.posterH, films],
   );
   const renderWide = useCallback(
     ({ pos, focused }: GridCellArgs<ContinueEntry>) => (

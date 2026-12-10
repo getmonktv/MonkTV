@@ -318,16 +318,19 @@ export function rowSpecs(type: MediaType): RowSpec[] {
 }
 
 /** What carries a tick and what Hide watched leaves out: films watched, series started. By title id, from
- *  the user's entries (an episode's entry names its series). */
+ *  the user's entries (an episode's entry names its series). `films`: films watched only (Home's and the Library's
+ *  tick). */
 export function watchedIds(
   entries: Readonly<Record<string, { title?: Title; watched?: boolean; position?: number }>>,
+  films = false,
 ): string {
   const out: string[] = [];
   for (const k of Object.keys(entries)) {
     const e = entries[k]!;
     const t = e.title;
     if (!t) continue;
-    if (t.type === 'movie' ? e.watched && k === t.id : k !== t.id && (e.watched || e.position)) out.push(t.id);
+    if (t.type === 'movie' ? e.watched && k === t.id : !films && k !== t.id && (e.watched || e.position))
+      out.push(t.id);
   }
   return out
     .sort()

@@ -190,9 +190,10 @@ export const rowById = (
     .concat(genres?.rows ?? [])
     .find((r) => r.id === id);
 
-/** The ids of the titles the user watched (films) or started (series): a set that changes only when they do. */
-export function useWatched(): ReadonlySet<string> {
-  const key = useUser((s) => watchedIds(s.entries));
+/** The ids of the titles the user watched (films) or started (series; not with `films`): a set that changes only when
+ *  they do. */
+export function useWatched(films = false): ReadonlySet<string> {
+  const key = useUser((s) => watchedIds(s.entries, films));
   return useMemo(() => new Set(key ? key.split(' ') : []), [key]);
 }
 

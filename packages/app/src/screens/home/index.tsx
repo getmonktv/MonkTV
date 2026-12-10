@@ -55,6 +55,7 @@ import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../sh
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { ContinueMenu, episodeLabel, useContinueCards } from '../../shell/continue';
 import { useAddonRows } from './addons';
+import { watchedIds } from '../browse/model';
 import { openSettings } from '../../shell/sections';
 import { usePullSearch } from '../../shell/pull';
 import { shellStrings } from '../../shell/strings';
@@ -285,14 +286,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     [favs, t],
   );
   // Films the user watched (their tick), by a key that changes only when the set does.
-  const seenKey = useMemo(
-    () =>
-      Object.keys(entries)
-        .filter((k) => entries[k]!.watched && entries[k]!.title?.type === 'movie' && k === entries[k]!.title!.id)
-        .sort()
-        .join(' '),
-    [entries],
-  );
+  const seenKey = useMemo(() => watchedIds(entries, true), [entries]);
   const watchedSet = useMemo(() => new Set(seenKey ? seenKey.split(' ') : []), [seenKey]);
   const mineItems = useMemo(
     () =>

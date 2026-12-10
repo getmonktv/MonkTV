@@ -149,17 +149,17 @@ describe('browse model', () => {
     expect(filtersOf({ sort: 'loudest', genre: 'x' })).toEqual(NO_FILTERS);
   });
 
-  it('ticks films watched and series started', () => {
+  it('ticks films watched and series started; with films, films watched only', () => {
     const film = { id: 'tmdb:movie:1', type: 'movie' as const, name: 'A' };
     const show = { id: 'tmdb:tv:2', type: 'series' as const, name: 'B' };
-    expect(
-      watchedIds({
-        'tmdb:movie:1': { title: film, watched: true },
-        'tmdb:tv:2': { title: show, watched: false },
-        'tmdb:tv:2:1:3': { title: show, position: 300 },
-        'tmdb:movie:5': { title: { ...film, id: 'tmdb:movie:5' }, position: 30 },
-      }),
-    ).toBe('tmdb:movie:1 tmdb:tv:2');
+    const entries = {
+      'tmdb:movie:1': { title: film, watched: true },
+      'tmdb:tv:2': { title: show, watched: false },
+      'tmdb:tv:2:1:3': { title: show, position: 300 },
+      'tmdb:movie:5': { title: { ...film, id: 'tmdb:movie:5' }, position: 30 },
+    };
+    expect(watchedIds(entries)).toBe('tmdb:movie:1 tmdb:tv:2');
+    expect(watchedIds(entries, true)).toBe('tmdb:movie:1');
   });
 
   it('gives a row and its View all grid the same id, and other filters another', () => {
