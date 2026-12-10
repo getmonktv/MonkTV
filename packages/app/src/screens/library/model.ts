@@ -12,7 +12,7 @@ export interface LibraryView {
   kind: LibraryKind;
 }
 export const DEFAULT_VIEW: LibraryView = { sort: 'added', kind: 'all' };
-export const isDefault = (v: LibraryView): boolean => v.sort === 'added' && v.kind === 'all';
+export const isDefault = (v: LibraryView): boolean => v.sort === DEFAULT_VIEW.sort && v.kind === DEFAULT_VIEW.kind;
 
 /** The titles the view shows, in its order. Titles without a rating or a year go last; ties keep the list's order. */
 export function viewTitles(titles: readonly Title[], v: LibraryView, lang: string): Title[] {

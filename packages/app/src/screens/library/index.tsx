@@ -54,15 +54,7 @@ import { openSearch } from '../../shell/sections';
 import { useWatched } from '../browse/data';
 import { gridFit, gridRowH, posterGrid } from '../browse/model';
 import { useStartTitle } from '../home/page';
-import {
-  DEFAULT_VIEW,
-  SORTS,
-  isDefault,
-  viewTitles,
-  type LibraryKind,
-  type LibrarySort,
-  type LibraryView,
-} from './model';
+import { DEFAULT_VIEW, SORTS, isDefault, viewTitles, type LibraryKind, type LibraryView } from './model';
 import { strings } from './strings';
 
 type Section = 'continue' | 'watchlist' | 'favourites' | 'lists';
@@ -73,8 +65,7 @@ interface LibrarySaved {
   list?: string;
   /** The focused card, poster or cover. */
   pos?: number;
-  sort?: LibrarySort;
-  kind?: LibraryKind;
+  view?: LibraryView;
 }
 
 const SECTIONS = 'library-sections';
@@ -116,7 +107,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const opened = section === 'lists' && open ? mine.find((l) => l.list.id === open) : undefined;
   const listId = section === 'watchlist' ? WATCHLIST : section === 'favourites' ? FAVOURITES : opened?.list.id;
   // Filters (sort, Movies / Series).
-  const [view, setView] = useState<LibraryView>(() => ({ sort: saved?.sort ?? 'added', kind: saved?.kind ?? 'all' }));
+  const [view, setView] = useState<LibraryView>(saved?.view ?? DEFAULT_VIEW);
   const [filters, setFilters] = useState(false);
 
   // ── What shows: a list's titles or the lists' covers ──
@@ -179,18 +170,17 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     },
     [focus, coverFocus],
   );
+  // Back comes to the same card: a tap on a poster opens its title page; in Continue watching it plays (as Home's
+  // row), More info opens the title page.
+  const place = useRef(0);
+  const leave = useCallback(() => save({ section, list: open, pos: place.current, view }), [save, section, open, view]);
   const press = useCallback(
     (x: Title, pos: number) => {
-      save({ section, list: open, pos, sort: view.sort, kind: view.kind });
+      place.current = pos;
+      leave();
       showTitle(x);
     },
-    [save, section, open, view],
-  );
-  // Continue watching: a tap plays (as Home's row), More info opens the title page; Back comes to the same card.
-  const place = useRef(0);
-  const leave = useCallback(
-    () => save({ section, pos: place.current, sort: view.sort, kind: view.kind }),
-    [save, section, view],
+    [leave],
   );
   const startTitle = useStartTitle(leave);
   const pressEntry = useCallback(
