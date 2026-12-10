@@ -418,7 +418,7 @@ function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
         paddingHorizontal: 8,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: c.colors.chrome,
+        backgroundColor: color.stone,
         zIndex: 10,
       }}
       testID="tabs"
@@ -439,7 +439,7 @@ function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
                 borderRadius: 16,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: on ? c.colors.indicator : 'transparent',
+                backgroundColor: on ? color.cardFocus : 'transparent',
               }}
               {...(on ? { testID: 'tabs-indicator' } : {})}
             >
@@ -452,7 +452,7 @@ function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
           </TabButton>
         );
       })}
-      <SearchButton on={tab === SEARCH.id} size={48} style={{ marginLeft: 4, backgroundColor: c.colors.indicator }} />
+      <SearchButton on={tab === SEARCH.id} size={48} style={{ marginLeft: 4, backgroundColor: color.cardFocus }} />
     </View>
   );
 }
@@ -481,7 +481,7 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
           height: h,
           flexDirection: 'row',
           borderRadius: h / 2,
-          backgroundColor: c.colors.chrome,
+          backgroundColor: color.stone,
           borderWidth: 1,
           borderColor: color.hairline,
           marginRight: 12,
@@ -500,7 +500,7 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
           );
         })}
       </View>
-      <SearchButton on={tab === SEARCH.id} size={h} style={{ backgroundColor: c.colors.chrome }} />
+      <SearchButton on={tab === SEARCH.id} size={h} style={{ backgroundColor: color.stone }} />
     </View>
   );
 }

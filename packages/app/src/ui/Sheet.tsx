@@ -295,7 +295,7 @@ function SheetBody(p: SheetProps): ReactElement {
               style={[grow, drag ? (pan.style as object) : null]}
               pointerEvents={pan.busy ? 'none' : undefined}
             >
-              <Surface fill={c.colors.sheet} scheme={scheme()} tint={c.colors.sheetTint} style={box}>
+              <Surface fill={color.stone} scheme={scheme()} tint={c.sheetTint} style={box}>
                 {drag ? (
                   // The grabber and the title row take the drag; the list below keeps its own scroll.
                   <View {...(pan.handlers as object)}>
@@ -358,9 +358,9 @@ function DialogBody(p: DialogProps): ReactElement {
           ]}
         >
           <Surface
-            fill={c.colors.sheet}
+            fill={color.stone}
             scheme={scheme()}
-            tint={c.colors.sheetTint}
+            tint={c.sheetTint}
             style={[
               {
                 flexShrink: 1,

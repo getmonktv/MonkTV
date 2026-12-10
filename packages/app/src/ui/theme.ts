@@ -478,9 +478,9 @@ export interface Chrome {
   grabber: { width: number; height: number; top: number };
   dialogRadius: number;
   switch: 'system' | 'm3' | 'plain';
-  /** Chrome colours, from the theme: bars, sheets (the surface, and the glass's tint on iOS 26), the selected tab's
-   *  indicator (washHi), outlines. (The ripple: press.tsx.) */
-  colors: { chrome: string; sheet: string; sheetTint: string; indicator: string; outline: string };
+  /** iOS 26's glass tint under a sheet: the page colour at 60 % (the glass keeps the system's material; docs/design.md
+   *  › iOS keeps Liquid Glass). */
+  sheetTint: string;
 }
 
 /** The chrome of `look` at this Ui. A TV is always plain. */
@@ -502,14 +502,8 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 9 },
     dialogRadius: glass ? 34 : u.radius.panel,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
-    colors: {
-      chrome: color.stone,
-      sheet: color.stone,
-      // iOS 26's glass keeps the system's material; Ink only tints it (docs/design.md › iOS keeps Liquid Glass).
-      sheetTint: alpha(color.stone, 0.6),
-      indicator: color.cardFocus,
-      outline: color.line2,
-    },
+    // iOS 26's glass keeps the system's material; Ink only tints it (docs/design.md › iOS keeps Liquid Glass).
+    sheetTint: alpha(color.stone, 0.6),
   };
 }
 

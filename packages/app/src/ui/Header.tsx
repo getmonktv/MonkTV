@@ -119,7 +119,7 @@ export function ChromeButton({
     >
       {c.idiom === 'apple' ? (
         <Surface
-          fill={c.colors.chrome}
+          fill={color.stone}
           interactive
           scheme={scheme()}
           tint={overArt ? scrim(0.25) : undefined}
@@ -127,7 +127,7 @@ export function ChromeButton({
         />
       ) : overArt ? (
         // Material: transparent, with a tonal disc over art so the arrow stays legible.
-        <View style={[round, { backgroundColor: c.colors.chrome, opacity: 0.7 }]} />
+        <View style={[round, { backgroundColor: color.stone, opacity: 0.7 }]} />
       ) : null}
       {/* A view of its own: it paints over the disc behind it on every renderer (a bare svg would not). */}
       <View>
