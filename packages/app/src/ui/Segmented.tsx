@@ -4,7 +4,7 @@
 // so touch, the mouse and the remote pick it the same way. When every option has an icon, the track shows icons only
 // and each label is what assistive technology reads.
 import type { ReactElement } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Surface, platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
@@ -25,12 +25,8 @@ function Pill({ on, radius }: { on: boolean; radius: number }): ReactElement {
   return (
     <MotionView
       style={[
+        StyleSheet.absoluteFill,
         {
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          right: 0,
-          bottom: 0,
           borderRadius: radius,
           backgroundColor: color.stone,
           borderWidth: 1.5,

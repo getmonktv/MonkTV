@@ -3,7 +3,7 @@
 // the photo), shared by the first run's Avatar step and the edit dialog (Settings › a profile › Avatar: the preview,
 // the rows, Save / Cancel; wide screens put the preview and buttons on the left, the rows on the right).
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useStrings } from '../i18n';
 import { Picture, lru, platform } from '../platform';
 import { AVATAR_COLORS, AVATAR_GROUPS, photoKey, profiles, type AvatarId, type Profile } from '../state';
@@ -31,8 +31,6 @@ type ShellStrings = (typeof shellStrings)['en'];
 /** A photo is kept at this side (px): the largest avatar on screen ("Who's watching?" on a phone, 104 pt at 3×, is
  *  312 px; a TV's 200 px). */
 const PHOTO_SIDE = 256;
-
-const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 /** The photos of the profiles shown, read from kv once each (a few dozen KB apiece; a device has 6 profiles at most). */
 const photos = lru<string, string>(6);
@@ -97,7 +95,11 @@ export function Avatar({
       </View>
     );
   // A line edge, as a card's: a dark ground stays apart from a Night surface, a light one from Paper.
-  const edge = <View style={[FILL, { borderRadius: box.borderRadius, borderWidth: 1, borderColor: color.hairline }]} />;
+  const edge = (
+    <View
+      style={[StyleSheet.absoluteFill, { borderRadius: box.borderRadius, borderWidth: 1, borderColor: color.hairline }]}
+    />
+  );
   const id = profile.avatar;
   if (avatarArt(id)) {
     return (
@@ -233,7 +235,10 @@ function AvatarRow({
               {/* The chosen picture: a 1.5 px edge in the text colour (docs/design.md › Components). */}
               {on ? (
                 <View
-                  style={[FILL, { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone }]}
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone },
+                  ]}
                   testID="avatar-chosen"
                 />
               ) : null}

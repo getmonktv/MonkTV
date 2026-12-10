@@ -12,7 +12,7 @@
 // pressing it again ends the phrase early; Back, leaving the page or hiding the app cancel. A big field is a page's one
 // answer (the first run's name): the display type over the brush rule, no box.
 import { useContext, useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
-import { TextInput, View, type TextInputInstance, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance, type TextStyle, type ViewStyle } from 'react-native';
 import type { SpeechSession } from '@monktv/platform/types';
 import { useKey } from '../nav/keys';
 import { LANGS, currentLang, useStrings } from '../i18n';
@@ -34,8 +34,6 @@ const LINK_LINES = 4;
 
 /** What a field keeps of what was typed or pasted: no line break ever, and in a link no space at all. */
 const cleanField = (v: string, link: boolean): string => (link ? v.replace(/\s+/g, '') : v.replace(/[\r\n]+/g, ''));
-
-const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 const styles = themed((u) => ({
   field: { marginBottom: u.size(12, 24), width: '100%' as const },
@@ -251,7 +249,7 @@ export function TextField(p: TextFieldProps): ReactElement {
       // browser's handler only acts on it in a multiline field when told to blur.
       submitBehavior={p.next ? 'submit' : 'blurAndSubmit'}
       blurOnSubmit
-      style={[st.input, wraps ? [FILL, st.wrapped] : null, p.big ? st.big : null]}
+      style={[st.input, wraps ? [StyleSheet.absoluteFill, st.wrapped] : null, p.big ? st.big : null]}
       onFocus={() => {
         set(true);
         // A field reached by touch or by Return comes into view too, not only one the remote focuses. On a TV the
@@ -288,7 +286,7 @@ export function TextField(p: TextFieldProps): ReactElement {
           )}
           {/* TVs and keyboards: the ring round the field and its line, no fill (as a card's), with room round the
               type, which has no padding of its own (the column's edge); touch: none. */}
-          <View style={[FILL, st.bigRing]}>
+          <View style={[StyleSheet.absoluteFill, st.bigRing]}>
             <Ring u={u} radius={u.radius.control} on={focused} />
           </View>
         </View>

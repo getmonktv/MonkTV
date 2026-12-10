@@ -4,7 +4,7 @@
 // overlay that closes fades out for EXIT_MS, or plays its own exit (a sheet slides off), taking no key, touch or focus
 // meanwhile; nothing waits for it.
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { KeyboardAvoidingView, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import { LayerContext, LeavingContext } from '../nav/keys';
@@ -60,7 +60,6 @@ export function useLayerOpen(): boolean {
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 30 } as const;
 const NO_HIT = { pointerEvents: 'box-none' } as const;
 const NONE = { pointerEvents: 'none' } as const;
-const ITEM = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 
 /** One overlay; the same element while it shows and while it leaves, so its state stays. */
 function LayerItem({ item }: { item: Item }): ReactElement {
@@ -68,7 +67,7 @@ function LayerItem({ item }: { item: Item }): ReactElement {
   // 1 from its mount (nothing animates), eased to 0 once it leaves, unless it plays its own exit.
   const fade = useTo({ opacity: leaving && !item.own ? 0 : 1 }, EXIT_MS);
   return (
-    <MotionView style={[ITEM, leaving ? NONE : NO_HIT, fade as object]}>
+    <MotionView style={[StyleSheet.absoluteFill, leaving ? NONE : NO_HIT, fade as object]}>
       <LeavingContext.Provider value={leaving}>{item.node}</LeavingContext.Provider>
     </MotionView>
   );

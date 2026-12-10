@@ -3,7 +3,7 @@
 // (docs/design.md › One red). The Seal box lies over the square and comes in by opacity alone (docs/motion.md › Seal
 // number): sealing never lays anything out again.
 import { useContext, useRef, type ReactElement } from 'react';
-import { View, type TextStyle } from 'react-native';
+import { StyleSheet, View, type TextStyle } from 'react-native';
 import { keyRest } from './keyRest';
 import { MotionView, useFrom } from './motion';
 import { Text } from './Text';
@@ -95,12 +95,8 @@ function Seal({
   return (
     <MotionView
       style={[
+        StyleSheet.absoluteFill,
         {
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          right: 0,
-          bottom: 0,
           minWidth: size,
           borderRadius: sealRadius(size),
           backgroundColor: p.accent,

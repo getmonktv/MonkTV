@@ -36,7 +36,7 @@ import { LeavingContext } from '../nav/keys';
 import { useStore } from 'zustand';
 import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
 import { MotionView, heldTo, useFrom, useLift } from './motion';
-import { BRAND, color, motion, usePalette, useUi, type Ui } from './theme';
+import { BRAND, color, motion, pe, usePalette, useUi, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, navigateByDirection, setFocus, useFocusable };
 
@@ -187,7 +187,7 @@ function hovered(props: PressableProps): PressableProps['children'] {
   return (s) => (
     <>
       {(s as { hovered?: boolean }).hovered ? (
-        <View style={[FILL, { backgroundColor: color.wash }, corners]} testID="hover" />
+        <View style={[StyleSheet.absoluteFill, pe.none, { backgroundColor: color.wash }, corners]} testID="hover" />
       ) : null}
       {typeof kids === 'function' ? kids(s) : kids}
     </>
@@ -431,12 +431,15 @@ CardFocus.shadow = (u: Ui, on: boolean): ViewStyle | null =>
       }
     : null;
 
-const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' as const };
 /** Bleed (docs/motion.md): the focus fill of a remote's control appears at once at 0.94 and grows to 1 under the
  *  label. Mount it only while focused (unfocus is instant); first child, so the label sits above it. */
 export function Bleed({ color: fill, radius }: { color: string; radius: number }): ReactElement {
   const grow = useFrom({ scale: 0.94 }, motion.fastMs, 0, 'move');
-  return <MotionView style={[FILL, { backgroundColor: fill, borderRadius: radius }, grow as ViewStyle]} />;
+  return (
+    <MotionView
+      style={[StyleSheet.absoluteFill, pe.none, { backgroundColor: fill, borderRadius: radius }, grow as ViewStyle]}
+    />
+  );
 }
 
 export interface FocusableProps extends PressOptions {

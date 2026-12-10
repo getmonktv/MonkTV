@@ -7,7 +7,7 @@
 // slides in from below the screen (wide screens: from the right edge) and slides off it as it closes; a dialog zooms in
 // and fades out (docs/motion.md › Sheets and dialogs; none with animations off or on slow devices).
 import { useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   FocusContext,
@@ -30,7 +30,6 @@ import { color, motion, scheme, themed, useChrome, useUi } from './theme';
 import { Text } from './Text';
 import { ScrollPage } from './ScrollPage';
 
-const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 const NO_HIT = { pointerEvents: 'none' as const };
 
 /** Wide screens: the side sheet floats this far inside the screen. */
@@ -177,12 +176,18 @@ function Cover({
   const leave = useTo({ opacity: fades && leaving ? 0 : 1 }, motion.exitMs);
   const t = useStrings(shellStrings);
   return (
-    <View style={[FILL, center]} testID={testID}>
-      <MotionView style={[FILL, NO_HIT, leave as object]}>
-        <MotionView style={[FILL, { backgroundColor: color.cover }, enter as object]} />
+    <View style={[StyleSheet.absoluteFill, center]} testID={testID}>
+      <MotionView style={[StyleSheet.absoluteFill, NO_HIT, leave as object]}>
+        <MotionView style={[StyleSheet.absoluteFill, { backgroundColor: color.cover }, enter as object]} />
       </MotionView>
       {onPress ? (
-        <Pressable style={FILL} onPress={onPress} accessibilityLabel={t.close} focusable={false} testID="cover-close" />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onPress}
+          accessibilityLabel={t.close}
+          focusable={false}
+          testID="cover-close"
+        />
       ) : null}
       {children}
     </View>
