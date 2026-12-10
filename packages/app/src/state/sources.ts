@@ -273,7 +273,13 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
 
   return Object.assign(store, {
     async load() {
-      all = (await kv.get<Entry[]>(KEY).catch(() => undefined)) ?? [];
+      const read = <T>(k: string): Promise<T | undefined> => kv.get<T>(k).catch(() => undefined);
+      const [saved, on, ord] = await Promise.all([
+        read<Entry[]>(KEY),
+        read<Record<string, boolean>>(ADDONS_KEY),
+        read<Record<string, string[]>>(ORDER_KEY),
+      ]);
+      all = saved ?? [];
       // Entries saved before `offers`: said once, saved once.
       if (api.offersOf && all.some((e) => !e.offers)) {
         all = await Promise.all(
@@ -283,11 +289,11 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         );
         void kv.set(KEY, all).catch(() => undefined);
       }
-      const on = (await kv.get<Record<string, boolean>>(ADDONS_KEY).catch(() => undefined)) ?? {};
+      orders = ord ?? {};
+      const flags = on ?? {};
       store.setState({
-        builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)),
+        builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in flags ? { ...b, enabled: !!flags[b.id] } : b)),
       });
-      orders = (await kv.get<Record<string, string[]>>(ORDER_KEY).catch(() => undefined)) ?? {};
       show();
       store.setState({ loaded: true });
     },
