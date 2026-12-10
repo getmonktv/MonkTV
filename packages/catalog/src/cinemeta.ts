@@ -1,5 +1,5 @@
 // Cinemeta: Stremio's public catalog. No key, English only. Titles keep their IMDb id; moviedb_id fills `tmdb`.
-import { platform } from '@monktv/platform';
+import { lru, platform } from '@monktv/platform';
 import { createGet, fail, interleave, isTitle, rowOf, top10, trailerIds, type Provider } from './http';
 import type { Episode, MediaType, Person, Row, Season, Title, TitleDetail } from './types';
 
@@ -57,12 +57,11 @@ export function createCinemeta(): Provider {
   const get = createGet('Cinemeta', API);
   const posterSize = platform.lowEnd ? 'small' : 'medium';
   // IMDb id → type seen in a list, so title() asks for the right meta first.
-  const kinds = new Map<string, MediaType>();
+  const kinds = lru<string, MediaType>(2000);
 
   function toTitle(m: Meta, type: MediaType): Title | undefined {
     const imdb = m.imdb_id || m.id;
     if (!imdb || !/^tt\d+$/.test(imdb) || !m.name) return undefined;
-    if (kinds.size > 2000) kinds.clear();
     kinds.set(imdb, type);
     const tmdb = Number(m.moviedb_id),
       year = /\d{4}/.exec(String(m.year || m.releaseInfo || '')),

@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { platform } from '../platform';
+import { lru, platform } from '../platform';
 import { playback } from '@monktv/player';
 import { addSource, builtinAddons, offersOf, openSource, removeSource } from '@monktv/sources';
 import {
@@ -241,13 +241,11 @@ export async function cancelProfile(restart?: () => void): Promise<AddedFrom | u
   return a.from;
 }
 
-const opened = new Map<string, Title>();
+const opened = lru<string, Title>(100);
 /** Before pushing the title page: it draws its header from this until the detail arrives, and its detail and art
  *  start now (`warmTitle`; one press, never a held key). */
 export function openTitle(t: Title): void {
-  opened.delete(t.id);
   opened.set(t.id, t);
-  if (opened.size > 100) opened.delete(opened.keys().next().value as string);
   warmUp(t, true);
 }
 
