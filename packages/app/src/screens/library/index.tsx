@@ -125,7 +125,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     () => (listId ? lists.titles(listId) : undefined),
     [listId, listId === WATCHLIST ? entries : stored],
   );
-  const items = useMemo(() => raw && viewTitles(raw, view, '', lang), [raw, view, lang]);
+  const items = useMemo(() => raw && viewTitles(raw, view, lang), [raw, view, lang]);
   // Continue watching: every title in progress, newest first, as Home's row draws them.
   const resuming = section === 'continue';
   const cont = useMemo(() => (resuming ? user.continueWatching(Infinity) : NO_CONT), [resuming, entries]);

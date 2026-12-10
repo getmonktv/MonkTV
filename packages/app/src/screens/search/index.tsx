@@ -68,7 +68,6 @@ import {
   type Filters,
   type Kind,
 } from '../browse/model';
-import { DEFAULT_VIEW, viewTitles } from '../library/model';
 import {
   chipHeight,
   FilterChip,
@@ -109,6 +108,7 @@ import {
   createRecent,
   createRecentRule,
   createSearchRunner,
+  libraryMatches,
   programmeQuery,
   rankTitles,
   searchProgrammes,
@@ -523,9 +523,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     for (const e of user.continueWatching(Infinity)) add(e.title!);
     for (const id of [WATCHLIST, FAVOURITES].concat(stored.map((l) => l.id)))
       for (const x of userLists.titles(id)) add(x);
-    return viewTitles(mine, DEFAULT_VIEW, query, lang);
+    return libraryMatches(query, mine);
     // `entries`: Continue watching and the Watchlist follow the user data.
-  }, [query, entries, stored, lang]);
+  }, [query, entries, stored]);
   const searchingChannels = !!query && !none && (!live.data.loaded || !chans || chans.q !== query);
   const categories = useMemo(
     () =>

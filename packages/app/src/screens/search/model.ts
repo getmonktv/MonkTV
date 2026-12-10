@@ -129,6 +129,21 @@ export function matchTier(query: string, name: string): number {
   return tier < 0 ? tiers.length : tier;
 }
 
+/** Lower case, without accents: "Amélie" matches "amelie". */
+const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** My library's titles whose name or original name has every word typed (anywhere), in the list's order. */
+export function libraryMatches(query: string, titles: readonly Title[]): Title[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  return titles.filter((t) => {
+    const hay = [t.name, t.originalName]
+      .filter((x): x is string => !!x)
+      .map(fold)
+      .join(' ');
+    return words.every((w) => hay.indexOf(w) >= 0);
+  });
+}
+
 /** The titles best match first, each once (its first place wins), the catalog's order kept within a tier. Buckets
  * rather than sort(): older TV engines do not keep equal items in order. */
 export function rankTitles(query: string, titles: readonly Title[]): Title[] {

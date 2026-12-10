@@ -426,7 +426,8 @@ versions.
   lists (covers; held or Menu: Rename, Delete). No request. Continue watching is `user.continueWatching(Infinity)`
   drawn as Home's row (`shell/continue.tsx`: its cards, `ContinueMenu`; `ui` `WideCell` in the grid); a tap plays
   (`useStartTitle`). Sort and Movies / Series work on the other sections' titles (`model.ts`); they live in the nav
-  entry. Its search is Search's My library scope (`viewTitles` with the query over Continue watching and every list).
+  entry. Its search is Search's My library scope (`libraryMatches` in `search/model.ts`: every word typed, over
+  Continue watching and every list).
 - **Card actions** (`shell/CardMenu.tsx`): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
   on a Continue watching card that resumes (the title page's Play resumes; it has no Start over). A Continue

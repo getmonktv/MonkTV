@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Guide, GuideHit, Programme, Source } from '@monktv/sources';
+import type { Title } from '@monktv/catalog';
 import { listOf } from '@monktv/sources/testing';
 import { testKv } from '../../../test/kv';
 import { liveIndex, type SourceLive } from '../../live/model';
@@ -9,6 +10,7 @@ import {
   createRecent,
   createRecentRule,
   createSearchRunner,
+  libraryMatches,
   matchTier,
   rankTitles,
   programmeQuery,
@@ -45,6 +47,30 @@ describe('ranking', () => {
       'tmdb:movie:5',
       'tmdb:movie:4',
     ]);
+  });
+});
+
+describe('My library', () => {
+  const t = (name: string, type: 'movie' | 'series', originalName?: string): Title => ({
+    id: `id-${name}`,
+    type,
+    name,
+    ...(originalName ? { originalName } : {}),
+  });
+  const list = [
+    t('Zebra', 'movie'),
+    t('Amélie', 'movie', 'Le Fabuleux Destin d’Amélie Poulain'),
+    t('breaking Bad', 'series'),
+    t('Alien', 'movie'),
+  ];
+  const names = (q: string): string[] => libraryMatches(q, list).map((x) => x.name);
+
+  it('finds every word typed in the name or the original name, without case or accents, in the list’s order', () => {
+    expect(names('POULAIN destin')).toEqual(['Amélie']);
+    expect(names('amelie')).toEqual(['Amélie']);
+    expect(names('a')).toEqual(['Zebra', 'Amélie', 'breaking Bad', 'Alien']);
+    expect(names('ali')).toEqual(['Alien']);
+    expect(names('  ')).toEqual(['Zebra', 'Amélie', 'breaking Bad', 'Alien']);
   });
 });
 

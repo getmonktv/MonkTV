@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Title } from '@monktv/catalog';
-import { DEFAULT_VIEW, isDefault, matches, viewTitles } from './model';
+import { DEFAULT_VIEW, isDefault, viewTitles } from './model';
 
 const t = (name: string, type: 'movie' | 'series', year?: number, rating?: number, originalName?: string): Title => ({
   id: `id-${name}`,
@@ -22,13 +22,13 @@ const names = (xs: Title[]): string[] => xs.map((x) => x.name);
 
 describe('Library view', () => {
   it('Recently added keeps the list’s order; the default is that and All', () => {
-    expect(names(viewTitles(list, DEFAULT_VIEW, '', 'en'))).toEqual(names(list));
+    expect(names(viewTitles(list, DEFAULT_VIEW, 'en'))).toEqual(names(list));
     expect(isDefault(DEFAULT_VIEW)).toBe(true);
     expect(isDefault({ sort: 'title', kind: 'all' })).toBe(false);
     expect(isDefault({ sort: 'added', kind: 'movie' })).toBe(false);
   });
   it('Title A–Z ignores case and accents', () => {
-    expect(names(viewTitles(list, { sort: 'title', kind: 'all' }, '', 'en'))).toEqual([
+    expect(names(viewTitles(list, { sort: 'title', kind: 'all' }, 'en'))).toEqual([
       'Alien',
       'Amélie',
       'breaking Bad',
@@ -37,21 +37,21 @@ describe('Library view', () => {
     ]);
   });
   it('rating and release year, those without one last', () => {
-    expect(names(viewTitles(list, { sort: 'rating', kind: 'all' }, '', 'en'))).toEqual([
+    expect(names(viewTitles(list, { sort: 'rating', kind: 'all' }, 'en'))).toEqual([
       'breaking Bad',
       'Alien',
       'Amélie',
       'Zebra',
       'No year',
     ]);
-    expect(names(viewTitles(list, { sort: 'newest', kind: 'all' }, '', 'en'))).toEqual([
+    expect(names(viewTitles(list, { sort: 'newest', kind: 'all' }, 'en'))).toEqual([
       'Zebra',
       'breaking Bad',
       'Amélie',
       'Alien',
       'No year',
     ]);
-    expect(names(viewTitles(list, { sort: 'oldest', kind: 'all' }, '', 'en'))).toEqual([
+    expect(names(viewTitles(list, { sort: 'oldest', kind: 'all' }, 'en'))).toEqual([
       'Alien',
       'Amélie',
       'breaking Bad',
@@ -59,11 +59,8 @@ describe('Library view', () => {
       'No year',
     ]);
   });
-  it('Movies or Series only, and the search on the name or the original name, every word', () => {
-    expect(names(viewTitles(list, { sort: 'added', kind: 'series' }, '', 'en'))).toEqual(['breaking Bad', 'No year']);
-    expect(names(viewTitles(list, { sort: 'added', kind: 'movie' }, 'ali', 'en'))).toEqual(['Alien']);
-    expect(names(viewTitles(list, DEFAULT_VIEW, 'POULAIN destin', 'en'))).toEqual(['Amélie']);
-    expect(names(viewTitles(list, DEFAULT_VIEW, 'amelie', 'en'))).toEqual(['Amélie']);
-    expect(matches(['x'], '  ')).toBe(true);
+  it('Movies or Series only', () => {
+    expect(names(viewTitles(list, { sort: 'added', kind: 'series' }, 'en'))).toEqual(['breaking Bad', 'No year']);
+    expect(names(viewTitles(list, { sort: 'added', kind: 'movie' }, 'en'))).toEqual(['Zebra', 'Amélie', 'Alien']);
   });
 });
