@@ -59,6 +59,18 @@ export function usePlay<T>(selector: (s: PlayState) => T): T {
 export const playback: Omit<Playback, 'open' | 'lend'> = own;
 export { controls, pip };
 
+/** The device stays awake while a stream opens or plays, wherever it shows (the player, Live's preview). */
+let awake = false;
+const wake = (): void => {
+  const s = own.state().status;
+  const on = player.getState().working || s === 'opening' || s === 'playing' || s === 'buffering';
+  if (on === awake) return;
+  awake = on;
+  platform.keepAwake(on);
+};
+player.subscribe(wake);
+own.subscribe(wake);
+
 const subscribe = (cb: () => void): (() => void) => playback.subscribe(() => cb());
 
 /** A slice of the player's state, without re-rendering on every time update: only when `same` says it changed. */

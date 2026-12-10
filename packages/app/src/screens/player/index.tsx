@@ -998,11 +998,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     show(false);
   }, [show, hideUnlock]);
 
-  // ── Device: awake while something plays, full screen while here ──
-  const awake = working || status === 'playing' || status === 'buffering' || status === 'opening';
-  useEffect(() => {
-    platform.keepAwake(awake);
-  }, [awake]);
+  // ── Device: full screen while here ──
   // The desktop's small window is not full screen; the full window comes back to it.
   useEffect(() => {
     platform.immersive(!small);
@@ -1011,7 +1007,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     () => () => {
       void playback.pip(false); // a channel going back to Live plays on in its preview, in the full window
       platform.immersive(false);
-      platform.keepAwake(false);
     },
     [],
   );

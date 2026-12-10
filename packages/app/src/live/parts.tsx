@@ -18,7 +18,6 @@ import {
   type PlayMessage,
   type Playing,
 } from '../play';
-import { platform } from '../platform';
 import { sources, user, useKids, useSources, useUser } from '../state';
 import {
   font,
@@ -700,7 +699,7 @@ export interface Preview {
   closed: boolean;
 }
 
-/** The state of the live preview, the video in `box` while it shows, and the screen kept awake meanwhile. */
+/** The state of the live preview, and the video in `box` while it shows. */
 export function usePreview(box: VideoBox | undefined): Preview {
   const playing = usePlay((s) => s.playing);
   const working = usePlay((s) => s.working);
@@ -717,12 +716,6 @@ export function usePreview(box: VideoBox | undefined): Preview {
     failure && failure.item === item && item ? failure.message : broken ? player.message(dropped!) : undefined;
   const waiting = useWaiting(video && !working && status === 'buffering');
   useVideoBox(video ? box : undefined);
-  const awake = video && (working || status === 'playing' || status === 'buffering' || status === 'opening');
-  useEffect(() => {
-    if (!awake) return undefined;
-    platform.keepAwake(true);
-    return () => platform.keepAwake(false);
-  }, [awake]);
   return {
     ...(item ? { item, playingKey: item.userKey } : {}),
     video,
