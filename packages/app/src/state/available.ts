@@ -14,6 +14,7 @@ import { createStore } from 'zustand/vanilla';
 import type { Title } from '@monktv/catalog';
 import type { Source, TitleQuery } from '@monktv/sources';
 import { lru } from '../platform';
+import { whenIdle } from '../ui/keyRest';
 import { queryOf } from '../play/controller';
 import { getCatalog, settings, sources } from './app';
 
@@ -95,11 +96,6 @@ function watch(): void {
 }
 const list = (): Promise<Source[]> => (enabled ??= sources.enabled());
 
-// Safari has no requestIdleCallback.
-const idle = (f: () => void): void => {
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 2000 });
-  else setTimeout(f, 50);
-};
 const flush = (): void => {
   const q = queue;
   queue = [];
@@ -141,7 +137,7 @@ export function askHas(t: Title): Promise<Has> {
   let p = asking.get(t.id);
   if (!p) {
     const mine = (p = new Promise<void>((go) => {
-      if (!queue.length) idle(flush);
+      if (!queue.length) whenIdle(flush, 2000, 50);
       queue.push(go);
     })
       .then(list)

@@ -79,6 +79,20 @@ export function atRest(fn: () => void): () => void {
   return off;
 }
 
+type Idle = (cb: () => void, o?: { timeout: number }) => number;
+const ric = (globalThis as { requestIdleCallback?: Idle }).requestIdleCallback;
+const cic = (globalThis as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
+/** Runs `fn` once the app is idle (at most `timeoutMs` later); after `fallbackMs` where there is no idle callback
+ *  (Safari, older TV engines). Returns a cancel. */
+export function whenIdle(fn: () => void, timeoutMs: number, fallbackMs: number): () => void {
+  if (ric && cic) {
+    const h = ric(fn, { timeout: timeoutMs });
+    return () => cic(h);
+  }
+  const t = setTimeout(fn, fallbackMs);
+  return () => clearTimeout(t);
+}
+
 /** Whether a focus move may scroll its page or list to it: on a TV, or once a key was used. A finger or a mouse scrolls
  *  by itself; a focus set by code there (the one restored when a sheet closes, a list that grows) must never move it. */
 export function focusScrolls(): boolean {

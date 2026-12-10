@@ -28,6 +28,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { whenIdle } from './keyRest';
 import { glides, offsetToShow } from './reveal';
 import { GLIDE_ROWS, aheadOf, cover, holds, offsetOf, poolOf, spanOf, type Span } from './rowWindow';
 import { useUi } from './theme';
@@ -104,8 +105,8 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     drawn.current = next;
     setSpan(next);
   }, []);
-  const idle = useRef<number | undefined>(undefined);
-  useEffect(() => () => cancelIdle(idle.current), []);
+  const idle = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => idle.current?.(), []);
   /** Everything the view asks for, ahead of a scroll included: now. */
   const update = useCallback(() => {
     const v = view.current;
@@ -119,11 +120,16 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     const need = spanOf(n, h, top, { ...v, speed: 0 }, v.focus);
     const cur = drawn.current;
     if (!holds(cur, need)) draw(cover(cur, need, v.speed >= 0, pool.current));
-    cancelIdle(idle.current);
-    idle.current = whenIdle(() => {
-      idle.current = undefined;
-      update();
-    });
+    idle.current?.();
+    // After the frame, when the app is idle (at most 100 ms later).
+    idle.current = whenIdle(
+      () => {
+        idle.current = undefined;
+        update();
+      },
+      100,
+      16,
+    );
   }, [draw, update]);
   // A new count or row height (another list): draw what it shows.
   const seen = useRef({ count, row });
@@ -212,16 +218,3 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     </ScrollView>
   );
 });
-
-type Idle = (cb: () => void, o?: { timeout: number }) => number;
-const ric = (globalThis as { requestIdleCallback?: Idle }).requestIdleCallback;
-const cic = (globalThis as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
-/** After the frame, when the app is idle (at most 100 ms later); a timer where the platform has no idle callback. */
-function whenIdle(cb: () => void): number {
-  return ric ? ric(cb, { timeout: 100 }) : (setTimeout(cb, 16) as unknown as number);
-}
-function cancelIdle(h: number | undefined): void {
-  if (h === undefined) return;
-  if (cic) cic(h);
-  else clearTimeout(h as unknown as ReturnType<typeof setTimeout>);
-}

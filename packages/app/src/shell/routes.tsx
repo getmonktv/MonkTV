@@ -1,7 +1,7 @@
 // Screen ids → lazy screen modules (screens/<id>/index.tsx, default export) and how the shell frames them.
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { NavEntry, Params, ScreenId } from '../nav';
-import { atRest } from '../ui/keyRest';
+import { atRest, whenIdle } from '../ui/keyRest';
 import type { ScreenProps } from './screen';
 
 type ScreenModule = ComponentType<ScreenProps<never, never>>;
@@ -70,23 +70,21 @@ const PRELOAD: readonly ScreenId[] = [
   'person',
   'service',
 ];
-// Safari has no requestIdleCallback.
-const idle = (f: () => void): void => {
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 2000 });
-  else setTimeout(f, 50);
-};
 /** Every other screen, one per idle moment and only while the keys rest, so a first visit draws at once. On native the
  *  modules are in the bundle and this only evaluates them; on the web it fetches their chunks. A chunk that fails stops
  *  the chain: opening that screen loads it again. */
 export function preloadRoutes(at = 0): void {
   const id = PRELOAD[at];
   if (!id) return;
-  idle(() =>
-    atRest(() => {
-      routes[id].load().then(
-        () => preloadRoutes(at + 1),
-        () => undefined,
-      );
-    }),
+  whenIdle(
+    () =>
+      atRest(() => {
+        routes[id].load().then(
+          () => preloadRoutes(at + 1),
+          () => undefined,
+        );
+      }),
+    2000,
+    50,
   );
 }
