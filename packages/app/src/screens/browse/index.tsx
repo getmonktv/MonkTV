@@ -307,18 +307,19 @@ function Rows({
 
   // ── The hero: the visit's pick from the first row (Trending), once it has answered ──
   const firstList = rows[0] ? lists.get(rows[0].row) : undefined;
+  const firstAnswered = !!firstList && (firstList.titles.length > 0 || firstList.done || listGone(firstList));
   const avail = useAvailable();
   const visit = useMemo(() => {
     const known = visitsOf(catalog)[type];
     if (known) return known;
-    if (!firstList || (!firstList.titles.length && !firstList.done && !listGone(firstList))) return undefined;
+    if (!firstList || !firstAnswered) return undefined;
     const pool = heroPool([firstList.titles]);
     const pick = pickHero(pool, recentHeroes());
     if (!pick) return undefined;
     const out = heroPages(pool, pick);
     visitsOf(catalog)[type] = out;
     return out;
-  }, [catalog, type, firstList]);
+  }, [catalog, type, firstList, firstAnswered]);
   // Picked before Hide unavailable was turned on: without what it hides.
   const pages = useMemo(() => visit && avail.shown(visit), [visit, avail]);
   const {
@@ -448,9 +449,7 @@ function Rows({
     if (saved?.pos !== undefined && !saved.row) gridFocus.want(Math.min(saved.pos, items.length - 1));
     else setGridFirst(`${pre}-cell-0`);
   }, [items, saved, gridFocus, pre]);
-  const settled =
-    !rows[0] ||
-    (!!firstList && (firstList.done || !!firstList.failed || firstList.titles.length > 0 || listGone(firstList)));
+  const settled = !rows[0] || firstAnswered;
   const firstAt = hero || (hasHero && !settled) ? -1 : firstRow(blocks.length, (i) => blocks[i]!.items, mounted);
   useInitialFocus(
     onGrid
