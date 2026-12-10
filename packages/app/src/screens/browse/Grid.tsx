@@ -22,8 +22,6 @@ import {
   Skel,
   Text,
   createListFocus,
-  doesFocusableExist,
-  setFocus,
   themed,
   useUi,
   type GridCellArgs,
@@ -65,9 +63,6 @@ export function usePosterCell(cell: number, posterH: number, ranked: boolean, wa
     [ranked, cell, posterH, watched],
   );
 }
-
-/** A grid's edges on a remote: Left leaves for the menu, the others stay put. */
-const stay = (dir: 'up' | 'down' | 'left' | 'right'): boolean => dir !== 'left';
 
 export default function Grid({ params, saved, save }: ScreenProps<Params, GridSaved>): ReactElement {
   const type: MediaType = params.type === 'series' ? 'series' : 'movie';
@@ -148,7 +143,6 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         focus={focus}
         renderCell={renderCell}
         onPress={onPress}
-        onExit={stay}
         onEndReached={grid.onEndReached}
         emptyText={missing || grid.failed ? t.failed : t.empty}
         more={grid.more}
@@ -171,7 +165,8 @@ interface GridAreaProps<T> {
   focus: ListFocus;
   renderCell(a: GridCellArgs<T>): ReactElement;
   onPress(x: T, pos: number): void;
-  onExit(dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean;
+  /** Up and other extras; see PosterGrid. */
+  onExit?(dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean;
   onEndReached(): void;
   /** Why there is nothing: an empty list, one that failed, no match. */
   emptyText: string;
@@ -213,17 +208,6 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
       {moreButton}
     </FocusGroup>
   ) : undefined;
-  const { onExit } = p;
-  const exit = useCallback(
-    (dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean => {
-      if (dir === 'down' && doesFocusableExist(moreKey)) {
-        void setFocus(moreKey);
-        return true;
-      }
-      return onExit(dir, pos);
-    },
-    [onExit, moreKey],
-  );
   if (!items || !items.length) {
     let body: ReactElement;
     if (!items) {
@@ -288,7 +272,8 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
           focus={p.focus}
           renderCell={p.renderCell}
           onPress={p.onPress}
-          onExit={exit}
+          onExit={p.onExit}
+          footerKey={p.more ? moreKey : undefined}
           onEndReached={p.onEndReached}
           imageOf={posterOf}
           titleOf={asTitle}

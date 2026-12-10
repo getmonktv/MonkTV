@@ -428,9 +428,10 @@ function Rows({
   );
   const onExitGrid = useCallback(
     (dir: 'up' | 'down' | 'left' | 'right') => {
-      // Up from the first line: the filters. Left leaves for the menu; the other edges stay.
-      if (dir === 'up' && !u.stacked) void setFocus(CHIPS);
-      return dir !== 'left';
+      // Up from the first line: the filters.
+      if (dir !== 'up' || u.stacked) return false;
+      void setFocus(CHIPS);
+      return true;
     },
     [u.stacked, CHIPS],
   );

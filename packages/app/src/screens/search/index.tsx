@@ -947,9 +947,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const onPressCell = useCallback((x: Title) => pressTitle(x), [pressTitle]);
   const onExit = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
     // Up from the first line: the filters.
-    if (dir === 'up') void setFocus(CHIPS);
-    // Left leaves for the menu; the other edges stay.
-    return dir !== 'left';
+    if (dir !== 'up') return false;
+    void setFocus(CHIPS);
+    return true;
   }, []);
 
   // ── Layout ──

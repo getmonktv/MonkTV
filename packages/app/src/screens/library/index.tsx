@@ -153,12 +153,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   }, [opened, section]);
   const onExit = useCallback(
     (dir: 'up' | 'down' | 'left' | 'right') => {
-      if (dir === 'up') {
-        toSections();
-        return true;
-      }
-      // Left leaves for the menu; the other edges stay put.
-      return dir !== 'left';
+      if (dir !== 'up') return false;
+      toSections();
+      return true;
     },
     [toSections],
   );

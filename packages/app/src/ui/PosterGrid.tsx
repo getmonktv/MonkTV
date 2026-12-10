@@ -67,8 +67,11 @@ export interface PosterGridProps<T> {
   /** A touch or an OK held `motion.longPressMs` (then OK presses on its release). */
   onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
-  /** Leaving the grid: Up from the first row, Left from the first column. Return true when handled (focus moved). */
+  /** Leaving the grid at an edge. Return true when handled (focus moved or kept). Unhandled, Left goes to geometry (the
+   *  menu), Down to `footerKey` when it exists, and every other edge stays. */
   onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
+  /** The footer's first focus key: Down from the last row goes there. */
+  footerKey?: string;
   /** Called when the focus or the scroll gets near the end (load the next page). */
   onEndReached?(): void;
   /** The title a cell shows: those in view warm their page once the list rests (ui/Poster.tsx `showInView`). */
@@ -78,7 +81,7 @@ export interface PosterGridProps<T> {
   /** Horizontal padding of each row. */
   inset?: number;
   header?: ReactElement;
-  /** After the last row (Search's people). */
+  /** After the last row (GridArea's Load more). */
   footer?: ReactElement;
   /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
   scroll?: object;
@@ -92,7 +95,7 @@ interface CellProps<T> {
 }
 type CellContext<T> = Pick<
   PosterGridProps<T>,
-  'focus' | 'cols' | 'renderCell' | 'onPress' | 'onLongPress' | 'onFocusItem' | 'onExit'
+  'focus' | 'cols' | 'renderCell' | 'onPress' | 'onLongPress' | 'onFocusItem' | 'onExit' | 'footerKey'
 > & {
   count: number;
   width: number;
@@ -126,7 +129,14 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
         (dir === 'down' &&
           pos + ctx.cols >= ctx.count &&
           Math.floor(pos / ctx.cols) === Math.floor((ctx.count - 1) / ctx.cols));
-      if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
+      if (edge) {
+        if (ctx.onExit?.(dir as 'up', pos)) return false;
+        if (dir === 'down' && ctx.footerKey && doesFocusableExist(ctx.footerKey)) {
+          void setFocus(ctx.footerKey);
+          return false;
+        }
+        return dir === 'left';
+      }
       // Inside the grid the neighbour is known by position: no geometry search (norigin would measure every cell).
       // Down into a shorter last row: the last cell.
       const to =
@@ -187,6 +197,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     onLongPress,
     onFocusItem,
     onExit,
+    footerKey,
     onEndReached,
     header,
     footer,
@@ -290,9 +301,24 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       onLongPress,
       onFocusItem,
       onExit,
+      footerKey,
     }),
     // `items`, not only its length: an item changed in place (a list renamed) draws again.
-    [focus, cols, items, cellWidth, gap, renderCell, onPress, onLongPress, onFocusItem, onExit, nearEnd, ahead],
+    [
+      focus,
+      cols,
+      items,
+      cellWidth,
+      gap,
+      renderCell,
+      onPress,
+      onLongPress,
+      onFocusItem,
+      onExit,
+      footerKey,
+      nearEnd,
+      ahead,
+    ],
   );
   const renderItem = useCallback(
     ({ item: start }: { item: number }) => {
