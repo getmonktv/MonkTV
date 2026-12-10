@@ -4,7 +4,7 @@
 // (the sources store's openAll leaves it out).
 import { useEffect, useState } from 'react';
 import type { Row, Title } from '@monktv/catalog';
-import type { AddonCatalog, CatalogItem, Source } from '@monktv/sources';
+import type { AddonCatalog, CatalogItem, Source, SourceEntry } from '@monktv/sources';
 import { sources, useAdultShown, useSources } from '../../state';
 
 /** The app's title for an add-on's item. */
@@ -19,6 +19,8 @@ const titleOf = (i: CatalogItem): Title => ({
 
 /** Rows made this session, by id and name: Home keeps what it loaded by row id. */
 const made = new Map<string, Row>();
+/** The last answer, by the entries and adult setting it was for: Back to Home shows the add-on rows at once. */
+let last: { entries: readonly SourceEntry[]; adult: boolean; rows: readonly Row[] } | undefined;
 
 /** One list's row. Pages follow the add-on's own `skip` (the titles it already gave). */
 function addonRow(source: Source, c: AddonCatalog): Row {
@@ -49,11 +51,15 @@ function addonRow(source: Source, c: AddonCatalog): Row {
 export function useAddonRows(): readonly Row[] {
   const entries = useSources((s) => s.entries);
   const adult = useAdultShown();
-  const [rows, setRows] = useState<readonly Row[]>(NONE);
+  const [rows, setRows] = useState(() => (last && last.entries === entries && last.adult === adult ? last.rows : NONE));
   useEffect(() => {
+    const answer = (list: readonly Row[]): void => {
+      last = { entries, adult, rows: list };
+      setRows((old) => (old.length === list.length && old.every((r, i) => r === list[i]) ? old : list));
+    };
     const listed = entries.filter((e) => e.enabled && e.offers?.rows);
     if (!listed.length) {
-      setRows(NONE);
+      answer(NONE);
       return undefined;
     }
     let live = true;
@@ -72,7 +78,7 @@ export function useAddonRows(): readonly Row[] {
         ),
       )
       .then((all) => {
-        if (live) setRows(all.flat());
+        if (live) answer(all.flat());
       });
     return () => {
       live = false;
