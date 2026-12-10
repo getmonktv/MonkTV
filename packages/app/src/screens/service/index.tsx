@@ -7,18 +7,7 @@ import type { MediaType, Row as CatalogRow, Title } from '@monktv/catalog';
 import { useStrings } from '../../i18n';
 import { useLatest, type Params } from '../../nav';
 import { useAvailable, useCatalog } from '../../state';
-import {
-  BackPage,
-  Button,
-  FocusGroup,
-  Img,
-  Row,
-  Text,
-  color,
-  getCurrentFocusKey,
-  ringRoom,
-  type CardItem,
-} from '../../ui';
+import { BackPage, Button, FocusGroup, Img, Row, Text, color, getCurrentFocusKey, type CardItem } from '../../ui';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { firstRow } from '../home/model';
 import { strings } from './strings';
@@ -170,10 +159,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
   const tile = u.size(56, 96);
   return (
     <BackPage top={frame.top} bottom={frame.bottom} testID="screen-service">
-      <View
-        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter - ringRoom(u) }}
-        testID="service-header"
-      >
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }} testID="service-header">
         <View
           style={{
             width: tile,
@@ -196,7 +182,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
         </View>
       </View>
       {failed ? (
-        <View style={{ paddingHorizontal: u.gutter - ringRoom(u), marginTop: u.size(20, 40) }}>
+        <View style={{ paddingHorizontal: u.gutter, marginTop: u.size(20, 40) }}>
           <Text variant="body" style={{ marginBottom: u.size(12, 24) }} testID="service-failed">
             {t.failed}
           </Text>
@@ -216,8 +202,7 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
       ) : (
         ROWS.map((r) =>
           data[r.key] === null || (items[r.key] && !items[r.key]!.length) ? null : (
-            // Across the whole width: the page's ring room is the row's own.
-            <View key={r.key} style={{ marginTop: u.size(12, 24), marginHorizontal: -ringRoom(u) }}>
+            <View key={r.key} style={{ marginTop: u.size(12, 24) }}>
               <Row
                 id={`service-${r.key}`}
                 focusPrefix={`service-${r.key}`}

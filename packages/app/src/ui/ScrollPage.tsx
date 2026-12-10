@@ -1,7 +1,8 @@
 // A vertical page that brings the control the remote focuses to its middle (a click never scrolls it). It keeps room
 // for the focus ring (and a focused control's lift) on every side, which the scroll view would otherwise clip: a
-// page's content is inset by at least that room, `fit` (a sheet, sized to its content up to the room it has) draws
-// past its box by it. A page with `keep` comes back where the finger left it when the shell remounts it (a theme change).
+// page's content is inset by at least that room (a `bleed` page only at its top and bottom), `fit` (a sheet, sized to
+// its content up to the room it has) draws past its box by it. A page with `keep` comes back where the finger left it
+// when the shell remounts it (a theme change).
 import {
   createContext,
   useCallback,
@@ -56,6 +57,7 @@ export function ScrollPage({
   fit,
   keep,
   keepTop,
+  bleed,
   testID,
 }: {
   children: ReactNode;
@@ -69,6 +71,9 @@ export function ScrollPage({
   /** The page stays at its top while the focused control fits in view there (a header with no control stays in
    *  view); else the control comes to the middle. */
   keepTop?: boolean;
+  /** The content runs from edge to edge. Its blocks keep their own room for the ring at the sides (a row's inset, a
+   *  block's gutter). Only the top and bottom are floored at the ring room. */
+  bleed?: boolean;
   testID?: string;
 }): ReactElement {
   const u = useUi();
@@ -156,7 +161,7 @@ export function ScrollPage({
     >
       <RevealContext.Provider value={reveal}>
         <PageScrollContext.Provider value={pageScroll}>
-          <View ref={body} style={fit ? [{ padding: pad }, contentStyle] : inset(contentStyle, pad)}>
+          <View ref={body} style={fit ? [{ padding: pad }, contentStyle] : inset(contentStyle, pad, bleed)}>
             {children}
           </View>
         </PageScrollContext.Provider>
@@ -165,14 +170,18 @@ export function ScrollPage({
   );
 }
 
-/** `style` with each side's padding at least `pad`. */
-function inset(style: StyleProp<ViewStyle>, pad: number): ViewStyle {
+/** `style` with each side's padding at least `pad` (`bleed`: only the top and bottom). */
+function inset(style: StyleProp<ViewStyle>, pad: number, bleed?: boolean): ViewStyle {
   const s = StyleSheet.flatten(style) ?? {};
   const side = (own: ViewStyle['padding']): number => Math.max(typeof own === 'number' ? own : 0, pad);
-  return {
+  const ends = {
     ...s,
     paddingTop: side(s.paddingTop ?? s.paddingVertical ?? s.padding),
     paddingBottom: side(s.paddingBottom ?? s.paddingVertical ?? s.padding),
+  };
+  if (bleed) return ends;
+  return {
+    ...ends,
     paddingLeft: side(s.paddingLeft ?? s.paddingStart ?? s.paddingHorizontal ?? s.padding),
     paddingRight: side(s.paddingRight ?? s.paddingEnd ?? s.paddingHorizontal ?? s.padding),
   };

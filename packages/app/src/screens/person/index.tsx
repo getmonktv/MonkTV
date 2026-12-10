@@ -20,7 +20,6 @@ import {
   Text,
   color,
   getCurrentFocusKey,
-  ringRoom,
   type CardItem,
 } from '../../ui';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
@@ -192,8 +191,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const loading = (!person && !failed) || (!!person && !listed);
   const row = (key: 'known' | 'all', title: string, items: CardItem[]): ReactElement | null =>
     loading || items.length ? (
-      // Across the whole width: the page's ring room is the row's own.
-      <View style={{ marginTop: u.size(16, 32), marginHorizontal: -ringRoom(u) }}>
+      <View style={{ marginTop: u.size(16, 32) }}>
         <Row
           id={`person-${key}`}
           focusPrefix={`person-${key}`}
@@ -214,7 +212,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
         style={{
           flexDirection: stacked ? 'column' : 'row',
           alignItems: stacked ? 'stretch' : 'flex-start',
-          paddingHorizontal: u.gutter - ringRoom(u),
+          paddingHorizontal: u.gutter,
         }}
       >
         {facts}

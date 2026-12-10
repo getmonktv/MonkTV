@@ -238,6 +238,7 @@ export function BackPage({
       ) : null}
       <ScrollPage
         keepTop
+        bleed
         contentStyle={{
           paddingTop: u.stacked ? 0 : top + u.px(64),
           paddingBottom: bottom + u.size(24, 64),
