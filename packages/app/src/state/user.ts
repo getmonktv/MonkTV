@@ -5,6 +5,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
+import { moveName } from './settings';
 
 export interface LastUsed {
   sourceId: string;
@@ -393,17 +394,17 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     favouriteChannels,
     moveFavouriteChannel(key, to) {
       const favs = favouriteChannels();
-      const i = favs.findIndex((e) => e.key === key);
-      if (i < 0) return;
-      const j = to === 'top' ? 0 : Math.max(0, Math.min(favs.length - 1, i + to));
-      if (j === i) return;
-      const order = favs.slice();
-      order.splice(j, 0, order.splice(i, 1)[0]!);
+      const keys = moveName(
+        favs.map((e) => e.key),
+        key,
+        to,
+      );
+      if (keys.every((k, n) => k === favs[n]!.key)) return;
       // The list's order is its favAt order: the same times, given out again in the new order.
       const times: number[] = [];
       for (const e of favs) times.push(Math.max(e.favAt ?? e.at, (times[times.length - 1] ?? -Infinity) + 1));
       const next = { ...store.getState().entries };
-      order.forEach((e, n) => (next[e.key] = { ...e, favAt: times[n]! }));
+      keys.forEach((k, n) => (next[k] = { ...next[k]!, favAt: times[n]! }));
       store.setState({ entries: next });
       later();
     },
