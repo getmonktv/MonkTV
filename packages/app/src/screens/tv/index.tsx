@@ -100,6 +100,7 @@ import {
   days,
   glide,
   inSpan,
+  inWindow,
   kept,
   okAction,
   openingStart,
@@ -283,7 +284,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     (steps: number) => {
       const x = store.getState();
       const start = shiftStart(x.start, steps, nowSec(), x.win);
-      return moveTo(start, Math.max(start, Math.min(start + x.win - 1, x.time + (start - x.start))));
+      return moveTo(start, inWindow(x.time + (start - x.start), start, x.win));
     },
     [store, moveTo],
   );
@@ -316,7 +317,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       const row = latest.current.rows.at(pos);
       if (!row) return false;
       const x = store.getState();
-      const tt = Math.max(x.start, Math.min(x.start + x.win - 1, x.time));
+      const tt = inWindow(x.time, x.start, x.win);
       const progs = progsOf(row, tt - NEAR_SEC, tt + NEAR_SEC);
       const at = programmeAt(progs, tt);
       const to = at >= 0 ? progs[at + dir] : undefined;
@@ -342,7 +343,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   useEffect(() => stopGlide, [stopGlide]);
   const settle = useCallback(() => {
     const x = store.getState();
-    const time = Math.max(x.start, Math.min(x.start + x.win - 1, x.time));
+    const time = inWindow(x.time, x.start, x.win);
     if (time !== x.time) store.setState({ time });
   }, [store]);
   const base = useRef(0);
@@ -1190,7 +1191,7 @@ function Band({
   const g = row ? guides.get(row.source.entry.id) : undefined;
   const read = useGuideFor(g, row?.channel.id);
   const progs = useMemo(
-    () => (row ? windowOf(g, row.channel.id, time - 6 * 3600, time + 6 * 3600) : undefined),
+    () => (row ? windowOf(g, row.channel.id, time - NEAR_SEC, time + NEAR_SEC) : undefined),
     // `read`: the row's programmes were read.
     [g, row, time, read],
   );

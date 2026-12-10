@@ -22,6 +22,10 @@ export const openingStart = (now: number, lead: number): number => now - lead;
 export const clampStart = (start: number, now: number, win: number): number =>
   Math.max(snapTime(now - RANGE_SEC), Math.min(snapTime(now + RANGE_SEC - win), start));
 
+/** `t` kept inside the window [start, start + win). */
+export const inWindow = (t: number, start: number, win: number): number =>
+  Math.max(start, Math.min(start + win - 1, t));
+
 /** The window moved by `steps` × 30 min from the half hour it starts in (or after, going back), kept in range. */
 export function shiftStart(start: number, steps: number, now: number, win: number): number {
   return clampStart((steps > 0 ? snapTime(start) : snapUp(start)) + steps * SNAP_SEC, now, win);
