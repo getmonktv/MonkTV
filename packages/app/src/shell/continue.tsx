@@ -44,7 +44,8 @@ export function useContinueCards(cont: readonly ContinueEntry[], large = false):
 }
 
 /** A held Continue watching card's menu. `play(e, true)` plays it from the start (offered when it resumes), `open` opens
- *  its title page (a series' on the episode's season), `onRemove` runs just before it leaves Continue watching (the focus' next place). */
+ *  its title page (a series' on the episode's season), `onRemove` runs just before it leaves Continue watching (the
+ *  focus' next place). */
 export function ContinueMenu({
   id,
   entry,

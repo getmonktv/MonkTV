@@ -385,9 +385,8 @@ versions.
 - **Opening a title** (drawn from what is in memory, then merged): `state/app.ts` `warmTitle` is
   called for the title the user rests on (`ui/Poster.tsx` `TitleNote`: a card focused at rest, or held by a finger
   80 ms, `HeldCell` in grids; a fling never) and by `openTitle` at the press, which every screen reaches through
-  `shell/screen.ts` `showTitle`. It starts the catalog's detail (kept as
-  `knownTitle`) and prefetches the list's backdrop, then the detail's backdrop and (by night) logo, at the URLs the
-  title page asks. One title at a time: the next one aborts the last, and so does the focus or the finger leaving
+  `shell/screen.ts` `showTitle`. It starts the catalog's detail (kept as `knownTitle`) and prefetches the list's
+  backdrop, then the detail's backdrop and (by night) logo, at the URLs the title page asks. One title at a time: the next one aborts the last, and so does the focus or the finger leaving
   (`coolTitle`) unless it was opened. The page then takes the known detail in its first frame; `ui/Logo.tsx` decides
   on a logo the device has in memory at once, with no fade; the backdrop is the card's until the detail answers
   (never a poster swapped for a backdrop); a series' season bar and episodes are skeletons until the detail.
@@ -431,9 +430,9 @@ versions.
 - **Card actions** (`shell/CardMenu.tsx`): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
   on a Continue watching card that resumes (the title page's Play resumes; it has no Start over). A Continue
-  watching card (its tap plays) also has More info, second: it opens complete with
-  `showTitle(e.title, e.season)`, a series' on the episode's season (`params.season`); its lines are `<id>-details`, since `home-info`
-  is the billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
+  watching card (its tap plays) also has More info, second: it opens complete with `showTitle(e.title, e.season)`, a
+  series' on the episode's season (`params.season`); its lines are `<id>-details`, since `home-info` is the
+  billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
   focus goes back to the card.
 - **Held presses** (every `onLongPress`: card actions, Library covers, channels and categories, a Play order row's
