@@ -140,15 +140,6 @@ export function accountLine(
   return { expires: a.expires, expired: !!a.expires && a.expires * 1000 < now, connections: a.connections };
 }
 
-/** When the last sync ran, relative to `now`: 'today' or another day. */
-export function syncDay(at: number, now: number): 'today' | 'before' {
-  const a = new Date(at),
-    b = new Date(now);
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-    ? 'today'
-    : 'before';
-}
-
 /** What a source's Guide section says from its last sync: the guide in use (where it came from, its channels with
  *  programmes, the day most of them reach), no guide at all, or why its links gave none (`kept`: when the guide still
  *  in use was stored). Undefined before a sync said. */

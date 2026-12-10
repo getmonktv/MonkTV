@@ -71,6 +71,7 @@ import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
 import { reasonOf } from '../../state/sources';
 import { useHintToast } from '../../shell/hints';
+import { nearDay } from '../../live/grid';
 import { AppButton, Page, after } from './controls';
 import {
   ADD_KEY,
@@ -85,7 +86,6 @@ import {
   rowState,
   shiftLabel,
   sourcesValue,
-  syncDay,
   type GroupRow,
 } from './model';
 import { strings, type SettingsStrings } from './strings';
@@ -483,7 +483,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         : last
           ? {
               text:
-                syncDay(last, Date.now()) === 'today'
+                nearDay(last / 1000, Date.now() / 1000) === 'today'
                   ? t.syncedToday.replace('{time}', formatTime(last / 1000, lang))
                   : t.synced.replace('{date}', formatDate(last / 1000, lang)),
               tone: 'bone',

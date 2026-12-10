@@ -19,7 +19,6 @@ import {
   shiftLabel,
   sourcesFocus,
   sourcesValue,
-  syncDay,
   secondChoice,
   secondPatch,
   textChoice,
@@ -264,11 +263,5 @@ describe('settings model', () => {
     expect(secondPatch('it', { textLanguages: ['it'] })).toEqual({ textLanguages: ['it'] });
     expect(withCurrent(['', 'en'], 'ja')).toEqual(['', 'en', 'ja']);
     expect(withCurrent(['', 'en'], 'en')).toEqual(['', 'en']);
-  });
-
-  it('tells today from another day', () => {
-    const now = new Date(2026, 11, 1, 18).getTime();
-    expect(syncDay(new Date(2026, 11, 1, 1).getTime(), now)).toBe('today');
-    expect(syncDay(new Date(2026, 10, 30, 23).getTime(), now)).toBe('before');
   });
 });
