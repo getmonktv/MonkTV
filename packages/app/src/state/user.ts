@@ -5,6 +5,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
+import type { Channel } from '@monktv/sources';
 import { moveName } from './settings';
 
 export interface LastUsed {
@@ -93,6 +94,14 @@ export function channelKeyParts(key: string): { sourceId: string; id: string } |
   return key.startsWith(LIVE) && i > LIVE.length
     ? { sourceId: key.slice(LIVE.length, i), id: key.slice(i + 1) }
     : undefined;
+}
+
+/** Only what Favourites and Recent need from a channel of the source `sourceId`. */
+export function channelSnapshot(sourceId: string, c: Channel): ChannelSnap {
+  const out: ChannelSnap = { sourceId, id: c.id, name: c.name };
+  if (c.logo) out.logo = c.logo;
+  if (c.number !== undefined) out.number = c.number;
+  return out;
 }
 
 /** Whole minutes left of a started title, at least 1 (Home and the title page say the same). Undefined without a

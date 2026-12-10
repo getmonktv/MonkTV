@@ -19,6 +19,7 @@ import {
   type Playing,
 } from '../play';
 import { sources, user, useKids, useSources, useUser } from '../state';
+import { channelSnapshot } from '../state/user';
 import {
   font,
   Chip,
@@ -191,16 +192,7 @@ export function Star({ size, on }: { size: number; on: boolean }): ReactElement 
 }
 
 export function toggleFavourite(row: LiveRow): void {
-  const c = row.channel;
-  user.toggleFavourite(row.key, {
-    channel: {
-      sourceId: row.source.entry.id,
-      id: c.id,
-      name: c.name,
-      ...(c.logo ? { logo: c.logo } : {}),
-      ...(c.number !== undefined ? { number: c.number } : {}),
-    },
-  });
+  user.toggleFavourite(row.key, { channel: channelSnapshot(row.source.entry.id, row.channel) });
 }
 
 /** The user key of the channel that plays (or opens) live, not catch-up. */

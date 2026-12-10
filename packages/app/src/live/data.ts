@@ -22,7 +22,7 @@ import {
   useUser,
   type UserEntry,
 } from '../state';
-import { channelKeyParts } from '../state/user';
+import { channelKeyParts, channelSnapshot } from '../state/user';
 import {
   buildRail,
   createEpgBatcher,
@@ -179,19 +179,10 @@ export function startLive(): void {
     const p = s.playing;
     if (!p || p.kind !== 'channel' || s.working || s.failure) return;
     if (prev.playing === p && !prev.working) return;
-    const c = p.channel;
     user.setLastUsed(
       p.userKey,
-      { sourceId: p.sourceId, key: c.id },
-      {
-        channel: {
-          sourceId: p.sourceId,
-          id: c.id,
-          name: c.name,
-          ...(c.logo ? { logo: c.logo } : {}),
-          ...(c.number !== undefined ? { number: c.number } : {}),
-        },
-      },
+      { sourceId: p.sourceId, key: p.channel.id },
+      { channel: channelSnapshot(p.sourceId, p.channel) },
     );
   });
 }
