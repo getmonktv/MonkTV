@@ -28,6 +28,7 @@ import {
   usePress,
   type Ui,
   glides,
+  offsetToShow,
 } from '../../ui';
 import type { EpisodeRef } from '../../play';
 import { strings } from './strings';
@@ -282,11 +283,10 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
     const b = pillBox.current[i],
       v = pillView.current;
     if (!b || !v.w) return;
-    const to =
-      b.x - u.gutter < v.x ? b.x - u.gutter : b.x + b.w + u.gutter > v.x + v.w ? b.x + b.w + u.gutter - v.w : undefined;
-    if (to === undefined) return;
-    v.x = Math.max(0, to);
-    pills.current?.scrollTo({ x: v.x, animated: glides() });
+    const to = offsetToShow(v.x, v.w, b.x, b.w, u.gutter);
+    if (to === v.x) return;
+    v.x = to;
+    pills.current?.scrollTo({ x: to, animated: glides() });
   };
   const pick = useCallback(
     (i: number, now: boolean) => {
