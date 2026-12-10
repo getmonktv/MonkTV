@@ -12,9 +12,11 @@ cd "$W" && pnpm run build:tizen > /dev/null
 D=$W/dist/tizen
 [ -f "$D/config.xml" ] && [ -f "$D/index.html" ] && [ -f "$D/icon.png" ] || { echo "dist/tizen lacks config.xml, index.html or icon.png" >&2; exit 1; }
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-cp -R "$D/." "$TMP/"
-tizen package -t wgt ${PROFILE:+-s "$PROFILE"} -o "$TMP/out" -- "$TMP" > "$TMP/package.log" 2>&1 || { tail -20 "$TMP/package.log"; exit 1; }
+# The package's source holds only the build: the log and the output sit beside it.
+mkdir "$TMP/src" && cp -R "$D/." "$TMP/src/"
+tizen package -t wgt ${PROFILE:+-s "$PROFILE"} -o "$TMP/out" -- "$TMP/src" > "$TMP/package.log" 2>&1 || { tail -20 "$TMP/package.log"; exit 1; }
 WGT=$(ls "$TMP"/out/*.wgt | head -1)
-# Signed: author and distributor signatures are in the package.
-unzip -l "$WGT" | grep -q 'author-signature.xml' && unzip -l "$WGT" | grep -q 'signature1.xml' || { echo "the package is not signed" >&2; exit 1; }
+# Signed: author and distributor signatures are in the package. The listing is read whole: grep -q would close the pipe.
+L=$(unzip -l "$WGT")
+grep -q 'author-signature.xml' <<<"$L" && grep -q 'signature1.xml' <<<"$L" || { echo "the package is not signed" >&2; exit 1; }
 cp "$WGT" "$TO"; ls -lh "$TO" | awk '{print $5}'
