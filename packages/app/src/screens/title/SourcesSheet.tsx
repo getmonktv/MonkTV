@@ -34,7 +34,7 @@ import {
 } from '../../ui';
 import { player, usePlay } from '../../play';
 import type { EpisodeRef } from '../../play';
-import { panelOf, type Group, type Shown } from './logic';
+import { panelOf, type Group } from './logic';
 import { strings, type TitleStrings } from './strings';
 
 const SHEET = 'title-src';
@@ -45,23 +45,26 @@ const formatName = (c: Candidate): string | undefined =>
   c.format && c.format !== 'other' ? c.format.toUpperCase() : undefined;
 
 const Item = memo(function Item({
-  shown,
+  candidate: c,
+  no,
+  source,
   focusKey,
   pinned,
   onPick,
   t,
   u,
 }: {
-  shown: Shown;
+  candidate: Candidate;
+  /** The device cannot play it. */
+  no: boolean;
+  source: Source;
   focusKey: string;
   /** The chip of the item pinned on top. */
   pinned?: string;
-  onPick(): void;
+  onPick(s: Source, c: Candidate): void;
   t: TitleStrings;
   u: Ui;
 }): ReactElement {
-  const c = shown.candidate;
-  const no = shown.support === 'no';
   const format = formatName(c);
   const reason = no ? (format ? t.cannotPlay.replace('{format}', format) : t.cannotPlayThis) : undefined;
   const chip = { marginRight: u.size(6, 10), marginTop: u.size(6, 10) };
@@ -71,7 +74,7 @@ const Item = memo(function Item({
       ringRadius={u.radius.panel}
       testID={focusKey}
       label={c.label}
-      onPress={() => (reason ? toast(reason, 'error') : onPick())}
+      onPress={() => (reason ? toast(reason, 'error') : onPick(source, c))}
       focusStyle={{ backgroundColor: color.cardFocus }}
       style={{
         ...surface(color),
@@ -168,9 +171,11 @@ function GroupView({
       {items.map((x, pos) => (
         <Item
           key={pos}
-          shown={x}
+          candidate={x.candidate}
+          no={x.support === 'no'}
+          source={g.source}
           focusKey={`${SHEET}-${g.index}-${pos}`}
-          onPick={() => onPick(g.source, x.candidate)}
+          onPick={onPick}
           t={t}
           u={u}
         />
@@ -318,10 +323,12 @@ export function SourcesSheet({
               {panel.pinned.source.entry.name}
             </Text>
             <Item
-              shown={panel.pinned.item}
+              candidate={panel.pinned.item.candidate}
+              no={panel.pinned.item.support === 'no'}
+              source={panel.pinned.source}
               focusKey={`${SHEET}-pin`}
               pinned={playing ? t.playingNow : t.lastUsed}
-              onPick={() => pick(panel.pinned!.source, panel.pinned!.item.candidate)}
+              onPick={pick}
               t={t}
               u={u}
             />
