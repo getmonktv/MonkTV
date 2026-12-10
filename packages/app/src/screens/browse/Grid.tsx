@@ -273,7 +273,7 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
           renderCell={p.renderCell}
           onPress={p.onPress}
           onExit={p.onExit}
-          footerKey={p.more ? moreKey : undefined}
+          footerKey={moreKey}
           onEndReached={p.onEndReached}
           imageOf={posterOf}
           titleOf={asTitle}
