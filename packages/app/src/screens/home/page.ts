@@ -74,10 +74,10 @@ export function useHero(
 }
 
 /** Rows of fixed heights (`tops`: where each starts, then where the last ends) under the page's lead (a phone's
- *  billboard, measured by `onLead`). `seen`: the rows in view; `rested`: the view once it rested (keys: after the key
- *  rest, so a held key mounts and loads nothing; touch: at once, one commit per row crossed); `mounted`: the rows that
- *  draw their cards. The remote's row stays at the top of the rows, also when a row above it appears or goes, until a
- *  wheel or a finger scrolls; Up and Down go to the next row that can take the focus, by order. */
+ *  billboard, measured by `onLead`). `rested`: the rows in view once the view rested (keys: after the key rest, so a
+ *  held key mounts and loads nothing; touch: at once, one commit per row crossed); `mounted`: the rows that draw their
+ *  cards. The remote's row stays at the top of the rows, also when a row above it appears or goes, until a wheel or a
+ *  finger scrolls; Up and Down go to the next row that can take the focus, by order. */
 export function useRowWindow(
   blocks: readonly { id: string; items: readonly unknown[] | undefined }[],
   tops: readonly number[],
@@ -167,7 +167,7 @@ export function useRowWindow(
     // Up from the first row: the billboard.
     return undefined;
   }, []);
-  return { scroll, ids, seen, rested, mounted, focusedRow, onScroll, onLead, focusRow, nextRow };
+  return { scroll, ids, rested, mounted, focusedRow, onScroll, onLead, focusRow, nextRow };
 }
 
 /** Plays a title in the player, `leave`ing the page first: a Continue watching entry from where it stopped (a next
