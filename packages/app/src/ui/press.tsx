@@ -381,11 +381,16 @@ export type Corners = number | readonly [top: number, bottom: number];
 /** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element, its corners `radius` and the
  *  ring's own width and gap; hidden while a TV's pointer shows. It moves at once (never animated). Tests find the
  *  focused control as the parent of the view with testID "ring". */
-export function Ring({ u, radius, on = true }: { u: Ui; radius: Corners; on?: boolean }): ReactElement | null {
+export function Ring(p: { u: Ui; radius: Corners; on?: boolean }): ReactElement | null {
+  // Only a shown ring listens to the pointer: the hundreds of unfocused controls on a page keep no subscription.
+  return p.on === false ? null : <RingOn u={p.u} radius={p.radius} />;
+}
+
+function RingOn({ u, radius }: { u: Ui; radius: Corners }): ReactElement | null {
   const p = usePalette();
   // A TV's pointer shows (webOS's Magic Remote): the fill flip stays, the ring hides until a key.
   const pointer = useStore(keyRest, (s) => u.tv && s.pointer);
-  if (!on || pointer) return null;
+  if (pointer) return null;
   const out = u.ring + u.ringGap;
   const [top, bottom] = typeof radius === 'number' ? [radius, radius] : radius;
   return (
