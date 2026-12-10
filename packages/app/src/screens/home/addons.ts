@@ -1,6 +1,7 @@
 // Add-on catalogs as Home rows: each list of an enabled add-on that offers rows becomes a row
 // "{list} · {add-on}", after the built-in rows until the user moves it. Its titles are IMDb titles ('imdb:tt…'), opened
-// like any other. Only catalog requests (metadata), never a stream; an adult add-on's rows hide with adult content.
+// like any other. Only catalog requests (metadata), never a stream; an adult add-on's rows hide with adult content
+// (the sources store's openAll leaves it out).
 import { useEffect, useState } from 'react';
 import type { Row, Title } from '@monktv/catalog';
 import type { AddonCatalog, CatalogItem, Source } from '@monktv/sources';
@@ -56,19 +57,23 @@ export function useAddonRows(): readonly Row[] {
       return undefined;
     }
     let live = true;
-    void Promise.all(
-      listed.map(async (e) => {
-        try {
-          const s = await sources.open(e);
-          if (!s.catalogs || (!adult && s.adult && (await s.adult()))) return [];
-          return (await s.catalogs()).map((c) => addonRow(s, c));
-        } catch {
-          return [];
-        }
-      }),
-    ).then((all) => {
-      if (live) setRows(all.flat());
-    });
+    void sources
+      .openAll(listed)
+      .then((open) =>
+        Promise.all(
+          open.map((s) =>
+            s.catalogs
+              ? s
+                  .catalogs()
+                  .then((cs) => cs.map((c) => addonRow(s, c)))
+                  .catch(() => NONE)
+              : NONE,
+          ),
+        ),
+      )
+      .then((all) => {
+        if (live) setRows(all.flat());
+      });
     return () => {
       live = false;
     };

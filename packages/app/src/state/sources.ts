@@ -86,8 +86,10 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   /** The opened Source of an entry (cached). */
   open(entry: SourceEntry): Promise<Source>;
   get(id: string): Promise<Source | undefined>;
-  /** Enabled sources that give video, opened, in the user's order. One that fails to open is left out, and so is an
-   *  adult one while adult content is hidden. */
+  /** These entries' sources, opened, in this order. One that fails to open is left out, and so is an adult one while
+   *  adult content is hidden. */
+  openAll(list: readonly SourceEntry[]): Promise<Source[]>;
+  /** Enabled sources that give video, openAll()'d, in the user's order. */
   enabled(): Promise<Source[]>;
   /** Those, the enabled extras with subtitles and the built-in add-ons that are on: whatever may offer subtitles. */
   withAddons(): Promise<Source[]>;
@@ -112,7 +114,7 @@ interface SyncEnv {
   playback: Pick<Playback, 'state' | 'subscribe'>;
   visible(): boolean;
   onVisibility(h: (v: boolean) => void): () => void;
-  /** Adult content is hidden: sources that are all adult (Source.adult) are left out of enabled(). */
+  /** Adult content is hidden: sources that are all adult (Source.adult) are left out of openAll(). */
   hideAdult?(): boolean;
   /** A source was removed: what the user set for it elsewhere goes too. */
   removed?(id: string): void;
@@ -164,8 +166,6 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     void kv.set(KEY, all).catch(() => undefined);
   };
 
-  /** The opened sources of these entries. One that fails to open is left out, and so is an adult one while adult content
-   *  is hidden. */
   const openAll = async (list: readonly SourceEntry[]): Promise<Source[]> => {
     const hide = !!env.hideAdult?.();
     const out = await Promise.all(
@@ -425,6 +425,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       store.setState({ guides: store.getState().guides + 1 });
     },
     open,
+    openAll,
     async get(id) {
       const e = store.getState().entries.find((x) => x.id === id);
       return e && open(e).catch(() => undefined);
