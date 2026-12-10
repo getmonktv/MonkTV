@@ -635,7 +635,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // Wide screens: the row the remote is in (Row draws its heading bone, the others ash, on TVs).
   const [inRows, setInRows] = useState(false);
   const inset = u.gutter;
-  const about = large ? <About title={hero} detail={detail} /> : null;
+  // Kept while the hero and its detail stay: the focused Row it is the footer of keeps its memo.
+  const about = useMemo(() => (large ? <About title={hero} detail={detail} /> : null), [large, hero, detail]);
   const rows = (
     // Wide: room below the last row, so that it too can scroll to the top of the rows.
     <FocusGroup
