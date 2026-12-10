@@ -3,7 +3,7 @@
 // categories are matched by the Live model (the same ranking as Live's filter).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
-import { channelLabel, foldText, type Programme } from '@monktv/sources';
+import { channelLabel, foldText, type Channel, type Programme } from '@monktv/sources';
 import type { Title } from '@monktv/catalog';
 import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '../../live/model';
 
@@ -180,7 +180,7 @@ export async function searchProgrammes(
   if (!programmeQuery(query)) return { onNow: [], later: [] };
   const per = await Promise.all(
     data.map(async (d) => {
-      if (!d.guide) return { d, hits: [], at: [] as number[][] };
+      if (!d.guide) return { d, hits: [], at: [] as number[][], chans: new Map<number, Channel | undefined>() };
       const hits = await d.guide.search(query, now, now + PROGRAMME_AHEAD, PROGRAMME_LIST * 3, signal);
       // Where each hit's channels are, those that show.
       const sid = d.source.entry.id;
@@ -188,19 +188,30 @@ export async function searchProgrammes(
       const found = await d.list.find(ids);
       let k = 0;
       const at = hits.map((h) => h.channelIds.map(() => found[k++]!).filter((pos) => shows(all, sid, pos)));
-      return { d, hits, at };
+      // Each hit's first channel read once, in list order: a page is read once, not once per hit.
+      const chans = new Map<number, Channel | undefined>();
+      const firsts = at
+        .filter((p) => p.length > 0)
+        .map((p) => p[0]!)
+        .sort((x, y) => x - y);
+      for (const pos of firsts) {
+        if (chans.has(pos)) continue;
+        chans.set(pos, await d.list.read(pos));
+        if (signal.aborted) break;
+      }
+      return { d, hits, at, chans };
     }),
   );
+  // A newer query took over: what this one found is not shown.
+  if (signal.aborted) return { onNow: [], later: [] };
   const seen = new Set<string>();
   const out: ProgrammeResult[] = [];
-  for (const { d, hits, at } of per) {
+  for (const { d, hits, at, chans } of per) {
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i]!,
         places = at[i]!;
       if (!places.length) continue;
-      const c = await d.list.read(places[0]!);
-      // A newer query took over: what this one found is not shown.
-      if (signal.aborted) return { onNow: [], later: [] };
+      const c = chans.get(places[0]!);
       if (!c) continue;
       const row: LiveRow = liveRow(d.source, c);
       const p = h.programme;
