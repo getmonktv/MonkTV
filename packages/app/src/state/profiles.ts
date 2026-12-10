@@ -160,6 +160,8 @@ export interface ProfilesStore extends StoreApi<ProfilesState> {
   edit(id: string, patch: Partial<Omit<Profile, 'id'>>): void;
   /** Gives a profile its own photo (a data URL), or takes it away (undefined). */
   setPhoto(id: string, photo: string | undefined): Promise<void>;
+  /** A profile's own photo (a data URL), if it has one. */
+  photo(id: string): Promise<string | undefined>;
   /** Removes a profile and its user data; never the one in use or the last one. */
   remove(id: string): Promise<void>;
   /** Marks `id` as the profile in use and closes the picker, or keeps it up (`picking`) in the same update, so nothing of
@@ -230,6 +232,10 @@ export function createProfiles(kv: Kv): ProfilesStore {
         return;
       }
       api.edit(id, { photo: photo ? Date.now() : 0 });
+    },
+    async photo(id) {
+      const v = await kv.get<unknown>(photoKey(id));
+      return typeof v === 'string' ? v : undefined;
     },
     async remove(id) {
       const s = store.getState();

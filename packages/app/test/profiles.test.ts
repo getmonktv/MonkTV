@@ -75,6 +75,7 @@ describe('profiles', () => {
 
     await profiles.setPhoto('p-1', 'data:image/jpeg;base64,AAAA');
     expect(kv.data.get(photoKey('p-1'))).toBeDefined();
+    expect(await profiles.photo('p-1')).toBe('data:image/jpeg;base64,AAAA');
     expect(profiles.getState().list[1]!.photo).toBeGreaterThan(0);
     await profiles.setPhoto('p-1', undefined);
     expect(kv.data.has(photoKey('p-1'))).toBe(false);

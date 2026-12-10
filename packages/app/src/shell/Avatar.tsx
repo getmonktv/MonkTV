@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useStrings } from '../i18n';
 import { Picture, lru, platform } from '../platform';
-import { AVATAR_COLORS, AVATAR_GROUPS, photoKey, profiles, type AvatarId, type Profile } from '../state';
+import { AVATAR_COLORS, AVATAR_GROUPS, profiles, type AvatarId, type Profile } from '../state';
 import { avatarArt } from '../ui/avatars';
 import {
   AvatarArt,
@@ -43,9 +43,9 @@ function usePhoto(id: string | undefined, version: number | undefined): string |
   useEffect(() => {
     if (!key || !id || photos.get(key)) return;
     let live = true;
-    platform.kv.get<string>(photoKey(id)).then(
+    profiles.photo(id).then(
       (v) => {
-        if (typeof v !== 'string') return;
+        if (v === undefined) return;
         photos.set(key, v);
         if (live) loaded((n) => n + 1);
       },

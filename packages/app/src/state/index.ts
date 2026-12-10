@@ -55,7 +55,6 @@ export {
   isDraft,
   stepsOf,
   type SetupStep,
-  photoKey,
   recentKey,
   type Profile,
 } from './profiles';
