@@ -37,7 +37,7 @@ import {
   PAGE,
   state,
 } from './store';
-import { abortError, bisect, childController, isAbort, pacer, raceAbort } from './util';
+import { abortError, bisect, childController, hash, isAbort, pacer, raceAbort } from './util';
 import { guideRows, PagedGuide } from '../xmltv/guide';
 import type { GuideData, GuideRow, TextPage } from '../xmltv/guide';
 
@@ -179,13 +179,6 @@ async function loadGuide(id: string, shift: number): Promise<Guide | undefined> 
     return whole && !Array.isArray(whole) && whole.b ? PagedGuide.of(whole, shift, text) : undefined;
   }
   return PagedGuide.open((i) => kvGetPage<GuideRow>(id, 'guide', g, i), shift, text);
-}
-
-/** A string's 32-bit FNV-1a over UTF-16 units (stored in the indexes: changing it needs a new INDEX_V). */
-function hash(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return h >>> 0;
 }
 
 /** A row's place: page * 1024 + its index in the page (a page holds at most 1000 rows). */

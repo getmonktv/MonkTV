@@ -1,4 +1,4 @@
-// Small shared helpers: abort, yielding to the UI, search folding, JSON objects, ids and the server's clock.
+// Small shared helpers: abort, yielding to the UI, search folding, JSON objects, ids, hashes and the server's clock.
 
 export type J = Record<string, unknown>;
 /** `v` when it is a plain object, else an empty one. */
@@ -9,6 +9,14 @@ export function randomId(prefix: string, n: number): string {
   let s = prefix;
   while (s.length < prefix.length + n) s += Math.floor(Math.random() * 36).toString(36);
   return s;
+}
+
+/** A string's 32-bit FNV-1a over UTF-16 units. Stored in the library indexes and the live ids index: changing it needs
+ *  a new INDEX_V (library.ts) and a new live list generation. */
+export function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
 }
 
 /** The first index in [0, n) where `before(i)` is false (it holds for a prefix of the range). */

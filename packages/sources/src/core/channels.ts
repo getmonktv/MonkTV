@@ -5,7 +5,7 @@ import { lru } from '@monktv/platform';
 import type { Channel, ChannelList, ChannelMatch } from '../types';
 import { channelLabel } from './match';
 import { kvGet, kvGetPage, kvRowsGen, kvSet, PAGE, state } from './store';
-import { foldText, pacer, raceAbort } from './util';
+import { bisect, foldText, hash, pacer, raceAbort } from './util';
 
 /** The fields of a stored live row the list shows (library.ts LiveRow has more). */
 type Row = Channel & { epg?: string; url?: string };
@@ -26,12 +26,7 @@ interface HeadJson {
   tags: string[];
 }
 
-/** Two 32-bit hashes of a string (FNV-1a and a multiply-xor): an id is told by both, 64 bits. Memory only. */
-function hash(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
+/** A second 32-bit hash (a multiply-xor): with util's FNV-1a `hash`, an id is told by 64 bits. */
 function hash2(s: string): number {
   let h = 0x9747b28c;
   for (let i = 0; i < s.length; i++) {
@@ -88,13 +83,7 @@ export class IdIndex {
     const k = this.keys,
       from = hash(id) * 2 ** 21,
       h2 = hash2(id);
-    let lo = 0,
-      hi = k.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (k[mid]! < from) lo = mid + 1;
-      else hi = mid;
-    }
+    const lo = bisect(k.length, (i) => k[i]! < from);
     let out = -1;
     for (let i = lo; i < k.length && k[i]! < from + 2 ** 21; i++) {
       const v = k[i]! - from;
