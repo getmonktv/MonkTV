@@ -58,18 +58,23 @@ type Ctx<T> = Pick<BaseProps<T>, 'focus' | 'renderCell' | 'onPress' | 'onLongPre
 function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }): ReactElement {
   const show = useShowFocus();
   const focused = useStore(ctx.focus, (s) => s.focused === pos) && show;
-  const onFocus = useCallback(() => {
-    ctx.focus.setState({ focused: pos });
-    // Only a focus the user moves scrolls (a TV, a key): on touch or a TV's pointer, a cell scrolled out of the drawn
-    // rows unmounts, norigin gives its focus to another row, and following it would pull the list back under the finger.
-    if (focusScrolls()) ctx.focus.reveal.current?.(pos);
-    ctx.onFocusItem?.(item, pos);
-  }, [ctx, pos, item]);
-  const onBlur = useCallback(() => {
-    if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
-  }, [ctx, pos]);
-  const onArrowPress = useCallback(
-    (dir: string) => {
+  const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
+  // A RowList recycles the cell for another position: the focus key follows it.
+  const { ref } = useRowFocusable({
+    focusKey: `${ctx.focus.prefix}-${pos}`,
+    onFocus: () => {
+      ctx.focus.setState({ focused: pos });
+      // Only a focus the user moves scrolls (a TV, a key): on touch or a TV's pointer, a cell scrolled out of the drawn
+      // rows unmounts, norigin gives its focus to another row, and following it would pull the list back under the
+      // finger.
+      if (focusScrolls()) ctx.focus.reveal.current?.(pos);
+      ctx.onFocusItem?.(item, pos);
+    },
+    onBlur: () => {
+      ok.cancel();
+      if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
+    },
+    onArrowPress: (dir) => {
       const edge =
         dir === 'left' || dir === 'right' || (dir === 'up' && pos === 0) || (dir === 'down' && pos === ctx.count - 1);
       if (edge && ctx.onExit?.(dir as 'up', pos)) return false;
@@ -84,18 +89,6 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
       void setFocus(`${ctx.focus.prefix}-${dir === 'up' ? pos - 1 : pos + 1}`);
       return false;
     },
-    [ctx, pos],
-  );
-  const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
-  // A RowList recycles the cell for another position: the focus key follows it.
-  const { ref } = useRowFocusable({
-    focusKey: `${ctx.focus.prefix}-${pos}`,
-    onFocus,
-    onBlur: () => {
-      ok.cancel();
-      onBlur();
-    },
-    onArrowPress,
     onEnterPress: (d) => ok.onEnterPress(NONE_PROPS, d),
     onEnterRelease: ok.onEnterRelease,
   });

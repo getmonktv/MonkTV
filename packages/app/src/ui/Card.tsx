@@ -6,7 +6,7 @@
 // CARD_TRAILER_MS after the focus came plays its trailer inside, muted and cropped, until it ends or the focus leaves.
 // Its width changes at once (no layout is animated); only the opened art fades in, and never while a key is held,
 // since it waits for the rest.
-import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { memo, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
 import { Trailer } from '@monktv/player';
@@ -168,13 +168,11 @@ export const Card = memo(function Card({
 }: CardProps): ReactElement {
   const u = useUi();
   const st = styles(u);
-  const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
-  const onPress = useCallback(() => onPressCard(pos), [onPressCard, pos]);
-  const onLongPress = useMemo(() => (onLongPressCard ? () => onLongPressCard(pos) : undefined), [onLongPressCard, pos]);
+  const onLongPress = onLongPressCard ? () => onLongPressCard(pos) : undefined;
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
     focusKey,
-    onFocus,
-    onPress,
+    onFocus: () => onFocusCard(pos),
+    onPress: () => onPressCard(pos),
     onLongPress,
   });
   // Held for its actions on iOS, the whole card sinks (its Pressable): the art does not press in as well.
