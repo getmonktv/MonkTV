@@ -451,9 +451,10 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     setLockAsk(profiles.now().pin ? { kind, entry: e } : { kind: 'nopin' });
   }, []);
   const focusDrawer = useCallback(() => {
-    const at = rail.findIndex((e) => e.id === latest.current.catId);
+    const { rail: r, catId: id } = latest.current;
+    const at = r.findIndex((e) => e.id === id);
     drawerFocus.want(Math.max(0, at));
-  }, [rail, drawerFocus]);
+  }, [drawerFocus]);
   const openDrawer = useCallback(() => {
     setDrawer(true);
     requestAnimationFrame(focusDrawer);

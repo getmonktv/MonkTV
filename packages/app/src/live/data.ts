@@ -284,7 +284,11 @@ export function useLive(savedRail?: string, withShut = false, active = true): Li
   useEffect(() => {
     if (railId) liveChoice.setState({ railId });
   }, [railId]);
-  const rows = useMemo(() => rowsFor(entry, all, favs, recent, keptName), [entry, all, favs, recent]);
+  // Only what the entry's rows read: the entry is fixed by its id; Favourites and Recent also read their keys, where
+  // their channels are (`kept`) and their names (the provider tag). A zap or a favourite rebuilds no other category.
+  const keys = entry?.kind === 'fav' ? favs : entry?.kind === 'recent' ? recent : undefined;
+  const names = keys ? keys.map(keptName).join('\n') : '';
+  const rows = useMemo(() => rowsFor(entry, all, favs, recent, keptName), [railId, all, keys, keys ? kept : 0, names]);
   return { data, all, rail, recent, entry, rows, choose };
 }
 
