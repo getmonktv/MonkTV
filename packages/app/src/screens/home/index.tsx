@@ -567,7 +567,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     if (!m || notTitles(latest.current.blocks.find((b) => b.id === m[1]))) return false;
     onLongPressItem(m[1]!, Number(m[2]));
     return true;
-  }, !actions);
+  });
   const refocus = useRef<{ row: string; pos: number; at: number } | undefined>(undefined);
   const removed = useCallback(() => {
     if (actions?.remote) refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };

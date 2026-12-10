@@ -608,7 +608,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       }
     }
     return false;
-  }, !overlay);
+  });
 
   // ── Back: digits, the guide's zone, the drawer, then the shell ──
   useBack(() => {
@@ -630,7 +630,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       return true;
     }
     return false;
-  }, !overlay);
+  });
 
   // CH± (or a number, or recall) opened another channel of this list: the focus follows it in the channel column.
   useEffect(

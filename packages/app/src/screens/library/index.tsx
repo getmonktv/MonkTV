@@ -296,7 +296,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     if (!l) return false;
     onLongPressCover(l, Number(c![1]));
     return true;
-  }, !actions && !listMenu);
+  });
   useCardHint(!!shownTitles?.length);
   // A title or a list that left what shows through a dialog: once the dialogs gave the focus back (the next frame), a
   // focus left on nothing goes to what took its place, else the one before it, else the way up.
