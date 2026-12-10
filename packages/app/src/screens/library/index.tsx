@@ -62,7 +62,7 @@ import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { usePullSearch } from '../../shell/pull';
 import { openSearch } from '../../shell/sections';
-import { gridFit, posterGrid } from '../browse/model';
+import { gridFit, gridRowH, posterGrid } from '../browse/model';
 import { useStartTitle } from '../home/page';
 import {
   DEFAULT_VIEW,
@@ -150,9 +150,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const posters = posterGrid(u, frame.rail);
   const boxes = useMemo(() => gridFit(area, u.stacked ? area : u.px(440), u.gap), [area, u]);
   const coverH = Math.round(boxes.cell / 2.2);
-  const coverRow = u.focusRoom + coverH + (u.stacked ? u.gap : u.px(28));
+  const coverRow = gridRowH(u, coverH);
   const wides = useMemo(() => gridFit(area, u.stacked ? 160 : u.wide.width, u.gap), [area, u]);
-  const wideRow = u.focusRoom + wideCellHeight(u, wides.cell) + (u.stacked ? u.gap : u.px(28));
+  const wideRow = gridRowH(u, wideCellHeight(u, wides.cell));
   const spotH = u.px(330);
 
   // ── Focus ──

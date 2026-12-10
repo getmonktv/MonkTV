@@ -59,12 +59,15 @@ export function gridFit(area: number, min: number, gap: number): { cols: number;
   return { cols, cell: Math.floor((area - gap * (cols - 1)) / cols) };
 }
 
+/** A grid row's height for cells `h` px tall: the ring's room, the cell, the space under it. */
+export const gridRowH = (u: Ui, h: number): number => u.focusRoom + h + (u.stacked ? u.gap : u.px(28));
+
 /** A poster grid across the screen after the rail (Movies / Series, Library, Search): its columns, their width, the
  *  poster's height and a row's (the ring's room, the poster, the space under it). */
 export function posterGrid(u: Ui, rail: number) {
   const fit = gridFit(u.width - rail - u.gutter * 2, u.stacked ? u.poster.width : u.px(180), u.gap);
   const posterH = Math.round(fit.cell * 1.5);
-  const rowH = u.focusRoom + posterH + (u.stacked ? u.gap : u.px(28));
+  const rowH = gridRowH(u, posterH);
   /** Titles that fill the view and a row more: what a grid that leaves titles out pages for. */
   const fill = fit.cols * (Math.ceil(u.height / rowH) + 1);
   return { ...fit, posterH, rowH, fill };
