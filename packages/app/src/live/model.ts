@@ -671,9 +671,12 @@ const sameNN = (a: NowNext | undefined, b: NowNext): boolean =>
 /** Unmounted rows whose line the batcher keeps. */
 const KEPT_AWAY = 100;
 
+/** Epoch seconds, whole. */
+export const nowSec = (): number => Math.floor(Date.now() / 1000);
+
 export function createEpgBatcher(
   guideOf: (sourceId: string) => Guide | null | undefined,
-  clock: () => number = () => Math.floor(Date.now() / 1000),
+  clock: () => number = nowSec,
 ): EpgBatcher {
   const store = createStore<{ epg: Readonly<Record<string, NowNext>> }>(() => ({ epg: {} }));
   /** The mounted rows. */

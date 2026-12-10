@@ -29,6 +29,7 @@ import {
   known,
   liveIndex,
   liveRow,
+  nowSec,
   shows,
   rowsFor,
   type EpgBatcher,
@@ -407,15 +408,15 @@ export function useKeptRow(key: string | undefined, idx: LiveIndex): LiveRow | u
 }
 
 // ── Clock ──
-const clock = createStore<{ now: number }>(() => ({ now: Math.floor(Date.now() / 1000) }));
+const clock = createStore<{ now: number }>(() => ({ now: nowSec() }));
 let users = 0;
 let tick: ReturnType<typeof setInterval> | undefined;
 /** Epoch seconds, current to 30 s, while mounted. */
 export function useNow(): number {
   useEffect(() => {
     if (users++ === 0) {
-      clock.setState({ now: Math.floor(Date.now() / 1000) });
-      tick = setInterval(() => clock.setState({ now: Math.floor(Date.now() / 1000) }), 30000);
+      clock.setState({ now: nowSec() });
+      tick = setInterval(() => clock.setState({ now: nowSec() }), 30000);
     }
     return () => {
       if (--users === 0 && tick !== undefined) {
@@ -426,7 +427,7 @@ export function useNow(): number {
   }, []);
   return useStore(clock, (s) => s.now);
 }
-export const nowSec = (): number => Math.floor(Date.now() / 1000);
+export { nowSec };
 
 /** A programme's description, read from storage once the keys rest (a guide keeps none in memory): it shows shortly
  *  after the programme is focused or opened, never while a key is held. */
