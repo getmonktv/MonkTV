@@ -66,6 +66,20 @@ export function useSettled(ready: boolean): boolean {
   return was.current;
 }
 
+/** False while `on` is off; true once `on` has lasted `ms` (at once when `ms` <= 0): work shows only when it is slow. */
+export function useAfter(on: boolean, ms: number): boolean {
+  const [after, setAfter] = useState(on && ms <= 0);
+  useEffect(() => {
+    if (!on) {
+      setAfter(false);
+      return undefined;
+    }
+    const t = setTimeout(() => setAfter(true), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return after;
+}
+
 /** iOS presses in under a finger; Android's ripple shows the press and nothing scales (docs/design.md › Components). */
 const PRESS_SCALES = platform.look.idiom !== 'material';
 

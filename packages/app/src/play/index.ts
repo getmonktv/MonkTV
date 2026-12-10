@@ -1,10 +1,11 @@
 // The app's play controller, wired to this build's player and sources. Screens call it; nothing else opens a stream.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { Playback, PlaybackState } from '@monktv/player/types';
 import { browser, controls, pip, playback as own, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
+import { useAfter } from '../ui/motion';
 import { getCatalog, settings, sources, user } from '../state/app';
 import { createPlayController, orderSubtitles, type PlayMessage, type PlayState } from './controller';
 
@@ -78,16 +79,7 @@ export function usePlayback<T>(select: (s: PlaybackState) => T, same: (a: T, b: 
 const WAIT_MS = 3000;
 /** True once `buffering` has lasted 3 s: the player and the preview then say they wait for the stream. */
 export function useWaiting(buffering: boolean): boolean {
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (!buffering) {
-      setWaiting(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setWaiting(true), WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [buffering]);
-  return waiting;
+  return useAfter(buffering, WAIT_MS);
 }
 
 /** How a toast says why nothing played: nothing to play is no error (Still, the red Play); the rest is One eye open

@@ -2,12 +2,12 @@
 // drawing at every size, only scaled: it draws only from its props, the theme and the platform; the mood picks the
 // layers, and the verbs only join two drawings. Every layer is a static Svg in its own View (no SVG attribute ever
 // moves), stacked in the 200-unit box.
-import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { memo, useRef, type ReactElement, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { animation } from '../platform';
 import { MARK_PATHS as paths, WORDMARK } from './markPaths';
-import { MotionView, useFrom, useSpin, useSweep, useTo } from './motion';
+import { MotionView, useAfter, useFrom, useSpin, useSweep, useTo } from './motion';
 import { BRAND, motion, usePalette } from './theme';
 
 const WORD_BOX = WORDMARK.box.split(' ').map(Number) as [number, number, number, number];
@@ -306,13 +306,7 @@ export function Busy({
   testID?: string;
 }): ReactElement | null {
   const p = usePalette();
-  const [shown, setShown] = useState(after <= 0);
-  useEffect(() => {
-    if (shown) return undefined;
-    const t = setTimeout(() => setShown(true), after);
-    return () => clearTimeout(t);
-  }, []);
-  if (!shown) return null;
+  if (!useAfter(true, after)) return null;
   const ring = <Mark mood="drawing" size={size} bare testID={testID ?? 'busy'} />;
   if (!disc) return ring;
   const d = Math.round(size * 1.6);

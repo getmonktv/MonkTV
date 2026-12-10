@@ -70,6 +70,7 @@ import {
   Mark,
   motion,
   toast,
+  useAfter,
   useChrome,
   useTo,
   useUi,
@@ -1845,13 +1846,7 @@ function Working({
 }): ReactElement | null {
   const u = useUi();
   const sp = (n: number, phone: number): number => (u.stacked ? phone : u.px(n));
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    setLate(false);
-    if (!working) return undefined;
-    const timer = setTimeout(() => setLate(true), LATE_MS);
-    return () => clearTimeout(timer);
-  }, [working]);
+  const late = useAfter(working, LATE_MS);
   // The line about a source that did not play, until TRYING_MS after the next one started.
   const [tryingAt, setTryingAt] = useState<number | undefined>();
   useEffect(() => {

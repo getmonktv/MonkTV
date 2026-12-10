@@ -72,7 +72,8 @@ per input. Screens only compose them.
 - `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` only scales the one drawing; `drawn`: the first run's ensō by thirds, 1 to 3, no Play; `bare`: the ring
   alone) and `Busy` (work running: the bare ring after 400 ms, on a scrim disc over a picture): the monk, from
   [docs/design/mark/](../../docs/design/mark); `scripts/mark.ts` writes its paths (`ui/markPaths.ts`)
-- Motion (`ui/motion.tsx`): `useTo`, `useFrom` with a named curve, `useSpin`, `useSweep` (the wipe and the first run's thirds), `useLift`
+- Motion (`ui/motion.tsx`): `useTo`, `useFrom` with a named curve, `useSpin`, `useSweep` (the wipe and the first run's thirds), `useLift`,
+  `useAfter` (true once a state has lasted a time: work shows only when it is slow)
 
 ```tsx
 // A screen composes the kit: no colour, size, radius, font or spacing of its own.
