@@ -28,7 +28,7 @@ import {
 } from '../ui';
 import { dayStart, days, kept, nearDay, programmeAt } from './grid';
 import { useDescription, useLoadedGuide, useNow } from './data';
-import type { LiveRow } from './model';
+import { programmeMinutesLeft, type LiveRow } from './model';
 import { LineBar, LogoPlate, toggleFavourite } from './parts';
 import { strings, type LiveStrings } from './strings';
 
@@ -85,7 +85,7 @@ export function useDaySchedule(all: Guide | null | undefined, id: string, now: n
 
 /** What a programme's action does: its catch-up when it ended and the channel keeps it, else the channel live. */
 export const catchupOf = (row: LiveRow, p: Programme | undefined, now: number): Programme | undefined =>
-  p && p.end <= now && kept(row.channel, p, now) ? p : undefined;
+  p && kept(row.channel, p, now) ? p : undefined;
 
 export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: ScheduleProps): ReactElement {
   const u = useUi();
@@ -311,7 +311,7 @@ function Panel({
       ? t.noGuide
       : ''
     : onAir
-      ? `${when} · ${t.schedule.left.replace('{n}', String(Math.max(1, Math.ceil((p.end - now) / 60))))}`
+      ? `${when} · ${t.schedule.left.replace('{n}', String(programmeMinutesLeft(p, now)))}`
       : past
         ? `${when} · ${t.schedule.ended}`
         : t.schedule.startsAt.replace('{time}', formatTime(p.start, lang));
@@ -371,7 +371,7 @@ export function ProgrammeRow({
   const s = sz(u);
   const onAir = p.start <= now && p.end > now;
   const past = p.end <= now;
-  const keep = past && kept(row.channel, p, now);
+  const keep = kept(row.channel, p, now);
   return (
     <View
       style={{
