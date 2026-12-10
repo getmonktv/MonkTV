@@ -87,6 +87,8 @@ export const AVATAR_COLORS: readonly { ground: string; letter: string }[] = [
 export const MAIN = 'main';
 /** How many profiles there can be at most. */
 export const MAX_PROFILES = 6;
+/** How long a profile's name can be, in characters. */
+export const PROFILE_NAME_MAX = 40;
 const KEY = 'app:profiles';
 
 /** The kv key of a profile's own photo: a small square JPEG as a data URL. */

@@ -17,6 +17,7 @@ import {
   finishSetup,
   isAdding,
   playable,
+  PROFILE_NAME_MAX,
   profiles,
   stepsOf,
   useProfile,
@@ -54,8 +55,6 @@ export interface SetupSaved {
   focus?: string;
   had?: number;
 }
-
-const NAME_MAX = 40;
 
 /** Where the monk is in the window, measured as he and the guide's column lay out (his place in the band, or at the top
  *  of the guide's column, neither of which scrolls): the hand-off starts there, also after a form's pop that ends the
@@ -142,7 +141,7 @@ export function SetupPage({
 
   const next = (): void => {
     if (step === 'name') {
-      const n = name.trim().slice(0, NAME_MAX);
+      const n = name.trim().slice(0, PROFILE_NAME_MAX);
       if (!n) {
         setWrong(true);
         void setFocus('setup-name');
@@ -200,7 +199,7 @@ export function SetupPage({
         placeholder={s.namePlaceholder}
         error={wrong ? s.nameNeeded : undefined}
         onChange={(v) => {
-          setName(v.slice(0, NAME_MAX));
+          setName(v.slice(0, PROFILE_NAME_MAX));
           setWrong(false);
         }}
       />

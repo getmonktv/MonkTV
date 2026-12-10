@@ -7,6 +7,7 @@ import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import {
   MAX_PROFILES,
+  PROFILE_NAME_MAX,
   profiles,
   removeProfile,
   startProfile,
@@ -220,7 +221,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           title={p.name}
           label={p.name}
           name={profile.name}
-          onSave={(n) => profiles.edit(id, { name: n.slice(0, 40) })}
+          onSave={(n) => profiles.edit(id, { name: n.slice(0, PROFILE_NAME_MAX) })}
           onClose={() => setAsk(undefined)}
         />
       ) : ask === 'avatar' ? (

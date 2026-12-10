@@ -50,6 +50,7 @@ export {
   AVATAR_GROUPS,
   AVATAR_IDS,
   MAX_PROFILES,
+  PROFILE_NAME_MAX,
   type AvatarId,
   stepsOf,
   type SetupStep,
