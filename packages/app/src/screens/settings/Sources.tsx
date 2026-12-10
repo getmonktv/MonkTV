@@ -441,13 +441,6 @@ const ExtraRow = memo(function ExtraRow({
 
 // ── One source ──
 
-/** When each source last synced (the sources store keeps it in kv). Read again after every sync. */
-const useLastSync = (id: string, syncing: boolean): number | undefined =>
-  useLoaded(
-    () => (syncing ? undefined : platform.kv.get<Record<string, number>>('app:sync').then((v) => v?.[id])),
-    [id, syncing],
-  )[0];
-
 type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | 'order' | 'setup' | undefined;
 
 export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: string }): ReactElement {
@@ -462,7 +455,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const syncing = useSources((s) => s.syncing === id);
   const failed = useSources((s) => s.failed[id]);
   const source = useSource(entry);
-  const last = useLastSync(id, syncing);
+  const last = useSources((s) => s.lastSync[id]);
   const one = useMemo(() => (entry ? [entry] : NO_ENTRIES), [entry]);
   const account = accountLine(usePerSource(one, readAccount)[id], Date.now());
   const guideStatus = usePerSource(one, readGuide)[id];

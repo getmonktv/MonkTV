@@ -53,6 +53,8 @@ export interface SourcesState {
   failed: Readonly<Record<string, SyncFailure>>;
   /** Bumped when a guide changes without a sync (its time shift): screens that show a guide read it again. */
   guides: number;
+  /** When each source last synced (ms), by id. */
+  lastSync: Readonly<Record<string, number>>;
 }
 
 /** 'not-ready' is find()'s only. */
@@ -135,6 +137,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     loaded: false,
     failed: {},
     guides: 0,
+    lastSync: {},
   }));
   const isBuiltin = (id: string): boolean => store.getState().builtins.some((b) => b.id === id);
   const opened = new Map<string, Promise<Source>>();
@@ -247,6 +250,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
             if (running === ctl) store.setState({ progress: p });
           });
           last[entry.id] = Date.now();
+          store.setState({ lastSync: { ...last } });
           failedAt.delete(entry.id);
           setFailed(entry.id, undefined);
           await kv.set(SYNC_KEY, last).catch(() => undefined);
@@ -274,10 +278,11 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   return Object.assign(store, {
     async load() {
       const read = <T>(k: string): Promise<T | undefined> => kv.get<T>(k).catch(() => undefined);
-      const [saved, on, ord] = await Promise.all([
+      const [saved, on, ord, synced] = await Promise.all([
         read<Entry[]>(KEY),
         read<Record<string, boolean>>(ADDONS_KEY),
         read<Record<string, string[]>>(ORDER_KEY),
+        read<Record<string, number>>(SYNC_KEY),
       ]);
       all = saved ?? [];
       // Entries saved before `offers`: said once, saved once.
@@ -295,7 +300,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in flags ? { ...b, enabled: !!flags[b.id] } : b)),
       });
       show();
-      store.setState({ loaded: true });
+      store.setState({ loaded: true, lastSync: synced ?? {} });
     },
     setProfile(id) {
       profile = id;

@@ -280,8 +280,11 @@ describe('sources store', () => {
     };
 
     it('at start a source that never synced syncs at once, one with lists waits 6 minutes, even if shown again', async () => {
-      const { synced, stop, shown } = await start();
+      const { sources, synced, stop, shown } = await start();
       expect(synced).toEqual(['new']);
+      // Each sync's time is in the store: the one read at load, the one that just ran.
+      expect(sources.getState().lastSync.old).toBeLessThan(Date.now() - 24 * 3600 * 1000);
+      expect(sources.getState().lastSync.new).toBe(Date.now());
       await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
       shown(false);
       shown(true);
