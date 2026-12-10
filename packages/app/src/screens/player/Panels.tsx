@@ -313,7 +313,7 @@ function Stepper({
   const u = useUi();
   const t = useStrings(strings);
   const st = lineStyles(u);
-  const size = u.stacked ? u.button : u.px(64);
+  const size = u.button;
   const frame = useRowFrame();
   return (
     <View style={[st.line, frame.band]} testID={id}>

@@ -1108,13 +1108,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // Every box-none layer of the HUD follows this: react-native-web's box-none gives its children pointer events again, so
   // a hidden HUD must say none at each layer, or its invisible buttons take the taps.
   const through = visible && (!guarded || !!failure) ? pe.boxNone : pe.none;
-  const sp = (n: number, phone: number): number => (u.stacked ? phone : u.px(n));
 
   const nameLine =
     shown && shown.kind === 'channel' ? (
       <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="player-name">
         {number !== undefined ? (
-          <Text variant="title" style={{ marginRight: sp(24, 10), color: media.bone }}>
+          <Text variant="title" style={{ marginRight: u.size(10, 24), color: media.bone }}>
             {String(number)}
           </Text>
         ) : null}
@@ -1127,7 +1126,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     );
   const info =
     tags.length && !failure ? (
-      <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: sp(12, 4) }} testID="player-tags">
+      <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(4, 12) }} testID="player-tags">
         {tags.join('   |   ')}
       </Text>
     ) : null;
@@ -1264,46 +1263,49 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   );
 
   const programme = live ? (
-    <View testID="player-programme" style={{ marginBottom: sp(28, 14), maxWidth: u.stacked ? undefined : u.px(1100) }}>
+    <View
+      testID="player-programme"
+      style={{ marginBottom: u.size(14, 28), maxWidth: u.stacked ? undefined : u.px(1100) }}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <LiveBadge />
         {prog.now && !zapping ? (
-          <Text variant="caption" tone="ash" style={{ marginLeft: sp(16, 8) }}>
+          <Text variant="caption" tone="ash" style={{ marginLeft: u.size(8, 16) }}>
             {`${formatTime(prog.now.start, lang)} – ${formatTime(prog.now.end, lang)}`}
           </Text>
         ) : null}
       </View>
       {prog.now && !zapping ? (
-        <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1} style={{ marginTop: sp(14, 6) }}>
+        <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1} style={{ marginTop: u.size(6, 14) }}>
           {prog.now.title}
         </Text>
       ) : (
-        <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: sp(14, 6) }}>
+        <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.size(6, 14) }}>
           {prog.known && !zapping ? t.noGuide : ' '}
         </Text>
       )}
       {prog.now && !zapping ? (
-        <View style={{ marginTop: sp(14, 8) }}>
+        <View style={{ marginTop: u.size(8, 14) }}>
           <LiveLine start={prog.now.start} end={prog.now.end} on={visible} />
         </View>
       ) : null}
       <LiveFull />
       {prog.next && !zapping ? (
-        <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: sp(12, 6) }}>
+        <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(6, 12) }}>
           {`${t.nextAt.replace('{t}', formatTime(prog.next.start, lang))}   `}
           <Text variant="caption">{prog.next.title}</Text>
         </Text>
       ) : null}
     </View>
   ) : shown && shown.kind === 'channel' && shown.catchup ? (
-    <View style={{ marginBottom: sp(24, 12) }}>
+    <View style={{ marginBottom: u.size(12, 24) }}>
       <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1}>
         {shown.catchup.title}
       </Text>
       <Text
         variant="caption"
         tone="ash"
-        style={{ marginTop: sp(8, 4) }}
+        style={{ marginTop: u.size(4, 8) }}
       >{`${formatTime(shown.catchup.start, lang)} – ${formatTime(shown.catchup.end, lang)}`}</Text>
     </View>
   ) : null;
@@ -1312,7 +1314,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const skipButton = seg ? (
     <SkipPill seg={seg} label={toNext ? t.next : t.skip[seg.kind]} focusKey={SKIP} onPress={() => pressSkip(seg)} />
   ) : null;
-  const gapX = sp(18, 14);
+  const gapX = u.size(14, 18);
   const icon = (key: string, name: IconName, label: string, onPress: () => void): ReactElement => (
     <View key={key} style={{ marginRight: gapX }}>
       <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} />
@@ -1501,7 +1503,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // Touch, live: ↺ goes back to the previous channel; on phones where no swipe zaps, ⌃ ⌄ too (each opens once the
   // presses rest). Wide screens have them in the controls' row.
-  const zapStep = { marginBottom: sp(24, 14) };
+  const zapStep = { marginBottom: u.size(14, 24) };
   const sideZap = !gestures && u.stacked;
   const zapButtons =
     touch && live && !failure && (previous || sideZap) ? (
@@ -1647,8 +1649,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             {failure ? null : (
               <View style={[fill, pe.none]}>
                 {/* Taller while paused: the synopsis stays legible over a bright picture. */}
-                <Fade edge="top" to="scrim" size={sp(synopsis ? 560 : 380, 200)} />
-                <Fade edge="bottom" to="scrim" size={sp(560, 300)} />
+                <Fade edge="top" to="scrim" size={u.size(200, synopsis ? 560 : 380)} />
+                <Fade edge="bottom" to="scrim" size={u.size(300, 560)} />
               </View>
             )}
             {failure ? null : header}
@@ -1666,7 +1668,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                   style={[
                     {
                       width: u.stacked ? '100%' : u.px(1000),
-                      padding: sp(56, 22),
+                      padding: u.size(22, 56),
                       borderRadius: u.radius.panel,
                       backgroundColor: media.scrim,
                       borderWidth: 1,
@@ -1675,12 +1677,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     },
                   ]}
                 >
-                  <View style={{ marginBottom: sp(28, 16) }}>
-                    <Mark mood="one-eye-open" size={sp(112, 64)} ink={media.bone} />
+                  <View style={{ marginBottom: u.size(16, 28) }}>
+                    <Mark mood="one-eye-open" size={u.size(64, 112)} ink={media.bone} />
                   </View>
                   <Text
                     variant="title"
-                    style={{ marginBottom: sp(16, 8), textAlign: 'center' }}
+                    style={{ marginBottom: u.size(8, 16), textAlign: 'center' }}
                     accessibilityRole="header"
                   >
                     {failText.title}
@@ -1696,7 +1698,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                       flexDirection: u.stacked ? 'column' : 'row-reverse',
                       alignItems: u.stacked ? 'stretch' : 'center',
                       alignSelf: u.stacked ? 'stretch' : 'center',
-                      marginTop: sp(44, 22),
+                      marginTop: u.size(22, 44),
                     }}
                   >
                     {actions.map((a, i) => (
@@ -1724,7 +1726,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         )}
         {stripOn ? (
           <View style={[fill, pe.none, { justifyContent: 'flex-end' }]}>
-            <Fade edge="bottom" to="scrim" size={sp(260, 140)} />
+            <Fade edge="bottom" to="scrim" size={u.size(140, 260)} />
             <View style={{ paddingLeft: left, paddingRight: right, paddingBottom: bottom }}>
               <SeekStrip target={target} />
             </View>
@@ -1732,7 +1734,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         ) : null}
         {skipAlone ? (
           <View
-            style={[pe.boxNone, { position: 'absolute', right, bottom: bottom + (stripOn ? sp(90, 50) : 0) }]}
+            style={[pe.boxNone, { position: 'absolute', right, bottom: bottom + (stripOn ? u.size(50, 90) : 0) }]}
             testID="player-skip-alone"
           >
             {skipButton}
@@ -1822,7 +1824,6 @@ function Working({
   t: PlayerStrings;
 }): ReactElement | null {
   const u = useUi();
-  const sp = (n: number, phone: number): number => (u.stacked ? phone : u.px(n));
   const late = useAfter(working, LATE_MS);
   // The line about a source that did not play, until TRYING_MS after the next one started.
   const [tryingAt, setTryingAt] = useState<number | undefined>();
@@ -1849,7 +1850,7 @@ function Working({
   if (waking)
     return (
       <MotionView style={[center, fade as object]}>
-        <Mark mood="awake" size={sp(112, 64)} />
+        <Mark mood="awake" size={u.size(64, 112)} />
       </MotionView>
     );
   if (working && tryingAt !== undefined && retry && playing?.kind === 'title') {
@@ -1857,8 +1858,8 @@ function Working({
     const next = tag ? `${playing.sourceName} · ${tag}` : playing.sourceName;
     return (
       <View style={[center, { paddingHorizontal: u.gutter }]} testID="player-trying">
-        <Mark mood="trying-next" size={sp(48, 29)} blink={retry.at} />
-        <Text variant="body" style={{ marginTop: sp(24, 12), textAlign: 'center' }}>
+        <Mark mood="trying-next" size={u.size(29, 48)} blink={retry.at} />
+        <Text variant="body" style={{ marginTop: u.size(12, 24), textAlign: 'center' }}>
           {t.tryingNext.replace('{source}', retry.from.sourceName).replace('{next}', next)}
         </Text>
       </View>
@@ -1869,12 +1870,12 @@ function Working({
       <View style={center}>
         {logo ? (
           <Pulse testID="player-opening-logo">
-            <Img uri={logo} width={sp(520, 220)} height={sp(160, 72)} fit="contain" />
+            <Img uri={logo} width={u.size(220, 520)} height={u.size(72, 160)} fit="contain" />
           </Pulse>
         ) : (
           <>
-            <Mark mood="drawing" size={sp(112, 64)} />
-            <Text variant="body" style={{ marginTop: sp(28, 14) }} testID="player-opening">
+            <Mark mood="drawing" size={u.size(64, 112)} />
+            <Text variant="body" style={{ marginTop: u.size(14, 28) }} testID="player-opening">
               {t.opening}
             </Text>
           </>
@@ -1884,9 +1885,9 @@ function Working({
   if (!buffering) return null;
   return (
     <View style={center}>
-      <Busy size={sp(72, 40)} disc testID="player-buffering" />
+      <Busy size={u.size(40, 72)} disc testID="player-buffering" />
       {waiting ? (
-        <View style={{ marginTop: sp(24, 12) }} testID="player-waiting">
+        <View style={{ marginTop: u.size(12, 24) }} testID="player-waiting">
           <Chip label={t.waiting} tone="note" />
         </View>
       ) : null}
