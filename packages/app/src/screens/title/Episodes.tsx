@@ -38,9 +38,12 @@ export function episodeRowHeight(u: Ui): number {
   return u.stacked ? 72 + 6 + (u.type.caption.lineHeight as number) * 2 + 18 : u.px(180) + u.px(28);
 }
 
+/** Space above and below the season pills: on wide screens, room for the focus ring and lift. */
+const pillPad = (u: Ui): number => (u.stacked ? 8 : u.focusRoom + u.px(4));
+
 /** From the top of Episodes to its first row: the season pills (when there are seasons) and the space under them. */
 export function seasonBarHeight(u: Ui, seasons: number): number {
-  const pills = seasons ? 2 * (u.stacked ? 8 : u.focusRoom + u.px(4)) + u.button : 0;
+  const pills = seasons ? 2 * pillPad(u) + u.button : 0;
   return pills + u.size(8, 24);
 }
 
@@ -347,7 +350,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
             contentContainerStyle={{
               paddingLeft: u.gutter,
               paddingRight: u.gutter,
-              paddingVertical: u.stacked ? 8 : u.focusRoom + u.px(4),
+              paddingVertical: pillPad(u),
             }}
           >
             {seasons.map((s, i) => (
@@ -378,7 +381,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
           style={{
             flexDirection: 'row',
             paddingHorizontal: u.gutter,
-            paddingVertical: u.stacked ? 8 : u.focusRoom + u.px(4),
+            paddingVertical: pillPad(u),
           }}
         >
           {[0, 1].map((k) => (
