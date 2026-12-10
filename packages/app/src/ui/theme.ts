@@ -483,8 +483,8 @@ export interface Chrome {
   grabber: { width: number; height: number; top: number };
   dialogRadius: number;
   switch: 'system' | 'm3' | 'plain';
-  /** iOS 26's glass tint under a sheet: the page colour at 60 % (the glass keeps the system's material; docs/design.md
-   *  › iOS keeps Liquid Glass). */
+  /** iOS 26's glass tint under a sheet: the surface colour (stone) at 60 % (the glass keeps the system's material;
+   *  docs/design.md › iOS keeps Liquid Glass). */
   sheetTint: string;
 }
 
