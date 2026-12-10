@@ -35,11 +35,10 @@ export interface LiveRow {
   pos: number;
 }
 
-/** 'search' is Live's own entry on wide screens (channels and the guide), never in `buildRail`. */
-type RailKind = 'search' | 'fav' | 'recent' | 'all' | 'group';
+type RailKind = 'fav' | 'recent' | 'all' | 'group';
 
 export interface RailEntry {
-  /** 'search', 'fav', 'recent', 'all:<source>', 'g:<source>:<group>'. Stable across reloads. */
+  /** 'fav', 'recent', 'all:<source>', 'g:<source>:<group>'. Stable across reloads. */
   id: string;
   kind: RailKind;
   label: string;

@@ -398,11 +398,6 @@ const RailCell = memo(function RailCell({
       testID={`live-rail-${entry.id}`}
       aria-selected={selected}
     >
-      {entry.kind === 'search' ? (
-        <View style={{ marginRight: u.size(10, 16) }}>
-          <Icon name="search" size={u.size(18, 28)} color={focused ? color.ink : selected ? color.bone : color.ash} />
-        </View>
-      ) : null}
       <Text
         variant="body"
         tone={focused ? 'ink' : selected ? 'bone' : 'ash'}
@@ -416,11 +411,9 @@ const RailCell = memo(function RailCell({
           <Icon name="lock" size={u.size(16, 24)} color={focused ? color.ink : color.ash} />
         </View>
       ) : null}
-      {entry.kind === 'search' ? null : (
-        <Text variant="caption" tone={focused ? 'ink' : 'ash'} style={{ marginLeft: u.px(12) }}>
-          {formatNumber(entry.count, lang)}
-        </Text>
-      )}
+      <Text variant="caption" tone={focused ? 'ink' : 'ash'} style={{ marginLeft: u.px(12) }}>
+        {formatNumber(entry.count, lang)}
+      </Text>
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
   );

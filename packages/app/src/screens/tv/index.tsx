@@ -1123,7 +1123,7 @@ function setGroupLock(sourceId: string, name: string, on: boolean): void {
   }));
 }
 
-/** The category drawer: Search, then the categories; OK shows one, a held OK or Menu opens a group's menu. Focus alone
+/** The category drawer: the categories; OK shows one, a held OK or Menu opens a group's menu. Focus alone
  *  changes nothing. */
 function Drawer({
   items,
