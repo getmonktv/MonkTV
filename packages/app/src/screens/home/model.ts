@@ -1,11 +1,8 @@
 // Home's rows: their order (the user's), the ones loaded this session and the first pages the catalog keeps on the
 // device (Back to Home and the first frame show them at once; Search shows the trending titles from them while its field
-// is empty), which rows mount their cards, the hero of a visit, and the texts Home and the row form derive.
-import type { Catalog, Row, RowDef, Title } from '@monktv/catalog';
-import type { Lang } from '../../i18n';
+// is empty), which rows mount their cards, the hero of a visit, and the short synopsis Home shows.
+import type { Catalog, Row, Title } from '@monktv/catalog';
 import { orderNames, type CustomRow } from '../../state/settings';
-import { strings as settingsStrings } from '../settings/strings';
-import { strings } from './strings';
 
 /** The user's own rows, first in the default order; the catalog's follow. */
 export const OWN_ROWS = ['continue', 'list', 'favs'] as const;
@@ -216,49 +213,4 @@ export function shortOverview(text: string, max = 180): string {
   if (out.length <= max) return out;
   const cut = out.lastIndexOf(' ', max - 1);
   return `${out.slice(0, cut > 0 ? cut : max - 1).replace(/[\s,;:.–—-]+$/, '')}…`;
-}
-
-export type Years = NonNullable<Extract<RowDef, { kind: 'discover' }>['years']>;
-
-/** The row form's year choices: this year, last year, the decades back to the 1980s, then "before 1980". */
-export function yearChoices(thisYear: number): Years[] {
-  const out: Years[] = [
-    { from: thisYear, to: thisYear },
-    { from: thisYear - 1, to: thisYear - 1 },
-  ];
-  for (let d = Math.floor(thisYear / 10) * 10; d >= 1980; d -= 10) out.push({ from: d, to: d + 9 });
-  out.push({ to: 1979 });
-  return out;
-}
-
-/** "2026", "2020s", "Before 1980", else the span. */
-export function yearsLabel(y: Years, lang: Lang): string {
-  const t = settingsStrings[lang];
-  if (y.from !== undefined && y.from === y.to) return String(y.from);
-  if (y.from !== undefined && y.from % 10 === 0 && y.to === y.from + 9) return t.decade.replace('{d}', String(y.from));
-  if (y.from === undefined && y.to === 1979) return t.before1980;
-  return `${y.from ?? ''}–${y.to ?? ''}`;
-}
-
-/** The name a new row gets until the user types one: its choices joined (service · genre · years · language), else
- *  "Most popular series"; a TMDB page's own name, or an MDBList slug in sentence case. */
-export function defaultRowName(
-  def: RowDef,
-  names: { genre?: string; provider?: string; list?: string },
-  lang: Lang,
-): string {
-  if (def.kind === 'tmdb') return names.list || String(def.id);
-  if (def.kind === 'mdblist') {
-    if (names.list) return names.list;
-    const slug = (def.path.split('/')[1] || def.path).replace(/[-_]+/g, ' ').trim();
-    return slug.charAt(0).toUpperCase() + slug.slice(1);
-  }
-  const langs: Record<string, string> = settingsStrings[lang].langNames;
-  const parts = [
-    names.provider,
-    names.genre,
-    def.years ? yearsLabel(def.years, lang) : undefined,
-    def.language ? (langs[def.language] ?? def.language) : undefined,
-  ].filter((x): x is string => !!x);
-  return parts.length ? parts.join(' · ') : strings[lang].rowName[def.type][def.sort];
 }

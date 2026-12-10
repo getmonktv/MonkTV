@@ -1,5 +1,5 @@
 import type { Dict } from '../../i18n';
-import type { Catalog } from '@monktv/catalog';
+import type { Catalog, MediaType } from '@monktv/catalog';
 import type { GuideError, SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddGroup, AddKind } from './model';
@@ -306,6 +306,8 @@ export interface SettingsStrings {
   posters: string;
   wide: string;
   rowName: string;
+  /** A custom row's name when nothing narrows it. */
+  sortedRow: Record<MediaType, Record<'popular' | 'rated' | 'newest' | 'oldest', string>>;
   preview: string;
   previewEmpty: string;
   previewFailed: string;
@@ -662,6 +664,20 @@ export const strings: Dict<SettingsStrings> = {
     posters: 'Posters',
     wide: 'Wide',
     rowName: 'Name',
+    sortedRow: {
+      movie: {
+        popular: 'Most popular movies',
+        rated: 'Top rated movies',
+        newest: 'Newest movies',
+        oldest: 'Oldest movies',
+      },
+      series: {
+        popular: 'Most popular series',
+        rated: 'Top rated series',
+        newest: 'Newest series',
+        oldest: 'Oldest series',
+      },
+    },
     preview: 'Preview',
     previewEmpty: 'Nothing matches these choices.',
     previewFailed: 'The preview did not load. Check the connection.',
@@ -1040,6 +1056,20 @@ export const strings: Dict<SettingsStrings> = {
     posters: 'Locandine',
     wide: 'Orizzontali',
     rowName: 'Nome',
+    sortedRow: {
+      movie: {
+        popular: 'Film più popolari',
+        rated: 'Film più votati',
+        newest: 'Film più recenti',
+        oldest: 'Film meno recenti',
+      },
+      series: {
+        popular: 'Serie più popolari',
+        rated: 'Serie più votate',
+        newest: 'Serie più recenti',
+        oldest: 'Serie meno recenti',
+      },
+    },
     preview: 'Anteprima',
     previewEmpty: 'Nessun titolo con queste scelte.',
     previewFailed: 'L’anteprima non si è caricata. Controlla la connessione.',

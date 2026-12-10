@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SourceError } from '@monktv/sources';
 import { listOf } from '@monktv/sources/testing';
+import type { RowDef } from '@monktv/catalog';
 import { reasonOf } from '../../state/sources';
 import {
   ADD_BLOCKS,
@@ -10,6 +11,7 @@ import {
   addInput,
   audioChoice,
   audioPatch,
+  defaultRowName,
   filterGroups,
   groupRows,
   guideLine,
@@ -26,6 +28,8 @@ import {
   textPatch,
   visibleNeeds,
   withCurrent,
+  yearChoices,
+  yearsLabel,
 } from './model';
 
 describe('settings model', () => {
@@ -269,5 +273,43 @@ describe('settings model', () => {
     expect(secondPatch('it', { textLanguages: ['it'] })).toEqual({ textLanguages: ['it'] });
     expect(withCurrent(['', 'en'], 'ja')).toEqual(['', 'en', 'ja']);
     expect(withCurrent(['', 'en'], 'en')).toEqual(['', 'en']);
+  });
+});
+
+describe('the custom row form', () => {
+  it('the year choices and their names', () => {
+    const y = yearChoices(2026);
+    expect(y.map((x) => yearsLabel(x, 'en'))).toEqual([
+      '2026',
+      '2025',
+      '2020s',
+      '2010s',
+      '2000s',
+      '1990s',
+      '1980s',
+      'Before 1980',
+    ]);
+    expect(yearsLabel({ from: 2010, to: 2019 }, 'it')).toBe('Anni 2010');
+    expect(yearsLabel({ to: 1979 }, 'it')).toBe('Prima del 1980');
+  });
+  it('defaultRowName in en and it', () => {
+    const d: RowDef = {
+      kind: 'discover',
+      type: 'series',
+      genre: 35,
+      years: { from: 2020, to: 2029 },
+      language: 'ko',
+      provider: { id: 8, region: 'IT' },
+      sort: 'rated',
+    };
+    expect(defaultRowName(d, { provider: 'Netflix', genre: 'Comedy' }, 'en')).toBe('Netflix · Comedy · 2020s · Korean');
+    expect(defaultRowName(d, { provider: 'Netflix', genre: 'Commedia' }, 'it')).toBe(
+      'Netflix · Commedia · Anni 2020 · coreano',
+    );
+    const bare: RowDef = { kind: 'discover', type: 'series', sort: 'popular' };
+    expect(defaultRowName(bare, {}, 'en')).toBe('Most popular series');
+    expect(defaultRowName({ ...bare, type: 'movie', sort: 'newest' }, {}, 'it')).toBe('Film più recenti');
+    expect(defaultRowName({ kind: 'tmdb', of: 'list', id: 7001 }, { list: 'Mock list' }, 'en')).toBe('Mock list');
+    expect(defaultRowName({ kind: 'mdblist', path: 'u/top-watched-movies' }, {}, 'it')).toBe('Top watched movies');
   });
 });

@@ -42,16 +42,8 @@ import {
 } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
 import { strings as homeStrings } from '../home/strings';
-import {
-  SERVICES_ROW,
-  builtInRows,
-  defaultRowName,
-  homeOrder,
-  orderWith,
-  yearChoices,
-  yearsLabel,
-  type Years,
-} from '../home/model';
+import { SERVICES_ROW, builtInRows, homeOrder, orderWith } from '../home/model';
+import { defaultRowName, yearChoices, yearsLabel, type Years } from './model';
 import { FormPage, after } from './controls';
 import { useAddonRows } from '../home/addons';
 import { useHintToast } from '../../shell/hints';

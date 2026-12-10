@@ -1,6 +1,6 @@
 // Settings logic without React: the add-source form (each kind's fields, what to send, which sign-in fields to show,
 // error keys), a source row's state, the guide's status and time shift, the Sources value on the root, a source's
-// channel groups and the language choices.
+// channel groups, the language choices, and the custom row form's year choices and default name.
 import {
   foldText,
   type Account,
@@ -12,10 +12,12 @@ import {
   type SourceInput,
   type SourceKind,
 } from '@monktv/sources';
+import type { RowDef } from '@monktv/catalog';
 import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
 import type { SyncFailure } from '../../state/sources';
 import { groupMatch } from '../../live/model';
-import { formatRuntime } from '../../i18n';
+import { formatRuntime, type Lang } from '../../i18n';
+import { strings } from './strings';
 
 export type AddErrorKey = SyncFailure | 'empty' | 'missing';
 /** Sign-in fields; 'playlist' is a question, not a field. */
@@ -280,4 +282,49 @@ export function secondPatch(v: string, s: Pick<Settings, 'textLanguages'>): Pick
 /** A choice list that also shows a saved value we do not offer (set elsewhere). */
 export function withCurrent(options: readonly string[], current: string): string[] {
   return options.indexOf(current) >= 0 ? options.slice() : options.concat([current]);
+}
+
+export type Years = NonNullable<Extract<RowDef, { kind: 'discover' }>['years']>;
+
+/** The row form's year choices: this year, last year, the decades back to the 1980s, then "before 1980". */
+export function yearChoices(thisYear: number): Years[] {
+  const out: Years[] = [
+    { from: thisYear, to: thisYear },
+    { from: thisYear - 1, to: thisYear - 1 },
+  ];
+  for (let d = Math.floor(thisYear / 10) * 10; d >= 1980; d -= 10) out.push({ from: d, to: d + 9 });
+  out.push({ to: 1979 });
+  return out;
+}
+
+/** "2026", "2020s", "Before 1980", else the span. */
+export function yearsLabel(y: Years, lang: Lang): string {
+  const t = strings[lang];
+  if (y.from !== undefined && y.from === y.to) return String(y.from);
+  if (y.from !== undefined && y.from % 10 === 0 && y.to === y.from + 9) return t.decade.replace('{d}', String(y.from));
+  if (y.from === undefined && y.to === 1979) return t.before1980;
+  return `${y.from ?? ''}–${y.to ?? ''}`;
+}
+
+/** The name a new row gets until the user types one: its choices joined (service · genre · years · language), else
+ *  "Most popular series"; a TMDB page's own name, or an MDBList slug in sentence case. */
+export function defaultRowName(
+  def: RowDef,
+  names: { genre?: string; provider?: string; list?: string },
+  lang: Lang,
+): string {
+  if (def.kind === 'tmdb') return names.list || String(def.id);
+  if (def.kind === 'mdblist') {
+    if (names.list) return names.list;
+    const slug = (def.path.split('/')[1] || def.path).replace(/[-_]+/g, ' ').trim();
+    return slug.charAt(0).toUpperCase() + slug.slice(1);
+  }
+  const langs: Record<string, string> = strings[lang].langNames;
+  const parts = [
+    names.provider,
+    names.genre,
+    def.years ? yearsLabel(def.years, lang) : undefined,
+    def.language ? (langs[def.language] ?? def.language) : undefined,
+  ].filter((x): x is string => !!x);
+  return parts.length ? parts.join(' · ') : strings[lang].sortedRow[def.type][def.sort];
 }
