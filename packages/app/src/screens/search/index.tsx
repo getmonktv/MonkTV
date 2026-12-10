@@ -317,7 +317,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     () => (filtered ? discoverRow(catalog, kind, filters) : undefined),
     [filtered, catalog, kind, filters],
   );
-  const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched, posterGrid(u, frame.rail).fill);
+  const fit = posterGrid(u, frame.rail);
+  const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched, fit.fill);
   const { load } = lists;
   useEffect(() => {
     if (query || filtered || !browsing) return;
@@ -938,7 +939,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── The grid (a filter set) ──
-  const fit = posterGrid(u, frame.rail);
   const posterH = fit.posterH;
   const capGap = u.size(6, 12);
   const rowH = u.focusRoom + posterH + capGap + (u.type.caption.lineHeight as number) + u.size(14, 28);
