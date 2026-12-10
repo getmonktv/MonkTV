@@ -173,11 +173,11 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const base: Title | TitleDetail | undefined = detail ?? snapshot;
   // Whether a source has it, asking the sources that must be asked too (the cards that show it say "No source").
   const known = !!base;
-  const baseNow = useLatest(base);
   useEffect(() => {
-    if (!known || !baseNow.current) return undefined;
+    const b = latest.current.base;
+    if (!known || !b) return undefined;
     const ctl = new AbortController();
-    lookupHas(baseNow.current, ctl.signal).catch(() => undefined);
+    lookupHas(b, ctl.signal).catch(() => undefined);
     return () => ctl.abort();
   }, [id, known]);
   const series = (base?.type ?? (id.indexOf('tmdb:tv:') === 0 ? 'series' : 'movie')) === 'series';
@@ -361,12 +361,11 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     [t],
   );
   const closeFull = useCallback(() => setRun(undefined), []);
-  const may = useLatest({ top, busy, has: !!ids?.length });
   // Full screen with sound; Back closes it, the focus still on Trailer. None: faded, nothing happens.
   const onTrailer = useCallback(() => {
-    const m = may.current;
-    if (!m.has) return;
-    if (!m.top || m.busy) {
+    const l = latest.current;
+    if (!l.hasTrailer) return;
+    if (!l.top || l.busy) {
       toast(t.trailerFailed, 'error');
       return;
     }
@@ -375,19 +374,17 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [id, t]);
 
   // ── Leaving and coming back ──
-  const seasonNow = useLatest(season);
   const opener = useRef<string | undefined>(undefined);
   const leave = useCallback(() => {
     setRun(undefined);
     const cur = getCurrentFocusKey();
     const focus = cur && cur.indexOf('title-src') !== 0 && cur.indexOf('title-add') !== 0 ? cur : opener.current;
-    save({ focus: focus || undefined, season: seasonNow.current });
+    save({ focus: focus || undefined, season: latest.current.season });
   }, [save]);
   useInitialFocus(saved?.focus ?? 'title-play', !!base);
 
   // ── Actions ──
   const [sheet, setSheet] = useState<SheetState>();
-  const latest = useLatest({ base, episodes, target });
   const noSource = (): boolean => {
     if (sourcesStore.getState().entries.some(canPlay)) return false;
     opener.current = getCurrentFocusKey();
@@ -510,11 +507,20 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const sagaItems = useMemo(() => posterCards(sagaShown), [sagaShown]);
   const similar = useMemo(() => posterCards(similarShown), [similarShown]);
   // A card of the saga or More like this (row ids 'collection', 'similar') opens its title.
-  const rowTitles = useRef<Record<string, readonly Title[] | undefined>>({});
-  rowTitles.current = { collection: sagaShown, similar: similarShown };
+  // What the stable callbacks above and below read at the moment they run.
+  const latest = useLatest({
+    base,
+    episodes,
+    target,
+    season,
+    top,
+    busy,
+    hasTrailer: !!ids?.length,
+    rows: { collection: sagaShown, similar: similarShown } as Record<string, readonly Title[] | undefined>,
+  });
   const onPressTitle = useCallback(
     (row: string, pos: number) => {
-      const next = rowTitles.current[row]?.[pos];
+      const next = latest.current.rows[row]?.[pos];
       if (next && next.id !== id) {
         leave();
         showTitle(next);
