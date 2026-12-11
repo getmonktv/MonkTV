@@ -1,12 +1,8 @@
 // Recognizes a Stalker/Ministra portal without any request: a portal path, a portal stream link (play/live.php?mac=),
 // or any address typed together with a MAC. The identity is only what the user entered: nothing is made up.
-import { platform } from '@monktv/platform';
 import type { Claim } from '../core/registry';
 import type { SourceInput } from '../types';
 import { parseQuery, parseUrl, queryValue } from '../core/url';
-
-/** Portals need request headers that the browser-based builds cannot send: elsewhere this build has them. */
-export const portalsHere = (): boolean => !platform.webSecurity;
 
 const PORTAL_RE = /\/c(\/(index\.html?)?)?$|\/stalker_portal(\/|$)|\/(portal|load)\.php$/i;
 
@@ -40,7 +36,6 @@ export function detectStalker(input: SourceInput, url: string): Claim[] {
     if (v) data[k] = v;
   }
   const c: Claim = { kind: 'stalker', score: 95, data };
-  // Web builds refuse portals in the probe, before asking for anything.
-  if (!data.mac && portalsHere()) c.needs = ['mac'];
+  if (!data.mac) c.needs = ['mac'];
   return [c];
 }

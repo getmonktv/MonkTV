@@ -57,6 +57,12 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
   let failure: unknown;
   const notThis = (e: unknown): boolean => e instanceof SourceError && e.reason === 'not-a-source';
   for (const c of claims) {
+    // A kind this build cannot use is refused before asking for anything or loading its code.
+    if (kinds[c.kind]!.available?.() === false) {
+      if (failure === undefined || notThis(failure))
+        failure = new SourceError('app-only', 'This kind of source needs request headers that this build cannot send.');
+      break;
+    }
     // A kind that still needs input is asked for it, unless a likelier kind already failed for another reason.
     if (c.needs) {
       if (failure === undefined || notThis(failure)) return { needs: c.needs };
@@ -124,8 +130,8 @@ export async function openSource(entry: SourceEntry): Promise<Source> {
   return s;
 }
 
-/** Whether this build can add a source of `kind` and use it: false for a kind whose probe refuses it here
- *  ('app-only'). Static, no request. */
+/** Whether this build can add a source of `kind` and use it: false for a kind addSource refuses here ('app-only').
+ *  Static, no request. */
 export function kindAvailable(kind: SourceKind): boolean {
   const k = kinds[kind];
   return !!k && (k.available?.() ?? true);

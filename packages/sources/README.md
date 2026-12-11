@@ -19,7 +19,7 @@ From `@monktv/sources`:
 - `openSource(entry)`: the `Source` of a saved entry (loads its kind's code lazily)
 - `removeSource(id)`: stops its sync, wipes its secrets and stored data
 - `offersOf(entry)`: what it gives (video, channels, subtitles, rows…), with no request
-- `kindAvailable(kind)`: whether this build can add and use a kind (false where its probe refuses it as `'app-only'`:
+- `kindAvailable(kind)`: whether this build can add and use a kind (false where addSource refuses it as `'app-only'`:
   Stalker in the browser-based builds), with no request
 - `findAll(sources, query, signal, onResult)`: searches every source in parallel; `onResult` once per source (8 s, then
   `'unreachable'`)

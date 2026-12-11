@@ -17,7 +17,6 @@ import { brand, parseQuery, parseUrl, resolveUrl, seal, unseal } from '../core/u
 import { isAbort, obj, raceAbort } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
-import { portalsHere } from './detect';
 import type { Source, SourceEntry, StreamOptions } from '../types';
 
 /** Only what the user typed, plus where the probe found the API. */
@@ -500,11 +499,6 @@ function playable(raw: string, l: Login, endpoint: string): string {
 // ── Probe and source ──
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
-  if (!portalsHere())
-    throw new SourceError(
-      'app-only',
-      'Stalker portals need request headers that browser-based builds (web, Tizen, webOS, VIDAA, desktop) cannot send.',
-    );
   const l = Object.assign({}, claim.data) as unknown as Login;
   const s = await signIn(l, { signal, force: true });
   l.endpoint = s.endpoint;

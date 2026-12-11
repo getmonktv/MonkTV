@@ -55,6 +55,8 @@ describe('adding', () => {
       expect(await reason(addSource({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC }, signal()))).toBe(
         'app-only',
       );
+      // Without a MAC too: refused, not asked for one.
+      expect(await reason(addSource({ url: `${m.url}/stalker_portal/c/` }, signal()))).toBe('app-only');
     } finally {
       web(false);
     }
