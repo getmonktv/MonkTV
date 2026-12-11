@@ -37,15 +37,13 @@ function failure(code: number | undefined, loaded: boolean): StreamError {
   return new StreamError('network', 'The connection failed or was closed');
 }
 
-/** A refused play() also ends as an 'error' event. */
-const playing = (player: VideoPlayer) => () => void Promise.resolve(player.play()).catch(() => undefined);
-
 const SCALING: Record<Fit, 'fit' | 'fill' | 'strech'> = { contain: 'fit', cover: 'fill', fill: 'strech' };
 
 function Video(p: VideoProps) {
   const [player] = useState(() => new VideoPlayer());
   const [ready, setReady] = useState(false);
-  const [play] = useState(() => playing(player));
+  // A refused play() also ends as an 'error' event.
+  const play = () => void Promise.resolve(player.play()).catch(() => undefined);
   useLayoutEffect(() => {
     const ev = (e: NativeEvent) => p.onEvent(e);
     const s = p.stream;
