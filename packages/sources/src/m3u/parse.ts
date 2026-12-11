@@ -361,15 +361,14 @@ export async function fetchPlaylist(
   signal: AbortSignal,
   scope: string,
   table: Map<string, number>,
-  m?: Meter,
+  m: Meter,
 ): Promise<Parsed> {
-  const onBytes = m ? (n: number, size?: number): void => m.bytes(n, size) : undefined;
-  const res = await get(url, { signal, scope, timeout: 30_000, onBytes });
+  const res = await get(url, { signal, scope, timeout: 30_000, onBytes: (n, size) => m.bytes(n, size) });
   if (!res.ok) throw statusError(res.status);
   const parser = createParser(url, table);
   await eachText(res.body, signal, (t) => {
     parser.text(t);
-    if (m) m.count(parser.size());
+    m.count(parser.size());
   });
   return parser.end();
 }

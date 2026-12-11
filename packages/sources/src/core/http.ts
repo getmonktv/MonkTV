@@ -15,6 +15,8 @@ export const spacing = { ms: 200 };
 const HEAD_TIMEOUT_MS = 20_000;
 const BODY_IDLE_MS = 30_000;
 const CHUNK_MAX = 16 * 1024;
+/** The largest body readAll reads. */
+const BODY_MAX = 32 * 1024 * 1024;
 /** How long a refused login keeps the source away from that server. */
 const LOGIN_REFUSED_MS = 5 * 60_000;
 /** How long a "slow down" (429/503) keeps the source away: its Retry-After, kept between the bounds. */
@@ -332,17 +334,17 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
  * megabytes from the browser; a parser works through a whole chunk before it yields, which held a slow TV for
  * seconds per chunk. Small chunks keep each piece of work short.
  */
-export function bounded(body: Body, max = CHUNK_MAX): Body {
+export function bounded(body: Body): Body {
   let rest: Uint8Array | undefined;
   return {
     async read() {
       const c = rest ?? (await body.read());
-      if (!c || c.length <= max) {
+      if (!c || c.length <= CHUNK_MAX) {
         rest = undefined;
         return c;
       }
-      rest = c.subarray(max);
-      return c.subarray(0, max);
+      rest = c.subarray(CHUNK_MAX);
+      return c.subarray(0, CHUNK_MAX);
     },
     cancel() {
       rest = undefined;
@@ -380,14 +382,14 @@ export async function eachText(
   }
 }
 
-/** Reads a whole body; past `max` bytes it cancels and fails. */
-export async function readAll(body: Body, max = 32 * 1024 * 1024): Promise<Uint8Array> {
+/** Reads a whole body; past 32 MB (BODY_MAX) it cancels and fails. */
+export async function readAll(body: Body): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
   let n = 0;
   for (let c = await body.read(); c; c = await body.read()) {
     parts.push(c);
     n += c.length;
-    if (n > max) {
+    if (n > BODY_MAX) {
       body.cancel();
       throw new SourceError('not-a-source', 'The answer is far larger than expected.');
     }
