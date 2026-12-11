@@ -7,7 +7,7 @@
 // for the last RECENT titles per add-on; stream() asks again, because links can carry tokens that expire.
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
-import { getJson, streamError } from '../core/http';
+import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
 import { best, containerOfName, described, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
@@ -390,12 +390,7 @@ export function open(entry: SourceEntry): Source {
       const type = title[1]!,
         vid = title[2]!;
       // Asked again every time: the link in the cached answer may hold a token that has expired.
-      let fresh: AddonStream[];
-      try {
-        fresh = await ask(type, vid, signal);
-      } catch (e) {
-        throw streamError(e);
-      }
+      const fresh = await ask(type, vid, signal);
       const slot = `q:${type}/${vid}`;
       forget(id, slot);
       void memoRecent(id, slot, () => Promise.resolve(fresh));

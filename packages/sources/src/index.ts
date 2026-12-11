@@ -4,6 +4,7 @@ import type { Claim, Probed } from './core/registry';
 import { GUIDE_SHIFT, kvGet, kvSet, wipe } from './core/store';
 import { normalizeInputUrl, parseUrl, validHost } from './core/url';
 import { abortError, childController, isAbort, randomId } from './core/util';
+import { StreamError } from '@monktv/player/types';
 import { SourceError } from './types';
 import type {
   Added,
@@ -96,10 +97,31 @@ export function removeSource(id: string): Promise<void> {
   return wipe(id);
 }
 
+/** What stream() and inUse() throw for `e`: a refused or expired login refuses the stream (StreamError 'refused');
+ *  anything else (a StreamError, an abort, another source error, which the player ends as 'network') as it is. */
+function streamError(e: unknown): unknown {
+  return e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired')
+    ? new StreamError('refused', e.message)
+    : e;
+}
+
+/** The saved source, with the contract's errors applied once for every kind: a refused or expired login refuses
+ *  its stream (streamError). */
 export async function openSource(entry: SourceEntry): Promise<Source> {
   const kind = kinds[entry.kind];
   if (!kind) throw new SourceError('not-a-source', 'This kind of source is not available in this build.');
-  return (await kind.load()).open(entry);
+  const s = (await kind.load()).open(entry);
+  const { stream, inUse } = s;
+  s.stream = (key, signal, opts) =>
+    stream(key, signal, opts).catch((e: unknown) => {
+      throw streamError(e);
+    });
+  if (inUse)
+    s.inUse = (signal) =>
+      inUse(signal).catch((e: unknown) => {
+        throw streamError(e);
+      });
+  return s;
 }
 
 /** Whether this build can add a source of `kind` and use it: false for a kind whose probe refuses it here

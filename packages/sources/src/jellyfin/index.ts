@@ -5,7 +5,7 @@
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
-import { getJson, streamError } from '../core/http';
+import { getJson } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import type { Wanted } from '../core/match';
 import { best, described, fromMediaSource, fromText } from '../core/media';
@@ -218,10 +218,10 @@ export function open(entry: SourceEntry): Source {
         s = await signIn();
         info = obj(await api(`/Items/${enc(item)}?userId=${enc(s.userId)}&Fields=MediaSources`, signal));
       } catch (e) {
-        // The item is gone; anything else as every kind says it.
+        // The item is gone; anything else as every kind says it (openSource).
         if (e instanceof SourceError && e.reason === 'not-a-source')
           throw new StreamError('not-found', 'This item is no longer on this server.');
-        throw streamError(e);
+        throw e;
       }
       const first = Array.isArray(info.MediaSources) ? obj(info.MediaSources[0]) : {};
       const msid = str(first.Id) || item;

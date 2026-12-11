@@ -4,7 +4,7 @@
 // the User-Agent goes with the stream (a redirect could take portal headers elsewhere).
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
-import { eachText, get, jsonItems, readAll, statusError, streamError } from '../core/http';
+import { eachText, get, jsonItems, readAll, statusError } from '../core/http';
 import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
 import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
@@ -713,56 +713,52 @@ export function open(entry: SourceEntry): Source {
 
   async function stream(key: string, signal: AbortSignal, opts?: StreamOptions): Promise<Stream> {
     if (opts?.catchup) throw new StreamError('not-found', 'Catch-up is not available for portals.');
-    try {
-      const l = await login();
-      let type = 'vod',
-        cmd: string,
-        series = 0;
-      if (key.slice(0, 2) === 'e:') ({ cmd, series } = await episodeCmd(key, l, signal));
-      else {
-        const row = await rowByKey(id, key);
-        if (!row || !row.url) throw notFound();
-        if ('id' in row) type = 'itv';
-        cmd = row.url;
-      }
-      cmd = unseal(cmd, Array.from((await sealTable(id)).keys()));
-      const s = await session(id, l, signal);
-      let raw: string;
-      if (cmd.charAt(0) === '=') raw = cmd.slice(1).split('{mac}').join(enc(l.mac));
-      else {
-        // Exactly one request: no redirect, no second try. Its link is used once and never kept.
-        const { a } = await send(
-          l,
-          s,
-          {
-            type,
-            action: 'create_link',
-            cmd: cmd.split('{mac}').join(l.mac),
-            series,
-            forced_storage: type === 'itv' ? 'undefined' : 0,
-            disable_ad: 0,
-            download: 0,
-          },
-          { signal, scope: id, once: true },
-        );
-        const o = typeof a === 'object' ? obj(a.js) : {};
-        const error = str(o.error);
-        if (a === 'dead' || !str(o.cmd)) drop(id, s);
-        if (a === 'dead') throw new StreamError('refused', 'The portal refused the session. Try again.');
-        if ((error && error !== '0' && error !== 'false') || !str(o.cmd))
-          throw new StreamError('refused', 'The portal refused a link for this item.');
-        raw = str(o.cmd)!;
-      }
-      const url = playable(raw, l, s.endpoint);
-      const u = parseUrl(url)!;
-      // `…/play/live.php?…&extension=ts`: the path does not always name the format.
-      const ext = extOfCmd(u.path) || parseQuery(u.query).extension || '';
-      let format = formatOfExt(ext);
-      if (format === 'other' && type === 'itv') format = 'ts';
-      return { url, format, live: type === 'itv', headers: { 'User-Agent': UA } };
-    } catch (e) {
-      throw streamError(e);
+    const l = await login();
+    let type = 'vod',
+      cmd: string,
+      series = 0;
+    if (key.slice(0, 2) === 'e:') ({ cmd, series } = await episodeCmd(key, l, signal));
+    else {
+      const row = await rowByKey(id, key);
+      if (!row || !row.url) throw notFound();
+      if ('id' in row) type = 'itv';
+      cmd = row.url;
     }
+    cmd = unseal(cmd, Array.from((await sealTable(id)).keys()));
+    const s = await session(id, l, signal);
+    let raw: string;
+    if (cmd.charAt(0) === '=') raw = cmd.slice(1).split('{mac}').join(enc(l.mac));
+    else {
+      // Exactly one request: no redirect, no second try. Its link is used once and never kept.
+      const { a } = await send(
+        l,
+        s,
+        {
+          type,
+          action: 'create_link',
+          cmd: cmd.split('{mac}').join(l.mac),
+          series,
+          forced_storage: type === 'itv' ? 'undefined' : 0,
+          disable_ad: 0,
+          download: 0,
+        },
+        { signal, scope: id, once: true },
+      );
+      const o = typeof a === 'object' ? obj(a.js) : {};
+      const error = str(o.error);
+      if (a === 'dead' || !str(o.cmd)) drop(id, s);
+      if (a === 'dead') throw new StreamError('refused', 'The portal refused the session. Try again.');
+      if ((error && error !== '0' && error !== 'false') || !str(o.cmd))
+        throw new StreamError('refused', 'The portal refused a link for this item.');
+      raw = str(o.cmd)!;
+    }
+    const url = playable(raw, l, s.endpoint);
+    const u = parseUrl(url)!;
+    // `…/play/live.php?…&extension=ts`: the path does not always name the format.
+    const ext = extOfCmd(u.path) || parseQuery(u.query).extension || '';
+    let format = formatOfExt(ext);
+    if (format === 'other' && type === 'itv') format = 'ts';
+    return { url, format, live: type === 'itv', headers: { 'User-Agent': UA } };
   }
 
   return listSource(entry, {
