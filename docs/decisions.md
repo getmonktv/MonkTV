@@ -25,6 +25,11 @@ applies it.
   rule comes first, and AVPlayer's HLS close cannot be confirmed (`docs/handoff.md`). Browsers keep hls.js wherever
   MSE exists: their own HLS asks again around a refusal (WebKit, measured), which the one-connection rule forbids;
   `<video>` HLS only where there is no MSE.
+- **Every feature wherever the device can do it** (owners, 11 Dec 2026: "whoever has it must show it… always put
+  everything, and only where it cannot be done does it not show"): each player feature (audio delay, subtitle delay
+  and look, speed, tracks, picture in picture…) is built on every device whose player or OS can do it, with native
+  code where a library hides it; a control is hidden only where the device truly cannot, and `docs/handoff.md` says
+  why for each.
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
   datacenter IPs, credentials passing through us and legal risk rule it out.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS
