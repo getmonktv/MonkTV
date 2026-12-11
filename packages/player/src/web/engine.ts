@@ -17,17 +17,25 @@ interface Running {
   text(id: string | null): void;
 }
 
-/** What an HLS rendition says of itself: FORCED=YES, the accessibility CHARACTERISTICS (SDH, described video),
- *  CHANNELS="6" and its codec. */
-function renditionOf(t: {
-  forced?: boolean;
-  characteristics?: string;
-  channels?: string;
-  audioCodec?: string;
-}): Partial<Track> {
+/** An HLS rendition as a Track, numbered by its index: its NAME, LANGUAGE, FORCED=YES, the accessibility
+ *  CHARACTERISTICS (SDH, described video), CHANNELS="6" and its codec. */
+function renditionOf(
+  t: {
+    name?: string;
+    lang?: string;
+    forced?: boolean;
+    characteristics?: string;
+    channels?: string;
+    audioCodec?: string;
+  },
+  i: number,
+): Track {
   const c = t.characteristics ?? '';
   const ch = parseInt(t.channels ?? '', 10);
   return {
+    id: String(i),
+    label: t.name || '',
+    ...(t.lang ? { language: t.lang } : {}),
     ...(t.forced ? { forced: true } : {}),
     ...(/transcribes-spoken-dialog|describes-music-and-sound/.test(c) ? { sdh: true } : {}),
     ...(/describes-video/.test(c) ? { commentary: true } : {}),
@@ -625,20 +633,8 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         };
         const tracks = () =>
           state({
-            audio: hls.audioTracks.map((t, i): Track => ({
-              id: String(i),
-              label: t.name || '',
-              ...(t.lang ? { language: t.lang } : {}),
-              ...renditionOf(t),
-            })),
-            text: hls.subtitleTracks
-              .map((t, i): Track => ({
-                id: String(i),
-                label: t.name || '',
-                ...(t.lang ? { language: t.lang } : {}),
-                ...renditionOf(t),
-              }))
-              .concat(side.list),
+            audio: hls.audioTracks.map(renditionOf),
+            text: hls.subtitleTracks.map(renditionOf).concat(side.list),
             audioId: String(hls.audioTrack),
             textId: side.current ?? (hls.subtitleTrack >= 0 && hls.subtitleDisplay ? String(hls.subtitleTrack) : null),
           });
