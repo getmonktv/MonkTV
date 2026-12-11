@@ -94,11 +94,15 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   opening from static facts (the format, the build's `#web-extra`, `canPlayType`, MSE), never switched while a stream
   plays, never a second engine after a failure: a failure before data ends that open as today (`unsupported` or
   `refused`) and the app's next candidate opens after the confirmed close. webOS: everything in LG's pipeline, no
-  add-on, speed hidden (LG: rates other than 1.0 not supported). Samsung has its own engine (AVPlay, below). Web and VIDAA: hls.js and mpegts.js wherever MSE
+  add-on, speed hidden (LG: rates other than 1.0 not supported). VIDAA: MPEG-TS in its own player where its
+  `<video>` answers `video/mp2t` (its MSE shows no broadcast H.264 without IDR frames), HLS and the rest as the web. Samsung has its own engine (AVPlay, below). Web and VIDAA: hls.js and mpegts.js wherever MSE
   exists, `<video>` HLS only without MSE: a browser's own HLS hides the status and asks again around a refusal (WebKit,
   measured 11 Dec: after a 458 on a segment it asked every other variant, the refused segment each time; its zaps
   overlapped a segment request with the next playlist). A TV pipeline's live TS has no length and usually no `seekable` window:
-  back and ahead are 0 there, and `full` comes only from `buffered`.
+  back and ahead are 0 there, and `full` comes only from `buffered`. `close()` confirms from the element itself:
+  `readyState` 0 and `networkState` not loading right after `load()` (set synchronously by the load algorithm); a
+  `<video>` still loading makes the gate open nothing. Duration is sent at `loadedmetadata` too and tracks are read
+  again at `canplay` (VIDAA's guide lists no `durationchange` and no track list events).
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser (web, VIDAA).
 - **Live controls** (the full-screen HUD): Restart is the programme on air through catch-up, else the channel opened
   again; Back to live seeks to the end of what the stream holds when that reaches the edge, else opens the channel

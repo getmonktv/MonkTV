@@ -149,7 +149,8 @@ one before confirmed its close): a change there reaches Vega and desktop too.
 
 The web and TV entries build one `<video>` engine (`src/web/engine.ts`) with what the build adds, picked by the
 package's `imports` key `#web-extra`: `webos` → `src/web/webos.ts` (no add-on: HLS and MPEG-TS go to LG's pipeline
-behind `<video src>`), else `src/web/mse.ts` (hls.js and mpegts.js through MSE, loaded on the first open of their
+behind `<video src>`), `vidaa` → `src/web/vidaa.ts` (MPEG-TS to the TV's own player where its `<video>` says it plays
+`video/mp2t`, the rest as the web), else `src/web/mse.ts` (hls.js and mpegts.js through MSE, loaded on the first open of their
 format). Which one plays a stream is chosen before opening, from static facts only: the device's `<video>` where it
 says it plays the format or the build lists it for the device's player, else the add-on, else `<video>` where
 nothing else can (Safari's own HLS without MSE). It never switches while a stream plays.

@@ -8,8 +8,8 @@ import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from
 
 export * from '../types';
 
-/** The build's add-on and what its device's own player is known to take (package.json's `imports`: webos.ts, else
- *  mse.ts). */
+/** The build's add-on and what its device's own player is known to take (package.json's `imports`: webos.ts,
+ *  vidaa.ts, else mse.ts). */
 const engine = createWebEngine(extra);
 export const { support, controls } = engine;
 const idb = ((): IDBFactory | undefined => {

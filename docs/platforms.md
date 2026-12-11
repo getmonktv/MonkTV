@@ -443,6 +443,12 @@ No official documentation could be read; the store takes only partners' hosted H
 - **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
 - **Storage.** A site gets ~9 MB (seen on a U06.12 TV: a source's lists filled it, then every write failed with `QuotaExceededError`, a 1 KB one too); `navigator.storage.estimate()` never answers. Big values go gzipped, a list is stored once when room runs out, and a refused copy (an account row) never stops Play.
 - **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96. Seen on a 55A56FEVS (U06.12, `V0000.06.12K.N1213`, Dec 2026): Vewd Core 4.21, `Chrome/84.0.4147.140 … OPR/46 OMI/4.21.2.50 … VIDAA/6.0(Hisense;SmartTV;55A56FEVS;…)`, Devtools disabled; a 1280×720 page at devicePixelRatio 1.5 that fills the screen, the viewport meta ignored, and `visualViewport.scale` 1.5 (the pixel ratio again: a TV has no pinch zoom), which libraries that multiply by it (react-native-web's Dimensions) take for a 1920×1080 window.
+- **Media.** VIDAA's WebApp Development Technical Guide (rev 2.3.5, 2020, a partner PDF now only in web archives; read
+  by the player's design review, not re-read since): `<video>` is the only player (no `Hisense_*` media API); HTTP 1.1
+  progressive, HLS v3 ("basic features"), DASH and MSS; containers MPEG2-TS (H.264 with AAC, MP3, AC-3) and ISO BMFF;
+  no in-band subtitles for progressive and HLS. Its media table (older chips) lists `load()`, `volume`, `emptied`,
+  `durationchange`, `error` and the track lists' events as unsupported, yet the U06.12 fired `error` and ran `load()`:
+  each is to measure per firmware, not a fact.
 - **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
 - **Input modes.** The built-in browser shows a mouse cursor; a home-screen tile gets D-pad focus. Support both.
 - **On-screen keyboard.** A window over the app (seen on a U06.12 TV): OK on a field opens it and the page loses the focus; it sends the page no keys while open; on confirm the field gets the focus back with the whole text (one `insertText` input event); a cancel gives the focus back with no text. So every key the page gets is the remote's, even in a field, and Back there is Backspace (8): MonkTV treats it as Back (`keyboardOverlay`). It drops input on some firmware: search after a pause or on OK. Long links go through "Type on your phone" (the computer serving the app relays the page).

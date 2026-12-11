@@ -359,7 +359,9 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
         teardown(); // aborts the engine's requests synchronously
         side.stop();
         v.removeAttribute('src');
-        v.load();
+        // The load algorithm aborts the fetch. VIDAA's guide lists load() as unsupported and gives `src = ""` with it.
+        if (typeof v.load === 'function') v.load();
+        else v.src = '';
       };
       const failed = (e: StreamError) => {
         if (done) return;
@@ -388,9 +390,12 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
       };
       on(v, 'progress', report);
       on(v, 'pause', report);
+      const duration = () =>
+        state({ duration: stream.live || run?.lengthless || !isFinite(v.duration) ? 0 : v.duration });
       on(v, 'loadedmetadata', () => {
         if (loaded || done) return;
         loaded = true;
+        duration(); // VIDAA's guide lists durationchange as unsupported
         if (stream.startAt && !run) v.currentTime = stream.startAt;
         play(v, () => state({ status: 'paused' })); // autoplay refused: the app resumes after a gesture
         resolve();
@@ -405,9 +410,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
         timer.apply();
         report();
       });
-      on(v, 'durationchange', () =>
-        state({ duration: stream.live || run?.lengthless || !isFinite(v.duration) ? 0 : v.duration }),
-      );
+      on(v, 'durationchange', duration);
       on(v, 'seeked', () => emit({ type: 'seeked' }));
       on(v, 'ended', () => state({ status: 'ended' }));
       on(v, 'error', () => failed(videoFailure(v, loaded, guessed)));
@@ -486,6 +489,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
           },
         };
         on(v, 'loadedmetadata', tracks);
+        on(v, 'canplay', tracks); // VIDAA's guide lists no addtrack or change events on its track lists
         // How to read the one file the user opened, not a preload of anything else. Measured in Chromium: with the
         // default 'metadata' an MKV/WebM whose index is at the end costs 3 requests to open (start, index, start
         // again), with 'auto' 1; a later seek reads the index then. Every later request goes where the first one was
@@ -520,8 +524,11 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     close() {
       const c = cur;
       cur = undefined;
-      c?.stop();
-      return Promise.resolve(true);
+      if (!c || !video) return Promise.resolve(true);
+      c.stop();
+      // The load algorithm drops the fetch and sets these before load() returns (HTML spec): an element that still says
+      // it is loading did not let the stream go, and the gate opens nothing after it.
+      return Promise.resolve(video.readyState === 0 && video.networkState !== 2);
     },
     seek: (t) => cur?.seek(t),
     pause: () => {

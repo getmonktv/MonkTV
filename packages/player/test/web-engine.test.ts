@@ -29,9 +29,18 @@ function fakeVideo() {
     preload: '',
     playbackRate: 1,
     volume: 1,
+    duration: 120,
+    readyState: 1,
+    networkState: 2,
     calls,
     removeAttribute: (a: string) => calls.push(`remove ${a}`),
-    load: () => calls.push('load'),
+    /** As the load algorithm: the fetch dropped, nothing held. */
+    load: (() => {
+      calls.push('load');
+      v.readyState = 0;
+      v.networkState = 3;
+    }) as (() => void) | undefined,
+    play: () => Promise.resolve(),
   });
   return Object.defineProperty(v, 'src', {
     set(u: string) {
@@ -150,10 +159,56 @@ describe('web engine: who plays a stream, chosen before opening', () => {
     expect(no.v.calls.some((c) => c.startsWith('src='))).toBe(false);
   });
 
+  it("VIDAA's build: TS to its own player only where its <video> says video/mp2t, HLS always to the add-on", async () => {
+    const { extra } = await import('../src/web/vidaa');
+    expect(extra.pipeline).toEqual(['ts']);
+    expect(extra.addOn).toBeDefined();
+  });
+
   it('a stop drops the source and runs the load algorithm, which aborts the fetch', async () => {
     const { v, open } = setup(await load([], true), webos);
     await open('ts');
     expect(v.calls.slice(-2)).toEqual(['remove src', 'load']);
+  });
+});
+
+describe('web engine: close confirmed by the element, duration without durationchange', () => {
+  /** Opens a film on the fake <video> and lets it load its metadata. */
+  async function opened(extra: Extra = webos) {
+    const s = setup(await load(['video/mp4'], true), extra);
+    const states: unknown[] = [];
+    const p = s.engine.open(
+      { url: 'http://example.com/film.mp4', format: 'mp4', live: false },
+      new AbortController().signal,
+      (e) => states.push(e),
+    );
+    await new Promise((r) => setTimeout(r));
+    s.v.dispatchEvent(new Event('loadedmetadata'));
+    await p;
+    return { ...s, states };
+  }
+
+  it('sends the duration at loadedmetadata (VIDAA fires no durationchange)', async () => {
+    const { states } = await opened();
+    expect(states).toContainEqual({ type: 'state', patch: { duration: 120 } });
+  });
+
+  it('confirms a close once the element holds nothing and loads nothing', async () => {
+    const { engine } = await opened();
+    expect(await engine.close()).toBe(true);
+  });
+
+  it('does not confirm a close while the element still says it is loading', async () => {
+    const { engine, v } = await opened();
+    v.load = () => v.calls.push('load'); // a load() that does nothing
+    expect(await engine.close()).toBe(false);
+  });
+
+  it("without load(), sets an empty source (VIDAA's own recipe)", async () => {
+    const { engine, v } = await opened();
+    v.load = undefined;
+    await engine.close();
+    expect(v.calls.slice(-2)).toEqual(['remove src', 'src=']);
   });
 });
 
