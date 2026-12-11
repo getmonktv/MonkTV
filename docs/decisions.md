@@ -13,7 +13,10 @@ applies it.
 - **Each device plays with its own native player** (owners, from the start; written down 11 Dec 2026): AVPlayer on
   Apple devices, Media3 on Android, AVPlay on Samsung, LG's media pipeline on webOS, Amazon's player on Vega, the
   `<video>` element in a browser. Other engines (mpv, hls.js, mpegts.js) are only additions or a fallback for what the
-  native player cannot play, so playback works everywhere. Samsung plays through AVPlay and webOS through LG's
+  native player cannot play, so playback works everywhere. Native unless another engine does better (owners, 11 Dec
+  2026: "everything native unless there is a better way, one that plays more"): it plays more, or it plays the same
+  while keeping the one-connection rule, which the native one cannot. So HLS on Apple devices stays on mpv (owners,
+  11 Dec 2026). Samsung plays through AVPlay and webOS through LG's
   pipeline since 11 Dec 2026 (neither yet seen on a set). Apple devices play MP4 files with AVPlayer and give mpv
   HLS, MPEG-TS (Xtream live and catch-up), MKV and the codecs AVPlayer does not decode (Dec 2026): the one-connection
   rule comes first, and AVPlayer's HLS close cannot be confirmed (`docs/handoff.md`). Browsers keep hls.js wherever

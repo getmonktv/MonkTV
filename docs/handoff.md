@@ -213,11 +213,6 @@ after it was deleted and this one installed (no record names them, so the start-
 
 ## Open decisions for the owners
 
-- **HLS on Apple devices**: AVPlayer plays only MP4 files; HLS stays on mpv. AVFoundation fetches HLS segments
-  itself (a resource loader may only redirect them), so their end after a close cannot be confirmed, and it reads every
-  rendition and probes variants: against the one-connection rule. AVPlayer for HLS would need a confirmed close
-  (an on-device loopback relay of segments is the only way known, and close to "no proxy of ours"). Recommended: keep
-  HLS on mpv. Xtream live and catch-up stay MPEG-TS under mpv (AVPlayer cannot play an endless TS).
 - **Audio delay on Apple devices**: AVPlayer has none, so Apple builds no longer show it (also when mpv plays). The
   subtitle delay stays (AVPlayer's view moves a subtitle file's cues; a film's own subtitles there ignore it).
   Per-stream controls would bring audio delay back for mpv's streams only. Recommended: leave it out unless users ask.
