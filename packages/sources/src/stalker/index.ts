@@ -13,7 +13,7 @@ import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, memoRecent, saved, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
-import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
+import { brand, parseQuery, parseUrl, resolveUrl, seal, unseal } from '../core/url';
 import { isAbort, obj, pacer, raceAbort } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
@@ -195,13 +195,6 @@ async function answerRows(body: Body, onRow: (o: J) => void, signal: AbortSignal
   return typeof why === 'string' && DEAD_RE.test(why.trim()) ? 'dead' : { js };
 }
 
-function absolute(loc: string, from: string): string {
-  const f = parseUrl(from)!;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(loc)) return loc;
-  if (loc.slice(0, 2) === '//') return `${f.scheme}:${loc}`;
-  return loc.charAt(0) === '/' ? f.origin + loc : f.origin + f.path.replace(/[^/]*$/, '') + loc;
-}
-
 /** One API call. Same-origin redirects are followed twice at most; another origin gets nothing. With `onRow` the
  *  answer's list is streamed to it (answerRows). */
 async function send(
@@ -229,7 +222,7 @@ async function send(
     keepCookies(s.jar, res.header('set-cookie'));
     const loc = res.status >= 300 && res.status < 400 ? res.header('location') : null;
     if (loc) {
-      const next = parseUrl(absolute(loc.trim(), at));
+      const next = parseUrl(resolveUrl(loc.trim(), at));
       if (!next || next.origin !== origin)
         throw new SourceError(
           'not-a-source',

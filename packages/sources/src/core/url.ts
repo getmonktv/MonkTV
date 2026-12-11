@@ -47,6 +47,23 @@ export function parseUrl(s: string): UrlParts | null {
   return out;
 }
 
+/** Resolves a relative reference (a playlist entry, a redirect's Location) against an absolute base URL, dot segments
+ *  included. */
+export function resolveUrl(u: string, base: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return u;
+  const m = /^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([^?#]*)/i.exec(base);
+  if (!m) return u;
+  if (u.slice(0, 2) === '//') return `${m[1]}${u}`;
+  if (u.charAt(0) === '/') return `${m[1]}//${m[2]}${u}`;
+  const out: string[] = [];
+  for (const seg of `${(m[3] ?? '').replace(/[^/]*$/, '') || '/'}${u}`.split('/')) {
+    if (seg === '..') {
+      if (out.length > 1) out.pop();
+    } else if (seg !== '.') out.push(seg);
+  }
+  return `${m[1]}//${m[2]}${out.join('/')}`;
+}
+
 /** A host a source can be on: a bracketed IPv6, or labels of letters, digits and hyphens joined by dots; a single label
  *  only with a port, or as localhost ("not a link" is no host). */
 export const validHost = (u: UrlParts): boolean =>

@@ -7,7 +7,7 @@ import type { Meter } from '../core/progress';
 import type { EpisodeRow, LiveRow, MovieRow, SeriesRow } from '../core/library';
 import { titleFields } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
-import { fnv1a, parseXtreamPath, ridOf, seal, sealValue, urlHash } from '../core/url';
+import { fnv1a, parseXtreamPath, resolveUrl, ridOf, seal, sealValue, urlHash } from '../core/url';
 import { own, pacer } from '../core/util';
 
 /** Group or channel names that say adult content. */
@@ -91,22 +91,6 @@ export function scanLine(
     if (!(key in attrs)) attrs[key] = v;
   }
   return { name: '', attrs };
-}
-
-/** Resolves a relative entry against the playlist URL. */
-function resolveUrl(u: string, base: string): string {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return u;
-  const m = /^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([^?#]*)/i.exec(base);
-  if (!m) return u;
-  if (u.slice(0, 2) === '//') return `${m[1]}${u}`;
-  if (u.charAt(0) === '/') return `${m[1]}//${m[2]}${u}`;
-  const out: string[] = [];
-  for (const seg of `${(m[3] ?? '').replace(/[^/]*$/, '') || '/'}${u}`.split('/')) {
-    if (seg === '..') {
-      if (out.length > 1) out.pop();
-    } else if (seg !== '.') out.push(seg);
-  }
-  return `${m[1]}//${m[2]}${out.join('/')}`;
 }
 
 const intOf = (v: string | undefined): number | undefined => {
