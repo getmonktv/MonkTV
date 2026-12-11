@@ -16,8 +16,34 @@ enum MpvEvent {
   case tracks(String)
 }
 
+/// A source of either engine (MpvCore, AvPlayerView) whose requests may still be open.
+protocol OpenStream: AnyObject {
+  /// `done` on the main thread once no request of it is open (or can be).
+  func close(_ done: @escaping () -> Void)
+}
+
+/// Every open source of the app, of both engines (main thread only): a view opens nothing before all of them closed.
+enum Streams {
+  private static var open: [OpenStream] = []
+  private static let closeMax: TimeInterval = 3
+
+  static func add(_ s: OpenStream) { open.append(s) }
+  static func remove(_ s: OpenStream) { open.removeAll { $0 === s } }
+
+  /// Closes every source there still is. False when one does not close in time: then nothing new may be opened.
+  static func closeAll(_ done: @escaping (Bool) -> Void) {
+    guard !open.isEmpty else { return done(true) }
+    let all = DispatchGroup()
+    var answered = false
+    let answer = { (ok: Bool) in if !answered { answered = true; done(ok) } }
+    for s in open { all.enter(); s.close { all.leave() } }
+    all.notify(queue: .main) { answer(true) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + closeMax) { answer(false) }
+  }
+}
+
 /// One libmpv player for one source (its documented client API and stream_cb API). It outlives its view until mpv has gone.
-final class MpvCore {
+final class MpvCore: OpenStream {
   private var mpv: OpaquePointer?
   /// mpv draws on it until it has gone, also when its view is gone.
   private let layer: CAMetalLayer
@@ -33,22 +59,7 @@ final class MpvCore {
   /// For the software renderer, until mpv goes (read on its queue).
   var handle: OpaquePointer? { mpv }
 
-  /// Main thread only: the players whose file or request may still be open, also of views that are gone.
-  private static var alive: [MpvCore] = []
-  private static let closeMax: TimeInterval = 3
-
-  /// Closes every player there still is. False when one does not close in time: then nothing new may be opened.
-  static func closeAll(_ done: @escaping (Bool) -> Void) {
-    guard !alive.isEmpty else { return done(true) }
-    let all = DispatchGroup()
-    var answered = false
-    let answer = { (ok: Bool) in if !answered { answered = true; done(ok) } }
-    for core in alive { all.enter(); core.stop { all.leave() } }
-    all.notify(queue: .main) { answer(true) }
-    DispatchQueue.main.asyncAfter(deadline: .now() + closeMax) { answer(false) }
-  }
-
-  private func closed() { Self.alive.removeAll { $0 === self } }
+  private func closed() { Streams.remove(self) }
 
   /// Main thread. `source` nil: mpv opens `url` itself (HLS).
   init?(layer: CAMetalLayer, source: HttpSource?, options: [(String, String)], onEvent: @escaping (MpvEvent) -> Void) {
@@ -93,7 +104,7 @@ final class MpvCore {
       let core = Unmanaged<MpvCore>.fromOpaque(me!).takeUnretainedValue()
       core.queue.async { core.drain() }
     }, Unmanaged.passUnretained(self).toOpaque())
-    Self.alive.append(self)
+    Streams.add(self)
   }
 
   func load(_ url: String) { command("loadfile", source == nil ? url : "tuo://source") }
@@ -172,6 +183,8 @@ final class MpvCore {
     }
     lines.forEach { free($0) }
   }
+
+  func close(_ done: @escaping () -> Void) { stop(done) }
 
   /// `done` once mpv has ended the file and no request of its source is open. Never blocks.
   func stop(_ done: @escaping () -> Void) {

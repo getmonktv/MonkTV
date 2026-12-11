@@ -237,7 +237,7 @@ final class MpvPlayerView: ExpoView {
     guard !started, !stopped, let s = source else { return }
     started = true
     // The last guard of the one-connection rule, whatever the app does: nothing opens before everything else is closed.
-    MpvCore.closeAll { [weak self] ok in
+    Streams.closeAll { [weak self] ok in
       guard let self = self, !self.stopped, self.stopping == nil else { return }
       if ok { self.open(s) } else { self.onFailure(["kind": "stillOpen"]) }
     }
