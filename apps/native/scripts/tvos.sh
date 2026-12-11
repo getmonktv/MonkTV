@@ -24,14 +24,15 @@ nice -n 15 xcodebuild -workspace MonkTV.xcworkspace -scheme MonkTV -configuratio
   > "$OUT/tvos-xcode.log" 2>&1 || { grep -E "error:|Undefined symbol|duplicate symbol" "$OUT/tvos-xcode.log" | cut -c1-220 | sort -u | head; exit 1; }
 APP=$OUT/tvos-derived/Build/Products/Release-$SDK/MonkTV.app
 echo "built: $(du -sh "$APP" | cut -f1), $(lipo -archs "$APP/MonkTV")"
-# Only what an Apple TV runs: mpv (with its root certificates); no react-native-video, web engines, trailers, Liquid
-# Glass, system tab bar, voice search, Android TV's launcher row or phone input, or test switches.
+# Only what an Apple TV runs: AVPlayer and mpv (with its root certificates); no react-native-video, web engines, web
+# views, Liquid Glass, system tab bar, voice search, Android TV's launcher row or phone input, or test switches.
 python3 -I - "$APP" <<'PY'
 import os, re, sys
 js = open(os.path.join(sys.argv[1], 'main.jsbundle'), 'rb').read()
 # Not react-native-webview: apps/native's package.json is in the bundle for its version.
-marks = (rb'hls\.js', b'mpegts', rb'react-native-web(?!view)', b'EXPO_PUBLIC_MONKTV', b'ExpoVideo', b'ExpoGlassEffect',
-         b'RNSTabsHost', b'ExpoSpeechRecognition', b'ExpoBrightness', b'RNCWebView', b'youtubei/v1/player', b'MonkPhoneInput',
+# Not expo-video nor the trailer extraction: TV builds play trailers (tests/build-contents.ts keeps the full lists).
+marks = (rb'hls\.js', b'mpegts', rb'react-native-web(?!view)', b'EXPO_PUBLIC_MONKTV', b'ExpoGlassEffect',
+         b'RNSTabsHost', b'ExpoSpeechRecognition', b'ExpoBrightness', b'RNCWebView', b'MonkPhoneInput',
          b'monktv://title/')
 bad = [m.decode() for m in marks if re.search(m, js)]
 walk = list(os.walk(sys.argv[1]))
