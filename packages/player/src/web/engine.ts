@@ -10,7 +10,8 @@ import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Su
 
 type Emit = (e: EngineEvent) => void;
 interface Running {
-  stop(): void;
+  /** Stops it, and says whether its <video> let the stream go (asked again on every call). */
+  stop(): boolean;
   seek(t: number): void;
   pause?(): void;
   audio(id: string): void;
@@ -49,8 +50,8 @@ export interface AddOn {
 }
 /** What a build adds to the <video> (`#web-extra`). */
 export interface Extra {
-  /** The stream formats the device's own player takes from a URL by its maker's documentation, though its canPlayType
-   *  may not say so. */
+  /** The stream formats its maker lists for the device's own player: <video> takes them where the add-on does not, or
+   *  where its canPlayType confirms them (playerOf). */
   pipeline: ReadonlyArray<'hls' | 'ts'>;
   addOn?: AddOn;
   /** What the device's player cannot change, by its maker's documentation. */
@@ -263,10 +264,10 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
   attach(v: HTMLVideoElement | null): void;
   support(format: Format): Support;
 } {
-  /** Who plays a format here, chosen before opening from static facts: the device's <video> where it says it plays the
-   *  format or its maker lists it for the device's player, else the add-on, else <video> where nothing else can. Matroska:
-   *  Chromium answers 'maybe' and plays H.264/VP9 + AAC/Opus; TVs' engines answer '' though their media pipeline may
-   *  play it: tried there too. */
+  /** Who plays a format here, chosen before opening from static facts: the device's <video> for a format its maker lists
+   *  (Extra.pipeline) where no add-on takes it or canPlayType confirms it, else the add-on, else <video> where nothing
+   *  else can. Matroska: Chromium answers 'maybe' and plays H.264/VP9 + AAC/Opus; TVs' engines answer '' though their
+   *  media pipeline may play it: tried there too. */
   const playerOf = (f: Format): AddOn | 'video' | undefined => {
     switch (f) {
       case 'hls':
@@ -294,6 +295,8 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
   let video: HTMLVideoElement | null = null;
   let mounted: Array<() => void> = [];
   let cur: Running | undefined;
+  /** A stream whose <video> did not confirm its close: every close asks it again, so nothing opens after it. */
+  let held: Running | undefined;
   let cues: ReturnType<typeof cueTimer> | undefined;
 
   /** The video's own: a page cannot set the system's. */
@@ -351,17 +354,25 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
       let run: Run | undefined;
       const side = sidecars(v, stream.subtitles);
       const timer = (cues = cueTimer(v));
+      // The load algorithm drops the fetch and sets these before it returns (HTML spec): an element that still says it is
+      // loading did not let the stream go.
+      const released = () => v.readyState === 0 && v.networkState !== 2;
       const stop = () => {
-        if (done) return;
-        done = true;
-        if (cues === timer) cues = undefined;
-        offs.forEach((f) => f());
-        teardown(); // aborts the engine's requests synchronously
-        side.stop();
-        v.removeAttribute('src');
-        // The load algorithm aborts the fetch. VIDAA's guide lists load() as unsupported and gives `src = ""` with it.
-        if (typeof v.load === 'function') v.load();
-        else v.src = '';
+        if (!done) {
+          done = true;
+          if (cues === timer) cues = undefined;
+          offs.forEach((f) => f());
+          teardown(); // aborts the engine's requests synchronously
+          side.stop();
+          v.removeAttribute('src');
+          v.load?.();
+        }
+        // VIDAA's guide lists load() as unsupported (it may be there and do nothing) and releases with `src = ""`.
+        if (!released()) {
+          v.src = '';
+          v.load?.();
+        }
+        return released();
       };
       const failed = (e: StreamError) => {
         if (done) return;
@@ -522,13 +533,11 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     open,
     pip,
     close() {
-      const c = cur;
+      const c = cur ?? held;
       cur = undefined;
-      if (!c || !video) return Promise.resolve(true);
-      c.stop();
-      // The load algorithm drops the fetch and sets these before load() returns (HTML spec): an element that still says
-      // it is loading did not let the stream go, and the gate opens nothing after it.
-      return Promise.resolve(video.readyState === 0 && video.networkState !== 2);
+      // Asked of the element the stream ran on, attached or not.
+      held = c && !c.stop() ? c : undefined;
+      return Promise.resolve(!held);
     },
     seek: (t) => cur?.seek(t),
     pause: () => {

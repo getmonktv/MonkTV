@@ -33,8 +33,9 @@ What is verified where, how to build, what the owners must decide, and the traps
   through `e2e:player`'s `?native=1` harness, in Chromium's own HLS (8 live zaps on a max-1 panel: one stream, no
   overlap, a picture). In WebKit's own HLS the same zaps overlapped one segment request with the next playlist, and a
   refused segment was asked again on every variant: LG's pipeline may do either. **Never run on a set**: live HLS and raw live TS showing a
-  picture (LG does not list MPEG-TS over HTTP as a protocol; if it does not play, set webOS's `ts` off in
-  `src/web/webos.ts` so Xtream asks for HLS), requests per file open and whether they overlap, the close seen by the
+  picture (LG does not list MPEG-TS over HTTP as a protocol; if it does not play, `support('ts')` must answer
+  'maybe' on webOS so Xtream asks for HLS and M3U `.ts` links are still tried: `Extra` cannot say that yet, and taking
+  `ts` out of `src/web/webos.ts` would refuse every TS link), requests per file open and whether they overlap, the close seen by the
   mock (`maxconn=1`, `/__stats`: each stream's end before the next one's start) when zapping, seeking, changing source
   and hiding, `startAt` (one read or two), `seekable` on live HLS, `audioTracks`, which error code a 403/458 gives
   before data, fMP4 HLS on webOS 3 to 4.5 (HLS v3/v5 only), the no-IDR broadcast channel. If the mock shows an overlap
@@ -43,7 +44,8 @@ What is verified where, how to build, what the owners must decide, and the traps
   else to mpegts.js as before; HLS stays with hls.js. **Never run on a set** (e2e:vidaa's Chromium answers '' for
   `video/mp2t`, so it still plays TS through mpegts.js): what the U06.12 answers for `video/mp2t` (if '' but its player
   plays TS, drop the `canPlayType` half for VIDAA in `src/web/engine.ts`'s `playerOf`), a live and a no-IDR TS showing
-  a picture, `readyState`/`networkState` right after a close (a `<video>` still loading makes every next open refused)
+  a picture, `readyState`/`networkState` right after a close (where `load()` leaves it loading, `src = ""` is tried; still loading,
+  every next open is refused until it lets go)
   and the mock's per-stream timeline on 10 quick zaps with `maxconn=1` (mock `--host`/`--host2`: the computer's LAN
   address), a paused live socket, a reconnect after `/__drop`, `edge=1`, `audioTracks`, a sidecar `<track>` from a
   blob, `volume`, and whether its own HLS asks again after a 403/458 (only then can HLS go to it too).

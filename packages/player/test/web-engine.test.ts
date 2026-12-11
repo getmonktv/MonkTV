@@ -42,9 +42,15 @@ function fakeVideo() {
     }) as (() => void) | undefined,
     play: () => Promise.resolve(),
   });
-  return Object.defineProperty(v, 'src', {
+  /** Setting a source runs the load algorithm; `src = ""` (VIDAA's release) leaves no source, unless `stuck`. */
+  let stuck = false;
+  return Object.defineProperty(Object.assign(v, { stick: (on: boolean) => (stuck = on) }), 'src', {
     set(u: string) {
       calls.push(`src=${u}`);
+      if (u === '' && !stuck) {
+        v.readyState = 0;
+        v.networkState = 3;
+      }
     },
   });
 }
@@ -198,17 +204,37 @@ describe('web engine: close confirmed by the element, duration without durationc
     expect(await engine.close()).toBe(true);
   });
 
-  it('does not confirm a close while the element still says it is loading', async () => {
+  it("where load() does nothing, releases with an empty source (VIDAA's own recipe) and confirms", async () => {
     const { engine, v } = await opened();
-    v.load = () => v.calls.push('load'); // a load() that does nothing
-    expect(await engine.close()).toBe(false);
+    v.load = () => v.calls.push('load');
+    expect(await engine.close()).toBe(true);
+    expect(v.calls.slice(-4)).toEqual(['remove src', 'load', 'src=', 'load']);
   });
 
   it("without load(), sets an empty source (VIDAA's own recipe)", async () => {
     const { engine, v } = await opened();
     v.load = undefined;
-    await engine.close();
+    expect(await engine.close()).toBe(true);
     expect(v.calls.slice(-2)).toEqual(['remove src', 'src=']);
+  });
+
+  it('does not confirm a close while the element still says it is loading, at every close, until it lets go', async () => {
+    const { engine, v } = await opened();
+    v.load = () => v.calls.push('load');
+    v.stick(true);
+    expect(await engine.close()).toBe(false);
+    expect(await engine.close()).toBe(false); // asked again, never taken as closed
+    v.networkState = 1;
+    v.readyState = 0;
+    expect(await engine.close()).toBe(true);
+    expect(await engine.close()).toBe(true);
+  });
+
+  it('stops the stream even when its <video> was detached, and asks that element', async () => {
+    const { engine, v } = await opened();
+    engine.attach(null);
+    expect(await engine.close()).toBe(true);
+    expect(v.calls.slice(-2)).toEqual(['remove src', 'load']);
   });
 });
 

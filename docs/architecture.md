@@ -99,9 +99,10 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   exists, `<video>` HLS only without MSE: a browser's own HLS hides the status and asks again around a refusal (WebKit,
   measured 11 Dec: after a 458 on a segment it asked every other variant, the refused segment each time; its zaps
   overlapped a segment request with the next playlist). A TV pipeline's live TS has no length and usually no `seekable` window:
-  back and ahead are 0 there, and `full` comes only from `buffered`. `close()` confirms from the element itself:
-  `readyState` 0 and `networkState` not loading right after `load()` (set synchronously by the load algorithm); a
-  `<video>` still loading makes the gate open nothing. Duration is sent at `loadedmetadata` too and tracks are read
+  back and ahead are 0 there, and `full` comes only from `buffered`. `close()` stops the stream (attached or not) and confirms
+  from the element it ran on: `readyState` 0 and `networkState` not loading right after `load()` (set synchronously by
+  the load algorithm); if not, VIDAA's own release (`src = ""`, `load()`) and the check again. An element still loading
+  stays unconfirmed at every later close, so the gate opens nothing until it lets go. Duration is sent at `loadedmetadata` too and tracks are read
   again at `canplay` (VIDAA's guide lists no `durationchange` and no track list events).
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser (web, VIDAA).
 - **Live controls** (the full-screen HUD): Restart is the programme on air through catch-up, else the channel opened
