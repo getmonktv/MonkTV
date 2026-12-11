@@ -364,12 +364,15 @@ const titlePlaying = (
   season,
   episode,
 });
-/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles (those timed to it first). */
+/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles (those timed to it first)
+ *  and the codecs the catalog names (the player picks its engine by them, iOS). */
 const titleStream =
   (source: Source, c: Candidate, subs: Promise<Subtitle[]>, startAt: number | undefined) =>
   async (signal: AbortSignal): Promise<Stream> => {
     const [s, extra] = await Promise.all([source.stream(c.key, signal), subs]);
-    return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra, source.entry.name, c);
+    const codecs = { ...(c.videoCodec ? { video: c.videoCodec } : {}), ...(c.audio ? { audio: c.audio } : {}) };
+    const known = c.videoCodec || c.audio ? { ...s, codecs } : s;
+    return withSubtitles(startAt !== undefined && !s.live ? { ...known, startAt } : known, extra, source.entry.name, c);
   };
 /** Remembers the source and candidate that played the title (`userKey`: the title or its episode). */
 const rememberUsed = (user: UserStore, p: Extract<Playing, { kind: 'title' }>): LastUsed => {
