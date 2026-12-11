@@ -12,6 +12,10 @@ const e2e = base.projects!.find((p) => p.name === 'chromium')!;
 export default defineConfig({
   ...base,
   testDir: '.',
+  // One at a time: the tests share one IPTV mock, and V1 and V7 check its maxStreams, which two tests streaming at once
+  // would read as 2.
+  fullyParallel: false,
+  workers: 1,
   globalSetup: '../global-setup.ts',
   outputDir: '../../../../test-results/vidaa/out',
   projects: [
