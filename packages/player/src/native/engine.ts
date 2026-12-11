@@ -129,10 +129,8 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
                 ready = true;
                 state({ duration: stream.live ? 0 : e.duration, position: e.position, audio: e.audio, text: e.text });
                 resolve();
-              } else if (e.type === 'ended') {
-                if (stream.live) emit({ type: 'failed', error: new StreamError('network', 'The live stream ended') });
-                else state({ status: 'ended' });
-              } else if (e.type === 'status') {
+              } else if (e.type === 'ended') state({ status: 'ended' });
+              else if (e.type === 'status') {
                 // Paused stays paused while a seek loads its frame, as <video> does (no 'waiting' while paused).
                 if (!(e.status === 'buffering' && cur.props.paused)) state({ status: e.status });
               } else if (e.type === 'time')

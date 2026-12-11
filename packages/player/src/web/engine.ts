@@ -597,9 +597,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         state({ duration: stream.live || lib === 'mpegts' || !isFinite(v.duration) ? 0 : v.duration }),
       );
       on(v, 'seeked', () => emit({ type: 'seeked' }));
-      on(v, 'ended', () =>
-        stream.live ? failed(new StreamError('network', 'The live stream ended')) : state({ status: 'ended' }),
-      );
+      on(v, 'ended', () => state({ status: 'ended' }));
       on(v, 'error', () => failed(videoFailure(v, loaded, guessed)));
 
       if (lib === 'hls') {

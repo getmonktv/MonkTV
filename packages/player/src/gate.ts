@@ -19,6 +19,7 @@ import type {
 } from './types';
 
 export type EngineEvent =
+  /** A status of 'ended' is sent as the engine sees it: the gate turns a live stream's into a drop. */
   | {
       type: 'state';
       patch: Partial<
@@ -410,6 +411,9 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       runSeek();
       return;
     }
+    // A live stream has no end: one that ends has dropped.
+    if (e.type === 'state' && e.patch.status === 'ended' && state.live)
+      e = { type: 'failed', error: new StreamError('network', 'The live stream ended') };
     if (e.type === 'failed') {
       // A stream that already played names no browser limit: no app link is offered for it.
       const { browser: _, ...failure } = toFailure(e.error);

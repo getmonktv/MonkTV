@@ -583,6 +583,23 @@ describe('gate', () => {
     expect(resolve).toHaveBeenCalledTimes(2);
   });
 
+  it('a live stream that ends has dropped; a film that ends has ended', async () => {
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(live));
+    eng.emit({ type: 'state', patch: { status: 'ended' } });
+    expect(pb.state()).toMatchObject({
+      status: 'failed',
+      failure: { reason: 'network', detail: 'The live stream ended' },
+    });
+    await tick();
+    expect(log.slice(-2)).toEqual(['close', 'closed']);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'ended' } });
+    expect(pb.state().status).toBe('ended');
+  });
+
   it('a drop while online ends as network and is not reopened', async () => {
     const eng = fakeEngine([]);
     const p = fakePlatform();
