@@ -114,6 +114,7 @@ export function Video(p: VideoProps & { MpvView: ComponentType<MpvProps>; fallba
   }).current;
   const now = useRef({
     loaded: false,
+    stopped: false,
     seeking: false,
     paused: false,
     at: 0,
@@ -181,7 +182,11 @@ export function Video(p: VideoProps & { MpvView: ComponentType<MpvProps>; fallba
       },
       pause: () => call((r) => r.setPaused(true)),
       resume: () => call((r) => r.setPaused(false)),
-      stop: () => (ref.current ? ref.current.stop() : Promise.resolve(true)), // true once mpv ended the file and its requests
+      // true once mpv ended the file and its requests
+      stop: () => {
+        now.stopped = true;
+        return ref.current ? ref.current.stop() : Promise.resolve(true);
+      },
     });
     return () => p.handle(null);
   }, []);
@@ -219,8 +224,11 @@ export function Video(p: VideoProps & { MpvView: ComponentType<MpvProps>; fallba
       } else if (state === 'ended') ev({ type: 'ended' });
       else if (state === 'seekFailed') seeked();
     },
-    onFailure: ({ nativeEvent: { kind, status: code } }) =>
-      kind === 'fallback' && p.fallback ? p.fallback() : ev({ type: 'error', error: failure(kind, code) }),
+    onFailure: ({ nativeEvent: { kind, status: code } }) => {
+      // A fallback after the gate asked to stop would open the old stream while the next one opens.
+      if (kind === 'fallback' && p.fallback) return now.stopped ? undefined : p.fallback();
+      ev({ type: 'error', error: failure(kind, code) });
+    },
     onDuration: ({ nativeEvent: { seconds } }) => {
       now.duration = seconds;
     },

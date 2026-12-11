@@ -74,24 +74,28 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   a panel's redirect), the curl code and the codec names are read. A hidden app closes it (the gate), never AVPlay's suspend/restore (restore reuses the stored
   URL, maybe a one-shot token).
 - **iPhone, iPad, Apple TV** (`native/video.ios.ts`, `packages/player/native/mpv-player/ios`): AVPlayer
-  (`AvPlayerView.swift`) plays HLS and MP4; mpv (`MpvPlayerView.swift`) plays MPEG-TS (AVPlayer cannot play an endless
-  one: Xtream live and catch-up stay TS), MKV and the rest, HLS that needs headers other than the User-Agent, and the
-  codecs the catalog names that AVPlayer does not decode (`engineFor`, from `Stream.format`, its headers and
-  `Stream.codecs`; AV1 only where `VTIsHardwareDecodeSupported`). Both views speak the same props and events, driven by
-  `mpv.ts`, and share one native registry (`Streams` in `MpvCore.swift`): a view's start closes and confirms every
-  source of either engine first (3 s, else 'network'). AVPlayer's network is `AvLoader`, its asset's resource loader
-  (the URL with `monk+` before it): one URLSession of its own, one request at a time (a file's newer range goes first,
-  the older one goes on from where it got to after it), the HTTP status, the `notMedia` check (Content-Type, an MP4's
-  first box) and the redirect rule. Closed: `pause`, `cancelLoading`, the item removed, every loading request refused,
-  the task cancelled, then `finishTasksAndInvalidate`, confirmed by `didBecomeInvalidWithError` (which comes after the
-  last task's last delegate call). Before its first picture, if AVPlayer cannot read or decode media that answered 2xx
-  (AVError -11821, -11828, -11829, -11833, -11853, -11855, -11864, or a file's video track not playable), the view
-  closes and confirms, then says `fallback` and mpv's view plays the same stream inside the same open; never after a
-  refusal. AirPlay is off (a receiver would fetch the media itself). A segment AVFoundation itself refused (its error
-  log's HTTP status) ends the stream at once, as mpv's HLS does.
-  Trap: HLS segments are AVFoundation's own requests (a segment's loading request accepts only a redirect), so the
-  playlists AvLoader serves point to them directly; their end after a close cannot be confirmed, the same limit as
-  mpv's own HLS. Only the playlists and a file's bytes are ours.
+  (`AvPlayerView.swift`) plays MP4 files; mpv (`MpvPlayerView.swift`) plays HLS, MPEG-TS (AVPlayer cannot play an
+  endless one: Xtream live and catch-up stay TS), MKV and the rest, and the codecs the catalog names that AVPlayer does
+  not decode (`engineFor`, from `Stream.format` and `Stream.codecs`; AV1 only where `VTIsHardwareDecodeSupported`;
+  TrueHD with or without Atmos). Both views speak the same props and events, driven by `mpv.ts`, and share one native
+  registry (`Streams` in `MpvCore.swift`): a view's start closes and confirms every source of either engine first
+  (3 s, else 'network'). AVPlayer's network is `AvLoader`, its asset's resource loader (the URL with `monk+` before
+  it), which carries every byte: one URLSession of its own, one request at a time (the newer range goes first, the
+  older one goes on from where it got to after it; a range whose bytes all came while the server sends on, a 200 that
+  ignored it, is cancelled), the HTTP status, the `notMedia` check (Content-Type, and the file's first 8 bytes: text
+  without an MP4 box is a refusal, an MP4 box, Matroska or TS is media) and the redirect rule. Closed: `pause`,
+  `cancelLoading`, the item removed, every loading request refused, the task cancelled, then
+  `finishTasksAndInvalidate`, confirmed by `didBecomeInvalidWithError` (which comes after the last task's last
+  delegate call). Before its first picture, if AVPlayer cannot read or decode media whose first bytes were media
+  (AVError -11821, -11828, -11829, -11833, -11853, -11855, -11864, a video track not playable, or no audio track
+  playable), the view closes and confirms, then says `fallback` and mpv's view plays the same stream inside the same
+  open; never after a refusal, nor once JavaScript asked to stop or the app went to the background meanwhile (both
+  sides check). AirPlay is off (a receiver would fetch the media itself). A subtitle file is drawn by the view over
+  the picture (every file added stays selectable, `sub-delay` moves its cues); the stream's own subtitles ignore the
+  delay, and AVPlayer has no audio delay.
+  Trap: HLS is not AVPlayer's here. A segment's loading request accepts only a redirect, so AVFoundation would fetch
+  the segments itself: their end after a close cannot be confirmed (mpv's END_FILE comes after its demuxer and its
+  FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them), except Media3 and Vega
   (`controls.subtitleFiles` false: the app does not ask the add-ons there); the video's own tracks carry what the
@@ -129,8 +133,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   again; Back to live seeks to the end of what the stream holds when that reaches the edge, else opens the channel
   again through `playChannel` (closed first, as every open). Over a past programme it always opens the channel.
 - **Pausing live** keeps the one connection: the engine stops reading once it holds `LIVE_BUFFER_S` (30 s) ahead (web:
-  hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, AVPlayer's
-  `preferredForwardBufferDuration` 30 s (a preference, not measured), Media3 its default, never reported; AVPlay has no
+  hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, Media3 its default, never reported; AVPlay has no
   such cap), and plays on from there. `behind` is the wall clock against the
   picture's since the first picture. A live seek goes only inside what the stream holds (`back`/`ahead`: hls.js's
   playlist window, mpegts.js's buffer, 60 s back; AVPlay's HLS DVR window, `GET_LIVE_DURATION`; other native engines

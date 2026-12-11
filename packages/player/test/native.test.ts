@@ -346,14 +346,16 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
   });
 
   it('picks it from the stream alone, before anything opens', () => {
-    expect(engineFor(s('hls'))).toBe('av');
     expect(engineFor(s('mp4'))).toBe('av');
+    // AVFoundation fetches HLS segments itself: their end after a close could not be confirmed.
+    expect(engineFor(s('hls'))).toBe('mpv');
+    expect(engineFor(s('hls', { live: true }))).toBe('mpv');
     expect(engineFor(s('ts', { live: true }))).toBe('mpv'); // AVPlayer cannot play an endless TS
     expect(engineFor(s('mkv'))).toBe('mpv');
     expect(engineFor(s('other'))).toBe('mpv');
-    expect(engineFor(s('hls', { headers: { 'User-Agent': 'x' } }))).toBe('av');
-    expect(engineFor(s('hls', { headers: { Referer: 'x' } }))).toBe('mpv'); // segments could not carry it
     expect(engineFor(s('mp4', { headers: { Referer: 'x' } }))).toBe('av'); // every request of a file is ours
+    expect(engineFor(s('mp4', { codecs: { audio: 'TrueHD Atmos' } }))).toBe('mpv');
+    expect(engineFor(s('mp4', { codecs: { audio: 'Atmos' } }))).toBe('av'); // E-AC-3's
     expect(engineFor(s('mp4', { codecs: { video: 'HEVC', audio: 'EAC3' } }))).toBe('av');
     expect(engineFor(s('mp4', { codecs: { video: 'VP9' } }))).toBe('mpv');
     expect(engineFor(s('mp4', { codecs: { video: 'MPEG2' } }))).toBe('mpv');
@@ -386,6 +388,38 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
     expect(pb.state().status).toBe('opening'); // not an error: the open still waits
     mpv.props!.onState({ nativeEvent: { state: 'playing' } });
     expect(await r).toEqual({ ok: true });
+    root.unmount();
+  });
+
+  it('a fallback that comes after the gate asked to stop is dropped: mpv never mounts the old stream', async () => {
+    const { pb, r, root } = await play(film);
+    let stopped!: (ok: boolean) => void;
+    mpv.ref.stop.mockImplementationOnce(() => new Promise<boolean>((done) => (stopped = done)));
+    const closing = pb.close();
+    await tick();
+    // AVPlayer's view was already stopping for its own fallback: both callers are answered, the fallback first.
+    mpv.props!.onFailure({ nativeEvent: { kind: 'fallback' } });
+    for (let i = 0; i < 3; i++) await tick();
+    expect(mpv.mounts).toEqual(['av']);
+    stopped(true);
+    await closing;
+    expect(await r).toMatchObject({ ok: false });
+    root.unmount();
+  });
+
+  it('an open that replaces the one in its fallback waits for the stop, and one view is left', async () => {
+    const { pb, r, root } = await play(film);
+    mpv.ref.stop.mockClear();
+    mpv.props!.onFailure({ nativeEvent: { kind: 'fallback' } });
+    const next: Stream = { url: 'http://x/movie/10.mp4', format: 'mp4', live: false };
+    const r2 = pb.open(async () => next);
+    expect(await r).toMatchObject({ ok: false, superseded: true });
+    for (let i = 0; i < 6; i++) await tick();
+    expect(mpv.ref.stop).toHaveBeenCalled(); // the view of the first stream, mpv's by then, was stopped first
+    expect(mpv.view).toBe('av');
+    expect(mpv.props!.source).toMatchObject({ uri: next.url });
+    mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+    expect(await r2).toEqual({ ok: true });
     root.unmount();
   });
 

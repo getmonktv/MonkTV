@@ -3,9 +3,10 @@ import AVKit
 import ExpoModulesCore
 import UIKit
 
-/// The device's own player, AVPlayer, for one source: HLS and MP4 (video.ios.ts engineFor picks it; mpv plays the rest).
-/// It speaks MpvPlayerView's props, events and functions, so mpv.ts drives both. Its network is AvLoader's: one request
-/// at a time, the HTTP status, the redirect rule and a confirmed close. One source per view.
+/// The device's own player, AVPlayer, for one MP4 file (video.ios.ts engineFor picks it; mpv plays the rest, HLS too:
+/// AVFoundation fetches HLS segments itself, and their end after a close cannot be confirmed). It speaks MpvPlayerView's
+/// props, events and functions, so mpv.ts drives both. Every byte goes through AvLoader: one request at a time, the HTTP
+/// status, the redirect rule and a confirmed close. One source per view.
 final class AvPlayerView: ExpoView, OpenStream {
   let onState = EventDispatcher()
   let onFailure = EventDispatcher()
@@ -27,7 +28,8 @@ final class AvPlayerView: ExpoView, OpenStream {
 
   /// AVFoundation errors of media it cannot read or decode: before the first picture, mpv gets the same stream.
   private static let undecodable: Set<Int> = [-11821, -11828, -11829, -11833, -11853, -11855, -11864]
-  /// The only options JavaScript may change (mpv.ts tuning()). The delays have no AVPlayer counterpart.
+  /// The only options JavaScript may change (mpv.ts tuning()). sub-delay moves a subtitle file's cues; the stream's own
+  /// subtitles and the audio have no AVPlayer counterpart.
   private static let tunable: Set<String> = [
     "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
   ]
@@ -51,6 +53,8 @@ final class AvPlayerView: ExpoView, OpenStream {
   private var waited = false
   private var stopping: [(Bool) -> Void]?
   private var stopped = false
+  /// JavaScript asked to stop: a fallback under way is not reported any more (another stream may be opening).
+  private var askedToStop = false
   private var closing: [() -> Void]?
   private var closed = false
   private var inBackground = false
@@ -59,11 +63,11 @@ final class AvPlayerView: ExpoView, OpenStream {
   private var sentDuration: Double?
   private var audible: AVMediaSelectionGroup?
   private var legible: AVMediaSelectionGroup?
-  /// A subtitle file the app fetched (WebVTT), drawn over the picture: AVPlayer takes no file of its own.
+  /// The subtitle files the app fetched (WebVTT), drawn over the picture: AVPlayer takes no file of its own. Each stays
+  /// known under its name (x0, x1…), as mpv keeps every file it was given.
   private let text = CATextLayer()
-  private var cues: [(start: Double, end: Double, text: String)] = []
-  private var file: (name: String, title: String, lang: String)?
-  private var fileOn = false
+  private var files: [(name: String, title: String, lang: String, cues: [(start: Double, end: Double, text: String)])] = []
+  private var fileOn: String?
   #if os(iOS)
   private var pip: AvPip?
   #endif
@@ -118,7 +122,7 @@ final class AvPlayerView: ExpoView, OpenStream {
   private func open(_ s: MpvSource) {
     guard let url = URL(string: s.uri), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
           let address = AvLoader.asset(url) else { return onFailure(["kind": "source"]) }
-    let l = AvLoader(url: url, headers: s.headers, live: s.live, hls: s.hls)
+    let l = AvLoader(url: url, headers: s.headers, live: s.live)
     l.onFailure = { [weak self] f in self?.report(f) }
     var options: [String: Any] = [:]
     if let ua = s.headers.first(where: { $0.key.lowercased() == "user-agent" })?.value { options[AVURLAssetHTTPUserAgentKey] = ua }
@@ -143,7 +147,6 @@ final class AvPlayerView: ExpoView, OpenStream {
       player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in DispatchQueue.main.async { self?.controlChanged() } },
     ]
     NotificationCenter.default.addObserver(self, selector: #selector(reachedEnd), name: .AVPlayerItemDidPlayToEndTime, object: it)
-    NotificationCenter.default.addObserver(self, selector: #selector(errorLogged), name: .AVPlayerItemNewErrorLogEntry, object: it)
     ticker = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] t in
       self?.tick(t.seconds)
     }
@@ -190,9 +193,14 @@ final class AvPlayerView: ExpoView, OpenStream {
       }
     } else { placed = true }
     Task { @MainActor [weak self] in
-      // A file whose video AVPlayer cannot decode plays black without an error: mpv gets it.
-      if !s.hls, let tracks = try? await a.loadTracks(withMediaType: .video) {
-        for t in tracks where !((try? await t.load(.isPlayable)) ?? true) {
+      // A file whose video AVPlayer cannot decode plays black, and one whose audio it cannot decode plays silent,
+      // without an error: mpv gets it.
+      for type in [AVMediaType.video, .audio] {
+        guard let tracks = try? await a.loadTracks(withMediaType: type), !tracks.isEmpty else { continue }
+        var playable = 0
+        for t in tracks where (try? await t.load(.isPlayable)) ?? true { playable += 1 }
+        // Every video track must play; of the audio tracks one is enough (the others can be picked as unplayable).
+        if type == .video ? playable < tracks.count : playable == 0 {
           self?.failed(NSError(domain: AVFoundationErrorDomain, code: AVError.Code.decoderNotFound.rawValue))
           return
         }
@@ -248,20 +256,12 @@ final class AvPlayerView: ExpoView, OpenStream {
     #endif
   }
 
+  /// AVPlayerItem may post it on another thread.
   @objc private func reachedEnd() {
-    guard !closed, !ended, stopping == nil, !stopped else { return }
-    ended = true
-    onState(["state": "ended"])
-  }
-
-  /// A segment AVFoundation fetched itself was refused: the stream ends at the first refusal (it would try again).
-  @objc private func errorLogged() {
-    DispatchQueue.main.async { [self] in
-      guard let e = item?.errorLog()?.events.last, !closed else { return }
-      var status = e.errorStatusCode
-      if !(400..<600).contains(status), let c = e.errorComment,
-         let r = c.range(of: "HTTP [0-9]{3}", options: .regularExpression) { status = Int(c[r].suffix(3)) ?? 0 }
-      if (400..<600).contains(status) { report(["kind": "http", "status": status]) }
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, !self.closed, !self.ended, self.stopping == nil, !self.stopped else { return }
+      self.ended = true
+      self.onState(["state": "ended"])
     }
   }
 
@@ -278,11 +278,15 @@ final class AvPlayerView: ExpoView, OpenStream {
   }
 
   /// Once, before the first picture: this view closes its source and confirms it, then video.ios.ts mounts mpv's view
-  /// with the same stream. Never after a refusal.
+  /// with the same stream. Never after a refusal, nor once JavaScript asked to stop or the app went to the background
+  /// meanwhile (mpv would open the old stream while another opens, or in the background).
   private func fallBack() {
     fellBack = true
     reported = true
-    stop { [weak self] ok in self?.onFailure(["kind": ok ? "fallback" : "stillOpen"]) }
+    halt { [weak self] ok in
+      guard let self = self, !self.askedToStop, !self.inBackground else { return }
+      self.onFailure(["kind": ok ? "fallback" : "stillOpen"])
+    }
   }
 
   /// The stream cannot go on: told once, and closed at once (AVFoundation would try again by itself).
@@ -290,7 +294,7 @@ final class AvPlayerView: ExpoView, OpenStream {
     guard !reported, stopping == nil, !stopped, !inBackground else { return }
     reported = true
     onFailure(f)
-    stop { _ in }
+    halt { _ in }
   }
 
   private func tick(_ t: Double) {
@@ -376,7 +380,7 @@ final class AvPlayerView: ExpoView, OpenStream {
       guard let g = g else { return }
       let on = it.currentMediaSelection.selectedMediaOption(in: g)
       for (i, o) in g.options.enumerated() {
-        var t: [String: Any] = ["id": "\(p)\(i)", "type": type, "selected": o == on && !(type == "sub" && self.fileOn)]
+        var t: [String: Any] = ["id": "\(p)\(i)", "type": type, "selected": o == on && !(type == "sub" && self.fileOn != nil)]
         let title = AVMetadataItem.metadataItems(from: o.commonMetadata, filteredByIdentifier: .commonIdentifierTitle)
           .first?.stringValue
         t["title"] = title ?? ""
@@ -391,9 +395,9 @@ final class AvPlayerView: ExpoView, OpenStream {
     }
     add(audible, "audio", "a")
     add(legible, "sub", "t")
-    if let f = file {
+    for f in files {
       list.append(["id": f.name, "type": "sub", "title": f.title, "lang": f.lang, "external": true,
-                   "external-filename": "/\(f.name).vtt", "selected": fileOn])
+                   "external-filename": "/\(f.name).vtt", "selected": fileOn == f.name])
     }
     guard let data = try? JSONSerialization.data(withJSONObject: list) else { return }
     onTracks(["json": String(decoding: data, as: UTF8.self)])
@@ -409,11 +413,11 @@ final class AvPlayerView: ExpoView, OpenStream {
     if type == "aid", id.hasPrefix("a"), let g = audible, let i = Int(id.dropFirst()), i < g.options.count {
       it.select(g.options[i], in: g)
     } else if type == "sid" {
-      if id.hasPrefix("x"), file?.name == id {
-        fileOn = true
+      if id.hasPrefix("x"), files.contains(where: { $0.name == id }) {
+        fileOn = id
         if let g = legible { it.select(nil, in: g) }
       } else {
-        fileOn = false
+        fileOn = nil
         if let g = legible {
           if id.hasPrefix("t"), let i = Int(id.dropFirst()), i < g.options.count { it.select(g.options[i], in: g) }
           else { it.select(nil, in: g) }
@@ -425,11 +429,11 @@ final class AvPlayerView: ExpoView, OpenStream {
   }
 
   /// A WebVTT text that JavaScript fetched (mpv.ts showText), drawn over the picture and selected. `name` (x0, x1…)
-  /// is its id. One file at a time, as the app shows one.
+  /// is its id; each file stays known, and mpv.ts selects it again by that id.
   func addSubtitle(_ vtt: String, _ name: String, _ title: String, _ lang: String) {
     guard item != nil, !closed, name.range(of: "^x[0-9]{1,3}$", options: .regularExpression) != nil else { return }
-    cues = Self.parse(vtt)
-    file = (name, title, lang)
+    files.removeAll { $0.name == name }
+    files.append((name, title, lang, Self.parse(vtt)))
     select("sid", name)
   }
 
@@ -458,10 +462,13 @@ final class AvPlayerView: ExpoView, OpenStream {
 
   private var cueAt = -1.0
 
-  /// The file's cue of this moment, in the subtitles' look, over the picture's own rect.
+  /// The file's cue of this moment, in the subtitles' look, over the picture's own rect. mpv's sub-delay: a positive
+  /// delay shows each cue later.
   private func drawCue(at t: Double? = nil) {
     if let t = t { cueAt = t }
-    let words = fileOn ? cues.first { $0.start <= cueAt && cueAt < $0.end }?.text : nil
+    let at = cueAt - (Double(tuned["sub-delay"] ?? "0") ?? 0)
+    let cues = files.first { $0.name == fileOn }?.cues ?? []
+    let words = cues.first { $0.start <= at && at < $0.end }?.text
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
@@ -506,7 +513,6 @@ final class AvPlayerView: ExpoView, OpenStream {
     if let t = ticker { player.removeTimeObserver(t); ticker = nil }
     if let it = item {
       NotificationCenter.default.removeObserver(self, name: .AVPlayerItemDidPlayToEndTime, object: it)
-      NotificationCenter.default.removeObserver(self, name: .AVPlayerItemNewErrorLogEntry, object: it)
     }
     asset?.cancelLoading()
     player.replaceCurrentItem(with: nil)
@@ -528,9 +534,15 @@ final class AvPlayerView: ExpoView, OpenStream {
     l.close(finished)
   }
 
-  /// True once the source is closed and confirmed; false when that takes over 3 s (then nothing else may be opened).
-  /// Every caller gets the same answer.
+  /// JavaScript's stop (mpv.ts): true once the source is closed and confirmed; false when that takes over 3 s (then
+  /// nothing else may be opened).
   func stop(_ done: @escaping (Bool) -> Void) {
+    askedToStop = true
+    halt(done)
+  }
+
+  /// Closes the source and confirms it. Every caller gets the same answer.
+  private func halt(_ done: @escaping (Bool) -> Void) {
     if stopped { return done(true) }
     if stopping != nil { stopping?.append(done); return }
     stopping = [done]
@@ -547,7 +559,7 @@ final class AvPlayerView: ExpoView, OpenStream {
   /// iOS suspends the app before JavaScript hears of it: the stream closes here, in the time a background task gives,
   /// unless the picture floats (then it closes with the window).
   @objc private func wentToBackground() {
-    guard started, !stopped, stopping == nil else { return }
+    guard started, !stopped, !inBackground else { return }
     #if os(iOS)
     if pip?.on == true { return }
     #endif
@@ -557,7 +569,7 @@ final class AvPlayerView: ExpoView, OpenStream {
     var task = UIBackgroundTaskIdentifier.invalid
     let end = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
     task = app.beginBackgroundTask(withName: "close the stream", expirationHandler: end)
-    stop { _ in end() }
+    halt { _ in end() }
   }
 
   /// A call or an alarm takes the audio and AVPlayer pauses; when it ends playback goes on only if iOS says so and
@@ -639,10 +651,15 @@ final class AvPip: NSObject, AVPictureInPictureControllerDelegate, Floater {
     possibleChanged()
   }
 
+  /// The stream closed. The delegate goes with the controller, so AVKit's didStop never comes: the window's end is said
+  /// here, and a press still waiting gets its answer.
   func end() {
-    waiting?.cancel()
-    waiting = nil
+    reply(false)
     possible = nil
+    if on {
+      on = false
+      Pip.emit?("pip", ["on": false])
+    }
     controller?.stopPictureInPicture()
     controller?.delegate = nil
     controller = nil

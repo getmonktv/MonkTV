@@ -4,7 +4,7 @@ The only way to play. One `playback` per app owns the one-connection rule: befor
 closed and its close confirmed; the newest open wins; nothing is retried, probed or preloaded; a hidden app holds no
 stream, and what it closed opens again where it was once the app shows; other tabs and windows share one slot. Engines
 (the `<video>` element on the web, webOS and VIDAA, with hls.js and mpegts.js where it cannot play HLS or MPEG-TS; AVPlay
-on Samsung; AVPlayer on iOS and Apple TV with mpv for what it cannot play; mpv on desktop, Media3 on Android, W3C media
+on Samsung; AVPlayer on iOS and Apple TV for MP4 files with mpv for the rest; mpv on desktop, Media3 on Android, W3C media
 on Vega) sit behind one API. It never transcodes or remuxes on a server, and a stream it cannot play fails as
 `'unsupported'` with the reason.
 
@@ -144,7 +144,7 @@ Picked by export conditions in [package.json](package.json): `tizen` → `src/ti
 under the page with the ink of `src/under.ts`, as desktop's; tested against a fake of AVPlay in
 `test/avplay.test.ts`), `webos` → `src/web/index.ts` (no trailers), `web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
 WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
-modules in [native/](native): `mpv-player` on iOS and Apple TV (AVPlayer for HLS and MP4, libmpv for the rest, and
+modules in [native/](native): `mpv-player` on iOS and Apple TV (AVPlayer for MP4 files, libmpv for HLS and the rest, and
 AVKit's picture in picture on iPhone and iPad),
 `stream-connections` on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default`
 → `src/node.ts` (Node: every open fails as `'unsupported'`). All share `src/gate.ts`, which keeps the rules. The

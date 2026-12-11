@@ -244,6 +244,20 @@ describe('play controller: title walk', () => {
     expect(slow.playback.opened[0]!.subtitles).toBeUndefined();
   });
 
+  it('the stream carries the codecs its candidate names, so the player picks its engine before opening', async () => {
+    const a = source('a');
+    const { ctl, playback, find } = setup(
+      [a],
+      { a: { candidates: [cand('a1', { videoCodec: 'VP9', audio: 'TrueHD Atmos' }), cand('a2')] } },
+      {},
+    );
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    await done;
+    expect(playback.opened[0]!.codecs).toEqual({ video: 'VP9', audio: 'TrueHD Atmos' });
+  });
+
   it("lists each language's add-on versions timed to the candidate that plays first, the best noted; else as given", async () => {
     const sub = (url: string, language: string, release?: string, sdh = false) => ({
       url,

@@ -14,10 +14,11 @@ applies it.
   Apple devices, Media3 on Android, AVPlay on Samsung, LG's media pipeline on webOS, Amazon's player on Vega, the
   `<video>` element in a browser. Other engines (mpv, hls.js, mpegts.js) are only additions or a fallback for what the
   native player cannot play, so playback works everywhere. Samsung plays through AVPlay and webOS through LG's
-  pipeline since 11 Dec 2026 (neither yet seen on a set). Apple devices play HLS and MP4 with AVPlayer and give mpv
-  MPEG-TS (Xtream live and catch-up), MKV and the codecs AVPlayer does not decode (Dec 2026). Browsers keep hls.js
-  wherever MSE exists: their own HLS asks again around a refusal (WebKit, measured), which the one-connection rule
-  forbids; `<video>` HLS only where there is no MSE.
+  pipeline since 11 Dec 2026 (neither yet seen on a set). Apple devices play MP4 files with AVPlayer and give mpv
+  HLS, MPEG-TS (Xtream live and catch-up), MKV and the codecs AVPlayer does not decode (Dec 2026): the one-connection
+  rule comes first, and AVPlayer's HLS close cannot be confirmed (`docs/handoff.md`). Browsers keep hls.js wherever
+  MSE exists: their own HLS asks again around a refusal (WebKit, measured), which the one-connection rule forbids;
+  `<video>` HLS only where there is no MSE.
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
   datacenter IPs, credentials passing through us and legal risk rule it out.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS
