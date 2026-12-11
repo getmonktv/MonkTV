@@ -66,6 +66,22 @@ export interface Cue {
 const seconds = (t: string): number => t.split(':').reduce((s, p) => s * 60 + parseFloat(p.replace(',', '.')), 0);
 const TIMING = /((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})/;
 
+const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', nbsp: '\u00a0', lrm: '\u200e', rlm: '\u200f' };
+/** A cue's text as plain text: tags dropped, WebVTT's character references decoded (once: `&amp;lt;` stays `&lt;`). */
+export function cueText(s: string): string {
+  return s
+    .replace(/<[^>]*>/g, '')
+    .replace(
+      /&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|nbsp|lrm|rlm));/gi,
+      (m, d?: string, h?: string, n?: string) => {
+        if (n) return ENTITY[n.toLowerCase()] ?? m;
+        const c = d ? Number(d) : parseInt(h!, 16);
+        return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : m;
+      },
+    )
+    .trim();
+}
+
 /** WebVTT (from toVtt) as cues in time order, for an engine that draws the text itself (Samsung's AVPlay). */
 export function parseVtt(vtt: string): Cue[] {
   const cues: Cue[] = [];
@@ -74,11 +90,7 @@ export function parseVtt(vtt: string): Cue[] {
     const i = lines.findIndex((l) => TIMING.test(l));
     const m = i < 0 ? null : TIMING.exec(lines[i]!);
     if (!m) continue;
-    const text = lines
-      .slice(i + 1)
-      .join('\n')
-      .replace(/<[^>]*>/g, '')
-      .trim();
+    const text = cueText(lines.slice(i + 1).join('\n'));
     if (text) cues.push({ start: seconds(m[1]!), end: seconds(m[2]!), text });
   }
   return cues.sort((a, b) => a.start - b.start);

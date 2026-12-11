@@ -63,11 +63,12 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   does its own requests and cannot be told: whether it goes back to the given URL is an open item (docs/handoff.md).
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
-  `close()`, both valid in every state; callbacks of an older open are dropped by a generation count). A failure
-  closes it at once. Only `not-found` and a NOT_SUPPORTED that names a codec (`onerrormsg`'s JSON, Tizen 6.0+) move to
+  `close()`, valid in every state but not while a `seekTo` runs: a close during a seek waits for its answer, at most
+  5 s, and confirms only after; callbacks of an older open are dropped by a generation count). A failure closes it at
+  once. Only `not-found` and a NOT_SUPPORTED that names a codec (`onerrormsg`'s JSON, Tizen 6.0+) move to
   the next candidate: a non-media answer (an account-full page) also arrives as NOT_SUPPORTED, so without a codec it
-  is `refused`. That JSON holds the URL and the HTTP headers: only the status, the Content-Type, the curl code and the
-  codec names are read. A hidden app closes it (the gate), never AVPlay's suspend/restore (restore reuses the stored
+  is `refused`. That JSON holds the URL and the HTTP headers: only the status, the Content-Type (of the last answer, past
+  a panel's redirect), the curl code and the codec names are read. A hidden app closes it (the gate), never AVPlay's suspend/restore (restore reuses the stored
   URL, maybe a one-shot token).
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them), except Media3 and Vega

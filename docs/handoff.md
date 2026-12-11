@@ -164,7 +164,8 @@ after it was deleted and this one installed (no record names them, so the start-
      again after a 403, a 458 and a 404.
   4. `onerrormsg`'s JSON for 403, 404, 458, an HTML 200 and a placeholder MP4 on a live URL; `getDuration()` of a real
      live TS and HLS (the placeholder video, Open decisions); `PLAYER_MSG_HTTP_ERROR_CODE`'s data; whether `onerror`
-     comes before `onerrormsg`.
+     comes before `onerrormsg`; whether `http_response_header` holds every answer of a panel's 302 chain (only the
+     last is read); back or a zap during a seek (the close waits for the seek's answer).
   5. The picture through the see-through page in a preview box and full screen, a hidden (1×1) surface, contain, fill
      and cover; the ink layer's frame times on Chromium 76.
   6. Audio and text tracks in HLS and MKV; which embedded subtitles reach `onsubtitlechange`, and that AVPlay draws
@@ -249,7 +250,7 @@ after it was deleted and this one installed (no record names them, so the start-
   ms to close); `<video>` and AVPlay open a finite file 3 times. LG and VIDAA not checked. So the Samsung build plays
   through AVPlay since 11 Dec, with no MSE engine.
 - AVPlay (Samsung's API reference): `setStreamingProperty` only in IDLE, before `prepareAsync`; no other call while a
-  `seekTo` runs; the sound switches only while it plays; `setDisplayRect` is on a 1920×1080 screen whatever the page's
+  `seekTo` runs, `stop` and `close` included (a close waits for the seek's answer); the sound switches only while it plays; `setDisplayRect` is on a 1920×1080 screen whatever the page's
   size, and the plane ignores CSS (opacity, overflow); `onerrormsg` (Tizen 6.0+) carries the URL and the HTTP headers:
   never log or show it. Its `CONNECTION_FAILED` is "failed multiple attempts to connect": AVPlay may retry by itself,
   and cannot be told not to.

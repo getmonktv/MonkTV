@@ -52,6 +52,13 @@ describe('subtitle files', () => {
     ]);
   });
 
+  it("decodes WebVTT's character references once, after the tags are gone", () => {
+    const cue = (t: string) => parseVtt(`WEBVTT\n\n00:01.000 --> 00:02.000\n${t}\n`)[0]?.text;
+    expect(cue('Tom &amp; Jerry')).toBe('Tom & Jerry');
+    expect(cue('a &lt;b&gt; <i>c</i>')).toBe('a <b> c');
+    expect(cue('&amp;lt; &#233;&#xE8;&nbsp;&lrm;x &bogus;')).toBe('&lt; éè\u00a0\u200ex &bogus;');
+  });
+
   it('are fetched with no credentials and no referrer, and decoded as UTF-8', async () => {
     const f = serve('1\n00:00:01,000 --> 00:00:02,000\nPerché\n');
     expect(await fetchSubtitle(sub, new AbortController().signal)).toBe(

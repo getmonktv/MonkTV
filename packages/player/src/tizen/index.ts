@@ -6,7 +6,7 @@
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPlayback, type Engine, type EngineEvent, httpError, notMedia } from '../gate';
-import { type Cue, fetchSubtitle, parseVtt, sidecarTracks } from '../subtitles';
+import { type Cue, cueText, fetchSubtitle, parseVtt, sidecarTracks } from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, StreamError, SUBTITLE_RGB } from '../types';
 import type {
   Controls,
@@ -101,7 +101,10 @@ const name = (s: string): string => (/^[\w.-]{1,32}$/.test(s) ? s : '');
  *  'unsupported', which would send the next candidate to the same account. */
 export function avFailure(error: string, format: Format, msg?: string, status?: number): StreamError {
   const j = json(msg);
-  const head = str(j, 'http_response_header');
+  // A panel's 302 to its edge may come first: only the last answer's status and type count.
+  const all = str(j, 'http_response_header');
+  const at = [...all.matchAll(/HTTP\/\d(?:\.\d)?\s+\d{3}/g)].pop()?.index ?? 0;
+  const head = all.slice(at);
   const code = Number(/HTTP\/\d(?:\.\d)?\s+(\d{3})/.exec(head)?.[1] ?? status);
   if (code >= 400) return httpError(code);
   const bad = notMedia(format, /content-type:\s*([^\r\n]+)/i.exec(head)?.[1] ?? null);
@@ -154,6 +157,8 @@ const SCREEN_W = 1920,
 type Rect = [x: number, y: number, w: number, h: number];
 const FULL = 'PLAYER_DISPLAY_MODE_FULL_SCREEN',
   LETTER = 'PLAYER_DISPLAY_MODE_LETTER_BOX';
+/** How long a close waits for a seek that never answers before it calls stop and close anyway. */
+const SEEK_ANSWER_MS = 5000;
 
 /** The plane's rect and mode for a box (null: hidden) and a fit. Cover: a rect of the picture's shape around the box,
  *  stretched into it, that the ink crops; it cannot pass the screen's edges (the rect is unsigned, Samsung's crop is
@@ -179,8 +184,10 @@ interface Open {
   emit: Emit;
   ready: boolean;
   paused: boolean;
-  /** A seekTo runs: AVPlay allows no other call until it answers. */
+  /** A seekTo runs: AVPlay allows no other call until it answers, stop and close included. */
   seeking: boolean;
+  /** Closed while a seek ran: stops and closes AVPlay once the seek answered. */
+  closed?: () => void;
   next?: number;
   queue: Array<() => void>;
   audio?: number;
@@ -228,6 +235,10 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   /** The plane where the box is: after a place() and once the picture's shape is known. Never on a closed player. */
   const show = () => {
     if (!av || !cur) return;
+    if (cur.seeking) {
+      if (!cur.queue.includes(show)) cur.queue.push(show);
+      return;
+    }
     const d = display(box, fit, cur.aspect);
     const key = `${d.rect.join(',')}${d.mode}`;
     if (key === shownRect) return;
@@ -272,6 +283,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   const seekNow = (o: Open, ms: number, then: () => void) => {
     o.seeking = true;
     const done = () => {
+      if (o.closed) return o.closed();
       if (cur !== o) return;
       if (o.next !== undefined) {
         const n = o.next;
@@ -287,7 +299,10 @@ export function createAvplayEngine(av: AvPlay | undefined) {
     if (!call(() => av!.seekTo(Math.max(0, Math.round(ms)), done, done))) done();
   };
 
-  /** stop() then close(): both valid in every state; later callbacks of this open are dropped (gen). */
+  /** A close that waits for a running seek to answer; engine.close() confirms only after it. */
+  let closing: Promise<void> | undefined;
+  /** stop() then close(): valid in every state but not while a seekTo runs, so then they wait for its answer (or,
+   *  if it never answers, SEEK_ANSWER_MS). Later callbacks of this open are dropped (gen). */
   const closeNow = () => {
     gen++;
     const o = cur;
@@ -298,8 +313,27 @@ export function createAvplayEngine(av: AvPlay | undefined) {
     timer = undefined;
     text('');
     if (!av) return;
-    call(() => av.stop());
-    call(() => av.close());
+    const stop = () => {
+      call(() => av.stop());
+      call(() => av.close());
+    };
+    if (!o?.seeking) return stop();
+    o.queue = [];
+    o.next = undefined;
+    const p = new Promise<void>((r) => {
+      const guard = setTimeout(() => o.closed?.(), SEEK_ANSWER_MS);
+      o.closed = () => {
+        o.closed = undefined;
+        o.seeking = false;
+        clearTimeout(guard);
+        stop();
+        r();
+      };
+    });
+    closing = p;
+    void p.then(() => {
+      if (closing === p) closing = undefined;
+    });
   };
 
   async function open(stream: Stream, signal: AbortSignal, emit: Emit): Promise<void> {
@@ -375,7 +409,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
           if (/HTTP_ERROR_CODE/.test(event)) {
             const s = Number(/\b(\d{3})\b/.exec(String(data))?.[1]);
             if (s >= 400) o.status = s;
-          } else if (o.ready && /BITRATE_CHANGE|RESOLUTION_CHANGED/.test(event)) tracks(o);
+          } else if (o.ready && /BITRATE_CHANGE|RESOLUTION_CHANGED/.test(event)) when(o, () => tracks(o));
         },
         onerror: (error) => mine() && later(String(error)),
         onerrormsg: (error, msg) => fail(avFailure(String(error), stream.format, msg, o.status)),
@@ -384,12 +418,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
           if (!mine() || o.text.id === null || o.text.id.charAt(0) === 'x') return;
           if (timer !== undefined) clearTimeout(timer);
           timer = undefined;
-          text(
-            String(t ?? '')
-              .replace(/<br\s*\/?>/gi, '\n')
-              .replace(/<[^>]*>/g, '')
-              .trim(),
-          );
+          text(cueText(String(t ?? '').replace(/<br\s*\/?>/gi, '\n')));
           const d = Number(duration);
           if (d > 0) timer = setTimeout(() => mine() && text(''), d);
         },
@@ -451,9 +480,10 @@ export function createAvplayEngine(av: AvPlay | undefined) {
       h?.(shownText, look);
     },
     open,
-    close() {
+    async close() {
       closeNow();
-      return Promise.resolve(!av || read(() => av.getState(), undefined) === 'NONE');
+      await closing;
+      return !av || read(() => av.getState(), undefined) === 'NONE';
     },
     seek(t) {
       const o = cur;

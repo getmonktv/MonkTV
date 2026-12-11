@@ -17,6 +17,8 @@ class FakeAv implements AvPlay {
   prepared?: { ok: () => void; err: (e: { name?: string }) => void };
   seeking?: { ms: number; ok: () => void };
   duration = 0;
+  /** GET_LIVE_DURATION: a live HLS stream's window, "start|end" in ms. */
+  liveWindow = '';
   tracks: Array<{ index: number; type: string; extra_info: unknown }> = [];
   current: Array<{ index: number; type: string; extra_info: unknown }> = [];
   private need(call: string, ...states: S[]) {
@@ -90,7 +92,7 @@ class FakeAv implements AvPlay {
   }
   getStreamingProperty(t: string) {
     this.need(`get ${t}`, 'READY', 'PLAYING', 'PAUSED');
-    return '';
+    return t === 'GET_LIVE_DURATION' ? this.liveWindow : '';
   }
   getTotalTrackInfo() {
     this.need('getTotalTrackInfo', 'PLAYING', 'PAUSED');
@@ -228,6 +230,99 @@ describe('AVPlay engine', () => {
     // Paused, the sound switches when it plays again.
     t.engine.resume();
     expect(t.av.log.filter((c) => /^(play|select)/.test(c)).slice(-2)).toEqual(['play', 'select AUDIO 1']);
+  });
+
+  it('a close during a seek waits for its answer, then stops and closes', async () => {
+    const t = await playing();
+    t.engine.seek(100);
+    t.engine.pause();
+    let closed: boolean | undefined;
+    void t.engine.close().then((ok) => (closed = ok));
+    await tick();
+    expect(closed).toBeUndefined();
+    expect(t.av.state).toBe('PLAYING');
+    t.av.log = [];
+    t.av.landSeek();
+    await tick();
+    expect(closed).toBe(true);
+    expect(t.av.log).toEqual(['stop', 'close']);
+    expect(t.av.state).toBe('NONE');
+  });
+
+  it('a seek that never answers: the close stops AVPlay anyway after a while, and says whether it closed', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = await playing();
+      t.engine.seek(100);
+      const closed = t.engine.close();
+      t.av.seeking = undefined; // the set dropped the seek without answering
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await closed).toBe(true);
+      expect(t.av.state).toBe('NONE');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a resumed film closed during its start seek closes once the seek answered', async () => {
+    const t = setup();
+    const p = t.open({ ...film, startAt: 60 });
+    t.av.ready();
+    await p;
+    const closed = t.engine.close();
+    t.av.landSeek();
+    expect(await closed).toBe(true);
+    expect(t.av.log).not.toContain('play');
+    expect(t.av.state).toBe('NONE');
+  });
+
+  it('track reads and the plane wait for a running seek', async () => {
+    const t = await playing();
+    t.engine.seek(10);
+    t.av.log = [];
+    t.av.listener!.onevent('PLAYER_MSG_BITRATE_CHANGE', '');
+    t.engine.place({ left: 0, top: 0, width: 1280, height: 720 }, 'fill', 1280);
+    t.engine.place({ left: 0, top: 0, width: 640, height: 360 }, 'fill', 1280);
+    expect(t.av.log).toEqual([]);
+    t.av.landSeek();
+    expect(t.av.log).toEqual(['getTotalTrackInfo', 'getCurrentStreamInfo', 'mode FULL_SCREEN', 'rect 0,0,960,540']);
+  });
+
+  it("a live HLS stream's window gives what lies behind and ahead, and seeks stay in it", async () => {
+    const av = new FakeAv();
+    fakes.push(av);
+    const engine = createAvplayEngine(av);
+    engine.attach({});
+    const pb = createPlayback(engine, {
+      online: true,
+      visible: true,
+      onVisibility: () => () => undefined,
+      onNetwork: () => () => undefined,
+    });
+    const opened = pb.open(async () => ({ url: 'http://x/live/1.m3u8', format: 'hls', live: true }));
+    await tick();
+    av.ready();
+    expect(await opened).toEqual({ ok: true });
+    av.liveWindow = '10000|70000';
+    av.listener!.oncurrentplaytime(60_000);
+    expect(pb.state()).toMatchObject({ back: 50, ahead: 10 });
+    av.listener!.oncurrentplaytime(60_200);
+    expect(pb.state()).toMatchObject({ back: 50, ahead: 9.5 });
+    pb.seek(0);
+    expect(av.seeking!.ms).toBe(10_200);
+    av.landSeek();
+    pb.seek(1000);
+    expect(av.seeking!.ms).toBe(69_700);
+    av.landSeek();
+    expect(av.log.filter((c) => c.startsWith('seekTo'))).toEqual(['seekTo 10200', 'seekTo 69700']);
+  });
+
+  it('a live TS stream has no window and no seek', async () => {
+    const t = await playing(live);
+    t.av.liveWindow = '10000|70000';
+    t.av.listener!.oncurrentplaytime(60_000);
+    expect(t.events.some((e) => e.type === 'state' && 'back' in e.patch)).toBe(false);
+    expect(t.av.log.some((c) => c.startsWith('get GET_LIVE_DURATION'))).toBe(false);
   });
 
   it('starts a film where it was before playing it', async () => {
@@ -377,6 +472,37 @@ describe('AVPlay engine', () => {
     expect(av.log.slice(0, 3)).toEqual(['stop', 'close', `open ${film.url}`]);
     expect(av.log.indexOf(`open ${film.url}`)).toBeGreaterThan(av.log.indexOf('close'));
   });
+
+  it('behind the gate: a zap during a seek opens the next stream only after the seek answered and AVPlay closed', async () => {
+    const av = new FakeAv();
+    fakes.push(av);
+    av.duration = 5_400_000;
+    const engine = createAvplayEngine(av);
+    engine.attach({});
+    const pb = createPlayback(engine, {
+      online: true,
+      visible: true,
+      onVisibility: () => () => undefined,
+      onNetwork: () => () => undefined,
+    });
+    const first = pb.open(async () => film);
+    await tick();
+    av.ready();
+    expect(await first).toEqual({ ok: true });
+    pb.seek(100);
+    expect(av.seeking?.ms).toBe(100_000);
+    av.log = [];
+    const second = pb.open(async () => live);
+    await tick();
+    await tick();
+    expect(av.log).toEqual([]);
+    av.landSeek();
+    await tick();
+    await tick();
+    av.ready();
+    expect(await second).toEqual({ ok: true });
+    expect(av.log.slice(0, 3)).toEqual(['stop', 'close', `open ${live.url}`]);
+  });
 });
 
 describe('AVPlay failures', () => {
@@ -406,6 +532,21 @@ describe('AVPlay failures', () => {
     expect(e.reason).toBe(reason);
     expect(e.status).toBe(status);
     expect(e.detail).not.toMatch(/secret|http:|panel|edge/);
+  });
+
+  it('only the last answer of a redirect chain counts', () => {
+    const chain = (...answers: string[]) => JSON.stringify({ http_response_header: answers.join('\r\n\r\n') });
+    const moved = 'HTTP/1.1 302 Found\r\nContent-Type: text/html\r\nLocation: http://edge/secret';
+    expect(avFailure('PLAYER_ERROR_CONNECTION_FAILED', 'ts', chain(moved, 'HTTP/1.1 404 Not Found'))).toMatchObject({
+      reason: 'not-found',
+    });
+    expect(avFailure('PLAYER_ERROR_CONNECTION_FAILED', 'ts', chain(moved, 'HTTP/1.1 503 Busy'))).toMatchObject({
+      reason: 'network',
+    });
+    const ok = JSON.parse(chain(moved, 'HTTP/1.1 200 OK\r\nContent-Type: video/x-matroska'));
+    expect(avFailure('PLAYER_ERROR_NOT_SUPPORTED_FORMAT', 'mkv', JSON.stringify({ ...ok, codec: 'dts' })).reason).toBe(
+      'unsupported',
+    );
   });
 
   it('an HTTP status from onevent counts when the JSON has none', () => {
