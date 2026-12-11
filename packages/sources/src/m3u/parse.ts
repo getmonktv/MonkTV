@@ -2,13 +2,13 @@
 // path (/live/, /movie/, /series/), else by name (SxxEyy → episode, "(2019)" or a file extension → movie, else live).
 // Every URL is sealed: its credentials go to the secret table, never to kv.
 import type { Format } from '@monktv/player/types';
-import { get, statusError } from '../core/http';
+import { eachText, get, statusError } from '../core/http';
 import type { Meter } from '../core/progress';
 import type { EpisodeRow, LiveRow, MovieRow, SeriesRow } from '../core/library';
 import { titleFields } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import { fnv1a, parseUrl, parseXtreamPath, resolveUrl, ridOf, seal, sealValue, urlHash } from '../core/url';
-import { own, pacer } from '../core/util';
+import { own } from '../core/util';
 
 /** Group or channel names that say adult content. */
 const ADULT_RE =
@@ -367,17 +367,9 @@ export async function fetchPlaylist(
   const res = await get(url, { signal, scope, timeout: 30_000, onBytes });
   if (!res.ok) throw statusError(res.status);
   const parser = createParser(url, table);
-  const dec = new TextDecoder('utf-8');
-  const tick = pacer(signal);
-  try {
-    for (let c = await res.body.read(); c; c = await res.body.read()) {
-      parser.text(dec.decode(c, { stream: true }));
-      if (m) m.count(parser.size());
-      await tick();
-    }
-  } finally {
-    res.body.cancel();
-  }
-  parser.text(dec.decode());
+  await eachText(res.body, signal, (t) => {
+    parser.text(t);
+    if (m) m.count(parser.size());
+  });
   return parser.end();
 }

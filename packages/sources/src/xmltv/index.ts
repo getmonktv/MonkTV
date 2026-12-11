@@ -3,7 +3,7 @@
 // programmes are skipped while parsing, so memory stays bounded on 100 MB guides; a kept programme is a place in its
 // channel's arrays, and its title and description are copies (own), each text once. Loaded only during a sync.
 import { Parser } from 'htmlparser2';
-import { bounded, concat, get, isTimeout } from '../core/http';
+import { bounded, concat, eachText, get, isTimeout } from '../core/http';
 import type { Body } from '../core/http';
 import type { GuideChannels } from '../core/library';
 import type { Meter } from '../core/progress';
@@ -266,20 +266,17 @@ export async function parseXmltv(
     { xmlMode: true, decodeEntities: true },
   );
 
-  const tick = pacer(signal);
-  try {
-    for (let c = await body.read(); c && !stop; c = await body.read()) {
-      const text = dec.decode(c, { stream: true });
-      chars += text.length;
-      parser.write(text);
-      await tick();
-    }
-    if (stop) body.cancel();
-    else parser.end();
-  } catch (e) {
-    body.cancel();
-    throw e;
-  }
+  await eachText(
+    body,
+    signal,
+    (t) => {
+      chars += t.length;
+      parser.write(t);
+      return !stop;
+    },
+    dec,
+  );
+  if (!stop) parser.end();
   return { capped, chars, tv, all, mine, kept: total };
 }
 

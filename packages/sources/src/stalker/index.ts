@@ -4,7 +4,7 @@
 // the User-Agent goes with the stream (a redirect could take portal headers elsewhere).
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
-import { get, jsonItems, readAll, statusError, streamError } from '../core/http';
+import { eachText, get, jsonItems, readAll, statusError, streamError } from '../core/http';
 import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
 import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
@@ -14,7 +14,7 @@ import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, memoRecent, saved, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, resolveUrl, seal, unseal } from '../core/url';
-import { isAbort, obj, pacer, raceAbort } from '../core/util';
+import { isAbort, obj, raceAbort } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
 import { portalsHere } from './detect';
@@ -174,19 +174,13 @@ async function answerRows(body: Body, onRow: (o: J) => void, signal: AbortSignal
       return (depth === 1 && key === 'js') || (depth === 2 && key === 'data');
     },
   );
-  const dec = new TextDecoder('utf-8');
-  const tick = pacer(signal);
   try {
-    for (let c = await body.read(); c; c = await body.read()) {
-      const t = dec.decode(c, { stream: true });
+    await eachText(body, signal, (t) => {
       if (head.length < 256) head += t.slice(0, 256);
       items.write(t);
-      await tick();
-    }
-    items.write(dec.decode());
+    });
     if (!items.end()) return head.trim() ? 'bad' : 'empty';
   } catch (e) {
-    body.cancel();
     if (!(e instanceof SyntaxError)) throw e;
     return DEAD_RE.test(head.trim()) ? 'dead' : 'bad';
   }

@@ -357,6 +357,29 @@ export function unblock(scope: string): void {
   refusals.delete(scope);
 }
 
+/** Reads `body` as text piece by piece, yielding between chunks (pacer); `onText` returning false stops there and
+ *  cancels the body. The decoder's tail is given at the end. Any throw cancels the body before it is rethrown. */
+export async function eachText(
+  body: Body,
+  signal: AbortSignal,
+  onText: (text: string) => boolean | void,
+  dec = new TextDecoder('utf-8'),
+): Promise<void> {
+  const tick = pacer(signal);
+  try {
+    for (let c = await body.read(); c; c = await body.read()) {
+      const go = onText(dec.decode(c, { stream: true }));
+      await tick();
+      if (go === false) return body.cancel();
+    }
+    const tail = dec.decode();
+    if (tail) onText(tail);
+  } catch (e) {
+    body.cancel();
+    throw e;
+  }
+}
+
 /** Reads a whole body; past `max` bytes it cancels and fails. */
 export async function readAll(body: Body, max = 32 * 1024 * 1024): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
@@ -403,17 +426,10 @@ export async function getJsonItems(url: string, o: GetOptions, onItem: (item: un
   const res = await get(url, o);
   if (!res.ok) throw statusError(res.status);
   const items = jsonItems(onItem);
-  const dec = new TextDecoder('utf-8');
-  const tick = pacer(o.signal);
   try {
-    for (let c = await res.body.read(); c; c = await res.body.read()) {
-      items.write(dec.decode(c, { stream: true }));
-      await tick();
-    }
-    items.write(dec.decode());
+    await eachText(res.body, o.signal, (t) => items.write(t));
     return items.end();
   } catch (e) {
-    res.body.cancel();
     if (e instanceof SourceError || o.signal.aborted) throw o.signal.aborted ? abortError() : e;
     return false;
   }
