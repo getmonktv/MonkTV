@@ -75,7 +75,8 @@ export type SourceErrorReason =
   /** This build cannot talk to this server: CORS or mixed content on web. */
   | 'blocked-here'
   /** This kind of source needs request headers that the browser-based builds (web, Tizen, webOS, VIDAA, desktop)
-   *  cannot send: Stalker portals. */
+   *  cannot send: Stalker portals. Samsung's player could send them for the stream, but the portal's own calls come
+   *  from the page. */
   | 'app-only'
   /** find() only: the source's lists are not downloaded yet (its first sync is running, was stopped or failed). Never
    *  "not found": nothing was searched. */

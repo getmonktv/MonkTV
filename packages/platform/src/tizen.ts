@@ -1,4 +1,5 @@
-// Samsung Tizen TVs. Needs $WEBAPIS/webapis/webapis.js for the screensaver control.
+// Samsung Tizen TVs. Needs $WEBAPIS/webapis/webapis.js for the screensaver control and the player (AVPlay), whose
+// picture lies under the page: the page is see-through (clearPage) and the player's surface paints the ink.
 import type { Platform } from './types';
 import { domPlatform } from './dom';
 import { TIZEN_KEYS, TIZEN_REGISTER } from './dom/keys-tizen';
@@ -67,6 +68,7 @@ const dom = domPlatform({
     }
   },
   fullscreen: false,
+  clearPage: true,
 });
 
 export const platform = dom.platform satisfies Platform;

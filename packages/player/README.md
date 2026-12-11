@@ -2,7 +2,7 @@
 
 The only way to play. One `playback` per app owns the one-connection rule: before a stream opens, the one before is
 closed and its close confirmed; the newest open wins; nothing is retried, probed or preloaded; a hidden app holds no
-stream, and what it closed opens again where it was once the app shows; other tabs and windows share one slot. Engines (hls.js and mpegts.js on the web and TVs, mpv on iOS, Apple TV
+stream, and what it closed opens again where it was once the app shows; other tabs and windows share one slot. Engines (hls.js and mpegts.js on the web, webOS and VIDAA, AVPlay on Samsung, mpv on iOS, Apple TV
 and desktop, Media3 on Android, W3C media on Vega) sit behind one API. It never transcodes or remuxes on a server, and
 a stream it cannot play fails as `'unsupported'` with the reason.
 
@@ -66,7 +66,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
   subtitle files (`subtitleFiles`)
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
-  (desktop)
+  (desktop, Samsung)
 - `pip`: picture in picture: `'system'` (the system's own small window: a browser's, its buttons from the Media
   Session; on iPhone, iPad and Android AVKit's or the activity's, which also floats by itself when the user leaves the
   app while a stream plays, with play/pause, 10 s back and forward over a title and, on Android, the next episode of
@@ -85,7 +85,7 @@ import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReas
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
-`codec`. Where `controls.subtitleFiles` (web, iOS, Apple TV, desktop; not Android or Vega), a subtitle file of
+`codec`. Where `controls.subtitleFiles` (web, Samsung, iOS, Apple TV, desktop; not Android or Vega), a subtitle file of
 `Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from` that names who gives it
 (`''` when unknown), and its `sdh`, `release` and `matches`; the video's own tracks have no `from`. A `Subtitle` may say the `release` and `fps` it was made for, and the app marks the one that `matches` the
 release that plays (listed first in its language). `Preferences.text` picks the first track of the first language
@@ -136,8 +136,9 @@ With its imports: [examples/usage.ts](examples/usage.ts). A source's stream come
 
 ## Platforms
 
-Picked by export conditions in [package.json](package.json): `tizen` and `webos` → `src/web/index.ts` (no trailers),
-`web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
+Picked by export conditions in [package.json](package.json): `tizen` → `src/tizen/` (Samsung's AVPlay, its picture
+under the page with the ink of `src/under.ts`, as desktop's; tested against a fake of AVPlay in
+`test/avplay.test.ts`), `webos` → `src/web/index.ts` (no trailers), `web` and `vidaa` → `src/web/browser.ts` (plus YouTube trailers), `desktop` → `src/desktop/` (mpv in the Qt shell over
 WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
 modules in [native/](native): `mpv-player` on iOS and Apple TV (and AVKit's picture in picture on iPhone and iPad),
 `stream-connections` on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default`

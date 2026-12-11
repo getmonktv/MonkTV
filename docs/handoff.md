@@ -6,7 +6,7 @@ What is verified where, how to build, what the owners must decide, and the traps
 ## State per platform
 
 - **Web.** `pnpm e2e` (Chromium keys and taps) and `pnpm e2e:iphone` (WebKit) cover every screen and source kind but Stalker; `pnpm e2e:player`: one stream in Chromium and WebKit. Back from hidden: `pnpm e2e` 12a (the channel opens again, one stream, after the old one closed). Picture in picture: `pnpm e2e` 12b floats the video in Chromium, keeps the one stream while hidden and closes it with the window. One-time tips (8 Dec): `pnpm e2e` nav N3 (a tap closes it, nothing under it opens) and tv T9 (a key closes it and moves the focus) pass, and `pnpm e2e:vidaa` V7 (the live keys' tip stays through a stall and a pause, the same card), with the whole `pnpm e2e` and `pnpm e2e:iphone`; headless in WebKit at 390×844 and Chromium at 1920×1080 the card sits above the dock or the bottom edge, leaves sliding down, and beside it the touch reaches the page; the webOS build's closed at a Down; never seen on a device (native touch on the card, iOS 26's system tab bar under it, a TV's remote, the iOS edge swipe's page below asking for none: vitest only, the web has no edge swipe). Never run: Firefox, Safari proper (its PiP and Media Session buttons), real IPTV panels.
-- **Tizen, webOS.** Builds contain only their code and pass es-check. `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels): the scrolling and theme budgets hold at 1× and 6×; slow-TV's warm start misses its soft first-card budget on an M-series Mac (8 Dec, before the tips): 825-893 ms at 6× (budget 750), 467 ms at 1× (budget 450). Flaky (8 Dec, also after the spec's Sort dialog fix): `perf.spec` sometimes waits 120 s for the ring on TV's channel column and fails; a rerun passes. `scripts/old-engines.ts` (Dec 2026): in Chromium 38, 53 and 68 the remote's focus stays on screen through Home, the title page, Movies' rows and the grid a chip turns it into (Sort, Popular, Back, Down; Chromium 38 again on 8 Dec), Search, Library, TV's channels and guide, Settings, and the pointer then the arrows. MKV: TV engines answer nothing to `canPlayType('video/x-matroska')` (an LG said "cannot play MKV"), so TV builds try it after a source's other files, and a failure before any data counts as `unsupported` (the next candidate). LG webOS 3 set (8 Dec): a big Xtream source's sync failed with `QuotaExceededError` (21.9 of 19.9 MB, lists stored plain: Chromium 38 has no CompressionStream) and titles said they could not search the sources; lists are now gzipped with fflate there: on the set the whole sync (channels, films, series, guide) then ended, storage 21.9 → 11.8 MB, and an episode played. Samsung UE50AU7170 (2021, Tizen 6.0, Chromium 76; 10 Dec): `wgt.sh` signs and `tizen install` installs; the app opens on Name (read from the DOM through the web inspector: the set answers no `Page.captureScreenshot`). A real panel's M3U link, added in the Sources form, synced whole: 10,594 channels, 29,609 films, 7,493 series, a 15,898-programme guide, 2.8 MB stored; Home's rows filled. Not yet: the remote on the set, video. Never run: LG's own fonts on a set, MKV on a real LG, Samsung or Hisense, video in those Chromium builds (no H.264), `ipk.sh` (its CLI not set up yet).
+- **Tizen, webOS.** Builds contain only their code and pass es-check. `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels): the scrolling and theme budgets hold at 1× and 6×; slow-TV's warm start misses its soft first-card budget on an M-series Mac (8 Dec, before the tips): 825-893 ms at 6× (budget 750), 467 ms at 1× (budget 450). Flaky (8 Dec, also after the spec's Sort dialog fix): `perf.spec` sometimes waits 120 s for the ring on TV's channel column and fails; a rerun passes. `scripts/old-engines.ts` (Dec 2026): in Chromium 38, 53 and 68 the remote's focus stays on screen through Home, the title page, Movies' rows and the grid a chip turns it into (Sort, Popular, Back, Down; Chromium 38 again on 8 Dec), Search, Library, TV's channels and guide, Settings, and the pointer then the arrows. MKV: webOS and VIDAA answer nothing to `canPlayType('video/x-matroska')` (an LG said "cannot play MKV"), so those builds try it after a source's other files, and a failure before any data counts as `unsupported` (the next candidate). LG webOS 3 set (8 Dec): a big Xtream source's sync failed with `QuotaExceededError` (21.9 of 19.9 MB, lists stored plain: Chromium 38 has no CompressionStream) and titles said they could not search the sources; lists are now gzipped with fflate there: on the set the whole sync (channels, films, series, guide) then ended, storage 21.9 → 11.8 MB, and an episode played. Samsung UE50AU7170 (2021, Tizen 6.0, Chromium 76; 10 Dec): `wgt.sh` signs and `tizen install` installs; the app opens on Name (read from the DOM through the web inspector: the set answers no `Page.captureScreenshot`). A real panel's M3U link, added in the Sources form, synced whole: 10,594 channels, 29,609 films, 7,493 series, a 15,898-programme guide, 2.8 MB stored; Home's rows filled. Not yet: the remote on the set, video. Since 11 Dec Samsung plays through AVPlay (`packages/player/src/tizen/index.ts`), not MSE: vitest against a fake that keeps Samsung's state table (`test/avplay.test.ts`: close, abort during prepare, the first error, seeks, the error table with no URL in any detail, tracks, display rects, subtitles, the gate before it), and the tizen build carries no hls.js or mpegts.js (build-contents) and passes es-check. Never run on a set: none of it was seen playing (first run: Building › AVPlay, first time on the set). Never run: LG's own fonts on a set, MKV on a real LG, Samsung or Hisense, video in those Chromium builds (no H.264), `ipk.sh` (its CLI not set up yet).
 - **iPhone, iPad.** The owners build and use it (Dec 2026). The player's Audio, Subtitles and Speed panels (8 Dec, iPhone 17 Pro
   Simulator sideways, iOS 27.2, Release signed for the Simulator, the Stremio mock's film under mpv, real
   OpenSubtitles): the three chips under the bar, Audio with its one track checked and its line, Subtitles with English
@@ -149,6 +149,27 @@ after it was deleted and this one installed (no record names them, so the start-
   Samsung account login, the set's DUID read over sdb; `PROFILE=<name> scripts/wgt.sh <out.wgt>`, `tizen install -n
   <out.wgt> -t <model>`. `sdb shell 0 debug tvmonkapp0.MonkTV` prints the inspector's port (forward it with `sdb
   forward`).
+- **AVPlay, first time on the set** (nothing of it has run on a Samsung yet; one test set, UE50AU7170, Tizen 6.0).
+  The mock on the Mac over the LAN (`node tests/iptv-mock/server.ts`, toggles in `/x/<k=v;…>/` paths, counters at
+  `/__stats`, `/__reset` between runs); a real account only with its owner's permission and 0 active connections. Look
+  at the TV or photograph it: the set answers no screenshots. In order:
+  1. A scratch wgt (one page, webapis.js, an `<object type="application/avplayer">`, AVPlay's calls from the inspector)
+     plays `/x/edge=1;tslag=10000;maxconn=1/movie/…` as mp4 and as mkv and seeks twice: count the redirects issued and
+     the requests to the given URL. If AVPlay goes back to the given URL, mp4 files need the `<video>` exception (Open
+     decisions); if not, the contract holds.
+  2. The app's wgt: live TS and HLS, catch-up, MP4, MKV (H.264/AAC, HEVC, AC-3; DTS should fail as `unsupported`), and
+     the real panel's Rai channels that showed no picture through MSE.
+  3. Connections with `maxconn=1;tslag=…`: 50 zaps, 0 refusals, each stream's end before the next one's start; close
+     during prepare with `ttfb=60000`; a paused live TS (socket held or dropped); Home and back; what AVPlay requests
+     again after a 403, a 458 and a 404.
+  4. `onerrormsg`'s JSON for 403, 404, 458, an HTML 200 and a placeholder MP4 on a live URL; `getDuration()` of a real
+     live TS and HLS (the placeholder video, Open decisions); `PLAYER_MSG_HTTP_ERROR_CODE`'s data; whether `onerror`
+     comes before `onerrormsg`.
+  5. The picture through the see-through page in a preview box and full screen, a hidden (1×1) surface, contain, fill
+     and cover; the ink layer's frame times on Chromium 76.
+  6. Audio and text tracks in HLS and MKV; which embedded subtitles reach `onsubtitlechange`, and that AVPlay draws
+     none itself (nothing twice); add-on SRT files; the sign of `setSubtitlePosition`; seeks in a film and in the HLS
+     DVR window; whether `pagehide` fires on exit.
 - **Vega**: SDK via `curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash`, `pnpm --filter
   @monktv/vega build`, `vega run-app <vpkg>` (wipes data; `vega device install-app -p` keeps it). The VVD reaches the
   Mac at `10.0.2.2`.
@@ -167,6 +188,19 @@ after it was deleted and this one installed (no record names them, so the start-
   inside the top, right and bottom edges and rounded all round, not the phone's bottom sheet attached to the edges.
   Should tablets get the attached bottom sheet too? It would be Sheet.tsx's frame and box choice, not `u.stacked`,
   which lays out the whole phone UI.
+- **Samsung's AVPlay, open items** (each waits for the set, Building › AVPlay, first time on the set):
+  - XC_VM film redirects: AVPlay opened a finite file 3 times on the set. If each request goes back to the given URL,
+    an `edge=1` panel counts each as a connection. Then non-live mp4 would play through `<video>` (the web engine,
+    imported only for it), which keeps its redirect; MKV has no such way and would stay a documented Samsung limit.
+    Not in the code until measured.
+  - `cover` full screen of a picture that is not 16:9 cannot be cropped (the rect cannot pass the screen's edges;
+    Samsung's crop is for signage sets): it is letterboxed. Keep that, or hide `cover` on Samsung?
+  - No speed control on Samsung (`setSpeed` is trick play only).
+  - Tizen 5.5 sets have no `onerrormsg`: a file the set cannot decode reads as `refused` there and stops the walk
+    instead of trying the next source (never a retry on a full account). Only a 6.0 set was ever available.
+  - An "already connected" video served for a live channel plays as if it were the channel: AVPlay shows neither its
+    bytes nor its Content-Type. Once `getDuration()` of real live TS and HLS streams is measured (0 or none), a live
+    stream that reports a length could be refused as such a file.
 - **Trademark**: a look-alike check for ensō marks and red Play triangles before release.
 - **App id** `tv.monk.app` (Tizen `tvmonkapp0.MonkTV`) is a placeholder: settle it before the first release.
 - **Licences**: MPVKit is LGPL (iOS, Apple TV); the desktop app built with Homebrew's mpv and FFmpeg is GPL (an LGPL app
@@ -212,7 +246,13 @@ after it was deleted and this one installed (no record names them, so the start-
   append without an error and buffer nothing; audio buffers alone, and after 20 s the player says the provider did not
   answer. Proved on the set with the same x264 clip with and without its IDR (6 s buffered vs none) and with ffmpeg's own
   remux of the captured frames (none). `webapis.avplay` plays the same channel (one connection on a live stream, 245
-  ms to close); `<video>` and AVPlay open a finite file 3 times. LG and VIDAA not checked.
+  ms to close); `<video>` and AVPlay open a finite file 3 times. LG and VIDAA not checked. So the Samsung build plays
+  through AVPlay since 11 Dec, with no MSE engine.
+- AVPlay (Samsung's API reference): `setStreamingProperty` only in IDLE, before `prepareAsync`; no other call while a
+  `seekTo` runs; the sound switches only while it plays; `setDisplayRect` is on a 1920×1080 screen whatever the page's
+  size, and the plane ignores CSS (opacity, overflow); `onerrormsg` (Tizen 6.0+) carries the URL and the HTTP headers:
+  never log or show it. Its `CONNECTION_FAILED` is "failed multiple attempts to connect": AVPlay may retry by itself,
+  and cannot be told not to.
 - Native players report the old position until a seek lands: add repeated presses to the target.
 - MPVKit reads the Metal layer size only once: a 1×1 layer gives sound on a black screen. mpv `sub-add` needs a loaded file.
 - Media3 logs nothing in release builds; never pass react-native-video's `debug` prop. mpv logs contain URLs: never expose them.

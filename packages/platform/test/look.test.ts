@@ -59,7 +59,7 @@ describe('appearance and the launch screen', () => {
   it('sets the theme colour and the page; #splash wakes, fades and goes, once', async () => {
     document.head.innerHTML = '<meta name="theme-color" content="#0A1326">';
     document.body.innerHTML = '<div id="splash"></div>';
-    const { platform } = await import('../src/tizen'); // no matchMedia: Chromium 68 is lowEnd anyway
+    const { platform } = await import('../src/vidaa'); // no matchMedia: Chromium 68 is lowEnd anyway
     platform.setAppearance({ dark: false, background: '#FFFFFF' });
     expect(document.querySelector('meta[name=theme-color]')!.getAttribute('content')).toBe('#FFFFFF');
     expect(document.documentElement.style.background).toBe('rgb(255, 255, 255)');
@@ -71,5 +71,12 @@ describe('appearance and the launch screen', () => {
     expect(document.getElementById('splash')).toBeNull();
     expect(document.body.children.length).toBe(0);
     platform.ready();
+  });
+
+  it("a page whose player draws under it stays see-through (Samsung's AVPlay, the desktop's mpv)", async () => {
+    const { platform } = await import('../src/tizen');
+    platform.setAppearance({ dark: true, background: '#0F0D0B' });
+    expect(document.documentElement.style.background).toBe('transparent');
+    expect(document.querySelector('meta[name=theme-color]')!.getAttribute('content')).toBe('#0F0D0B');
   });
 });

@@ -264,7 +264,7 @@ export interface Preferences {
  *   (HttpSource on iOS, StreamConnections on Android). Android never sends Authorization to another origin; iOS drops
  *   it on the requests to the target, but FFmpeg follows the first request's redirect itself, with every header, and
  *   reports a 410 like any 4xx it does not name (not stale there: the film ends). Chromium's <video> keeps the
- *   redirect of its resource by itself (measured in headless Chromium only, not on Tizen or webOS); there a failing
+ *   redirect of its resource by itself (measured in headless Chromium only, not on webOS); there a failing
  *   target ends the playback as 'network'.
  * - A trailer borrows the one video through lend(); it never plays beside a stream.
  * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
@@ -371,8 +371,8 @@ export interface PlayerEntry {
   controls: Controls;
   /** A page in a browser (web, VIDAA): what it cannot play, the apps can. Static. */
   browser: boolean;
-  /** The picture is drawn under the page (desktop: mpv under the web view): the app paints no background of its own
-   *  and the VideoSurface paints `ink` around the picture's box. Static. */
+  /** The picture is drawn under the page (desktop: mpv under the web view; Samsung: AVPlay's video plane): the app
+   *  paints no background of its own and the VideoSurface paints `ink` around the picture's box. Static. */
   underPage: boolean;
   /** How this build floats the picture over other apps (picture in picture, see Pip). Static. */
   pip: Pip;

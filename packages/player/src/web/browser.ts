@@ -1,6 +1,6 @@
-// The web and VIDAA builds' entry: the DOM entry (index.ts, which Tizen and webOS use alone) plus trailers in YouTube's
-// player, which only pages served over http(s) can have (YouTube refuses file://), so the Tizen and webOS bundles never
-// carry their driver. These exports shadow index.ts's stubs.
+// The web and VIDAA builds' entry: the DOM entry (index.ts, which webOS uses alone; Tizen has its own player) plus
+// trailers in YouTube's player, which only pages served over http(s) can have (YouTube refuses file://), so the Tizen and
+// webOS bundles never carry their driver. These exports shadow index.ts's stubs.
 import { animation, platform } from '@monktv/platform';
 import type { Episodes, Pip, Playback } from '../types';
 import { pipSupported } from './engine';

@@ -141,7 +141,7 @@ const webManifest = (): Plugin => ({
   ],
 });
 
-/** Tizen's TV APIs (screensaver control) come from the device. */
+/** Tizen's TV APIs (screensaver control, AVPlay) come from the device. */
 const tizenWebapis = (): Plugin => ({
   name: 'monktv-tizen-webapis',
   transformIndexHtml: {

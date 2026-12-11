@@ -30,6 +30,8 @@ const MARK: Record<Target, Marker[]> = {
     ['tizen.tvinputdevice', /tvinputdevice/],
     ['Tizen webapis', /webapis/],
     ['Tizen Back key', /XF86Back|\b10009:/],
+    // Samsung's own player: the build carries no browser engine (hls.js, mpegts.js).
+    ['AVPlay', /application\/avplayer/],
   ],
   webos: [
     ['webOS relaunch', /webOSRelaunch/],
@@ -97,8 +99,8 @@ const VEGA: Marker[] = [
   ['react-native-w3cmedia', /KeplerVideoSurfaceView/],
   ['Vega remote names', /skip_forward/],
 ];
-// Each web build: no other target's markers, native or Vega code. The desktop shares the browsers' Wake Lock and has
-// no browser engine.
+// Each web build: no other target's markers, native or Vega code. The desktop shares the browsers' Wake Lock; it and
+// Tizen have no browser engine.
 const TARGETS = Object.keys(MARK) as Target[];
 const DENY = Object.fromEntries(
   TARGETS.map((t) => [
@@ -111,6 +113,7 @@ const DENY = Object.fromEntries(
   ]),
 ) as Record<Target, Marker[]>;
 DENY.desktop = [...DENY.desktop.filter((m) => m !== WAKE_LOCK), ...WEB_ENGINES];
+DENY.tizen = [...DENY.tizen, ...WEB_ENGINES];
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
 // are Apple's: in the iOS bundle, never on Android (react-native.config.ts links react-native-screens on iOS only,
 // app.config.ts leaves expo-video out of Android: its trailers play in react-native-video).

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchSubtitle, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
+import { fetchSubtitle, parseVtt, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
 import { cueTimer } from '../src/web/engine';
 import type { Subtitle } from '../src/types';
 
@@ -35,6 +35,21 @@ describe('subtitle files', () => {
       'WEBVTT\n\n1\n00:00:01.500 --> 00:00:02.000\nCiao\n',
     );
     expect(toVtt('WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n')).toBe('WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n');
+  });
+
+  it('WebVTT becomes cues in seconds, in time order, without markup, notes or empty cues', () => {
+    expect(
+      parseVtt(
+        'WEBVTT\n\nNOTE a note\n\n2\n01:02:03.5 --> 01:02:04,250\n<i>Two</i>\nlines\n\n' +
+          '00:01.000 --> 00:02.000 line:90%\nOne\n\n00:03.000 --> 00:04.000\n<b></b>\n',
+      ),
+    ).toEqual([
+      { start: 1, end: 2, text: 'One' },
+      { start: 3723.5, end: 3724.25, text: 'Two\nlines' },
+    ]);
+    expect(parseVtt(toVtt('1\r\n00:00:01,500 --> 00:00:02,000\r\nCiao\r\n'))).toEqual([
+      { start: 1.5, end: 2, text: 'Ciao' },
+    ]);
   });
 
   it('are fetched with no credentials and no referrer, and decoded as UTF-8', async () => {

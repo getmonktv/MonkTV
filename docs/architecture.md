@@ -59,7 +59,16 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   into the one for someone else's stream, with Retry. API calls only, never a stream.
 - A film sends only its first request to its URL; later ones (index, seeks, resume) go to where it redirected, because
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live
-  (iOS `HttpSource.swift`, Android `StreamConnections.kt`; Chromium's `<video>` does it by itself).
+  (iOS `HttpSource.swift`, Android `StreamConnections.kt`; Chromium's `<video>` does it by itself). Samsung's AVPlay
+  does its own requests and cannot be told: whether it goes back to the given URL is an open item (docs/handoff.md).
+- **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
+  mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
+  `close()`, both valid in every state; callbacks of an older open are dropped by a generation count). A failure
+  closes it at once. Only `not-found` and a NOT_SUPPORTED that names a codec (`onerrormsg`'s JSON, Tizen 6.0+) move to
+  the next candidate: a non-media answer (an account-full page) also arrives as NOT_SUPPORTED, so without a codec it
+  is `refused`. That JSON holds the URL and the HTTP headers: only the status, the Content-Type, the curl code and the
+  codec names are read. A hidden app closes it (the gate), never AVPlay's suspend/restore (restore reuses the stored
+  URL, maybe a one-shot token).
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them), except Media3 and Vega
   (`controls.subtitleFiles` false: the app does not ask the add-ons there); the video's own tracks carry what the
@@ -77,15 +86,17 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   Trap: two-letter prefixes are not codes (`ces` is Czech, `ce` Chechen), and some of OpenSubtitles' codes are other
   languages' ISO 639-3 codes: its table comes first.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
-- "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
+- "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser (web,
+  webOS, VIDAA).
 - **Live controls** (the full-screen HUD): Restart is the programme on air through catch-up, else the channel opened
   again; Back to live seeks to the end of what the stream holds when that reaches the edge, else opens the channel
   again through `playChannel` (closed first, as every open). Over a past programme it always opens the channel.
 - **Pausing live** keeps the one connection: the engine stops reading once it holds `LIVE_BUFFER_S` (30 s) ahead (web:
   hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, Media3 its
-  default, never reported), and plays on from there. `behind` is the wall clock against the picture's since the first
-  picture. A live seek goes only inside what the stream holds (`back`/`ahead`: hls.js's playlist window, mpegts.js's
-  buffer, 60 s back; native engines 0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
+  default, never reported; AVPlay has no such cap), and plays on from there. `behind` is the wall clock against the
+  picture's since the first picture. A live seek goes only inside what the stream holds (`back`/`ahead`: hls.js's
+  playlist window, mpegts.js's buffer, 60 s back; AVPlay's HLS DVR window, `GET_LIVE_DURATION`; other native engines
+  0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
   the user pauses or goes back, through its private config (`liveConfig`, a unit test checks the seam).
 
 **Volume** (`playback.volume`, the player's slide): on phones and tablets it is the device's media volume
@@ -576,6 +587,14 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   `configure`'s `font(weight)` gives `ui/theme.ts` the face; `font()` is the only way a weight is set
   (`docs/design.md` › Type).
   Tizen and webOS run from `file://` (classic scripts, no `crossorigin`); Tizen loads `$WEBAPIS/webapis/webapis.js`.
+  Samsung plays through AVPlay: its picture is on the TV's video plane under the page, so the page is see-through
+  (`clearPage`, as desktop) and the VideoSurface (`src/under.ts`, shared with desktop) paints the ink around the box,
+  with AVPlay's `<object type="application/avplayer">` in it. The plane follows `setDisplayRect` on a 1920×1080 basis
+  (the box scaled by 1920 / the page's width), ignores CSS (a hidden surface is a 1×1 rect), and `cover` is a rect of
+  the picture's shape around the box that the ink crops, letterboxed where it would pass the screen's edges. Subtitles
+  are drawn by us over the box: the stream's own text from `onsubtitlechange`, files from their cues. No speed (its
+  `setSpeed` is trick play) and no volume slide (TVs have none). Stalker stays app-only: AVPlay could send its
+  headers, but the portal's own calls come from the page.
   VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. That server
   (`serve:vidaa`, a `vite preview` plugin in `apps/web/vite.config.ts`) is also VIDAA's "Type on your phone": the TV
   posts the form's page to `/phone`, the phone opens it at a random path and posts one answer, the TV takes it with a

@@ -4,6 +4,7 @@ import type { PlayerEntry } from '../src/types';
 
 type Entry<T extends PlayerEntry> = T;
 export type Entries = [
+  Entry<typeof import('../src/tizen/index')>,
   Entry<typeof import('../src/web/index')>,
   Entry<typeof import('../src/web/browser')>,
   Entry<typeof import('../src/desktop/index')>,

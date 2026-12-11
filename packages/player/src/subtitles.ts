@@ -56,3 +56,30 @@ export async function fetchSubtitle(sub: Subtitle, signal: AbortSignal): Promise
   if (buf.byteLength > SUB_MAX) throw new Error('too large');
   return toVtt(decode(buf));
 }
+
+/** A cue of a subtitle file, in seconds, its text without markup. */
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+const seconds = (t: string): number => t.split(':').reduce((s, p) => s * 60 + parseFloat(p.replace(',', '.')), 0);
+const TIMING = /((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})/;
+
+/** WebVTT (from toVtt) as cues in time order, for an engine that draws the text itself (Samsung's AVPlay). */
+export function parseVtt(vtt: string): Cue[] {
+  const cues: Cue[] = [];
+  for (const block of vtt.replace(/\r\n?/g, '\n').split(/\n{2,}/)) {
+    const lines = block.split('\n');
+    const i = lines.findIndex((l) => TIMING.test(l));
+    const m = i < 0 ? null : TIMING.exec(lines[i]!);
+    if (!m) continue;
+    const text = lines
+      .slice(i + 1)
+      .join('\n')
+      .replace(/<[^>]*>/g, '')
+      .trim();
+    if (text) cues.push({ start: seconds(m[1]!), end: seconds(m[2]!), text });
+  }
+  return cues.sort((a, b) => a.start - b.start);
+}

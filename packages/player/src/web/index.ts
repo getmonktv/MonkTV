@@ -25,12 +25,12 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => slo
 
 export const playback: Playback = createPlayback(engine, platform, slot);
 
-/** Tizen and webOS show no trailers: they run from file://, which YouTube refuses, and their pages cannot reach its
- *  streams (CORS): no driver in their bundles. The web and VIDAA entry (browser.ts) has its own. */
+/** webOS shows no trailers: it runs from file://, which YouTube refuses, and its pages cannot reach YouTube's
+ *  streams (CORS): no driver in its bundle. The web and VIDAA entry (browser.ts) has its own. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;
-/** Not on Tizen and webOS (no API in their engines; a TV floats nothing). The web and VIDAA entry has its own. */
+/** Not on webOS (no API in its engines; a TV floats nothing). The web and VIDAA entry has its own. */
 export const pip: Pip = false;
 
 /** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
