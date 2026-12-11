@@ -333,6 +333,7 @@ describe('iOS adjustments and subtitle look', () => {
       ['speed', '1.5'],
       ['audio-delay', '-0.2'],
       ['sub-pos', '90'],
+      ['secondary-sub-pos', '69.75'], // the second line stays two lines above the first
     ]);
     expect(pb.state().controls).toBeUndefined();
     root.unmount();

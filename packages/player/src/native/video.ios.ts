@@ -47,8 +47,8 @@ function AppleVideo(p: VideoProps) {
 const mpv = mpvVideo(Mpv);
 
 /** AVPlayer has no audio delay (AVFoundation offers no offset for the sound alone): its streams show none, mpv's do
- *  (the build's controls, mpv's). The subtitle delay moves a subtitle file under AVPlayer too (not the file's own
+ *  (the build's controls, mpv's). No second subtitle line under AVPlayer yet: its view draws one subtitle file. The subtitle delay moves a subtitle file under AVPlayer too (not the file's own
  *  subtitles there). */
-const AV_CONTROLS: Controls = { ...mpv.controls, audioDelay: false };
+const AV_CONTROLS: Controls = (({ secondText: _, ...c }) => ({ ...c, audioDelay: false }))(mpv.controls);
 
 export const video = { ...mpv, Video: AppleVideo, pip: nativePip(module) };

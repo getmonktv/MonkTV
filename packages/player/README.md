@@ -87,6 +87,10 @@ import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReas
 `'zh-TW'` → `'zh-Hant'`, `'English'`; `''` for none), `languageKey` (its language alone: `'pt'`), `languageName`
 (`'pob'`, `'it'` → "Portoghese (Brasile)"; an unnamed code in capitals) and `languageEndonym` ("Deutsch").
 
+A second subtitle line in another language, just above the first: `playback.selectText2(id)` (`state().text2Id`), only
+where `controls.secondText` and `secondAllowed(controls, first, track)` (two of any tracks, or at most one of the
+video's own); `setPreferences({ …, both: true })` shows the second language of `text` that way by itself.
+
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
 `codec`. Where `controls.subtitleFiles` (every build: Android and Vega draw the file over the picture), a subtitle file of

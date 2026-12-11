@@ -6,7 +6,7 @@ import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
 import { sidecarTracks } from '../subtitles';
-import { FileText, useFileText } from './filetext';
+import { FileText, lines, useFileText } from './filetext';
 import { type Fit, type Format, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 import { nativePip, type PipModule } from './pip';
@@ -139,7 +139,9 @@ function Video(p: VideoProps) {
   const [box, setBox] = useState<Size>(() => Dimensions.get('window')); // until the first layout
   const [natural, setNatural] = useState<Size>();
   const ev = p.onEvent;
-  const line = useFileText(p);
+  const two = lines(p.textId, p.text2Id);
+  const line = useFileText(p, two.first);
+  const line2 = useFileText(p, two.second);
   const own = (t: Parameters<typeof tracks>[0]) => tracks(t).concat(sidecarTracks(s.subtitles));
   const video = createElement(RNVideo, {
     ...FIXED,
@@ -156,10 +158,11 @@ function Video(p: VideoProps) {
     ...(p.audioId !== undefined
       ? { selectedAudioTrack: { type: SelectedTrackType.INDEX, value: Number(p.audioId) } }
       : {}),
+    // Media3 shows one of the video's own tracks; subtitle files are drawn here (useFileText).
     selectedTextTrack:
-      p.textId === null || p.textId.charAt(0) === 'x' // a file next to the video: drawn here (useFileText)
+      two.own === null
         ? { type: SelectedTrackType.DISABLED }
-        : { type: SelectedTrackType.INDEX, value: Number(p.textId) },
+        : { type: SelectedTrackType.INDEX, value: Number(two.own) },
     onLoadStart: () => {
       started.current = true;
     },
@@ -185,10 +188,12 @@ function Video(p: VideoProps) {
       ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
     onProgress: (e) => {
       line.at(e.currentTime);
+      line2.at(e.currentTime);
       ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration });
     },
     onSeek: (e) => {
       line.at(e.seekTime);
+      line2.at(e.seekTime);
       ev({ type: 'seeked' });
     },
     onAudioTracks: (e) => {
@@ -203,9 +208,21 @@ function Video(p: VideoProps) {
     View,
     { style: p.style as ReactVideoProps['style'], onLayout: (e) => setBox(e.nativeEvent.layout) },
     video,
-    line.text
-      ? createElement(FileText, { text: line.text, look: p.subtitles, box, inset: inset(box, p.fit, natural) })
-      : null,
+    ...[
+      [line.text, two.firstRaised],
+      [line2.text, true],
+    ].map(([text, raised], i) =>
+      text
+        ? createElement(FileText, {
+            key: i,
+            text: text as string,
+            look: p.subtitles,
+            box,
+            inset: inset(box, p.fit, natural),
+            raised: raised as boolean,
+          })
+        : null,
+    ),
   );
 }
 
@@ -233,5 +250,6 @@ export const video: NativeVideo = {
     subtitlePosition: true,
     subtitleColor: true,
     subtitleBackground: true,
+    secondText: 'one-own', // Media3 shows one own track; files are drawn here
   },
 };

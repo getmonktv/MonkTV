@@ -211,6 +211,12 @@ after it was deleted and this one installed (no record names them, so the start-
   @monktv/vega build`, `vega run-app <vpkg>` (wipes data; `vega device install-app -p` keeps it). The VVD reaches the
   Mac at `10.0.2.2`.
 
+- **Two subtitle lines** (11 Dec 2026): seen in Chromium (e2e S4b: two add-on files shown at once, stacked at the
+  bottom, both off with the first). mpv's placement measured with the mpv command line on the Mac (`secondary-sub-pos`
+  two lines above a two-line first line, colour and box shared, size set apart). Never run: the iOS, Apple TV and
+  desktop apps, Android, Samsung, Vega, LG and VIDAA. Not built: AVPlayer (MP4 on Apple devices; its view draws one
+  subtitle file, so it needs a second drawn line).
+
 ## Open decisions for the owners
 
 - **One loop on old TVs**: allow exactly one hand-written `-webkit-animation` rotation for the HTML splash's ring on

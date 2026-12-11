@@ -33,6 +33,8 @@ export interface PlayerStrings {
   background: string;
   backgrounds: { shadow: string; box: string };
   delay: string;
+  /** The second subtitle line (another language, above the first). */
+  secondLine: string;
   /** a11y of a stepper's buttons ({name}: the row). */
   less: string;
   more: string;
@@ -144,6 +146,7 @@ export const strings: Dict<PlayerStrings> = {
     background: 'Background',
     backgrounds: { shadow: 'Outline', box: 'Box' },
     delay: 'Delay',
+    secondLine: 'Second language',
     less: 'Less: {name}',
     more: 'More: {name}',
     next: 'Next episode',
@@ -260,6 +263,7 @@ export const strings: Dict<PlayerStrings> = {
     background: 'Sfondo',
     backgrounds: { shadow: 'Contorno', box: 'Riquadro' },
     delay: 'Ritardo',
+    secondLine: 'Seconda lingua',
     less: 'Meno: {name}',
     more: 'Più: {name}',
     next: 'Prossimo episodio',

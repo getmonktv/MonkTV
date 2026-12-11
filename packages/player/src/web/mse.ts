@@ -293,10 +293,12 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
     audio: (id) => {
       h.audioTrack = Number(id);
     },
-    text: (id) => {
-      const own = !side.select(id) && id !== null;
-      h.subtitleDisplay = own;
-      h.subtitleTrack = own ? Number(id) : -1;
+    // hls.js shows one of its own tracks: the other line is a file (Controls.secondText 'one-own').
+    text: (id, second) => {
+      side.select(id, second);
+      const mine = [id, second].find((x) => x !== null && x.charAt(0) !== 'x');
+      h.subtitleDisplay = mine !== undefined;
+      h.subtitleTrack = mine !== undefined ? Number(mine) : -1;
       tracks();
     },
   };
@@ -376,8 +378,8 @@ function mpegts(ts: MpegtsLib, { v, stream, side, on, state, emit, report, faile
     },
     pause: () => chase(false),
     audio: () => undefined,
-    text: (id) => {
-      side.select(id);
+    text: (id, second) => {
+      side.select(id, second);
       tracks();
     },
   };

@@ -671,7 +671,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
     the release it was made for in a few words ("BluRay · EXAMPLE", "WEB-DL · 1080p": never the raw file name or a
     percentage), else "File 2" among the same add-on's unnamed files. The profile's language starts on its first:
     the file's own, else the best fit (a forced track only when its language has no other).
-    Under a hairline, Only my languages (its switch, the same setting as Settings', only when the profile has subtitle
+    Under a hairline, Second language (a page of the same list, once a first line shows, where the engine can: the
+    tracks it can show beside the first; the second line sits just above the first), Only my languages (its switch, the same setting as Settings', only when the profile has subtitle
     languages: one press shows every language, with the remote the switch stays in view as the rows come above it),
     Appearance (a page: a sample line, then size, colour, background and position, the same setting
     as Settings') and Delay, only what the engine can change. Back (and the arrow on touch) goes from a page to the
@@ -682,8 +683,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
     look or delay.
 - **Settings › Audio and subtitles** (in place of Languages): Languages (Audio language, Subtitle language: the
   languages a video starts with, each a choice sheet; once subtitles have a language, Second subtitle language, "Used
-  when the first is missing", None or a language other than the first; then the switch Only my
-  languages), then Subtitle appearance: a sample line over the backdrop of the
+  when the first is missing", None or a language other than the first; with one, the switch Show both at once, which
+  shows it as a second line above the first where the device can; then the switch Only my languages), then Subtitle appearance: a sample line over the backdrop of the
   last title Home showed, then size, colour, background and position (only those the engine can change). The app's
   language is in Appearance; Playback keeps the episodes, the stream check, trailers, the automatic pick and the quality filters.
 

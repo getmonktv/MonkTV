@@ -68,6 +68,9 @@ function fakeEngine(log: string[], name = '') {
     selectText(id: string | null) {
       log.push(`${name}text:${id}`);
     },
+    selectText2(id: string | null) {
+      log.push(`${name}text2:${id}`);
+    },
     volume: {
       kind: 'device' as const,
       get: () => Promise.resolve(0.5),
@@ -752,6 +755,34 @@ describe('gate', () => {
     ).toEqual(['text:x0']);
     expect(await at(file)).toEqual(['text:0']);
     expect(await at([{ id: '2', label: '', language: 'it', forced: true }, ...file.slice(1)])).toEqual(['text:2']);
+  });
+
+  it('shows the second language as a second line where the engine can, and drops it with the first', async () => {
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    eng.controls = { ...eng.controls, secondText: 'one-own' };
+    const pb = createPlayback(eng, fakePlatform());
+    pb.setPreferences({ audio: ['en'], text: ['it', 'en'], both: true });
+    await pb.open(resolveTo(vod));
+    const own: Track[] = [
+      { id: '0', label: '', language: 'ita' },
+      { id: '1', label: '', language: 'eng' },
+    ];
+    // Two of the video's own: 'one-own' cannot show both.
+    eng.emit({ type: 'state', patch: { text: own } });
+    expect(log.filter((l) => l.startsWith('text'))).toEqual(['text:0']);
+    pb.selectText2('1');
+    expect(pb.state().text2Id).toBeUndefined();
+    // A file in English: it goes on the second line.
+    log.length = 0;
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { text: own.concat({ id: 'x0', label: '', language: 'en', from: 'OS' }) } });
+    eng.emit({ type: 'state', patch: { textId: '0' } });
+    expect(log.filter((l) => l.startsWith('text'))).toEqual(['text:0', 'text2:x0']);
+    expect(pb.state().text2Id).toBe('x0');
+    pb.selectText(null);
+    expect(pb.state().text2Id).toBeNull();
+    expect(log.slice(-2)).toEqual(['text2:null', 'text:null']);
   });
 });
 

@@ -377,7 +377,14 @@ versions.
   that gave it (`Subtitle.from`), and the user's languages come first (`orderSubtitles`; the Subtitles panel groups
   them by language, `screens/player/tracks.ts`; Only my languages, `Settings.subtitleFilter`, keeps the profile's
   `textLanguages` there: `mySubtitles`, all when none matches). The player picks the first of `textLanguages` the stream
-  has, so a second one (Settings' Second subtitle language) is the fallback. What OpenSubtitles says a file was made for
+  has, so a second one (Settings' Second subtitle language) is the fallback; with Show both at once
+  (`Settings.bothSubtitles`, `Preferences.both`) the gate also shows the other one as a second line
+  (`Playback.selectText2`, `PlaybackState.text2Id`) among the tracks `secondAllowed` lets beside the first.
+  `Controls.secondText`: mpv 'all' (`secondary-sid`; mpv does not stack two lines, so `secondary-sub-pos` raises the
+  second by two of the first's lines); the web 'one-own' (both are text tracks shown at once, which the browser stacks;
+  hls.js shows one of its own); Media3, Vega and AVPlay 'one-own' (their own track at the bottom, files drawn by the app
+  above it: `native/filetext.ts`, Tizen's one text box with the second line on top); AVPlayer none yet (its view draws
+  one file). What OpenSubtitles says a file was made for
   (`subtitleFileName`, else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`,
   `sdh`; its `m` and `g` are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is
   chosen, `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from

@@ -43,6 +43,8 @@ export interface VideoProps {
   volume: number;
   audioId?: string;
   textId: string | null;
+  /** The second subtitle line (Controls.secondText). */
+  text2Id: string | null;
   /** Only what `controls` allows differs from NO_ADJUSTMENTS. */
   adjustments: Adjustments;
   subtitles: SubtitleStyle;
@@ -124,6 +126,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
             paused: false,
             volume: volume.level,
             textId: null,
+            text2Id: null,
             adjustments: NO_ADJUSTMENTS,
             subtitles: look,
             handle: (h) => {
@@ -206,6 +209,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
       update({ textId: id });
       cur?.state({ textId: id });
     },
+    selectText2: (id) => update({ text2Id: id }),
     volume,
     controls,
     ...(pip ? { pip } : {}),

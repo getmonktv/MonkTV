@@ -1,6 +1,6 @@
 // The one platform-neutral implementation of the Playback rules (see types.ts). Engines only open, close and report.
 import type { Platform } from '@monktv/platform/types';
-import { DEFAULT_SUBTITLE_STYLE, languageKey, NO_ADJUSTMENTS, StreamError } from './types';
+import { DEFAULT_SUBTITLE_STYLE, languageKey, NO_ADJUSTMENTS, secondAllowed, StreamError } from './types';
 import type {
   Adjustments,
   Controls,
@@ -55,6 +55,8 @@ export interface Engine {
   resume(): void;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
+  /** The second subtitle line, where `controls.secondText`. */
+  selectText2?(id: string | null): void;
   /** The level the player's slide sets (Playback.volume); undefined where none can be set. */
   readonly volume?: Volume;
   /** What it can change while a stream plays (the build's `controls`). */
@@ -410,8 +412,24 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     }
     if (!applied.text && state.text.length) {
       applied.text = true;
-      if (!manual.text) engine.selectText(prefs.text === 'off' ? null : (pick(state.text, prefs.text)?.id ?? null));
+      if (!manual.text) {
+        const langs = prefs.text === 'off' ? [] : prefs.text;
+        const first = pick(state.text, langs);
+        engine.selectText(first?.id ?? null);
+        // Both: the other language of the profile's two, as a second line.
+        const rest = first ? langs.filter((l) => languageKey(l) !== languageKey(first.language ?? '')) : [];
+        const can = state.controls ?? engine.controls;
+        const fits = prefs.both && rest.length ? state.text.filter((x) => secondAllowed(can, first, x)) : [];
+        const second = pick(fits, rest);
+        if (second) second2(second.id);
+      }
     }
+  };
+
+  const second2 = (id: string | null) => {
+    if (!engine.selectText2 || (id ?? null) === (state.text2Id ?? null)) return;
+    engine.selectText2(id);
+    set({ text2Id: id });
   };
 
   const onEvent = (my: number, e: EngineEvent) => {
@@ -674,7 +692,19 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     selectText(id) {
       if (!active) return;
       manual.text = true;
+      // No first line, one track as both, or a pair the engine cannot show: no second line.
+      const two = state.text.find((x) => x.id === state.text2Id);
+      const one = state.text.find((x) => x.id === id);
+      if (two && !secondAllowed(state.controls ?? engine.controls, one, two)) second2(null);
       engine.selectText(id);
+    },
+    selectText2(id) {
+      if (!active) return;
+      const t = id === null ? undefined : state.text.find((x) => x.id === id);
+      const first = state.text.find((x) => x.id === state.textId);
+      if (id !== null && !(t && secondAllowed(state.controls ?? engine.controls, first, t))) return;
+      manual.text = true;
+      second2(id);
     },
     setPreferences(p) {
       prefs = p;

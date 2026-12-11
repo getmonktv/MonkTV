@@ -129,6 +129,8 @@ export interface PlaybackState {
   text: Track[];
   audioId?: string;
   textId?: string | null;
+  /** The second subtitle line (Playback.selectText2); absent or null: none. */
+  text2Id?: string | null;
   failure?: PlayFailure;
   /** This stream's adjustments (`adjust`): every open starts from NO_ADJUSTMENTS. */
   adjustments: Adjustments;
@@ -195,6 +197,15 @@ export interface Controls {
   subtitlePosition: boolean;
   subtitleColor: boolean;
   subtitleBackground: boolean;
+  /** A second subtitle line in another language (Playback.selectText2), just above the first: of any two tracks
+   *  ('all'), or of two where at most one is the video's own (the app draws subtitle files itself there). Absent: none. */
+  secondText?: 'all' | 'one-own';
+}
+
+/** Whether `second` can show as the second line beside `first` (Controls.secondText). A subtitle file has `from`. */
+export function secondAllowed(c: Controls, first: Track | undefined, second: Track): boolean {
+  if (!c.secondText || !first || second.id === first.id) return false; // a second line needs a first
+  return c.secondText === 'all' || first.from !== undefined || second.from !== undefined;
 }
 
 /** The episodes around the one that plays, for the system's own controls (Playback.setEpisodes). */
@@ -251,6 +262,8 @@ export interface PipWindow {
 export interface Preferences {
   audio: string[];
   text: string[] | 'off';
+  /** Shows the second language of `text` as a second line just above the first, where the engine can. */
+  both?: boolean;
   subtitles?: SubtitleStyle;
 }
 
@@ -308,6 +321,8 @@ export interface Playback {
   readonly volume?: Volume;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
+  /** The second subtitle line (`controls.secondText`, secondAllowed); null hides it. */
+  selectText2(id: string | null): void;
   setPreferences(preferences: Preferences): void;
   /** Changes the open stream's adjustments (ignored while nothing plays, and where `controls` says the engine cannot;
    *  the speed only for files of known length); values are clamped. Nothing reopens: the engine changes how it plays

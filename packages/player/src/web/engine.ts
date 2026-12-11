@@ -15,7 +15,8 @@ interface Running {
   seek(t: number): void;
   pause?(): void;
   audio(id: string): void;
-  text(id: string | null): void;
+  /** The first subtitle line, and the second (`second`: Controls.secondText). */
+  text(id: string | null, second: string | null): void;
 }
 
 /** What an add-on's stream gets from the engine, which owns the <video>, its listeners and the sidecar subtitles. */
@@ -111,7 +112,8 @@ interface Sidecars {
   list: Track[];
   current: string | null;
   owns(t: TextTrack): boolean;
-  select(id: string | null): boolean;
+  /** Shows the files among the two lines' ids; `current` is the first line's when it is a file. */
+  select(id: string | null, second: string | null): void;
   stop(): void;
 }
 
@@ -128,35 +130,38 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
     return el;
   });
   const own = new Set(els.map((e) => e.track));
+  let shown: number[] = [];
   const loads = new Map<number, Promise<void>>();
   const me: Sidecars = {
     list: sidecarTracks(subs),
     current: null,
     owns: (t) => own.has(t),
-    select(id) {
-      const i = id && id.charAt(0) === 'x' ? Number(id.slice(1)) : -1;
-      me.current = els[i] ? id : null;
+    select(id, second) {
+      const at = (x: string | null) => (x && x.charAt(0) === 'x' && els[Number(x.slice(1))] ? Number(x.slice(1)) : -1);
+      const want = [at(id), at(second)].filter((i) => i >= 0);
+      me.current = at(id) >= 0 ? id : null;
       els.forEach((e, k) => {
-        if (k !== i) e.track.mode = 'disabled';
+        if (want.indexOf(k) < 0) e.track.mode = 'disabled';
       });
-      const el = els[i];
-      if (!el) return false;
-      let p = loads.get(i);
-      if (!p) {
-        p = fetchSubtitle(subs[i]!, ac.signal).then((text) => {
-          const u = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
-          urls.push(u);
-          el.src = u;
-        });
-        loads.set(i, p);
+      for (const i of want) {
+        const el = els[i]!;
+        let p = loads.get(i);
+        if (!p) {
+          p = fetchSubtitle(subs[i]!, ac.signal).then((text) => {
+            const u = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+            urls.push(u);
+            el.src = u;
+          });
+          loads.set(i, p);
+        }
+        p.then(
+          () => {
+            if (shown.indexOf(i) >= 0) el.track.mode = 'showing';
+          },
+          () => undefined,
+        );
       }
-      p.then(
-        () => {
-          if (me.current === id) el.track.mode = 'showing';
-        },
-        () => undefined,
-      );
-      return true;
+      shown = want;
     },
     stop() {
       ac.abort();
@@ -212,6 +217,8 @@ const CONTROLS: Controls = {
   subtitlePosition: true,
   subtitleColor: true,
   subtitleBackground: true,
+  // hls.js shows one of its own text tracks at a time: the other line is a subtitle file.
+  secondText: 'one-own',
 };
 
 /** The cues' look (::cue), and their place: Chromium and WebKit (every web target) draw them in a box of the video's
@@ -295,6 +302,8 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
   let video: HTMLVideoElement | null = null;
   let mounted: Array<() => void> = [];
   let cur: Running | undefined;
+  /** The two subtitle lines the gate asked for (the second: Controls.secondText). */
+  let lines: { first: string | null; second: string | null } = { first: null, second: null };
   /** A stream whose <video> did not confirm its close: every close asks it again, so nothing opens after it. */
   let held: Running | undefined;
   let cues: ReturnType<typeof cueTimer> | undefined;
@@ -318,6 +327,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
   };
 
   async function open(stream: Stream, signal: AbortSignal, emit: Emit): Promise<void> {
+    lines = { first: null, second: null };
     if (!video)
       await new Promise<void>((r) => {
         mounted.push(r);
@@ -455,7 +465,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
             const t = v.textTracks[i]!;
             if (side.owns(t)) continue;
             text.push(mediaTrack(t, i));
-            if (t.mode === 'showing') textId = String(i);
+            if (t.mode === 'showing' && String(i) !== lines.second) textId = String(i);
           }
           state({
             audio,
@@ -490,11 +500,13 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
             if (at) for (let i = 0; i < at.length; i++) at[i]!.enabled = String(i) === id;
             tracks();
           },
-          text: (id) => {
-            const sidecar = side.select(id);
+          // Both lines are text tracks shown at once: the browser stacks their cues at the bottom.
+          text: (id, second) => {
+            lines.second = second;
+            side.select(id, second);
             for (let i = 0; i < v.textTracks.length; i++) {
               const t = v.textTracks[i]!;
-              if (!side.owns(t)) t.mode = !sidecar && String(i) === id ? 'showing' : 'disabled';
+              if (!side.owns(t)) t.mode = String(i) === id || String(i) === second ? 'showing' : 'disabled';
             }
             tracks();
           },
@@ -549,7 +561,13 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     },
     selectAudio: (id) => cur?.audio(id),
     selectText: (id) => {
-      cur?.text(id);
+      lines.first = id;
+      cur?.text(id, lines.second);
+      cues?.apply();
+    },
+    selectText2: (id) => {
+      lines.second = id;
+      cur?.text(lines.first, id);
       cues?.apply();
     },
     volume: volumeControl ? volume : undefined,

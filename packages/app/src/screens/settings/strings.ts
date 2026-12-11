@@ -194,6 +194,7 @@ export interface SettingsStrings {
   /** The secondary subtitle language: when the first is missing. */
   secondSubtitleLanguage: string;
   secondSubtitleNote: string;
+  bothSubtitles: string;
   secondNone: string;
   /** Filter subtitles by language (also the player's Subtitles panel). */
   subtitleFilter: string;
@@ -550,6 +551,7 @@ export const strings: Dict<SettingsStrings> = {
     subtitleLanguage: 'Subtitle language',
     secondSubtitleLanguage: 'Second subtitle language',
     secondSubtitleNote: 'Used when the first is missing.',
+    bothSubtitles: 'Show both at once',
     secondNone: 'None',
     subtitleFilter: 'Only my languages',
     subtitlesOff: 'Off',
@@ -942,6 +944,7 @@ export const strings: Dict<SettingsStrings> = {
     subtitleLanguage: 'Lingua sottotitoli',
     secondSubtitleLanguage: 'Seconda lingua sottotitoli',
     secondSubtitleNote: 'Usata se manca la prima.',
+    bothSubtitles: 'Mostrale insieme',
     secondNone: 'Nessuna',
     subtitleFilter: 'Solo le mie lingue',
     subtitlesOff: 'Disattivati',

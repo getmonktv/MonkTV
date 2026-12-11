@@ -30,6 +30,9 @@ applies it.
   and look, speed, tracks, picture in picture…) is built on every device whose player or OS can do it, with native
   code where a library hides it; a control is hidden only where the device truly cannot, and `docs/handoff.md` says
   why for each.
+- **Two subtitle languages at once** (owners, 11 Dec 2026): a second subtitle line in another language, both at the
+  bottom, the second just above the first. The profile remembers the second language (Settings), and the Subtitles
+  panel changes it while a video plays. Built on every device that can show it, as the rule above says.
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
   datacenter IPs, credentials passing through us and legal risk rule it out.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS

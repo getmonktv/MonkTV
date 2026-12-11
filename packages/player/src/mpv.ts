@@ -11,7 +11,7 @@ import type { NativeVideo, VideoProps } from './native/engine';
 export interface MpvRef {
   setPaused(p: boolean): Promise<void>;
   seek(s: number): Promise<void>;
-  select(type: 'aid' | 'sid', id: string): Promise<void>;
+  select(type: 'aid' | 'sid' | 'secondary-sid', id: string): Promise<void>;
   /** Writes the WebVTT text to a file of the view and adds it to mpv, selected. `name` (x0, x1…) names the file. */
   addSubtitle(text: string, name: string, title: string, lang: string): Promise<void>;
   /** One of the options of `tuning` (MpvPlayerView.option keeps to that list). */
@@ -91,6 +91,10 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
     'audio-delay': String(a.audioDelay),
     'sub-scale': String(st.size / 100),
     'sub-pos': String(100 - st.position),
+    // The second line sits just above the first: mpv does not stack them, so it is raised by two of the first's lines.
+    'secondary-sub-delay': String(a.textDelay),
+    'secondary-sub-scale': String(st.size / 100),
+    'secondary-sub-pos': String(Math.max(0, 100 - st.position - 13.5 * (st.size / 100))),
     'sub-color': SUBTITLE_RGB[st.color],
     'sub-border-style': st.background === 'box' ? 'background-box' : 'outline-and-shadow',
     'sub-back-color': '#BF000000',
@@ -145,6 +149,8 @@ export function Video(
     ids: new Map<string, string>(), // x1 → mpv's track id, once the track-list shows the file
     loads: new Map<string, Promise<string>>(), // fetched once, also when picked again later
     added: new Set<string>(),
+    /** A file added for the second line, until the track list names it. */
+    second: undefined as string | undefined,
     ac: new AbortController(),
   }).current;
   useEffect(() => () => side.ac.abort(), []);
@@ -166,6 +172,29 @@ export function Video(
         call((r) => r.addSubtitle(text, id, sub.label || sub.language || id, sub.language ?? ''));
       },
       () => undefined, // as on the web: the choice stays, without text
+    );
+  };
+  /** The second line: mpv's secondary-sid. A file is added as for the first line, which mpv then selects as the first:
+   *  once the track list names it, it becomes the second and the first line is put back. */
+  const want2 = useRef(p.text2Id);
+  want2.current = p.text2Id;
+  const showText2 = (id: string | null): void => {
+    if (!id) return call((r) => r.select('secondary-sid', 'no'));
+    if (id.charAt(0) !== 'x') return call((r) => r.select('secondary-sid', id));
+    const known = side.ids.get(id);
+    if (known) return call((r) => r.select('secondary-sid', known));
+    const sub = subs[Number(id.slice(1))];
+    if (!sub || side.added.has(id)) return;
+    let load = side.loads.get(id);
+    if (!load) side.loads.set(id, (load = fetchSubtitle(sub, side.ac.signal)));
+    load.then(
+      (text) => {
+        if (want2.current !== id || side.added.has(id)) return;
+        side.added.add(id);
+        side.second = id;
+        call((r) => r.addSubtitle(text, id, sub.label || sub.language || id, sub.language ?? ''));
+      },
+      () => undefined,
     );
   };
   // Every seek is answered, also one mpv refused: the gate sends the next seek only after it.
@@ -199,6 +228,9 @@ export function Video(
   useEffect(() => {
     if (now.loaded) showText(p.textId);
   }, [p.textId]);
+  useEffect(() => {
+    if (now.loaded) showText2(p.text2Id);
+  }, [p.text2Id]);
   const ev = p.onEvent;
   const status = () => ev({ type: 'status', status: now.paused ? 'paused' : 'playing' });
   return createElement(MpvView, {
@@ -222,6 +254,7 @@ export function Video(
             ...(p.controls ? { controls: p.controls } : {}),
           });
           if (p.textId !== null) showText(p.textId); // sub-add needs a loaded file
+          if (p.text2Id !== null) showText2(p.text2Id);
         } else seeked();
         status();
       } else if (state === 'paused' || state === 'resumed') {
@@ -263,6 +296,12 @@ export function Video(
             ...(type === 'audio' && t['demux-channel-count'] ? { channels: t['demux-channel-count'] } : {}),
           }));
       for (const t of all) if (own(t)) side.ids.set(OWN.exec(t['external-filename']!)![1]!, String(t.id));
+      const second = side.second && side.ids.get(side.second);
+      if (second) {
+        side.second = undefined;
+        showText(want.current);
+        showText2(want2.current);
+      }
       now.audio = of('audio');
       // A file added here stays listed once, under its own id (x0…), not again under mpv's.
       now.text = of('sub').concat(sidecarTracks(subs));
@@ -289,6 +328,7 @@ export function mpvVideo(MpvView: ComponentType<MpvProps>): NativeVideo {
       subtitlePosition: true,
       subtitleColor: true,
       subtitleBackground: true,
+      secondText: 'all',
     },
   };
 }

@@ -136,6 +136,59 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   await shot(page, 'S4-stremio-subtitles');
 });
 
+test('S4b. two subtitle languages at once: English, then Italian as the second line, both drawn at the bottom', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addSource(page, `${stremio()}/subtitles/manifest.json`);
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+  await playFromSources(page);
+  await expectVideoPlays(page, 1);
+  const subtitles = async () => {
+    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+      await press(page, 'i', 1, 400);
+    await page.getByTestId('player-subtitles').click();
+  };
+  await subtitles();
+  // No first line yet: no second line to pick.
+  await expect(page.getByTestId('player-sub-second')).toHaveCount(0);
+  await page.getByTestId('player-sub-lang-1').click(); // English
+  await subtitles();
+  await page.getByTestId('player-sub-second').click();
+  // The second line's list: English is the first line, so it is not offered again.
+  await expect(page.getByTestId('player-subtitles-sheet')).not.toContainText('English');
+  await page.getByTestId('player-subtitles-sheet').getByText('Italian').click();
+  await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
+  await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    v.pause();
+    v.currentTime = 1.5;
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            Array.from(document.querySelector('video')!.textTracks).filter(
+              (t) => t.mode === 'showing' && t.activeCues && t.activeCues.length,
+            ).length,
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(2);
+  await shot(page, 'S4b-two-subtitle-lines');
+  // Subtitles off: the second line goes too.
+  await subtitles();
+  await page.getByTestId('player-sub-lang-0').click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => Array.from(document.querySelector('video')!.textTracks).filter((t) => t.mode === 'showing').length,
+      ),
+    )
+    .toBe(0);
+});
+
 test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSubtitles gives subtitles to what plays, until it is switched off', async ({
   page,
 }) => {

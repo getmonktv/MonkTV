@@ -78,6 +78,7 @@ import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
 import { SubtitleLook, hasLook } from '../player/Panels';
+import { controls } from '../../play';
 import { SetupPage } from './Setup';
 
 /** The order: sources, playback, audio and subtitles, appearance, then the catalog (Home rows). */
@@ -554,6 +555,9 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
             onPick={(v) => settings.update(secondPatch(v, settings.getState()))}
           />
         )}
+        {text !== 'off' && second && controls.secondText ? (
+          <SettingSwitch name="bothSubtitles" label={t.bothSubtitles} id="settings-subtitles-both" />
+        ) : null}
         <SettingSwitch name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
       </Group>
       {hasLook() ? (

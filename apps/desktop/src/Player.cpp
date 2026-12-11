@@ -17,8 +17,9 @@ namespace {
 
 constexpr uint64_t SEEK_REPLY = 1;
 constexpr int CLOSE_MAX_MS = 3000;
-const QStringList TUNABLE = {"speed",     "sub-delay",        "audio-delay",   "sub-scale",
-                             "sub-pos",   "sub-color",        "sub-border-style", "sub-back-color"};
+const QStringList TUNABLE = {"speed",           "sub-delay",           "audio-delay",       "sub-scale",
+                             "sub-pos",         "sub-color",           "sub-border-style",  "sub-back-color",
+                             "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos"};
 
 /// The variant an HLS master playlist would play (the highest bandwidth), as the iOS module picks it: mpv then opens
 /// one media playlist, not every variant. Empty: `text` is a media playlist. "separateAudio": its sound is a playlist of
@@ -313,7 +314,8 @@ void Player::seek(double seconds) {
 }
 
 void Player::select(const QString &type, const QString &id) {
-  if (type == QLatin1String("aid") || type == QLatin1String("sid")) set(type, id);
+  if (type == QLatin1String("aid") || type == QLatin1String("sid") || type == QLatin1String("secondary-sid"))
+    set(type, id);
 }
 
 void Player::option(const QString &name, const QString &value) {

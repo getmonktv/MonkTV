@@ -26,6 +26,8 @@ export interface Settings extends PickPrefs {
   /** The Subtitles panel shows only the subtitles in `textLanguages` (and the file's own, and what plays), all of them
    *  when none is in those languages (on by default). */
   subtitleFilter: boolean;
+  /** Shows the second subtitle language as a second line, above the first, where the player can (owners, 11 Dec 2026). */
+  bothSubtitles: boolean;
   /** How text subtitles look (the player's Playback sheet), on every stream. */
   subtitleStyle: SubtitleStyle;
   /** IPTV accounts with a stream limit: when the provider counts every stream in use, ask before opening. Off: open at
@@ -101,6 +103,7 @@ const DEFAULT_SETTINGS: Settings = {
   audioLanguages: [],
   textLanguages: 'off',
   subtitleFilter: true,
+  bothSubtitles: false,
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   hideMissing: false,
@@ -228,6 +231,7 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
   const prefs = (s: Settings): Preferences => ({
     audio: s.audioLanguages.length ? s.audioLanguages : [deviceLocale.split('-')[0] || 'en'],
     text: s.textLanguages,
+    both: s.bothSubtitles,
     subtitles: { ...DEFAULT_SUBTITLE_STYLE, ...s.subtitleStyle },
   });
   let last = '';

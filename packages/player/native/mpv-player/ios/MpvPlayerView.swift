@@ -92,6 +92,7 @@ final class MpvPlayerView: ExpoView {
   /// The only options JavaScript may change (video.ios.ts tuning()): none of them opens anything.
   private static let tunable: Set<String> = [
     "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
+    "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos",
   ]
 
   private let metal = Canvas()
@@ -383,7 +384,9 @@ final class MpvPlayerView: ExpoView {
     c.set("sub-pos", v)
   }
   func seek(_ seconds: Double) { core?.seek(seconds) }
-  func select(_ type: String, _ id: String) { if type == "aid" || type == "sid" { core?.set(type, id) } }
+  func select(_ type: String, _ id: String) {
+    if type == "aid" || type == "sid" || type == "secondary-sid" { core?.set(type, id) }
+  }
 
   /// Writes a WebVTT text that JavaScript fetched and gives it to mpv, which reads the local file (no request) and
   /// selects it. `name` (x0, x1…) names the file: mpv's track-list shows it as external-filename.

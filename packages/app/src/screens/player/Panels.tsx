@@ -6,7 +6,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
-import { SUBTITLE_RGB, type Fit, type PlaybackState, type SubtitleStyle, type Track } from '@monktv/player/types';
+import {
+  SUBTITLE_RGB,
+  secondAllowed,
+  type Fit,
+  type PlaybackState,
+  type SubtitleStyle,
+  type Track,
+} from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { formatNumber, useLang, useStrings, type Lang } from '../../i18n';
 import { controls, playback, subtitleLanguages, usePlayback } from '../../play';
@@ -585,6 +592,9 @@ export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   );
 }
 
+/** The page that picks the second subtitle line. */
+const SECOND = '\u0000second';
+
 /** Subtitles: Off, then each language once; a language of several versions opens its page ("‹ English": the file's,
  *  then each add-on's); then the look (a page) and the delay. Back from a page goes back to the languages. */
 export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
@@ -603,34 +613,66 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
   );
   const { s, fresh, show } = useFrozen('text', shown);
   const langs = useMemo(() => subtitleLanguages({ textLanguages, audioLanguages }), [textLanguages, audioLanguages]);
-  /** A language's page, or the look's. */
+  /** A language's page, or the look's. `second`: the pages pick the second line (Controls.secondText). */
   const [page, setPage] = useState<{ key: string; title: string } | 'look' | undefined>();
+  const [second, setSecond] = useState(false);
+  const text2Id = usePlayback((x) => x.text2Id ?? null);
+  const can = usePlayback((x) => x.controls ?? controls);
+  const first = s.text.find((x) => x.id === s.textId);
+  /** The second line's choices: the tracks the engine can show beside the first. */
+  const s2 = useMemo(
+    () => ({ ...s, text: s.text.filter((x) => secondAllowed(can, first, x)), textId: text2Id }),
+    [s, can, first, text2Id],
+  );
+  const lists = second ? s2 : s;
   /** The row the languages' list goes back to. */
   const [from, setFrom] = useState<string | undefined>();
-  const versions = page && page !== 'look' ? page.key : undefined;
+  const versions = page && page !== 'look' && page.key !== SECOND ? page.key : undefined;
   const rows = useMemo(
-    () => (versions === undefined ? subtitleRows(s, langs, lang, t) : versionRows(s, versions, lang, t)),
-    [s, langs, lang, t, versions],
+    () => (versions === undefined ? subtitleRows(lists, langs, lang, t) : versionRows(lists, versions, lang, t)),
+    [lists, langs, lang, t, versions],
   );
   const delay = usePlayback((x) => x.adjustments.textDelay);
   const canDelay = usePlayback((x) => (x.controls ?? controls).textDelay); // Vega: not for the video's own captions
   const initial = useRef(startKey('player-sub-lang', rows)).current;
-  const up = (): void => setPage(undefined);
+  const up = (): void => {
+    // A language's page of the second line goes back to the second line's list; that list to the first's.
+    if (second && page !== undefined && typeof page !== 'string' && page.key !== SECOND)
+      return setPage({ key: SECOND, title: t.secondLine });
+    setSecond(false);
+    setPage(undefined);
+  };
   const pick = (r: Row): void => {
     if (r.count > 1) {
       setFrom(r.key);
       setPage({ key: r.key, title: r.title });
       return;
     }
-    playback.selectText(r.id);
+    if (second) playback.selectText2(r.id);
+    else playback.selectText(r.id);
     onClose();
   };
+  const both = !!can.secondText && !!first;
   const look = hasLook();
   // The switch shows where it can change the list: the profile has subtitle languages.
   const footer =
-    mine.length || look || canDelay ? (
+    mine.length || look || canDelay || both ? (
       <>
         <Divider />
+        {both ? (
+          <Line
+            label={t.secondLine}
+            value={subtitleLabel(s2, lang, t)}
+            chevron
+            focusKey="player-sub-second"
+            testID="player-sub-second"
+            onPress={() => {
+              setFrom(undefined);
+              setSecond(true);
+              setPage({ key: SECOND, title: t.secondLine });
+            }}
+          />
+        ) : null}
         {mine.length ? <SettingSwitch name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
         {look ? (
           <Line
@@ -677,12 +719,12 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
         </View>
       ) : (
         <TrackList
-          key={versions ?? ''}
+          key={`${second ? '2' : ''}${versions ?? ''}`}
           prefix={versions === undefined ? 'player-sub-lang' : 'player-sub-version'}
           rows={rows}
           start={versions === undefined ? from : undefined}
           onPick={pick}
-          footer={versions === undefined ? footer : null}
+          footer={versions === undefined && !second ? footer : null}
           fresh={fresh}
           onFresh={show}
         />

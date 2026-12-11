@@ -6,7 +6,7 @@ import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'reac
 import { View } from 'react-native';
 import { type Controls, type Fit, mediaTrack, StreamError, type Track } from '../types';
 import { sidecarTracks } from '../subtitles';
-import { FileText, useFileText } from '../native/filetext';
+import { FileText, lines, useFileText } from '../native/filetext';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */
@@ -52,17 +52,19 @@ const CONTROLS: Controls = {
   subtitlePosition: true,
   subtitleColor: true,
   subtitleBackground: true,
+  secondText: 'one-own', // the system shows one own caption; files are drawn by the app
 };
 /** While one of the video's own captions shows: no delay for it. */
 const OWN_CAPTIONS: Controls = { ...CONTROLS, textDelay: false };
-const isFile = (id: string | null | undefined) => id?.charAt(0) === 'x';
 
 function Video(p: VideoProps) {
   const [player] = useState(() => new VideoPlayer());
   const [ready, setReady] = useState(false);
-  const line = useFileText(p);
-  const lineRef = useRef(line);
-  lineRef.current = line;
+  const two = lines(p.textId, p.text2Id);
+  const line = useFileText(p, two.first);
+  const line2 = useFileText(p, two.second);
+  const lineRef = useRef([line, line2]);
+  lineRef.current = [line, line2];
   const [box, setBox] = useState({ width: 0, height: 0 });
   // A refused play() also ends as an 'error' event.
   const play = () => void Promise.resolve(player.play()).catch(() => undefined);
@@ -95,14 +97,14 @@ function Video(p: VideoProps) {
         'timeupdate',
         () => {
           const d = player.duration;
-          lineRef.current.at(player.currentTime);
+          for (const l of lineRef.current) l.at(player.currentTime);
           ev({ type: 'time', position: player.currentTime, ...(Number.isFinite(d) ? { duration: d } : {}) });
         },
       ],
       [
         'seeked',
         () => {
-          lineRef.current.at(player.currentTime);
+          for (const l of lineRef.current) l.at(player.currentTime);
           ev({ type: 'seeked' });
         },
       ],
@@ -154,11 +156,10 @@ function Video(p: VideoProps) {
   useLayoutEffect(() => {
     if (!ready) return;
     each(player.textTracks as unknown as ListLike<MediaTrack>).forEach((t, i) => {
-      t.mode = String(i) === p.textId ? 'showing' : 'disabled';
+      t.mode = String(i) === two.own ? 'showing' : 'disabled';
     });
-    const own = p.textId !== null && p.textId !== undefined && !isFile(p.textId);
-    p.onEvent({ type: 'tracks', controls: own ? OWN_CAPTIONS : CONTROLS });
-  }, [ready, p.textId]);
+    p.onEvent({ type: 'tracks', controls: two.own !== null ? OWN_CAPTIONS : CONTROLS });
+  }, [ready, two.own]);
   const onSurface = (h: string) => {
     player.setSurfaceHandle(h);
     // The source is set once, after the picture has a surface (the view can report it twice).
@@ -180,14 +181,15 @@ function Video(p: VideoProps) {
     }),
     createElement(KeplerCaptionsView, {
       style: [p.style, { backgroundColor: 'transparent' }] as never,
-      show: p.textId !== null && !isFile(p.textId),
+      show: two.own !== null,
       onCaptionViewCreated: (h: string) => player.setCaptionViewHandle(h),
       onCaptionViewDestroyed: (h: string) => player.clearCaptionViewHandle(h),
     }),
     createElement(
       View,
       { style: p.style as never, pointerEvents: 'none', onLayout: (e) => setBox(e.nativeEvent.layout) },
-      line.text ? createElement(FileText, { text: line.text, look: p.subtitles, box }) : null,
+      line.text ? createElement(FileText, { text: line.text, look: p.subtitles, box, raised: two.firstRaised }) : null,
+      line2.text ? createElement(FileText, { text: line2.text, look: p.subtitles, box, raised: true }) : null,
     ),
   );
 }
