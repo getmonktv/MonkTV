@@ -771,7 +771,6 @@ export function open(entry: SourceEntry): Source {
   }
 
   return listSource(entry, {
-    limited: true,
     plan: PLAN,
     lists,
     stream,

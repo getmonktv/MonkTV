@@ -420,6 +420,5 @@ export function open(entry: SourceEntry): Source {
     setGuide: async (url) => setEpg(id, await login(), url),
     account: () => kvGet<Account>(id, 'account'),
     inUse,
-    limited: true,
   });
 }

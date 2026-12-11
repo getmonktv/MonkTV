@@ -127,7 +127,6 @@ export interface ListKind {
   setGuide?(url: string): Promise<void>;
   account?(): Promise<Account | undefined>;
   inUse?(signal: AbortSignal): Promise<InUse | undefined>;
-  limited?: boolean;
 }
 
 /** The channels' header and pages (core/channels), kept until a sync replaces them. */
@@ -529,6 +528,8 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
 
   const source: Source = {
     entry,
+    // Every list source is an IPTV account with a stream limit.
+    limited: true,
     find,
     has,
     stream: (key, signal, opts) => kind.stream(key, signal, opts),
@@ -546,7 +547,6 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     },
     sync,
   };
-  if (kind.limited) (source as { limited?: boolean }).limited = true;
   if (kind.setGuide) source.setGuide = kind.setGuide;
   if (kind.account) source.account = kind.account;
   if (kind.inUse) source.inUse = kind.inUse;

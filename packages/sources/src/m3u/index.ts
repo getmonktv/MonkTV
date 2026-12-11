@@ -151,6 +151,5 @@ export function open(entry: SourceEntry): Source {
     lists,
     stream,
     setGuide: async (url) => setEpg(id, await playlist(), url),
-    limited: true,
   });
 }
