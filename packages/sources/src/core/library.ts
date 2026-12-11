@@ -322,21 +322,33 @@ async function rowsAt<R>(
   }
 }
 
-/** A channel, a film or an episode by its key (Candidate key or channel id). */
-export async function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
+async function liveByKey(id: string, key: string): Promise<LiveRow | undefined> {
   const live = await loadLive(id);
   const [pos] = live ? await live.find([key]) : [-1];
-  if (pos !== undefined && pos >= 0) {
-    const g = await kvRowsGen(id, 'live');
-    const r =
-      g === undefined ? undefined : (await kvGetPage<LiveRow>(id, 'live', g, Math.floor(pos / PAGE)))?.[pos % PAGE];
-    if (r && r.id === key) return r;
-  }
+  if (pos === undefined || pos < 0) return undefined;
+  const g = await kvRowsGen(id, 'live');
+  const r =
+    g === undefined ? undefined : (await kvGetPage<LiveRow>(id, 'live', g, Math.floor(pos / PAGE)))?.[pos % PAGE];
+  return r && r.id === key ? r : undefined;
+}
+
+async function vodByKey(id: string, key: string): Promise<VodRow | undefined> {
   const h = hash(key);
   for (const m of (await rowsAt<MovieRow>(id, 'movies', (ix) => ix.keys.get(h))) ?? [])
     if (m.row.key === key) return m.row;
   for (const s of (await rowsAt<SeriesRow>(id, 'series', (ix) => ix.keys.get(h))) ?? [])
     for (const e of s.row.episodes ?? []) if (e.key === key) return e;
+  return undefined;
+}
+
+/** A channel, a film or an episode by its key (Candidate key or channel id). Film and episode keys (`m:`, `e:`) look
+ *  in their lists first, so their Play reads no channel index. */
+export async function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
+  const order = /^[me]:/.test(key) ? [vodByKey, liveByKey] : [liveByKey, vodByKey];
+  for (const look of order) {
+    const r = await look(id, key);
+    if (r) return r;
+  }
   return undefined;
 }
 
