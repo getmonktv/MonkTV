@@ -328,11 +328,13 @@ describe('iOS adjustments and subtitle look', () => {
     pb.adjust({ speed: 1.5, audioDelay: -0.2 });
     pb.setPreferences({ audio: [], text: 'off', subtitles: { ...DEFAULT_SUBTITLE_STYLE, size: 150, position: 10 } });
     for (let i = 0; i < 3; i++) await tick();
-    // No delays on Apple builds (controls): AVPlayer has none, and a fallback to mpv must not show more.
+    // mpv plays an MKV: its audio delay goes through (AVPlayer's streams have none: video.ios.ts).
     expect(mpv.ref.option.mock.calls).toEqual([
       ['speed', '1.5'],
+      ['audio-delay', '-0.2'],
       ['sub-pos', '90'],
     ]);
+    expect(pb.state().controls).toBeUndefined();
     root.unmount();
   });
 });
@@ -388,6 +390,17 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
     expect(pb.state().status).toBe('opening'); // not an error: the open still waits
     mpv.props!.onState({ nativeEvent: { state: 'playing' } });
     expect(await r).toEqual({ ok: true });
+    expect(pb.state().controls).toBeUndefined(); // mpv plays it: the audio delay is there
+    root.unmount();
+  });
+
+  it("AVPlayer's streams show no audio delay", async () => {
+    const { pb, r, root } = await play(film);
+    mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+    expect(await r).toEqual({ ok: true });
+    expect(pb.state().controls?.audioDelay).toBe(false);
+    pb.adjust({ audioDelay: 1 });
+    expect(pb.state().adjustments.audioDelay).toBe(0);
     root.unmount();
   });
 

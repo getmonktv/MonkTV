@@ -17,7 +17,8 @@ import type {
 } from '../types';
 
 export type NativeEvent =
-  | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[] }
+  /** `controls`: what this view's engine can change, where it is less than the build's (NativeVideo.controls). */
+  | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[]; controls?: Controls }
   | { type: 'status'; status: 'playing' | 'paused' | 'buffering' }
   | { type: 'time'; position: number; duration?: number }
   | { type: 'tracks'; audio?: Track[]; text?: Track[]; audioId?: string }
@@ -138,7 +139,13 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
               } else if (e.type === 'ready') {
                 if (ready) return;
                 ready = true;
-                state({ duration: stream.live ? 0 : e.duration, position: e.position, audio: e.audio, text: e.text });
+                state({
+                  duration: stream.live ? 0 : e.duration,
+                  position: e.position,
+                  audio: e.audio,
+                  text: e.text,
+                  ...(e.controls ? { controls: e.controls } : {}),
+                });
                 resolve();
               } else if (e.type === 'ended') state({ status: 'ended' });
               else if (e.type === 'status') {

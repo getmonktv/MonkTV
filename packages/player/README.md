@@ -65,7 +65,8 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
 - `controls`: what this engine can change while a stream plays (speed, delays, subtitle look), and whether it lists
-  subtitle files (`subtitleFiles`)
+  subtitle files (`subtitleFiles`). Where a build has two engines and the open stream's can do less (Apple: AVPlayer
+  has no audio delay, mpv has), `state().controls` names that stream's; absent, the build's hold
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop, Samsung)

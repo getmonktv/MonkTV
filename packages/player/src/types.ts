@@ -145,6 +145,9 @@ export interface PlaybackState {
   /** The picture floats in picture in picture (Playback.pip), whoever started it. Kept across opens: it ends when the
    *  window closes. */
   pip: boolean;
+  /** What the open stream's engine can change, where a build has two engines and this one can change less than the
+   *  build's `controls` (Apple: AVPlayer has no audio delay, mpv has). Absent: the build's. */
+  controls?: Controls;
 }
 
 /** What an engine keeps ahead of a live stream's picture at most (web engines; mpv keeps 48 MiB, Media3 its default). Past

@@ -25,7 +25,17 @@ export type EngineEvent =
       patch: Partial<
         Pick<
           PlaybackState,
-          'status' | 'position' | 'duration' | 'audio' | 'text' | 'audioId' | 'textId' | 'back' | 'ahead' | 'full'
+          | 'status'
+          | 'position'
+          | 'duration'
+          | 'audio'
+          | 'text'
+          | 'audioId'
+          | 'textId'
+          | 'back'
+          | 'ahead'
+          | 'full'
+          | 'controls'
         >
       >;
     }
@@ -673,7 +683,12 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     },
     adjust(patch) {
       if (!active) return;
-      const a = adjusted(state.adjustments, patch, engine.controls, state.live || !(state.duration > 0)); // speed: files of known length
+      const a = adjusted(
+        state.adjustments,
+        patch,
+        state.controls ?? engine.controls,
+        state.live || !(state.duration > 0),
+      ); // speed: files of known length
       const was = state.adjustments;
       if (a.speed === was.speed && a.textDelay === was.textDelay && a.audioDelay === was.audioDelay) return;
       set({ adjustments: a });

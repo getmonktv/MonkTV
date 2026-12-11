@@ -213,9 +213,6 @@ after it was deleted and this one installed (no record names them, so the start-
 
 ## Open decisions for the owners
 
-- **Audio delay on Apple devices**: AVPlayer has none, so Apple builds no longer show it (also when mpv plays). The
-  subtitle delay stays (AVPlayer's view moves a subtitle file's cues; a film's own subtitles there ignore it).
-  Per-stream controls would bring audio delay back for mpv's streams only. Recommended: leave it out unless users ask.
 - **One loop on old TVs**: allow exactly one hand-written `-webkit-animation` rotation for the HTML splash's ring on
   `lowEnd` TVs, so a slow webOS 3 start does not look hung (it would need its own rule outside `.go`). Only after it is
   measured on a webOS 3 set at 1× CPU. Recommended: yes, if the measurement holds; the app itself stays still there.

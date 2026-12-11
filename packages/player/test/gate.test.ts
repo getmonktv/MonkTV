@@ -1304,6 +1304,20 @@ describe('adjustments and subtitle style', () => {
     expect(eng.opens).toHaveLength(2); // an adjustment never reopens
   });
 
+  it("follows what the open stream's engine reports it can change, over the build's", async () => {
+    const eng = ready(fakeEngine([]));
+    eng.controls = { ...all, audioDelay: true };
+    const pb = createPlayback(eng, fakePlatform());
+    expect(await pb.open(async () => vod)).toEqual({ ok: true });
+    eng.emit({ type: 'state', patch: { controls: all } }); // this one (AVPlayer) has no audio delay
+    pb.adjust({ audioDelay: 1 });
+    expect(pb.state().adjustments.audioDelay).toBe(0);
+    expect(await pb.open(async () => vod)).toEqual({ ok: true }); // the next (mpv) has the build's
+    expect(pb.state().controls).toBeUndefined();
+    pb.adjust({ audioDelay: 1 });
+    expect(pb.state().adjustments.audioDelay).toBe(1);
+  });
+
   it('keeps live streams and files of unknown length at normal speed', async () => {
     const eng = ready(fakeEngine([]));
     const pb = createPlayback(eng, fakePlatform());

@@ -92,7 +92,8 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   open; never after a refusal, nor once JavaScript asked to stop or the app went to the background meanwhile (both
   sides check). AirPlay is off (a receiver would fetch the media itself). A subtitle file is drawn by the view over
   the picture (every file added stays selectable, `sub-delay` moves its cues); the stream's own subtitles ignore the
-  delay, and AVPlayer has no audio delay.
+  delay, and AVPlayer has no audio delay: its view's `ready` names its own `controls`, which the gate keeps in
+  `PlaybackState.controls` for that stream, so the Audio panel shows the delay only while mpv plays.
   Trap: HLS is not AVPlayer's here. A segment's loading request accepts only a redirect, so AVFoundation would fetch
   the segments itself: their end after a close cannot be confirmed (mpv's END_FILE comes after its demuxer and its
   FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.

@@ -5,7 +5,7 @@
 import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef } from 'react';
 import { httpError } from './gate';
 import { fetchSubtitle, sidecarTracks } from './subtitles';
-import { type Adjustments, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
+import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
 
 export interface MpvRef {
@@ -98,8 +98,11 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
 }
 
 /** `fallback`: the view closed its source and confirmed it, before the first picture, because its engine cannot play
- *  it (iOS: AVPlayer, video.ios.ts); another view plays the same stream. */
-export function Video(p: VideoProps & { MpvView: ComponentType<MpvProps>; fallback?: () => void }) {
+ *  it (iOS: AVPlayer, video.ios.ts); another view plays the same stream. `controls`: what this view's engine can change,
+ *  where it is less than the build's (AVPlayer: no audio delay). */
+export function Video(
+  p: VideoProps & { MpvView: ComponentType<MpvProps>; fallback?: () => void; controls?: Controls },
+) {
   const { MpvView } = p;
   const ref = useRef<MpvRef>(null);
   const s = p.stream;
@@ -210,7 +213,14 @@ export function Video(p: VideoProps & { MpvView: ComponentType<MpvProps>; fallba
         // the first picture, and after every seek
         if (!now.loaded) {
           now.loaded = true;
-          ev({ type: 'ready', duration: now.duration, position: now.at, audio: now.audio, text: now.text });
+          ev({
+            type: 'ready',
+            duration: now.duration,
+            position: now.at,
+            audio: now.audio,
+            text: now.text,
+            ...(p.controls ? { controls: p.controls } : {}),
+          });
           if (p.textId !== null) showText(p.textId); // sub-add needs a loaded file
         } else seeked();
         status();

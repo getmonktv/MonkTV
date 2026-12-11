@@ -40,20 +40,15 @@ function AppleVideo(p: VideoProps) {
     key: kind,
     MpvView: kind === 'av' ? Av : Mpv,
     fallback: () => setKind('mpv'),
+    ...(kind === 'av' ? { controls: AV_CONTROLS } : {}),
   });
 }
 
-/** The same for both engines, so a fallback changes nothing on screen. The subtitle delay moves a subtitle file under
- *  AVPlayer too (not the file's own subtitles there); the audio delay exists only in mpv. */
-const controls: Controls = {
-  subtitleFiles: true,
-  speed: true,
-  textDelay: true,
-  audioDelay: false,
-  subtitleSize: true,
-  subtitlePosition: true,
-  subtitleColor: true,
-  subtitleBackground: true,
-};
+const mpv = mpvVideo(Mpv);
 
-export const video = { ...mpvVideo(Mpv), Video: AppleVideo, controls, pip: nativePip(module) };
+/** AVPlayer has no audio delay (AVFoundation offers no offset for the sound alone): its streams show none, mpv's do
+ *  (the build's controls, mpv's). The subtitle delay moves a subtitle file under AVPlayer too (not the file's own
+ *  subtitles there). */
+const AV_CONTROLS: Controls = { ...mpv.controls, audioDelay: false };
+
+export const video = { ...mpv, Video: AppleVideo, pip: nativePip(module) };

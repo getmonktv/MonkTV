@@ -533,16 +533,17 @@ export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   const { s, fresh, show } = useFrozen('audio');
   const rows = useMemo(() => audioRows(s, lang, t), [s, lang, t]);
   const delay = usePlayback((x) => x.adjustments.audioDelay);
+  const canDelay = usePlayback((x) => (x.controls ?? controls).audioDelay); // Apple: mpv has it, AVPlayer not
   const initial = useRef(startKey('player-audio-track', rows)).current;
   const footer =
-    rows.length === 1 || controls.audioDelay ? (
+    rows.length === 1 || canDelay ? (
       <>
         {rows.length === 1 ? (
           <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="player-one-audio">
             {t.oneAudio}
           </Text>
         ) : null}
-        {controls.audioDelay ? (
+        {canDelay ? (
           <>
             <Divider />
             <Stepper
