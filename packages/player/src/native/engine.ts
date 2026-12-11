@@ -58,6 +58,8 @@ export interface NativeVideo {
   closeAll(): Promise<boolean>;
   support(format: Format): Support;
   controls: Controls;
+  /** The view sends the stream's request headers (mpv, Media3); Vega's URL mode cannot. */
+  headers: boolean;
   /** Picture in picture on phones and tablets (iOS: AVKit's window, Android: the activity's). TV builds leave it out
    *  (index.ts). */
   pip?: EnginePip;
@@ -72,7 +74,7 @@ interface Current {
   state(patch: Extract<EngineEvent, { type: 'state' }>['patch']): void;
 }
 
-export function createNativeEngine({ Video, allow, closeAll, support, controls, pip }: NativeVideo) {
+export function createNativeEngine({ Video, allow, closeAll, support, controls, headers, pip }: NativeVideo) {
   let cur: Current | null = null;
   let look = DEFAULT_SUBTITLE_STYLE;
   let keys = 0;
@@ -105,6 +107,8 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
       if (signal.aborted) throw new StreamError('network', 'Aborted');
       if (support(stream.format) === 'no')
         throw new StreamError('unsupported', `This device cannot play ${stream.format} streams`);
+      if (!headers && stream.headers && Object.keys(stream.headers).length)
+        throw new StreamError('unsupported', 'This device cannot send the request headers this stream needs');
       return new Promise<void>((resolve, reject) => {
         let ready = false;
         const state = (patch: Extract<EngineEvent, { type: 'state' }>['patch']) => emit({ type: 'state', patch });

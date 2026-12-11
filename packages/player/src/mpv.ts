@@ -257,6 +257,7 @@ export function mpvVideo(MpvView: ComponentType<MpvProps>): NativeVideo {
     allow: () => undefined, // the view opens nothing before every other player closed
     closeAll: () => Promise.resolve(true),
     support: (format) => (format === 'other' ? 'maybe' : 'yes'),
+    headers: true,
     controls: {
       subtitleFiles: true,
       speed: true,

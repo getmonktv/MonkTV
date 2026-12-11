@@ -105,12 +105,6 @@ function Video(p: VideoProps) {
     init.then(
       () => {
         if (stopped) return;
-        // URL mode sends the system's own request: a stream that needs headers of its own cannot play here.
-        if (s.headers && Object.keys(s.headers).length)
-          return ev({
-            type: 'error',
-            error: new StreamError('unsupported', 'This device cannot send the request headers this stream needs'),
-          });
         for (const [t, l] of on) player.addEventListener(t, l);
         setReady(true);
       },
@@ -173,4 +167,5 @@ export const video: NativeVideo = {
   // playlist played; Amazon does not guarantee adaptive streams without Shaka).
   support: (format) => (format === 'ts' || format === 'mp4' ? 'yes' : 'maybe'),
   controls: NO_CONTROLS,
+  headers: false, // URL mode: the system sends its own request
 };

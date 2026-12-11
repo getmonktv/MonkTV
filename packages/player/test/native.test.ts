@@ -103,6 +103,7 @@ function fakeVideo() {
     closeAll: () => Promise.resolve(true),
     support: () => 'yes',
     controls: ios.controls,
+    headers: true,
   };
   return {
     video,
@@ -114,9 +115,9 @@ function fakeVideo() {
   };
 }
 
-async function setup() {
+async function setup(headers = true) {
   const f = fakeVideo();
-  const { engine, VideoSurface } = createNativeEngine(f.video);
+  const { engine, VideoSurface } = createNativeEngine({ ...f.video, headers });
   createRoot(document.createElement('div')).render(createElement(VideoSurface));
   await tick();
   return { ...f, engine, playback: createPlayback(engine, platform) };
@@ -178,6 +179,13 @@ describe('native engine', () => {
     expect(await r).toMatchObject({ ok: false, failure: { reason: 'refused', status: 458 } });
     await tick();
     expect(t.log.filter((l) => l.indexOf('mount 1') === 0).length).toBe(1);
+  });
+
+  it('a view that cannot send request headers refuses a stream that needs them before it mounts (Vega)', async () => {
+    const t = await setup(false);
+    const r = await t.playback.open(async () => ({ ...ch(1), headers: { 'User-Agent': 'x' } }));
+    expect(r).toMatchObject({ ok: false, failure: { reason: 'unsupported' } });
+    expect(t.log).toEqual([]);
   });
 
   it('ready and an error in one native batch: the open fails and the view is closed', async () => {
