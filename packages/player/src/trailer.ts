@@ -2,7 +2,6 @@
 // phones, and on phones and TVs first the device's own player when the stream can be had: native/direct.ts). A driver
 // is one player; this decides when it loads, shows, plays, falls back and goes. Only the bare picture is ever shown:
 // a driver is revealed once it plays, YouTube's player in a frame whose chrome lies outside the box (embedFrame).
-import type { Platform } from '@monktv/platform/types';
 import type { Playback, TrailerEnd, TrailerProps } from './types';
 
 /** What a driver reports. `error` carries YouTube's code (2, 5, 100, 101, 150, 152, 153); the direct driver only -1
@@ -96,7 +95,6 @@ export function runTrailer(
   p: Pick<TrailerProps, 'ids' | 'width' | 'height' | 'muted'> & { onState(s: 'playing' | TrailerEnd): void },
   embed: MakeDriver | undefined,
   playback: Pick<Playback, 'lend'>,
-  platform: Pick<Platform, 'onVisibility'>,
   direct?: MakeDriver,
 ): Run {
   let over: Promise<void> | undefined;
@@ -115,7 +113,6 @@ export function runTrailer(
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => fail(LATE), ms);
   };
-  let unwatch = () => undefined as void;
 
   function start(make: MakeDriver, id: string): void {
     const d: Driver = make((e) => {
@@ -172,7 +169,6 @@ export function runTrailer(
   function end(why: TrailerEnd | undefined): Promise<void> {
     if (over) return over;
     if (timer !== undefined) clearTimeout(timer);
-    unwatch();
     const d = driver;
     over = (async () => {
       await going;
@@ -185,13 +181,11 @@ export function runTrailer(
 
   void (async () => {
     if ((!direct && (!embed || small || refusedHere)) || !p.ids.length) return end('failed');
+    // The gate stops it through this stop too when the app is hidden.
     const got = await playback.lend(() => end('stopped'));
     if (over) return got?.();
     if (!got) return end('failed'); // something plays or opens, here or in another tab
     lease = got;
-    unwatch = platform.onVisibility((v) => {
-      if (!v) void end('stopped');
-    });
     start((direct ?? embed)!, p.ids[0]!);
   })();
 

@@ -37,7 +37,7 @@ const platform: PlatformEvents = {
 };
 const playback = createPlayback(engine, platform, createSlot(webChannel, idbHolder(indexedDB)));
 const results: Array<OpenResult | null> = [];
-const Trailer = createTrailer(playback, platform, () => true);
+const Trailer = createTrailer(playback, () => true);
 const box = document.createElement('div');
 box.id = 'trailer';
 document.body.appendChild(box);

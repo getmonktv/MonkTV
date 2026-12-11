@@ -2,7 +2,6 @@
 // picture: no controls, its frame larger than the box so that its title, channel, logo and buttons lie outside it
 // (embedFrame), no pointer reaching it, shown once it plays and gone before its end screen. Only browser.ts imports
 // it, so the Tizen and webOS bundles never carry it.
-import type { Platform } from '@monktv/platform/types';
 import { type ComponentType, createElement, useEffect, useRef } from 'react';
 import { type Driver, type DriverEvent, END_SCREEN_S, embedFrame, playerVars, type Run, runTrailer } from '../trailer';
 import type { Playback, TrailerProps } from '../types';
@@ -154,11 +153,7 @@ function domDriver(
 }
 
 /** `fade`: read when a trailer shows (animations can be turned off meanwhile). */
-export function createTrailer(
-  playback: Pick<Playback, 'lend'>,
-  platform: Pick<Platform, 'onVisibility'>,
-  fade: () => boolean,
-): ComponentType<TrailerProps> {
+export function createTrailer(playback: Pick<Playback, 'lend'>, fade: () => boolean): ComponentType<TrailerProps> {
   return function Trailer(p: TrailerProps) {
     const box = useRef<HTMLDivElement>(null);
     const run = useRef<Run | undefined>(undefined);
@@ -170,7 +165,6 @@ export function createTrailer(
         { ...p, onState: (s) => props.current.onState(s) },
         (on) => domDriver(box.current!, p, on, p.language, fade()),
         playback,
-        platform,
       );
       run.current = r;
       return () => r.stop();

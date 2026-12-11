@@ -2,7 +2,7 @@
 // YouTube's player in a WebView (embed.ts) when that has no stream. TVs have no WebView (`embed` absent): the direct
 // player or the art. Loaded only through the lazy import in index.ts. Only the picture shows: the box fades in once it
 // plays, and no touch reaches it.
-import { animation, platform } from '@monktv/platform';
+import { animation } from '@monktv/platform';
 import { createElement, type ReactElement, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { type Driver, type DriverEvent, type MakeDriver, type Run, runTrailer } from '../trailer';
@@ -96,7 +96,6 @@ export default function Trailer(
           return driver;
         }),
       playback,
-      platform,
       own,
     );
     run.current = r;
