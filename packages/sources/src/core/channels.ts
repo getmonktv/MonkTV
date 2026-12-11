@@ -415,9 +415,16 @@ class PagedList implements ChannelList {
         best.push(p);
         ranks.push(r);
       }
+    // Read in list order, so each page is read once; channels already in memory are not read again. The results stay
+    // in rank order.
+    const got = new Map<number, Channel | undefined>();
+    for (const p of best.slice().sort((a, b) => a - b)) {
+      await tick();
+      got.set(p, this.peek(p) ?? (await this.read(p)));
+    }
     const out: ChannelMatch[] = [];
     for (let i = 0; i < best.length; i++) {
-      const channel = await this.read(best[i]!);
+      const channel = got.get(best[i]!);
       if (channel) out.push({ channel, rank: ranks[i]! });
     }
     return out;
