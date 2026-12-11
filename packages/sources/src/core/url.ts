@@ -190,8 +190,7 @@ const ID_RE = /^(\d{1,15})(?:\.([A-Za-z0-9\]]{1,8}))?$/;
 /** The parts of an Xtream stream link: `{base}/{kind}/{user}/{pass}/{id}[.ext]`, or the short form without the kind.
  *  Read from the path alone, so a pasted stream is recognised without opening it. The login sits at the same two
  *  places from the end in both forms, which the credential helpers below rely on. */
-export function parseXtreamPath(url: string): XtreamPath | null {
-  const parts = parseUrl(url);
+export function parseXtreamPath(url: string, parts = parseUrl(url)): XtreamPath | null {
   if (!parts) return null;
   // One trailing slash is allowed; the path always starts with "/", so its first segment is the empty one before it.
   const path = parts.path.endsWith('/') ? parts.path.slice(0, -1) : parts.path;
@@ -224,19 +223,19 @@ const STREAM_RE =
 /** A link to a stream (any Xtream stream path included). Detection never claims one for a kind that would request it. */
 export const isStreamLink = (url: string): boolean => {
   const u = parseUrl(url);
-  return !!u && (STREAM_RE.test(u.path) || !!parseXtreamPath(url));
+  return !!u && (STREAM_RE.test(u.path) || !!parseXtreamPath(url, u));
 };
 
 /** Query parameters whose values are credentials. */
 const SECRET_PARAM_RE =
   /^(user|username|uname|login|pass|password|pwd|token|auth|key|api_key|apikey|sig|signature|session|mac)$/i;
 
-/** Removes userinfo, secret query parameters and the Xtream path pair. Deterministic: it feeds ids. */
-export function stripCredentials(url: string): string {
-  const u = parseUrl(url);
+/** Removes userinfo, secret query parameters and the Xtream path pair. Deterministic: it feeds ids. `u` and `x`: the
+ *  link already parsed. */
+export function stripCredentials(url: string, u = parseUrl(url), x = u && parseXtreamPath(url, u)): string {
   if (!u) return url;
   let path = u.path;
-  if (parseXtreamPath(url)) {
+  if (x) {
     const segs = path.split('/');
     if (segs[segs.length - 1] === '') segs.pop();
     segs[segs.length - 3] = '{u}';
@@ -257,14 +256,19 @@ export function sealValue(value: string, table: Map<string, number>): string {
   return `${MARK}${i}${MARK}`;
 }
 
-/** Replaces every credential in `url` with a reference into `table` (deduplicated; the index is the reference). */
-export function seal(url: string, table: Map<string, number>): string {
-  const u = parseUrl(url);
+/** Replaces every credential in `url` with a reference into `table` (deduplicated; the index is the reference). `u`
+ *  and `x`: the link already parsed. */
+export function seal(
+  url: string,
+  table: Map<string, number>,
+  u = parseUrl(url),
+  x = u && parseXtreamPath(url, u),
+): string {
   if (!u) return url;
   const ref = (v: string): string => sealValue(v, table);
   const userinfo = u.userinfo !== undefined ? `${ref(u.userinfo)}@` : '';
   let path = u.path;
-  if (parseXtreamPath(url)) {
+  if (x) {
     const segs = path.split('/');
     const n = segs[segs.length - 1] === '' ? segs.length - 1 : segs.length;
     segs[n - 3] = ref(segs[n - 3] ?? '');
@@ -290,10 +294,11 @@ export function unseal(sealed: string, values: readonly string[]): string {
     : sealed.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => values[Number(i)] ?? '');
 }
 
+let enc: TextEncoder | undefined;
 /** FNV-1a 32-bit over UTF-8, so ids match across runtimes. */
 export function fnv1a(s: string): number {
   let h = 0x811c9dc5;
-  const bytes = new TextEncoder().encode(s);
+  const bytes = (enc || (enc = new TextEncoder())).encode(s);
   for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] as number), 0x01000193);
   return h >>> 0;
 }
@@ -303,11 +308,16 @@ export function fnv1a(s: string): number {
  * the Xtream → M3U fallback), else tvg-id, else a hash of the URL without credentials. `tvg` says the id came from
  * tvg-id: providers repeat one for SD, HD and FHD, so a repeated one is told apart by its URL (see m3u/parse).
  */
-export function ridOf(url: string, tvgId: string | undefined): { rid: string; tvg: boolean } {
-  const x = parseXtreamPath(url);
+export function ridOf(
+  url: string,
+  tvgId: string | undefined,
+  u = parseUrl(url),
+  x = u && parseXtreamPath(url, u),
+): { rid: string; tvg: boolean } {
   if (x) return { rid: String(x.id), tvg: false };
   if (tvgId && tvgId.trim()) return { rid: tvgId.trim(), tvg: true };
-  return { rid: urlHash(url), tvg: false };
+  return { rid: urlHash(url, u, x), tvg: false };
 }
 
-export const urlHash = (url: string): string => `h${fnv1a(stripCredentials(url).toLowerCase()).toString(36)}`;
+export const urlHash = (url: string, u = parseUrl(url), x = u && parseXtreamPath(url, u)): string =>
+  `h${fnv1a(stripCredentials(url, u, x).toLowerCase()).toString(36)}`;

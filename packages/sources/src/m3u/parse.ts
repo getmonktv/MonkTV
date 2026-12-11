@@ -7,7 +7,7 @@ import type { Meter } from '../core/progress';
 import type { EpisodeRow, LiveRow, MovieRow, SeriesRow } from '../core/library';
 import { titleFields } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
-import { fnv1a, parseXtreamPath, resolveUrl, ridOf, seal, sealValue, urlHash } from '../core/url';
+import { fnv1a, parseUrl, parseXtreamPath, resolveUrl, ridOf, seal, sealValue, urlHash } from '../core/url';
 import { own, pacer } from '../core/util';
 
 /** Group or channel names that say adult content. */
@@ -177,7 +177,8 @@ export function createParser(
     url = resolveUrl(url.trim(), playlistUrl);
     const { name: n, attrs: a } = scanLine(line, 8, true);
     const name = own(n || a['tvg-name'] || '');
-    const x = parseXtreamPath(url);
+    const u = parseUrl(url);
+    const x = u && parseXtreamPath(url, u);
     const path = url.split(/[?#]/)[0] ?? '';
     const ext = x ? x.ext : (/\.([a-z0-9]{2,4})$/i.exec(path) || [])[1];
     const http = /^https?:/i.test(url);
@@ -190,17 +191,17 @@ export function createParser(
       if (g) group = g;
       else groups.set(group, (group = own(group)));
     }
-    const sealed = seal(url, table);
+    const sealed = seal(url, table, u, x);
     const format: Format = !http ? 'other' : x && !x.ext && kind === 'live' ? 'ts' : formatOfExt(ext);
     const suffix = x && ext ? `.${ext}` : '';
     const extra = headers;
     headers = undefined;
-    const { rid: r, tvg } = ridOf(url, a['tvg-id']);
+    const { rid: r, tvg } = ridOf(url, a['tvg-id'], u, x);
     const rid = own(r);
     const later = (row: LiveRow | MovieRow | EpisodeRow): void => {
       rows.push(row);
       rids.push(rid);
-      hashes.push(tvg ? urlHash(url) : '');
+      hashes.push(tvg ? urlHash(url, u, x) : '');
     };
 
     if (kind === 'live') {
