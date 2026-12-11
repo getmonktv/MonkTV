@@ -5,7 +5,7 @@ import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, type EnginePip, httpError, notMedia, videoVolume } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
-import { kindOf, LIVE_BUFFER_S, StreamError, SUBTITLE_RGB } from '../types';
+import { LIVE_BUFFER_S, mediaTrack, StreamError, SUBTITLE_RGB } from '../types';
 import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
 
 type Emit = (e: EngineEvent) => void;
@@ -763,23 +763,13 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
           if (at)
             for (let i = 0; i < at.length; i++) {
               const t = at[i]!;
-              audio.push({
-                id: String(i),
-                label: t.label || '',
-                ...(t.language ? { language: t.language } : {}),
-                ...kindOf(t),
-              });
+              audio.push(mediaTrack(t, i));
               if (t.enabled) audioId = String(i);
             }
           for (let i = 0; i < v.textTracks.length; i++) {
             const t = v.textTracks[i]!;
             if (side.owns(t)) continue;
-            text.push({
-              id: String(i),
-              label: t.label || '',
-              ...(t.language ? { language: t.language } : {}),
-              ...kindOf(t),
-            });
+            text.push(mediaTrack(t, i));
             if (t.mode === 'showing') textId = String(i);
           }
           state({

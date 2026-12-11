@@ -76,7 +76,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
 
 Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
-`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `PipRefusal`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `kindOf`,
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `PipRefusal`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `mediaTrack`,
 `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`, and the languages (`src/language.ts`, CLDR's data in
 `src/cldr.ts`, written by `scripts/languages.ts`; the same on every engine, none has to have `Intl.DisplayNames`):
 `languageTag` (one canonical tag for any way a language is written: `'ger'`, `'ces'`, `'pob'` → `'pt-BR'`,

@@ -382,8 +382,16 @@ export { languageEndonym, languageKey, languageName, languageTag } from './langu
 
 /** What an HTML media track's `kind` says: captions are for the deaf and hard of hearing; a commentary or a described
  *  audio is not the film's own sound. */
-export function kindOf(t: { kind?: string }): Pick<Track, 'sdh' | 'commentary'> {
+function kindOf(t: { kind?: string }): Pick<Track, 'sdh' | 'commentary'> {
   if (t.kind === 'captions') return { sdh: true };
   if (t.kind === 'commentary' || t.kind === 'descriptions' || t.kind === 'main-desc') return { commentary: true };
   return {};
 }
+
+/** An HTML media track (AudioTrack, TextTrack, Vega's) as a Track, numbered by its index in its list. */
+export const mediaTrack = (t: { label: string; language: string; kind?: string }, i: number): Track => ({
+  id: String(i),
+  label: t.label || '',
+  ...(t.language ? { language: t.language } : {}),
+  ...kindOf(t),
+});
