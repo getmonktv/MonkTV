@@ -345,11 +345,12 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
     el.track.mode = 'disabled';
     return el;
   });
+  const own = new Set(els.map((e) => e.track));
   const loads = new Map<number, Promise<void>>();
   const me: Sidecars = {
     list: sidecarTracks(subs),
     current: null,
-    owns: (t) => els.some((e) => e.track === t),
+    owns: (t) => own.has(t),
     select(id) {
       const i = id && id.charAt(0) === 'x' ? Number(id.slice(1)) : -1;
       me.current = els[i] ? id : null;
@@ -545,7 +546,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       let loaded = false,
         done = false;
       const offs: Array<() => void> = [];
-      const on = (t: EventTarget, ev: string, f: () => void) => {
+      const on = (t: EventTarget, ev: string, f: (e: Event) => void) => {
         t.addEventListener(ev, f);
         offs.push(() => t.removeEventListener(ev, f));
       };
@@ -755,7 +756,9 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
           audioTracks?: ArrayLike<{ id: string; label: string; language: string; kind: string; enabled: boolean }> &
             EventTarget;
         };
+        let listed = false;
         const tracks = () => {
+          listed = true;
           const audio: Track[] = [],
             text: Track[] = [];
           let audioId: string | undefined,
@@ -784,7 +787,11 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
           on(vt.audioTracks, 'addtrack', tracks);
           on(vt.audioTracks, 'change', tracks);
         }
-        on(v.textTracks, 'addtrack', tracks);
+        // A sidecar's own addtrack brings nothing new once a list was sent: every list names them all (side.list).
+        on(v.textTracks, 'addtrack', (e) => {
+          const t = (e as TrackEvent).track;
+          if (!(listed && t && side.owns(t))) tracks();
+        });
         // A live HLS stream in the browser's own player (Safari): its seekable window.
         range = () => {
           const sk = v.seekable;
