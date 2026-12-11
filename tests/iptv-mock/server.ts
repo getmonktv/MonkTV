@@ -19,6 +19,7 @@
 // /youtube/iframe_api (a stand-in for YouTube's IFrame API: window.__ytMode = ok | error150-first | error153 |
 // never-ready) and /youtube/log?e=… (its beacons, logged as {cls: 'youtube', action}).
 // startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.ts --scale user
+// [--host <LAN address> --host2 <another name for it>]
 import { createServer } from 'node:http';
 import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
@@ -134,12 +135,14 @@ export interface MockOptions {
   pass?: string;
   seed?: number;
   host?: string;
+  /** The second port's host (default 127.0.0.1): a TV on the LAN needs the computer's address for both. */
+  host2?: string;
   /** The guide's clock (unix seconds), else the current hour. */
   anchor?: number;
 }
 export interface IptvMock {
   url: string;
-  /** The second port, on 127.0.0.1 (another host for the app: cross-host redirects, the edge). */
+  /** The second port, on `host2` (another host for the app: cross-host redirects, the edge). */
   url2: string;
   httpsUrl: string | null;
   /** https: false when started without it. */
@@ -330,6 +333,7 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
     pass: 'p@ss/1',
     seed: 1,
     host: 'localhost',
+    host2: '127.0.0.1',
     ...o,
   };
   let stats = newStats();
@@ -756,7 +760,7 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       delete rest.redirect;
       const seg = toggleSeg(rest);
       const target =
-        t.redirect === 'cross-host' ? `http://127.0.0.1:${ports.http2}` : `http://${cfg.host}:${ports.http}`;
+        t.redirect === 'cross-host' ? `http://${cfg.host2}:${ports.http2}` : `http://${cfg.host}:${ports.http}`;
       log({ cls: 'redirect', action: t.redirect });
       res.writeHead(302, { Location: `${target}${seg ? `/x/${encodeURIComponent(seg)}` : ''}${path}${url.search}` });
       return res.end();
@@ -1358,7 +1362,7 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
 
   return {
     url: `http://${cfg.host}:${ports.http}`,
-    url2: `http://127.0.0.1:${ports.http2}`,
+    url2: `http://${cfg.host2}:${ports.http2}`,
     httpsUrl,
     ports: { ...ports },
     creds: { user: cfg.user, pass: cfg.pass },
@@ -1467,6 +1471,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     port: Number(arg('port', 4100)),
     port2: Number(arg('port2', 4101)),
     httpsPort: Number(arg('https-port', 4543)),
+    // A TV on the LAN: --host and --host2 the computer's address (two names for it, e.g. its IP and its .local name).
+    host: String(arg('host', 'localhost')),
+    host2: String(arg('host2', '127.0.0.1')),
   });
   console.log(
     `iptv-mock scale=${arg('scale', 'small')} ${m.url} ${m.url2} ${m.httpsUrl ?? '(no https)'} user=u1 pass=***`,
