@@ -9,6 +9,7 @@
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 //   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
 //   body=webm (a film or episode answers the VP9/Opus WebM under its .mp4 name and type: media a player cannot decode)
+//   body=page (a film or episode answers 200 with its media type and an HTML page: a refusal dressed as media)
 // A live TS is the 20 s fixture looped, each pass on the clock of the one before (shiftTs): one endless stream, sent
 // 4 Mbps (drip) and waiting on the socket's flow control like a real panel.
 //   edge=1 (an XC_VM-style panel: /movie/ and /series/ answer 302 to a token URL on the second port, /edge/<token>/…;
@@ -1191,6 +1192,11 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
           Location: `http://${cfg.host}:${ports.http2}${seg ? `/x/${encodeURIComponent(seg)}` : ''}/edge/${token}/${kindSeg}/${id}.${ext}`,
         });
         return res.end();
+      }
+      if (t.body === 'page') {
+        if (!open(kindSeg)) return;
+        res.writeHead(200, { 'Content-Type': MIME[ext] ?? 'application/octet-stream' });
+        return res.end('<html><body>Max connections reached</body></html>');
       }
       const file = ext === 'mkv' || t.body === 'webm' ? MEDIA.mkv : MEDIA.mp4;
       return open(kindSeg) && serveFile(req, res, file, MIME[ext] ?? 'application/octet-stream', t);
