@@ -2,9 +2,10 @@
 
 The only way to play. One `playback` per app owns the one-connection rule: before a stream opens, the one before is
 closed and its close confirmed; the newest open wins; nothing is retried, probed or preloaded; a hidden app holds no
-stream, and what it closed opens again where it was once the app shows; other tabs and windows share one slot. Engines (hls.js and mpegts.js on the web, webOS and VIDAA, AVPlay on Samsung, mpv on iOS, Apple TV
-and desktop, Media3 on Android, W3C media on Vega) sit behind one API. It never transcodes or remuxes on a server, and
-a stream it cannot play fails as `'unsupported'` with the reason.
+stream, and what it closed opens again where it was once the app shows; other tabs and windows share one slot. Engines
+(the `<video>` element on the web, webOS and VIDAA, with hls.js and mpegts.js where it cannot play HLS or MPEG-TS; AVPlay
+on Samsung; mpv on iOS, Apple TV and desktop, Media3 on Android, W3C media on Vega) sit behind one API. It never
+transcodes or remuxes on a server, and a stream it cannot play fails as `'unsupported'` with the reason.
 
 ## What it is
 
@@ -145,6 +146,13 @@ modules in [native/](native): `mpv-player` on iOS and Apple TV (and AVKit's pict
 → `src/node.ts` (Node: every open fails as `'unsupported'`). All share `src/gate.ts`, which keeps the rules. The
 react-native, vega and desktop entries also share `src/native/engine.ts` (one view per source, mounted only after the
 one before confirmed its close): a change there reaches Vega and desktop too.
+
+The web and TV entries build one `<video>` engine (`src/web/engine.ts`) with what the build adds, picked by the
+package's `imports` key `#web-extra`: `webos` → `src/web/webos.ts` (no add-on: HLS and MPEG-TS go to LG's pipeline
+behind `<video src>`), else `src/web/mse.ts` (hls.js and mpegts.js through MSE, loaded on the first open of their
+format). Which one plays a stream is chosen before opening, from static facts only: the device's `<video>` where it
+says it plays the format or the build lists it for the device's player, else the add-on, else `<video>` where
+nothing else can (Safari's own HLS without MSE). It never switches while a stream plays.
 
 ## Tests
 

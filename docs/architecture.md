@@ -38,6 +38,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
   `tsconfig.native.json`); each shell's sets its conditions (`customConditions`: `web`; `react-native`; `vega` then
   `react-native`), so the app is checked against what each of them resolves. Platform's entries end with
   `satisfies Platform`; the player's are checked against `PlayerEntry` in `packages/player/test/entries.ts`.
+- Package `imports` take the same conditions: the player's `#web-extra` gives each web/TV build its add-on to
+  `<video>` (`webos` → none, else MSE).
 - `tests/build-contents.ts` (in `pnpm check`) proves each bundle carries only its target's code.
 
 ## One connection
@@ -87,8 +89,17 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   Trap: two-letter prefixes are not codes (`ces` is Czech, `ce` Chechen), and some of OpenSubtitles' codes are other
   languages' ISO 639-3 codes: its table comes first.
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
-- "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser (web,
-  webOS, VIDAA).
+- **Web and TV engine** (`packages/player/src/web/engine.ts`): the `<video>` element, the device's own player; an
+  add-on (`mse.ts`: hls.js, mpegts.js) only where that `<video>` cannot take the format from a URL. Chosen before
+  opening from static facts (the format, the build's `#web-extra`, `canPlayType`, MSE), never switched while a stream
+  plays, never a second engine after a failure: a failure before data ends that open as today (`unsupported` or
+  `refused`) and the app's next candidate opens after the confirmed close. webOS: everything in LG's pipeline, no
+  add-on, speed hidden (LG: rates other than 1.0 not supported). Samsung has its own engine (AVPlay, below). Web and VIDAA: hls.js and mpegts.js wherever MSE
+  exists, `<video>` HLS only without MSE: a browser's own HLS hides the status and asks again around a refusal (WebKit,
+  measured 11 Dec: after a 458 on a segment it asked every other variant, the refused segment each time; its zaps
+  overlapped a segment request with the next playlist). A TV pipeline's live TS has no length and usually no `seekable` window:
+  back and ahead are 0 there, and `full` comes only from `buffered`.
+- "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser (web, VIDAA).
 - **Live controls** (the full-screen HUD): Restart is the programme on air through catch-up, else the channel opened
   again; Back to live seeks to the end of what the stream holds when that reaches the edge, else opens the channel
   again through `playChannel` (closed first, as every open). Over a past programme it always opens the channel.

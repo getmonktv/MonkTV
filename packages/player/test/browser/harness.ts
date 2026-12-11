@@ -4,10 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { createPlayback, type PlatformEvents } from '../../src/gate';
 import type { Format, OpenResult } from '../../src/types';
 import { createWebEngine } from '../../src/web/engine';
+import { extra } from '../../src/web/mse';
+import { extra as webos } from '../../src/web/webos';
 import { createSlot, idbHolder, webChannel } from '../../src/web/slot';
 import { createTrailer } from '../../src/web/trailer';
 
-const engine = createWebEngine();
+// `?native=1`: <video> alone, as the webOS build has it.
+const engine = createWebEngine(new URLSearchParams(location.search).has('native') ? webos : extra);
 const video = document.querySelector('video')!;
 video.muted = true;
 engine.attach(video);

@@ -114,6 +114,8 @@ const DENY = Object.fromEntries(
 ) as Record<Target, Marker[]>;
 DENY.desktop = [...DENY.desktop.filter((m) => m !== WAKE_LOCK), ...WEB_ENGINES];
 DENY.tizen = [...DENY.tizen, ...WEB_ENGINES];
+// webOS plays every stream in LG's own media pipeline: no MSE engine (packages/player package.json `imports`).
+DENY.webos = [...DENY.webos, ...WEB_ENGINES];
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
 // are Apple's: in the iOS bundle, never on Android (react-native.config.ts links react-native-screens on iOS only,
 // app.config.ts leaves expo-video out of Android: its trailers play in react-native-video).

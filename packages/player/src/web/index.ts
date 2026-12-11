@@ -2,13 +2,16 @@ import { platform } from '@monktv/platform';
 import { createElement, useCallback } from 'react';
 import { createPlayback } from '../gate';
 import type { Pip, Playback, TrailerProps, VideoSurfaceProps } from '../types';
-import { controls, createWebEngine, support } from './engine';
+import { extra } from '#web-extra';
+import { createWebEngine } from './engine';
 import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from './slot';
 
 export * from '../types';
-export { controls, support };
 
-const engine = createWebEngine();
+/** The build's add-on and what its device's own player is known to take (package.json's `imports`: webos.ts, else
+ *  mse.ts). */
+const engine = createWebEngine(extra);
+export const { support, controls } = engine;
 const idb = ((): IDBFactory | undefined => {
   try {
     return typeof indexedDB === 'undefined' ? undefined : indexedDB;

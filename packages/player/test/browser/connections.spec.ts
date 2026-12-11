@@ -47,7 +47,8 @@ test.afterAll(async () => {
   await mock?.close();
 });
 
-async function harness(page: Page) {
+/** `native`: <video> alone, as the webOS build plays every stream. */
+async function harness(page: Page, native = false) {
   // Served on the mock's own origin: a public page may not reach localhost (Private Network Access).
   await page.route(`${mock.url}/__harness/**`, (route) =>
     route.fulfill(
@@ -59,7 +60,7 @@ async function harness(page: Page) {
           },
     ),
   );
-  await page.goto(`${mock.url}/__harness/`);
+  await page.goto(`${mock.url}/__harness/${native ? '?native=1' : ''}`);
   await page.waitForFunction(() => 'H' in window);
 }
 
@@ -638,4 +639,29 @@ test('two tabs that open at the same moment never stream at once', async ({ brow
   expect(await seen.overlaps()).toEqual([]);
   expect(states.sort()).toEqual(['failed', 'playing']);
   await context.close();
+});
+
+test('<video> alone (the webOS build): live HLS zaps on a max-1 panel, one stream at a time', async ({ page }) => {
+  // Measured 11 Dec: WebKit's own HLS sends a segment request after its close, switches variants and asks a refused
+  // segment again (so the web keeps hls.js wherever MSE exists); Firefox has no HLS of its own.
+  test.skip(test.info().project.name !== 'chromium', "only Chromium's own HLS closes before the next open");
+  await harness(page, true);
+  mock.reset();
+  const seen = watch(page);
+  const base = `${mock.url}/x/${encodeURIComponent('maxconn=1;hlsidle=1')}`;
+  const gaps = [60, 400, 40, 900, 120, 1500, 30, 250];
+  let last = 0;
+  for (let k = 0; k < 8; k++) {
+    last = await open(page, `${base}/live/u1/${PASS}/${live[k % live.length]}.m3u8`, 'hls', true);
+    await pause(page, gaps[k]!);
+  }
+  expect(await result(page, last)).toEqual({ ok: true });
+  await pause(page, 3000);
+  expect(await page.evaluate(() => document.querySelector('video')!.currentTime)).toBeGreaterThan(1);
+  await page.screenshot({ path: join(OUT, `native-hls-zap-${test.info().project.name}.png`) });
+  await page.evaluate(() => (window as any).H.playback.close());
+  const st = mock.stats();
+  expect(st.maxStreams).toBe(1);
+  expect(st.stream458).toBe(0);
+  expect(await seen.overlaps()).toEqual([]);
 });

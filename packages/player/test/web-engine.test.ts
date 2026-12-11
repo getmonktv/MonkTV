@@ -3,12 +3,14 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Format } from '../src/types';
-import { liveConfig } from '../src/web/engine';
+import type { AddOn, Extra } from '../src/web/engine';
+import { liveConfig } from '../src/web/mse';
+import { extra as webos } from '../src/web/webos';
 
 const device = vi.hoisted(() => ({ isTV: false }));
 vi.mock('@monktv/platform', () => ({ platform: device }));
 
-/** A fresh copy of the engine module (support() keeps its answers) on a <video> that claims `claims`. */
+/** A fresh copy of the engine module on a <video> that claims `claims`. */
 async function load(claims: string[], isTV: boolean) {
   device.isTV = isTV;
   vi.stubGlobal('document', {
@@ -18,27 +20,57 @@ async function load(claims: string[], isTV: boolean) {
   return import('../src/web/engine');
 }
 
-/** A web engine on a <video> that fails (code 4, before any data) each file it opens. */
-function setup({ createWebEngine }: Awaited<ReturnType<typeof load>>) {
+/** A fake <video>: what the engine sets and calls on it. */
+function fakeVideo() {
+  const calls: string[] = [];
   const v = Object.assign(new EventTarget(), {
     textTracks: Object.assign(new EventTarget(), { length: 0 }),
     error: null as { code: number; message: string } | null,
-    src: '',
     preload: '',
     playbackRate: 1,
     volume: 1,
-    removeAttribute: () => undefined,
-    load: () => undefined,
+    calls,
+    removeAttribute: (a: string) => calls.push(`remove ${a}`),
+    load: () => calls.push('load'),
   });
-  const engine = createWebEngine();
+  return Object.defineProperty(v, 'src', {
+    set(u: string) {
+      calls.push(`src=${u}`);
+    },
+  });
+}
+
+/** An add-on that says it takes HLS and TS and records what it was asked. */
+function fakeAddOn() {
+  const loaded: Format[] = [];
+  const addOn: AddOn = {
+    takes: (f) => f === 'hls' || f === 'ts',
+    load(stream) {
+      loaded.push(stream.format);
+      return Promise.resolve(() => ({
+        range: () => ({ back: 0, ahead: 0 }),
+        teardown: () => loaded.push(stream.format),
+        seek: () => undefined,
+        audio: () => undefined,
+        text: () => undefined,
+      }));
+    },
+  };
+  return { addOn, loaded };
+}
+
+/** An engine on a fake <video>; `open` opens a URL of a format, then fails it (code 4, before any data). */
+function setup({ createWebEngine }: Awaited<ReturnType<typeof load>>, extra?: Extra) {
+  const v = fakeVideo();
+  const engine = createWebEngine(extra);
   engine.attach(v as unknown as HTMLVideoElement);
-  return async (format: Format) => {
+  const open = async (format: Format) => {
     const opened = engine.open(
       { url: 'http://example.com/file', format, live: false },
       new AbortController().signal,
       () => undefined,
     );
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r));
     v.error = { code: 4, message: '' };
     v.dispatchEvent(new Event('error'));
     return opened.then(
@@ -46,6 +78,7 @@ function setup({ createWebEngine }: Awaited<ReturnType<typeof load>>) {
       (e: { reason: string }) => e.reason,
     );
   };
+  return { engine, v, open };
 }
 
 afterEach(() => {
@@ -55,16 +88,72 @@ afterEach(() => {
 
 describe('web engine: Matroska', () => {
   it('a TV that answers nothing for it tries it; a browser that answers nothing does not', async () => {
-    expect((await load([], false)).support('mkv')).toBe('no');
-    const tv = await load([], true);
+    expect(setup(await load([], false)).engine.support('mkv')).toBe('no');
+    const tv = setup(await load([], true)).engine;
     expect(tv.support('mkv')).toBe('maybe');
     expect(tv.support('mp4')).toBe('no');
   });
 
   it('a TV that could not open it says unsupported (the next candidate), a claimed format refused', async () => {
-    const open = setup(await load(['video/mp4'], true));
+    const { open } = setup(await load(['video/mp4'], true));
     expect(await open('mkv')).toBe('unsupported');
     expect(await open('mp4')).toBe('refused');
+  });
+});
+
+describe('web engine: who plays a stream, chosen before opening', () => {
+  it('webOS: HLS and TS go to its own <video> by URL, no add-on is asked, speed is hidden', async () => {
+    const { engine, v, open } = setup(await load([], true), webos);
+    expect(engine.support('hls')).toBe('yes');
+    expect(engine.support('ts')).toBe('yes');
+    expect(engine.controls.speed).toBe(false);
+    expect(await open('ts')).toBe('refused'); // a claimed format failing before data
+    expect(await open('hls')).toBe('refused');
+    expect(v.calls.filter((c) => c.startsWith('src='))).toEqual([
+      'src=http://example.com/file',
+      'src=http://example.com/file',
+    ]);
+  });
+
+  it('the web: the add-on plays HLS and TS where it takes them; <video> plays HLS only where nothing else can', async () => {
+    const m = await load(['application/vnd.apple.mpegurl'], false);
+    const { addOn, loaded } = fakeAddOn();
+    const { engine, v } = setup(m, { pipeline: [], addOn });
+    expect(engine.controls.speed).toBe(true);
+    for (const format of ['hls', 'ts'] as const)
+      void engine.open({ url: 'http://example.com/file', format, live: true }, new AbortController().signal, () => 0);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(loaded).toEqual(['hls', 'ts']);
+    expect(v.calls.some((c) => c.startsWith('src='))).toBe(false);
+    // No add-on (no MSE): Safari's own HLS, and no TS.
+    const bare = setup(m, { pipeline: [] }).engine;
+    expect(bare.support('hls')).toBe('yes');
+    expect(bare.support('ts')).toBe('no');
+    expect(setup(await load([], false), { pipeline: [] }).engine.support('hls')).toBe('no');
+  });
+
+  it('VIDAA: TS goes to its own <video> when it says it plays video/mp2t, else to the add-on', async () => {
+    const own = fakeAddOn();
+    const yes = setup(await load(['video/mp2t'], true), { pipeline: ['ts'], addOn: own.addOn });
+    expect(await yes.open('ts')).toBe('refused');
+    expect(own.loaded).toEqual([]);
+    expect(yes.v.calls).toContain('src=http://example.com/file');
+    const other = fakeAddOn();
+    const no = setup(await load([], true), { pipeline: ['ts'], addOn: other.addOn });
+    void no.engine.open(
+      { url: 'http://example.com/file', format: 'ts', live: true },
+      new AbortController().signal,
+      () => 0,
+    );
+    await new Promise((r) => setTimeout(r, 10));
+    expect(other.loaded[0]).toBe('ts');
+    expect(no.v.calls.some((c) => c.startsWith('src='))).toBe(false);
+  });
+
+  it('a stop drops the source and runs the load algorithm, which aborts the fetch', async () => {
+    const { v, open } = setup(await load([], true), webos);
+    await open('ts');
+    expect(v.calls.slice(-2)).toEqual(['remove src', 'load']);
   });
 });
 

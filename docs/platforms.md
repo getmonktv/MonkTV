@@ -420,6 +420,14 @@ on a detail.
 - **Keyboard.** Full width and a third of the height: keep a third of the screen free below each field. It cannot be turned off. [virtual keyboard](https://webostv.developer.lge.com/develop/guides/virtual-keyboard)
 - **Theme.** Dark by default. [color](https://webostv.developer.lge.com/develop/guides/color)
 - **Chromium by version.** webOS 3 (2016–17) 38, webOS 4 (2018–19) 53, webOS 5 (2020) 68, webOS 6 (2021) 79, webOS 22 87, webOS 23 94, webOS 24 108, webOS 25 120, webOS 26 132. [web engine](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
+- **Media.** HTML5 `<video src>` hands the URL to LG's media pipeline. LG's streaming page lists HLS v3 (webOS 1–3.5),
+  v5 (4.0/4.5), v7 (5.0+), progressive HTTP(S), Live Seek from 3.0, no EXT-X-MEDIA on 3.5 and older, "Playback speed
+  other than 1.0: Not supported", and unmentioned formats as "not supported or not recommended": MPEG-TS over HTTP is
+  not named as a protocol, only `.ts` among the codec pages' containers. A resume by `currentTime` reads from 0 then from the target;
+  `mediaOption`'s `transmission.playTime.start` (ms) starts there. `luna://com.webos.media` exists, but its direct use
+  is "strongly discouraged" (webOS OSE). [streaming](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm),
+  [codecs](https://webostv.developer.lge.com/develop/specifications/video-audio-30),
+  [resume](https://webostv.developer.lge.com/develop/guides/resuming-media-with-mediaoption)
 - **`play()` returns nothing before Chromium 50** (webOS 3 and 4; seen on a webOS 3 TV): never chain `.catch` on it.
 - **Old engines (webOS 3–6, Tizen and VIDAA on 68) ignore `overflow: clip`** (Chromium 90): clip with `hidden`.
 - **Storage on webOS 3: ~20 MB** (seen on a webOS 3 set: `webkitTemporaryStorage` quota 19.9 MB; a big Xtream source's
