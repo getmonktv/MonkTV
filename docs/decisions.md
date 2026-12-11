@@ -16,7 +16,10 @@ applies it.
   native player cannot play, so playback works everywhere. Native unless another engine does better (owners, 11 Dec
   2026: "everything native unless there is a better way, one that plays more"): it plays more, or it plays the same
   while keeping the one-connection rule, which the native one cannot. So HLS on Apple devices stays on mpv (owners,
-  11 Dec 2026). Samsung plays through AVPlay and webOS through LG's
+  11 Dec 2026). Samsung has no speed control (AVPlay has no 0.5–2× with sound), and on Tizen 5.5 sets, which give
+  no reason for a failure, a file the set cannot decode stops as a refusal rather than trying the next source: never
+  a second connection on a full account (owners, 11 Dec 2026). Whether LG's pipeline plays raw TS is measured on a set
+  before anything is decided (owners, 11 Dec 2026). Samsung plays through AVPlay and webOS through LG's
   pipeline since 11 Dec 2026 (neither yet seen on a set). Apple devices play MP4 files with AVPlayer and give mpv
   HLS, MPEG-TS (Xtream live and catch-up), MKV and the codecs AVPlayer does not decode (Dec 2026): the one-connection
   rule comes first, and AVPlayer's HLS close cannot be confirmed (`docs/handoff.md`). Browsers keep hls.js wherever

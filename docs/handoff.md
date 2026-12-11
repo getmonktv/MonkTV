@@ -235,9 +235,6 @@ after it was deleted and this one installed (no record names them, so the start-
     Not in the code until measured.
   - `cover` full screen of a picture that is not 16:9 cannot be cropped (the rect cannot pass the screen's edges;
     Samsung's crop is for signage sets): it is letterboxed. Keep that, or hide `cover` on Samsung?
-  - No speed control on Samsung (`setSpeed` is trick play only).
-  - Tizen 5.5 sets have no `onerrormsg`: a file the set cannot decode reads as `refused` there and stops the walk
-    instead of trying the next source (never a retry on a full account). Only a 6.0 set was ever available.
   - An "already connected" video served for a live channel plays as if it were the channel: AVPlay shows neither its
     bytes nor its Content-Type. Once `getDuration()` of real live TS and HLS streams is measured (0 or none), a live
     stream that reports a length could be refused as such a file.
