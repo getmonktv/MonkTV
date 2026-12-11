@@ -423,9 +423,8 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
   async function has(q: TitleQuery): Promise<boolean | undefined> {
     const ix = await vodIndex(id, q.type === 'movie' ? 'movies' : 'series');
     if (!ix) return undefined;
-    const w = wanted(q);
-    if (w.tmdb && ix.tmdb.has(w.tmdb)) return true;
-    for (const t of w.titles) if (ix.titles.has(hash(t))) return true;
+    if (q.tmdb && ix.tmdb.has(q.tmdb)) return true;
+    for (const t of wanted(q).titles) if (ix.titles.has(hash(t))) return true;
     return false;
   }
 

@@ -7,6 +7,7 @@ import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
 import { getJson, streamError } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
+import type { Wanted } from '../core/match';
 import { best, described, fromMediaSource, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
 import { memo, saved, secretSet } from '../core/store';
@@ -146,9 +147,8 @@ export function open(entry: SourceEntry): Source {
   }
 
   /** 'sure' on an equal provider id (unless the years are far apart), else the shared title rule. */
-  function rule(q: TitleQuery, o: J): 'sure' | 'possible' | undefined {
-    const w = wanted(q),
-      p = obj(o.ProviderIds),
+  function rule(q: TitleQuery, w: Wanted, o: J): 'sure' | 'possible' | undefined {
+    const p = obj(o.ProviderIds),
       tmdb = Number(str(p.Tmdb)) || 0,
       year = num(o.ProductionYear);
     if ((w.tmdb && tmdb === w.tmdb) || (q.imdb && str(p.Imdb) === q.imdb))
@@ -159,8 +159,9 @@ export function open(entry: SourceEntry): Source {
   /** Items that match the title (rule), a film only when its own file can be sent. */
   async function hits(q: TitleQuery, signal: AbortSignal): Promise<Array<{ o: J; sure: boolean }>> {
     const out: Array<{ o: J; sure: boolean }> = [];
+    const w = wanted(q);
     for (const o of await search(q, signal)) {
-      const r = rule(q, o);
+      const r = rule(q, w, o);
       if (r && (q.type === 'series' || playable(o))) out.push({ o, sure: r === 'sure' });
     }
     return out;
