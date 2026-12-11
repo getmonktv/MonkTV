@@ -10,6 +10,11 @@ applies it.
   Jellyfin, TMDB, the streaming services in the catalog) are named where it uses them.
 - **Free everywhere.** MonkTV is open source and free on every device, in every build, with every essential feature.
   No ads, no data sold, no build or feature that only paying users get for watching.
+- **Each device plays with its own native player** (owners, from the start; written down 11 Dec 2026): AVPlayer on
+  Apple devices, Media3 on Android, AVPlay on Samsung, LG's media pipeline on webOS, Amazon's player on Vega, the
+  `<video>` element in a browser. Other engines (mpv, hls.js, mpegts.js) are only additions or a fallback for what the
+  native player cannot play, so playback works everywhere. Today Tizen and webOS play through MSE (hls.js, mpegts.js)
+  and Apple devices through mpv: to change (`docs/handoff.md`).
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
   datacenter IPs, credentials passing through us and legal risk rule it out.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS
