@@ -90,10 +90,7 @@ export const containerOfName = (name: string | undefined): string | undefined =>
 /** What a release name or an add-on's lines say. */
 export function fromText(text: string): MediaInfo {
   const out: MediaInfo = {};
-  // Dots and underscores part words ("The.Film.2160p"), not numbers ("5.1", "12.3 GB").
-  const t = text.replace(/[._]/g, (c, i: number) =>
-    /\d/.test(text.charAt(i - 1)) && /\d/.test(text.charAt(i + 1)) ? c : ' ',
-  );
+  const t = spacedOut(text);
   const res = first(RES, t),
     release = first(RELEASE, t),
     codec = first(CODEC, t),
@@ -376,17 +373,11 @@ function groupOf(name: string): string | undefined {
   return m && !NOT_GROUP_RE.test(m[1]!) ? m[1] : undefined;
 }
 
-const isDigit = (c: string): boolean => c >= '0' && c <= '9';
-
 /** Dots and underscores as spaces, except inside numbers: "H.264" is two words, "5.1" and "23.976" are one. */
 function spacedOut(name: string): string {
-  let out = '';
-  for (let at = 0; at < name.length; at++) {
-    const c = name.charAt(at);
-    const separates = (c === '.' || c === '_') && !(isDigit(name.charAt(at - 1)) && isDigit(name.charAt(at + 1)));
-    out += separates ? ' ' : c;
-  }
-  return out;
+  return name.replace(/[._]/g, (c, i: number) =>
+    /\d/.test(name.charAt(i - 1)) && /\d/.test(name.charAt(i + 1)) ? c : ' ',
+  );
 }
 
 /** What a release or file name says of the release it comes from; only what it states. */
