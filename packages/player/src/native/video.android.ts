@@ -2,10 +2,12 @@
 // owning the network of every source: a closed source has none, and a source that opens late gets none.
 import { requireNativeModule, requireOptionalNativeModule } from 'expo';
 import { createElement, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, PixelRatio } from 'react-native';
+import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
-import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
+import { sidecarTracks } from '../subtitles';
+import { FileText, useFileText } from './filetext';
+import { type Fit, type Format, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 import { nativePip, type PipModule } from './pip';
 
@@ -63,23 +65,31 @@ const RESIZE: Record<Fit, 'contain' | 'cover' | 'stretch'> = { contain: 'contain
 
 type Size = { width: number; height: number };
 
+/** What zoom cuts off each side of the box (dp): the cues stay inside what is shown. */
+function inset(box: Size, fit: Fit, natural?: Size): { x: number; y: number } {
+  const zoom = fit === 'cover' && natural?.width && natural.height ? natural.width / natural.height : 0;
+  return {
+    x: zoom ? Math.max(0, box.height * zoom - box.width) / 2 : 0,
+    y: zoom ? Math.max(0, box.width / zoom - box.height) / 2 : 0,
+  };
+}
+
 /** The library hands Media3 a size in sp and a padding in px, and Media3's SubtitleView sits in the picture's own frame
  *  (exo_content_frame), not on the screen. So the size is always given, as Media3's own default (5.33 % of the height,
  *  SubtitleView.DEFAULT_TEXT_SIZE_FRACTION) of the player's box: one unit at every size and fit. Zoom grows the frame
  *  past the box and the player clips it: the cues are kept inside what is shown (`natural`: the picture's size), as on
- *  iOS. Colour and background follow the system's caption settings (the library calls
- *  setUserDefaultStyle): not in the app. */
+ *  iOS. Colour and background: MonkTV's patch sets a CaptionStyleCompat over the system's caption settings. */
 export function subtitleStyle(s: SubtitleStyle, box: Size, fit: Fit, natural?: Size): ReactVideoProps['subtitleStyle'] {
   const h = Math.min(box.width, box.height);
-  const zoom = fit === 'cover' && natural?.width && natural.height ? natural.width / natural.height : 0;
-  const cutY = zoom ? Math.max(0, box.width / zoom - box.height) / 2 : 0;
-  const cutX = zoom ? Math.max(0, box.height * zoom - box.width) / 2 : 0;
+  const { x: cutX, y: cutY } = inset(box, fit, natural);
   const px = (dp: number) => Math.round(PixelRatio.getPixelSizeForLayoutSize(dp));
   return {
     fontSize: Math.max(1, Math.round(h * 0.0533 * (s.size / 100))),
     paddingBottom: px(cutY + (h * s.position) / 100),
     paddingLeft: px(cutX),
     paddingRight: px(cutX),
+    textColor: SUBTITLE_RGB[s.color],
+    box: s.background === 'box',
   };
 }
 
@@ -129,22 +139,25 @@ function Video(p: VideoProps) {
   const [box, setBox] = useState<Size>(() => Dimensions.get('window')); // until the first layout
   const [natural, setNatural] = useState<Size>();
   const ev = p.onEvent;
-  return createElement(RNVideo, {
+  const line = useFileText(p);
+  const own = (t: Parameters<typeof tracks>[0]) => tracks(t).concat(sidecarTracks(s.subtitles));
+  const video = createElement(RNVideo, {
     ...FIXED,
     ref,
     source,
     paused: p.paused,
     resizeMode: RESIZE[p.fit],
     rate: p.adjustments.speed,
+    textDelay: p.adjustments.textDelay,
+    audioDelay: p.adjustments.audioDelay,
     volume: p.volume,
     subtitleStyle: subtitleStyle(p.subtitles, box, p.fit, natural),
-    onLayout: (e) => setBox(e.nativeEvent.layout),
-    style: p.style as ReactVideoProps['style'],
+    style: StyleSheet.absoluteFill,
     ...(p.audioId !== undefined
       ? { selectedAudioTrack: { type: SelectedTrackType.INDEX, value: Number(p.audioId) } }
       : {}),
     selectedTextTrack:
-      p.textId === null
+      p.textId === null || p.textId.charAt(0) === 'x' // a file next to the video: drawn here (useFileText)
         ? { type: SelectedTrackType.DISABLED }
         : { type: SelectedTrackType.INDEX, value: Number(p.textId) },
     onLoadStart: () => {
@@ -160,7 +173,7 @@ function Video(p: VideoProps) {
         duration: e.duration || 0,
         position: e.currentTime || 0,
         audio: tracks(e.audioTracks),
-        text: tracks(e.textTracks),
+        text: own(e.textTracks),
       });
     },
     onPlaybackStateChanged: (e) => {
@@ -170,16 +183,30 @@ function Video(p: VideoProps) {
     // Ready again: a seek while paused does not change isPlaying, so nothing else would end 'buffering'.
     onBuffer: (e) =>
       ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
-    onProgress: (e) => ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration }),
-    onSeek: () => ev({ type: 'seeked' }),
+    onProgress: (e) => {
+      line.at(e.currentTime);
+      ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration });
+    },
+    onSeek: (e) => {
+      line.at(e.seekTime);
+      ev({ type: 'seeked' });
+    },
     onAudioTracks: (e) => {
       const sel = e.audioTracks.find((t) => t.selected);
       ev({ type: 'tracks', audio: tracks(e.audioTracks), ...(sel ? { audioId: String(sel.index) } : {}) });
     },
-    onTextTracks: (e) => ev({ type: 'tracks', text: tracks(e.textTracks) }),
+    onTextTracks: (e) => ev({ type: 'tracks', text: own(e.textTracks) }),
     onEnd: () => ev({ type: 'ended' }),
     onError: (e) => ev({ type: 'error', error: failure(e.error) }),
   });
+  return createElement(
+    View,
+    { style: p.style as ReactVideoProps['style'], onLayout: (e) => setBox(e.nativeEvent.layout) },
+    video,
+    line.text
+      ? createElement(FileText, { text: line.text, look: p.subtitles, box, inset: inset(box, p.fit, natural) })
+      : null,
+  );
 }
 
 async function closeAll(): Promise<boolean> {
@@ -194,16 +221,17 @@ export const video: NativeVideo = {
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
   headers: true,
   ...(pipModule ? { pip: nativePip(pipModule) } : {}),
-  // react-native-video 6.19.3 has no subtitle or audio delay, and no caption colour or background (see subtitleStyle).
-  // The source is built from the URL alone: subtitle files next to the video are not listed.
+  // The delays and the caption colour and box come from MonkTV's patch of react-native-video (Delays.kt: the renderers
+  // pick their samples by a shifted time; CaptionStyleCompat). Subtitle files next to the video are drawn here
+  // (useFileText): the source stays the URL alone.
   controls: {
-    subtitleFiles: false,
+    subtitleFiles: true,
     speed: true,
-    textDelay: false,
-    audioDelay: false,
+    textDelay: true,
+    audioDelay: true,
     subtitleSize: true,
     subtitlePosition: true,
-    subtitleColor: false,
-    subtitleBackground: false,
+    subtitleColor: true,
+    subtitleBackground: true,
   },
 };

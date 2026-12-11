@@ -613,6 +613,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
     [s, langs, lang, t, versions],
   );
   const delay = usePlayback((x) => x.adjustments.textDelay);
+  const canDelay = usePlayback((x) => (x.controls ?? controls).textDelay); // Vega: not for the video's own captions
   const initial = useRef(startKey('player-sub-lang', rows)).current;
   const up = (): void => setPage(undefined);
   const pick = (r: Row): void => {
@@ -627,7 +628,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
   const look = hasLook();
   // The switch shows where it can change the list: the profile has subtitle languages.
   const footer =
-    mine.length || look || controls.textDelay ? (
+    mine.length || look || canDelay ? (
       <>
         <Divider />
         {mine.length ? <SettingSwitch name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
@@ -643,7 +644,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
             }}
           />
         ) : null}
-        {controls.textDelay ? (
+        {canDelay ? (
           <Stepper
             id="player-text-delay"
             label={t.delay}

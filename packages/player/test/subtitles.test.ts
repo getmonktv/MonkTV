@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchSubtitle, parseVtt, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
+import { cueAt, fetchSubtitle, parseVtt, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
 import { cueTimer } from '../src/web/engine';
 import type { Subtitle } from '../src/types';
 
@@ -148,5 +148,18 @@ describe('the web subtitle delay (cueTimer)', () => {
     a.cues.push(cue(30));
     timer.apply(); // timeupdate
     expect(starts(a)).toEqual([21, 31]);
+  });
+});
+
+describe('cueAt', () => {
+  const cues = [
+    { start: 1, end: 2, text: 'a' },
+    { start: 5, end: 6, text: 'b' },
+  ];
+  it('gives the line at a time and its next change', () => {
+    expect(cueAt(cues, 0)).toEqual({ text: '', edge: 1 });
+    expect(cueAt(cues, 1.5)).toEqual({ text: 'a', edge: 2 });
+    expect(cueAt(cues, 3)).toEqual({ text: '', edge: 5 });
+    expect(cueAt(cues, 7)).toEqual({ text: '' });
   });
 });

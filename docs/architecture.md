@@ -98,8 +98,13 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   the segments itself: their end after a close cannot be confirmed (mpv's END_FILE comes after its demuxer and its
   FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
-  list them after the video's own tracks with `Track.from` (who gives them), except Media3 and Vega
-  (`controls.subtitleFiles` false: the app does not ask the add-ons there); the video's own tracks carry what the
+  list them after the video's own tracks with `Track.from` (who gives them). Media3 would take one only in a new
+  source and Vega's URL mode never: there `native/filetext.ts` fetches the picked file and draws its cues over the
+  picture with the user's look, at the picture's time minus the subtitle delay. Media3's delays and caption look come
+  from MonkTV's react-native-video patch: `Delays.kt` wraps the text and video renderers to render at a shifted time
+  (the sound is the clock, so the audio delay moves the picture), and a `CaptionStyleCompat` replaces the system's
+  caption style. Vega's own captions take neither (the system draws them): with one shown, its `tracks` event names
+  controls without the delay (`PlaybackState.controls`). The video's own tracks carry what the
   engine knows (`forced`, `sdh`, `commentary`, `channels`, `codec`: mpv's track-list, HLS renditions, `kind` of
   `<video>` and Vega tracks, Media3's MIME type), and a title only when the file has one: the app names languages.
 - **Languages** (`packages/player/src/language.ts`): one canonical tag for any way a track, add-on or profile writes a

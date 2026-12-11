@@ -1,3 +1,119 @@
+diff --git a/android/src/main/java/com/brentvatne/common/api/SubtitleStyle.kt b/android/src/main/java/com/brentvatne/common/api/SubtitleStyle.kt
+index 1ac0fd03ac0197bf10e54dddb6bb2538a876fd1b..4870e630368db6da84d85ac99d6da4df4f2fdd6a 100644
+--- a/android/src/main/java/com/brentvatne/common/api/SubtitleStyle.kt
++++ b/android/src/main/java/com/brentvatne/common/api/SubtitleStyle.kt
+@@ -22,6 +22,12 @@ class SubtitleStyle public constructor() {
+     var subtitlesFollowVideo = true
+         private set
+ 
++    /** MonkTV: the letters' colour ('#RRGGBB'), and a dark box behind them instead of an outline. */
++    var textColor: String? = null
++        private set
++    var box = false
++        private set
++
+     companion object {
+         private const val PROP_FONT_SIZE_TRACK = "fontSize"
+         private const val PROP_PADDING_BOTTOM = "paddingBottom"
+@@ -41,6 +47,8 @@ class SubtitleStyle public constructor() {
+             subtitleStyle.paddingRight = ReactBridgeUtils.safeGetInt(src, PROP_PADDING_RIGHT, 0)
+             subtitleStyle.opacity = ReactBridgeUtils.safeGetFloat(src, PROP_OPACITY, 1f)
+             subtitleStyle.subtitlesFollowVideo = ReactBridgeUtils.safeGetBool(src, PROP_SUBTITLES_FOLLOW_VIDEO, true)
++            subtitleStyle.textColor = ReactBridgeUtils.safeGetString(src, "textColor", null)
++            subtitleStyle.box = ReactBridgeUtils.safeGetBool(src, "box", false)
+             return subtitleStyle
+         }
+     }
+diff --git a/android/src/main/java/com/brentvatne/exoplayer/Delays.kt b/android/src/main/java/com/brentvatne/exoplayer/Delays.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3912229cb6898d7e80618ce0e5bd34feb5e3d6f9
+--- /dev/null
++++ b/android/src/main/java/com/brentvatne/exoplayer/Delays.kt
+@@ -0,0 +1,59 @@
++package com.brentvatne.exoplayer
++
++import android.content.Context
++import android.os.Handler
++import android.os.Looper
++import androidx.media3.exoplayer.DefaultRenderersFactory
++import androidx.media3.exoplayer.ForwardingRenderer
++import androidx.media3.exoplayer.Renderer
++import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
++import androidx.media3.exoplayer.text.TextOutput
++import androidx.media3.exoplayer.video.VideoRendererEventListener
++
++/** MonkTV: the subtitle and audio delays, in microseconds; set on the main thread, read on the playback thread. */
++class Delays {
++    @Volatile var textUs = 0L
++    @Volatile var audioUs = 0L
++}
++
++/** Renders at a shifted position: the text renderer later by the subtitle delay, the video renderer earlier by the audio
++ *  delay (the sound is the clock, so the picture moves instead: the sound comes later against it). Nothing is read
++ *  twice and nothing reopens: the renderers only pick their samples by another time. */
++class DelayRenderersFactory(context: Context, private val delays: Delays) : DefaultRenderersFactory(context) {
++    override fun buildVideoRenderers(
++        context: Context,
++        extensionRendererMode: Int,
++        mediaCodecSelector: MediaCodecSelector,
++        enableDecoderFallback: Boolean,
++        eventHandler: Handler,
++        eventListener: VideoRendererEventListener,
++        allowedVideoJoiningTimeMs: Long,
++        out: ArrayList<Renderer>
++    ) {
++        val from = out.size
++        super.buildVideoRenderers(
++            context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener,
++            allowedVideoJoiningTimeMs, out
++        )
++        for (i in from until out.size) out[i] = Shifted(out[i]) { delays.audioUs }
++    }
++
++    override fun buildTextRenderers(
++        context: Context,
++        output: TextOutput,
++        outputLooper: Looper,
++        extensionRendererMode: Int,
++        out: ArrayList<Renderer>
++    ) {
++        val from = out.size
++        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
++        for (i in from until out.size) out[i] = Shifted(out[i]) { -delays.textUs }
++    }
++}
++
++private class Shifted(renderer: Renderer, private val by: () -> Long) : ForwardingRenderer(renderer) {
++    override fun render(positionUs: Long, elapsedRealtimeUs: Long) = super.render(positionUs + by(), elapsedRealtimeUs)
++
++    override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long): Long =
++        super.getDurationToProgressUs(positionUs + by(), elapsedRealtimeUs)
++}
+diff --git a/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt b/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
+index 75e2307fc6616aff7f0f9d884c907b4bdad14899..2d744e18b3e668210131151dc71cf97509aa250c 100644
+--- a/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
++++ b/android/src/main/java/com/brentvatne/exoplayer/ExoPlayerView.kt
+@@ -115,6 +115,20 @@ class ExoPlayerView @JvmOverloads constructor(context: Context, attrs: Attribute
+             subtitleView.setUserDefaultTextSize()
+ 
+             // Apply custom styling
++            style.textColor?.let { color ->
++                subtitleView.setStyle(
++                    androidx.media3.ui.CaptionStyleCompat(
++                        android.graphics.Color.parseColor(color),
++                        if (style.box) 0xBF000000.toInt() else android.graphics.Color.TRANSPARENT,
++                        android.graphics.Color.TRANSPARENT,
++                        if (style.box) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
++                        else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,
++                        android.graphics.Color.BLACK,
++                        null
++                    )
++                )
++            }
++
+             if (style.fontSize > 0) {
+                 subtitleView.setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, style.fontSize.toFloat())
+             }
 diff --git a/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt b/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
 index 5e36ef25823a1a0ab4c37cfccb9799bb60297955..8842463a29b81864b750fb0543be1eda6a52082e 100644
 --- a/android/src/main/java/com/brentvatne/exoplayer/PictureInPictureUtil.kt
@@ -11,3 +127,130 @@ index 5e36ef25823a1a0ab4c37cfccb9799bb60297955..8842463a29b81864b750fb0543be1eda
          if (!isSupportPictureInPictureAction()) return
          if (!isSupportPictureInPicture(context)) return
          try {
+diff --git a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
+index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8bce4b4c4f1c15be6732526bb251800ad22f4c23 100644
+--- a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
++++ b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
+@@ -216,6 +216,7 @@ public class ReactExoplayerView extends FrameLayout implements
+     public boolean enterPictureInPictureOnLeave = false;
+     private PictureInPictureParams.Builder pictureInPictureParamsBuilder;
+     private boolean hasAudioFocus = false;
++    private final Delays delays = new Delays();
+     private float rate = 1f;
+     private AudioOutput audioOutput = AudioOutput.SPEAKER;
+     private float audioVolume = 1f;
+@@ -820,7 +821,7 @@ public class ReactExoplayerView extends FrameLayout implements
+         }
+ 
+         DefaultRenderersFactory renderersFactory =
+-                new DefaultRenderersFactory(getContext())
++                new DelayRenderersFactory(getContext(), delays)
+                         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
+                         .setEnableDecoderFallback(true)
+                         .forceEnableMediaCodecAsynchronousQueueing();
+@@ -2678,6 +2679,16 @@ public class ReactExoplayerView extends FrameLayout implements
+         }
+     }
+ 
++    /** MonkTV: seconds the subtitles come later (negative: earlier). Read by the renderers from the next frame. */
++    public void setTextDelay(float seconds) {
++        delays.setTextUs((long) (seconds * 1_000_000));
++    }
++
++    /** MonkTV: seconds the sound comes later (negative: earlier). */
++    public void setAudioDelay(float seconds) {
++        delays.setAudioUs((long) (seconds * 1_000_000));
++    }
++
+     public void setRateModifier(float newRate) {
+         if (newRate <= 0) {
+             DebugLog.w(TAG, "cannot set rate <= 0");
+diff --git a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
+index b9e065646b857894c2381e6efe364deca45f90d2..c5d0f735ef9613e0e386e83c9378257c4daedfa9 100644
+--- a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
++++ b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerViewManager.kt
+@@ -231,6 +231,16 @@ class ReactExoplayerViewManager(private val config: ReactExoplayerConfig) : View
+         videoView.setControls(controls)
+     }
+ 
++    @ReactProp(name = "textDelay", defaultFloat = 0f)
++    fun setTextDelay(videoView: ReactExoplayerView, seconds: Float) {
++        videoView.setTextDelay(seconds)
++    }
++
++    @ReactProp(name = "audioDelay", defaultFloat = 0f)
++    fun setAudioDelay(videoView: ReactExoplayerView, seconds: Float) {
++        videoView.setAudioDelay(seconds)
++    }
++
+     @ReactProp(name = PROP_SUBTITLE_STYLE)
+     fun setSubtitleStyle(videoView: ReactExoplayerView, src: ReadableMap?) {
+         videoView.setSubtitleStyle(SubtitleStyle.parse(src))
+diff --git a/lib/types/video.d.ts b/lib/types/video.d.ts
+index 9796b236bb4465687aea18a6abf31e4a77f249da..2694baa83c90d82bfe24a3d9119da89ea428d02f 100644
+--- a/lib/types/video.d.ts
++++ b/lib/types/video.d.ts
+@@ -166,6 +166,8 @@ export type SubtitleStyle = {
+     paddingRight?: number;
+     opacity?: number;
+     subtitlesFollowVideo?: boolean;
++    textColor?: string;
++    box?: boolean;
+ };
+ export declare enum TextTrackType {
+     SUBRIP = "application/x-subrip",
+@@ -294,6 +296,8 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+     selectedTextTrack?: SelectedTrack;
+     selectedVideoTrack?: SelectedVideoTrack;
+     subtitleStyle?: SubtitleStyle;
++    textDelay?: number;
++    audioDelay?: number;
+     shutterColor?: string;
+     /** @deprecated Use source.textTracks */
+     textTracks?: TextTracks;
+diff --git a/src/specs/VideoNativeComponent.ts b/src/specs/VideoNativeComponent.ts
+index 705d86dbcdf7f7100bbf6d0499b9dab0d77a19c2..1792aae1e31a75c61c2a6f1e27688d5a6811d913 100644
+--- a/src/specs/VideoNativeComponent.ts
++++ b/src/specs/VideoNativeComponent.ts
+@@ -152,6 +152,8 @@ type SubtitleStyle = Readonly<{
+   paddingRight?: WithDefault<Float, 0>;
+   opacity?: WithDefault<Float, 1>;
+   subtitlesFollowVideo?: WithDefault<boolean, true>;
++  textColor?: string;
++  box?: WithDefault<boolean, false>;
+ }>;
+ 
+ type OnLoadData = Readonly<{
+@@ -376,6 +378,8 @@ export interface VideoNativeProps extends ViewProps {
+   hideShutterView?: boolean; //	Android
+   reportBandwidth?: boolean; //Android
+   subtitleStyle?: SubtitleStyle; // android
++  textDelay?: WithDefault<Float, 0>; // Android
++  audioDelay?: WithDefault<Float, 0>; // Android
+   viewType?: Int32; // Android
+   bufferingStrategy?: BufferingStrategyType; // Android
+   controlsStyles?: ControlsStyles; // Android
+diff --git a/src/types/video.ts b/src/types/video.ts
+index 7605bbca6777a5ac0116182dda5c9831b61f7760..a992afa6bd51b76292ead379577a56d8f5824834 100644
+--- a/src/types/video.ts
++++ b/src/types/video.ts
+@@ -217,6 +217,9 @@ export type SubtitleStyle = {
+   paddingRight?: number;
+   opacity?: number;
+   subtitlesFollowVideo?: boolean;
++  /** MonkTV, Android: the letters' colour ('#RRGGBB'), and a dark box behind them instead of an outline. */
++  textColor?: string;
++  box?: boolean;
+ };
+ 
+ export enum TextTrackType {
+@@ -370,6 +373,9 @@ export interface ReactVideoProps extends ReactVideoEvents, ViewProps {
+   selectedTextTrack?: SelectedTrack;
+   selectedVideoTrack?: SelectedVideoTrack; // android
+   subtitleStyle?: SubtitleStyle; // android
++  /** MonkTV, Android: seconds the subtitles (textDelay) or the sound (audioDelay) come later; negative: earlier. */
++  textDelay?: number;
++  audioDelay?: number;
+   shutterColor?: string; // Android
+   /** @deprecated Use source.textTracks */
+   textTracks?: TextTracks;

@@ -2,10 +2,12 @@
 // in "URL mode" (the file or the playlist URL given to `src`; no MSE, no Shaka). One player per view, never reused: a
 // view's stop() deinitializes it, which releases the system's player and its network, before the next one exists.
 import { KeplerCaptionsView, KeplerVideoSurfaceView, VideoPlayer } from '@amazon-devices/react-native-w3cmedia';
-import { createElement, Fragment, useLayoutEffect, useState } from 'react';
-import { type Fit, mediaTrack, StreamError, type Track } from '../types';
+import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { type Controls, type Fit, mediaTrack, StreamError, type Track } from '../types';
+import { sidecarTracks } from '../subtitles';
+import { FileText, useFileText } from '../native/filetext';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
-import { NO_CONTROLS } from '../gate';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */
 const open = new Set<() => Promise<boolean>>();
@@ -39,9 +41,29 @@ function failure(code: number | undefined, loaded: boolean): StreamError {
 
 const SCALING: Record<Fit, 'fit' | 'fill' | 'strech'> = { contain: 'fit', cover: 'fill', fill: 'strech' };
 
+/** Subtitle files next to the video are drawn by the app (filetext.ts), with the user's look and delay. The video's own
+ *  captions are drawn by the system (KeplerCaptionsView), which takes neither (Amazon: no styling of its captions). */
+const CONTROLS: Controls = {
+  subtitleFiles: true,
+  speed: false,
+  textDelay: true,
+  audioDelay: false,
+  subtitleSize: true,
+  subtitlePosition: true,
+  subtitleColor: true,
+  subtitleBackground: true,
+};
+/** While one of the video's own captions shows: no delay for it. */
+const OWN_CAPTIONS: Controls = { ...CONTROLS, textDelay: false };
+const isFile = (id: string | null | undefined) => id?.charAt(0) === 'x';
+
 function Video(p: VideoProps) {
   const [player] = useState(() => new VideoPlayer());
   const [ready, setReady] = useState(false);
+  const line = useFileText(p);
+  const lineRef = useRef(line);
+  lineRef.current = line;
+  const [box, setBox] = useState({ width: 0, height: 0 });
   // A refused play() also ends as an 'error' event.
   const play = () => void Promise.resolve(player.play()).catch(() => undefined);
   useLayoutEffect(() => {
@@ -62,7 +84,7 @@ function Video(p: VideoProps) {
             duration: Number.isFinite(d) ? d : 0,
             position: player.currentTime || 0,
             audio: tracks(player.audioTracks as unknown as ListLike<MediaTrack>),
-            text: tracks(player.textTracks as unknown as ListLike<MediaTrack>),
+            text: tracks(player.textTracks as unknown as ListLike<MediaTrack>).concat(sidecarTracks(s.subtitles)),
           });
         },
       ],
@@ -73,10 +95,17 @@ function Video(p: VideoProps) {
         'timeupdate',
         () => {
           const d = player.duration;
+          lineRef.current.at(player.currentTime);
           ev({ type: 'time', position: player.currentTime, ...(Number.isFinite(d) ? { duration: d } : {}) });
         },
       ],
-      ['seeked', () => ev({ type: 'seeked' })],
+      [
+        'seeked',
+        () => {
+          lineRef.current.at(player.currentTime);
+          ev({ type: 'seeked' });
+        },
+      ],
       ['ended', () => ev({ type: 'ended' })],
       ['error', () => ev({ type: 'error', error: failure(player.error?.code, loaded) })],
     ];
@@ -127,6 +156,8 @@ function Video(p: VideoProps) {
     each(player.textTracks as unknown as ListLike<MediaTrack>).forEach((t, i) => {
       t.mode = String(i) === p.textId ? 'showing' : 'disabled';
     });
+    const own = p.textId !== null && p.textId !== undefined && !isFile(p.textId);
+    p.onEvent({ type: 'tracks', controls: own ? OWN_CAPTIONS : CONTROLS });
   }, [ready, p.textId]);
   const onSurface = (h: string) => {
     player.setSurfaceHandle(h);
@@ -149,10 +180,15 @@ function Video(p: VideoProps) {
     }),
     createElement(KeplerCaptionsView, {
       style: [p.style, { backgroundColor: 'transparent' }] as never,
-      show: p.textId !== null,
+      show: p.textId !== null && !isFile(p.textId),
       onCaptionViewCreated: (h: string) => player.setCaptionViewHandle(h),
       onCaptionViewDestroyed: (h: string) => player.clearCaptionViewHandle(h),
     }),
+    createElement(
+      View,
+      { style: p.style as never, pointerEvents: 'none', onLayout: (e) => setBox(e.nativeEvent.layout) },
+      line.text ? createElement(FileText, { text: line.text, look: p.subtitles, box }) : null,
+    ),
   );
 }
 
@@ -166,6 +202,6 @@ export const video: NativeVideo = {
   // URL mode: MPEG-TS and MP4 (played in the Vega Virtual Device), MKV (Amazon's list, not played here), HLS (a live TS
   // playlist played; Amazon does not guarantee adaptive streams without Shaka).
   support: (format) => (format === 'ts' || format === 'mp4' ? 'yes' : 'maybe'),
-  controls: NO_CONTROLS,
+  controls: CONTROLS,
   headers: false, // URL mode: the system sends its own request
 };

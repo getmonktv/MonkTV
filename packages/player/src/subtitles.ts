@@ -82,6 +82,13 @@ export function cueText(s: string): string {
     .trim();
 }
 
+/** The text shown at `t` seconds of a file's time, and when it next changes (undefined: no change ahead). */
+export function cueAt(cues: readonly Cue[], t: number): { text: string; edge?: number } {
+  const c = cues.find((x) => x.start <= t && t < x.end);
+  const edge = c ? c.end : cues.find((x) => x.start > t)?.start;
+  return { text: c?.text ?? '', ...(edge !== undefined ? { edge } : {}) };
+}
+
 /** WebVTT (from toVtt) as cues in time order, for an engine that draws the text itself (Samsung's AVPlay). */
 export function parseVtt(vtt: string): Cue[] {
   const cues: Cue[] = [];

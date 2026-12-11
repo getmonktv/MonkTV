@@ -184,7 +184,7 @@ settings:
 packageExtensionsChecksum: sha256-vpzjEA17Ok4N3sgXZMDa6Bog7zPKJpff2M8/JfXuth0=
 
 patchedDependencies:
-  react-native-video@6.19.3: 45b42b0638b1823b92d7a87ec0983ba4f290824fc1a5231c2442fa20d352083a
+  react-native-video@6.19.3: c1c10198ff049ef300b9db0623abf5f785cba6d25665fa240105e44db270798c
   react-native-web@0.21.4: c69a5e15fa39c9d0a8b18e4e45090308b92fe54b9b09fcce1d68beefd1be1a1d
 
 importers:
@@ -292,7 +292,7 @@ importers:
         version: 4.30.1(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-video:
         specifier: 6.19.3
-        version: 6.19.3(patch_hash=45b42b0638b1823b92d7a87ec0983ba4f290824fc1a5231c2442fa20d352083a)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 6.19.3(patch_hash=c1c10198ff049ef300b9db0623abf5f785cba6d25665fa240105e44db270798c)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -568,7 +568,7 @@ importers:
         version: react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1)
       react-native-video:
         specifier: 6.19.3
-        version: 6.19.3(patch_hash=45b42b0638b1823b92d7a87ec0983ba4f290824fc1a5231c2442fa20d352083a)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 6.19.3(patch_hash=c1c10198ff049ef300b9db0623abf5f785cba6d25665fa240105e44db270798c)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -11057,7 +11057,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  react-native-video@6.19.3(patch_hash=45b42b0638b1823b92d7a87ec0983ba4f290824fc1a5231c2442fa20d352083a)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  react-native-video@6.19.3(patch_hash=c1c10198ff049ef300b9db0623abf5f785cba6d25665fa240105e44db270798c)(react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: react-native-tvos@0.88.1-0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native-community/cli@20.0.0(supports-color@8.1.1)(typescript@5.9.3))(@types/react@19.3.0)(react-native-tvos@0.88.1-0)(react@19.3.0)(supports-color@8.1.1)

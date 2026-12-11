@@ -21,7 +21,9 @@ export type NativeEvent =
   | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[]; controls?: Controls }
   | { type: 'status'; status: 'playing' | 'paused' | 'buffering' }
   | { type: 'time'; position: number; duration?: number }
-  | { type: 'tracks'; audio?: Track[]; text?: Track[]; audioId?: string }
+  /** `controls`: what the engine can change with the track now shown, where it differs (Vega: the video's own captions
+   *  take no delay). */
+  | { type: 'tracks'; audio?: Track[]; text?: Track[]; audioId?: string; controls?: Controls }
   | { type: 'seeked' }
   | { type: 'ended' }
   | { type: 'error'; error: StreamError };
@@ -158,6 +160,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
                   ...(e.audio ? { audio: e.audio } : {}),
                   ...(e.text ? { text: e.text } : {}),
                   ...(e.audioId !== undefined ? { audioId: e.audioId } : {}),
+                  ...(e.controls ? { controls: e.controls } : {}),
                 });
               else emit({ type: 'seeked' });
             },
