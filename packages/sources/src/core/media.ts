@@ -35,6 +35,7 @@ const HDR: Array<[RegExp, NonNullable<MediaInfo['hdr']>]> = [
   [/\bhdr\b/i, 'HDR'],
 ];
 const AUDIO: Array<[RegExp, string]> = [
+  [/\btrue-?hd\b.*\batmos\b|\batmos\b.*\btrue-?hd\b/i, 'TrueHD Atmos'],
   [/\batmos\b/i, 'Atmos'],
   [/\btrue-?hd\b/i, 'TrueHD'],
   [/\bdts[\s.:-]?x\b/i, 'DTS:X'],
@@ -164,7 +165,8 @@ const n = (v: unknown): number => {
 const s = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 const audioName = (codec: string, profile: string): string | undefined => {
-  if (/atmos/i.test(profile)) return 'Atmos';
+  // TrueHD keeps its name: some players decode Atmos over E-AC-3 but not over TrueHD (iOS gives it to mpv).
+  if (/atmos/i.test(profile)) return codec === 'truehd' ? 'TrueHD Atmos' : 'Atmos';
   if (/dts[\s-]?hd|ma\b/i.test(profile) && codec === 'dts') return 'DTS-HD MA';
   if (/dts:?x/i.test(profile)) return 'DTS:X';
   return AUDIO_CODECS[codec] ?? (codec ? codec.toUpperCase() : undefined);

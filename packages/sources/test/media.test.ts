@@ -29,6 +29,11 @@ describe('fromText', () => {
     });
   });
 
+  it('keeps TrueHD in the name of its Atmos, not that of E-AC-3', () => {
+    expect(fromText('The.Film.2160p.BluRay.REMUX.HEVC.TrueHD.7.1.Atmos').audio).toBe('TrueHD Atmos');
+    expect(fromText('The.Film.2160p.WEB-DL.DDP5.1.Atmos.H.265').audio).toBe('Atmos');
+  });
+
   it('reads IPTV names: a language prefix, FHD, SUB ITA as subtitles', () => {
     expect(fromText('IT| Dune Part Two (2024) FHD SUB ITA')).toEqual({
       resolution: 1080,
@@ -84,7 +89,7 @@ describe('metadata', () => {
       resolution: 1080,
       videoCodec: 'HEVC',
       hdr: 'DV',
-      audio: 'Atmos',
+      audio: 'TrueHD Atmos',
       channels: 8,
       languages: ['ENG', 'ITA'],
       subtitles: ['ITA'],

@@ -121,7 +121,7 @@ export interface MediaInfo {
   /** 'HEVC', 'H264', 'AV1', 'VP9', 'MPEG2'. */
   videoCodec?: string;
   hdr?: 'DV' | 'HDR10+' | 'HDR10' | 'HLG' | 'HDR';
-  /** The main audio track: 'Atmos', 'TrueHD', 'DTS-HD MA', 'DTS', 'EAC3', 'AC3', 'AAC'… */
+  /** The main audio track: 'Atmos', 'TrueHD Atmos', 'TrueHD','DTS-HD MA', 'DTS', 'EAC3', 'AC3', 'AAC'… */
   audio?: string;
   /** Its channels (6 for 5.1). */
   channels?: number;
