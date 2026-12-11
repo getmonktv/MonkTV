@@ -4,7 +4,7 @@
 import { lru } from '@monktv/platform';
 import type { Channel, ChannelList, ChannelMatch } from '../types';
 import { channelLabel } from './match';
-import { kvGet, kvGetPage, kvRowsGen, kvSet, PAGE, state } from './store';
+import { kvEachPage, kvGet, kvGetPage, kvRowsGen, kvSet, PAGE, state } from './store';
 import { bisect, foldText, hash, pacer, raceAbort } from './util';
 
 /** The fields of a stored live row the list shows (library.ts LiveRow has more). */
@@ -203,7 +203,11 @@ export class HeadBuilder {
 /** Stores the header `b` built of the list just written as generation `g` (the sync: kvSetRows' pages went through
  *  `b.add` as they were written). */
 export async function saveHead(id: string, b: HeadBuilder, g: number, signal: AbortSignal): Promise<void> {
-  const { head, runs, ids } = await b.done(g, pacer(signal));
+  await storeHead(id, await b.done(g, pacer(signal)));
+}
+
+/** Stores a built header: runs and ids first, the head (which marks them current) last. */
+async function storeHead(id: string, { head, runs, ids }: Awaited<ReturnType<HeadBuilder['done']>>): Promise<void> {
   await kvSet(id, RUNS, runs);
   await kvSet(id, IDS, ids.bytes());
   await kvSet(id, HEAD, head);
@@ -425,8 +429,7 @@ class PagedList implements ChannelList {
 function idsOf(id: string, g: number, built?: IdIndex): () => Promise<IdIndex | undefined> {
   if (built) return async () => built;
   return idle(IDS_IDLE, async () => {
-    const b = await kvGet<Uint8Array>(id, IDS);
-    const head = await kvGet<HeadJson>(id, HEAD);
+    const [b, head] = await Promise.all([kvGet<Uint8Array>(id, IDS), kvGet<HeadJson>(id, HEAD)]);
     return b instanceof Uint8Array && head && head.g === g ? IdIndex.from(b) : undefined;
   });
 }
@@ -434,39 +437,26 @@ function idsOf(id: string, g: number, built?: IdIndex): () => Promise<IdIndex | 
 /** The stored list of a source, undefined when none is. A list stored before headers existed has its header built from
  *  its pages (once, while nothing syncs it is also stored). */
 export async function openList(id: string): Promise<ChannelList | undefined> {
-  for (;;) {
-    const g = await kvRowsGen(id, 'live');
-    if (g === undefined) return undefined;
-    const head = await kvGet<HeadJson>(id, HEAD);
-    const runs = await kvGet<Uint8Array>(id, RUNS);
-    if (head && head.g === g && runs instanceof Uint8Array) {
-      // Copied: Int32Array needs an aligned buffer of its own.
-      return new PagedList(id, g, head, new Int32Array(runs.slice().buffer), idsOf(id, g));
-    }
-    const b = new HeadBuilder();
-    const tick = pacer(new AbortController().signal);
-    let ok = true;
-    for (let i = 0; ok; i++) {
-      await tick();
-      const rows = await kvGetPage<Row>(id, 'live', g, i);
-      if (!rows) ok = false;
-      else for (const r of rows) b.add(r);
-      if (rows && rows.length < PAGE) break;
-    }
-    if (!ok && (await kvRowsGen(id, 'live')) !== g) continue;
-    const done = await b.done(g, tick);
-    if (!state(id).sync && !state(id).gone) {
-      try {
-        await kvSet(id, RUNS, done.runs);
-        await kvSet(id, IDS, done.ids.bytes());
-        await kvSet(id, HEAD, done.head);
-      } catch {
-        /* kept in memory only */
-      }
-    }
-    const blob = done.runs;
-    return new PagedList(id, g, done.head, new Int32Array(blob.slice().buffer), idsOf(id, g, done.ids));
-  }
+  const [g, head, runs] = await Promise.all([
+    kvRowsGen(id, 'live'),
+    kvGet<HeadJson>(id, HEAD),
+    kvGet<Uint8Array>(id, RUNS),
+  ]);
+  if (g === undefined) return undefined;
+  // Copied: Int32Array needs an aligned buffer of its own.
+  if (head && head.g === g && runs instanceof Uint8Array)
+    return new PagedList(id, g, head, new Int32Array(runs.slice().buffer), idsOf(id, g));
+  let b = new HeadBuilder();
+  const built = await kvEachPage<Row>(id, 'live', (rows, page) => {
+    // Page 0 again: a sync replaced the list meanwhile.
+    if (!page) b = new HeadBuilder();
+    for (const r of rows) b.add(r);
+  });
+  if (built === undefined) return undefined;
+  const done = await b.done(built, pacer(new AbortController().signal));
+  // Kept in memory only when it cannot be stored.
+  if (!state(id).sync && !state(id).gone) await storeHead(id, done).catch(() => undefined);
+  return new PagedList(id, built, done.head, new Int32Array(done.runs.slice().buffer), idsOf(id, built, done.ids));
 }
 
 let held = 0;
