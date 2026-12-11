@@ -5,7 +5,7 @@
 // in it: they are stored apart in text pages (TextPage), and `description()` reads the one page that holds a
 // programme's, keeping the last few pages read.
 import { lru } from '@monktv/platform';
-import { IdIndex } from '../core/channels';
+import { IdIndex, pageCache } from '../core/channels';
 import { pageEnds } from '../core/store';
 import { bisect, foldText, pacer, raceAbort } from '../core/util';
 import type { Guide, GuideHit, Programme } from '../types';
@@ -150,11 +150,11 @@ export class PagedGuide implements Guide {
   private readonly v: GuideHead['v'];
   private readonly s?: number;
   private readonly tp?: number[];
-  private readonly loaded = lru<number, GuideRow[]>(KEEP_PAGES);
+  /** A page gone (a sync replaced the guide) stays unread: its programmes show as loading until the new guide. */
+  private readonly loaded = pageCache<GuideRow[]>(KEEP_PAGES, (p) => this.read(p));
   /** Channels' blocks by block index, kept apart from their pages. */
   private readonly kept = lru<number, GuideRow>(KEEP_CHANNELS);
-  private readonly reading = new Map<number, Promise<GuideRow[] | undefined>>();
-  private readonly texts = new Map<number, Promise<TextPage | undefined>>();
+  private readonly texts = lru<number, Promise<TextPage | undefined>>(KEEP);
   private found?: Promise<Found>;
   private idle?: ReturnType<typeof setTimeout>;
 
@@ -231,34 +231,12 @@ export class PagedGuide implements Guide {
     let b = this.kept.get(k);
     if (!b) {
       const p = this.pageOf(k + 1);
-      const rows = this.loaded.get(p);
+      const rows = this.loaded.peek(p);
       if (!rows) return undefined;
       b = rows[k + 1 - this.pr[p]!]!;
       this.kept.set(k, b);
     }
     return Array.isArray(b) ? { b, k, shift: (this.shifts[i] || 0) + this.extra } : null;
-  }
-
-  private page(p: number): Promise<GuideRow[] | undefined> {
-    const got = this.loaded.get(p);
-    if (got) return Promise.resolve(got);
-    let r = this.reading.get(p);
-    if (!r) {
-      r = this.read(p).then(
-        (rows) => {
-          this.reading.delete(p);
-          // A page gone (a sync replaced the guide) stays unread: its programmes show as loading until the new guide.
-          if (rows) this.loaded.set(p, rows);
-          return rows;
-        },
-        () => {
-          this.reading.delete(p);
-          return undefined;
-        },
-      );
-      this.reading.set(p, r);
-    }
-    return r;
   }
 
   async load(channelIds: readonly string[]): Promise<void> {
@@ -275,7 +253,7 @@ export class PagedGuide implements Guide {
     }
     await Promise.all(
       Array.from(want, async ([p, ks]) => {
-        const rows = await this.page(p);
+        const rows = await this.loaded.get(p);
         if (rows) for (const k of ks) this.kept.set(k, rows[k + 1 - this.pr[p]!]!);
       }),
     );
@@ -302,15 +280,13 @@ export class PagedGuide implements Guide {
     // The last page that starts at or before programme n.
     const at = bisect(tp.length, (k) => tp[k]! <= n) - 1;
     let p = this.texts.get(at);
-    if (p) this.texts.delete(at);
-    else {
+    if (!p) {
       p = this.text(at).then(undefined, () => undefined);
+      this.texts.set(at, p);
       p.then((v) => {
         if (!v) this.texts.delete(at);
       });
     }
-    this.texts.set(at, p);
-    if (this.texts.size > KEEP) this.texts.delete(this.texts.keys().next().value!);
     const page = await p;
     // A page of another sync (this guide was replaced meanwhile): no text rather than a wrong one.
     if (!page || page[0] !== this.s) return undefined;

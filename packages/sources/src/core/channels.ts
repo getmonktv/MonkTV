@@ -105,6 +105,37 @@ export class IdIndex {
   }
 }
 
+/** Pages read once: the last `keep` kept; a read in flight is shared; a missing or failed page gives undefined and is
+ *  read again next time. */
+export function pageCache<T>(keep: number, read: (i: number) => Promise<T | undefined>) {
+  const kept = lru<number, T>(keep);
+  const reading = new Map<number, Promise<T | undefined>>();
+  return {
+    peek: (i: number) => kept.get(i),
+    set: (i: number, v: T) => kept.set(i, v),
+    get(i: number): Promise<T | undefined> {
+      const got = kept.get(i);
+      if (got) return Promise.resolve(got);
+      let p = reading.get(i);
+      if (!p) {
+        p = read(i).then(
+          (v) => {
+            reading.delete(i);
+            if (v) kept.set(i, v);
+            return v;
+          },
+          () => {
+            reading.delete(i);
+            return undefined;
+          },
+        );
+        reading.set(i, p);
+      }
+      return p;
+    },
+  };
+}
+
 /** Builds the header one row at a time, in list order: at the sync, or from the pages of a list stored before it. */
 export class HeadBuilder {
   private names = [''];
@@ -243,9 +274,10 @@ class PagedList implements ChannelList {
   /** Where each run starts. */
   private readonly starts: Int32Array;
   private readonly nums: Int32Array;
-  private readonly pages = lru<number, Channel[]>(KEEP);
+  private readonly pages = pageCache<Channel[]>(KEEP, (i) =>
+    this.readPage(i).then((rows) => rows && rows.map((r, k) => toChannel(r, i * PAGE + k))),
+  );
   private readonly kept = lru<number, Channel>(KEEP_READ);
-  private readonly reading = new Map<number, Promise<Channel[] | undefined>>();
 
   constructor(
     id: string,
@@ -298,7 +330,7 @@ class PagedList implements ChannelList {
   }
 
   peek(pos: number): Channel | undefined {
-    const page = this.pages.get(Math.floor(pos / PAGE));
+    const page = this.pages.peek(Math.floor(pos / PAGE));
     return page ? page[pos % PAGE] : this.kept.get(pos);
   }
 
@@ -310,31 +342,9 @@ class PagedList implements ChannelList {
     );
   }
 
-  private page(i: number): Promise<Channel[] | undefined> {
-    const got = this.pages.get(i);
-    if (got) return Promise.resolve(got);
-    let p = this.reading.get(i);
-    if (!p) {
-      p = this.readPage(i).then(
-        (rows) => {
-          this.reading.delete(i);
-          if (!rows) return undefined;
-          this.seed(i, rows);
-          return this.pages.get(i);
-        },
-        () => {
-          this.reading.delete(i);
-          return undefined;
-        },
-      );
-      this.reading.set(i, p);
-    }
-    return p;
-  }
-
   async read(pos: number): Promise<Channel | undefined> {
     if (pos < 0 || pos >= this.count) return undefined;
-    const c = (await this.page(Math.floor(pos / PAGE)))?.[pos % PAGE];
+    const c = (await this.pages.get(Math.floor(pos / PAGE)))?.[pos % PAGE];
     if (c) this.kept.set(pos, c);
     return c;
   }
