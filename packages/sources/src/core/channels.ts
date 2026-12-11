@@ -308,15 +308,7 @@ class PagedList implements ChannelList {
   }
 
   bucketAt(pos: number): number {
-    const s = this.starts;
-    let lo = 0,
-      hi = s.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (s[mid]! <= pos) lo = mid + 1;
-      else hi = mid;
-    }
-    return this.runs[(lo - 1) * 2] ?? 0;
+    return this.runs[(bisect(this.starts.length, (i) => this.starts[i]! <= pos) - 1) * 2] ?? 0;
   }
 
   withNumber(n: number): number[] {
