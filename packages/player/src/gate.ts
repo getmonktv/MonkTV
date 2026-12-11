@@ -30,7 +30,7 @@ export type EngineEvent =
     }
   | { type: 'seeked' }
   /** Only after open() resolved: a drop, a decode error. */
-  | { type: 'failed'; failure: PlayFailure };
+  | { type: 'failed'; error: StreamError };
 
 export interface Engine {
   /** Resolves after the first media response matched `stream.format`; rejects (a StreamError) otherwise. After `signal`
@@ -314,7 +314,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       if (my === gen && active && state.status === 'buffering')
         onEvent(my, {
           type: 'failed',
-          failure: { reason: 'network', detail: 'The live stream stopped: 20 s without a picture' },
+          error: new StreamError('network', 'The live stream stopped: 20 s without a picture'),
         });
     }, STALL_MS);
   };
@@ -411,14 +411,16 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       return;
     }
     if (e.type === 'failed') {
-      if (!active) return early?.(e.failure);
+      // A stream that already played names no browser limit: no app link is offered for it.
+      const { browser: _, ...failure } = toFailure(e.error);
+      if (!active) return early?.(failure);
       active = false;
       anchor = undefined;
       void closeEngine();
       const offline = !platform.online;
       reopenOnline = offline && state.live;
-      dropped = !offline && state.live && e.failure.reason === 'network';
-      set({ status: 'failed', failure: offline ? OFFLINE : e.failure });
+      dropped = !offline && state.live && failure.reason === 'network';
+      set({ status: 'failed', failure: offline ? OFFLINE : failure });
       return;
     }
     const patch = { ...e.patch };

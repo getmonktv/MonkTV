@@ -47,7 +47,7 @@ function fakeEngine(log: string[], name = '') {
         e.opens.push(s);
         emit = em;
         const p = Promise.resolve();
-        void p.then(() => em({ type: 'failed', failure }));
+        void p.then(() => em({ type: 'failed', error: new StreamError(failure.reason, failure.detail) }));
         return p;
       };
     },
@@ -309,7 +309,7 @@ describe('gate', () => {
     const eng = fakeEngine([]);
     const pb = createPlayback(eng, p);
     await pb.open(resolveTo(vod));
-    eng.emit({ type: 'failed', failure: { reason: 'network', detail: 'x' } });
+    eng.emit({ type: 'failed', error: new StreamError('network', 'x') });
     p.show(false);
     p.show(true);
     await tick();
@@ -551,7 +551,7 @@ describe('gate', () => {
     const pb = createPlayback(eng, p);
     const resolve = resolveTo(live);
     await pb.open(resolve);
-    eng.emit({ type: 'failed', failure: { reason: 'network', detail: 'The connection failed' } });
+    eng.emit({ type: 'failed', error: new StreamError('network', 'The connection failed') });
     p.network(false);
     expect(pb.state().failure?.reason).toBe('offline');
     p.network(true);
@@ -568,7 +568,7 @@ describe('gate', () => {
     const reopen = vi.fn((_at: number | undefined) => void pb.open(resolve, reopen));
     await pb.open(resolve, reopen);
     p.network(false);
-    eng.emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
+    eng.emit({ type: 'failed', error: new StreamError('network', 'The live stream ended') });
     expect(pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'offline' } });
     p.network(true);
     await tick();
@@ -589,7 +589,7 @@ describe('gate', () => {
     const pb = createPlayback(eng, p);
     const resolve = resolveTo(live);
     await pb.open(resolve);
-    eng.emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
+    eng.emit({ type: 'failed', error: new StreamError('network', 'The live stream ended') });
     expect(pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'network' } });
     p.network(true); // an online event without an offline one is no change
     await tick();

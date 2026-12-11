@@ -553,11 +553,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         if (done) return;
         stop();
         if (!loaded) reject(e);
-        else
-          emit({
-            type: 'failed',
-            failure: { reason: e.reason, detail: e.detail, ...(e.status ? { status: e.status } : {}) },
-          });
+        else emit({ type: 'failed', error: e });
       };
       signal.addEventListener('abort', () => {
         if (!loaded) failed(new StreamError('network', 'Aborted'));
