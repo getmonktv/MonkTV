@@ -8,6 +8,7 @@ import { createPlayback, type EnginePip } from '../gate';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
 import type { Pip, TrailerProps, VideoSurfaceProps } from '../types';
+import { clear, flat, hidden, InkLayer } from '../under';
 
 export * from '../types';
 
@@ -52,19 +53,6 @@ const objects: Promise<{ mpv: Shell; frame: Frame } | undefined> =
   Promise.resolve(undefined);
 const shell = objects.then((o) => o?.mpv);
 const frame = objects.then((o) => o?.frame);
-
-/** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
-const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unknown> => {
-  if (Array.isArray(s)) s.forEach((x) => flat(x, out));
-  else if (s && typeof s === 'object') Object.assign(out, s);
-  return out;
-};
-/** The box's own style, see-through: mpv's picture under the page shows there. */
-const clear = (s: unknown): Record<string, unknown> => {
-  const { backgroundColor: _b, opacity: _o, ...rest } = flat(s);
-  return rest;
-};
-const hidden = (s: Record<string, unknown>): boolean => s.opacity === 0 || (s.width === 1 && s.height === 1);
 
 let views = 0;
 
@@ -202,27 +190,10 @@ export const underPage: boolean = true;
 
 /** Under everything: the app's ink everywhere but the picture's box, where the page is see-through. */
 export function VideoSurface(p: VideoSurfaceProps) {
-  const s = flat(p.style);
-  const ink = p.ink ?? '#000';
-  const shown = !hidden(s);
-  const layer = {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    right: 0,
-    bottom: 0,
-    overflow: 'hidden',
-    pointerEvents: 'none',
-    ...(shown ? {} : { backgroundColor: ink }),
-  };
   return createElement(
     Fragment,
     null,
-    createElement(
-      'div',
-      { style: layer },
-      shown ? createElement('div', { style: { ...clear(s), boxShadow: `0 0 0 100000px ${ink}` } }) : null,
-    ),
+    createElement(InkLayer, { style: flat(p.style), ink: p.ink ?? '#000' }),
     createElement(Picture, p),
   );
 }
