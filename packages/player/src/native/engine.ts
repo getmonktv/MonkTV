@@ -82,6 +82,13 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
   let mounted: Array<() => void> = [];
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  };
+  const read = () => cur;
   const update = (patch: Partial<Current['props']>) => {
     if (!cur) return;
     cur = { ...cur, props: { ...cur.props, ...patch } };
@@ -197,17 +204,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
 
   /** Mount exactly one, for the app's lifetime. */
   function VideoSurface({ style, fit }: VideoSurfaceProps) {
-    const read = () => cur;
-    const view = useSyncExternalStore(
-      (l) => {
-        listeners.add(l);
-        return () => {
-          listeners.delete(l);
-        };
-      },
-      read,
-      read,
-    );
+    const view = useSyncExternalStore(subscribe, read, read);
     useLayoutEffect(() => {
       surfaces++;
       const m = mounted;
