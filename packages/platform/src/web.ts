@@ -8,12 +8,14 @@ import { speech } from './dom/speech';
 import { pickPhoto } from './dom/photo';
 import { useDragX, useDragY, useGestures, usePullDown } from './gestures';
 
-/** Under the dev server and in the e2e build only (a shipped build defines it false): `?look=apple|apple-glass|material`
- *  draws a touch idiom, for screenshots. */
-const devLook =
+/** Under the dev server and in the e2e build only (a shipped build defines it false). */
+const devQuery =
   typeof __MONKTV_DEV_LOOK__ !== 'undefined' && __MONKTV_DEV_LOOK__ && typeof location !== 'undefined'
-    ? lookFromQuery(new URLSearchParams(location.search).get('look'))
+    ? new URLSearchParams(location.search)
     : undefined;
+
+/** `?look=apple|apple-glass|material` draws a touch idiom, for screenshots. */
+const devLook = devQuery && lookFromQuery(devQuery.get('look'));
 
 /** The same: `?phone=1` stands in for Android TV's phone input, for the browser tests. The page is the
  *  real one (`window.__monktvPhone.page`); `answer(body)` is the phone's POST (false: no code is open). */
@@ -37,11 +39,7 @@ function devPhone(): PhoneInput {
     },
   };
 }
-const phone =
-  typeof __MONKTV_DEV_LOOK__ !== 'undefined' &&
-  __MONKTV_DEV_LOOK__ &&
-  typeof location !== 'undefined' &&
-  new URLSearchParams(location.search).get('phone') === '1';
+const phone = devQuery?.get('phone') === '1';
 
 const touch =
   typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches);
