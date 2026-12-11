@@ -515,9 +515,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const s = await signIn(l, { signal, force: true });
   l.endpoint = s.endpoint;
   if (s.macInQuery) l.macInQuery = true;
-  const u = parseUrl(l.portal);
   return {
-    name: (u && brand(u.host)) || 'Portal',
+    name: brand(l.portal) || 'Portal',
     async save(id) {
       await secretSet(id, l);
       // The first sync goes on with this token.

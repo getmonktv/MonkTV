@@ -94,22 +94,23 @@ describe('url', () => {
 
   it("names a host by its owner's registered name, never by the host itself", () => {
     const table: Array<[string, string | undefined]> = [
-      ['res.example.co.uk', 'Example'],
-      ['res.example.co.ro', 'Example'],
-      ['tv.provider.com.br', 'Provider'],
-      ['line.my-tv.com', 'My tv'],
-      ['my_tv.net:8080', 'My tv'],
-      ['Panel.Example.IT', 'Example'],
-      ['192.168.1.20', undefined],
-      ['[2001:db8::1]', undefined],
-      ['2001:db8::1', undefined],
-      ['localhost', undefined],
-      ['localhost:4100', undefined],
-      ['123.tv', undefined],
-      ['x.com', undefined],
-      ['nas', undefined],
+      ['http://res.example.co.uk', 'Example'],
+      ['http://res.example.co.ro', 'Example'],
+      ['http://tv.provider.com.br', 'Provider'],
+      ['http://line.my-tv.com', 'My tv'],
+      ['http://my_tv.net:8080', 'My tv'],
+      ['http://Panel.Example.IT', 'Example'],
+      ['http://192.168.1.20', undefined],
+      ['http://[2001:db8::1]:80', undefined],
+      ['http://2001:db8::1/', undefined],
+      ['http://localhost', undefined],
+      ['http://localhost:4100', undefined],
+      ['http://123.tv', undefined],
+      ['http://x.com', undefined],
+      ['http://nas', undefined],
+      ['not a link', undefined],
     ];
-    for (const [host, name] of table) expect(brand(host), host).toBe(name);
+    for (const [url, name] of table) expect(brand(url), url).toBe(name);
   });
 
   it('gives ids that survive the Xtream → M3U fallback', () => {

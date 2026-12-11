@@ -10,7 +10,7 @@ import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import { best, described, fromMediaSource, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
 import { memo, saved, secretSet } from '../core/store';
-import { brand, parseUrl } from '../core/url';
+import { brand } from '../core/url';
 import { obj, randomId } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
@@ -101,8 +101,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
     userId = str(obj(j.User).Id);
   if (!token || !userId) throw new SourceError('not-a-source', 'The server did not sign in as Jellyfin does.');
   const saved: Saved = { base, token, userId, deviceId };
-  const u = parseUrl(base);
-  return { name: str(info.ServerName) || (u && brand(u.host)) || 'Jellyfin', save: (id) => secretSet(id, saved) };
+  return { name: str(info.ServerName) || brand(base) || 'Jellyfin', save: (id) => secretSet(id, saved) };
 }
 
 export function open(entry: SourceEntry): Source {

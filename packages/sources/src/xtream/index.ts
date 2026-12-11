@@ -11,7 +11,7 @@ import { described, fromProbe } from '../core/media';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
-import { brand, parseUrl } from '../core/url';
+import { brand } from '../core/url';
 import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
@@ -84,10 +84,9 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const login = { ...claim.data } as unknown as Login;
   const j = await getJson(api(login), { signal, force: true, timeout: 15_000 });
   const ui = account(j);
-  const u = parseUrl(login.base);
   return {
     // player_api names no provider (user_info.message is free text, often an advert).
-    name: (u && brand(u.host)) || 'Xtream',
+    name: brand(login.base) || 'Xtream',
     async save(id) {
       await secretSet(id, login);
       await kvSet(id, 'clock', clockOf(j));

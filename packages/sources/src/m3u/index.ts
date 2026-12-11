@@ -8,7 +8,7 @@ import { formatOfExt } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memo, saved, secretGet, secretSet, setEpg } from '../core/store';
-import { brand, parseUrl, parseXtreamPath, unseal } from '../core/url';
+import { brand, parseXtreamPath, unseal } from '../core/url';
 import { pad } from '../core/util';
 import { SourceError } from '../types';
 import type { Source, SourceEntry, StreamOptions } from '../types';
@@ -53,8 +53,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (!/^﻿?\s*#EXT(M3U|INF)/i.test(head)) throw new SourceError('not-a-source', 'This link is not an M3U playlist.');
   // The playlist's own name, else its host's brand: never the host, which sits next to the credentials.
   const own = /^#PLAYLIST:[ \t]*([^\r\n]*?)[ \t]*$/im.exec(head)?.[1]?.slice(0, 60).trim();
-  const u = parseUrl(link.url);
-  return { name: own || (u && brand(u.host)) || 'Playlist', save: (id) => secretSet(id, link) };
+  return { name: own || brand(link.url) || 'Playlist', save: (id) => secretSet(id, link) };
 }
 
 /** Shares of a sync's stages: one download holds every list. */
