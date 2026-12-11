@@ -8,6 +8,7 @@
 //   Stalker: login=1 (a second sign-in step), link=nothing_to_play|away (create_link's answer)
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 //   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
+//   body=webm (a film or episode answers the VP9/Opus WebM under its .mp4 name and type: media a player cannot decode)
 // A live TS is the 20 s fixture looped, each pass on the clock of the one before (shiftTs): one endless stream, sent
 // 4 Mbps (drip) and waiting on the socket's flow control like a real panel.
 //   edge=1 (an XC_VM-style panel: /movie/ and /series/ answer 302 to a token URL on the second port, /edge/<token>/…;
@@ -1191,7 +1192,7 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
         });
         return res.end();
       }
-      const file = ext === 'mkv' ? MEDIA.mkv : MEDIA.mp4;
+      const file = ext === 'mkv' || t.body === 'webm' ? MEDIA.mkv : MEDIA.mp4;
       return open(kindSeg) && serveFile(req, res, file, MIME[ext] ?? 'application/octet-stream', t);
     }
     if (kindSeg === 'timeshift' && s.length === 6) {
