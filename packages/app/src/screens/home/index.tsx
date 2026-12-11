@@ -107,7 +107,7 @@ const notTitles = (b: Block | undefined): boolean => !!b && (b.kind === 'favs' |
 const servicesOf = new WeakMap<Catalog, Option[]>();
 /** A catalog row's cards, per titles array, kept across visits (Back to Home makes none again): the variant for one
  *  shape, language and set of watched films. */
-const cardsOf = new WeakMap<readonly Title[], { key: string; items: CardItem[] }>();
+const cardsOf = new WeakMap<readonly Title[], { key: string; seen: string; items: CardItem[] }>();
 
 /** The visit's heroes, picked once per catalog when the rows they come from have answered (or failed), from the rows
  *  as they show (`data`). */
@@ -330,9 +330,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       let items: CardItem[] | undefined;
       if (d) {
         // A row's cards keep their identity until its titles, the shape, the language or the watched films change.
-        const key = `${shape} ${lang} ${seenKey}`;
+        const key = `${shape} ${lang}`;
         const kept = cardsOf.get(d.titles);
-        items = kept && kept.key === key ? kept.items : undefined;
+        items = kept && kept.key === key && kept.seen === seenKey ? kept.items : undefined;
         if (!items) {
           // What an opened poster shows: in the Cards layout its art, on a TV its art and a short synopsis.
           const opens = large || (platform.isTV && shape !== 'wide');
@@ -346,7 +346,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
             about: opens && !large && x.overview ? shortOverview(x.overview) : undefined,
             watched: watchedSet.has(x.id),
           }));
-          cardsOf.set(d.titles, { key, items });
+          cardsOf.set(d.titles, { key, seen: seenKey, items });
         }
       }
       out.push({
