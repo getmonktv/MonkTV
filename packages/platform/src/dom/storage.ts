@@ -3,7 +3,7 @@
 // Secrets live in their own store. A browser cannot protect them better than the rest of the site's data: anyone with
 // access to the device profile can read them. Big kv values are stored gzipped (a source's lists: TV engines give a
 // site only a few MB, ~9 MB on a VIDAA U6, ~20 MB on a webOS 3 set).
-import { decode, encode, fromBase64, memoryKv, memorySecrets, toBase64 } from '../common';
+import { decode, encode, fromBase64, toBase64 } from '../common';
 import type { Kv, SecretStore } from '../types';
 
 interface Raw {
@@ -133,9 +133,26 @@ function localStore(ls: Storage, prefix: string): Raw {
   };
 }
 
+/** In memory only, when every storage is blocked. Bytes come back as a copy, as from a real store. */
+function memoryStore(): Raw {
+  const m = new Map<string, unknown>();
+  return {
+    get: async (k) => {
+      const v = m.get(k);
+      return v instanceof Uint8Array ? new Uint8Array(v) : v;
+    },
+    set: async (k, v) => {
+      m.set(k, v);
+    },
+    del: async (k) => {
+      m.delete(k);
+    },
+  };
+}
+
 /** The kv and secret stores of one database name, opened on first use. */
 export function browserStorage(name = 'monktv'): { kv: Kv; secrets: SecretStore } {
-  let opened: Promise<{ kv: Raw; secrets: Raw } | undefined> | undefined;
+  let opened: Promise<{ kv: Raw; secrets: Raw }> | undefined;
   const open = () =>
     (opened =
       opened ||
@@ -144,40 +161,21 @@ export function browserStorage(name = 'monktv'): { kv: Kv; secrets: SecretStore 
         if (db) return { kv: idbStore(db, 'kv'), secrets: idbStore(db, 'secrets') };
         const ls = usableLocalStorage();
         if (ls) return { kv: localStore(ls, `${name}.kv.`), secrets: localStore(ls, `${name}.secret.`) };
-        return undefined;
+        return { kv: memoryStore(), secrets: memoryStore() };
       })());
-  const memKv = memoryKv(),
-    memSecrets = memorySecrets();
   return {
     kv: {
-      get: async <T>(k: string) => {
-        const s = await open();
-        return s ? decode<T>(await unpack(await s.kv.get(k))) : memKv.get<T>(k);
-      },
-      set: async (k, v) => {
-        const s = await open();
-        return s ? s.kv.set(k, await pack(encode(v))) : memKv.set(k, v);
-      },
-      del: async (k) => {
-        const s = await open();
-        return s ? s.kv.del(k) : memKv.del(k);
-      },
+      get: async <T>(k: string) => decode<T>(await unpack(await (await open()).kv.get(k))),
+      set: async (k, v) => (await open()).kv.set(k, await pack(encode(v))),
+      del: async (k) => (await open()).kv.del(k),
     },
     secrets: {
       get: async (k) => {
-        const s = await open();
-        if (!s) return memSecrets.get(k);
-        const v = await s.secrets.get(k);
+        const v = await (await open()).secrets.get(k);
         return typeof v === 'string' ? v : undefined;
       },
-      set: async (k, v) => {
-        const s = await open();
-        return s ? s.secrets.set(k, v) : memSecrets.set(k, v);
-      },
-      del: async (k) => {
-        const s = await open();
-        return s ? s.secrets.del(k) : memSecrets.del(k);
-      },
+      set: async (k, v) => (await open()).secrets.set(k, v),
+      del: async (k) => (await open()).secrets.del(k),
     },
   };
 }
