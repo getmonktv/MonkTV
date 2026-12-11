@@ -3,7 +3,7 @@
 // value per lap length and stop while the app is in the background.
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, PanResponder } from 'react-native';
-import { CURVES, MAX_MS, noSweep, sweepAngle, sweepLegs } from '../common';
+import { CURVES, MAX_MS, noSweep, signal, sweepAngle, sweepLegs } from '../common';
 import type { AnimationKit, Curve, Pan, PanOptions, Sweep } from '../types';
 
 const EASE: Record<Curve, (t: number) => number> = {
@@ -48,6 +48,14 @@ const timing = (
   max = MAX_MS,
 ) => Animated.timing(v, { toValue, duration: Math.min(duration, max), easing, delay, useNativeDriver: true });
 
+/** The app in the foreground (the native builds' `platform.visible`). 'inactive' (a system dialog, the app switcher)
+ *  is not hidden. */
+export const appShown = signal(AppState.currentState !== 'background');
+AppState.addEventListener('change', (s) => {
+  if (s === 'background') appShown.emit(false);
+  else if (s === 'active') appShown.emit(true);
+});
+
 /** Vega: whether nested `overflow: hidden` clips rotated children is not yet seen on a device (`clips` false). */
 export function createAnimation(lowEnd: boolean, clips = true): AnimationKit {
   let off = false;
@@ -71,21 +79,12 @@ export function createAnimation(lowEnd: boolean, clips = true): AnimationKit {
 
   const animated = new WeakMap<object, unknown>();
 
-  // The app in the foreground: loops stop in the background and start again on return.
-  let active = AppState.currentState !== 'background';
-  const watchers = new Set<(a: boolean) => void>();
-  AppState.addEventListener('change', (s) => {
-    const a = s !== 'background';
-    if (a === active) return;
-    active = a;
-    for (const w of watchers) w(a);
-  });
+  // Loops stop in the background and start again on return.
   const useActive = (): boolean => {
-    const [a, setA] = useState(active);
+    const [a, setA] = useState(appShown.value);
     useEffect(() => {
-      watchers.add(setA);
-      setA(active);
-      return () => void watchers.delete(setA);
+      setA(appShown.value);
+      return appShown.on(setA);
     }, []);
     return a;
   };

@@ -1,19 +1,8 @@
 // Amazon Vega OS (Fire TV): React Native for Vega (apps/vega). The remote, Root and the animation kit are the native
 // builds' (native/input.kepler.tsx is Vega's key source); storage, images and the rest are Vega's own.
-import { AppState } from 'react-native';
 import AsyncStorage from '@amazon-devices/react-native-async-storage__async-storage';
-import {
-  decode,
-  encode,
-  fromBase64,
-  imageFailed,
-  noteImageFailed,
-  PLAIN,
-  SelectedTab,
-  signal,
-  toBase64,
-} from '../common';
-import { createAnimation } from '../native/motion';
+import { decode, encode, fromBase64, imageFailed, noteImageFailed, PLAIN, SelectedTab, toBase64 } from '../common';
+import { appShown, createAnimation } from '../native/motion';
 import { nativeRoot, onKey, setBackLeaves, watchKeys } from '../native/ui';
 import type { Kv, Platform, SecretStore } from '../types';
 import { imageCached, prefetchImages } from './picture';
@@ -40,19 +29,6 @@ const secrets: SecretStore = {
   del: (k) => AsyncStorage.removeItem(SECRET + k),
 };
 
-// No network state API without Expo: the device counts as online. A dropped live stream ends as 'network'.
-const online = signal(true);
-const visible = signal(AppState.currentState !== 'background');
-let watching = false;
-function watch(): void {
-  if (watching) return;
-  watching = true;
-  AppState.addEventListener('change', (s) => {
-    if (s === 'background') visible.emit(false);
-    else if (s === 'active') visible.emit(true);
-  });
-}
-
 const noop = (): void => undefined;
 
 export const platform = {
@@ -76,15 +52,12 @@ export const platform = {
   secrets,
   onKey,
   watchKeys,
-  onVisibility: (h: (v: boolean) => void) => {
-    watch();
-    return visible.on(h);
-  },
-  onNetwork: (h: (v: boolean) => void) => online.on(h),
+  onVisibility: (h: (v: boolean) => void) => appShown.on(h),
+  // No network state API without Expo: the device counts as online. A dropped live stream ends as 'network'.
+  onNetwork: () => noop,
   online: true,
   get visible() {
-    watch();
-    return visible.value;
+    return appShown.value;
   },
   // A TV keeps its screen on while video plays.
   keepAwake: noop,

@@ -1,5 +1,5 @@
 // Android (phone, tablet, TV), iPhone/iPad and Apple TV builds.
-import { AppState, Appearance as RNAppearance, Platform as RN, StatusBar } from 'react-native';
+import { Appearance as RNAppearance, Platform as RN, StatusBar } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { totalMemory } from 'expo-device';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -12,7 +12,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as SystemUI from 'expo-system-ui';
 import { decode, encode, imageFailed, lowRam, noteImageFailed, signal } from '../common';
 import type { Appearance, Kv, Look, PhoneInput, Platform, SystemScheme } from '../types';
-import { createAnimation } from './motion';
+import { appShown, createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { systemTabs } from './tabs';
 import { glass, imageCached, prefetchImages } from './picture';
@@ -50,18 +50,12 @@ const kv: Kv = {
 // Only the link counts: a LAN server (Jellyfin, an IPTV box) works without internet.
 const isOnline = (s: NetworkState): boolean => s.isConnected !== false;
 const online = signal(true);
-const visible = signal(AppState.currentState !== 'background');
 let watching = false;
 function watch(): void {
   if (watching) return;
   watching = true;
   addNetworkStateListener((s) => online.emit(isOnline(s)));
   getNetworkStateAsync().then((s) => online.emit(isOnline(s)), noop);
-  // 'inactive' (a system dialog, the app switcher) is not hidden.
-  AppState.addEventListener('change', (s) => {
-    if (s === 'background') visible.emit(false);
-    else if (s === 'active') visible.emit(true);
-  });
 }
 
 const KEEP_AWAKE_TAG = 'monktv-playback';
@@ -153,10 +147,7 @@ export const platform = {
   secrets: chunkedSecrets(SecureStore),
   onKey,
   watchKeys,
-  onVisibility: (h: (v: boolean) => void) => {
-    watch();
-    return visible.on(h);
-  },
+  onVisibility: (h: (v: boolean) => void) => appShown.on(h),
   onNetwork: (h: (v: boolean) => void) => {
     watch();
     return online.on(h);
@@ -166,8 +157,7 @@ export const platform = {
     return online.value;
   },
   get visible() {
-    watch();
-    return visible.value;
+    return appShown.value;
   },
   keepAwake(on: boolean) {
     if (on) activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(noop);
