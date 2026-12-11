@@ -26,7 +26,7 @@ export const phoneInput: PhoneInput | undefined = native
         const sub = native.addListener('onAnswer', (e) => {
           if (!open || e.url !== url) return;
           close();
-          onValues(phoneValues(form, e.body) ?? {});
+          onValues(phoneValues(form, e.body));
         });
         const close = (): void => {
           if (!open) return;

@@ -24,8 +24,8 @@ describe('phone page', () => {
   it('reads only the form fields the phone filled, as strings', () => {
     const body = JSON.stringify({ values: { url: 'http://p.test:8080', user: 'me', pass: '', extra: 'x', mac: 1 } });
     expect(phoneValues(form, body)).toEqual({ url: 'http://p.test:8080', user: 'me' });
-    expect(phoneValues(form, 'not json')).toBeUndefined();
-    expect(phoneValues(form, '{"values":null}')).toBeUndefined();
+    expect(phoneValues(form, 'not json')).toEqual({});
+    expect(phoneValues(form, '{"values":null}')).toEqual({});
     expect(phoneValues(form, JSON.stringify({ values: { url: '', user: '' } }))).toEqual({});
   });
 });

@@ -29,7 +29,7 @@ function devPhone(): PhoneInput {
         answer(body: string): boolean {
           if (!open) return false;
           open = false;
-          onValues(phoneValues(form, body) ?? {});
+          onValues(phoneValues(form, body));
           return true;
         },
       };

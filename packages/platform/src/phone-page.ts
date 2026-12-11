@@ -58,16 +58,16 @@ form.onsubmit=function(e){
 </script></body></html>`;
 }
 
-/** The phone's answer: the form's fields the phone filled, by id (an empty one keeps the TV's value); undefined when
- *  it is not an answer. */
-export function phoneValues(form: PhoneForm, body: string): Record<string, string> | undefined {
+/** The phone's answer: the form's fields the phone filled, by id (an empty one keeps the TV's value); a body that is
+ *  not an answer gives `{}`. */
+export function phoneValues(form: PhoneForm, body: string): Record<string, string> {
   let v: unknown;
   try {
     v = (JSON.parse(body) as { values?: unknown }).values;
   } catch (_e) {
-    return undefined;
+    return {};
   }
-  if (!v || typeof v !== 'object') return undefined;
+  if (!v || typeof v !== 'object') return {};
   const got = v as Record<string, unknown>;
   const out: Record<string, string> = {};
   for (const f of form.fields) {

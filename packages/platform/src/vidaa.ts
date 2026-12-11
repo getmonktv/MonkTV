@@ -56,7 +56,7 @@ const phoneInput: PhoneInput = {
         if (!open) return;
         open = false;
         if (current === close) current = undefined;
-        if (body !== undefined) onValues(phoneValues(form, body) ?? {});
+        if (body !== undefined) onValues(phoneValues(form, body));
         return;
       }
     };
