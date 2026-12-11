@@ -71,9 +71,11 @@ applies it.
   sheet no longer floats inside the screen. They slide up from below the screen to open and down off it to close,
   however they close (wide screens, tablets included, and TVs: the side panel, in from the right edge and out to it;
   whether tablets get the bottom sheet too is open, docs/handoff.md).
-- **One-time tips stay until closed** (owners, 8 Dec 2026): a card at the bottom with the bulb, the text and a ✕; a
-  tap anywhere on it (or a swipe down, or a click) closes it, and the touch never passes to what is under it. No timer
-  and no draining line: it is never missed, and it counts as seen only once closed. One at a time, never under a sheet
+- **One-time tips: a ✕ and a timer** (owners, 8 Dec 2026; the timer 11 Dec 2026: "both a ✕ and timed, the
+  bar going to the left"): a card at the bottom with the bulb, the text and a ✕; a tap anywhere on it (or a
+  swipe down, or a click) closes it, and the touch never passes to what is under it. It also goes after 8 s on
+  screen, a line at its foot draining to the left; that time counts only while it shows (not under a sheet, a dialog
+  or the launch screen), and it is seen once closed or timed out. One at a time, never under a sheet
   or a dialog. On a TV (a remote, no pointer) it goes at the first key press, which still does its job, and is seen
   then.
 - **Hide unavailable**: a setting in Settings › Sources (every device, per profile, off by default) hides the titles

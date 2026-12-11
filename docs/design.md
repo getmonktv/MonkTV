@@ -553,7 +553,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   labels**: a surface panel over cover.
 - **Toast**: surface pill + line edge; success and error carry the small mark; it goes by itself and takes no touch.
   **Tip** (Told once): a card at the bottom, surface, line2 edge, radius panel (92 % wide on phones): the
-  text-coloured bulb, the text, a text2 ✕. The whole card is one button ("Tip. …", hint "Close"); no timer, no line.
+  text-coloured bulb, the text, a text2 ✕, and at its foot a 2 px Progress line that drains to the left over its 8 s.
+  The whole card is one button ("Tip. …", hint "Close").
 - **Rail**: icons in glyph · the item fills solid, ring · current: text colour + `rail.svg`.
 - **Dock and Android M3 bar** (app-drawn: Android, the web, desktop, iOS before 26): surface pill + line edge ·
   current: text colour + `tab.svg`; M3's indicator washHi. **iOS 26+ system tab bar** (Liquid Glass, with its search
@@ -731,10 +732,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   channel, ±10 s and play/pause, for pointers (the Magic Remote) and remotes without media keys.
 - **Told once.** What a user could not guess (a gesture, a held press) is said the first time it is there, once per
   profile: the player's gestures over the first video until a tap, a held press as a tip at the bottom
-  (`useHint`, `useHintToast`). A tip stays until it is closed, so it is never missed: a tap or a swipe down anywhere
-  on it, a click. It takes that touch: nothing under it gets it. With a remote or a keyboard (TVs, the web, the
+  (`useHint`, `useHintToast`). A tip goes when it is closed (the ✕: a tap or a swipe down anywhere on it, a click) or
+  after 8 s on screen (`TIP_S`), its line draining to the left; the time counts only while it shows. It takes that touch: nothing under it gets it. With a remote or a keyboard (TVs, the web, the
   desktop) the first key press after its first second closes it and still does its own job, Back included
-  (`docs/platforms.md`). Only a closed tip is seen; one whose screen is left
+  (`docs/platforms.md`). Only a tip closed or timed out is seen; one whose screen is left
   first goes with it and comes back the next time. One at a time, in the order asked, just above the bar or dock (toasts
   stack over it); never over a sheet, a dialog or the launch screen: it waits for them. A new gesture comes with its
   hint.

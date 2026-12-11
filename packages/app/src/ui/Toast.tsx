@@ -3,10 +3,11 @@
 // the Stone Play, `still` (nothing to play, not an error) Still with the red Play; an info toast carries no mark. A
 // toast goes by itself and never takes a touch.
 // A tip (docs/design.md › Told once) is a one-time hint a screen asks for while it is there (`wantTip`): one at a time,
-// in the order asked, never while an overlay or the launch screen covers the app, under the toasts. It stays until
-// closed: a tap or a swipe on it (it takes the touch, nothing under it gets it), a click, or on a TV (and with a
-// keyboard) the first key press, which still does its own job. Only then is it seen.
-import { memo, useEffect, type ReactElement } from 'react';
+// in the order asked, never while an overlay or the launch screen covers the app, under the toasts. It goes when
+// closed (a tap or a swipe on it: it takes the touch, nothing under it gets it; a click; on a TV and with a keyboard the
+// first key press, which still does its own job) or after TIP_S seconds on screen, its line draining to the left. Only
+// then is it seen.
+import { memo, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
@@ -17,6 +18,7 @@ import { useLayerOpen } from './Layer';
 import { Mark, type Mood } from './Mark';
 import { MotionView, useFrom, useTo } from './motion';
 import { Pressable } from './press';
+import { Progress } from './Progress';
 import { color, pe, surface, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
@@ -61,7 +63,7 @@ export interface TipItem {
   /** For screen readers: what it is ("Tip") and what a press does ("Close"). */
   label: string;
   close: string;
-  /** The user closed it: seen. */
+  /** Closed, or its time on screen ran out: seen. */
   seen(): void;
 }
 interface Tips {
@@ -71,6 +73,9 @@ interface Tips {
   leaving?: TipItem;
 }
 export const tips = createStore<Tips>(() => ({ wanted: [] }));
+/** A tip on screen goes by itself after this many seconds (owners, 11 Dec 2026), counted while it shows: held under an
+ *  overlay or withdrawn, it starts again in full the next time it shows. */
+export const TIP_S = 8;
 /** A key closes a tip only once it has shown this long: a press already on its way as the screen opened (a quick run
  *  of them) was no answer to it, and only does its own job. */
 export const TIP_KEY_MS = 1000;
@@ -85,7 +90,7 @@ export function wantTip(item: TipItem): () => void {
   return () => tips.setState((s) => ({ wanted: s.wanted.filter((t) => t !== item) }));
 }
 
-/** The user closed the tip `id`: it is seen, and leaves for EXIT_MS before the next one comes. It leaves for that long
+/** The tip `id` was closed or its time ran out: it is seen, and leaves for EXIT_MS before the next one comes. It leaves for that long
  *  with Animations off too (at once invisible): a browser's click after a tap, hit-tested once the finger is up, must
  *  still land on it, not on what is under it. */
 export function closeTip(id: string): void {
@@ -140,8 +145,7 @@ const styles = themed((u) => ({
   /** The tip's row of the box, the touch passing beside the card: the card is centred in it. */
   tipRow: { alignSelf: 'stretch' as const, alignItems: 'center' as const },
   tip: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     ...(u.stacked ? { width: '92%' as const } : { maxWidth: u.px(1100) }),
     marginTop: u.size(8, 12),
     minHeight: u.size(52, 88),
@@ -153,6 +157,9 @@ const styles = themed((u) => ({
     borderWidth: 1,
     borderColor: color.line2,
   },
+  tipBody: { flexDirection: 'row' as const, alignItems: 'center' as const, alignSelf: 'stretch' as const },
+  /** The draining line, inside the card's padding at its foot. */
+  tipLine: { position: 'absolute' as const, left: u.size(16, 28), right: u.size(14, 24), bottom: u.size(6, 10) },
   tipText: { flexShrink: 1, flexGrow: 1, marginHorizontal: u.size(12, 20) },
   bulb: u.size(20, 30),
   x: u.size(18, 26),
@@ -205,14 +212,30 @@ function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
   );
 }
 
-/** A tip: a card with the bulb, the text and the ✕. All of it is the button that closes it, at the finger's release
- *  wherever it went (a swipe down). It rises as a toast does and leaves sliding 12 pt down as it fades; leaving, it
- *  still takes the touch, so a tap's late click (the web) reaches nothing under it. */
+/** Seconds left of a tip on screen, from TIP_S, down once a second while `on`; at 0 `done` runs once. */
+export function useTipTime(on: boolean, done: () => void): number {
+  const [left, setLeft] = useState(TIP_S);
+  useEffect(() => {
+    if (!on) return undefined;
+    const id = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(id);
+  }, [on]);
+  useEffect(() => {
+    if (on && left === 0) done();
+  }, [on, left, done]);
+  return left;
+}
+
+/** A tip: a card with the bulb, the text and the ✕, its line draining to the left as its time runs out. All of it is
+ *  the button that closes it, at the finger's release wherever it went (a swipe down). It rises as a toast does and
+ *  leaves sliding 12 pt down as it fades; leaving, it still takes the touch, so a tap's late click (the web) reaches
+ *  nothing under it. */
 function Tip({ item, leaving, u }: { item: TipItem; leaving: boolean; u: Ui }): ReactElement {
   const st = styles(u);
   const enter = useFrom({ y: 12, opacity: 0 }, 200);
   const exit = useTo({ y: leaving ? 12 : 0, opacity: leaving ? 0 : 1 }, EXIT_MS);
   const close = (): void => closeTip(item.id);
+  const left = useTipTime(!leaving, close);
   return (
     <MotionView style={[pe.boxNone, st.tipRow, exit as object]}>
       <MotionView style={[pe.boxNone, st.tipRow, enter as object]}>
@@ -225,11 +248,16 @@ function Tip({ item, leaving, u }: { item: TipItem; leaving: boolean; u: Ui }): 
           testID="toast-tip"
           style={st.tip}
         >
-          <Icon name="tip" size={st.bulb} color={color.bone} />
-          <Text variant="body" style={st.tipText}>
-            {item.text}
-          </Text>
-          <Icon name="close" size={st.x} color={color.ash} />
+          <View style={st.tipBody}>
+            <Icon name="tip" size={st.bulb} color={color.bone} />
+            <Text variant="body" style={st.tipText}>
+              {item.text}
+            </Text>
+            <Icon name="close" size={st.x} color={color.ash} />
+          </View>
+          <View style={[pe.none, st.tipLine]} testID="toast-tip-time">
+            <Progress value={left / TIP_S} height={2} />
+          </View>
         </Pressable>
       </MotionView>
     </MotionView>

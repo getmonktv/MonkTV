@@ -66,7 +66,7 @@ per input. Screens only compose them.
   its value as `shown`, that opens a sheet of one option among several; `Confirm`: before what cannot be undone, the focus on Cancel; `NameDialog`: a name, trimmed, `saveLabel`;
   `Actions`: the row of buttons they end with), `FocusList` (`footer`: controls after the rows, brought into view by the remote), `AvatarArt` (a profile
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,
-  `error`, `still`; a one-time tip, `wantTip`, stays until closed: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
+  `error`, `still`; a one-time tip, `wantTip`, goes when closed or after `TIP_S` on screen: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
   video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `SealNumber` (a number in a square, `sealed`: the Seal box for what plays or is pressed; `on="art"`, `bare`), `ReorderList`, `Focusable` and `Ring`;
   a pressable under a mouse shows a wash

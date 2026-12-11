@@ -372,7 +372,7 @@ test.describe('phone', () => {
     const tip = page.getByTestId('toast-tip');
     await expect(tip).toContainText('Pull a page down from its top to search.');
     await shot(page, 'N3-phone-pull-hint', false);
-    // It stays until closed, and takes the tap: nothing under it opens. Seen only then, never again.
+    // Within its 8 s it takes the tap: nothing under it opens. Seen only then, never again.
     expect(((await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints ?? []).includes('pull-search')).toBe(false);
     // Only the card takes the touch: beside it, the page gets it.
     const beside = await tip.evaluate((el) => {

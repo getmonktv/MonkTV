@@ -412,7 +412,8 @@ versions.
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`). A hint is asked for while its screen
   shows it, and only by the page on top (`TopContext`, set by the stack: a page kept below for an edge swipe, which
   its peek renders, or one fading out never asks), through `wantTip` in `ui/Toast.tsx`, withdrawn by the effect's
-  cleanup, and marked seen only when the user closes the tip, never when it shows: a tip under an overlay, the launch
+  cleanup, and marked seen only when the user closes the tip or its 8 s on screen run out (`TIP_S`, `useTipTime`:
+  remounted when it shows again, so held or withdrawn it starts again in full), never when it shows: a tip under an overlay, the launch
   screen, another tip or a screen already left was marked seen before and never came back. The shell's `Toasts` shows
   the first asked for unless the layer is open (`useLayerOpen`) or the launch copy shows (`hold`). Trap:
   react-native-web applies `pointerEvents` only from `StyleSheet.create`; inline, `'box-none'` is no CSS value and the

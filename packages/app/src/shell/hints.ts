@@ -7,7 +7,7 @@ import { wantTip } from '../ui/Toast';
 import { shellStrings } from './strings';
 
 /** A one-time hint (a held press the user could not guess), the first time `when` holds on this profile: a tip that
- *  stays until the user closes it, then never again. Asked for while `when` holds and its page is the one on top (a
+ *  goes when the user closes it or after TIP_S seconds on screen, then never again. Asked for while `when` holds and its page is the one on top (a
  *  page kept below for an edge swipe, or fading out, never asks): a page left before the tip was closed takes it away,
  *  and it shows the next time. */
 export function useHintToast(id: string, text: string, when: boolean): void {

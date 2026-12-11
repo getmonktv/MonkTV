@@ -176,7 +176,8 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 - **Success toast**: the toast enters as today (y 12 → 0 + fade, 200) with the mark already Awake: no second animation.
 - **Tip**: enters as a toast (y 12 → 0 + fade, 200 ENTER); closed, it slides 12 pt down as it fades (200 MOVE), still
   taking the touch, and the next tip waits for that. Animations off and `lowEnd`: it is gone from sight at once and
-  still takes the touch for those 200 ms. Nothing moves while it stays: no countdown line.
+  still takes the touch for those 200 ms. While it shows, its line drains to the left once a second (Up Next's bar's
+  steps, no tween: nothing runs between ticks, so slow TVs pay a repaint a second), with Animations off too.
 - **Exit dialog**: the dialog enters (220) and the mark goes Awake → Still (120 crossfade).
 - **Wrong PIN**: the line appears with one nudge, translateX 6 → 0, 200 ENTER.
 - **Sheets and dialogs** (sheets: owners, 8 Dec 2026): a sheet slides up from fully below the screen to rest (`enter`
