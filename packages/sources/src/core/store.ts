@@ -224,6 +224,21 @@ export async function secretSet(id: string, value: unknown, name = ''): Promise<
   await platform.secrets.set(secretKey(id, name), JSON.stringify(value));
 }
 
+/** Credentials taken out of stored links (`core/url` seal): value → reference, its index. Loaded once per source and
+ *  only ever appended to, so references in rows stored before stay valid. */
+export function sealTable(id: string): Promise<Map<string, number>> {
+  return memo(id, 'vals', async () => {
+    const t = new Map<string, number>();
+    ((await secretGet<string[]>(id, 'vals')) ?? []).forEach((v, i) => t.set(v, i));
+    return t;
+  });
+}
+
+/** Stores the table; the rows that refer to it are saved after it. */
+export function saveSealTable(id: string, t: Map<string, number>): Promise<void> {
+  return secretSet(id, Array.from(t.keys()), 'vals');
+}
+
 /** The source's main secret (its login or link), read once; a SourceError (`reason`, `missing`) when none is stored. */
 export async function saved<T>(id: string, reason: SourceErrorReason, missing: string): Promise<T> {
   const v = await memo(id, 'saved', () => secretGet<T>(id));

@@ -7,7 +7,7 @@ import type { GuideLinks, LiveRow, Save } from '../core/library';
 import { formatOfExt } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
-import { forget, memo, saved, secretGet, secretSet, setEpg } from '../core/store';
+import { saved, saveSealTable, sealTable, secretSet, setEpg } from '../core/store';
 import { brand, parseXtreamPath, unseal } from '../core/url';
 import { pad } from '../core/util';
 import { SourceError } from '../types';
@@ -93,17 +93,14 @@ function expandCatchup(src: string, start: number, duration: number, now: number
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
   const playlist = (): Promise<Saved> => saved(id, 'not-a-source', 'This source has no playlist stored. Add it again.');
-  const values = (): Promise<string[]> => memo(id, 'vals', async () => (await secretGet<string[]>(id, 'vals')) ?? []);
 
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const s = await playlist();
     // Seeded with the earlier values, so references in rows stored before stay valid.
-    const table = new Map<string, number>();
-    (await values()).forEach((v, i) => table.set(v, i));
+    const table = await sealTable(id);
     m.stage('playlist', false);
     const p = await fetchPlaylist(s.url, signal, id, table, m);
-    await secretSet(id, Array.from(table.keys()), 'vals');
-    forget(id, 'vals');
+    await saveSealTable(id, table);
     await save('live', p.live);
     await save('movies', p.movies);
     await save('series', p.series);
@@ -114,7 +111,7 @@ export function open(entry: SourceEntry): Source {
   async function stream(key: string, _signal: AbortSignal, { catchup, ts }: StreamOptions = {}): Promise<Stream> {
     const row = await rowByKey(id, key);
     if (!row || !row.url) throw new StreamError('not-found', 'This item is no longer in the playlist.');
-    const vals = await values();
+    const vals = Array.from((await sealTable(id)).keys());
     let url = unseal(row.url, vals);
     let format: Format = row.format ?? 'other';
     const live = 'id' in row;

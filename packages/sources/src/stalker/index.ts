@@ -11,7 +11,7 @@ import type { EpisodeRow, GuideLinks, LiveRow, MovieRow, Save, SeriesRow } from 
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
-import { kvGet, kvSet, memo, memoRecent, saved, secretGet, secretSet, state } from '../core/store';
+import { kvGet, kvSet, memoRecent, saved, saveSealTable, sealTable, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, resolveUrl, seal, unseal } from '../core/url';
 import { isAbort, obj, raceAbort } from '../core/util';
@@ -522,21 +522,13 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
   const login = (): Promise<Login> => saved(id, 'auth', 'This portal has no login stored. Add it again.');
-  /** Credentials taken out of stored commands; a reference is its index. */
-  const table = (): Promise<Map<string, number>> =>
-    memo(id, 'vals', async () => {
-      const t = new Map<string, number>();
-      ((await secretGet<string[]>(id, 'vals')) ?? []).forEach((v, i) => t.set(v, i));
-      return t;
-    });
-  const saveTable = (t: Map<string, number>): Promise<void> => secretSet(id, Array.from(t.keys()), 'vals');
 
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     m.stage('account', false);
     const l = await login();
     const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
     const endpoint = (await session(id, l, signal)).endpoint;
-    const vals = await table();
+    const vals = await sealTable(id);
     m.stage('live', false);
     const genres = new Map<string, string>();
     for (const g of pageOf(await ask({ type: 'itv', action: 'get_genres' })).items) {
@@ -582,7 +574,7 @@ export function open(entry: SourceEntry): Source {
       );
     seenLive.clear();
     // Rows are stored after the credentials their commands refer to.
-    await saveTable(vals);
+    await saveSealTable(id, vals);
     await save('live', live);
 
     /** Rows of one section: all at once ('*'), or category by category when that gives nothing. */
@@ -618,7 +610,7 @@ export function open(entry: SourceEntry): Source {
       const cmd = storeCmd(o.cmd, false, l, endpoint, vals);
       if (cmd) movies.push({ key: `m:${vid}`, format: formatOfExt(extOfCmd(cmd)), url: cmd, ...named(o, vid) });
     });
-    await saveTable(vals);
+    await saveSealTable(id, vals);
     await save('movies', movies);
     m.stage('series', false);
     await section('series', (o) => show(o, `s:${str(o.id)}`));
@@ -635,7 +627,7 @@ export function open(entry: SourceEntry): Source {
       const l = await login();
       const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
       const endpoint = (await session(id, l, signal)).endpoint;
-      const vals = await table();
+      const vals = await sealTable(id);
       const type = key.charAt(0) === 'v' ? 'vod' : 'series';
       const base: Params = { type, action: 'get_ordered_list', movie_id: key.slice(2) };
       const seasons: J[] = [],
@@ -677,7 +669,7 @@ export function open(entry: SourceEntry): Source {
           });
         }
       }
-      await saveTable(vals);
+      await saveSealTable(id, vals);
       await kvSet(id, `si:${key}`, { at: Date.now(), eps });
       return eps;
     });
@@ -713,7 +705,10 @@ export function open(entry: SourceEntry): Source {
       files.filter((o) => str(o.id) === epId && str(o.cmd))[0] ||
       files.filter((o) => str(o.cmd) && !flag(o.is_episode) && o.series_number === undefined)[0];
     if (!file) throw notFound();
-    return { cmd: storeCmd(file.cmd, false, l, (await session(id, l, signal)).endpoint, await table()) || '', series };
+    return {
+      cmd: storeCmd(file.cmd, false, l, (await session(id, l, signal)).endpoint, await sealTable(id)) || '',
+      series,
+    };
   }
 
   async function stream(key: string, signal: AbortSignal, opts?: StreamOptions): Promise<Stream> {
@@ -730,7 +725,7 @@ export function open(entry: SourceEntry): Source {
         if ('id' in row) type = 'itv';
         cmd = row.url;
       }
-      cmd = unseal(cmd, Array.from((await table()).keys()));
+      cmd = unseal(cmd, Array.from((await sealTable(id)).keys()));
       const s = await session(id, l, signal);
       let raw: string;
       if (cmd.charAt(0) === '=') raw = cmd.slice(1).split('{mac}').join(enc(l.mac));
