@@ -259,7 +259,7 @@ export function fromBase64(t: string): Uint8Array {
   return b;
 }
 
-/** In memory only: tests, and browsers that block every storage. */
+/** In memory only: Node and tests. */
 export function memoryKv(): Kv {
   const m = new Map<string, string | Uint8Array>();
   return {

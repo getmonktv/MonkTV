@@ -7,6 +7,8 @@ import { decode, encode, fromBase64, toBase64 } from '../common';
 import type { Kv, SecretStore } from '../types';
 
 interface Raw {
+  /** Values are kept as given, never gzipped. */
+  plain?: boolean;
   get(k: string): Promise<unknown>;
   set(k: string, v: unknown): Promise<void>;
   del(k: string): Promise<void>;
@@ -133,10 +135,12 @@ function localStore(ls: Storage, prefix: string): Raw {
   };
 }
 
-/** In memory only, when every storage is blocked. Bytes come back as a copy, as from a real store. */
+/** In memory only, when every storage is blocked. Bytes come back as a copy, as from a real store. Nothing is
+ *  gzipped: in memory it would only cost each page read a gunzip. */
 function memoryStore(): Raw {
   const m = new Map<string, unknown>();
   return {
+    plain: true,
     get: async (k) => {
       const v = m.get(k);
       return v instanceof Uint8Array ? new Uint8Array(v) : v;
@@ -166,7 +170,10 @@ export function browserStorage(name = 'monktv'): { kv: Kv; secrets: SecretStore 
   return {
     kv: {
       get: async <T>(k: string) => decode<T>(await unpack(await (await open()).kv.get(k))),
-      set: async (k, v) => (await open()).kv.set(k, await pack(encode(v))),
+      set: async (k, v) => {
+        const s = (await open()).kv;
+        return s.set(k, s.plain ? encode(v) : await pack(encode(v)));
+      },
       del: async (k) => (await open()).kv.del(k),
     },
     secrets: {
