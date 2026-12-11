@@ -91,12 +91,18 @@ function timeZone(): string {
   }
 }
 
-/** The MAC as typed or percent-encoded, in any case. */
-const macRe = (mac: string): RegExp => new RegExp(mac.split(':').join('(?::|%3A)'), 'gi');
+const macRes = new Map<string, RegExp>();
+/** The MAC as typed or percent-encoded, in any case. One global pattern per MAC, so only for replace() and search(),
+ *  which ignore its lastIndex. */
+function macRe(mac: string): RegExp {
+  let re = macRes.get(mac);
+  if (!re) macRes.set(mac, (re = new RegExp(mac.split(':').join('(?::|%3A)'), 'gi')));
+  return re;
+}
 
 /** Whether `s` holds one of the user's identity values. */
 function hasIdentity(s: string, l: Login): boolean {
-  if (macRe(l.mac).test(s)) return true;
+  if (s.search(macRe(l.mac)) >= 0) return true;
   let plain = s;
   try {
     plain = decodeURIComponent(s);
