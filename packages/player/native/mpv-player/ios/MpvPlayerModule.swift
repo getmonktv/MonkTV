@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import VideoToolbox
 
 /// What the player says (gate.ts PipNow).
 struct PipState: Record {
@@ -11,7 +12,10 @@ struct PipState: Record {
 public class MpvPlayerModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MpvPlayer")
-    // Picture in picture (Pip.swift, src/native/pip.ts): the view that plays now owns AVKit's window.
+    // Whether this device decodes AV1 in hardware (video.ios.ts engineFor: AVPlayer plays it, else mpv). A fixed fact.
+    Constant("av1") { () -> Bool in VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) }
+    // Picture in picture (Pip.swift for mpv, AvPip for AVPlayer; src/native/pip.ts): the view that plays now owns AVKit's
+    // window.
     Events("pip", "command")
     OnCreate {
       #if os(iOS)
@@ -58,6 +62,27 @@ public class MpvPlayerModule: Module {
       }
       AsyncFunction("option") { (v: MpvPlayerView, name: String, value: String) in v.option(name, value) }
       AsyncFunction("stop") { (v: MpvPlayerView, promise: Promise) in v.stop { promise.resolve($0) } }
+    }
+
+    // AVPlayer (AvPlayerView.swift): the same props, events and functions, so mpv.ts drives both. After mpv's view, which
+    // stays the module's default one (requireNativeView('MpvPlayer')).
+    View(AvPlayerView.self) {
+      Events("onState", "onFailure", "onTime", "onDuration", "onTracks")
+      Prop("source") { (v: AvPlayerView, s: MpvSource) in if v.source == nil { v.source = s } }
+      Prop("paused", false) { (v: AvPlayerView, p: Bool) in v.paused = p }
+      Prop("muted", false) { (v: AvPlayerView, m: Bool) in v.muted = m }
+      Prop("volume", 100.0) { (v: AvPlayerView, x: Double) in v.volume = x }
+      Prop("fit", "contain") { (v: AvPlayerView, f: String) in v.fit = f }
+      OnViewDidUpdateProps { (v: AvPlayerView) in v.start() }
+
+      AsyncFunction("setPaused") { (v: AvPlayerView, paused: Bool) in v.setPaused(paused) }
+      AsyncFunction("seek") { (v: AvPlayerView, seconds: Double) in v.seek(seconds) }
+      AsyncFunction("select") { (v: AvPlayerView, type: String, id: String) in v.select(type, id) }
+      AsyncFunction("addSubtitle") { (v: AvPlayerView, text: String, name: String, title: String, lang: String) in
+        v.addSubtitle(text, name, title, lang)
+      }
+      AsyncFunction("option") { (v: AvPlayerView, name: String, value: String) in v.option(name, value) }
+      AsyncFunction("stop") { (v: AvPlayerView, promise: Promise) in v.stop { promise.resolve($0) } }
     }
   }
 }

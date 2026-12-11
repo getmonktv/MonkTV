@@ -80,6 +80,8 @@ const GESTURES: Marker[] = [
 const HAPTICS: Marker[] = [['expo-haptics', /ExpoHaptics/]];
 // A profile's photo from the system's picker: phones, tablets and Android TV (tvOS has no photo library).
 const PHOTO: Marker[] = [['expo-image-picker', /ExponentImagePicker/]];
+// AVPlayer's view (player's video.ios.ts): iPhone, iPad and Apple TV only.
+const AVPLAYER: Marker[] = [['AVPlayer view', /AvPlayerView/]];
 const NATIVE_ONLY: Marker[] = [
   ...PHONE_INPUT,
   ...NATIVE_MARK,
@@ -88,6 +90,7 @@ const NATIVE_ONLY: Marker[] = [
   ...GESTURES,
   ...HAPTICS,
   ...PHOTO,
+  ...AVPLAYER,
   ['expo-video', /ExpoVideo/],
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
@@ -205,10 +208,11 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
           ? EXTRACT
           : [...EXTRACT, ...GESTURES, ...HAPTICS, ...PHOTO]),
       ...(name === 'ios' ? APPLE : tvos ? APPLE.filter(([l]) => l === 'expo-video') : []),
+      ...(name === 'ios' || tvos ? AVPLAYER : []),
     ];
     const deny = [
       ...NATIVE_DENY,
-      ...(name === 'ios' ? [] : tvos ? APPLE.filter(([l]) => l !== 'expo-video') : APPLE),
+      ...(name === 'ios' ? [] : tvos ? APPLE.filter(([l]) => l !== 'expo-video') : [...APPLE, ...AVPLAYER]),
       ...WEBVIEW,
       ...(tv || tvos ? [...GESTURES, ...HAPTICS] : []),
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),

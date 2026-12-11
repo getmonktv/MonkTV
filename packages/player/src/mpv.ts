@@ -42,7 +42,8 @@ export interface MpvProps {
   onTracks: On<{ json: string }>;
 }
 interface MpvTrack {
-  id: number;
+  /** mpv's number; AVPlayer's view names its own (a0, t0, x1). */
+  id: number | string;
   type: string;
   title?: string;
   lang?: string;
@@ -96,7 +97,9 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
   };
 }
 
-function Video(p: VideoProps & { MpvView: ComponentType<MpvProps> }) {
+/** `fallback`: the view closed its source and confirmed it, before the first picture, because its engine cannot play
+ *  it (iOS: AVPlayer, video.ios.ts); another view plays the same stream. */
+export function Video(p: VideoProps & { MpvView: ComponentType<MpvProps>; fallback?: () => void }) {
   const { MpvView } = p;
   const ref = useRef<MpvRef>(null);
   const s = p.stream;
@@ -216,7 +219,8 @@ function Video(p: VideoProps & { MpvView: ComponentType<MpvProps> }) {
       } else if (state === 'ended') ev({ type: 'ended' });
       else if (state === 'seekFailed') seeked();
     },
-    onFailure: ({ nativeEvent: { kind, status: code } }) => ev({ type: 'error', error: failure(kind, code) }),
+    onFailure: ({ nativeEvent: { kind, status: code } }) =>
+      kind === 'fallback' && p.fallback ? p.fallback() : ev({ type: 'error', error: failure(kind, code) }),
     onDuration: ({ nativeEvent: { seconds } }) => {
       now.duration = seconds;
     },

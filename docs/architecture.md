@@ -61,7 +61,8 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   into the one for someone else's stream, with Retry. API calls only, never a stream.
 - A film sends only its first request to its URL; later ones (index, seeks, resume) go to where it redirected, because
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live
-  (iOS `HttpSource.swift`, Android `StreamConnections.kt`; Chromium's `<video>` does it by itself). Samsung's AVPlay
+  (iOS `AvLoader.swift` under AVPlayer and `HttpSource.swift` under mpv, Android `StreamConnections.kt`; Chromium's
+  `<video>` does it by itself). Samsung's AVPlay
   does its own requests and cannot be told: whether it goes back to the given URL is an open item (docs/handoff.md).
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
@@ -72,6 +73,25 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   is `refused`. That JSON holds the URL and the HTTP headers: only the status, the Content-Type (of the last answer, past
   a panel's redirect), the curl code and the codec names are read. A hidden app closes it (the gate), never AVPlay's suspend/restore (restore reuses the stored
   URL, maybe a one-shot token).
+- **iPhone, iPad, Apple TV** (`native/video.ios.ts`, `packages/player/native/mpv-player/ios`): AVPlayer
+  (`AvPlayerView.swift`) plays HLS and MP4; mpv (`MpvPlayerView.swift`) plays MPEG-TS (AVPlayer cannot play an endless
+  one: Xtream live and catch-up stay TS), MKV and the rest, HLS that needs headers other than the User-Agent, and the
+  codecs the catalog names that AVPlayer does not decode (`engineFor`, from `Stream.format`, its headers and
+  `Stream.codecs`; AV1 only where `VTIsHardwareDecodeSupported`). Both views speak the same props and events, driven by
+  `mpv.ts`, and share one native registry (`Streams` in `MpvCore.swift`): a view's start closes and confirms every
+  source of either engine first (3 s, else 'network'). AVPlayer's network is `AvLoader`, its asset's resource loader
+  (the URL with `monk+` before it): one URLSession of its own, one request at a time (a file's newer range goes first,
+  the older one goes on from where it got to after it), the HTTP status, the `notMedia` check (Content-Type, an MP4's
+  first box) and the redirect rule. Closed: `pause`, `cancelLoading`, the item removed, every loading request refused,
+  the task cancelled, then `finishTasksAndInvalidate`, confirmed by `didBecomeInvalidWithError` (which comes after the
+  last task's last delegate call). Before its first picture, if AVPlayer cannot read or decode media that answered 2xx
+  (AVError -11821, -11828, -11829, -11833, -11853, -11855, -11864, or a file's video track not playable), the view
+  closes and confirms, then says `fallback` and mpv's view plays the same stream inside the same open; never after a
+  refusal. AirPlay is off (a receiver would fetch the media itself). A segment AVFoundation itself refused (its error
+  log's HTTP status) ends the stream at once, as mpv's HLS does.
+  Trap: HLS segments are AVFoundation's own requests (a segment's loading request accepts only a redirect), so the
+  playlists AvLoader serves point to them directly; their end after a close cannot be confirmed, the same limit as
+  mpv's own HLS. Only the playlists and a file's bytes are ours.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them), except Media3 and Vega
   (`controls.subtitleFiles` false: the app does not ask the add-ons there); the video's own tracks carry what the
@@ -109,8 +129,9 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   again; Back to live seeks to the end of what the stream holds when that reaches the edge, else opens the channel
   again through `playChannel` (closed first, as every open). Over a past programme it always opens the channel.
 - **Pausing live** keeps the one connection: the engine stops reading once it holds `LIVE_BUFFER_S` (30 s) ahead (web:
-  hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, Media3 its
-  default, never reported; AVPlay has no such cap), and plays on from there. `behind` is the wall clock against the
+  hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, AVPlayer's
+  `preferredForwardBufferDuration` 30 s (a preference, not measured), Media3 its default, never reported; AVPlay has no
+  such cap), and plays on from there. `behind` is the wall clock against the
   picture's since the first picture. A live seek goes only inside what the stream holds (`back`/`ahead`: hls.js's
   playlist window, mpegts.js's buffer, 60 s back; AVPlay's HLS DVR window, `GET_LIVE_DURATION`; other native engines
   0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
@@ -122,7 +143,8 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 show the same level); the video stays at its full level. Elsewhere it is the video's own (`videoVolume` in
 `gate.ts`), kept across opens; undefined where none can be set (iOS browsers, Node). TV builds link no
 `system-volume` (`apps/native/app.config.ts`). Trap: a volume library that sets the audio session (Ambient, mixing
-with others) would let the silent switch mute the video: the session is mpv's, so the module never touches it (picture in picture only puts mpv's own back, below).
+with others) would let the silent switch mute the video: the session is the player's (`.playback`, `.moviePlayback`: mpv
+sets it, AVPlayer's view too), so the module never touches it (picture in picture only puts it back, below).
 Where each platform stands: docs/platforms.md (The player's volume).
 
 **Picture in picture** (`playback.pip`, `state().pip`; `pip` says how): a browser's own window, the desktop's window
@@ -133,7 +155,12 @@ closed), closes it when the window closes while the app is hidden, and keeps it 
 float by itself, paused, a title of known length, a next episode) and turns the window's buttons into its own calls
 (`command`: play, pause, skip ±10 s over a title, next episode). `native/pip.ts` maps both phone modules:
 
-- **iPhone, iPad** (`mpv-player/ios/Pip.swift`): AVKit floats only an `AVSampleBufferDisplayLayer` (iOS 15+), and a
+- **iPhone, iPad over AVPlayer** (`AvPlayerView.swift`'s `AvPip`): AVKit's own `AVPictureInPictureController` on the
+  view's `AVPlayerLayer`. Its buttons act on AVPlayer directly (the view reports the change as paused or resumed), its
+  skip interval is AVKit's, and over live `requiresLinearPlayback` hides the skips. The button asks only once the layer
+  shows a picture and AVKit says possible (2 s, else why not); a floating stream does not close in the background, the
+  window's ✕ there closes it natively.
+- **iPhone, iPad over mpv** (`mpv-player/ios/Pip.swift`): AVKit floats only an `AVSampleBufferDisplayLayer` (iOS 15+), and a
   background app may not use the GPU, so mpv's MoltenVK output cannot be floated. While it floats, mpv switches its own
   video output at runtime to `vo=libmpv` with the software renderer (its render context made first; decoding becomes
   VideoToolbox with a copy back, `hwdec=videotoolbox,videotoolbox-copy`, or FFmpeg's): each frame is drawn by the CPU
@@ -591,8 +618,9 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   card opens the title page, never plays); "Type on your phone" (`platform.phoneInput`): a one-time HTTP server on the
   TV's LAN address with a 128-bit token, private peers only, one POST, closed on Back, answer, 10 min or hide. The phone
   page never shows a value.
-- **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), mpv engine, Siri Remote through react-native-tvos;
-  Menu is Back.
+- **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), AVPlayer with mpv for the rest (as iPhone), Siri
+  Remote through react-native-tvos; Menu is Back. On ready AVPlayer's view hands the TV the video's display criteria
+  (`avDisplayManager`: frame rate and dynamic range, when the user's Match Content allows), and clears them on close.
 - **Web targets**: serve the web build over `http://` for IPTV (https pages block http streams). Chromium 68 (TVs,
   http://) lacks Web Locks, Wake Lock, `crypto.subtle`, `randomUUID`, `AbortSignal.any/timeout`: feature-detect.
   webOS 3 and 4 (Chromium 38, 53) also lack `Element.scrollTo`/`scrollBy` with options, `Node.isConnected` and

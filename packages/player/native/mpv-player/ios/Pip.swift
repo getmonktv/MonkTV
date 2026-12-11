@@ -37,9 +37,19 @@ struct PipNow {
 /// drawn again. Not the frames' layer itself: AVKit draws its "playing in picture in picture" placeholder on it, and
 /// fades it out only after the window has gone. While the window floats the Metal layer is hidden: back in the app
 /// from its icon, the player shows that placeholder (as AVKit's own players), not the picture from before.
-final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
+/// AVKit's window of the view that plays now, mpv's (Pip) or AVPlayer's (AvPip).
+protocol Floater: AnyObject {
+  /// From willStart to didStop.
+  var on: Bool { get }
+  /// The player's button: true (it floats), false, or why AVKit did not float it.
+  func set(_ want: Bool, _ done: @escaping (Any) -> Void)
+  /// What JavaScript said changed (Pip.now).
+  func apply()
+}
+
+final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate, Floater {
   /// The view that plays now (main thread), and what JavaScript last said.
-  static weak var current: Pip?
+  static weak var current: Floater?
   static var now = PipNow()
   /// The module's events ("pip", "command").
   static var emit: ((String, [String: Any]) -> Void)?
@@ -243,7 +253,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   /// AVKit floats only an app whose sound plays: `.playback`, not mixed with others, active. mpv sets it so when its
   /// sound starts (ao_audiounit: `.playback`, `.moviePlayback`, no options), but expo-video (the trailers) sets
   /// `.mixWithOthers` again whenever none of its players is heard. So it is set back to mpv's own here.
-  private static func session() -> [String: Any]? {
+  static func session() -> [String: Any]? {
     let s = AVAudioSession.sharedInstance()
     if s.category != .playback || s.categoryOptions.contains(.mixWithOthers) {
       do { try s.setCategory(.playback, mode: .moviePlayback, options: []) }
@@ -254,7 +264,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   }
 
   /// What JavaScript gets for a refusal (pip.ts): `why` and, for a bug report, `detail` (codes, never a link).
-  private static func refusal(_ why: String, _ detail: String? = nil) -> [String: Any] {
+  static func refusal(_ why: String, _ detail: String? = nil) -> [String: Any] {
     var r: [String: Any] = ["why": why]
     if let d = detail { r["detail"] = d }
     return r

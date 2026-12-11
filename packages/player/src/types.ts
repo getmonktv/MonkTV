@@ -38,6 +38,9 @@ export interface Stream {
   /** Listed with the video's own text tracks where `controls.subtitleFiles` (web, iOS, Apple TV and desktop; Android
    *  and Vega list only the video's own). */
   subtitles?: Subtitle[];
+  /** The codecs the catalog says the file has (a candidate's MediaInfo: 'HEVC', 'VP9'; 'EAC3', 'DTS-HD MA'), never
+   *  fetched. iOS and Apple TV give what AVPlayer cannot decode to mpv. */
+  codecs?: { video?: string; audio?: string };
 }
 
 export type FailReason =
@@ -214,9 +217,10 @@ export interface Volume {
 
 /** Picture in picture: the picture plays on in a small window over other apps, from a button of the player.
  *  - 'system': the system's own window, with its own buttons. Browsers: play/pause, and 10 s back and forward over a
- *    title, from the Media Session; the page stays as it is. Phones and tablets (iPhone, iPad: AVKit's window fed with
- *    mpv's frames; Android: the activity's own window): also by itself when the user leaves the app while a stream
- *    plays (not paused), with play/pause and 10 s back and forward over a title, and on Android the next episode.
+ *    title, from the Media Session; the page stays as it is. Phones and tablets (iPhone, iPad: AVKit's window over
+ *    AVPlayer, or fed with mpv's frames; Android: the activity's own window): also by itself when the user leaves the
+ *    app while a stream plays (not paused), with play/pause and skips over a title (AVKit's own interval over AVPlayer,
+ *    else 10 s), and on Android the next episode.
  *    Entering it keeps the same stream; closing the window closes it; restoring brings back the full player.
  *  - PipWindow: the app's own window becomes that small window, always on top (desktop); the app draws its few
  *    controls in it.
@@ -261,9 +265,10 @@ export interface Preferences {
  *   panels count a connection for every redirect they hand out. If that target fails (401, 403, 404, 410, 5xx, no
  *   answer), the next request goes to the given URL once more for a fresh redirect: one chance per playback, never in
  *   parallel. Live streams never reuse a redirect (it may carry a one-shot token). Native: the HTTP layer does it
- *   (HttpSource on iOS, StreamConnections on Android). Android never sends Authorization to another origin; iOS drops
- *   it on the requests to the target, but FFmpeg follows the first request's redirect itself, with every header, and
- *   reports a 410 like any 4xx it does not name (not stale there: the film ends). Chromium's <video> keeps the
+ *   (iOS: AvLoader under AVPlayer, HttpSource under mpv; Android: StreamConnections). Android and AvLoader never send
+ *   Authorization to another origin; HttpSource drops it on the requests to the target, but FFmpeg follows the first
+ *   request's redirect itself, with every header, and reports a 410 like any 4xx it does not name (not stale there:
+ *   the film ends). Chromium's <video> keeps the
  *   redirect of its resource by itself (measured in headless Chromium only, not on webOS); there a failing
  *   target ends the playback as 'network'.
  * - A trailer borrows the one video through lend(); it never plays beside a stream.

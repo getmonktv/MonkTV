@@ -7,15 +7,18 @@ import { createNativeEngine, type NativeEvent, type NativeVideo, type VideoProps
 import { failure as androidFailure, subtitleStyle as androidSubs } from '../src/native/video.android';
 import { failure as iosFailure } from '../src/mpv';
 import { command as pipCommand } from '../src/native/pip';
-import { video as ios } from '../src/native/video.ios';
+import { engineFor, video as ios } from '../src/native/video.ios';
 import { DEFAULT_SUBTITLE_STYLE, type Stream, StreamError } from '../src/types';
 
-/** The iOS native view: its last props, and its ref methods as mocks. */
+/** The iOS native views (mpv's and AVPlayer's): the last props, which one they went to, and the ref methods as mocks. */
 const mpv = vi.hoisted(() => ({
+  view: '' as string,
+  mounts: [] as string[],
   props: undefined as
     | undefined
     | {
         onState(e: { nativeEvent: { state: string } }): void;
+        onFailure(e: { nativeEvent: { kind: string; status?: number } }): void;
         onTracks(e: { nativeEvent: { json: string } }): void;
         onDuration(e: { nativeEvent: { seconds: number } }): void;
         source: { options: Record<string, string> };
@@ -31,12 +34,18 @@ const mpv = vi.hoisted(() => ({
   },
 }));
 vi.mock('expo', async () => {
-  const { forwardRef, useImperativeHandle } = await import('react');
-  const MpvView = forwardRef((props: NonNullable<typeof mpv.props>, ref) => {
-    mpv.props = props;
-    useImperativeHandle(ref, () => mpv.ref);
-    return null;
-  });
+  const { forwardRef, useImperativeHandle, useLayoutEffect } = await import('react');
+  const view = (name: string) =>
+    forwardRef((props: NonNullable<typeof mpv.props>, ref) => {
+      mpv.props = props;
+      mpv.view = name;
+      useImperativeHandle(ref, () => mpv.ref);
+      useLayoutEffect(() => {
+        mpv.mounts.push(name);
+      }, []);
+      return null;
+    });
+  const views: Record<string, unknown> = { MpvPlayer: view('mpv'), AvPlayerView: view('av') };
   const module = {
     addListener: () => ({ remove: () => undefined }),
     floating: () => false,
@@ -46,7 +55,7 @@ vi.mock('expo', async () => {
   return {
     requireNativeModule: () => module,
     requireOptionalNativeModule: () => null,
-    requireNativeView: () => MpvView,
+    requireNativeView: (module: string, name?: string) => views[name ?? module],
   };
 });
 vi.mock('react-native', () => ({
@@ -319,11 +328,106 @@ describe('iOS adjustments and subtitle look', () => {
     pb.adjust({ speed: 1.5, audioDelay: -0.2 });
     pb.setPreferences({ audio: [], text: 'off', subtitles: { ...DEFAULT_SUBTITLE_STYLE, size: 150, position: 10 } });
     for (let i = 0; i < 3; i++) await tick();
+    // No delays on Apple builds (controls): AVPlayer has none, and a fallback to mpv must not show more.
     expect(mpv.ref.option.mock.calls).toEqual([
       ['speed', '1.5'],
-      ['audio-delay', '-0.2'],
       ['sub-pos', '90'],
     ]);
+    root.unmount();
+  });
+});
+
+describe('iOS engine: AVPlayer, mpv for the rest', () => {
+  const s = (format: Stream['format'], more: Partial<Stream> = {}): Stream => ({
+    url: 'http://x/a',
+    format,
+    live: false,
+    ...more,
+  });
+
+  it('picks it from the stream alone, before anything opens', () => {
+    expect(engineFor(s('hls'))).toBe('av');
+    expect(engineFor(s('mp4'))).toBe('av');
+    expect(engineFor(s('ts', { live: true }))).toBe('mpv'); // AVPlayer cannot play an endless TS
+    expect(engineFor(s('mkv'))).toBe('mpv');
+    expect(engineFor(s('other'))).toBe('mpv');
+    expect(engineFor(s('hls', { headers: { 'User-Agent': 'x' } }))).toBe('av');
+    expect(engineFor(s('hls', { headers: { Referer: 'x' } }))).toBe('mpv'); // segments could not carry it
+    expect(engineFor(s('mp4', { headers: { Referer: 'x' } }))).toBe('av'); // every request of a file is ours
+    expect(engineFor(s('mp4', { codecs: { video: 'HEVC', audio: 'EAC3' } }))).toBe('av');
+    expect(engineFor(s('mp4', { codecs: { video: 'VP9' } }))).toBe('mpv');
+    expect(engineFor(s('mp4', { codecs: { video: 'MPEG2' } }))).toBe('mpv');
+    expect(engineFor(s('mp4', { codecs: { audio: 'DTS-HD MA' } }))).toBe('mpv');
+    expect(engineFor(s('mp4', { codecs: { audio: 'TrueHD' } }))).toBe('mpv');
+    expect(engineFor(s('mp4', { codecs: { video: 'AV1' } }), false)).toBe('mpv');
+    expect(engineFor(s('mp4', { codecs: { video: 'AV1' } }), true)).toBe('av');
+  });
+
+  async function play(stream: Stream) {
+    mpv.mounts = [];
+    const { engine, VideoSurface } = createNativeEngine(ios);
+    const root = createRoot(document.createElement('div'));
+    root.render(createElement(VideoSurface));
+    await tick();
+    const pb = createPlayback(engine, platform);
+    const r = pb.open(async () => stream);
+    for (let i = 0; i < 5; i++) await tick();
+    return { pb, r, root };
+  }
+  const film: Stream = { url: 'http://x/movie/9.mp4', format: 'mp4', live: false, startAt: 30 };
+
+  it("AVPlayer's view closed its source and says so: mpv's view plays the same stream in the same open", async () => {
+    const { pb, r, root } = await play(film);
+    expect(mpv.view).toBe('av');
+    mpv.props!.onFailure({ nativeEvent: { kind: 'fallback' } });
+    for (let i = 0; i < 3; i++) await tick();
+    expect(mpv.mounts).toEqual(['av', 'mpv']);
+    expect(mpv.props!.source).toMatchObject({ uri: film.url, format: 'mp4', start: 30 });
+    expect(pb.state().status).toBe('opening'); // not an error: the open still waits
+    mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+    expect(await r).toEqual({ ok: true });
+    root.unmount();
+  });
+
+  it('a refusal is never a fallback: it ends the open and mpv never mounts', async () => {
+    for (const kind of ['http', 'notMedia', 'stillOpen', 'network']) {
+      const { r, root } = await play(film);
+      mpv.props!.onFailure({ nativeEvent: { kind, status: kind === 'http' ? 403 : undefined } });
+      expect(await r).toMatchObject({ ok: false });
+      await tick();
+      expect(mpv.mounts).toEqual(['av']);
+      root.unmount();
+    }
+  });
+
+  it("lists AVPlayer's own tracks and a subtitle file under the ids mpv.ts knows", async () => {
+    const withSubs: Stream = {
+      ...film,
+      subtitles: [{ url: 'http://subs/it.srt', label: 'Italiano', language: 'it', format: 'srt' }],
+    };
+    const { pb, r, root } = await play(withSubs);
+    mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+    await r;
+    mpv.props!.onTracks({
+      nativeEvent: {
+        json: JSON.stringify([
+          { id: 'a0', type: 'audio', title: '', lang: 'en', codec: 'eac3', selected: true },
+          { id: 'a1', type: 'audio', title: 'Commentary', lang: 'en', 'visual-impaired': true },
+          { id: 't0', type: 'sub', title: '', lang: 'fr', forced: true },
+          { id: 'x0', type: 'sub', title: 'Italiano', external: true, 'external-filename': '/x0.vtt', selected: true },
+        ]),
+      },
+    });
+    expect(pb.state().audio).toEqual([
+      { id: 'a0', label: '', language: 'en', codec: 'eac3' },
+      { id: 'a1', label: 'Commentary', language: 'en', commentary: true },
+    ]);
+    expect(pb.state().audioId).toBe('a0');
+    expect(pb.state().text.map((t) => t.id)).toEqual(['t0', 'x0']);
+    mpv.ref.select.mockClear();
+    pb.selectText('x0');
+    for (let i = 0; i < 3; i++) await tick();
+    expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', 'x0');
     root.unmount();
   });
 });
