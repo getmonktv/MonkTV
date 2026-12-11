@@ -66,9 +66,14 @@ function play(v: HTMLMediaElement, refused: () => void): void {
   (v.play() as Promise<void> | undefined)?.catch(refused);
 }
 
+const known: Partial<Record<Format, Support>> = {};
 /** Static: MSE, canPlayType and the engine only. Matroska: Chromium answers 'maybe' and plays H.264/VP9 + AAC/Opus;
- *  TVs' engines (webOS, Tizen, VIDAA) answer '' though their media pipeline may play it: tried there too. */
+ *  TVs' engines (webOS, Tizen, VIDAA) answer '' though their media pipeline may play it: tried there too. Worked out
+ *  once per format: none of that changes while the page lives, and the title page asks for every source it sorts. */
 export function support(format: Format): Support {
+  return (known[format] ??= supportNow(format));
+}
+function supportNow(format: Format): Support {
   const m = mse();
   switch (format) {
     case 'hls':

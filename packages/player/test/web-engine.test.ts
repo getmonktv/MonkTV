@@ -3,16 +3,23 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Format } from '../src/types';
-import { createWebEngine, liveConfig, support } from '../src/web/engine';
+import { liveConfig } from '../src/web/engine';
 
 const device = vi.hoisted(() => ({ isTV: false }));
 vi.mock('@monktv/platform', () => ({ platform: device }));
 
-/** A web engine on a <video> that claims `claims` and fails (code 4, before any data) each file it opens. */
-function setup(claims: string[]) {
+/** A fresh copy of the engine module (support() keeps its answers) on a <video> that claims `claims`. */
+async function load(claims: string[], isTV: boolean) {
+  device.isTV = isTV;
   vi.stubGlobal('document', {
     createElement: () => ({ canPlayType: (t: string) => (claims.includes(t) ? 'maybe' : '') }),
   });
+  vi.resetModules();
+  return import('../src/web/engine');
+}
+
+/** A web engine on a <video> that fails (code 4, before any data) each file it opens. */
+function setup({ createWebEngine }: Awaited<ReturnType<typeof load>>) {
   const v = Object.assign(new EventTarget(), {
     textTracks: Object.assign(new EventTarget(), { length: 0 }),
     error: null as { code: number; message: string } | null,
@@ -47,17 +54,15 @@ afterEach(() => {
 });
 
 describe('web engine: Matroska', () => {
-  it('a TV that answers nothing for it tries it; a browser that answers nothing does not', () => {
-    setup([]);
-    expect(support('mkv')).toBe('no');
-    device.isTV = true;
-    expect(support('mkv')).toBe('maybe');
-    expect(support('mp4')).toBe('no');
+  it('a TV that answers nothing for it tries it; a browser that answers nothing does not', async () => {
+    expect((await load([], false)).support('mkv')).toBe('no');
+    const tv = await load([], true);
+    expect(tv.support('mkv')).toBe('maybe');
+    expect(tv.support('mp4')).toBe('no');
   });
 
   it('a TV that could not open it says unsupported (the next candidate), a claimed format refused', async () => {
-    device.isTV = true;
-    const open = setup(['video/mp4']);
+    const open = setup(await load(['video/mp4'], true));
     expect(await open('mkv')).toBe('unsupported');
     expect(await open('mp4')).toBe('refused');
   });
