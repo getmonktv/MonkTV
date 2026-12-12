@@ -39,6 +39,9 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **A busy account**: right after our own stream the provider may still count it for a few seconds, so the app checks
   the count again quietly for 3 seconds before asking; it never opens a stream while the count is full unless the user
   says so.
+- **Torrents** from add-ons play once the user gives the address of their own TorrServer (Settings › Sources): on
+  this device or one at home. Until then torrent rows are not shown. If TorrServer does not answer the app says so and
+  points to that setting; if nobody shares a torrent, Play moves on to the next source.
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 

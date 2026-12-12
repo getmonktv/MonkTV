@@ -421,6 +421,12 @@ versions.
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,
   IMDb titles), after the built-in rows until moved; hidden like the built-in rows.
+- **Torrents** (`sources/stremio/torrent.ts`) play through the user's own TorrServer (Settings › Sources, off until
+  its address is set; `setTorrServer`): without it torrent rows are not listed. An infoHash (with its trackers and
+  file name), a magnet or a `.torrent` link becomes the link TorrServer takes; Play asks `/stream?m3u&link=…` (up to
+  60 s, as peers are found) and plays the file at the add-on's `fileIdx`, else the first video that is not a sample.
+  When that fails, `/echo` tells `torrserver` (not answering: points to Settings) from `no-peers` (Play tries the next
+  candidate). An https page cannot reach an http TorrServer, and says so. TorrServer is the user's program, not ours.
 - **People**: the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from

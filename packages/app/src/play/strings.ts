@@ -55,6 +55,16 @@ export const playStrings: Dict<PlayStrings> = {
         body: 'Pick another source for this title.',
         toast: 'This device cannot play this video. Pick another source on the title page.',
       },
+      torrserver: {
+        title: 'TorrServer did not answer',
+        body: 'Torrents play through your TorrServer. Check that it is running and its address in Settings › Sources.',
+        toast: 'TorrServer did not answer. Check that it is running and its address in Settings › Sources.',
+      },
+      'no-peers': {
+        title: 'Nobody shares this torrent now',
+        body: 'Pick another source, or try again later.',
+        toast: 'Nobody shares this torrent now. Pick another source, or try again later.',
+      },
       'no-sources': {
         title: 'Add a source to watch',
         body: 'Sources are added in Settings.',
@@ -141,6 +151,16 @@ export const playStrings: Dict<PlayStrings> = {
         title: 'Questo dispositivo non può riprodurre questo formato',
         body: 'Scegli un’altra fonte per questo titolo.',
         toast: 'Questo dispositivo non può riprodurre questo video. Scegli un’altra fonte nella pagina del titolo.',
+      },
+      torrserver: {
+        title: 'TorrServer non ha risposto',
+        body: 'I torrent passano dal tuo TorrServer. Controlla che sia acceso e il suo indirizzo in Opzioni › Fonti.',
+        toast: 'TorrServer non ha risposto. Controlla che sia acceso e il suo indirizzo in Opzioni › Fonti.',
+      },
+      'no-peers': {
+        title: 'Nessuno condivide questo torrent ora',
+        body: 'Scegli un’altra fonte o riprova più tardi.',
+        toast: 'Nessuno condivide questo torrent ora. Scegli un’altra fonte o riprova più tardi.',
       },
       'no-sources': {
         title: 'Aggiungi una fonte per guardare',

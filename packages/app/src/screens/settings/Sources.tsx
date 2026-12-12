@@ -238,6 +238,8 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
   const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
   const [setting, setSetting] = useState<SourceEntry | undefined>();
+  const [editing, setEditing] = useState(false);
+  const torrServer = useSettings((s) => s.torrServer);
   const note = { marginTop: u.size(-2, -6), marginBottom: u.size(10, 16) };
   const playLine = (e: SourceEntry): RowLine =>
     rowLine(e, t, lang, {
@@ -288,8 +290,46 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
           />
         ))}
       </Group>
+      <Group>
+        <Line
+          label={t.torrServer}
+          value={torrServer || t.torrServerOff}
+          chevron
+          focusKey="src-torrserver"
+          testID="src-torrserver"
+          onPress={() => setEditing(true)}
+        />
+      </Group>
       {setting ? <SetUpDialog t={t} entry={setting} onClose={() => setSetting(undefined)} /> : null}
+      {editing ? <TorrServerDialog t={t} onClose={() => setEditing(false)} /> : null}
     </View>
+  );
+}
+
+/** The TorrServer's address: torrents from add-ons play through it; empty turns them off. */
+function TorrServerDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): ReactElement {
+  const [draft, setDraft] = useState(settings.getState().torrServer);
+  const save = (): void => {
+    settings.update({ torrServer: draft.trim() });
+    onClose();
+  };
+  return (
+    <Dialog title={t.torrServer} focusKey="torrserver-dialog" onClose={onClose} testID="torrserver-dialog">
+      <TextField
+        label={t.torrServer}
+        value={draft}
+        onChangeText={setDraft}
+        autoFocus
+        focusKey="torrserver-input"
+        testID="torrserver-input"
+        then="torrserver-save"
+        note={t.torrServerNote}
+      />
+      <Actions>
+        <Button primary label={t.save} focusKey="torrserver-save" testID="torrserver-save" onPress={save} />
+        <Button label={t.cancel} focusKey="torrserver-cancel" testID="torrserver-cancel" onPress={onClose} />
+      </Actions>
+    </Dialog>
   );
 }
 

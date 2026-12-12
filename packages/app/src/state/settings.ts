@@ -36,6 +36,8 @@ export interface Settings extends PickPrefs {
   /** Settings › Sources › Hide unavailable: catalog lists leave out the titles the device knows none of the sources has
    *  (state/available.ts `useAvailable`); never the user's own lists or Continue watching. */
   hideMissing: boolean;
+  /** Settings › Sources › TorrServer: its address, which plays add-ons' torrents ('' : torrents off). */
+  torrServer: string;
   /** Each source's live groups as the user arranged them, by source id. */
   groups: Record<string, GroupPrefs>;
   /** The ground (ui/theme.ts GROUND): its Paper and Night tones. A family saved before Ink & seal maps to one. */
@@ -107,6 +109,7 @@ const DEFAULT_SETTINGS: Settings = {
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   hideMissing: false,
+  torrServer: '',
   // By default: no limit, no filter.
   autoMinQuality: 0,
   autoMaxQuality: 0,

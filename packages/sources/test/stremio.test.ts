@@ -1,4 +1,6 @@
 // Stremio add-ons against the add-on mock: add, find (cached per title), stream (asked again), and what is kept.
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
@@ -6,8 +8,9 @@ import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
 import { subtitlesOf } from '../src/stremio/index';
+import { setTorrServer, torrentOf } from '../src/stremio/torrent';
 import opensubs from './fixtures/opensubtitles-tt1727587.json';
-import { start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
+import { HASH, start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
 
 let m: StremioMock;
@@ -296,5 +299,63 @@ describe('subtitles and catalogs', () => {
     const src = await openSource(os!);
     expect(await src.find(film, signal())).toEqual([]);
     expect(await src.catalogs!()).toEqual([]);
+  });
+});
+
+describe('torrents through TorrServer', () => {
+  const trackers = ['tracker:udp://tracker.example.org:80', 'dht:x'];
+  it('turns an infoHash, a magnet and a .torrent link into what TorrServer takes', () => {
+    expect(
+      torrentOf({ infoHash: HASH, fileIdx: 2, sources: trackers, behaviorHints: { filename: 'A B.mkv' } }),
+    ).toEqual({
+      link: `magnet:?xt=urn:btih:${HASH}&dn=A%20B.mkv&tr=${encodeURIComponent('udp://tracker.example.org:80')}`,
+      file: 2,
+    });
+    expect(torrentOf({ url: `magnet:?xt=urn:btih:${HASH}` })).toEqual({ link: `magnet:?xt=urn:btih:${HASH}` });
+    expect(torrentOf({ url: 'https://example.org/a.torrent' })).toEqual({ link: 'https://example.org/a.torrent' });
+    expect(torrentOf({ url: 'https://example.org/a.mp4' })).toBeUndefined();
+  });
+
+  // A TorrServer that lists a sample, then the episodes; `peers: false` answers like one that finds nobody.
+  let peers = true;
+  const files = ['Sample.mkv', 'S01E01.mkv', 'S01E02.mkv', 'S01E03.mkv'];
+  const torr = createServer((req, res) => {
+    if (req.url === '/echo') return res.end('MatriX.135');
+    if (!peers) return res.writeHead(500).end();
+    const base = `http://127.0.0.1:${(torr.address() as AddressInfo).port}`;
+    res.end(
+      [
+        '#EXTM3U',
+        ...files.flatMap((f, i) => [`#EXTINF:0,${f}`, `${base}/stream/${f}?link=x&index=${i + 1}&play`]),
+      ].join('\n'),
+    );
+  });
+  beforeAll(() => new Promise<void>((done) => torr.listen(0, '127.0.0.1', done)));
+  afterAll(() => {
+    setTorrServer('');
+    torr.close();
+  });
+
+  it('hides torrent rows until a TorrServer is set, then plays the file the add-on named', async () => {
+    setTorrServer('');
+    expect(await (await openSource(await add({ url: m.manifest('p2p', 'off') }))).find(film, signal())).toEqual([]);
+    setTorrServer(`127.0.0.1:${(torr.address() as AddressInfo).port}/`);
+    const src = await openSource(await add({ url: m.manifest('p2p', 'on') }));
+    const c = await src.find(film, signal());
+    expect(c.map((x) => x.tags)).toEqual([['Torrent'], ['Torrent'], ['Torrent']]);
+    const s = await src.stream(c[1]!.key, signal());
+    expect([s.url.split('/stream/')[1], s.format]).toEqual(['S01E02.mkv?link=x&index=3&play', 'mkv']);
+  });
+
+  it('tells a TorrServer that finds nobody from one that does not answer', async () => {
+    const port = (torr.address() as AddressInfo).port;
+    setTorrServer(`http://127.0.0.1:${port}`);
+    const src = await openSource(await add({ url: m.manifest('p2p', 'peers') }));
+    const c = await src.find(film, signal());
+    peers = false;
+    expect(await reason(src.stream(c[0]!.key, signal()))).toBe('no-peers');
+    setTorrServer('http://127.0.0.1:1');
+    expect(await reason(src.stream(c[0]!.key, signal()))).toBe('torrserver');
+    peers = true;
   });
 });

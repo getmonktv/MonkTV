@@ -39,6 +39,9 @@ export interface SettingsStrings {
   playEmpty: string;
   /** Catalog lists without the titles none of the sources has. */
   hideMissing: string;
+  torrServer: string;
+  torrServerOff: string;
+  torrServerNote: string;
   extras: string;
   /** What a row gives, after its kind. */
   tags: { channels: string; films: string; series: string; subtitles: string; builtin: string; setup: string };
@@ -356,6 +359,10 @@ export const strings: Dict<SettingsStrings> = {
     playOrder: 'Play order',
     playEmpty: 'No sources yet',
     hideMissing: 'Hide unavailable titles',
+    torrServer: 'TorrServer',
+    torrServerOff: 'Off',
+    torrServerNote:
+      'Plays the torrents of your add-ons. The address of your TorrServer, on this device or at home (192.168.1.10:8090). Empty turns torrents off.',
     extras: 'Extras',
     tags: {
       channels: 'Channels',
@@ -751,6 +758,10 @@ export const strings: Dict<SettingsStrings> = {
     playOrder: 'Ordine di riproduzione',
     playEmpty: 'Ancora nessuna fonte',
     hideMissing: 'Nascondi titoli non disponibili',
+    torrServer: 'TorrServer',
+    torrServerOff: 'Spento',
+    torrServerNote:
+      'Riproduce i torrent dei tuoi add-on. L’indirizzo del tuo TorrServer, su questo dispositivo o in casa (192.168.1.10:8090). Vuoto spegne i torrent.',
     extras: 'Extra',
     tags: {
       channels: 'Canali',

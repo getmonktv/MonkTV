@@ -1,5 +1,5 @@
 // Stremio add-ons: any manifest, by what it offers. `stream`: /stream/{type}/{imdb[:season:episode]}.json
-// for the title being opened (only http(s) streams: no torrents, YouTube or external apps); `subtitles`: the files for
+// for the title being opened (http(s) streams, and torrents through the user's TorrServer: torrent.ts); `subtitles`: the files for
 // it, offered to the player next to any source's video; `catalog`: lists of IMDb titles (Home rows). A manifest that
 // needs a configuration is kept switched off. Built-in add-ons (BUILTIN) have no stored link: the app always lists
 // them, the user can switch them off but not remove them. The manifest URL can hold the user's keys: it lives in the secret store,
@@ -16,6 +16,7 @@ import { fnv1a } from '../core/url';
 import { obj } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
+import { playTorrent, type Torrent, torrentOf, torrentsOn } from './torrent';
 import type { AddonCatalog, Candidate, CatalogItem, Offers, Source, SourceEntry, TitleQuery } from '../types';
 
 /** Where a resource is answered: its types, and the id prefixes it knows. */
@@ -140,10 +141,12 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   };
 }
 
-/** One add-on stream: the row the app lists, and what the player opens when it is picked. */
+/** One add-on stream: the row the app lists, and what the player opens when it is picked (a torrent: through
+ *  TorrServer, then). */
 interface AddonStream {
   candidate: Candidate;
   stream: Stream;
+  torrent?: Torrent;
 }
 
 // Answers are read only this far: an add-on that sends thousands of rows should not stall a slow TV.
@@ -189,6 +192,12 @@ function headersOf(hints: J): Record<string, string> | undefined | null {
   const headers: Record<string, string> = {};
   for (const [name, value] of pairs) headers[name] = value as string;
   return headers;
+}
+
+/** A torrent's format by its file name; TorrServer serves the file as it is (most are MKV). */
+function torrentFormat(file: string | undefined): Format {
+  const f = formatOfExt(extensionOf(file));
+  return f === 'other' ? 'mkv' : f;
 }
 
 /** What a stream plays as. An add-on that does not flag a stream as not web-ready promises MP4 (H.264, AAC). */
@@ -248,9 +257,10 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
   for (const row of rows.slice(0, STREAM_ROWS)) {
     const o = obj(row);
     const hints = obj(o.behaviorHints);
-    const url = webLink(o.url);
+    const torrent = torrentsOn() ? torrentOf(o) : undefined;
+    const url = torrent ? undefined : webLink(o.url);
     const headers = url ? headersOf(hints) : null;
-    if (!url || headers === null) continue;
+    if (!torrent && (!url || headers === null)) continue;
 
     const name = text(o.name);
     const description = text(o.description) ?? text(o.title);
@@ -261,7 +271,7 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
     // The same release listed twice still needs two keys, numbered in the answer's order.
     const key = `${title}/${fnv1a(identity).toString(36)}${n > 1 ? `#${n}` : ''}`;
 
-    const format = formatOf(url, file, hints);
+    const format = torrent ? torrentFormat(file) : formatOf(url!, file, hints);
     const candidate: Candidate = {
       key,
       // The release line: the player times subtitles to what this label says.
@@ -272,7 +282,7 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
     const group = text(hints.bingeGroup);
     if (group) candidate.group = group;
     const size = typeof hints.videoSize === 'number' && hints.videoSize > 0 ? hints.videoSize : undefined;
-    const container = containerOfName(file) ?? containerOfName(url);
+    const container = containerOfName(file) ?? (url ? containerOfName(url) : undefined);
     described(
       candidate,
       fromText([name ?? '', description ?? '', file ?? ''].join('\n')),
@@ -280,11 +290,12 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
       container ? { container } : undefined,
     );
 
-    const stream: Stream = { url, format, live: false };
+    if (torrent) candidate.tags = [...(candidate.tags ?? []), 'Torrent'];
+    const stream: Stream = { url: url ?? '', format, live: false };
     if (headers) stream.headers = headers;
     const subtitles = subtitlesOf(o.subtitles);
     if (subtitles.length) stream.subtitles = subtitles;
-    found.push({ candidate, stream });
+    found.push({ candidate, stream, ...(torrent ? { torrent } : {}) });
   }
   return found;
 }
@@ -396,7 +407,9 @@ export function open(entry: SourceEntry): Source {
       void memoRecent(id, slot, () => Promise.resolve(fresh));
       const hit = fresh.find((o) => o.candidate.key === key);
       if (!hit) throw new StreamError('not-found', 'The add-on no longer offers this stream.');
-      return hit.stream;
+      if (!hit.torrent) return hit.stream;
+      const video = await playTorrent(hit.torrent, signal);
+      return { ...video, ...(hit.stream.subtitles ? { subtitles: hit.stream.subtitles } : {}) };
     },
   };
 }

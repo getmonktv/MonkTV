@@ -193,6 +193,7 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
       else retry();
       break;
     case 'no-sources':
+    case 'torrserver':
       out.push('settings');
       break;
     case 'nothing-found':

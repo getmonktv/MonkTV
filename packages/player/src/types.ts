@@ -55,7 +55,11 @@ export type FailReason =
   /** The device is offline. */
   | 'offline'
   /** Another tab or window of this app holds the stream and did not release it. */
-  | 'busy';
+  | 'busy'
+  /** A torrent: the user's TorrServer did not answer at its address. */
+  | 'torrserver'
+  /** A torrent nobody shares now: TorrServer answers but finds no peers. The caller may try another candidate. */
+  | 'no-peers';
 
 /** Why a browser, and only a browser, cannot play a stream that the apps can: an http stream in an https page, a
  *  server that does not let browsers read it (CORS; a browser cannot tell that from a server that does not answer), a

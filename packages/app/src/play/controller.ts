@@ -690,8 +690,9 @@ export function createPlayController(d: PlayDeps): PlayController {
           lastFailure = res.failure;
           const reason = res.failure.reason;
           // Not found, a format it cannot read or no answer: the next candidate (no answer: the next source).
-          if (reason === 'not-found' || reason === 'unsupported' || reason === 'network') failed = playing;
-          if (reason === 'not-found' || reason === 'unsupported') continue;
+          if (reason === 'not-found' || reason === 'unsupported' || reason === 'network' || reason === 'no-peers')
+            failed = playing;
+          if (reason === 'not-found' || reason === 'unsupported' || reason === 'no-peers') continue;
           if (reason === 'network') break;
           // refused, busy, offline: never worked around.
           return fail(g, reason, res.failure.detail, res.failure.browser);

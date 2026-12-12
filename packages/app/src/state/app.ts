@@ -4,7 +4,7 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { lru, platform } from '../platform';
 import { playback } from '@monktv/player';
-import { addSource, builtinAddons, offersOf, openSource, removeSource } from '@monktv/sources';
+import { addSource, builtinAddons, offersOf, openSource, removeSource, setTorrServer } from '@monktv/sources';
 import {
   createCatalog,
   type Catalog,
@@ -28,6 +28,11 @@ export const profiles = createProfiles(platform.kv);
 export const user = createUser(platform.kv);
 export const lists = createLists(platform.kv, user);
 /** Adult content shows: the user turned it on (behind the PIN) and the profile is not a kids one. */
+// Add-ons' torrents play through the TorrServer set in Settings › Sources (none: no torrents).
+setTorrServer(settings.getState().torrServer);
+settings.subscribe((s, was) => {
+  if (s.torrServer !== was.torrServer) setTorrServer(s.torrServer);
+});
 export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
 /** The locked live groups the profile's PIN opened this session (`GroupPrefs.locked`), by source id. */
 export const openGroups = createStore<OpenGroups>(() => ({}));

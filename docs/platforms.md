@@ -63,6 +63,12 @@ tip counts as seen:
   does its own job too. Back closes it and goes back, so a tip never costs a press. The card itself is never focused.
   A pointer (LG's Magic Remote, a mouse) also closes it with a click.
 
+**Torrents** (docs/architecture.md › Torrents) need the user's TorrServer. Its releases (checked Dec 2026, MatriX.152)
+are programs for Android, macOS, Windows, Linux and FreeBSD, plus an iOS framework (TorrServerKit) an app could embed;
+MonkTV embeds none yet. So a phone, an Android TV box or a computer can run it itself, and every other device (iPhone,
+iPad, Apple TV, Samsung, LG, VIDAA, Fire TV on Vega) uses one on a computer or NAS at home. The web app on an https
+page cannot reach an http TorrServer (mixed content) and says so; on http, or in an app, it can.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS
