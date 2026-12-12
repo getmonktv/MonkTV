@@ -23,7 +23,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.9.*'
-          modules: 'qtwebengine qtwebchannel qtpositioning'
+          modules: 'qtwebengine qtwebchannel qtpositioning qtserialport'
           cache: true
 
       - name: Linux libraries
@@ -40,7 +40,9 @@ jobs:
           chmod +x linuxdeploy*.AppImage
           printf '[Desktop Entry]\nType=Application\nName=MonkTV\nExec=MonkTV\nIcon=monktv\nCategories=AudioVideo;\n' > monktv.desktop
           cp apps/web/targets/desktop/icon.png monktv.png
-          QML_SOURCES_PATHS=apps/desktop/src ./linuxdeploy-x86_64.AppImage --appdir AppDir -d monktv.desktop -i monktv.png --plugin qt --output appimage
+          # The QML scan without the app's own module (MonkTV, registered in C++), which it cannot find.
+          mkdir -p qmlscan && grep -v '^import MonkTV' apps/desktop/src/main.qml > qmlscan/main.qml
+          QML_SOURCES_PATHS=qmlscan ./linuxdeploy-x86_64.AppImage --appdir AppDir -d monktv.desktop -i monktv.png --plugin qt --output appimage
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
         with: { name: MonkTV-linux-x86_64, path: 'MonkTV*.AppImage' }
@@ -54,7 +56,9 @@ jobs:
         run: |
           gh release download --repo shinchiro/mpv-winbuild-cmake --pattern 'mpv-dev-x86_64-2*.7z' --dir dl
           7z x -ompv dl/mpv-dev-x86_64-2*.7z > /dev/null
-          (cd mpv && lib /def:mpv.def /name:libmpv-2.dll /machine:x64 /out:mpv.lib > /dev/null)
+          # The package has no .def any more: one is made from the DLL's own exports for MSVC's import library.
+          (cd mpv && { echo EXPORTS; dumpbin //nologo //exports libmpv-2.dll | awk '$4 ~ /^mpv_/ {print $4}'; } > mpv.def \
+            && lib //nologo //def:mpv.def //name:libmpv-2.dll //machine:x64 //out:mpv.lib)
           gh release download --repo BtbN/FFmpeg-Builds latest --pattern 'ffmpeg-n*-latest-win64-lgpl-shared-*.zip' --dir dl
           7z x -offmpeg dl/ffmpeg-n*-latest-win64-lgpl-shared-*.zip > /dev/null
           mv ffmpeg/ffmpeg-* ffmpeg/dev
