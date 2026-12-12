@@ -370,14 +370,9 @@ export function mpvVideo(MpvView: ComponentType<MpvProps>): NativeVideo {
     support: (format) => (format === 'other' ? 'maybe' : 'yes'),
     headers: true,
     controls: {
-      subtitleFiles: true,
       speed: true,
       textDelay: true,
       audioDelay: true,
-      subtitleSize: true,
-      subtitlePosition: true,
-      subtitleColor: true,
-      subtitleBackground: true,
       secondText: 'all',
     },
   };

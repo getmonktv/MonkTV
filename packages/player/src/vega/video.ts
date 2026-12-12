@@ -45,14 +45,9 @@ const SCALING: Record<Fit, 'fit' | 'fill' | 'strech'> = { contain: 'fit', cover:
 /** The app draws subtitle files with the user's look and delay; the system draws the video's own captions and takes
  *  neither. */
 const CONTROLS: Controls = {
-  subtitleFiles: true,
   speed: false,
   textDelay: true,
   audioDelay: false,
-  subtitleSize: true,
-  subtitlePosition: true,
-  subtitleColor: true,
-  subtitleBackground: true,
   secondText: 'one-own', // the system shows one own caption; files are drawn by the app
 };
 /** While one of the video's own captions shows: no delay for it. */

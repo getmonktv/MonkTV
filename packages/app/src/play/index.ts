@@ -26,23 +26,18 @@ export const player = createPlayController({
   browser,
   sources: () => sources.enabled(),
   findAll,
-  // Only where the engine lists subtitle files: elsewhere nothing waits for the add-ons.
-  ...(controls.subtitleFiles
-    ? {
-        subtitles: async (q: TitleQuery, signal: AbortSignal) => {
-          const list = await sources.withAddons();
-          const all = await Promise.all(
-            list.map((s) =>
-              (s.subtitles?.(q, signal) ?? Promise.resolve([])).then(
-                (l) => l.map((x) => ({ ...x, from: s.entry.name })),
-                () => [],
-              ),
-            ),
-          );
-          return orderSubtitles(all.flat(), subtitleLanguages(settings.getState()));
-        },
-      }
-    : {}),
+  subtitles: async (q: TitleQuery, signal: AbortSignal) => {
+    const list = await sources.withAddons();
+    const all = await Promise.all(
+      list.map((s) =>
+        (s.subtitles?.(q, signal) ?? Promise.resolve([])).then(
+          (l) => l.map((x) => ({ ...x, from: s.entry.name })),
+          () => [],
+        ),
+      ),
+    );
+    return orderSubtitles(all.flat(), subtitleLanguages(settings.getState()));
+  },
   user,
   beforeOpen: () => sources.stopSync(),
   catalog: getCatalog,

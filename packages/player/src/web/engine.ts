@@ -222,14 +222,9 @@ const volumeControl = ((): boolean => {
 // page, and a delay moves each cue's times (its own are kept). An add-on adds cues while it reads, so new ones are caught
 // at the next timeupdate. The sound has no delay in a browser.
 const CONTROLS: Controls = {
-  subtitleFiles: true,
   speed: true,
   textDelay: true,
   audioDelay: false,
-  subtitleSize: true,
-  subtitlePosition: true,
-  subtitleColor: true,
-  subtitleBackground: true,
   // hls.js shows one of its own text tracks at a time: the other line is a subtitle file.
   secondText: 'one-own',
 };

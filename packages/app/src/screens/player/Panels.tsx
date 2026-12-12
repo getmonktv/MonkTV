@@ -457,13 +457,9 @@ function SubtitleSample({ look, art }: { look: SubtitleStyle; art?: string | und
   );
 }
 
-/** Whether this engine can change any of the subtitles' look. */
-export const hasLook = (): boolean =>
-  controls.subtitleSize || controls.subtitlePosition || controls.subtitleColor || controls.subtitleBackground;
-
-/** The subtitles' look (a setting: every video, from the next cue): a sample line over `art`, then size, position,
- *  colour and background, only those the engine can change. The Subtitles panel's Appearance page and Settings ›
- *  Audio and subtitles. `id`: the controls' key prefix. */
+/** The subtitles' look (a setting: every video, from the next cue): a sample line over `art`, then size, colour,
+ *  background and position. The Subtitles panel's Appearance page and Settings › Audio and subtitles. `id`: the
+ *  controls' key prefix. */
 export function SubtitleLook({ id, art, onUse }: { id: string; art?: string | undefined; onUse?(): void }) {
   const t = useStrings(strings);
   const look = useSettings((s) => s.subtitleStyle);
@@ -471,49 +467,40 @@ export function SubtitleLook({ id, art, onUse }: { id: string; art?: string | un
     settings.update({ subtitleStyle: { ...settings.getState().subtitleStyle, ...patch } });
     onUse?.();
   };
-  const c = controls;
   return (
     <View testID={`${id}-style`}>
       <SubtitleSample look={look} art={art} />
       <Group>
-        {c.subtitleSize ? (
-          <Stepper
-            id={`${id}-size`}
-            label={t.size}
-            value={look.size}
-            steps={SUB_SIZE}
-            text={pct(look.size)}
-            onChange={(v) => to({ size: v })}
-          />
-        ) : null}
-        {c.subtitleColor ? (
-          <Choice
-            id={`${id}-color`}
-            label={t.color}
-            value={look.color}
-            options={t.colors}
-            onChange={(v) => to({ color: v })}
-          />
-        ) : null}
-        {c.subtitleBackground ? (
-          <Choice
-            id={`${id}-background`}
-            label={t.background}
-            value={look.background}
-            options={t.backgrounds}
-            onChange={(v) => to({ background: v })}
-          />
-        ) : null}
-        {c.subtitlePosition ? (
-          <Stepper
-            id={`${id}-position`}
-            label={t.position}
-            value={look.position}
-            steps={SUB_POSITION}
-            text={look.position ? `+${pct(look.position)}` : pct(0)}
-            onChange={(v) => to({ position: v })}
-          />
-        ) : null}
+        <Stepper
+          id={`${id}-size`}
+          label={t.size}
+          value={look.size}
+          steps={SUB_SIZE}
+          text={pct(look.size)}
+          onChange={(v) => to({ size: v })}
+        />
+        <Choice
+          id={`${id}-color`}
+          label={t.color}
+          value={look.color}
+          options={t.colors}
+          onChange={(v) => to({ color: v })}
+        />
+        <Choice
+          id={`${id}-background`}
+          label={t.background}
+          value={look.background}
+          options={t.backgrounds}
+          onChange={(v) => to({ background: v })}
+        />
+        <Stepper
+          id={`${id}-position`}
+          label={t.position}
+          value={look.position}
+          steps={SUB_POSITION}
+          text={look.position ? `+${pct(look.position)}` : pct(0)}
+          onChange={(v) => to({ position: v })}
+        />
       </Group>
     </View>
   );
@@ -657,54 +644,50 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
     onClose();
   };
   const both = !!can.secondText && !!first;
-  const look = hasLook();
-  // The switch shows where it can change the list: the profile has subtitle languages.
-  const footer =
-    mine.length || look || canDelay || both ? (
-      <>
-        <Divider />
-        {both ? (
-          <Line
-            label={t.secondLine}
-            value={subtitleLabel(s2, lang, t)}
-            chevron
-            focusKey="player-sub-second"
-            testID="player-sub-second"
-            onPress={() => {
-              setFrom(undefined);
-              setSecond(true);
-              setPage({ key: SECOND, title: t.secondLine });
-            }}
-          />
-        ) : null}
-        {mine.length ? <SettingSwitch name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
-        {look ? (
-          <Line
-            label={t.look}
-            chevron
-            focusKey="player-sub-look"
-            testID="player-sub-look"
-            onPress={() => {
-              setFrom(undefined);
-              setPage('look');
-            }}
-          />
-        ) : null}
-        {canDelay ? (
-          <Stepper
-            id="player-text-delay"
-            label={t.delay}
-            value={delay}
-            steps={TEXT_DELAY}
-            text={delayText(delay)}
-            onChange={(v) => {
-              playback.adjust({ textDelay: v });
-              onUse();
-            }}
-          />
-        ) : null}
-      </>
-    ) : null;
+  // Appearance is always there; the filter switch only where the profile has subtitle languages.
+  const footer = (
+    <>
+      <Divider />
+      {both ? (
+        <Line
+          label={t.secondLine}
+          value={subtitleLabel(s2, lang, t)}
+          chevron
+          focusKey="player-sub-second"
+          testID="player-sub-second"
+          onPress={() => {
+            setFrom(undefined);
+            setSecond(true);
+            setPage({ key: SECOND, title: t.secondLine });
+          }}
+        />
+      ) : null}
+      {mine.length ? <SettingSwitch name="subtitleFilter" label={st.subtitleFilter} id="player-sub-filter" /> : null}
+      <Line
+        label={t.look}
+        chevron
+        focusKey="player-sub-look"
+        testID="player-sub-look"
+        onPress={() => {
+          setFrom(undefined);
+          setPage('look');
+        }}
+      />
+      {canDelay ? (
+        <Stepper
+          id="player-text-delay"
+          label={t.delay}
+          value={delay}
+          steps={TEXT_DELAY}
+          text={delayText(delay)}
+          onChange={(v) => {
+            playback.adjust({ textDelay: v });
+            onUse();
+          }}
+        />
+      ) : null}
+    </>
+  );
   return (
     <Sheet
       title={page === 'look' ? t.look : page ? page.title : t.subtitles}

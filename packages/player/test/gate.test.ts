@@ -81,14 +81,9 @@ function fakeEngine(log: string[], name = '') {
     },
     /** Nothing to change unless a test says so. */
     controls: {
-      subtitleFiles: false,
       speed: false,
       textDelay: false,
       audioDelay: false,
-      subtitleSize: false,
-      subtitlePosition: false,
-      subtitleColor: false,
-      subtitleBackground: false,
     } as Controls,
     adjusts: [] as Adjustments[],
     styles: [] as SubtitleStyle[],
@@ -1313,14 +1308,9 @@ describe('hls.js', () => {
 
 describe('adjustments and subtitle style', () => {
   const all: Controls = {
-    subtitleFiles: true,
     speed: true,
     textDelay: true,
     audioDelay: false,
-    subtitleSize: true,
-    subtitlePosition: true,
-    subtitleColor: true,
-    subtitleBackground: true,
   };
   const ready = (eng: ReturnType<typeof fakeEngine>) => {
     eng.openResult = () => Promise.resolve();

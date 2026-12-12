@@ -95,6 +95,62 @@ export function cueAt(cues: readonly Cue[], t: number): { text: string; edge?: n
   return { text: c?.text ?? '', ...(edge !== undefined ? { edge } : {}) };
 }
 
+/** A subtitle file's line at the picture's time, for an engine that takes no file: fetched once, then told the time.
+ *  While the picture plays a timer brings the next cue; it is told again after a seek, a pause or a new delay. */
+export class FileLine {
+  private cues: Cue[] = [];
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private reading: AbortController | undefined;
+  private pos = 0;
+  private now = { delay: 0, rate: 1, paused: true };
+
+  constructor(private readonly show: (text: string) => void) {}
+
+  /** Reads `file` (none: an empty line). */
+  load(file: Subtitle | undefined): void {
+    this.stop();
+    this.cues = [];
+    this.show('');
+    if (!file) return;
+    const reading = (this.reading = new AbortController());
+    fetchSubtitle(file, reading.signal).then(
+      (vtt) => {
+        if (this.reading !== reading) return;
+        this.cues = parseVtt(vtt);
+        this.at(this.pos);
+      },
+      () => undefined, // the choice stays, without text
+    );
+  }
+
+  /** The picture is at `seconds`. */
+  at(seconds: number): void {
+    this.pos = seconds;
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    if (!this.cues.length) return;
+    const t = seconds - this.now.delay;
+    const c = cueAt(this.cues, t);
+    this.show(c.text);
+    if (this.now.paused || c.edge === undefined || c.edge - t >= 10) return;
+    const wait = (c.edge - t) / this.now.rate;
+    this.timer = setTimeout(() => this.at(this.pos + wait + 0.001), wait * 1000);
+  }
+
+  /** The subtitle delay, the speed or the pause changed. */
+  set(change: Partial<FileLine['now']>): void {
+    Object.assign(this.now, change);
+    this.at(this.pos);
+  }
+
+  stop(): void {
+    this.reading?.abort();
+    this.reading = undefined;
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+}
+
 /** WebVTT (from toVtt) as cues in time order, for an engine that draws the text itself (Samsung's AVPlay). */
 export function parseVtt(vtt: string): Cue[] {
   const cues: Cue[] = [];

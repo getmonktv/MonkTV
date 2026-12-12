@@ -1,19 +1,8 @@
 // The subtitle lines the app draws over the picture on every build, and the subtitle files it reads for engines that
 // cannot take one.
-import { createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createElement, useEffect, useState, useSyncExternalStore } from 'react';
 import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import {
-  type Cue,
-  cueAt,
-  fetchSubtitle,
-  fileIndex,
-  isFile,
-  type Lines,
-  lineLayout,
-  parseVtt,
-  type Size,
-  subtitleRoom,
-} from './subtitles';
+import { FileLine, fileIndex, isFile, type Lines, lineLayout, type Size, subtitleRoom } from './subtitles';
 import { type Fit, SUBTITLE_BOX, SUBTITLE_SHADOW, type SubtitleStyle } from './types';
 import type { VideoProps } from './native/engine';
 
@@ -40,44 +29,18 @@ export function useLines(p: VideoProps, files = true) {
   };
 }
 
-/** A subtitle file's line at the picture's time minus the subtitle delay, fetched once when picked. A timer wakes it
- *  at the next cue while the picture plays. */
+/** A subtitle file's line (FileLine), as React state. */
 function useFileText(p: VideoProps, id: string | null): { text: string; at(seconds: number): void } {
   const file = isFile(id) ? p.stream.subtitles?.[fileIndex(id)] : undefined;
-  const [cues, setCues] = useState<Cue[]>([]);
   const [text, setText] = useState('');
-  const now = useRef({ pos: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined }).current;
-  useEffect(() => {
-    setCues([]);
-    if (!file) return undefined;
-    const ac = new AbortController();
-    fetchSubtitle(file, ac.signal).then(
-      (vtt) => setCues(parseVtt(vtt)),
-      () => undefined, // as elsewhere: the choice stays, without text
-    );
-    return () => ac.abort();
-  }, [file]);
-  const delay = p.adjustments.textDelay;
-  const rate = p.adjustments.speed;
-  const at = (pos: number): void => {
-    now.pos = pos;
-    if (!file) return; // called on every time update, also with no file picked
-    if (now.timer !== undefined) clearTimeout(now.timer);
-    now.timer = undefined;
-    const t = pos - delay;
-    const c = cueAt(cues, t);
-    setText(c.text);
-    if (p.paused || c.edge === undefined || c.edge - t >= 10) return;
-    const wait = (c.edge - t) / rate;
-    now.timer = setTimeout(() => at(now.pos + wait + 0.001), wait * 1000);
-  };
-  useEffect(() => {
-    at(now.pos);
-    return () => {
-      if (now.timer !== undefined) clearTimeout(now.timer);
-    };
-  }, [cues, delay, rate, p.paused]);
-  return { text: file ? text : '', at };
+  const [line] = useState(() => new FileLine(setText));
+  useEffect(() => line.load(file), [file]);
+  useEffect(
+    () => line.set({ delay: p.adjustments.textDelay, rate: p.adjustments.speed, paused: p.paused }),
+    [p.adjustments.textDelay, p.adjustments.speed, p.paused],
+  );
+  useEffect(() => () => line.stop(), []);
+  return { text: file ? text : '', at: (seconds) => line.at(seconds) };
 }
 
 /** The two lines over the picture, laid out by `lineLayout` in the box it fills. */

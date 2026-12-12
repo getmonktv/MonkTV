@@ -77,7 +77,7 @@ import { AutoPick, QualityFilters } from './Playback';
 import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
-import { SubtitleLook, hasLook } from '../player/Panels';
+import { SubtitleLook } from '../player/Panels';
 import { controls } from '../../play';
 import { SetupPage } from './Setup';
 
@@ -560,12 +560,8 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
         ) : null}
         <SettingSwitch name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
       </Group>
-      {hasLook() ? (
-        <>
-          <Section label={t.lookSection} />
-          <SubtitleLook id="settings-sub" art={art} />
-        </>
-      ) : null}
+      <Section label={t.lookSection} />
+      <SubtitleLook id="settings-sub" art={art} />
     </View>
   );
 }

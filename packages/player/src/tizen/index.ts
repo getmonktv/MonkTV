@@ -4,19 +4,7 @@
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPlayback, type Engine, type EngineEvent, httpError, notMedia } from '../gate';
-import {
-  type Cue,
-  cueAt,
-  cueText,
-  fetchSubtitle,
-  fileIndex,
-  isFile,
-  type Lines,
-  NO_LINES,
-  parseVtt,
-  sameLines,
-  sidecarTracks,
-} from '../subtitles';
+import { cueText, FileLine, fileIndex, isFile, type Lines, NO_LINES, sameLines, sidecarTracks } from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, StreamError } from '../types';
 import { Captions } from '../captions';
 import type {
@@ -83,14 +71,9 @@ export function support(format: Format): Support {
 }
 /** No speed (AVPlay's setSpeed is trick play: -16× to 16×, no 0.5–2 with sound) and no sound delay. */
 export const controls: Controls = {
-  subtitleFiles: true,
   speed: false,
   textDelay: true,
   audioDelay: false,
-  subtitleSize: true,
-  subtitlePosition: true,
-  subtitleColor: true,
-  subtitleBackground: true,
   secondText: 'one-own', // AVPlay shows one own track; files are drawn by the app, above or below it
 };
 
@@ -206,14 +189,12 @@ interface Open {
   /** The picture's width over its height, 0 until known. */
   aspect: number;
   live: { back: number; ahead: number };
-  /** The text track shown, and a file's cues once fetched. */
-  text: { id: string | null; cues: Cue[] };
-  /** The second line (Controls.secondText): one of the two may be AVPlay's own track, the other a file. */
-  text2: { id: string | null; cues: Cue[] };
+  /** The two lines' tracks: at most one is AVPlay's own, the others are files read by `files`. */
+  text: { id: string | null };
+  text2: { id: string | null };
+  files: [FileLine, FileLine];
   /** The HTTP status AVPlay's PLAYER_MSG_HTTP_ERROR_CODE gave, if any. */
   status?: number;
-  delay: number;
-  subs: AbortController;
 }
 
 export function createAvplayEngine(av: AvPlay | undefined) {
@@ -227,11 +208,8 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   let look: SubtitleStyle = DEFAULT_SUBTITLE_STYLE;
   let onText: ((lines: Lines, style: SubtitleStyle) => void) | undefined;
   let shownText: Lines = NO_LINES;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   /** Clears AVPlay's own text after its duration (onsubtitlechange). */
   let own: ReturnType<typeof setTimeout> | undefined;
-  /** The second line's file timer (fileText). */
-  let timer2: ReturnType<typeof setTimeout> | undefined;
 
   const state = (o: Open, patch: Extract<EngineEvent, { type: 'state' }>['patch']) => o.emit({ type: 'state', patch });
   const call = (f: () => void): boolean => {
@@ -273,43 +251,15 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   /** Which line shows AVPlay's own track (-1: neither). */
   const ownLine = (o: Open) =>
     o.text.id !== null && !isFile(o.text.id) ? 0 : o.text2.id !== null && !isFile(o.text2.id) ? 1 : -1;
-  /** The text of the files shown at `ms` of the picture, and a timer to each one's next change while it plays. */
-  const fileText = (o: Open, ms: number) => {
-    for (const n of [0, 1]) {
-      const line = n ? o.text2 : o.text;
-      if (!isFile(line.id)) continue;
-      const was = n ? timer2 : timer;
-      if (was !== undefined) clearTimeout(was);
-      const t = ms / 1000 - o.delay;
-      const c = cueAt(line.cues, t);
-      text(c.text, n);
-      const next =
-        !o.paused && c.edge !== undefined && c.edge - t < 10
-          ? setTimeout(() => fileText(o, (c.edge! + o.delay) * 1000 + 1), (c.edge - t) * 1000)
-          : undefined;
-      if (n) timer2 = next;
-      else timer = next;
-    }
-  };
-
   /** Line `n` shows `id`: AVPlay's own track (only one: AVPlay shows one), or a file fetched once and drawn here. */
   const line = (o: Open, n: 0 | 1, id: string | null) => {
-    if (n) o.text2 = { id, cues: [] };
-    else o.text = { id, cues: [] };
+    if (n) o.text2 = { id };
+    else o.text = { id };
     text('', n);
-    const file = isFile(id) ? o.stream.subtitles?.[fileIndex(id)] : undefined;
+    o.files[n].load(isFile(id) ? o.stream.subtitles?.[fileIndex(id)] : undefined);
     const own = ownLine(o);
     if (own < 0) call(() => av!.setSilentSubtitle(true));
     else if (own === n && call(() => av!.setSelectTrack('TEXT', Number(id)))) call(() => av!.setSilentSubtitle(false));
-    if (file)
-      fetchSubtitle(file, o.subs.signal).then(
-        (vtt) => {
-          const l = n ? o.text2 : o.text;
-          if (cur !== o || l.id !== id) return;
-          l.cues = parseVtt(vtt);
-        },
-        () => undefined,
-      );
   };
 
   const tracks = (o: Open) => {
@@ -357,11 +307,9 @@ export function createAvplayEngine(av: AvPlay | undefined) {
     const o = cur;
     cur = undefined;
     shownRect = '';
-    o?.subs.abort();
-    if (timer !== undefined) clearTimeout(timer);
-    if (timer2 !== undefined) clearTimeout(timer2);
+    o?.files.forEach((f) => f.stop());
     if (own !== undefined) clearTimeout(own);
-    timer = timer2 = own = undefined;
+    own = undefined;
     text('', -1);
     if (!av) return;
     const stop = () => {
@@ -408,10 +356,9 @@ export function createAvplayEngine(av: AvPlay | undefined) {
       queue: [],
       aspect: 0,
       live: { back: 0, ahead: 0 },
-      text: { id: null, cues: [] },
-      text2: { id: null, cues: [] },
-      delay: 0,
-      subs: new AbortController(),
+      text: { id: null },
+      text2: { id: null },
+      files: [new FileLine((t) => cur === o && text(t, 0)), new FileLine((t) => cur === o && text(t, 1))],
     };
     cur = o;
     if (!call(() => av.open(stream.url))) {
@@ -441,7 +388,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
         oncurrentplaytime(ms) {
           if (!mine() || !o.ready || o.seeking) return;
           state(o, { position: ms / 1000 });
-          if (isFile(o.text.id) || isFile(o.text2.id)) fileText(o, ms);
+          o.files.forEach((f) => f.at(ms / 1000));
           if (stream.live && stream.format === 'hls') {
             // The DVR window, "start|end" in ms: seeks stay inside it.
             const [a, b] = read(() => av.getStreamingProperty('GET_LIVE_DURATION'), '')
@@ -553,8 +500,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
         if (!call(() => av.pause())) return;
         o.paused = true;
         state(o, { status: 'paused' });
-        if (timer !== undefined) clearTimeout(timer);
-        if (timer2 !== undefined) clearTimeout(timer2);
+        o.files.forEach((f) => f.set({ paused: true }));
       });
     },
     resume() {
@@ -564,6 +510,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
         if (!call(() => av.play())) return;
         o.paused = false;
         state(o, { status: 'playing' });
+        o.files.forEach((f) => f.set({ paused: false }));
         if (o.audio !== undefined) engine.selectAudio(String(o.audio));
       });
     },
@@ -598,7 +545,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
     adjust(a) {
       const o = cur;
       if (!o?.ready || !av) return;
-      o.delay = a.textDelay;
+      o.files.forEach((f) => f.set({ delay: a.textDelay }));
       when(o, () => call(() => av.setSubtitlePosition(Math.round(a.textDelay * 1000))));
     },
     style(s) {

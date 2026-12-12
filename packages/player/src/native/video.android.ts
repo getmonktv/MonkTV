@@ -227,14 +227,9 @@ export const video: NativeVideo = {
   ...(pipModule ? { pip: nativePip(pipModule), system: nativeSystem(pipModule) } : {}),
   // The delays come from the patched react-native-video (Delays.kt); the app draws every subtitle line.
   controls: {
-    subtitleFiles: true,
     speed: true,
     textDelay: true,
     audioDelay: true,
-    subtitleSize: true,
-    subtitlePosition: true,
-    subtitleColor: true,
-    subtitleBackground: true,
     secondText: 'one-own', // Media3 reads one own track; files are read here
   },
 };

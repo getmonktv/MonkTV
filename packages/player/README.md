@@ -66,7 +66,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
 - `VideoSurface`: the picture: mount exactly one at the app's root, never unmount it
 - `support(format)`: `'yes'`, `'maybe'` or `'no'` for `'hls'`, `'ts'`, `'mp4'`, `'mkv'`, `'other'`: static, no request
 - `controls`: what this engine can change while a stream plays (speed, delays, subtitle look), and whether it lists
-  subtitle files (`subtitleFiles`). Where a build has two engines and the open stream's can do less (Apple: AVPlayer
+  subtitle files. Where a build has two engines and the open stream's can do less (Apple: AVPlayer
   has no audio delay, mpv has), `state().controls` names that stream's; absent, the build's hold
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
@@ -98,7 +98,7 @@ them above the app's controls. A `SubtitleStyle`
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
-`codec`. Where `controls.subtitleFiles` (every build: Android and Vega read the file themselves), a subtitle file of
+`codec`. A subtitle file of
 `Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from` that names who gives it
 (`''` when unknown), and its `sdh`, `release` and `matches`; the video's own tracks have no `from`. A `Subtitle` may say the `release` and `fps` it was made for, and the app marks the one that `matches` the
 release that plays (listed first in its language). `Preferences.text` picks the first track of the first language
