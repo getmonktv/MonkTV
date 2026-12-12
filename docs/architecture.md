@@ -101,7 +101,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them). Media3 would take one only in a new
-  source and Vega's URL mode never: there `captions.ts` (`useFileText`) fetches the picked file and reads its
+  source and Vega's URL mode never: there `captions.ts` (`useLines`, shared with AVPlayer) fetches the picked file and reads its
   cues at the picture's time minus the subtitle delay. Media3's delays come from MonkTV's react-native-video patch:
   `Delays.kt` wraps the text and video renderers to render at a shifted time (the sound is the clock, so the audio
   delay moves the picture). Vega's own captions take no delay (the system draws them): with one shown, its `tracks`

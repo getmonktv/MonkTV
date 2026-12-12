@@ -6,7 +6,7 @@ import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'reac
 import { View } from 'react-native';
 import { type Controls, type Fit, mediaTrack, StreamError, type Track } from '../types';
 import { sidecarTracks } from '../subtitles';
-import { Captions, lines, useFileText } from '../captions';
+import { Captions, useLines } from '../captions';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */
@@ -60,11 +60,10 @@ const OWN_CAPTIONS: Controls = { ...CONTROLS, textDelay: false };
 function Video(p: VideoProps) {
   const [player] = useState(() => new VideoPlayer());
   const [ready, setReady] = useState(false);
-  const two = lines(p.textId, p.text2Id);
-  const line = useFileText(p, two.first);
-  const line2 = useFileText(p, two.second);
-  const lineRef = useRef([line, line2]);
-  lineRef.current = [line, line2];
+  // The system draws its own captions (no text is handed over): only the files' lines are drawn here.
+  const two = useLines(p);
+  const lineRef = useRef(two);
+  lineRef.current = two;
   const [box, setBox] = useState({ width: 0, height: 0 });
   // A refused play() also ends as an 'error' event.
   const play = () => void Promise.resolve(player.play()).catch(() => undefined);
@@ -97,14 +96,14 @@ function Video(p: VideoProps) {
         'timeupdate',
         () => {
           const d = player.duration;
-          for (const l of lineRef.current) l.at(player.currentTime);
+          lineRef.current.at(player.currentTime);
           ev({ type: 'time', position: player.currentTime, ...(Number.isFinite(d) ? { duration: d } : {}) });
         },
       ],
       [
         'seeked',
         () => {
-          for (const l of lineRef.current) l.at(player.currentTime);
+          lineRef.current.at(player.currentTime);
           ev({ type: 'seeked' });
         },
       ],
@@ -189,7 +188,7 @@ function Video(p: VideoProps) {
       View,
       { style: p.style as never, pointerEvents: 'none', onLayout: (e) => setBox(e.nativeEvent.layout) },
       createElement(Captions, {
-        lines: { first: line.text, second: line2.text },
+        lines: two.lines,
         look: p.subtitles,
         box,
         fit: p.fit,

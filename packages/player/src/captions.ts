@@ -17,31 +17,35 @@ import {
 import { type Fit, SUBTITLE_BOX, SUBTITLE_SHADOW, type SubtitleStyle } from './types';
 import type { VideoProps } from './native/engine';
 
-/** Which of the two lines (Controls.secondText 'one-own') is the engine's own track, and which are files read here. */
-export function lines(textId: string | null, text2Id: string | null) {
-  const own = [textId, text2Id].find((x) => x !== null && !isFile(x)) ?? null;
-  return { own, first: isFile(textId) ? textId : null, second: isFile(text2Id) ? text2Id : null };
-}
-
-/** The text on screen: each line from its file, or the engine's own track's `ownText` (the one that is not a file). */
-export function shown(
-  two: ReturnType<typeof lines>,
-  ownText: string,
-  file1: string,
-  file2: string,
-  textId: string | null,
-): Lines {
-  const ownFirst = two.own !== null && two.own === textId;
+/** The two lines of an engine that shows one own track (Controls.secondText 'one-own') while the app reads the files
+ *  (`files`; else none are read here): `own` is the track the engine shows, `setOwn` takes its text as the engine hands
+ *  it over ('' when it goes), `at` the picture's time for the files. Android, AVPlayer and Vega share it. */
+export function useLines(p: VideoProps, files = true) {
+  const own = [p.textId, p.text2Id].find((x) => x !== null && !isFile(x)) ?? null;
+  const [ownText, setOwn] = useState('');
+  useEffect(() => setOwn(''), [own]);
+  const one = useFileText(p, files && isFile(p.textId) ? p.textId : null);
+  const two = useFileText(p, files && isFile(p.text2Id) ? p.text2Id : null);
+  const ownFirst = own !== null && own === p.textId;
+  const lines: Lines = {
+    first: isFile(p.textId) ? one.text : ownFirst ? ownText : '',
+    second: isFile(p.text2Id) ? two.text : own !== null && !ownFirst ? ownText : '',
+  };
   return {
-    first: two.first ? file1 : ownFirst ? ownText : '',
-    second: two.second ? file2 : two.own !== null && !ownFirst ? ownText : '',
+    own,
+    lines,
+    setOwn,
+    at(seconds: number) {
+      one.at(seconds);
+      two.at(seconds);
+    },
   };
 }
 
 /** A subtitle file next to the video (Stream.subtitles, track x0…xN): the engine would only take it in a new source (the
  *  stream opened again: Media3) or never (Vega's URL mode), so it is fetched once when picked and drawn here over the picture, at the picture's time minus
  *  the subtitle delay, with a timer to its next change while it plays. */
-export function useFileText(p: VideoProps, id: string | null): { text: string; at(seconds: number): void } {
+function useFileText(p: VideoProps, id: string | null): { text: string; at(seconds: number): void } {
   const file = isFile(id) ? p.stream.subtitles?.[fileIndex(id)] : undefined;
   const [cues, setCues] = useState<Cue[]>([]);
   const [text, setText] = useState('');

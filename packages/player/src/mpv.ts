@@ -6,7 +6,7 @@ import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect
 import { StyleSheet, View } from 'react-native';
 import { httpError } from './gate';
 import { fetchSubtitle, type Lines, NO_LINES, sidecarTracks, type Size } from './subtitles';
-import { Captions, lines as linesOf, shown, useFileText } from './captions';
+import { Captions, useLines } from './captions';
 import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
 
@@ -144,9 +144,7 @@ export function Video(
   /** The first line is an image subtitle (DVD, Blu-ray, DVB: no text): mpv draws it. */
   const image = useRef(false);
   const app = p.files === 'app';
-  const two = linesOf(p.textId, p.text2Id);
-  const file1 = useFileText(p, app ? two.first : null);
-  const file2 = useFileText(p, app ? two.second : null);
+  const two = useLines(p, app);
   /** The view's own track only; the files are read here. */
   const ownOnly = () => call((r) => r.select('sid', two.own ?? 'no'));
   const now = useRef({
@@ -309,8 +307,7 @@ export function Video(
     },
     onTime: ({ nativeEvent: { seconds } }) => {
       now.at = seconds;
-      file1.at(seconds);
-      file2.at(seconds);
+      two.at(seconds);
       if (now.loaded) ev({ type: 'time', position: seconds, duration: now.duration });
     },
     onTracks: ({ nativeEvent: { json } }) => {
@@ -355,14 +352,14 @@ export function Video(
         ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });
     },
     onText: ({ nativeEvent: { line, text } }) =>
-      setLines((l) => (line === 1 ? { ...l, second: text } : { ...l, first: text })),
+      app ? two.setOwn(text) : setLines((l) => (line === 1 ? { ...l, second: text } : { ...l, first: text })),
   });
   return createElement(
     View,
     { style: p.style as never, onLayout: (e) => setBox(e.nativeEvent.layout) },
     video,
     createElement(Captions, {
-      lines: app ? shown(two, lines.first, file1.text, file2.text, p.textId) : lines,
+      lines: app ? two.lines : lines,
       look: p.subtitles,
       box,
       fit: p.fit,

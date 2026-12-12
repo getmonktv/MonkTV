@@ -1,12 +1,12 @@
 // Android: Media3 through react-native-video 6.19.3, with the StreamConnections module (native/stream-connections)
 // owning the network of every source: a closed source has none, and a source that opens late gets none.
 import { requireNativeModule, requireOptionalNativeModule } from 'expo';
-import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
 import { sidecarTracks, type Size } from '../subtitles';
-import { Captions, lines, shown, useFileText } from '../captions';
+import { Captions, useLines } from '../captions';
 import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 import { nativePip, type PipModule } from './pip';
@@ -133,12 +133,8 @@ function Video(p: VideoProps) {
   const [box, setBox] = useState<Size>(() => Dimensions.get('window')); // until the first layout
   const [natural, setNatural] = useState<Size>();
   const ev = p.onEvent;
-  const two = lines(p.textId, p.text2Id);
-  const line = useFileText(p, two.first);
-  const line2 = useFileText(p, two.second);
-  // The own track's text, as Media3 shows it (MonkTV's patch: every change, '' when it goes, after the subtitle delay).
-  const [ownText, setOwnText] = useState('');
-  useEffect(() => setOwnText(''), [two.own]);
+  // The own track's text comes from Media3 (MonkTV's patch: every change, '' when it goes, after the subtitle delay).
+  const two = useLines(p);
   const own = (t: Parameters<typeof tracks>[0]) => tracks(t).concat(sidecarTracks(s.subtitles));
   const video = createElement(RNVideo, {
     ...FIXED,
@@ -184,20 +180,18 @@ function Video(p: VideoProps) {
     onBuffer: (e) =>
       ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
     onProgress: (e) => {
-      line.at(e.currentTime);
-      line2.at(e.currentTime);
+      two.at(e.currentTime);
       ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration });
     },
     onSeek: (e) => {
-      line.at(e.seekTime);
-      line2.at(e.seekTime);
+      two.at(e.seekTime);
       ev({ type: 'seeked' });
     },
     onAudioTracks: (e) => {
       const sel = e.audioTracks.find((t) => t.selected);
       ev({ type: 'tracks', audio: tracks(e.audioTracks), ...(sel ? { audioId: String(sel.index) } : {}) });
     },
-    onTextTrackDataChanged: (e) => setOwnText(e.subtitleTracks),
+    onTextTrackDataChanged: (e) => two.setOwn(e.subtitleTracks),
     onTextTracks: (e) => ev({ type: 'tracks', text: own(e.textTracks) }),
     onEnd: () => ev({ type: 'ended' }),
     onError: (e) => ev({ type: 'error', error: failure(e.error) }),
@@ -207,7 +201,7 @@ function Video(p: VideoProps) {
     { style: p.style as ReactVideoProps['style'], onLayout: (e) => setBox(e.nativeEvent.layout) },
     video,
     createElement(Captions, {
-      lines: shown(two, ownText, line.text, line2.text, p.textId),
+      lines: two.lines,
       look: p.subtitles,
       box,
       fit: p.fit,
