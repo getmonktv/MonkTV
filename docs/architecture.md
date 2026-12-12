@@ -62,7 +62,9 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 - A film sends only its first request to its URL; later ones (index, seeks, resume) go to where it redirected, because
   XC_VM / Xtream Codes panels count a connection per redirect. One fresh redirect if the target fails; never for live
   (iOS `AvLoader.swift` under AVPlayer and `HttpSource.swift` under mpv, Android `StreamConnections.kt`; Chromium's
-  `<video>` does it by itself). Samsung's AVPlay
+  `<video>` does it by itself). Android's sources each have their own OkHttp connections, closed with the source: a
+  pooled one the server had already closed failed a film played again after its end at once, as nothing is retried
+  ("unexpected end of stream", seen on the emulator). Samsung's AVPlay
   does its own requests and cannot be told: whether it goes back to the given URL is an open item (docs/handoff.md).
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
@@ -106,7 +108,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   event names controls without it (`PlaybackState.controls`).
 - **MonkTV draws the subtitle lines** (owners, 12 Dec 2026), one look on every device: the engine hands over the text
   of each line (`subtitles.ts` `Lines`: the first, and the second language) and the app draws them over the picture,
-  the second just above the first and 80 % of its size, in one block (`lineMetrics`: 5.33 % of the box's shorter side
+  the second just above the first and 80 % of its size, in one block (`lineLayout`: 5.33 % of the box's shorter side
   at 100 %, the bottom 8 % of the picture's height above its bottom, `pictureRect`). Pages: `web/captions.ts` (web,
   webOS, VIDAA, Tizen); React Native: `native/captions.ts` (Android, Vega). Media3: MonkTV's patch sends every text
   cue on screen and '' when they go (`onTextTrackDataChanged`) and leaves only image cues (DVB, PGS) to its own view.
@@ -115,8 +117,11 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   time, 4 changes a second with no long task. mpv (Apple, desktop): `sub-text` and `secondary-sub-text` are handed
   over (`onText`) with `sub-visibility` off; mpv still draws an image subtitle (DVD, Blu-ray, DVB: no text) and, on
   iPhone and iPad, the first line while the picture floats (the app's drawing is not in AVKit's window: `Pip.tell`
-  posts `.monktvFloat`). AVPlayer: an `AVPlayerItemLegibleOutput` hands over its own track's text and suppresses its
-  drawing but while the picture floats; a file is read by its view and handed over the same way. Vega's own captions
+  posts `.monktvFloat`); the picture's size comes from mpv's track-list (`demux-w`, `demux-h`). AVPlayer: an
+  `AVPlayerItemLegibleOutput` hands over its own track's text and suppresses its drawing but while the picture floats;
+  subtitle files are read by the app (`mpv.ts` `files: 'app'`, as on Android), so it pairs one own track with files.
+  While the player's bottom controls show, the lines sit above them (`Playback.setSubtitleRoom`, one value for every
+  engine's lines: `subtitleRoom`, `lineLayout`). Vega's own captions
   are drawn by the system (no text is handed over): files are drawn two of its lines above them (`above`). The video's own tracks carry what the
   engine knows (`forced`, `sdh`, `commentary`, `channels`, `codec`: mpv's track-list, HLS renditions, `kind` of
   `<video>` and Vega tracks, Media3's MIME type), and a title only when the file has one: the app names languages.
@@ -394,7 +399,7 @@ versions.
   (`Settings.bothSubtitles`, `Preferences.both`) the gate also shows the other one as a second line
   (`Playback.selectText2`, `PlaybackState.text2Id`) among the tracks `secondAllowed` lets beside the first.
   `Controls.secondText`: mpv 'all' (`secondary-sid`); the web 'one-own' (hls.js shows one of its own); Media3,
-  Vega and AVPlay 'one-own' (one own track, any files); AVPlayer none yet (its view draws one file). What OpenSubtitles says a file was made for
+  Vega, AVPlay and AVPlayer 'one-own' (one own track, any files). What OpenSubtitles says a file was made for
   (`subtitleFileName`, else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`,
   `sdh`; its `m` and `g` are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is
   chosen, `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from

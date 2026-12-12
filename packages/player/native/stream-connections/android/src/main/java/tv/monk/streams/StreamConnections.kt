@@ -24,6 +24,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -160,12 +161,20 @@ private class StreamSession(
   private fun forget(call: Call) { synchronized(lock) { calls.remove(call) } }
 
   /**
-   * The client of React Native, as react-native-video uses it: same cookies, pool and dispatcher. The gate runs first.
-   * OkHttp would otherwise repeat a request by itself after a failed connection (also a pooled one shared with API calls),
-   * a 408 or a 503 with Retry-After 0.
+   * Its own connections: a pooled one the server already closed (a film read to its end, then played again) would fail
+   * the first request at once ("unexpected end of stream"), as nothing is retried; and closing the source closes its
+   * sockets, so the provider sees the stream end. Never shared with another source or the app's API calls.
+   */
+  private val pool = ConnectionPool()
+
+  /**
+   * The client of React Native, as react-native-video uses it (same cookies and dispatcher), with its own connections.
+   * The gate runs first. OkHttp would otherwise repeat a request by itself after a failed connection, a 408 or a 503
+   * with Retry-After 0.
    */
   val client = OkHttpClientProvider.getOkHttpClient().newBuilder()
     .apply { interceptors().add(0, gate) }
+    .connectionPool(pool)
     .retryOnConnectionFailure(false)
     .eventListener(events)
     .build()
@@ -177,7 +186,7 @@ private class StreamSession(
       calls.toList().also { calls.clear() }
     }
     closer.execute {
-      try { open.forEach { it.cancel() } } finally { ended.countDown() }
+      try { open.forEach { it.cancel() }; pool.evictAll() } finally { ended.countDown() }
     }
   }
 }

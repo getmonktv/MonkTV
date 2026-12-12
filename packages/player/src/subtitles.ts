@@ -1,6 +1,6 @@
 // Subtitle files next to a video (an add-on's, a Jellyfin server's): listed as x0…xN, fetched once when selected and
 // turned into WebVTT. A subtitle file is not the media stream: no connection rule applies.
-import type { Fit, Subtitle, SubtitleStyle, Track } from './types';
+import { type Fit, type Subtitle, type SubtitleStyle, SUBTITLE_RGB, type Track } from './types';
 
 export const SUB_MAX = 5 * 1024 * 1024;
 
@@ -125,9 +125,47 @@ export function pictureRect(box: Size, fit: Fit, natural?: Size): Size & { x: nu
   return { x: (box.width - width) / 2, y: (box.height - height) / 2, width, height };
 }
 
-/** Sizes in the box's units: the first line 5.33 % of the box's shorter side at 100 % (the size TV captions use), the
- *  second 80 % of it; the lines' bottom 8 % of the picture's height above its bottom, raised by `position` % of it. */
-export function lineMetrics(look: SubtitleStyle, box: Size, picture: Size) {
+let room = 0;
+const roomWatchers = new Set<() => void>();
+/** How much of the box's bottom the app's controls cover now (the box's units): the lines stay above it. One value
+ *  for every engine's lines (Playback.setSubtitleRoom). */
+export const subtitleRoom = {
+  get: (): number => room,
+  set(v: number): void {
+    if (v === room) return;
+    room = v;
+    roomWatchers.forEach((f) => f());
+  },
+  watch(f: () => void): () => void {
+    roomWatchers.add(f);
+    return () => void roomWatchers.delete(f);
+  },
+};
+
+/** Where and how the lines are drawn, in the box's units, the same on every device: the first line 5.33 % of the box's
+ *  shorter side at 100 % (the size TV captions use), the second 80 % of it; their bottom 8 % of the picture's height
+ *  above its bottom, raised by `position` % of it, and above the app's controls (`room`); 5 % of the picture free on
+ *  each side. `null`: nothing to draw. */
+export function lineLayout(
+  lines: Lines,
+  look: SubtitleStyle,
+  box: Size,
+  fit: Fit,
+  natural: Size | undefined,
+  room: number,
+) {
+  if (!lines.first && !lines.second) return null;
+  const pic = pictureRect(box, fit, natural);
   const size = Math.max(1, Math.round(Math.min(box.width, box.height) * 0.0533 * (look.size / 100)));
-  return { size, second: Math.max(1, Math.round(size * 0.8)), lift: picture.height * (0.08 + look.position / 100) };
+  return {
+    side: pic.x + pic.width * 0.05,
+    bottom: Math.max(pic.y + pic.height * (0.08 + look.position / 100), room),
+    /** Each line, the second first (it sits above), with its size; '' lines are left out. */
+    rows: [
+      { text: lines.second, size: Math.max(1, Math.round(size * 0.8)) },
+      { text: lines.first, size },
+    ].filter((r) => r.text),
+    color: SUBTITLE_RGB[look.color],
+    background: look.background,
+  };
 }

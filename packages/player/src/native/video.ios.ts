@@ -40,15 +40,15 @@ function AppleVideo(p: VideoProps) {
     key: kind,
     MpvView: kind === 'av' ? Av : Mpv,
     fallback: () => setKind('mpv'),
-    ...(kind === 'av' ? { controls: AV_CONTROLS } : {}),
+    ...(kind === 'av' ? { controls: AV_CONTROLS, files: 'app' as const } : {}),
   });
 }
 
 const mpv = mpvVideo(Mpv);
 
 /** AVPlayer has no audio delay (AVFoundation offers no offset for the sound alone): its streams show none, mpv's do
- *  (the build's controls, mpv's). No second subtitle line under AVPlayer yet: its view draws one subtitle file. The subtitle delay moves a subtitle file under AVPlayer too (not the file's own
- *  subtitles there). */
-const AV_CONTROLS: Controls = (({ secondText: _, ...c }) => ({ ...c, audioDelay: false }))(mpv.controls);
+ *  (the build's controls, mpv's). It shows one own track; subtitle files are read by the app (mpv.ts `files`), so a
+ *  second line pairs one own track with files, as on Android. The subtitle delay moves the files only. */
+const AV_CONTROLS: Controls = { ...mpv.controls, audioDelay: false, secondText: 'one-own' };
 
 export const video = { ...mpv, Video: AppleVideo, pip: nativePip(module) };

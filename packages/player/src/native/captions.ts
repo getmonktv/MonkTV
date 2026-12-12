@@ -1,9 +1,9 @@
 // The subtitle lines MonkTV draws over the picture (subtitles.ts: Lines), and the files next to the video it reads itself
 // where the engine cannot take one without opening the stream again (Android's Media3, Vega's URL mode).
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
-import { type Cue, cueAt, fetchSubtitle, type Lines, lineMetrics, parseVtt, pictureRect } from '../subtitles';
-import { type Fit, SUBTITLE_RGB, type SubtitleStyle } from '../types';
+import { type Cue, cueAt, fetchSubtitle, type Lines, lineLayout, parseVtt, subtitleRoom } from '../subtitles';
+import type { Fit, SubtitleStyle } from '../types';
 import type { VideoProps } from './engine';
 
 type Size = { width: number; height: number };
@@ -72,8 +72,7 @@ export function useFileText(p: VideoProps, id: string | null): { text: string; a
   return { text: file ? text : '', at };
 }
 
-/** The two lines (Lines) over the picture, drawn as on every device (subtitles.ts: lineMetrics): the second language
- *  above the first in one block, the look the user chose. `natural`: the picture's size. */
+/** The two lines over the picture (subtitles.ts lineLayout: the same block on every device). */
 export function Captions(p: {
   lines: Lines;
   look: SubtitleStyle;
@@ -83,42 +82,41 @@ export function Captions(p: {
   /** The system draws the own track's line itself at the bottom (Vega): two of its lines are kept free below. */
   above?: boolean;
 }) {
-  if (!p.lines.first && !p.lines.second) return null;
-  const pic = pictureRect(p.box, p.fit, p.natural);
-  const m = lineMetrics(p.look, p.box, pic);
-  const line = (text: string, size: number) =>
-    text
-      ? createElement(
-          Text,
-          {
-            style: {
-              color: SUBTITLE_RGB[p.look.color],
-              fontSize: size,
-              lineHeight: Math.round(size * 1.25),
-              textAlign: 'center',
-              ...(p.look.background === 'box'
-                ? { backgroundColor: '#000000BF', paddingHorizontal: Math.round(size / 4) }
-                : p.look.background === 'shadow'
-                  ? { textShadowColor: '#000000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }
-                  : {}),
-            },
-          },
-          text,
-        )
-      : null;
+  const room = useSyncExternalStore(subtitleRoom.watch, subtitleRoom.get);
+  const l = lineLayout(p.lines, p.look, p.box, p.fit, p.natural, room);
+  if (!l) return null;
+  const big = l.rows[l.rows.length - 1]!.size;
   return createElement(
     View,
     {
       pointerEvents: 'none',
       style: {
         position: 'absolute',
-        left: pic.x + pic.width * 0.05,
-        right: pic.x + pic.width * 0.05,
-        bottom: pic.y + m.lift + (p.above ? 2 * 1.25 * m.size : 0),
+        left: l.side,
+        right: l.side,
+        bottom: l.bottom + (p.above ? 2.5 * big : 0),
         alignItems: 'center',
       },
     },
-    line(p.lines.second, m.second),
-    line(p.lines.first, m.size),
+    ...l.rows.map((r, i) =>
+      createElement(
+        Text,
+        {
+          key: i,
+          style: {
+            color: l.color,
+            fontSize: r.size,
+            lineHeight: Math.round(r.size * 1.25),
+            textAlign: 'center',
+            ...(l.background === 'box'
+              ? { backgroundColor: '#000000BF', paddingHorizontal: Math.round(r.size / 4) }
+              : l.background === 'shadow'
+                ? { textShadowColor: '#000000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }
+                : {}),
+          },
+        },
+        r.text,
+      ),
+    ),
   );
 }

@@ -323,6 +323,9 @@ export interface Playback {
   selectText(id: string | null): void;
   /** The second subtitle line (`controls.secondText`, secondAllowed); null hides it. */
   selectText2(id: string | null): void;
+  /** How much of the picture's bottom the app's controls cover now (layout units; 0 when they are hidden): the
+   *  subtitle lines move above them, on every engine. */
+  setSubtitleRoom(units: number): void;
   setPreferences(preferences: Preferences): void;
   /** Changes the open stream's adjustments (ignored while nothing plays, and where `controls` says the engine cannot;
    *  the speed only for files of known length); values are clamped. Nothing reopens: the engine changes how it plays

@@ -29,11 +29,10 @@ final class AvPlayerView: ExpoView, OpenStream {
 
   /// AVFoundation errors of media it cannot read or decode: before the first picture, mpv gets the same stream.
   private static let undecodable: Set<Int> = [-11821, -11828, -11829, -11833, -11853, -11855, -11864]
-  /// The only options JavaScript may change (mpv.ts tuning()). sub-delay moves a subtitle file's cues; the stream's own
-  /// subtitles and the audio have no AVPlayer counterpart.
+  /// The only options JavaScript may change (mpv.ts tuning()): the speed, and the look of the line AVPlayer draws while
+  /// the picture floats. The delays have no AVPlayer counterpart (the app moves a subtitle file's cues itself).
   private static let tunable: Set<String> = [
-    "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
-    "sub-border-size",
+    "speed", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color", "sub-border-size",
   ]
 
   private let player = AVPlayer()
@@ -65,10 +64,6 @@ final class AvPlayerView: ExpoView, OpenStream {
   private var sentDuration: Double?
   private var audible: AVMediaSelectionGroup?
   private var legible: AVMediaSelectionGroup?
-  /// The subtitle files the app fetched (WebVTT), read here at the picture's time (AVPlayer takes no file of its own).
-  /// Each stays known under its name (x0, x1…), as mpv keeps every file it was given.
-  private var files: [(name: String, title: String, lang: String, cues: [(start: Double, end: Double, text: String)])] = []
-  private var fileOn: String?
   #if os(iOS)
   private var pip: AvPip?
   #endif
@@ -299,7 +294,6 @@ final class AvPlayerView: ExpoView, OpenStream {
 
   private func tick(_ t: Double) {
     guard !closed, t.isFinite else { return }
-    drawCue(at: t)
     let now = CACurrentMediaTime()
     guard now - lastTime >= 0.25 else { return }
     lastTime = now
@@ -343,7 +337,7 @@ final class AvPlayerView: ExpoView, OpenStream {
     } else { applyStyle() }
   }
 
-  /// The subtitles' look for the stream's own (AVPlayer draws them, also in picture in picture) and for a file.
+  /// The subtitles' look for the stream's own, which AVPlayer draws only while the picture floats (the app the rest).
   private func applyStyle() {
     let scale = Double(tuned["sub-scale"] ?? "1") ?? 1
     let pos = Double(tuned["sub-pos"] ?? "100") ?? 100
@@ -362,7 +356,6 @@ final class AvPlayerView: ExpoView, OpenStream {
       attrs[kCMTextMarkupAttribute_OrthogonalLinePositionPercentageRelativeToWritingDirection as String] = max(5, pos - 10)
     }
     item?.textStyleRules = AVTextStyleRule(textMarkupAttributes: attrs).map { [$0] }
-    drawCue()
   }
 
   private static func argb(_ hex: String) -> [Double] {
@@ -380,7 +373,7 @@ final class AvPlayerView: ExpoView, OpenStream {
       guard let g = g else { return }
       let on = it.currentMediaSelection.selectedMediaOption(in: g)
       for (i, o) in g.options.enumerated() {
-        var t: [String: Any] = ["id": "\(p)\(i)", "type": type, "selected": o == on && !(type == "sub" && self.fileOn != nil)]
+        var t: [String: Any] = ["id": "\(p)\(i)", "type": type, "selected": o == on]
         let title = AVMetadataItem.metadataItems(from: o.commonMetadata, filteredByIdentifier: .commonIdentifierTitle)
           .first?.stringValue
         t["title"] = title ?? ""
@@ -395,10 +388,6 @@ final class AvPlayerView: ExpoView, OpenStream {
     }
     add(audible, "audio", "a")
     add(legible, "sub", "t")
-    for f in files {
-      list.append(["id": f.name, "type": "sub", "title": f.title, "lang": f.lang, "external": true,
-                   "external-filename": "/\(f.name).vtt", "selected": fileOn == f.name])
-    }
     guard let data = try? JSONSerialization.data(withJSONObject: list) else { return }
     onTracks(["json": String(decoding: data, as: UTF8.self)])
   }
@@ -413,68 +402,18 @@ final class AvPlayerView: ExpoView, OpenStream {
     if type == "aid", id.hasPrefix("a"), let g = audible, let i = Int(id.dropFirst()), i < g.options.count {
       it.select(g.options[i], in: g)
     } else if type == "sid" {
-      if id.hasPrefix("x"), files.contains(where: { $0.name == id }) {
-        fileOn = id
-        if let g = legible { it.select(nil, in: g) }
-      } else {
-        fileOn = nil
-        if let g = legible {
-          if id.hasPrefix("t"), let i = Int(id.dropFirst()), i < g.options.count { it.select(g.options[i], in: g) }
-          else { it.select(nil, in: g) }
-        }
-        send("")
+      if let g = legible {
+        if id.hasPrefix("t"), let i = Int(id.dropFirst()), i < g.options.count { it.select(g.options[i], in: g) }
+        else { it.select(nil, in: g) }
       }
-      drawCue()
+      send("")
     } else { return }
     sendTracks()
   }
 
-  /// A WebVTT text that JavaScript fetched (mpv.ts showText), drawn over the picture and selected. `name` (x0, x1…)
-  /// is its id; each file stays known, and mpv.ts selects it again by that id.
-  func addSubtitle(_ vtt: String, _ name: String, _ title: String, _ lang: String) {
-    guard item != nil, !closed, name.range(of: "^x[0-9]{1,3}$", options: .regularExpression) != nil else { return }
-    files.removeAll { $0.name == name }
-    files.append((name, title, lang, Self.parse(vtt)))
-    select("sid", name)
-  }
-
-  static func parse(_ vtt: String) -> [(start: Double, end: Double, text: String)] {
-    func seconds(_ s: Substring) -> Double? {
-      let parts = s.trimmingCharacters(in: .whitespaces).split(separator: " ").first?.split(separator: ":") ?? []
-      guard (2...3).contains(parts.count) else { return nil }
-      var t = 0.0
-      for p in parts { guard let v = Double(p.replacingOccurrences(of: ",", with: ".")) else { return nil }; t = t * 60 + v }
-      return t
-    }
-    var out: [(Double, Double, String)] = []
-    let lines = vtt.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
-    var i = 0
-    while i < lines.count {
-      let l = lines[i]
-      i += 1
-      guard let arrow = l.range(of: "-->"), let a = seconds(l[..<arrow.lowerBound]), let b = seconds(l[arrow.upperBound...]) else { continue }
-      var body: [String] = []
-      while i < lines.count, !lines[i].trimmingCharacters(in: .whitespaces).isEmpty { body.append(lines[i]); i += 1 }
-      let plain = body.joined(separator: "\n").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-      out.append((a, b, plain))
-    }
-    return out
-  }
-
-  private var cueAt = -1.0
-
-  /// The file's cue of this moment, for the app to draw. mpv's sub-delay: a positive delay shows each cue later.
-  private func drawCue(at t: Double? = nil) {
-    if let t = t { cueAt = t }
-    guard fileOn != nil else { return }
-    let at = cueAt - (Double(tuned["sub-delay"] ?? "0") ?? 0)
-    let cues = files.first { $0.name == fileOn }?.cues ?? []
-    send(cues.first { $0.start <= at && at < $0.end }?.text ?? "")
-  }
-
   private let legibleOut = AVPlayerItemLegibleOutput()
   private var sentText = ""
-  /// The one line AVPlayer shows (its own track's or a file's), when it changes.
+  /// Its own track's line, when it changes (the app reads subtitle files itself: mpv.ts).
   private func send(_ s: String) {
     guard s != sentText else { return }
     sentText = s
@@ -701,6 +640,6 @@ extension AvPlayerView: AVPlayerItemLegibleOutputPushDelegate {
   /// The stream's own track's text at its time ('' when it goes): the app draws it.
   func legibleOutput(_ output: AVPlayerItemLegibleOutput, didOutputAttributedStrings strings: [NSAttributedString],
                      nativeSampleBuffers: [Any], forItemTime itemTime: CMTime) {
-    if fileOn == nil { send(strings.map(\.string).joined(separator: "\n")) }
+    send(strings.map(\.string).joined(separator: "\n"))
   }
 }

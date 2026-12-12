@@ -1,6 +1,7 @@
 // The one platform-neutral implementation of the Playback rules (see types.ts). Engines only open, close and report.
 import type { Platform } from '@monktv/platform/types';
 import { DEFAULT_SUBTITLE_STYLE, languageKey, NO_ADJUSTMENTS, secondAllowed, StreamError } from './types';
+import { subtitleRoom } from './subtitles';
 import type {
   Adjustments,
   Controls,
@@ -706,6 +707,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       manual.text = true;
       second2(id);
     },
+    setSubtitleRoom: (units) => subtitleRoom.set(Math.max(0, Math.round(units))),
     setPreferences(p) {
       prefs = p;
       const s = p.subtitles ?? DEFAULT_SUBTITLE_STYLE;

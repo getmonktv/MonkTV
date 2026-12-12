@@ -91,7 +91,8 @@ A second subtitle line in another language, just above the first: `playback.sele
 where `controls.secondText` and `secondAllowed(controls, first, track)` (two of any tracks, or at most one of the
 video's own); `setPreferences({ …, both: true })` shows the second language of `text` that way by itself.
 MonkTV draws the lines itself over the picture, the same on every device (the second 80 % of the first's size, in one
-block): the engines hand over their text (`Lines`, `lineMetrics`, `pictureRect` in `subtitles.ts`). A `SubtitleStyle`
+block): the engines hand over their text (`Lines`, `lineLayout`, `pictureRect` in `subtitles.ts`); `playback.setSubtitleRoom(units)` keeps
+them above the app's controls. A `SubtitleStyle`
 `background` is `'shadow'`, `'box'` or `'none'`.
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the

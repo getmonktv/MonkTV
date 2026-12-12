@@ -493,7 +493,6 @@ final class MpvPlayerView: ExpoView {
     case .picture(let w, let h):
       picture = CGSize(width: w, height: h)
       place()
-      onState(["state": "picture", "width": w, "height": h])
     // At most 4 a second: the duration of a live channel changes with every frame. The last one is never lost: without
     // it a film has no bar.
     case .time(let t):

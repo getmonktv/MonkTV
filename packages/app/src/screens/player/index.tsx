@@ -1081,6 +1081,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const visible = ((hud && !isLocked) || !!failure) && !channels;
   const stripOn = strip && !hud && seekable && !failure && !channels && !isLocked && !card;
   const fade = useTo({ opacity: visible ? 1 : 0 }, visible ? 150 : 200);
+  // The subtitle lines move above the bottom controls while they show.
+  const [controlsHeight, setControlsHeight] = useState(0);
+  useEffect(() => {
+    playback.setSubtitleRoom(visible && !failure ? bottom + controlsHeight : 0);
+  }, [visible, failure, bottom, controlsHeight]);
+  useEffect(() => () => playback.setSubtitleRoom(0), []);
   const paused = status === 'paused';
   // Paused, a film or an episode tells what it is about (mounted only then: nothing runs while playing).
   const pausedInfo = isTitle && paused && visible && !failure && !working && !card;
@@ -1688,7 +1694,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                 </View>
               </View>
             ) : (
-              <View style={[through, { position: 'absolute', left, right, bottom }]}>
+              <View
+                style={[through, { position: 'absolute', left, right, bottom }]}
+                onLayout={(e) => setControlsHeight(e.nativeEvent.layout.height)}
+              >
                 {u.stacked ? (
                   phoneBottom
                 ) : (

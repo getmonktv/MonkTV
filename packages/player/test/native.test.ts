@@ -243,11 +243,11 @@ describe('native engine', () => {
   });
 });
 
-describe('iOS subtitle files', () => {
+describe('iOS subtitle files under mpv', () => {
   const SRT = '1\n00:00:00,000 --> 00:00:02,000\nCiao\n';
   const film: Stream = {
-    url: 'http://x/movie/1.mp4',
-    format: 'mp4',
+    url: 'http://x/movie/1.mkv',
+    format: 'mkv',
     live: false,
     subtitles: [
       { url: 'http://subs/missing.srt', label: 'English', language: 'en', format: 'srt' },
@@ -467,7 +467,7 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
     }
   });
 
-  it("lists AVPlayer's own tracks and a subtitle file under the ids mpv.ts knows", async () => {
+  it("lists AVPlayer's own tracks and the subtitle files, which the app reads: the view only turns its own off", async () => {
     const withSubs: Stream = {
       ...film,
       subtitles: [{ url: 'http://subs/it.srt', label: 'Italiano', language: 'it', format: 'srt' }],
@@ -481,7 +481,6 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
           { id: 'a0', type: 'audio', title: '', lang: 'en', codec: 'eac3', selected: true },
           { id: 'a1', type: 'audio', title: 'Commentary', lang: 'en', 'visual-impaired': true },
           { id: 't0', type: 'sub', title: '', lang: 'fr', forced: true },
-          { id: 'x0', type: 'sub', title: 'Italiano', external: true, 'external-filename': '/x0.vtt', selected: true },
         ]),
       },
     });
@@ -494,7 +493,8 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
     mpv.ref.select.mockClear();
     pb.selectText('x0');
     for (let i = 0; i < 3; i++) await tick();
-    expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', 'x0');
+    expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', 'no');
+    expect(mpv.ref.addSubtitle).not.toHaveBeenCalled();
     root.unmount();
   });
 });

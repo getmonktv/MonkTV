@@ -6,7 +6,7 @@ import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect
 import { StyleSheet, View } from 'react-native';
 import { httpError } from './gate';
 import { fetchSubtitle, type Lines, NO_LINES, sidecarTracks } from './subtitles';
-import { Captions } from './native/captions';
+import { Captions, lines as linesOf, shown, useFileText } from './native/captions';
 import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
 
@@ -37,8 +37,7 @@ export interface MpvProps {
     start: number;
     options: Record<string, string>;
   };
-  /** 'picture' comes with the picture's size (Apple). */
-  onState: On<{ state: string; width?: number; height?: number }>;
+  onState: On<{ state: string }>;
   onFailure: On<{ kind: string; status?: number }>;
   onTime: On<{ seconds: number }>;
   onDuration: On<{ seconds: number }>;
@@ -57,6 +56,9 @@ interface MpvTrack {
   'hearing-impaired'?: boolean;
   'visual-impaired'?: boolean;
   codec?: string;
+  /** A video track's size. */
+  'demux-w'?: number;
+  'demux-h'?: number;
   /** 0: the first line's track, 1: the second's (secondary-sid). */
   'main-selection'?: number;
   'demux-channel-count'?: number;
@@ -114,7 +116,14 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
  *  it (iOS: AVPlayer, video.ios.ts); another view plays the same stream. `controls`: what this view's engine can change,
  *  where it is less than the build's (AVPlayer: no audio delay). */
 export function Video(
-  p: VideoProps & { MpvView: ComponentType<MpvProps>; fallback?: () => void; controls?: Controls },
+  p: VideoProps & {
+    MpvView: ComponentType<MpvProps>;
+    fallback?: () => void;
+    controls?: Controls;
+    /** 'app': the view takes no subtitle file and shows one own track (AVPlayer); the app reads the files, as on
+     *  Android (native/captions.ts). Else mpv takes them (sub-add) and hands over both lines. */
+    files?: 'app';
+  },
 ) {
   const { MpvView } = p;
   const ref = useRef<MpvRef>(null);
@@ -134,6 +143,12 @@ export function Video(
   const [natural, setNatural] = useState<{ width: number; height: number }>();
   /** The first line is an image subtitle (DVD, Blu-ray, DVB: no text): mpv draws it. */
   const image = useRef(false);
+  const app = p.files === 'app';
+  const two = linesOf(p.textId, p.text2Id);
+  const file1 = useFileText(p, app ? two.first : null);
+  const file2 = useFileText(p, app ? two.second : null);
+  /** The view's own track only; the files are read here. */
+  const ownOnly = () => call((r) => r.select('sid', two.own ?? 'no'));
   const now = useRef({
     loaded: false,
     stopped: false,
@@ -173,6 +188,7 @@ export function Video(
   want.current = p.textId;
   /** The text track the user wants: mpv's own, or a file next to the video (fetched here once, added to mpv once). */
   const showText = (id: string | null): void => {
+    if (app) return ownOnly();
     if (!id || id.charAt(0) !== 'x') return call((r) => r.select('sid', id ?? 'no'));
     const known = side.ids.get(id);
     if (known) return call((r) => r.select('sid', known));
@@ -194,6 +210,7 @@ export function Video(
   const want2 = useRef(p.text2Id);
   want2.current = p.text2Id;
   const showText2 = (id: string | null): void => {
+    if (app) return ownOnly();
     if (!id) return call((r) => r.select('secondary-sid', 'no'));
     if (id.charAt(0) !== 'x') return call((r) => r.select('secondary-sid', id));
     const known = side.ids.get(id);
@@ -255,10 +272,8 @@ export function Video(
     paused: p.paused,
     volume: Math.round(p.volume * 100),
     fit: p.fit,
-    onState: ({ nativeEvent: { state, width, height } }) => {
-      if (state === 'picture') {
-        if (width && height) setNatural({ width, height });
-      } else if (state === 'playing') {
+    onState: ({ nativeEvent: { state } }) => {
+      if (state === 'playing') {
         // the first picture, and after every seek
         if (!now.loaded) {
           now.loaded = true;
@@ -294,6 +309,8 @@ export function Video(
     },
     onTime: ({ nativeEvent: { seconds } }) => {
       now.at = seconds;
+      file1.at(seconds);
+      file2.at(seconds);
       if (now.loaded) ev({ type: 'time', position: seconds, duration: now.duration });
     },
     onTracks: ({ nativeEvent: { json } }) => {
@@ -329,6 +346,8 @@ export function Video(
         image.current = img;
         call((r) => r.option('sub-visibility', img ? 'yes' : 'no'));
       }
+      const pic = all.find((t) => t.type === 'video' && t.selected);
+      if (pic?.['demux-w'] && pic['demux-h']) setNatural({ width: pic['demux-w'], height: pic['demux-h'] });
       const sel = all.find((t) => t.type === 'audio' && t.selected);
       if (now.loaded)
         ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });
@@ -340,7 +359,13 @@ export function Video(
     View,
     { style: p.style as never, onLayout: (e) => setBox(e.nativeEvent.layout) },
     video,
-    createElement(Captions, { lines, look: p.subtitles, box, fit: p.fit, natural }),
+    createElement(Captions, {
+      lines: app ? shown(two, lines.first, file1.text, file2.text, p.textId) : lines,
+      look: p.subtitles,
+      box,
+      fit: p.fit,
+      natural,
+    }),
   );
 }
 
