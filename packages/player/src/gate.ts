@@ -84,6 +84,26 @@ export interface EnginePip {
   watch(handler: (on: boolean, restored?: boolean) => void): void;
 }
 
+const NO_SYSTEM: SystemNow = {
+  auto: false,
+  paused: false,
+  seekable: false,
+  next: false,
+  previous: false,
+  title: '',
+  subtitle: '',
+  artwork: '',
+  position: 0,
+  duration: 0,
+  rate: 0,
+};
+
+/** A live stream's reachable window around `at`, from the part the player holds (`start` to `end`). */
+export const liveWindow = (start: number, end: number, at: number) => ({
+  back: Math.max(0, at - start),
+  ahead: Math.max(0, end - at),
+});
+
 /** The system's own controls (Now Playing, the lock screen and the shade, media keys, a floating window's buttons). */
 export interface EngineSystem {
   /** What plays and what can be done, sent on every change (the position again only when it jumps). */
@@ -278,8 +298,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const listeners = new Set<(s: PlaybackState) => void>();
   /** What plays and the episodes around it (setNowPlaying). */
   let playing: NowPlaying = {};
-  let systemWas = '';
-  let systemAt = { wall: 0, position: 0, rate: 0 };
+  /** The last state sent to the system, and when. */
+  let systemSent: SystemNow & { at: number } = { ...NO_SYSTEM, at: 0 };
   /** Tells the system (phones) whether leaving the app floats the picture and what the window's buttons do. */
   const systemNow = () => {
     const update = engine.system?.update;
@@ -297,12 +317,13 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       duration: state.live ? 0 : state.duration,
       rate: state.status === 'playing' ? state.adjustments.speed : 0,
     };
-    // The position moves on by itself at `rate` (the system's clock): sent again only when it jumps.
-    const expected = systemAt.position + ((Date.now() - systemAt.wall) / 1000) * systemAt.rate;
-    const key = JSON.stringify({ ...now, position: 0 });
-    if (key === systemWas && Math.abs(state.position - expected) < 2) return;
-    systemWas = key;
-    systemAt = { wall: Date.now(), position: state.position, rate: now.rate };
+    // The system moves the position on by itself at `rate`: it is sent again only when it jumps.
+    const expected = systemSent.position + ((Date.now() - systemSent.at) / 1000) * systemSent.rate;
+    const same = (Object.keys(now) as Array<keyof SystemNow>).every(
+      (k) => k === 'position' || now[k] === systemSent[k],
+    );
+    if (same && Math.abs(now.position - expected) < 2) return;
+    systemSent = { ...now, at: Date.now() };
     update(now);
   };
   /** Live: where the wall clock and the picture's clock were together. */

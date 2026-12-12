@@ -1,9 +1,10 @@
 import { platform } from '@monktv/platform';
-import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPlayback } from '../gate';
 import { NO_LINES, type Size } from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, type Pip, type Playback, type TrailerProps, type VideoSurfaceProps } from '../types';
 import { Captions } from '../captions';
+import { flat } from '../under';
 import { extra } from '#web-extra';
 import { createWebEngine } from './engine';
 import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from './slot';
@@ -38,13 +39,6 @@ export const underPage: boolean = false;
 /** Not on webOS (no API in its engines; a TV floats nothing). The web and VIDAA entry has its own. */
 export const pip: Pip = false;
 
-/** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
-const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unknown> => {
-  if (Array.isArray(s)) s.forEach((x) => flat(x, out));
-  else if (s && typeof s === 'object') Object.assign(out, s);
-  return out;
-};
-
 /** The style goes on a box and the video fills it: an absolutely placed <video> keeps its intrinsic size between
  *  `left` and `right` (CSS sizes replaced elements that way), a box stretches. The subtitle lines are drawn over it. */
 export function VideoSurface({ style, fit }: VideoSurfaceProps) {
@@ -54,7 +48,6 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
     engine.attach(v);
   }, []);
   const [sub, setSub] = useState({ lines: NO_LINES, look: DEFAULT_SUBTITLE_STYLE });
-  const [box, setBox] = useState({ width: 0, height: 0 });
   const [natural, setNatural] = useState<Size>();
   useEffect(() => {
     engine.subtitles((lines, look) => setSub({ lines, look }));
@@ -66,16 +59,6 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
       v?.removeEventListener('resize', size);
     };
   }, []);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const v = el.current;
-      if (v && (v.clientWidth !== box.width || v.clientHeight !== box.height))
-        setBox({ width: v.clientWidth, height: v.clientHeight });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  });
   const video = createElement('video', {
     ref,
     playsInline: true,
@@ -91,7 +74,7 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
     'div',
     { style: { overflow: 'hidden', position: 'relative', ...flat(style) } },
     video,
-    createElement(Captions, { lines: sub.lines, look: sub.look, box, fit: fit ?? 'contain', natural }),
+    createElement(Captions, { lines: sub.lines, look: sub.look, fit: fit ?? 'contain', natural }),
   );
 }
 /** Not a page in a browser: see browser.ts. */

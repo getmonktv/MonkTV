@@ -30,16 +30,24 @@ export function nativePip(m: PipModule): EnginePip {
   };
 }
 
-/** The system's own controls through the same module (iOS: Now Playing; Android: its media session and the floating
- *  window's buttons): what plays goes to it, its presses come back as commands. */
-export function nativeSystem(m: Pick<PipModule, 'update' | 'addListener'>): EngineSystem {
+/** The system's own controls from two functions: one that shows what plays, one that hears the presses. */
+export function systemControls(
+  update: (now: SystemNow) => void,
+  listen: (press: (e: { kind: string; by?: number }) => void) => void,
+): EngineSystem {
   return {
-    update: (now) => m.update(now),
-    command(handler) {
-      m.addListener('command', (e) => {
+    update,
+    command: (handler) =>
+      listen((e) => {
         const c = command(e);
         if (c) handler(c);
-      });
-    },
+      }),
   };
 }
+
+/** Through the player's native module: Now Playing on Apple devices, the media session on Android. */
+export const nativeSystem = (m: PipModule): EngineSystem =>
+  systemControls(
+    (now) => m.update(now),
+    (press) => m.addListener('command', press),
+  );

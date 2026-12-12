@@ -4,8 +4,8 @@
 // Picture in picture is the window itself turned small and always on top: the same player, the same stream.
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { createPlayback, type EnginePip, type EngineSystem, type SystemNow } from '../gate';
-import { command } from '../native/pip';
+import { createPlayback, type EnginePip, type SystemNow } from '../gate';
+import { systemControls } from '../native/pip';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
 import type { Pip, TrailerProps, VideoSurfaceProps } from '../types';
@@ -51,7 +51,7 @@ interface Frame {
   resize(): void;
   /** What plays, for the system's media controls (macOS: Now Playing and the media keys). */
   nowPlaying(now: SystemNow): void;
-  /** A press on those controls (gate.ts PipCommand). */
+  /** A press on those controls (gate.ts SystemCommand). */
   command: Signal<(kind: string, by: number) => void>;
 }
 const objects: Promise<{ mpv: Shell; frame: Frame } | undefined> =
@@ -182,18 +182,11 @@ const floating: EnginePip = {
   },
 };
 
-/** The system's media controls (Frame.h nowPlaying): what plays, and their presses. */
-const system: EngineSystem = {
-  update: (now) => void frame.then((f) => f?.nowPlaying(now)),
-  command(h) {
-    void frame.then((f) =>
-      f?.command.connect((kind, by) => {
-        const c = command({ kind, by });
-        if (c) h(c);
-      }),
-    );
-  },
-};
+/** The system's media controls and the media keys (Frame.h nowPlaying). */
+const system = systemControls(
+  (now) => void frame.then((f) => f?.nowPlaying(now)),
+  (press) => void frame.then((f) => f?.command.connect((kind, by) => press({ kind, by }))),
+);
 
 const video = mpvVideo(MpvView);
 const { engine, VideoSurface: Picture } = createNativeEngine(video);

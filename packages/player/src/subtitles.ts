@@ -1,5 +1,6 @@
-// Subtitle files next to a video (an add-on's, a Jellyfin server's): listed as x0…xN, fetched once when selected and
-// turned into WebVTT. A subtitle file is not the media stream: no connection rule applies.
+// Subtitle files next to a video (an add-on's, a Jellyfin server's), listed as x0…xN and turned into WebVTT, and the
+// lines drawn from them or from a player's own tracks. A subtitle file is not the stream: the one-connection rule does
+// not apply to it.
 import { type Fit, type Subtitle, type SubtitleStyle, SUBTITLE_RGB, type Track } from './types';
 
 export const SUB_MAX = 5 * 1024 * 1024;

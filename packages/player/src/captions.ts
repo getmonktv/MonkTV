@@ -1,7 +1,7 @@
-// The subtitle lines MonkTV draws over the picture, the same on every build (pages draw them with react-native-web), and
-// the files next to the video the app reads itself where the engine takes none (Media3, Vega's URL mode, AVPlayer).
+// The subtitle lines the app draws over the picture on every build, and the subtitle files it reads for engines that
+// cannot take one.
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Text, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import {
   type Cue,
   cueAt,
@@ -17,9 +17,7 @@ import {
 import { type Fit, SUBTITLE_BOX, SUBTITLE_SHADOW, type SubtitleStyle } from './types';
 import type { VideoProps } from './native/engine';
 
-/** The two lines of an engine that shows one own track (Controls.secondText 'one-own') while the app reads the files
- *  (`files`; else none are read here): `own` is the track the engine shows, `setOwn` takes its text as the engine hands
- *  it over ('' when it goes), `at` the picture's time for the files. Android, AVPlayer and Vega share it. */
+/** Both lines for an engine that shows one track of its own and leaves subtitle files to the app (`files`). */
 export function useLines(p: VideoProps, files = true) {
   const own = [p.textId, p.text2Id].find((x) => x !== null && !isFile(x)) ?? null;
   const [ownText, setOwn] = useState('');
@@ -42,9 +40,8 @@ export function useLines(p: VideoProps, files = true) {
   };
 }
 
-/** A subtitle file next to the video (Stream.subtitles, track x0…xN): the engine would only take it in a new source (the
- *  stream opened again: Media3) or never (Vega's URL mode), so it is fetched once when picked and drawn here over the picture, at the picture's time minus
- *  the subtitle delay, with a timer to its next change while it plays. */
+/** A subtitle file's line at the picture's time minus the subtitle delay, fetched once when picked. A timer wakes it
+ *  at the next cue while the picture plays. */
 function useFileText(p: VideoProps, id: string | null): { text: string; at(seconds: number): void } {
   const file = isFile(id) ? p.stream.subtitles?.[fileIndex(id)] : undefined;
   const [cues, setCues] = useState<Cue[]>([]);
@@ -83,52 +80,62 @@ function useFileText(p: VideoProps, id: string | null): { text: string; at(secon
   return { text: file ? text : '', at };
 }
 
-/** The two lines over the picture (subtitles.ts lineLayout: the same block on every device). */
+/** The two lines over the picture, laid out by `lineLayout` in the box it fills. */
 export function Captions(p: {
   lines: Lines;
   look: SubtitleStyle;
-  box: Size;
   fit: Fit;
   natural?: Size | undefined;
-  /** The system draws the own track's line itself at the bottom (Vega): two of its lines are kept free below. */
+  /** The system draws its own caption at the bottom (Vega): keep two lines free below. */
   above?: boolean;
 }) {
-  const room = useSyncExternalStore(subtitleRoom.watch, subtitleRoom.get);
-  const l = lineLayout(p.lines, p.look, p.box, p.fit, p.natural, room);
-  if (!l) return null;
-  const big = l.rows[l.rows.length - 1]!.size;
+  const [box, setBox] = useState<Size>({ width: 0, height: 0 });
+  const room = useSyncExternalStore(subtitleRoom.watch, subtitleRoom.get, subtitleRoom.get);
+  const l = lineLayout(p.lines, p.look, box, p.fit, p.natural, room);
+  const big = l ? l.rows[l.rows.length - 1]!.size : 0;
   return createElement(
     View,
     {
       pointerEvents: 'none',
-      testID: 'subtitle-lines',
-      style: {
-        position: 'absolute',
-        left: l.side,
-        right: l.side,
-        bottom: l.bottom + (p.above ? 2.5 * big : 0),
-        alignItems: 'center',
+      style: StyleSheet.absoluteFill,
+      onLayout: (e: LayoutChangeEvent) => {
+        const { width, height } = e.nativeEvent.layout;
+        setBox((b) => (b.width === width && b.height === height ? b : { width, height }));
       },
     },
-    ...l.rows.map((r, i) =>
+    l &&
       createElement(
-        Text,
+        View,
         {
-          key: i,
+          testID: 'subtitle-lines',
           style: {
-            color: l.color,
-            fontSize: r.size,
-            lineHeight: Math.round(r.size * 1.25),
-            textAlign: 'center',
-            ...(l.background === 'box'
-              ? { backgroundColor: SUBTITLE_BOX, paddingHorizontal: Math.round(r.size / 4) }
-              : l.background === 'shadow'
-                ? SUBTITLE_SHADOW
-                : {}),
+            position: 'absolute',
+            left: l.side,
+            right: l.side,
+            bottom: l.bottom + (p.above ? 2.5 * big : 0),
+            alignItems: 'center',
           },
         },
-        r.text,
+        ...l.rows.map((r, i) =>
+          createElement(
+            Text,
+            {
+              key: i,
+              style: {
+                color: l.color,
+                fontSize: r.size,
+                lineHeight: Math.round(r.size * 1.25),
+                textAlign: 'center',
+                ...(l.background === 'box'
+                  ? { backgroundColor: SUBTITLE_BOX, paddingHorizontal: Math.round(r.size / 4) }
+                  : l.background === 'shadow'
+                    ? SUBTITLE_SHADOW
+                    : {}),
+              },
+            },
+            r.text,
+          ),
+        ),
       ),
-    ),
   );
 }

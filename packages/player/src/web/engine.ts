@@ -3,7 +3,7 @@
 // Which one plays a stream is chosen before opening, from static facts only, and never changes while it plays. Every
 // one closes synchronously, never retries and never loads ahead.
 import { platform } from '@monktv/platform';
-import { type Engine, type EngineEvent, type EnginePip, videoVolume } from '../gate';
+import { type Engine, type EngineEvent, type EnginePip, liveWindow, videoVolume } from '../gate';
 import {
   cueText,
   fetchSubtitle,
@@ -532,9 +532,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
         // A live stream in the device's own player (Safari's HLS, a TV's pipeline): its seekable window, if it has one.
         range = () => {
           const sk = v.seekable;
-          return sk.length
-            ? { back: v.currentTime - sk.start(0), ahead: sk.end(sk.length - 1) - v.currentTime }
-            : { back: 0, ahead: 0 };
+          return sk.length ? liveWindow(sk.start(0), sk.end(sk.length - 1), v.currentTime) : { back: 0, ahead: 0 };
         };
         cur = {
           stop,

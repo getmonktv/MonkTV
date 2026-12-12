@@ -4,7 +4,7 @@ import { requireNativeModule, requireOptionalNativeModule } from 'expo';
 import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
-import { httpError } from '../gate';
+import { httpError, liveWindow } from '../gate';
 import { sidecarTracks, type Size } from '../subtitles';
 import { Captions, useLines } from '../captions';
 import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
@@ -73,9 +73,8 @@ function inset(box: Size, fit: Fit, natural?: Size): { x: number; y: number } {
   };
 }
 
-/** Media3's own view shows only image subtitles (DVB, PGS: MonkTV's patch hands text cues to the app, which draws them).
- *  It sits in the picture's own frame (exo_content_frame): zoom grows the frame past the box and the player clips it, so
- *  the padding keeps them inside what is shown (`natural`: the picture's size), raised by the user's position. */
+/** Media3's own view draws only image subtitles (text goes to the app). Zoom grows its frame past the box, so the
+ *  padding keeps them inside what is shown. */
 export function subtitleStyle(s: SubtitleStyle, box: Size, fit: Fit, natural?: Size): ReactVideoProps['subtitleStyle'] {
   const h = Math.min(box.width, box.height);
   const { x: cutX, y: cutY } = inset(box, fit, natural);
@@ -134,8 +133,8 @@ function Video(p: VideoProps) {
   const [box, setBox] = useState<Size>(() => Dimensions.get('window')); // until the first layout
   const [natural, setNatural] = useState<Size>();
   const ev = p.onEvent;
-  // The own track's text comes from Media3 (MonkTV's patch: every change, '' when it goes, after the subtitle delay).
-  const two = useLines(p);
+  // The patched react-native-video sends each change of the own track's text, already delayed.
+  const caption = useLines(p);
   const own = (t: Parameters<typeof tracks>[0]) => tracks(t).concat(sidecarTracks(s.subtitles));
   const video = createElement(RNVideo, {
     ...FIXED,
@@ -154,9 +153,9 @@ function Video(p: VideoProps) {
       : {}),
     // Media3 shows one of the video's own tracks; subtitle files are drawn here (useFileText).
     selectedTextTrack:
-      two.own === null
+      caption.own === null
         ? { type: SelectedTrackType.DISABLED }
-        : { type: SelectedTrackType.INDEX, value: Number(two.own) },
+        : { type: SelectedTrackType.INDEX, value: Number(caption.own) },
     onLoadStart: () => {
       started.current = true;
     },
@@ -181,24 +180,22 @@ function Video(p: VideoProps) {
     onBuffer: (e) =>
       ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
     onProgress: (e) => {
-      two.at(e.currentTime);
+      caption.at(e.currentTime);
       // Live HLS: Media3 plays inside the playlist's window (its position and length), and seeks there by asking for
       // its segments one at a time. Never a live TS: it cannot seek in one, and would open it again from the start.
       const window =
-        s.live && s.format === 'hls' && e.seekableDuration > 0
-          ? { back: e.currentTime, ahead: Math.max(0, e.seekableDuration - e.currentTime) }
-          : {};
+        s.live && s.format === 'hls' && e.seekableDuration > 0 ? liveWindow(0, e.seekableDuration, e.currentTime) : {};
       ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration, ...window });
     },
     onSeek: (e) => {
-      two.at(e.seekTime);
+      caption.at(e.seekTime);
       ev({ type: 'seeked' });
     },
     onAudioTracks: (e) => {
       const sel = e.audioTracks.find((t) => t.selected);
       ev({ type: 'tracks', audio: tracks(e.audioTracks), ...(sel ? { audioId: String(sel.index) } : {}) });
     },
-    onTextTrackDataChanged: (e) => two.setOwn(e.subtitleTracks),
+    onTextTrackDataChanged: (e) => caption.setOwn(e.subtitleTracks),
     onTextTracks: (e) => ev({ type: 'tracks', text: own(e.textTracks) }),
     onEnd: () => ev({ type: 'ended' }),
     onError: (e) => ev({ type: 'error', error: failure(e.error) }),
@@ -208,9 +205,8 @@ function Video(p: VideoProps) {
     { style: p.style as ReactVideoProps['style'], onLayout: (e) => setBox(e.nativeEvent.layout) },
     video,
     createElement(Captions, {
-      lines: two.lines,
+      lines: caption.lines,
       look: p.subtitles,
-      box,
       fit: p.fit,
       natural,
     }),
@@ -229,9 +225,7 @@ export const video: NativeVideo = {
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
   headers: true,
   ...(pipModule ? { pip: nativePip(pipModule), system: nativeSystem(pipModule) } : {}),
-  // The delays come from MonkTV's patch of react-native-video (Delays.kt: the renderers pick their samples by a shifted
-  // time). The lines are drawn here (Captions): the own track's text from Media3, subtitle files read here (useFileText),
-  // so the source stays the URL alone.
+  // The delays come from the patched react-native-video (Delays.kt); the app draws every subtitle line.
   controls: {
     subtitleFiles: true,
     speed: true,

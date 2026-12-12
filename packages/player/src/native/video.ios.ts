@@ -1,8 +1,5 @@
-// iPhone, iPad and Apple TV: the device's own player, AVPlayer (native/mpv-player's AvPlayerView), for MP4 files;
-// libmpv (its MpvPlayerView) for the rest. Both views speak the same props and events, driven by the shared mpv driver
-// (../mpv.ts). Each reads a file with one HTTP request at a time (mpv's HLS: one segment at a time), opens nothing
-// before every source of either view closed, and closes its stream itself when the app goes to the background
-// (JavaScript is suspended first), unless the picture floats in AVKit's window (pip.ts).
+// iPhone, iPad and Apple TV: AVPlayer for MP4 files, mpv for the rest, both driven by ../mpv.ts. Each view closes its
+// stream itself when the app goes to the background (JavaScript is suspended first), unless the picture floats.
 import { requireNativeModule, requireNativeView } from 'expo';
 import { type ComponentType, createElement, useState } from 'react';
 import { mpvVideo, type MpvProps, Video } from '../mpv';

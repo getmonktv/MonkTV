@@ -1,11 +1,9 @@
-// libmpv behind the native engine (native/engine.ts), shared by iPhone/iPad (native/video.ios.ts: an Expo view,
-// native/mpv-player) and the desktop app (desktop/index.ts: the shell's mpv under the page, apps/desktop). Each gives
-// an `MpvView` with these props and this ref; the view opens nothing before every other player of the app closed, reads
-// a progressive file with one HTTP request at a time and closes the stream itself when the app is hidden.
+// The mpv driver shared by iPhone, iPad and Apple TV (native/video.ios.ts) and the desktop app (desktop/index.ts). Each
+// gives an `MpvView` with these props and this ref.
 import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { httpError } from './gate';
-import { fetchSubtitle, type Lines, NO_LINES, sidecarTracks, type Size } from './subtitles';
+import { httpError, liveWindow } from './gate';
+import { fetchSubtitle, fileIndex, isFile, type Lines, NO_LINES, sidecarTracks, type Size } from './subtitles';
 import { Captions, useLines } from './captions';
 import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
@@ -95,8 +93,8 @@ export function failure(kind: string, status?: number): StreamError {
   );
 }
 
-/** mpv's options for the adjustments and the subtitle look. The app draws the lines (onText, Captions); mpv draws only an
- *  image subtitle, and the first line while the picture floats (Apple: MpvPlayerView), with this look. */
+/** mpv's options for the adjustments and the subtitle look. mpv draws only image subtitles, and the first line while
+ *  the picture floats; the app draws the rest. */
 function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
   return {
     speed: String(a.speed),
@@ -107,56 +105,48 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
     'secondary-sub-delay': String(a.textDelay),
     'sub-color': SUBTITLE_RGB[st.color],
     'sub-border-style': st.background === 'box' ? 'background-box' : 'outline-and-shadow',
-    // No background: no outline and no shadow (mpv's own: 3 and 0).
     'sub-border-size': st.background === 'none' ? '0' : '3',
     'sub-shadow-offset': '0',
     'sub-back-color': '#BF000000',
   };
 }
 
-/** `fallback`: the view closed its source and confirmed it, before the first picture, because its engine cannot play
- *  it (iOS: AVPlayer, video.ios.ts); another view plays the same stream. `controls`: what this view's engine can change,
- *  where it is less than the build's (AVPlayer: no audio delay). */
+/** One stream in an mpv view (or AVPlayer's, which speaks the same props). `fallback`: the view could not play it
+ *  and another view should. `controls`: this view's, where it does less than the build's. */
 export function Video(
   p: VideoProps & {
     MpvView: ComponentType<MpvProps>;
     fallback?: () => void;
     controls?: Controls;
-    /** 'app': the view takes no subtitle file and shows one own track (AVPlayer); the app reads the files, as on
-     *  Android (captions.ts). Else mpv takes them (sub-add) and hands over both lines. */
+    /** 'app': the view shows one own track and takes no subtitle file, so the app reads the files (AVPlayer). */
     files?: 'app';
   },
 ) {
   const { MpvView } = p;
   const ref = useRef<MpvRef>(null);
   const s = p.stream;
-  const source = useRef({
+  const [source] = useState(() => ({
     uri: s.url,
     hls: s.format === 'hls',
     live: s.live,
     format: s.format,
     headers: s.headers ?? {},
     start: s.live ? 0 : (s.startAt ?? 0),
-    // set before mpv starts; changes go through option(). mpv draws no line (the app does: onText). Live: mpv keeps
-    // what it played (128 MiB, minutes at IPTV rates) and seeks inside it; a live source refuses every other seek
-    // (HttpSource), so going back never asks the server again.
     options: {
       ...tuning(p.adjustments, p.subtitles),
       'sub-visibility': 'no',
       'secondary-sub-visibility': 'no',
+      // Live: keep what played, so going back reads memory and never asks the server again.
       ...(s.live ? { 'force-seekable': 'yes', 'demuxer-max-back-bytes': '128MiB' } : {}),
     },
-  }).current;
+  }));
   const [lines, setLines] = useState<Lines>(NO_LINES);
-  const [box, setBox] = useState({ width: 0, height: 0 });
   const [natural, setNatural] = useState<Size>();
-  /** The first line is an image subtitle (DVD, Blu-ray, DVB: no text): mpv draws it. */
+  /** The first line is an image subtitle: mpv draws it, there is no text to hand over. */
   const image = useRef(false);
   const app = p.files === 'app';
-  const two = useLines(p, app);
-  /** The view's own track only; the files are read here. */
-  const ownOnly = () => call((r) => r.select('sid', two.own ?? 'no'));
-  const now = useRef({
+  const caption = useLines(p, app);
+  const [now] = useState(() => ({
     loaded: false,
     stopped: false,
     seeking: false,
@@ -166,19 +156,15 @@ export function Video(
     audio: [] as Track[],
     text: sidecarTracks(s.subtitles),
     audioId: undefined as string | undefined,
-    /** Live: what mpv holds (onCache). */
+    /** Live: the part of the stream mpv holds. */
     range: undefined as { start: number; end: number } | undefined,
-    window(at: number) {
-      const r = this.range;
-      return s.live && r ? { back: Math.max(0, at - r.start), ahead: Math.max(0, r.end - at) } : {};
-    },
-  }).current;
+  }));
   const call = (f: (r: MpvRef) => Promise<unknown>) => {
     const r = ref.current;
     if (r) f(r).catch(() => undefined);
   };
-  // Sent to mpv once it runs (an option before that is dropped: the source carried the first values).
-  const sent: Record<string, string> = useRef({ ...source.options }).current;
+  // The options mpv has; the source carried the first ones.
+  const [sent] = useState<Record<string, string>>(() => ({ ...source.options }));
   useEffect(() => {
     const next = tuning(p.adjustments, p.subtitles);
     for (const k of Object.keys(next))
@@ -188,58 +174,36 @@ export function Video(
       }
   }, [p.adjustments, p.subtitles]);
   const subs = s.subtitles ?? [];
-  const side = useRef({
-    ids: new Map<string, string>(), // x1 → mpv's track id, once the track-list shows the file
-    loads: new Map<string, Promise<string>>(), // fetched once, also when picked again later
+  const [sidecar] = useState(() => ({
+    ids: new Map<string, string>(), // x1 → mpv's track id, once the track list names the file
+    loads: new Map<string, Promise<string>>(),
     added: new Set<string>(),
     /** A file added for the second line, until the track list names it. */
     second: undefined as string | undefined,
-    ac: new AbortController(),
-  }).current;
-  useEffect(() => () => side.ac.abort(), []);
-  const want = useRef(p.textId);
-  want.current = p.textId;
-  /** The text track the user wants: mpv's own, or a file next to the video (fetched here once, added to mpv once). */
-  const showText = (id: string | null): void => {
-    if (app) return ownOnly();
-    if (!id || id.charAt(0) !== 'x') return call((r) => r.select('sid', id ?? 'no'));
-    const known = side.ids.get(id);
-    if (known) return call((r) => r.select('sid', known));
-    const sub = subs[Number(id.slice(1))];
-    if (!sub || side.added.has(id)) return; // added: mpv selects it itself
-    let load = side.loads.get(id);
-    if (!load) side.loads.set(id, (load = fetchSubtitle(sub, side.ac.signal)));
+    abort: new AbortController(),
+  }));
+  useEffect(() => () => sidecar.abort.abort(), []);
+  const wanted = useRef({ sid: p.textId, 'secondary-sid': p.text2Id });
+  wanted.current = { sid: p.textId, 'secondary-sid': p.text2Id };
+  /** Shows a line: one of mpv's tracks, or a subtitle file fetched once and added once. mpv selects an added file as
+   *  the first line, so a second line's file is moved over once the track list names it (onTracks). */
+  const show = (line: 'sid' | 'secondary-sid', id: string | null): void => {
+    if (app) return call((r) => r.select('sid', caption.own ?? 'no'));
+    if (!isFile(id)) return call((r) => r.select(line, id ?? 'no'));
+    const known = sidecar.ids.get(id);
+    if (known) return call((r) => r.select(line, known));
+    const sub = subs[fileIndex(id)];
+    if (!sub || sidecar.added.has(id)) return;
+    let load = sidecar.loads.get(id);
+    if (!load) sidecar.loads.set(id, (load = fetchSubtitle(sub, sidecar.abort.signal)));
     load.then(
       (text) => {
-        if (want.current !== id || side.added.has(id)) return;
-        side.added.add(id);
+        if (wanted.current[line] !== id || sidecar.added.has(id)) return;
+        sidecar.added.add(id);
+        if (line === 'secondary-sid') sidecar.second = id;
         call((r) => r.addSubtitle(text, id, sub.label || sub.language || id, sub.language ?? ''));
       },
-      () => undefined, // as on the web: the choice stays, without text
-    );
-  };
-  /** The second line: mpv's secondary-sid. A file is added as for the first line, which mpv then selects as the first:
-   *  once the track list names it, it becomes the second and the first line is put back. */
-  const want2 = useRef(p.text2Id);
-  want2.current = p.text2Id;
-  const showText2 = (id: string | null): void => {
-    if (app) return ownOnly();
-    if (!id) return call((r) => r.select('secondary-sid', 'no'));
-    if (id.charAt(0) !== 'x') return call((r) => r.select('secondary-sid', id));
-    const known = side.ids.get(id);
-    if (known) return call((r) => r.select('secondary-sid', known));
-    const sub = subs[Number(id.slice(1))];
-    if (!sub || side.added.has(id)) return;
-    let load = side.loads.get(id);
-    if (!load) side.loads.set(id, (load = fetchSubtitle(sub, side.ac.signal)));
-    load.then(
-      (text) => {
-        if (want2.current !== id || side.added.has(id)) return;
-        side.added.add(id);
-        side.second = id;
-        call((r) => r.addSubtitle(text, id, sub.label || sub.language || id, sub.language ?? ''));
-      },
-      () => undefined,
+      () => undefined, // the choice stays, without text
     );
   };
   // Every seek is answered, also one mpv refused: the gate sends the next seek only after it.
@@ -271,10 +235,10 @@ export function Video(
     if (p.audioId !== undefined) call((r) => r.select('aid', p.audioId!));
   }, [p.audioId]);
   useEffect(() => {
-    if (now.loaded) showText(p.textId);
+    if (now.loaded) show('sid', p.textId);
   }, [p.textId]);
   useEffect(() => {
-    if (now.loaded) showText2(p.text2Id);
+    if (now.loaded) show('secondary-sid', p.text2Id);
   }, [p.text2Id]);
   const ev = p.onEvent;
   const status = () => ev({ type: 'status', status: now.paused ? 'paused' : 'playing' });
@@ -298,8 +262,8 @@ export function Video(
             text: now.text,
             ...(p.controls ? { controls: p.controls } : {}),
           });
-          if (p.textId !== null) showText(p.textId); // sub-add needs a loaded file
-          if (p.text2Id !== null) showText2(p.text2Id);
+          if (p.textId !== null) show('sid', p.textId); // sub-add needs a loaded file
+          if (p.text2Id !== null) show('secondary-sid', p.text2Id);
         } else seeked();
         status();
       } else if (state === 'paused' || state === 'resumed') {
@@ -322,8 +286,14 @@ export function Video(
     },
     onTime: ({ nativeEvent: { seconds } }) => {
       now.at = seconds;
-      two.at(seconds);
-      if (now.loaded) ev({ type: 'time', position: seconds, duration: now.duration, ...now.window(seconds) });
+      caption.at(seconds);
+      if (now.loaded)
+        ev({
+          type: 'time',
+          position: seconds,
+          duration: now.duration,
+          ...(s.live && now.range ? liveWindow(now.range.start, now.range.end, seconds) : {}),
+        });
     },
     onTracks: ({ nativeEvent: { json } }) => {
       const all = JSON.parse(json) as MpvTrack[];
@@ -341,12 +311,12 @@ export function Video(
             ...(type === 'audio' && t.codec ? { codec: t.codec } : {}),
             ...(type === 'audio' && t['demux-channel-count'] ? { channels: t['demux-channel-count'] } : {}),
           }));
-      for (const t of all) if (own(t)) side.ids.set(OWN.exec(t['external-filename']!)![1]!, String(t.id));
-      const second = side.second && side.ids.get(side.second);
+      for (const t of all) if (own(t)) sidecar.ids.set(OWN.exec(t['external-filename']!)![1]!, String(t.id));
+      const second = sidecar.second && sidecar.ids.get(sidecar.second);
       if (second) {
-        side.second = undefined;
-        showText(want.current);
-        showText2(want2.current);
+        sidecar.second = undefined;
+        show('sid', wanted.current.sid);
+        show('secondary-sid', wanted.current['secondary-sid']);
       }
       now.audio = of('audio');
       // A file added here stays listed once, under its own id (x0…), not again under mpv's.
@@ -377,16 +347,15 @@ export function Video(
       }
     },
     onText: ({ nativeEvent: { line, text } }) =>
-      app ? two.setOwn(text) : setLines((l) => (line === 1 ? { ...l, second: text } : { ...l, first: text })),
+      app ? caption.setOwn(text) : setLines((l) => (line === 1 ? { ...l, second: text } : { ...l, first: text })),
   });
   return createElement(
     View,
-    { style: p.style as never, onLayout: (e) => setBox(e.nativeEvent.layout) },
+    { style: p.style as never },
     video,
     createElement(Captions, {
-      lines: app ? two.lines : lines,
+      lines: app ? caption.lines : lines,
       look: p.subtitles,
-      box,
       fit: p.fit,
       natural,
     }),

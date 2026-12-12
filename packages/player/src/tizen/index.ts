@@ -1,8 +1,6 @@
-// Samsung Tizen TVs: the set's own player, AVPlay (`webapis.avplay`, from $WEBAPIS/webapis/webapis.js). One player
-// object per app: open, prepare, play, then stop and close, its picture on the TV's video plane under the page (an
-// <object type="application/avplayer"> marks the place), so the page is see-through and the ink covers the rest
-// (../under.ts). It plays every format the set decodes, with the set's hardware decoders: no MSE engine in this build.
-// Subtitles are drawn by us in HTML over the box: the set's own text (onsubtitlechange) and the files next to a video.
+// Samsung Tizen TVs: the set's own player, AVPlay (`webapis.avplay`), for every format. Its picture is on the TV's
+// video plane under the see-through page, where an <object type="application/avplayer"> marks the place. The app draws
+// the subtitle lines: AVPlay's own text and the files next to a video.
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPlayback, type Engine, type EngineEvent, httpError, notMedia } from '../gate';
@@ -634,7 +632,6 @@ export function VideoSurface(p: VideoSurfaceProps) {
   const s = flat(p.style);
   const fit = p.fit ?? 'contain';
   const el = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
   const [sub, setSub] = useState({ lines: NO_LINES, style: DEFAULT_SUBTITLE_STYLE });
   useEffect(() => {
     engine.subtitles((lines, style) => setSub({ lines, style }));
@@ -645,14 +642,12 @@ export function VideoSurface(p: VideoSurfaceProps) {
     const place = () => {
       const r = el.current?.getBoundingClientRect();
       engine.place(r && !hidden(s) ? r : null, fit, document.documentElement.clientWidth);
-      if (r && (Math.abs(r.height - size.height) >= 1 || Math.abs(r.width - size.width) >= 1))
-        setSize({ width: r.width, height: r.height });
     };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   });
-  const line = createElement(Captions, { lines: sub.lines, look: sub.style, box: size, fit });
+  const line = createElement(Captions, { lines: sub.lines, look: sub.style, fit });
   return createElement(
     Fragment,
     null,

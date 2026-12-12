@@ -6,6 +6,7 @@ import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'reac
 import { View } from 'react-native';
 import { type Controls, type Fit, mediaTrack, StreamError, type Track } from '../types';
 import { sidecarTracks } from '../subtitles';
+import { liveWindow } from '../gate';
 import { Captions, useLines } from '../captions';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
 
@@ -41,8 +42,8 @@ function failure(code: number | undefined, loaded: boolean): StreamError {
 
 const SCALING: Record<Fit, 'fit' | 'fill' | 'strech'> = { contain: 'fit', cover: 'fill', fill: 'strech' };
 
-/** Subtitle files next to the video are drawn by the app (filetext.ts), with the user's look and delay. The video's own
- *  captions are drawn by the system (KeplerCaptionsView), which takes neither (Amazon: no styling of its captions). */
+/** The app draws subtitle files with the user's look and delay; the system draws the video's own captions and takes
+ *  neither. */
 const CONTROLS: Controls = {
   subtitleFiles: true,
   speed: false,
@@ -61,10 +62,9 @@ function Video(p: VideoProps) {
   const [player] = useState(() => new VideoPlayer());
   const [ready, setReady] = useState(false);
   // The system draws its own captions (no text is handed over): only the files' lines are drawn here.
-  const two = useLines(p);
-  const lineRef = useRef(two);
-  lineRef.current = two;
-  const [box, setBox] = useState({ width: 0, height: 0 });
+  const caption = useLines(p);
+  const lineRef = useRef(caption);
+  lineRef.current = caption;
   // A refused play() also ends as an 'error' event.
   const play = () => void Promise.resolve(player.play()).catch(() => undefined);
   useLayoutEffect(() => {
@@ -100,8 +100,7 @@ function Video(p: VideoProps) {
           lineRef.current.at(t);
           // Live: what the system's player says it can seek in (an HLS playlist's window), where it reports one.
           const r = s.live ? (player as { seekable?: TimeRanges }).seekable : undefined;
-          const window =
-            r && r.length > 0 ? { back: Math.max(0, t - r.start(0)), ahead: Math.max(0, r.end(r.length - 1) - t) } : {};
+          const window = r && r.length > 0 ? liveWindow(r.start(0), r.end(r.length - 1), t) : {};
           ev({ type: 'time', position: t, ...(Number.isFinite(d) ? { duration: d } : {}), ...window });
         },
       ],
@@ -160,10 +159,10 @@ function Video(p: VideoProps) {
   useLayoutEffect(() => {
     if (!ready) return;
     each(player.textTracks as unknown as ListLike<MediaTrack>).forEach((t, i) => {
-      t.mode = String(i) === two.own ? 'showing' : 'disabled';
+      t.mode = String(i) === caption.own ? 'showing' : 'disabled';
     });
-    p.onEvent({ type: 'tracks', controls: two.own !== null ? OWN_CAPTIONS : CONTROLS });
-  }, [ready, two.own]);
+    p.onEvent({ type: 'tracks', controls: caption.own !== null ? OWN_CAPTIONS : CONTROLS });
+  }, [ready, caption.own]);
   const onSurface = (h: string) => {
     player.setSurfaceHandle(h);
     // The source is set once, after the picture has a surface (the view can report it twice).
@@ -185,19 +184,18 @@ function Video(p: VideoProps) {
     }),
     createElement(KeplerCaptionsView, {
       style: [p.style, { backgroundColor: 'transparent' }] as never,
-      show: two.own !== null,
+      show: caption.own !== null,
       onCaptionViewCreated: (h: string) => player.setCaptionViewHandle(h),
       onCaptionViewDestroyed: (h: string) => player.clearCaptionViewHandle(h),
     }),
     createElement(
       View,
-      { style: p.style as never, pointerEvents: 'none', onLayout: (e) => setBox(e.nativeEvent.layout) },
+      { style: p.style as never, pointerEvents: 'none' },
       createElement(Captions, {
-        lines: two.lines,
+        lines: caption.lines,
         look: p.subtitles,
-        box,
         fit: p.fit,
-        above: two.own !== null,
+        above: caption.own !== null,
       }),
     ),
   );
