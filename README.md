@@ -102,9 +102,9 @@ The logo is a monk drawn with a single brush stroke. In the app, his face also s
 
 ## Get it
 
-From the first release, every device's build will be on the
-[releases page](https://github.com/getmonktv/MonkTV/releases). Until then, [build it](#build-it) yourself. The table
-says honestly where each build has run so far.
+Download the file for your device from the [releases page](https://github.com/getmonktv/MonkTV/releases), or
+[build it](#build-it) yourself. The iPhone and Apple TV files are unsigned: sign them before installing. The table says
+honestly where each build has run so far.
 
 | Device                         | Build                       | Tested                                       |
 | ------------------------------ | --------------------------- | -------------------------------------------- |
