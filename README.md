@@ -117,8 +117,20 @@ Builds are on the [releases page](https://github.com/getmonktv/MonkTV/releases).
 | macOS                          | `apps/desktop` (Qt and mpv) | On a Mac                                     |
 | Windows, Linux                 | `apps/desktop`              | Built on GitHub; never run on a PC           |
 
-If you try MonkTV on a device we haven't tested,
-please [open an issue](https://github.com/getmonktv/MonkTV/issues/new/choose) and tell us how it went.
+## Try it and tell us
+
+We need people to try MonkTV, on as many devices as possible: phones, tablets, TVs, streaming sticks, computers. Every
+report helps, the bad ones most of all: what worked, what did not, what felt slow or confusing, what you missed.
+[Open an issue](https://github.com/getmonktv/MonkTV/issues/new/choose) with your device and what you saw. Never paste
+a playlist link, a server address or a password.
+
+## Roadmap
+
+- **An optional MonkTV account**: your profiles, progress, lists and sources in sync on every device you use.
+- **More to watch from your account**: new ways to find and enjoy what your sources already have.
+- **The stores**: App Store, Google Play, Amazon, LG and Samsung, once each build has been tried on real devices.
+- **Windows and Linux** tried on real PCs, and live channels on Hisense TVs.
+- **More languages** than English and Italian.
 
 ## Build it
 
