@@ -1,15 +1,21 @@
-// The subtitle lines MonkTV draws over the picture (subtitles.ts: Lines), and the files next to the video it reads itself
-// where the engine cannot take one without opening the stream again (Android's Media3, Vega's URL mode).
+// The subtitle lines MonkTV draws over the picture, the same on every build (pages draw them with react-native-web), and
+// the files next to the video the app reads itself where the engine takes none (Media3, Vega's URL mode, AVPlayer).
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
-import { type Cue, cueAt, fetchSubtitle, type Lines, lineLayout, parseVtt, subtitleRoom } from '../subtitles';
-import type { Fit, SubtitleStyle } from '../types';
-import type { VideoProps } from './engine';
-
-type Size = { width: number; height: number };
-
-/** A subtitle file next to the video (x0…xN), not one of the video's own tracks. */
-export const isFile = (id: string | null | undefined): id is string => !!id && id.charAt(0) === 'x';
+import {
+  type Cue,
+  cueAt,
+  fetchSubtitle,
+  fileIndex,
+  isFile,
+  type Lines,
+  lineLayout,
+  parseVtt,
+  type Size,
+  subtitleRoom,
+} from './subtitles';
+import { type Fit, SUBTITLE_BOX, SUBTITLE_SHADOW, type SubtitleStyle } from './types';
+import type { VideoProps } from './native/engine';
 
 /** Which of the two lines (Controls.secondText 'one-own') is the engine's own track, and which are files read here. */
 export function lines(textId: string | null, text2Id: string | null) {
@@ -36,7 +42,7 @@ export function shown(
  *  stream opened again: Media3) or never (Vega's URL mode), so it is fetched once when picked and drawn here over the picture, at the picture's time minus
  *  the subtitle delay, with a timer to its next change while it plays. */
 export function useFileText(p: VideoProps, id: string | null): { text: string; at(seconds: number): void } {
-  const file = isFile(id) ? p.stream.subtitles?.[Number(id.slice(1))] : undefined;
+  const file = isFile(id) ? p.stream.subtitles?.[fileIndex(id)] : undefined;
   const [cues, setCues] = useState<Cue[]>([]);
   const [text, setText] = useState('');
   const now = useRef({ pos: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined }).current;
@@ -54,6 +60,7 @@ export function useFileText(p: VideoProps, id: string | null): { text: string; a
   const rate = p.adjustments.speed;
   const at = (pos: number): void => {
     now.pos = pos;
+    if (!file) return; // called on every time update, also with no file picked
     if (now.timer !== undefined) clearTimeout(now.timer);
     now.timer = undefined;
     const t = pos - delay;
@@ -90,6 +97,7 @@ export function Captions(p: {
     View,
     {
       pointerEvents: 'none',
+      testID: 'subtitle-lines',
       style: {
         position: 'absolute',
         left: l.side,
@@ -109,9 +117,9 @@ export function Captions(p: {
             lineHeight: Math.round(r.size * 1.25),
             textAlign: 'center',
             ...(l.background === 'box'
-              ? { backgroundColor: '#000000BF', paddingHorizontal: Math.round(r.size / 4) }
+              ? { backgroundColor: SUBTITLE_BOX, paddingHorizontal: Math.round(r.size / 4) }
               : l.background === 'shadow'
-                ? { textShadowColor: '#000000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }
+                ? SUBTITLE_SHADOW
                 : {}),
           },
         },

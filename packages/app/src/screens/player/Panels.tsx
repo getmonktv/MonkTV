@@ -7,7 +7,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElem
 import { StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
 import {
+  SUBTITLE_BOX,
   SUBTITLE_RGB,
+  SUBTITLE_SHADOW,
   secondAllowed,
   type Fit,
   type PlaybackState,
@@ -443,9 +445,9 @@ function SubtitleSample({ look, art }: { look: SubtitleStyle; art?: string | und
           marginHorizontal: u.size(12, 24),
           marginBottom: Math.round(h * (0.08 + look.position / 100)),
           ...(box
-            ? { backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: u.size(6, 10) }
+            ? { backgroundColor: SUBTITLE_BOX, paddingHorizontal: u.size(6, 10) }
             : look.background === 'shadow'
-              ? { textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } }
+              ? SUBTITLE_SHADOW
               : {}),
         }}
       >

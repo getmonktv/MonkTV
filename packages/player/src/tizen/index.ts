@@ -6,9 +6,21 @@
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPlayback, type Engine, type EngineEvent, httpError, notMedia } from '../gate';
-import { type Cue, cueAt, cueText, fetchSubtitle, type Lines, NO_LINES, parseVtt, sidecarTracks } from '../subtitles';
+import {
+  type Cue,
+  cueAt,
+  cueText,
+  fetchSubtitle,
+  fileIndex,
+  isFile,
+  type Lines,
+  NO_LINES,
+  parseVtt,
+  sameLines,
+  sidecarTracks,
+} from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, StreamError } from '../types';
-import { Captions } from '../web/captions';
+import { Captions } from '../captions';
 import type {
   Controls,
   Fit,
@@ -222,8 +234,6 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   let own: ReturnType<typeof setTimeout> | undefined;
   /** The second line's file timer (fileText). */
   let timer2: ReturnType<typeof setTimeout> | undefined;
-  /** What each line shows (the page draws the second above the first, in one block). */
-  const parts = ['', ''];
 
   const state = (o: Open, patch: Extract<EngineEvent, { type: 'state' }>['patch']) => o.emit({ type: 'state', patch });
   const call = (f: () => void): boolean => {
@@ -257,13 +267,11 @@ export function createAvplayEngine(av: AvPlay | undefined) {
 
   /** Line `n` (0 the first, 1 the second) shows `t`; no line: both empty. */
   const text = (t: string, n = 0) => {
-    if (n < 0) parts[0] = parts[1] = '';
-    else parts[n] = t;
-    if (parts[0] === shownText.first && parts[1] === shownText.second) return;
-    shownText = { first: parts[0]!, second: parts[1]! };
+    const next = n < 0 ? NO_LINES : n === 0 ? { ...shownText, first: t } : { ...shownText, second: t };
+    if (sameLines(next, shownText)) return;
+    shownText = next;
     onText?.(shownText, look);
   };
-  const isFile = (id: string | null) => id?.charAt(0) === 'x';
   /** Which line shows AVPlay's own track (-1: neither). */
   const ownLine = (o: Open) =>
     o.text.id !== null && !isFile(o.text.id) ? 0 : o.text2.id !== null && !isFile(o.text2.id) ? 1 : -1;
@@ -291,7 +299,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
     if (n) o.text2 = { id, cues: [] };
     else o.text = { id, cues: [] };
     text('', n);
-    const file = isFile(id) ? o.stream.subtitles?.[Number(id!.slice(1))] : undefined;
+    const file = isFile(id) ? o.stream.subtitles?.[fileIndex(id)] : undefined;
     const own = ownLine(o);
     if (own < 0) call(() => av!.setSilentSubtitle(true));
     else if (own === n && call(() => av!.setSelectTrack('TEXT', Number(id)))) call(() => av!.setSilentSubtitle(false));

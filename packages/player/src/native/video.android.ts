@@ -5,8 +5,8 @@ import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'rea
 import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
-import { sidecarTracks } from '../subtitles';
-import { Captions, lines, shown, useFileText } from './captions';
+import { sidecarTracks, type Size } from '../subtitles';
+import { Captions, lines, shown, useFileText } from '../captions';
 import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 import { nativePip, type PipModule } from './pip';
@@ -62,8 +62,6 @@ const tracks = (
   }));
 
 const RESIZE: Record<Fit, 'contain' | 'cover' | 'stretch'> = { contain: 'contain', cover: 'cover', fill: 'stretch' };
-
-type Size = { width: number; height: number };
 
 /** What zoom cuts off each side of the box (dp): the cues stay inside what is shown. */
 function inset(box: Size, fit: Fit, natural?: Size): { x: number; y: number } {

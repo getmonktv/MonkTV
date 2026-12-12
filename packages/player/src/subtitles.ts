@@ -4,6 +4,11 @@ import { type Fit, type Subtitle, type SubtitleStyle, SUBTITLE_RGB, type Track }
 
 export const SUB_MAX = 5 * 1024 * 1024;
 
+/** A subtitle file next to the video (x0…xN), not one of the video's own tracks. */
+export const isFile = (id: string | null | undefined): id is string => !!id && id.charAt(0) === 'x';
+/** A file's place in Stream.subtitles (x3 → 3). */
+export const fileIndex = (id: string): number => Number(id.slice(1));
+
 export const sidecarTracks = (subs: readonly Subtitle[] = []): Track[] =>
   subs.map((s, i) => ({
     id: `x${i}`,
@@ -113,11 +118,12 @@ export interface Lines {
   second: string;
 }
 export const NO_LINES: Lines = { first: '', second: '' };
+export const sameLines = (a: Lines, b: Lines): boolean => a.first === b.first && a.second === b.second;
 
-type Size = { width: number; height: number };
+export type Size = { width: number; height: number };
 
 /** The part of the box the picture shows (fit; `natural`: the picture's size, unknown before it plays). */
-export function pictureRect(box: Size, fit: Fit, natural?: Size): Size & { x: number; y: number } {
+function pictureRect(box: Size, fit: Fit, natural?: Size): Size & { x: number; y: number } {
   if (!natural?.width || !natural.height || fit === 'fill') return { x: 0, y: 0, width: box.width, height: box.height };
   const k = (fit === 'cover' ? Math.max : Math.min)(box.width / natural.width, box.height / natural.height);
   const width = Math.min(box.width, natural.width * k);

@@ -108,7 +108,7 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
       () =>
         page.evaluate(() => {
           const v = document.querySelector('video')!;
-          const t = Array.from(v.textTracks).find((x) => x.mode === 'showing');
+          const t = Array.from(v.textTracks).find((x) => x.mode !== 'disabled');
           return t && t.cues ? t.cues.length : 0;
         }),
       { timeout: 15_000 },
@@ -122,7 +122,7 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
     .poll(
       () =>
         page.evaluate(() => {
-          const t = Array.from(document.querySelector('video')!.textTracks).find((x) => x.mode === 'showing');
+          const t = Array.from(document.querySelector('video')!.textTracks).find((x) => x.mode !== 'disabled');
           return t && t.activeCues && t.activeCues.length ? (t.activeCues[0] as VTTCue).text : '';
         }),
       { timeout: 10_000 },
@@ -172,14 +172,14 @@ test('S4b. two subtitle languages at once: English, then Italian as the second l
         page.evaluate(
           () =>
             Array.from(document.querySelector('video')!.textTracks).filter(
-              (t) => t.mode === 'showing' && t.activeCues && t.activeCues.length,
+              (t) => t.mode !== 'disabled' && t.activeCues && t.activeCues.length,
             ).length,
         ),
       { timeout: 15_000 },
     )
     .toBe(2);
   // One block: the second language (Italian) above the first, smaller.
-  const drawn = page.getByTestId('subtitle-lines').locator('span');
+  const drawn = page.getByTestId('subtitle-lines').locator(':scope > *');
   await expect(drawn).toHaveCount(2);
   const [top, bottom] = await drawn.evaluateAll((s) => s.map((e) => parseFloat(getComputedStyle(e).fontSize)));
   expect(top).toBeLessThan(bottom!);
@@ -190,7 +190,7 @@ test('S4b. two subtitle languages at once: English, then Italian as the second l
   await expect
     .poll(() =>
       page.evaluate(
-        () => Array.from(document.querySelector('video')!.textTracks).filter((t) => t.mode === 'showing').length,
+        () => Array.from(document.querySelector('video')!.textTracks).filter((t) => t.mode !== 'disabled').length,
       ),
     )
     .toBe(0);

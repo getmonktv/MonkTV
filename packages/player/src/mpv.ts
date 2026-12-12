@@ -5,8 +5,8 @@
 import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { httpError } from './gate';
-import { fetchSubtitle, type Lines, NO_LINES, sidecarTracks } from './subtitles';
-import { Captions, lines as linesOf, shown, useFileText } from './native/captions';
+import { fetchSubtitle, type Lines, NO_LINES, sidecarTracks, type Size } from './subtitles';
+import { Captions, lines as linesOf, shown, useFileText } from './captions';
 import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
 
@@ -121,7 +121,7 @@ export function Video(
     fallback?: () => void;
     controls?: Controls;
     /** 'app': the view takes no subtitle file and shows one own track (AVPlayer); the app reads the files, as on
-     *  Android (native/captions.ts). Else mpv takes them (sub-add) and hands over both lines. */
+     *  Android (captions.ts). Else mpv takes them (sub-add) and hands over both lines. */
     files?: 'app';
   },
 ) {
@@ -140,7 +140,7 @@ export function Video(
   }).current;
   const [lines, setLines] = useState<Lines>(NO_LINES);
   const [box, setBox] = useState({ width: 0, height: 0 });
-  const [natural, setNatural] = useState<{ width: number; height: number }>();
+  const [natural, setNatural] = useState<Size>();
   /** The first line is an image subtitle (DVD, Blu-ray, DVB: no text): mpv draws it. */
   const image = useRef(false);
   const app = p.files === 'app';
@@ -347,7 +347,9 @@ export function Video(
         call((r) => r.option('sub-visibility', img ? 'yes' : 'no'));
       }
       const pic = all.find((t) => t.type === 'video' && t.selected);
-      if (pic?.['demux-w'] && pic['demux-h']) setNatural({ width: pic['demux-w'], height: pic['demux-h'] });
+      const w = pic?.['demux-w'],
+        h = pic?.['demux-h'];
+      if (w && h) setNatural((n) => (n?.width === w && n.height === h ? n : { width: w, height: h }));
       const sel = all.find((t) => t.type === 'audio' && t.selected);
       if (now.loaded)
         ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });

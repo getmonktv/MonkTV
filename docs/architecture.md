@@ -101,7 +101,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them). Media3 would take one only in a new
-  source and Vega's URL mode never: there `native/captions.ts` (`useFileText`) fetches the picked file and reads its
+  source and Vega's URL mode never: there `captions.ts` (`useFileText`) fetches the picked file and reads its
   cues at the picture's time minus the subtitle delay. Media3's delays come from MonkTV's react-native-video patch:
   `Delays.kt` wraps the text and video renderers to render at a shifted time (the sound is the clock, so the audio
   delay moves the picture). Vega's own captions take no delay (the system draws them): with one shown, its `tracks`
@@ -109,11 +109,11 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 - **MonkTV draws the subtitle lines** (owners, 12 Dec 2026), one look on every device: the engine hands over the text
   of each line (`subtitles.ts` `Lines`: the first, and the second language) and the app draws them over the picture,
   the second just above the first and 80 % of its size, in one block (`lineLayout`: 5.33 % of the box's shorter side
-  at 100 %, the bottom 8 % of the picture's height above its bottom, `pictureRect`). Pages: `web/captions.ts` (web,
-  webOS, VIDAA, Tizen); React Native: `native/captions.ts` (Android, Vega). Media3: MonkTV's patch sends every text
+  at 100 %, the bottom 8 % of the picture's height above its bottom). One renderer, `captions.ts`, for every build
+  (pages draw it with react-native-web). Media3: MonkTV's patch sends every text
   cue on screen and '' when they go (`onTextTrackDataChanged`) and leaves only image cues (DVB, PGS) to its own view.
-  The web: the browser keeps showing the tracks (their cues, the delay's times) but draws none (`HIDE_CUES`); each
-  shown track's `cuechange` sends the lines. Measured (Chromium; Android 15 emulator): drawn 2–18 ms after the cue's
+  The web: the tracks read are `hidden` (the browser keeps their cues and the delay's times but draws none; hls.js
+  `subtitleDisplay` off); each one's `cuechange` sends the lines. Measured (Chromium; Android 15 emulator): drawn 2–18 ms after the cue's
   time, 4 changes a second with no long task. mpv (Apple, desktop): `sub-text` and `secondary-sub-text` are handed
   over (`onText`) with `sub-visibility` off; mpv still draws an image subtitle (DVD, Blu-ray, DVB: no text) and, on
   iPhone and iPad, the first line while the picture floats (the app's drawing is not in AVKit's window: `Pip.tell`

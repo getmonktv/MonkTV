@@ -6,7 +6,7 @@ import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'reac
 import { View } from 'react-native';
 import { type Controls, type Fit, mediaTrack, StreamError, type Track } from '../types';
 import { sidecarTracks } from '../subtitles';
-import { Captions, lines, useFileText } from '../native/captions';
+import { Captions, lines, useFileText } from '../captions';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */

@@ -1,9 +1,9 @@
 import { platform } from '@monktv/platform';
 import { createElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPlayback } from '../gate';
-import { NO_LINES } from '../subtitles';
+import { NO_LINES, type Size } from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, type Pip, type Playback, type TrailerProps, type VideoSurfaceProps } from '../types';
-import { Captions } from './captions';
+import { Captions } from '../captions';
 import { extra } from '#web-extra';
 import { createWebEngine } from './engine';
 import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from './slot';
@@ -55,7 +55,7 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
   }, []);
   const [sub, setSub] = useState({ lines: NO_LINES, look: DEFAULT_SUBTITLE_STYLE });
   const [box, setBox] = useState({ width: 0, height: 0 });
-  const [natural, setNatural] = useState<{ width: number; height: number }>();
+  const [natural, setNatural] = useState<Size>();
   useEffect(() => {
     engine.subtitles((lines, look) => setSub({ lines, look }));
     const v = el.current;

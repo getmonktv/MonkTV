@@ -4,6 +4,7 @@
 import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { httpError, notMedia } from '../gate';
+import { isFile } from '../subtitles';
 import { LIVE_BUFFER_S, StreamError } from '../types';
 import type { Format, Track } from '../types';
 import { around, bufferedEnd, type AddOn, type Ctx, type Extra, type Run } from './engine';
@@ -260,7 +261,7 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
       audio: h.audioTracks.map(renditionOf),
       text: h.subtitleTracks.map(renditionOf).concat(side.list),
       audioId: String(h.audioTrack),
-      textId: side.current ?? (h.subtitleTrack >= 0 && h.subtitleDisplay ? String(h.subtitleTrack) : null),
+      textId: side.current ?? (h.subtitleTrack >= 0 ? String(h.subtitleTrack) : null),
     });
   h.on(Hls.Events.ERROR, (_e, d) => {
     if (d.fatal) failed(hlsFailure(d));
@@ -273,6 +274,7 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
   ])
     h.on(ev, tracks);
   if (side.list.length) on(v, 'loadedmetadata', tracks);
+  h.subtitleDisplay = false; // its track is read (mode 'hidden'), not drawn: MonkTV draws the lines
   h.loadSource(stream.url);
   h.attachMedia(v);
   return {
@@ -296,8 +298,7 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
     // hls.js shows one of its own tracks: the other line is a file (Controls.secondText 'one-own').
     text: (id, second) => {
       side.select(id, second);
-      const mine = [id, second].find((x) => x !== null && x.charAt(0) !== 'x');
-      h.subtitleDisplay = mine !== undefined;
+      const mine = [id, second].find((x) => x !== null && !isFile(x));
       h.subtitleTrack = mine !== undefined ? Number(mine) : -1;
       tracks();
     },

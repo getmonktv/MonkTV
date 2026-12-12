@@ -178,6 +178,13 @@ export interface SubtitleStyle {
   background: 'shadow' | 'box' | 'none';
 }
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = { size: 100, position: 0, color: 'white', background: 'shadow' };
+/** The subtitle background's box, and its outline and shadow (React Native styles: every build draws with them). */
+export const SUBTITLE_BOX = '#000000BF';
+export const SUBTITLE_SHADOW = {
+  textShadowColor: '#000000',
+  textShadowRadius: 3,
+  textShadowOffset: { width: 0, height: 0 },
+};
 export const SUBTITLE_RGB: Record<SubtitleStyle['color'], string> = {
   white: '#FFFFFF',
   yellow: '#FFE45C',

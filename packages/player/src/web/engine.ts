@@ -4,7 +4,16 @@
 // one closes synchronously, never retries and never loads ahead.
 import { platform } from '@monktv/platform';
 import { type Engine, type EngineEvent, type EnginePip, videoVolume } from '../gate';
-import { cueText, fetchSubtitle, type Lines, NO_LINES, sidecarTracks } from '../subtitles';
+import {
+  cueText,
+  fetchSubtitle,
+  fileIndex,
+  isFile,
+  type Lines,
+  NO_LINES,
+  sameLines,
+  sidecarTracks,
+} from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, LIVE_BUFFER_S, mediaTrack, StreamError } from '../types';
 import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
 
@@ -139,9 +148,9 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
     list: sidecarTracks(subs),
     current: null,
     owns: (t) => own.has(t),
-    track: (id) => (id.charAt(0) === 'x' ? els[Number(id.slice(1))]?.track : undefined),
+    track: (id) => (isFile(id) ? els[fileIndex(id)]?.track : undefined),
     select(id, second) {
-      const at = (x: string | null) => (x && x.charAt(0) === 'x' && els[Number(x.slice(1))] ? Number(x.slice(1)) : -1);
+      const at = (x: string | null) => (isFile(x) && els[fileIndex(x)] ? fileIndex(x) : -1);
       const want = [at(id), at(second)].filter((i) => i >= 0);
       me.current = at(id) >= 0 ? id : null;
       els.forEach((e, k) => {
@@ -160,7 +169,7 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
         }
         p.then(
           () => {
-            if (shown.indexOf(i) >= 0) el.track.mode = 'showing';
+            if (shown.indexOf(i) >= 0) el.track.mode = 'hidden'; // read, not drawn: MonkTV draws the lines
           },
           () => undefined,
         );
@@ -225,12 +234,6 @@ const CONTROLS: Controls = {
   secondText: 'one-own',
 };
 
-/** The browser keeps reading the tracks shown (their cues, the delay's times) but draws none: MonkTV draws the lines
- *  (web/captions.ts), the same on every device. */
-const HIDE_CUES =
-  'video::cue{opacity:0;background:transparent;text-shadow:none}' +
-  'video::-webkit-media-text-track-container{display:none!important}';
-
 /** Keeps every cue of the tracks shown at its own times (kept per cue) plus `delay`, checked cue by cue on each call:
  *  an add-on (HLS) adds and drops cues while it reads, and keeps a hidden track's cues with the delay they had when it is shown
  *  again. A track at no delay whose cues were never moved is skipped. */
@@ -242,7 +245,7 @@ export function cueTimer(v: Pick<HTMLVideoElement, 'textTracks'>) {
   const apply = () => {
     for (let i = 0; i < v.textTracks.length; i++) {
       const t = v.textTracks[i]!;
-      const cues = t.mode === 'showing' ? t.cues : null;
+      const cues = t.mode !== 'disabled' ? t.cues : null;
       if (!cues) continue;
       if (!delay && !done.get(t)) continue;
       done.set(t, delay);
@@ -265,8 +268,6 @@ export function cueTimer(v: Pick<HTMLVideoElement, 'textTracks'>) {
     },
   };
 }
-
-let cueSheet: HTMLStyleElement | undefined;
 
 export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pipeline: [] }): Engine & {
   attach(v: HTMLVideoElement | null): void;
@@ -316,17 +317,17 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
    *  shows one of its own). */
   const trackOf = (v: HTMLVideoElement, side: Sidecars, id: string | null): TextTrack | undefined => {
     if (id === null) return undefined;
-    if (id.charAt(0) === 'x') return side.track(id);
+    if (isFile(id)) return side.track(id);
     const t = v.textTracks[Number(id)];
-    if (t && t.mode === 'showing' && !side.owns(t)) return t;
+    if (t && t.mode !== 'disabled' && !side.owns(t)) return t;
     for (let i = 0; i < v.textTracks.length; i++) {
       const x = v.textTracks[i]!;
-      if (x.mode === 'showing' && !side.owns(x)) return x;
+      if (x.mode !== 'disabled' && !side.owns(x)) return x;
     }
     return undefined;
   };
   const textOf = (t: TextTrack | undefined): string => {
-    const a = t && t.mode === 'showing' ? t.activeCues : null;
+    const a = t && t.mode !== 'disabled' ? t.activeCues : null;
     let out = '';
     for (let i = 0; a && i < a.length; i++) {
       const x = cueText((a[i] as VTTCue).text ?? '');
@@ -334,19 +335,17 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     }
     return out;
   };
-  /** Sends the lines on screen now, when they changed (each shown track's cuechange, a pick, a new look). */
-  const draw = (force?: boolean) => {
+  /** Sends the lines on screen now, when they changed (each read track's cuechange, a pick). */
+  const draw = () => {
     const v = video;
     const side = cur?.side;
-    const next =
-      v && side
-        ? { first: textOf(trackOf(v, side, lines.first)), second: textOf(trackOf(v, side, lines.second)) }
-        : NO_LINES;
-    if (!force && next.first === drawn.first && next.second === drawn.second) return;
+    const one = v && side ? trackOf(v, side, lines.first) : undefined;
+    const two = v && side ? trackOf(v, side, lines.second) : undefined;
+    const next = { first: textOf(one), second: two === one ? '' : textOf(two) };
+    if (sameLines(next, drawn)) return;
     drawn = next;
     onLines?.(next, look);
   };
-  const redraw = () => draw();
 
   /** The video's own: a page cannot set the system's. */
   const volume = videoVolume((x) => {
@@ -358,11 +357,6 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     PIP_EVENTS.forEach((e) => video?.removeEventListener(e, pipChanged));
     video = v;
     PIP_EVENTS.forEach((e) => v?.addEventListener(e, pipChanged));
-    if (v && !cueSheet && typeof document !== 'undefined' && document.head) {
-      cueSheet = document.createElement('style');
-      cueSheet.textContent = HIDE_CUES;
-      document.head.appendChild(cueSheet);
-    }
     if (v) {
       v.volume = volume.level;
       const m = mounted;
@@ -409,12 +403,12 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
       let run: Run | undefined;
       const side = sidecars(v, stream.subtitles);
       // The lines change with each shown track's cues (an add-on's tracks come later) and with a track shown or hidden.
-      for (let i = 0; i < v.textTracks.length; i++) on(v.textTracks[i]!, 'cuechange', redraw);
+      for (let i = 0; i < v.textTracks.length; i++) on(v.textTracks[i]!, 'cuechange', draw);
       on(v.textTracks, 'addtrack', (e) => {
         const t = (e as TrackEvent).track;
-        if (t) on(t, 'cuechange', redraw);
+        if (t) on(t, 'cuechange', draw);
       });
-      on(v.textTracks, 'change', redraw);
+      on(v.textTracks, 'change', draw);
       const timer = (cues = cueTimer(v));
       // The load algorithm drops the fetch and sets these before it returns (HTML spec): an element that still says it is
       // loading did not let the stream go.
@@ -517,7 +511,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
             const t = v.textTracks[i]!;
             if (side.owns(t)) continue;
             text.push(mediaTrack(t, i));
-            if (t.mode === 'showing' && String(i) !== lines.second) textId = String(i);
+            if (t.mode !== 'disabled' && String(i) !== lines.second) textId = String(i);
           }
           state({
             audio,
@@ -559,7 +553,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
             side.select(id, second);
             for (let i = 0; i < v.textTracks.length; i++) {
               const t = v.textTracks[i]!;
-              if (!side.owns(t)) t.mode = String(i) === id || String(i) === second ? 'showing' : 'disabled';
+              if (!side.owns(t)) t.mode = String(i) === id || String(i) === second ? 'hidden' : 'disabled';
             }
             tracks();
           },
@@ -635,9 +629,9 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     },
     style(s: SubtitleStyle) {
       look = s;
-      draw(true);
+      onLines?.(drawn, look);
     },
-    /** Who draws the lines (web/captions.ts): every change, and the look with them. */
+    /** Who draws the lines (captions.ts): every change, and the look with them. */
     subtitles(h: ((l: Lines, look: SubtitleStyle) => void) | undefined) {
       onLines = h;
       if (h) h(drawn, look);
