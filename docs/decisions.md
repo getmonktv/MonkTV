@@ -38,6 +38,8 @@ applies it.
   none). Two languages are one block, the second a little smaller above the first. Chosen over merging both languages
   into one file for the player: Android and Vega cannot take a file without opening the stream again. Tried first on a
   bench (Chromium, Android emulator): lines drawn within 2–18 ms of their time.
+  mpv keeps reading subtitle files itself (owners, 12 Dec 2026): the app reading them everywhere would be simpler, but
+  a downloaded file's line would be lost in the floating picture on iPhone and iPad, where mpv draws it.
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
   datacenter IPs, credentials passing through us and legal risk rule it out.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS
