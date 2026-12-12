@@ -104,8 +104,8 @@ The logo is a monk drawn with a single brush stroke. In the app, his face also s
 
 MonkTV is not in the devices' official stores yet (App Store, Google Play, Amazon, LG, Samsung): it will come to them
 later. For now, download the file for your device from the
-[releases page](https://github.com/getmonktv/MonkTV/releases), or [build it](#build-it) yourself. The iPhone and Apple TV files are unsigned: sign them before installing. The table says
-honestly where each build has run so far.
+[releases page](https://github.com/getmonktv/MonkTV/releases), or [build it](#build-it) yourself. The iPhone and
+Apple TV files are unsigned: sign them before installing. The table says honestly where each build has run so far.
 
 | Device                         | Build                       | Tested                                       |
 | ------------------------------ | --------------------------- | -------------------------------------------- |
