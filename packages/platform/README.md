@@ -29,7 +29,7 @@ From `@monktv/platform`:
 - `lru`: the one bounded in-memory cache
 
 Optional features are `undefined` where a build has none, so the app shows no control for them: `speech`,
-`pickPhoto`, `haptic`, `brightness`, `useGestures`, `useDragX`, `useDragY`, `usePullDown`, `launcher`, `phoneInput`,
+`pickPhoto`, `haptic`, `brightness`, `useGestures`, `useDragX`, `useDragY`, `usePullDown`, `launcher`, `onAddonLink`, `phoneInput`,
 `systemScheme`, `watchPointer`, `watchPointerPress`, `exit`; so are the flags `keyboardOverlay`, `fieldsOneLine`,
 `mouse` and `splashCopy`. Its types too: `Platform`, `Key`, `KeyEvent`, `Kv`, `SecretStore`, `Look`,
 `AnimationKit`, `Lru`, the components' props and each feature's options. `@monktv/platform/types` has the same types

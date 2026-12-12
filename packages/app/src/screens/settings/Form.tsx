@@ -138,14 +138,15 @@ export function KindList({
 }
 
 /** A kind's form (`kind`), or the form that changes the link and sign-in of source `id` (its own kind's). */
-export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): ReactElement {
+/** `url`: the link, already filled (an add-on site's Install button): Add is the user's, and the focus is on it. */
+export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url?: string }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
   const lang = useLang();
   const entry = useSources((s) => (id === undefined ? undefined : s.entries.find((e) => e.id === id)));
   const k: AddKind = entry?.kind ?? kind ?? 'link';
   const spec = KIND_FORM[k];
-  const [form, setForm] = useState<AddForm>(EMPTY);
+  const [form, setForm] = useState<AddForm>(() => ({ ...EMPTY, url: url ?? '' }));
   const [asked, setAsked] = useState<Asked | undefined>();
   /** The link the playlist question is about. */
   const [askedPlaylist, setAskedPlaylist] = useState<string | undefined>();
@@ -165,7 +166,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
     mac: useRef<TextFieldHandle>(null),
     epg: useRef<TextFieldHandle>(null),
   };
-  useInitialFocus(id !== undefined && !entry ? 'gone-back' : 'add-url');
+  useInitialFocus(id !== undefined && !entry ? 'gone-back' : url ? 'add-go' : 'add-url');
   if (id !== undefined && !entry) return <GonePage t={t} />;
 
   const link = k === 'link';
@@ -358,7 +359,8 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         onChangeText={set('url')}
         keyboard="url"
         placeholder={spec.placeholder}
-        autoFocus={!entry}
+        // A link already there (a source's own, or one an Install button gave) needs no keyboard.
+        autoFocus={!entry && !url}
         next={nextOf('url')}
         then={main}
         focusKey="add-url"

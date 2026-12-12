@@ -120,9 +120,9 @@ const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
 
 type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row' | 'profile' | 'setup';
-/** `kind`: the kind of source the add page is for (absent: choose one). `focus`: the control a page opens on (a
- *  source's guide link, from TV). */
-type Params = { page?: PageId; id?: string; kind?: AddKind; focus?: string };
+/** `kind`: the kind of source the add page is for (absent: choose one); `url`: its link, already filled (an add-on
+ *  site's Install button). `focus`: the control a page opens on (a source's guide link, from TV). */
+type Params = { page?: PageId; id?: string; kind?: AddKind; url?: string; focus?: string };
 /** What a page restores when Back returns to it: the open category (wide root) and the control the focus was on. */
 interface Saved {
   section?: CategoryId;
@@ -153,7 +153,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   if (page === 'row') return <RowForm t={t} id={params.id} />;
   if (page === 'add')
     return isAddKind(params.kind) ? (
-      <SourceForm kind={params.kind} />
+      <SourceForm kind={params.kind} url={params.url} />
     ) : (
       <KindPage
         focus={saved?.focus}

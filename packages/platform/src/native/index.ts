@@ -16,6 +16,7 @@ import { appShown, createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { systemTabs } from './tabs';
 import { glass, imageCached, prefetchImages } from './picture';
+import { onAddonLink } from './links';
 import { isPhone, nativeRoot, onKey, setBackLeaves, watchKeys } from './ui';
 
 // The launch screen stays until the first screen is ready (platform.ready()), then goes at once: the app's copy of it
@@ -126,6 +127,7 @@ const phoneInput: PhoneInput | undefined = tv?.phoneInput;
 
 export const platform = {
   launcher: tv?.launcher,
+  onAddonLink,
   name: RN.isTV ? `${RN.OS}-tv` : RN.OS,
   isTV: RN.isTV,
   lowEnd: lowRam(totalMemory),

@@ -77,6 +77,13 @@ trailers; Samsung, LG and the desktop page run from `file://`, which the embedde
 neither. A full video in the embedded player, and the desktop's native side asking for the stream, are not written.
 Where a device has no stream request, add-ons' YouTube rows are not listed.
 
+**Add-on install links** (`stremio://…/manifest.json`, behind an add-on site's Install button): Android, Android TV,
+iPhone and iPad register the scheme (`scheme` in apps/native/app.config.ts), so the link opens MonkTV on the add form,
+filled; Add stays the user's. If another app takes the same scheme, the system picks one (Android asks, iOS chooses on
+its own). A browser page cannot take it: `registerProtocolHandler` allows only `web+` schemes, so on the web the link
+is pasted, as it can be everywhere. Samsung, LG and VIDAA hand no browser link to an app. The desktop could register
+it (an Info.plist entry on macOS, a registry key on Windows, a `.desktop` handler on Linux); that is not written.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS

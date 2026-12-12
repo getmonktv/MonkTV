@@ -463,6 +463,9 @@ export type Haptic = 'impact' | 'select';
 export interface Platform {
   /** Where the system's launcher has a Continue watching row of its own (Android TV builds). */
   readonly launcher?: Launcher;
+  /** An add-on site's Install button opened the app with its stremio:// link (the one that started the app too).
+   *  Where the system hands such links to an app: the Android and Apple builds. Returns an unsubscribe. */
+  onAddonLink?(handler: (url: string) => void): () => void;
   /** Typing a form on a phone: Android TV builds on a TV, and VIDAA (where typing with a remote is slow). */
   readonly phoneInput?: PhoneInput;
   /** For display and diagnostics only. Never branch on it. */

@@ -44,6 +44,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   points to that setting; if nobody shares a torrent, Play moves on to the next source.
 - **YouTube videos** from add-ons are a source like the others (tagged YouTube) on phones, tablets and TV boxes; where
   the device cannot play them they are not listed.
+- **Installing an add-on** from its site: the Install button opens MonkTV on the add form with the link filled, and
+  Add adds it (phones, tablets and Android TV; elsewhere the link is pasted).
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 

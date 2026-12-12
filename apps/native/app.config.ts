@@ -125,6 +125,8 @@ export default (): AppConfig => ({
   icon: './assets/icon.png',
   // Phones and tablets report the device's appearance (Settings › Appearance › Auto; the app forces Dark or Light
   // otherwise); TVs are dark.
+  // An add-on site's Install button opens a stremio:// link: the app takes it and offers to add the add-on.
+  scheme: 'stremio',
   userInterfaceStyle: tv ? 'dark' : 'automatic',
   backgroundColor: NIGHT,
   android: {

@@ -46,6 +46,7 @@ import {
   markedSection,
   menuKey,
   openSection,
+  openSettings,
   phoneTabs,
   sectionAt,
   sectionOf,
@@ -178,9 +179,22 @@ export function App(): ReactElement {
     const done = (): void => {
       if (gone) return;
       followSettings();
-      off = platform.launcher?.onOpen((id) =>
+      const offLauncher = platform.launcher?.onOpen((id) =>
         openFromLauncher(id, { nav, user, stop: () => void player.stop(), opened: openTitle }),
       );
+      // An add-on site's Install button: its add form, filled, over Settings › Sources, where Add lands as it does
+      // from there; Add stays the user's. What was playing stops, as for a launcher card: a player left under the
+      // form would play on unseen.
+      const offLinks = platform.onAddonLink?.((url) => {
+        void player.stop();
+        nav.drop('player');
+        openSettings({ page: 'sources' });
+        nav.push('settings', { page: 'add', kind: 'stremio', url });
+      });
+      off = () => {
+        offLauncher?.();
+        offLinks?.();
+      };
       setReady(true);
     };
     void Promise.all([startApp(), config.fontsReady]).then(done, done);
