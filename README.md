@@ -16,7 +16,9 @@
 </p>
 
 > [!NOTE]
-> **This is the first alpha.** So far it has been very stable on the devices we use every day. The beta is close.
+> **This is an early alpha.** We use it every day on an iPhone, and it has run well on a Mac, an LG TV, a Hisense TV and
+> in the browser. Most other devices have never run it on real hardware yet: expect bugs, and please
+> [tell us](#try-it-and-tell-us) what you find.
 
 <p align="center">
   <a href="#get-it">Get it</a> ·
@@ -41,8 +43,8 @@ add-ons) and it turns them into one library of movies, series and channels. It d
   the title, and the title page lists all of them so you can choose.
 - **Live TV with a guide.** Channels by category, a TV guide, catch-up where your provider offers it, pause and rewind
   on live channels. Big channel lists stay fast, even on old TVs.
-- **Every device.** iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS and the
-  browser, with the same features on each. Windows and Linux are planned but not built yet.
+- **Every device.** iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS, Windows,
+  Linux and the browser, with every feature each device's player allows.
 - **Private.** Your sources and passwords stay on your device. No ads, no tracking, no account.
 
 <table>
@@ -100,8 +102,9 @@ The logo is a monk drawn with a single brush stroke. In the app, his face also s
 
 ## Get it
 
-Builds are on the [releases page](https://github.com/getmonktv/MonkTV/releases). For a device without one yet,
-[build it](#build-it) yourself.
+From the first release, every device's build will be on the
+[releases page](https://github.com/getmonktv/MonkTV/releases). Until then, [build it](#build-it) yourself. The table
+says honestly where each build has run so far.
 
 | Device                         | Build                       | Tested                                       |
 | ------------------------------ | --------------------------- | -------------------------------------------- |
