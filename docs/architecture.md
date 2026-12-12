@@ -423,6 +423,11 @@ versions.
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,
   IMDb titles), after the built-in rows until moved; hidden like the built-in rows.
+- **Add-on links and headers**: a stream plays its `url`, else an `externalUrl` that names a media file (that field is
+  meant for a browser and is mostly a page); links to GitHub, where some add-ons point to explain something, are pages
+  and are not listed. Request headers are read from `proxyHeaders.request` (the protocol's place, which wins), and
+  from `headers` beside the link or in `behaviorHints`, where some add-ons write them. One that cannot be sent as
+  written (not a token, or a value outside printable ASCII, which OkHttp refuses) is left out alone: the stream stays.
 - **Torrents** (`sources/stremio/torrent.ts`) play through the user's own TorrServer (Settings › Sources, off until
   its address is set; `setTorrServer`): without it torrent rows are not listed. An infoHash (with its trackers and
   file name), a magnet or a `.torrent` link becomes the link TorrServer takes; Play asks `/stream?m3u&link=…` (up to

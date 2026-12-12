@@ -144,6 +144,8 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
           { url: `magnet:?xt=urn:btih:${HASH}` },
           { ytId: 'mockmockmoc' },
           { externalUrl: 'https://www.example.org/watch' },
+          { externalUrl: 'https://media.example.org/external.m3u8' },
+          { url: 'https://github.com/example/addon' },
           { playerFrameUrl: 'https://www.example.org/frame' },
           { nzbUrl: 'https://example.org/a.nzb', servers: [] },
           { rarUrls: [{ url: 'https://example.org/a.rar' }] },
@@ -177,6 +179,16 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
               proxyHeaders: {
                 request: { Authorization: 'Bearer mock-secret' },
                 response: { 'content-type': 'Video/MP4; codecs=x' },
+              },
+            },
+          },
+          {
+            url: 'https://media.example.org/elsewhere.mp4',
+            headers: { 'User-Agent': 'MockAgent/1', referer: 'https://old.example.org/' },
+            behaviorHints: {
+              headers: { Origin: 'https://www.example.org' },
+              proxyHeaders: {
+                request: { Referer: 'https://www.example.org/', 'X-Bad': 'two\r\nlines', 'X-Città': '1' },
               },
             },
           },

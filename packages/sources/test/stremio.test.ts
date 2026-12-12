@@ -161,15 +161,22 @@ describe('a saved add-on', () => {
       [expect.stringMatching(/^Mock answer/), 'mp4'],
       ['Old title only', 'mkv'],
       ['Stream', 'mp4'],
+      ['Stream', 'hls'],
       ['Stream', 'mp4'],
     ]);
     expect(await (await openSource(await add({ url: m.manifest('p2p') }))).find(film, signal())).toEqual([]);
     const headers = await openSource(await add({ url: m.manifest('headers') }));
     const h = await headers.find(film, signal());
-    expect(h.map((x) => x.format)).toEqual(['mp4', 'other']);
+    expect(h.map((x) => x.format)).toEqual(['mp4', 'other', 'mp4']);
     expect((await headers.stream(h[0]!.key, signal())).headers).toEqual({
       Referer: 'https://www.example.org/',
       'X-Mock': '1',
+    });
+    // Beside the link and in behaviorHints too; proxyHeaders wins, a header that cannot go out is left out alone.
+    expect((await headers.stream(h[2]!.key, signal())).headers).toEqual({
+      'User-Agent': 'MockAgent/1',
+      Referer: 'https://www.example.org/',
+      Origin: 'https://www.example.org',
     });
   });
 
@@ -369,6 +376,7 @@ describe('YouTube videos', () => {
     expect(youtubeIdOf({ url: 'https://youtu.be/bbbbbbbbbbb?t=3' })).toBe('bbbbbbbbbbb');
     expect(youtubeIdOf({ url: 'https://www.youtube.com/shorts/ccccccccccc' })).toBe('ccccccccccc');
     expect(youtubeIdOf({ url: 'https://media.example.org/film.mp4' })).toBeUndefined();
+    expect(youtubeIdOf({ externalUrl: 'https://youtu.be/ddddddddddd' })).toBe('ddddddddddd');
   });
 
   it('lists them only where the player can ask YouTube, and asks it on play', async () => {

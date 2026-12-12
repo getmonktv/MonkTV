@@ -158,15 +158,16 @@ export function setYouTube(streams: YouTubeStream | undefined): void {
 }
 
 const VIDEO_ID_RE = /^[\w-]{11}$/;
-/** The YouTube video a row offers: its ytId, or a youtube.com / youtu.be link. */
+const YOUTUBE_LINK_RE =
+  /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i;
+/** The YouTube video a row offers: its ytId, or a youtube.com / youtu.be link (in url or externalUrl). */
 export function youtubeIdOf(o: J): string | undefined {
   if (typeof o.ytId === 'string' && VIDEO_ID_RE.test(o.ytId.trim())) return o.ytId.trim();
-  const url = typeof o.url === 'string' ? o.url.trim() : '';
-  const m =
-    /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i.exec(
-      url,
-    );
-  return m?.[1];
+  for (const link of [o.url, o.externalUrl]) {
+    const m = typeof link === 'string' ? YOUTUBE_LINK_RE.exec(link.trim()) : null;
+    if (m) return m[1];
+  }
+  return undefined;
 }
 
 // Answers are read only this far: an add-on that sends thousands of rows should not stall a slow TV.
@@ -194,24 +195,41 @@ const pathOf = (url: string): string => url.replace(/[?#].*$/, '');
 
 const extensionOf = (s: string | undefined): string | undefined => (s ? /\.([a-z0-9]{2,4})$/i.exec(s)?.[1] : undefined);
 
-/** A header name as HTTP allows it (a token). */
-const HEADER_NAME_RE = /^[\w!#$%&'*+.^`|~-]+$/;
-const BREAKS_LINE_RE = /[\0\r\n]/;
+// Some add-ons send their project page as a stream, to tell the user something: a page, never a video.
+const PAGE_HOST_RE = /^https?:\/\/(?:[^/?#]*\.)?(?:github\.com|githubusercontent\.com)(?:[:/?#]|$)/i;
 
 /**
- * The request headers a stream needs (proxyHeaders.request), undefined when it needs none. Null when one of them
- * cannot be sent as it is: the server would refuse a request without it, so the stream is of no use.
+ * The link a stream plays: its url, else an externalUrl that names a media file. An externalUrl is meant for a browser
+ * and is mostly a web page, but some add-ons put the video there.
  */
-function headersOf(hints: J): Record<string, string> | undefined | null {
-  const pairs = Object.entries(obj(obj(hints.proxyHeaders).request));
-  if (pairs.length === 0) return undefined;
-  // A value that is not text, or that could end the header line, cannot go out as the add-on wrote it.
-  const sendable = ([name, value]: [string, unknown]): boolean =>
-    HEADER_NAME_RE.test(name) && typeof value === 'string' && !BREAKS_LINE_RE.test(value);
-  if (!pairs.every(sendable)) return null;
-  const headers: Record<string, string> = {};
-  for (const [name, value] of pairs) headers[name] = value as string;
-  return headers;
+function linkOf(o: J): string | undefined {
+  const external = webLink(o.externalUrl);
+  const media = external && formatOfExt(extensionOf(pathOf(external))) !== 'other';
+  const url = webLink(o.url) ?? (media ? external : undefined);
+  return url && !PAGE_HOST_RE.test(url) ? url : undefined;
+}
+
+/** A header name as HTTP allows it (a token). */
+const HEADER_NAME_RE = /^[\w!#$%&'*+.^`|~-]+$/;
+/** A header value every player sends as it is: printable ASCII and tabs (Media3's OkHttp refuses any other). */
+const HEADER_VALUE_RE = /^[\t\x20-\x7e]+$/;
+
+/**
+ * The request headers a stream needs, undefined when it needs none. The protocol's place is proxyHeaders.request; some
+ * add-ons write them beside the link or in behaviorHints, so those count too, the protocol's place last so it wins. A
+ * header that cannot go out as written is left out, not the stream: most streams play without it.
+ */
+function headersOf(o: J, hints: J): Record<string, string> | undefined {
+  // Names are case-insensitive: a later "referer" replaces an earlier "Referer".
+  const byName = new Map<string, [string, string]>();
+  for (const from of [o.headers, hints.headers, obj(hints.proxyHeaders).request]) {
+    for (const [rawName, rawValue] of Object.entries(obj(from))) {
+      const name = rawName.trim();
+      const value = typeof rawValue === 'string' ? rawValue.trim() : '';
+      if (HEADER_NAME_RE.test(name) && HEADER_VALUE_RE.test(value)) byName.set(name.toLowerCase(), [name, value]);
+    }
+  }
+  return byName.size ? Object.fromEntries(byName.values()) : undefined;
 }
 
 /** A torrent's format by its file name; TorrServer serves the file as it is (most are MKV). */
@@ -281,9 +299,9 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
     const video = youtubeIdOf(o);
     if (video && !youtube) continue;
     const torrent = !video && torrentsOn() ? torrentOf(o) : undefined;
-    const url = torrent || video ? undefined : webLink(o.url);
-    const headers = url ? headersOf(hints) : null;
-    if (!torrent && !video && (!url || headers === null)) continue;
+    const url = torrent || video ? undefined : linkOf(o);
+    if (!torrent && !video && !url) continue;
+    const headers = url ? headersOf(o, hints) : undefined;
 
     const name = text(o.name);
     const description = text(o.description) ?? text(o.title);
