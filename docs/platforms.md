@@ -257,6 +257,10 @@ on a detail.
   - bottom sheets and search have this built in;
   - keep touch targets out of the gesture areas.
 
+  MonkTV keeps `enableOnBackInvokedCallback` off: React Native registers its back callback only from Android 16, so on
+  Android 13–15 an opted-in app leaves on Back. Off, Back arrives as before; since the app takes every Back, the
+  system's back-to-home preview would never show anyway.
+
   [predictive back](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)
 
 - **Edge-to-edge.** Draw behind the system bars and pad with the insets. Android 15 enforces it at target SDK 35. [edge-to-edge](https://developer.android.com/develop/ui/views/layout/edge-to-edge)

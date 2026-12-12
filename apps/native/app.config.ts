@@ -136,8 +136,9 @@ export default (): AppConfig => ({
     },
     // Placeholder id, to be confirmed by the owner before the first store release.
     package: 'tv.monk.app',
-    // Phones take the system Back gesture's OnBackInvoked path (Android 16 enforces it); TVs keep their remote's Back.
-    predictiveBackGestureEnabled: !tv,
+    // Off: React Native listens to the OnBackInvoked path only from Android 16, so on Android 13–15 an opted-in app
+    // leaves on Back. Off, Back reaches the app as a key everywhere; the app takes every Back, so nothing is lost.
+    predictiveBackGestureEnabled: false,
     // From Expo's template, and expo-brightness's (the player sets only its own window's brightness); the app uses none.
     blockedPermissions: [
       'SYSTEM_ALERT_WINDOW',
