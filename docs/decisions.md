@@ -33,6 +33,11 @@ applies it.
 - **Two subtitle languages at once** (owners, 11 Dec 2026): a second subtitle line in another language, both at the
   bottom, the second just above the first. The profile remembers the second language (Settings), and the Subtitles
   panel changes it while a video plays. Built on every device that can show it, as the rule above says.
+- **MonkTV draws the subtitles itself** (owners, 12 Dec 2026): the players hand over the text and the app draws it, one
+  look on every device, simple and effective: size, height, colour (white, yellow, cyan) and background (outline, box,
+  none). Two languages are one block, the second a little smaller above the first. Chosen over merging both languages
+  into one file for the player: Android and Vega cannot take a file without opening the stream again. Tried first on a
+  bench (Chromium, Android emulator): lines drawn within 2–18 ms of their time.
 - **No server or proxy for streams, ever.** No relay, converter or transcoder of ours: bandwidth, provider bans of
   datacenter IPs, credentials passing through us and legal risk rule it out.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS

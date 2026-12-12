@@ -174,8 +174,8 @@ export interface SubtitleStyle {
   /** Raised above the default place by this percent of the picture's height, 0 to 40. */
   position: number;
   color: 'white' | 'yellow' | 'cyan';
-  /** An outline and shadow around the letters, or a dark box behind them. */
-  background: 'shadow' | 'box';
+  /** An outline and shadow around the letters, a dark box behind them, or neither. */
+  background: 'shadow' | 'box' | 'none';
 }
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = { size: 100, position: 0, color: 'white', background: 'shadow' };
 export const SUBTITLE_RGB: Record<SubtitleStyle['color'], string> = {

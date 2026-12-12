@@ -31,7 +31,7 @@ export interface PlayerStrings {
   color: string;
   colors: { white: string; yellow: string; cyan: string };
   background: string;
-  backgrounds: { shadow: string; box: string };
+  backgrounds: { shadow: string; box: string; none: string };
   delay: string;
   /** The second subtitle line (another language, above the first). */
   secondLine: string;
@@ -144,7 +144,7 @@ export const strings: Dict<PlayerStrings> = {
     color: 'Colour',
     colors: { white: 'White', yellow: 'Yellow', cyan: 'Cyan' },
     background: 'Background',
-    backgrounds: { shadow: 'Outline', box: 'Box' },
+    backgrounds: { shadow: 'Outline', box: 'Box', none: 'None' },
     delay: 'Delay',
     secondLine: 'Second language',
     less: 'Less: {name}',
@@ -261,7 +261,7 @@ export const strings: Dict<PlayerStrings> = {
     color: 'Colore',
     colors: { white: 'Bianco', yellow: 'Giallo', cyan: 'Ciano' },
     background: 'Sfondo',
-    backgrounds: { shadow: 'Contorno', box: 'Riquadro' },
+    backgrounds: { shadow: 'Contorno', box: 'Riquadro', none: 'Nessuno' },
     delay: 'Ritardo',
     secondLine: 'Seconda lingua',
     less: 'Meno: {name}',

@@ -1,13 +1,13 @@
 // Android: Media3 through react-native-video 6.19.3, with the StreamConnections module (native/stream-connections)
 // owning the network of every source: a closed source has none, and a source that opens late gets none.
 import { requireNativeModule, requireOptionalNativeModule } from 'expo';
-import { createElement, useLayoutEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
 import { sidecarTracks } from '../subtitles';
-import { FileText, lines, useFileText } from './filetext';
-import { type Fit, type Format, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from '../types';
+import { Captions, lines, shown, useFileText } from './captions';
+import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 import { nativePip, type PipModule } from './pip';
 
@@ -74,11 +74,9 @@ function inset(box: Size, fit: Fit, natural?: Size): { x: number; y: number } {
   };
 }
 
-/** The library hands Media3 a size in sp and a padding in px, and Media3's SubtitleView sits in the picture's own frame
- *  (exo_content_frame), not on the screen. So the size is always given, as Media3's own default (5.33 % of the height,
- *  SubtitleView.DEFAULT_TEXT_SIZE_FRACTION) of the player's box: one unit at every size and fit. Zoom grows the frame
- *  past the box and the player clips it: the cues are kept inside what is shown (`natural`: the picture's size), as on
- *  iOS. Colour and background: MonkTV's patch sets a CaptionStyleCompat over the system's caption settings. */
+/** Media3's own view shows only image subtitles (DVB, PGS: MonkTV's patch hands text cues to the app, which draws them).
+ *  It sits in the picture's own frame (exo_content_frame): zoom grows the frame past the box and the player clips it, so
+ *  the padding keeps them inside what is shown (`natural`: the picture's size), raised by the user's position. */
 export function subtitleStyle(s: SubtitleStyle, box: Size, fit: Fit, natural?: Size): ReactVideoProps['subtitleStyle'] {
   const h = Math.min(box.width, box.height);
   const { x: cutX, y: cutY } = inset(box, fit, natural);
@@ -88,8 +86,6 @@ export function subtitleStyle(s: SubtitleStyle, box: Size, fit: Fit, natural?: S
     paddingBottom: px(cutY + (h * s.position) / 100),
     paddingLeft: px(cutX),
     paddingRight: px(cutX),
-    textColor: SUBTITLE_RGB[s.color],
-    box: s.background === 'box',
   };
 }
 
@@ -142,6 +138,9 @@ function Video(p: VideoProps) {
   const two = lines(p.textId, p.text2Id);
   const line = useFileText(p, two.first);
   const line2 = useFileText(p, two.second);
+  // The own track's text, as Media3 shows it (MonkTV's patch: every change, '' when it goes, after the subtitle delay).
+  const [ownText, setOwnText] = useState('');
+  useEffect(() => setOwnText(''), [two.own]);
   const own = (t: Parameters<typeof tracks>[0]) => tracks(t).concat(sidecarTracks(s.subtitles));
   const video = createElement(RNVideo, {
     ...FIXED,
@@ -200,6 +199,7 @@ function Video(p: VideoProps) {
       const sel = e.audioTracks.find((t) => t.selected);
       ev({ type: 'tracks', audio: tracks(e.audioTracks), ...(sel ? { audioId: String(sel.index) } : {}) });
     },
+    onTextTrackDataChanged: (e) => setOwnText(e.subtitleTracks),
     onTextTracks: (e) => ev({ type: 'tracks', text: own(e.textTracks) }),
     onEnd: () => ev({ type: 'ended' }),
     onError: (e) => ev({ type: 'error', error: failure(e.error) }),
@@ -208,21 +208,13 @@ function Video(p: VideoProps) {
     View,
     { style: p.style as ReactVideoProps['style'], onLayout: (e) => setBox(e.nativeEvent.layout) },
     video,
-    ...[
-      [line.text, two.firstRaised],
-      [line2.text, true],
-    ].map(([text, raised], i) =>
-      text
-        ? createElement(FileText, {
-            key: i,
-            text: text as string,
-            look: p.subtitles,
-            box,
-            inset: inset(box, p.fit, natural),
-            raised: raised as boolean,
-          })
-        : null,
-    ),
+    createElement(Captions, {
+      lines: shown(two, ownText, line.text, line2.text, p.textId),
+      look: p.subtitles,
+      box,
+      fit: p.fit,
+      natural,
+    }),
   );
 }
 
@@ -238,9 +230,9 @@ export const video: NativeVideo = {
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
   headers: true,
   ...(pipModule ? { pip: nativePip(pipModule) } : {}),
-  // The delays and the caption colour and box come from MonkTV's patch of react-native-video (Delays.kt: the renderers
-  // pick their samples by a shifted time; CaptionStyleCompat). Subtitle files next to the video are drawn here
-  // (useFileText): the source stays the URL alone.
+  // The delays come from MonkTV's patch of react-native-video (Delays.kt: the renderers pick their samples by a shifted
+  // time). The lines are drawn here (Captions): the own track's text from Media3, subtitle files read here (useFileText),
+  // so the source stays the URL alone.
   controls: {
     subtitleFiles: true,
     speed: true,
@@ -250,6 +242,6 @@ export const video: NativeVideo = {
     subtitlePosition: true,
     subtitleColor: true,
     subtitleBackground: true,
-    secondText: 'one-own', // Media3 shows one own track; files are drawn here
+    secondText: 'one-own', // Media3 reads one own track; files are read here
   },
 };

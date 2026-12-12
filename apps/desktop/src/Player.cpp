@@ -19,7 +19,8 @@ constexpr uint64_t SEEK_REPLY = 1;
 constexpr int CLOSE_MAX_MS = 3000;
 const QStringList TUNABLE = {"speed",           "sub-delay",           "audio-delay",       "sub-scale",
                              "sub-pos",         "sub-color",           "sub-border-style",  "sub-back-color",
-                             "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos"};
+                             "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos", "sub-border-size",
+                             "sub-shadow-offset"};
 
 /// The variant an HLS master playlist would play (the highest bandwidth), as the iOS module picks it: mpv then opens
 /// one media playlist, not every variant. Empty: `text` is a media playlist. "separateAudio": its sound is a playlist of

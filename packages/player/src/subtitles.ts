@@ -1,6 +1,6 @@
 // Subtitle files next to a video (an add-on's, a Jellyfin server's): listed as x0…xN, fetched once when selected and
 // turned into WebVTT. A subtitle file is not the media stream: no connection rule applies.
-import type { Subtitle, Track } from './types';
+import type { Fit, Subtitle, SubtitleStyle, Track } from './types';
 
 export const SUB_MAX = 5 * 1024 * 1024;
 
@@ -101,4 +101,33 @@ export function parseVtt(vtt: string): Cue[] {
     if (text) cues.push({ start: seconds(m[1]!), end: seconds(m[2]!), text });
   }
   return cues.sort((a, b) => a.start - b.start);
+}
+
+// ---------- the lines MonkTV draws ----------
+// Every engine hands the app the text of its lines (its own track's cues, or a file's) and the app draws them over the
+// picture, one look on every device: the second language just above the first, a little smaller, in the same block.
+
+/** The text on screen now: the first line's and the second language's ('' for none). */
+export interface Lines {
+  first: string;
+  second: string;
+}
+export const NO_LINES: Lines = { first: '', second: '' };
+
+type Size = { width: number; height: number };
+
+/** The part of the box the picture shows (fit; `natural`: the picture's size, unknown before it plays). */
+export function pictureRect(box: Size, fit: Fit, natural?: Size): Size & { x: number; y: number } {
+  if (!natural?.width || !natural.height || fit === 'fill') return { x: 0, y: 0, width: box.width, height: box.height };
+  const k = (fit === 'cover' ? Math.max : Math.min)(box.width / natural.width, box.height / natural.height);
+  const width = Math.min(box.width, natural.width * k);
+  const height = Math.min(box.height, natural.height * k);
+  return { x: (box.width - width) / 2, y: (box.height - height) / 2, width, height };
+}
+
+/** Sizes in the box's units: the first line 5.33 % of the box's shorter side at 100 % (the size TV captions use), the
+ *  second 80 % of it; the lines' bottom 8 % of the picture's height above its bottom, raised by `position` % of it. */
+export function lineMetrics(look: SubtitleStyle, box: Size, picture: Size) {
+  const size = Math.max(1, Math.round(Math.min(box.width, box.height) * 0.0533 * (look.size / 100)));
+  return { size, second: Math.max(1, Math.round(size * 0.8)), lift: picture.height * (0.08 + look.position / 100) };
 }

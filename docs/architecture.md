@@ -99,12 +99,21 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them). Media3 would take one only in a new
-  source and Vega's URL mode never: there `native/filetext.ts` fetches the picked file and draws its cues over the
-  picture with the user's look, at the picture's time minus the subtitle delay. Media3's delays and caption look come
-  from MonkTV's react-native-video patch: `Delays.kt` wraps the text and video renderers to render at a shifted time
-  (the sound is the clock, so the audio delay moves the picture), and a `CaptionStyleCompat` replaces the system's
-  caption style. Vega's own captions take neither (the system draws them): with one shown, its `tracks` event names
-  controls without the delay (`PlaybackState.controls`). The video's own tracks carry what the
+  source and Vega's URL mode never: there `native/captions.ts` (`useFileText`) fetches the picked file and reads its
+  cues at the picture's time minus the subtitle delay. Media3's delays come from MonkTV's react-native-video patch:
+  `Delays.kt` wraps the text and video renderers to render at a shifted time (the sound is the clock, so the audio
+  delay moves the picture). Vega's own captions take no delay (the system draws them): with one shown, its `tracks`
+  event names controls without it (`PlaybackState.controls`).
+- **MonkTV draws the subtitle lines** (owners, 12 Dec 2026), one look on every device: the engine hands over the text
+  of each line (`subtitles.ts` `Lines`: the first, and the second language) and the app draws them over the picture,
+  the second just above the first and 80 % of its size, in one block (`lineMetrics`: 5.33 % of the box's shorter side
+  at 100 %, the bottom 8 % of the picture's height above its bottom, `pictureRect`). Pages: `web/captions.ts` (web,
+  webOS, VIDAA, Tizen); React Native: `native/captions.ts` (Android, Vega). Media3: MonkTV's patch sends every text
+  cue on screen and '' when they go (`onTextTrackDataChanged`) and leaves only image cues (DVB, PGS) to its own view.
+  The web: the browser keeps showing the tracks (their cues, the delay's times) but draws none (`HIDE_CUES`); each
+  shown track's `cuechange` sends the lines. Measured (Chromium; Android 15 emulator): drawn 2–18 ms after the cue's
+  time, 4 changes a second with no long task. Vega's own captions are drawn by the system (no text is handed over):
+  files are drawn two of its lines above them (`above`). The video's own tracks carry what the
   engine knows (`forced`, `sdh`, `commentary`, `channels`, `codec`: mpv's track-list, HLS renditions, `kind` of
   `<video>` and Vega tracks, Media3's MIME type), and a title only when the file has one: the app names languages.
 - **Languages** (`packages/player/src/language.ts`): one canonical tag for any way a track, add-on or profile writes a
@@ -381,10 +390,8 @@ versions.
   (`Settings.bothSubtitles`, `Preferences.both`) the gate also shows the other one as a second line
   (`Playback.selectText2`, `PlaybackState.text2Id`) among the tracks `secondAllowed` lets beside the first.
   `Controls.secondText`: mpv 'all' (`secondary-sid`; mpv does not stack two lines, so `secondary-sub-pos` raises the
-  second by two of the first's lines); the web 'one-own' (both are text tracks shown at once, which the browser stacks;
-  hls.js shows one of its own); Media3, Vega and AVPlay 'one-own' (their own track at the bottom, files drawn by the app
-  above it: `native/filetext.ts`, Tizen's one text box with the second line on top); AVPlayer none yet (its view draws
-  one file). What OpenSubtitles says a file was made for
+  second by two of the first's lines); the web 'one-own' (hls.js shows one of its own); Media3,
+  Vega and AVPlay 'one-own' (one own track, any files); AVPlayer none yet (its view draws one file). What OpenSubtitles says a file was made for
   (`subtitleFileName`, else `movieReleaseName`; `fpsMilli`; SDH in the name) is kept as `Subtitle.release`, `fps`,
   `sdh`; its `m` and `g` are not (undocumented: every answer seen has `m: "i"`, `g` a small number). Once a candidate is
   chosen, `timedFirst` puts each language's versions timed to its release first (`releaseFit` of `core/media.ts`, from

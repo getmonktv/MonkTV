@@ -32,6 +32,7 @@ final class AvPlayerView: ExpoView, OpenStream {
   /// subtitles and the audio have no AVPlayer counterpart.
   private static let tunable: Set<String> = [
     "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
+    "sub-border-size",
   ]
 
   private let player = AVPlayer()
@@ -354,7 +355,7 @@ final class AvPlayerView: ExpoView, OpenStream {
     ]
     if tuned["sub-border-style"] == "background-box" {
       attrs[kCMTextMarkupAttribute_BackgroundColorARGB as String] = [0.75, 0, 0, 0]
-    } else {
+    } else if tuned["sub-border-size"] != "0" {
       attrs[kCMTextMarkupAttribute_CharacterEdgeStyle as String] = kCMTextMarkupCharacterEdgeStyle_DropShadow
     }
     // mpv's sub-pos: 100 is the bottom, as AVPlayer's own place; raised, the line's place in percent of the height.
@@ -489,7 +490,8 @@ final class AvPlayerView: ExpoView, OpenStream {
       .foregroundColor: UIColor(red: argb[1], green: argb[2], blue: argb[3], alpha: 1),
       .strokeColor: UIColor.black,
     ]
-    if box { attrs[.backgroundColor] = UIColor(white: 0, alpha: 0.75) } else { attrs[.shadow] = shadow; attrs[.strokeWidth] = -2 }
+    if box { attrs[.backgroundColor] = UIColor(white: 0, alpha: 0.75) }
+    else if tuned["sub-border-size"] != "0" { attrs[.shadow] = shadow; attrs[.strokeWidth] = -2 }
     let str = NSAttributedString(string: w, attributes: attrs)
     let width = rect.width * 0.9
     let need = str.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin], context: nil)

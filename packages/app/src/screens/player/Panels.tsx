@@ -444,7 +444,9 @@ function SubtitleSample({ look, art }: { look: SubtitleStyle; art?: string | und
           marginBottom: Math.round(h * (0.08 + look.position / 100)),
           ...(box
             ? { backgroundColor: 'rgba(0,0,0,0.75)', paddingHorizontal: u.size(6, 10) }
-            : { textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } }),
+            : look.background === 'shadow'
+              ? { textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 1, height: 1 } }
+              : {}),
         }}
       >
         {t.sample}

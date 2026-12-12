@@ -427,7 +427,7 @@ describe('AVPlay engine', () => {
       subtitles: [{ url: 'http://s/a.srt', label: '', format: 'srt' }],
     });
     const shown: string[] = [];
-    t.engine.subtitles((text) => shown.push(text));
+    t.engine.subtitles((l) => shown.push(l.first));
     t.engine.selectText('x0');
     await tick();
     await tick();

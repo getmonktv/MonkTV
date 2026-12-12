@@ -92,6 +92,7 @@ final class MpvPlayerView: ExpoView {
   /// The only options JavaScript may change (video.ios.ts tuning()): none of them opens anything.
   private static let tunable: Set<String> = [
     "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
+    "sub-border-size", "sub-shadow-offset",
     "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos",
   ]
 

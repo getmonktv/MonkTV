@@ -90,10 +90,13 @@ import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReas
 A second subtitle line in another language, just above the first: `playback.selectText2(id)` (`state().text2Id`), only
 where `controls.secondText` and `secondAllowed(controls, first, track)` (two of any tracks, or at most one of the
 video's own); `setPreferences({ …, both: true })` shows the second language of `text` that way by itself.
+MonkTV draws the lines itself over the picture, the same on every device (the second 80 % of the first's size, in one
+block): the engines hand over their text (`Lines`, `lineMetrics`, `pictureRect` in `subtitles.ts`). A `SubtitleStyle`
+`background` is `'shadow'`, `'box'` or `'none'`.
 
 A `Track` (in `PlaybackState.audio` and `.text`) has its id, its own title (`label`, `''` when the file has none: the
 app names the language) and `language`, plus what the engine knows: `forced`, `sdh`, `commentary`, `channels`,
-`codec`. Where `controls.subtitleFiles` (every build: Android and Vega draw the file over the picture), a subtitle file of
+`codec`. Where `controls.subtitleFiles` (every build: Android and Vega read the file themselves), a subtitle file of
 `Stream.subtitles` is listed after the video's own tracks with `from`, the `Subtitle.from` that names who gives it
 (`''` when unknown), and its `sdh`, `release` and `matches`; the video's own tracks have no `from`. A `Subtitle` may say the `release` and `fps` it was made for, and the app marks the one that `matches` the
 release that plays (listed first in its language). `Preferences.text` picks the first track of the first language

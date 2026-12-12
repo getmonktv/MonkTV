@@ -6,8 +6,9 @@
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPlayback, type Engine, type EngineEvent, httpError, notMedia } from '../gate';
-import { type Cue, cueAt, cueText, fetchSubtitle, parseVtt, sidecarTracks } from '../subtitles';
-import { DEFAULT_SUBTITLE_STYLE, StreamError, SUBTITLE_RGB } from '../types';
+import { type Cue, cueAt, cueText, fetchSubtitle, type Lines, NO_LINES, parseVtt, sidecarTracks } from '../subtitles';
+import { DEFAULT_SUBTITLE_STYLE, StreamError } from '../types';
+import { Captions } from '../web/captions';
 import type {
   Controls,
   Fit,
@@ -214,14 +215,14 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   let fit: Fit = 'contain';
   let shownRect = '';
   let look: SubtitleStyle = DEFAULT_SUBTITLE_STYLE;
-  let onText: ((text: string, style: SubtitleStyle) => void) | undefined;
-  let shownText = '';
+  let onText: ((lines: Lines, style: SubtitleStyle) => void) | undefined;
+  let shownText: Lines = NO_LINES;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Clears AVPlay's own text after its duration (onsubtitlechange). */
   let own: ReturnType<typeof setTimeout> | undefined;
   /** The second line's file timer (fileText). */
   let timer2: ReturnType<typeof setTimeout> | undefined;
-  /** What each line shows: the second is drawn above the first, in the same box. */
+  /** What each line shows (the page draws the second above the first, in one block). */
   const parts = ['', ''];
 
   const state = (o: Open, patch: Extract<EngineEvent, { type: 'state' }>['patch']) => o.emit({ type: 'state', patch });
@@ -258,10 +259,9 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   const text = (t: string, n = 0) => {
     if (n < 0) parts[0] = parts[1] = '';
     else parts[n] = t;
-    const all = parts[1] && parts[0] ? `${parts[1]}\n${parts[0]}` : parts[1] || parts[0]!;
-    if (all === shownText) return;
-    shownText = all;
-    onText?.(all, look);
+    if (parts[0] === shownText.first && parts[1] === shownText.second) return;
+    shownText = { first: parts[0]!, second: parts[1]! };
+    onText?.(shownText, look);
   };
   const isFile = (id: string | null) => id?.charAt(0) === 'x';
   /** Which line shows AVPlay's own track (-1: neither). */
@@ -505,7 +505,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   const engine: Engine & {
     attach(o: unknown): void;
     place(r: { left: number; top: number; width: number; height: number } | null, f: Fit, pageWidth: number): void;
-    subtitles(h: ((text: string, style: SubtitleStyle) => void) | undefined): void;
+    subtitles(h: ((lines: Lines, style: SubtitleStyle) => void) | undefined): void;
   } = {
     /** The <object type="application/avplayer"> is in the page (or gone). */
     attach(el) {
@@ -624,10 +624,10 @@ export function VideoSurface(p: VideoSurfaceProps) {
   const s = flat(p.style);
   const fit = p.fit ?? 'contain';
   const el = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  const [sub, setSub] = useState({ text: '', style: DEFAULT_SUBTITLE_STYLE });
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [sub, setSub] = useState({ lines: NO_LINES, style: DEFAULT_SUBTITLE_STYLE });
   useEffect(() => {
-    engine.subtitles((text, style) => setSub({ text, style }));
+    engine.subtitles((lines, style) => setSub({ lines, style }));
     return () => engine.subtitles(undefined);
   }, []);
   const object = useCallback((o: HTMLObjectElement | null) => engine.attach(o), []);
@@ -635,42 +635,14 @@ export function VideoSurface(p: VideoSurfaceProps) {
     const place = () => {
       const r = el.current?.getBoundingClientRect();
       engine.place(r && !hidden(s) ? r : null, fit, document.documentElement.clientWidth);
-      if (r && Math.abs(r.height - height) >= 1) setHeight(r.height);
+      if (r && (Math.abs(r.height - size.height) >= 1 || Math.abs(r.width - size.width) >= 1))
+        setSize({ width: r.width, height: r.height });
     };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   });
-  const st = sub.style;
-  const line = sub.text
-    ? createElement(
-        'div',
-        {
-          style: {
-            position: 'absolute',
-            left: '5%',
-            right: '5%',
-            bottom: `${6 + st.position}%`,
-            textAlign: 'center',
-            whiteSpace: 'pre-line',
-          },
-        },
-        createElement(
-          'span',
-          {
-            style: {
-              fontSize: Math.round(((height || 1080) * 0.05 * st.size) / 100),
-              lineHeight: 1.25,
-              color: SUBTITLE_RGB[st.color],
-              ...(st.background === 'box'
-                ? { backgroundColor: 'rgba(0,0,0,0.75)', padding: '0 0.25em' }
-                : { textShadow: '0 0 3px #000, 0 0 2px #000, 1px 1px 2px #000' }),
-            },
-          },
-          sub.text,
-        ),
-      )
-    : null;
+  const line = createElement(Captions, { lines: sub.lines, look: sub.style, box: size, fit });
   return createElement(
     Fragment,
     null,

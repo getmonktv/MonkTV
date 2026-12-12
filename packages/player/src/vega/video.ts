@@ -6,7 +6,7 @@ import { createElement, Fragment, useLayoutEffect, useRef, useState } from 'reac
 import { View } from 'react-native';
 import { type Controls, type Fit, mediaTrack, StreamError, type Track } from '../types';
 import { sidecarTracks } from '../subtitles';
-import { FileText, lines, useFileText } from '../native/filetext';
+import { Captions, lines, useFileText } from '../native/captions';
 import type { NativeEvent, NativeVideo, VideoProps } from '../native/engine';
 
 /** Players not yet deinitialized: at most one, the view's (closeAll covers a view that unmounted first). */
@@ -188,8 +188,13 @@ function Video(p: VideoProps) {
     createElement(
       View,
       { style: p.style as never, pointerEvents: 'none', onLayout: (e) => setBox(e.nativeEvent.layout) },
-      line.text ? createElement(FileText, { text: line.text, look: p.subtitles, box, raised: two.firstRaised }) : null,
-      line2.text ? createElement(FileText, { text: line2.text, look: p.subtitles, box, raised: true }) : null,
+      createElement(Captions, {
+        lines: { first: line.text, second: line2.text },
+        look: p.subtitles,
+        box,
+        fit: p.fit,
+        above: two.own !== null,
+      }),
     ),
   );
 }

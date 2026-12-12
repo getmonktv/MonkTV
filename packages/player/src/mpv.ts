@@ -97,6 +97,9 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
     'secondary-sub-pos': String(Math.max(0, 100 - st.position - 13.5 * (st.size / 100))),
     'sub-color': SUBTITLE_RGB[st.color],
     'sub-border-style': st.background === 'box' ? 'background-box' : 'outline-and-shadow',
+    // No background: no outline and no shadow (mpv's own: 3 and 0).
+    'sub-border-size': st.background === 'none' ? '0' : '3',
+    'sub-shadow-offset': '0',
     'sub-back-color': '#BF000000',
   };
 }

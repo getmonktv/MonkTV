@@ -128,6 +128,8 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
       { timeout: 10_000 },
     )
     .toBe('First cue');
+  // Drawn by MonkTV over the picture, not by the browser.
+  await expect(page.getByTestId('subtitle-lines')).toHaveText('First cue');
   await page.evaluate(() => document.querySelector('video')!.pause());
   await page.evaluate(() => {
     const v = document.querySelector('video')!;
@@ -176,6 +178,11 @@ test('S4b. two subtitle languages at once: English, then Italian as the second l
       { timeout: 15_000 },
     )
     .toBe(2);
+  // One block: the second language (Italian) above the first, smaller.
+  const drawn = page.getByTestId('subtitle-lines').locator('span');
+  await expect(drawn).toHaveCount(2);
+  const [top, bottom] = await drawn.evaluateAll((s) => s.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+  expect(top).toBeLessThan(bottom!);
   await shot(page, 'S4b-two-subtitle-lines');
   // Subtitles off: the second line goes too.
   await subtitles();

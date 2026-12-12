@@ -216,6 +216,10 @@ after it was deleted and this one installed (no record names them, so the start-
   two lines above a two-line first line, colour and box shared, size set apart). Never run: the iOS, Apple TV and
   desktop apps, Android, Samsung, Vega, LG and VIDAA. Not built: AVPlayer (MP4 on Apple devices; its view draws one
   subtitle file, so it needs a second drawn line).
+- **Lines drawn by MonkTV** (12 Dec 2026): Chromium (e2e S4, S4b: the browser draws nothing, the second line smaller
+  above the first) and the Android 15 emulator (the film's own line from Media3 and a file in one block). Same build:
+  Media3 picked only a film's first subtitle (react-native-video matched the number inside its group: fixed in the
+  patch). Never run: Tizen, Vega, webOS, VIDAA on a set. Still drawn by their engine: mpv and AVPlayer (Apple, desktop).
 
 ## Open decisions for the owners
 
