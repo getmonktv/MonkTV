@@ -1,7 +1,9 @@
 # Desktop app for Windows (x64 zip) and Linux (x86_64 AppImage); macOS is built locally (apps/desktop/scripts/app.sh).
-# Started by hand only. Not run yet: see docs/handoff.md.
+# Started by hand, and by every release (release.yml).
 name: desktop
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  workflow_call:
 permissions: { contents: read }
 
 jobs:

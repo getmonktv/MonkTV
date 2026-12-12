@@ -1,0 +1,102 @@
+# A release: every build's file, attached to the GitHub Release of the tag (v0.1.0…). Pushing a tag starts it; by hand
+# it builds the same files and keeps them as the run's artifacts, without a release.
+#   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh).
+#   iPhone/iPad and Apple TV: unsigned IPAs (ipa.sh, tvos.sh): sign them before installing.
+#   macOS, Windows, Linux: the desktop app (app.sh, desktop.yml).
+#   LG webOS: the IPK (ipk.sh). Samsung Tizen and VIDAA: their web bundles (a Tizen package is signed with the owner's
+#   certificates, so it is made from that bundle by hand: wgt.sh). The web app: its static files.
+# Not here: Fire TV (Vega needs Amazon's SDK, not on these runners).
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions: { contents: write }
+
+jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
+    secrets: inherit
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g @webos-tools/cli
+      - name: Web, Tizen, VIDAA, webOS
+        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}' }
+        run: |
+          pnpm --filter @monktv/web build
+          mkdir -p out
+          (cd apps/web/dist/web && zip -qr ../../../../out/MonkTV-web.zip .)
+          (cd apps/web/dist/tizen && zip -qr ../../../../out/MonkTV-tizen-web.zip .)
+          (cd apps/web/dist/vidaa && zip -qr ../../../../out/MonkTV-vidaa.zip .)
+          bash apps/web/scripts/ipk.sh out/MonkTV-webos.ipk
+      - uses: actions/upload-artifact@v4
+        with: { name: MonkTV-web, path: out }
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - run: pnpm install --frozen-lockfile
+      - name: APKs
+        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}', WORKERS: 4 }
+        run: |
+          mkdir -p out
+          TV=1 bash apps/native/scripts/apk.sh out/MonkTV-android-tv.apk
+          TV=0 bash apps/native/scripts/apk.sh out/MonkTV-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: MonkTV-android, path: out }
+
+  apple:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: xcodebuild -downloadPlatform tvOS
+      - name: IPAs
+        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}', WORKERS: 3 }
+        run: |
+          mkdir -p out
+          bash apps/native/scripts/ipa.sh out/MonkTV-ios-unsigned.ipa
+          bash apps/native/scripts/tvos.sh out/MonkTV-tvos-unsigned.ipa
+      - name: macOS app
+        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}' }
+        run: |
+          brew install cmake ninja pkgconf mpv qtbase qtdeclarative qtwebengine qtwebchannel
+          bash apps/desktop/scripts/app.sh mac
+          (cd mac && ditto -c -k --keepParent MonkTV.app ../out/MonkTV-macos.zip)
+      - uses: actions/upload-artifact@v4
+        with: { name: MonkTV-apple, path: out }
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [desktop, web, android, apple]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dl }
+      - name: Files
+        run: |
+          mkdir -p files
+          cp dl/MonkTV-web/* dl/MonkTV-android/* dl/MonkTV-apple/* files/
+          (cd dl/MonkTV-windows-x64 && zip -qr ../../files/MonkTV-windows-x64.zip .)
+          cp dl/MonkTV-linux-x86_64/*.AppImage files/MonkTV-linux-x86_64.AppImage
+          ls -l files
+      - name: Release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --prerelease

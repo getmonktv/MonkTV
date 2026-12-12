@@ -229,6 +229,9 @@ after it was deleted and this one installed (no record names them, so the start-
   hands over their data, not text, and draws nothing: the line stays empty instead of showing it as letters).
 - **Android's media controls** (12 Dec 2026, `NowPlaying.kt`): seen on the Android 15 emulator, the shade showed the
   film's title, poster, bar and pause, and its pause paused the app (the button turned to Play).
+- **Desktop CI** (12 Dec 2026): `desktop.yml` builds Windows (x64 zip) and Linux (AppImage) on GitHub; its first runs
+  fixed mpv's Windows import library, FFmpeg's package choice, Qt's serialport module, the QML scan and the icon.
+  Never run: those builds on a PC. `release.yml` builds every file for a tag (`v*`) and attaches them to its release.
 - **Built, never run** (12 Dec 2026): Now Playing and its buttons on iPhone, iPad and Apple TV (`NowPlaying`) and on
   macOS (`FrameMac.mm`, the media keys; Windows and Linux have none yet); going back in a live channel under mpv (the
   option and the reported window: unit test, and mpv on the Mac kept 70 s of the mock's live TS and sought inside it

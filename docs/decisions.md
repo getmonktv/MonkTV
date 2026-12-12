@@ -164,6 +164,10 @@ applies it.
   closed SDKs stay possible). The name and logo are not under the licence (`TRADEMARKS.md`). Next, builds move to GitHub
   Actions (free for public repos, macOS included): checks, e2e, web, desktop, APK, unsigned IPA, tvOS, TV packages,
   published as GitHub Releases. Devices are still tested by hand.
+- **Every release has a file for every device** (owners, 12 Dec 2026): a tag builds them on GitHub Actions
+  (`release.yml`): Android TV and phone APKs, unsigned iPhone and Apple TV IPAs, macOS, Windows and Linux, the webOS
+  IPK, the web, Tizen and VIDAA bundles (Tizen's package is signed by hand with the owners' certificates). Fire TV is
+  built by hand (Amazon's SDK).
 - **Web app**: free, hosted as static files.
 - **Website** (owners, 9 Dec 2026): the public site lives in `getmonktv/website` (Astro, static, no JavaScript,
   cookies or analytics; English and Italian; the Ink look, the brand kit and `docs/media`'s screenshots). It stays
