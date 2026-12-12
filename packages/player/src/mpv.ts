@@ -29,6 +29,7 @@ export interface MpvProps {
   source: {
     uri: string;
     hls: boolean;
+    unlimited: boolean;
     live: boolean;
     format: string;
     headers: Record<string, string>;
@@ -128,6 +129,7 @@ export function Video(
   const [source] = useState(() => ({
     uri: s.url,
     hls: s.format === 'hls',
+    unlimited: !!s.unlimited,
     live: s.live,
     format: s.format,
     headers: s.headers ?? {},

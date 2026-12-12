@@ -88,7 +88,9 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   without an MP4 box is a refusal, an MP4 box, Matroska or TS is media) and the redirect rule. Closed: `pause`,
   `cancelLoading`, the item removed, every loading request refused, the task cancelled, then
   `finishTasksAndInvalidate`, confirmed by `didBecomeInvalidWithError` (which comes after the last task's last
-  delegate call). Before its first picture, if AVPlayer cannot read or decode media whose first bytes were media
+  delegate call). A stream whose server counts no connections (`Stream.unlimited`: YouTube) plays in AVPlayer without
+  `AvLoader`, HLS included: YouTube's HLS keeps its sound in a playlist of its own, which mpv's variant pick refuses
+  (two downloads at once). Before its first picture, if AVPlayer cannot read or decode media whose first bytes were media
   (AVError -11821, -11828, -11829, -11833, -11853, -11855, -11864, a video track not playable, or no audio track
   playable), the view closes and confirms, then says `fallback` and mpv's view plays the same stream inside the same
   open; never after a refusal, nor once JavaScript asked to stop or the app went to the background meanwhile (both
@@ -429,7 +431,7 @@ versions.
   candidate). An https page cannot reach an http TorrServer, and says so. TorrServer is the user's program, not ours.
 - **YouTube videos** from add-ons (a `ytId`, or a youtube.com / youtu.be link, which is a page, not a stream) are rows
   tagged YouTube where the player has `youtube` (`setYouTube`): the trailers' stream request (`native/youtube.ts`),
-  asked only on Play, its HLS or MP4 played like any stream. Elsewhere the rows are not listed (docs/platforms.md ›
+  asked only on Play, its HLS or MP4 marked `unlimited` (YouTube counts no connections: AVPlayer plays it on Apple). Elsewhere the rows are not listed (docs/platforms.md ›
   YouTube). No stream from YouTube is `not-found`: Play tries the next candidate.
 - **People**: the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not

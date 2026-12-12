@@ -374,6 +374,7 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
     // AVFoundation fetches HLS segments itself: their end after a close could not be confirmed.
     expect(engineFor(s('hls'))).toBe('mpv');
     expect(engineFor(s('hls', { live: true }))).toBe('mpv');
+    expect(engineFor(s('hls', { unlimited: true }))).toBe('av'); // YouTube counts no connections
     expect(engineFor(s('ts', { live: true }))).toBe('mpv'); // AVPlayer cannot play an endless TS
     expect(engineFor(s('mkv'))).toBe('mpv');
     expect(engineFor(s('other'))).toBe('mpv');

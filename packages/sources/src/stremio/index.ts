@@ -433,7 +433,7 @@ export function open(entry: SourceEntry): Source {
       if (hit.youtube) {
         const video = await youtube?.(hit.youtube, signal);
         if (!video) throw new StreamError('not-found', 'YouTube gives no stream for this video.');
-        return { ...hit.stream, ...video };
+        return { ...hit.stream, ...video, unlimited: true };
       }
       if (!hit.torrent) return hit.stream;
       const video = await playTorrent(hit.torrent, signal);

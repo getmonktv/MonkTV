@@ -9,6 +9,8 @@ struct MpvSource: Record {
   @Field var uri: String = ""
   /// mpv opens the playlist and its segments itself. Everything else is read through HttpSource.
   @Field var hls: Bool = false
+  /// A server that limits no connections (types.ts Stream.unlimited): AVPlayer reads it itself, HLS included.
+  @Field var unlimited: Bool = false
   @Field var live: Bool = false
   /// "hls", "ts", "mp4", "mkv" or "other".
   @Field var format: String = "other"

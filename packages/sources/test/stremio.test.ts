@@ -379,7 +379,12 @@ describe('YouTube videos', () => {
     const row = c.find((x) => x.tags?.includes('YouTube'))!;
     expect(asked).toEqual([]);
     const s = await src.stream(row.key, signal());
-    expect([asked, s.url, s.format]).toEqual([['mockmockmoc'], 'https://video.example.org/mockmockmoc.m3u8', 'hls']);
+    expect([asked, s.url, s.format, s.unlimited]).toEqual([
+      ['mockmockmoc'],
+      'https://video.example.org/mockmockmoc.m3u8',
+      'hls',
+      true,
+    ]);
     setYouTube(async () => undefined);
     expect(await reason(src.stream(row.key, signal()))).toBe('not-found');
   });

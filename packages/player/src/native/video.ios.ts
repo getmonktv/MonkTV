@@ -19,8 +19,10 @@ const MPV_AUDIO = /^(DTS|TRUEHD|PCM|LPCM|MP2)/i;
 /** Which engine plays a stream, from what is known before opening (no request): AVPlayer for an MP4 file, whose every
  *  byte goes through the view's own loader; mpv for the rest. HLS too: AVFoundation fetches its segments itself, so
  *  their end after a close could not be confirmed, and it would read every rendition of a master playlist. MPEG-TS
- *  (AVPlayer cannot play an endless one), MKV and codecs AVPlayer does not decode go to mpv as well. */
+ *  (AVPlayer cannot play an endless one), MKV and codecs AVPlayer does not decode go to mpv as well. A server that
+ *  counts no connections (`unlimited`: YouTube) plays its HLS in AVPlayer, which joins a separate sound playlist. */
 export function engineFor(s: Stream, av1 = !!module.av1): 'av' | 'mpv' {
+  if (s.unlimited && s.format === 'hls') return 'av';
   if (s.format !== 'mp4') return 'mpv';
   const v = s.codecs?.video ?? '';
   if (MPV_VIDEO.test(v) || (/^AV1/i.test(v) && !av1)) return 'mpv';

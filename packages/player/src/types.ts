@@ -31,6 +31,9 @@ export interface Stream {
   url: string;
   format: Format;
   live: boolean;
+  /** The server limits no connections (YouTube): the one-connection rule is for providers that count them, so the
+   *  device's player may read it its own way (AVPlayer's HLS on Apple, which opens a master's renditions itself). */
+  unlimited?: boolean;
   /** Request headers. Browsers cannot send them: on web a stream that needs them fails as 'unsupported'. */
   headers?: Record<string, string>;
   /** Start position in seconds. */

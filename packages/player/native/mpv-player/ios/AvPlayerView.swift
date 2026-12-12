@@ -116,12 +116,13 @@ final class AvPlayerView: ExpoView, OpenStream {
   private func open(_ s: MpvSource) {
     guard let url = URL(string: s.uri), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
           let address = AvLoader.asset(url) else { return onFailure(["kind": "source"]) }
-    let l = AvLoader(url: url, headers: s.headers, live: s.live)
-    l.onFailure = { [weak self] f in self?.report(f) }
+    // A server that counts no connections needs no loader of ours: AVFoundation reads it, an HLS master included.
+    let l = s.unlimited ? nil : AvLoader(url: url, headers: s.headers, live: s.live)
+    l?.onFailure = { [weak self] f in self?.report(f) }
     var options: [String: Any] = [:]
     if let ua = s.headers.first(where: { $0.key.lowercased() == "user-agent" })?.value { options[AVURLAssetHTTPUserAgentKey] = ua }
-    let a = AVURLAsset(url: address, options: options)
-    a.resourceLoader.setDelegate(l, queue: l.queue)
+    let a = AVURLAsset(url: l == nil ? url : address, options: options)
+    if let l = l { a.resourceLoader.setDelegate(l, queue: l.queue) }
     let it = AVPlayerItem(asset: a)
     it.add(legibleOut)
     it.preferredForwardBufferDuration = s.live ? 30 : 0
