@@ -39,7 +39,7 @@ jobs:
           curl -sLO https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
           chmod +x linuxdeploy*.AppImage
           printf '[Desktop Entry]\nType=Application\nName=MonkTV\nExec=MonkTV\nIcon=monktv\nCategories=AudioVideo;\n' > monktv.desktop
-          cp apps/web/targets/desktop/icon.png monktv.png
+          cp apps/web/targets/web/icon-512.png monktv.png # linuxdeploy takes listed sizes only (512, not 180)
           # The QML scan without the app's own module (MonkTV, registered in C++), which it cannot find.
           mkdir -p qmlscan && grep -v '^import MonkTV' apps/desktop/src/main.qml > qmlscan/main.qml
           QML_SOURCES_PATHS=qmlscan ./linuxdeploy-x86_64.AppImage --appdir AppDir -d monktv.desktop -i monktv.png --plugin qt --output appimage
