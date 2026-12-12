@@ -1,4 +1,5 @@
-// The activity's picture in picture for the player (src/native/pip.ts): phone and tablet builds only
+// The activity's picture in picture for the player and the system's media controls (src/native/pip.ts): phone and
+// tablet builds only
 // (apps/native/app.config.ts).
 plugins {
   id 'com.android.library'
@@ -14,4 +15,10 @@ android {
     versionCode 1
     versionName "0.1.0"
   }
+}
+
+// The system's media controls (NowPlaying.kt): Media3's session, the version react-native-video brings.
+dependencies {
+  implementation "androidx.media3:media3-session:1.8.0"
+  implementation "androidx.core:core:1.13.1"
 }

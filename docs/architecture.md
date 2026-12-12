@@ -171,7 +171,9 @@ next and previous episode): the gate sends them with the playing state and the p
 the system moves it on at the speed) to `engine.pip.update`; presses come back as `PipCommand`. iPhone, iPad, Apple TV:
 `NowPlaying` in `MpvPlayerModule.swift` (MPNowPlayingInfoCenter, MPRemoteCommandCenter: the lock screen, Control
 Center, headphones); macOS: `FrameMac.mm` (Now Playing and the media keys; Windows and Linux not yet); a browser: its
-media session (`web/browser.ts`, MediaMetadata). Android: its picture-in-picture window's buttons only.
+media session (`web/browser.ts`, MediaMetadata). Android phones and tablets: a Media3 session over a player that only
+mirrors the app's (`NowPlaying.kt` in the picture-in-picture module, with its media-style notification: the shade's
+media controls, the lock screen, headphones); Android TV builds have none yet (that module is phone-only).
 
 **Volume** (`playback.volume`, the player's slide): on phones and tablets it is the device's media volume
 (`native/volume.ts` over the `system-volume` module in `packages/player/native`: MPVolumeView's slider on iOS,

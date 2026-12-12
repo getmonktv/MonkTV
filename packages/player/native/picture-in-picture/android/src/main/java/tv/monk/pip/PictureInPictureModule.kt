@@ -30,6 +30,13 @@ class Now : Record {
   @Field var paused: Boolean = false
   @Field var seekable: Boolean = false
   @Field var next: Boolean = false
+  @Field var previous: Boolean = false
+  @Field var title: String = ""
+  @Field var subtitle: String = ""
+  @Field var artwork: String = ""
+  @Field var position: Double = 0.0
+  @Field var duration: Double = 0.0
+  @Field var rate: Double = 0.0
 }
 
 // The activity's own picture in picture: the window has the video's shape, floats by itself when the user leaves the
@@ -42,6 +49,8 @@ class PictureInPictureModule : Module() {
   private var aspect: Rational? = null
   private var attached: Activity? = null
   private var receiver: BroadcastReceiver? = null
+  /** The system's media controls (NowPlaying.kt). */
+  private var playing: NowPlaying? = null
 
   private val modeChanged = Consumer<PictureInPictureModeChangedInfo> { info ->
     val a = attached
@@ -139,6 +148,12 @@ class PictureInPictureModule : Module() {
     AsyncFunction("update") { n: Now ->
       now = n
       apply()
+      // Made on the main thread, the session player's, once something plays.
+      if (playing == null && n.title.isNotEmpty()) {
+        val c = appContext.reactContext ?: return@AsyncFunction
+        playing = NowPlaying(c) { kind, by -> sendEvent("command", mapOf("kind" to kind, "by" to by)) }
+      }
+      playing?.update(n)
     }.runOnQueue(Queues.MAIN)
 
     /** The video's shape: Android keeps a floating window between 2.39:1 and 1:2.39. */
@@ -170,6 +185,8 @@ class PictureInPictureModule : Module() {
     OnActivityEntersForeground { activity()?.let { if (supported(it)) attach(it) } }
 
     OnDestroy {
+      playing?.let { p -> android.os.Handler(android.os.Looper.getMainLooper()).post { p.release() } }
+      playing = null
       detach()
       receiver?.let { runCatching { appContext.reactContext?.unregisterReceiver(it) } }
       receiver = null

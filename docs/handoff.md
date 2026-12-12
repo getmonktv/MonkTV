@@ -227,6 +227,8 @@ after it was deleted and this one installed (no record names them, so the start-
   rarely send: one element plays every stream); Vega's speed and request headers (Amazon's w3cmedia lists
   `playbackRate` as unsupported, and URL mode sends the system's own requests); image subtitles on Samsung (AVPlay
   hands over their data, not text, and draws nothing: the line stays empty instead of showing it as letters).
+- **Android's media controls** (12 Dec 2026, `NowPlaying.kt`): seen on the Android 15 emulator, the shade showed the
+  film's title, poster, bar and pause, and its pause paused the app (the button turned to Play).
 - **Built, never run** (12 Dec 2026): Now Playing and its buttons on iPhone, iPad and Apple TV (`NowPlaying`) and on
   macOS (`FrameMac.mm`, the media keys; Windows and Linux have none yet); going back in a live channel under mpv (the
   option and the reported window: unit test, and mpv on the Mac kept 70 s of the mock's live TS and sought inside it
