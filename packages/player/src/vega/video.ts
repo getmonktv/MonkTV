@@ -96,8 +96,13 @@ function Video(p: VideoProps) {
         'timeupdate',
         () => {
           const d = player.duration;
-          lineRef.current.at(player.currentTime);
-          ev({ type: 'time', position: player.currentTime, ...(Number.isFinite(d) ? { duration: d } : {}) });
+          const t = player.currentTime;
+          lineRef.current.at(t);
+          // Live: what the system's player says it can seek in (an HLS playlist's window), where it reports one.
+          const r = s.live ? (player as { seekable?: TimeRanges }).seekable : undefined;
+          const window =
+            r && r.length > 0 ? { back: Math.max(0, t - r.start(0)), ahead: Math.max(0, r.end(r.length - 1) - t) } : {};
+          ev({ type: 'time', position: t, ...(Number.isFinite(d) ? { duration: d } : {}), ...window });
         },
       ],
       [

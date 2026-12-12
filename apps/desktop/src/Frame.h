@@ -56,6 +56,7 @@ private:
 void leaveFullScreen(QWindow *window, std::function<void()> done);
 /// macOS: the small window shows on every Space, also over another app's full screen. Elsewhere nothing.
 void floatEverywhere(QWindow *window, bool on);
-/// macOS: Now Playing and the media keys (MPNowPlayingInfoCenter, MPRemoteCommandCenter), their presses to `command`.
-/// Elsewhere nothing yet (Windows' SystemMediaTransportControls, Linux's MPRIS).
-void systemNowPlaying(const QVariantMap &now, std::function<void(const QString &kind, double by)> command);
+/// The system's media controls and the media keys, their presses to `command`: macOS Now Playing (FrameMac.mm), Windows'
+/// SystemMediaTransportControls for `window` and Linux's MPRIS (NowPlaying.cpp).
+void systemNowPlaying(QWindow *window, const QVariantMap &now,
+                      std::function<void(const QString &kind, double by)> command);

@@ -121,7 +121,7 @@ void show() {
 }
 } // namespace
 
-void systemNowPlaying(const QVariantMap &now, std::function<void(const QString &kind, double by)> command) {
+void systemNowPlaying(QWindow *, const QVariantMap &now, std::function<void(const QString &kind, double by)> command) {
   if (!pressed) listen();
   pressed = std::move(command);
   shown = now;

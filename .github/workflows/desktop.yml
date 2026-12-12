@@ -60,7 +60,8 @@ jobs:
           (cd mpv && { echo EXPORTS; dumpbin //nologo //exports libmpv-2.dll | awk '$4 ~ /^mpv_/ {print $4}'; } > mpv.def \
             && lib //nologo //def:mpv.def //name:libmpv-2.dll //machine:x64 //out:mpv.lib)
           gh release download --repo BtbN/FFmpeg-Builds latest --pattern 'ffmpeg-n*-latest-win64-lgpl-shared-*.zip' --dir dl
-          7z x -offmpeg dl/ffmpeg-n*-latest-win64-lgpl-shared-*.zip > /dev/null
+          # Several releases are listed (8.1, 9.1…): the newest one.
+          7z x -offmpeg "$(ls dl/ffmpeg-n*-latest-win64-lgpl-shared-*.zip | sort -V | tail -1)" > /dev/null
           mv ffmpeg/ffmpeg-* ffmpeg/dev
       - name: Windows build
         if: runner.os == 'Windows'
