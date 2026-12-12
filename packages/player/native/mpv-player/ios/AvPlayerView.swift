@@ -13,6 +13,7 @@ final class AvPlayerView: ExpoView, OpenStream {
   let onTime = EventDispatcher()
   let onDuration = EventDispatcher()
   let onTracks = EventDispatcher()
+  let onText = EventDispatcher()
 
   var source: MpvSource?
   var paused = false { didSet { if paused != oldValue { playOrPause() } } }
@@ -64,9 +65,8 @@ final class AvPlayerView: ExpoView, OpenStream {
   private var sentDuration: Double?
   private var audible: AVMediaSelectionGroup?
   private var legible: AVMediaSelectionGroup?
-  /// The subtitle files the app fetched (WebVTT), drawn over the picture: AVPlayer takes no file of its own. Each stays
-  /// known under its name (x0, x1…), as mpv keeps every file it was given.
-  private let text = CATextLayer()
+  /// The subtitle files the app fetched (WebVTT), read here at the picture's time (AVPlayer takes no file of its own).
+  /// Each stays known under its name (x0, x1…), as mpv keeps every file it was given.
   private var files: [(name: String, title: String, lang: String, cues: [(start: Double, end: Double, text: String)])] = []
   private var fileOn: String?
   #if os(iOS)
@@ -81,11 +81,10 @@ final class AvPlayerView: ExpoView, OpenStream {
     shown.videoGravity = .resizeAspect
     shown.backgroundColor = UIColor.black.cgColor
     layer.addSublayer(shown)
-    text.isWrapped = true
-    text.alignmentMode = .center
-    text.contentsScale = UIScreen.main.scale
-    text.isHidden = true
-    layer.addSublayer(text)
+    // The app draws the stream's own lines (onText); AVPlayer only while the picture floats.
+    legibleOut.suppressesPlayerRendering = true
+    legibleOut.setDelegate(self, queue: .main)
+    NotificationCenter.default.addObserver(self, selector: #selector(floatChanged(_:)), name: .monktvFloat, object: nil)
     // An AirPlay receiver would fetch the media itself: a second connection.
     player.allowsExternalPlayback = false
     player.appliesMediaSelectionCriteriaAutomatically = false
@@ -105,7 +104,6 @@ final class AvPlayerView: ExpoView, OpenStream {
     CATransaction.setDisableActions(true)
     shown.frame = bounds
     CATransaction.commit()
-    drawCue()
   }
 
   // MARK: open
@@ -130,6 +128,7 @@ final class AvPlayerView: ExpoView, OpenStream {
     let a = AVURLAsset(url: address, options: options)
     a.resourceLoader.setDelegate(l, queue: l.queue)
     let it = AVPlayerItem(asset: a)
+    it.add(legibleOut)
     it.preferredForwardBufferDuration = s.live ? 30 : 0
     it.canUseNetworkResourcesForLiveStreamingWhilePaused = false
     loader = l
@@ -423,6 +422,7 @@ final class AvPlayerView: ExpoView, OpenStream {
           if id.hasPrefix("t"), let i = Int(id.dropFirst()), i < g.options.count { it.select(g.options[i], in: g) }
           else { it.select(nil, in: g) }
         }
+        send("")
       }
       drawCue()
     } else { return }
@@ -463,42 +463,26 @@ final class AvPlayerView: ExpoView, OpenStream {
 
   private var cueAt = -1.0
 
-  /// The file's cue of this moment, in the subtitles' look, over the picture's own rect. mpv's sub-delay: a positive
-  /// delay shows each cue later.
+  /// The file's cue of this moment, for the app to draw. mpv's sub-delay: a positive delay shows each cue later.
   private func drawCue(at t: Double? = nil) {
     if let t = t { cueAt = t }
+    guard fileOn != nil else { return }
     let at = cueAt - (Double(tuned["sub-delay"] ?? "0") ?? 0)
     let cues = files.first { $0.name == fileOn }?.cues ?? []
-    let words = cues.first { $0.start <= at && at < $0.end }?.text
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    defer { CATransaction.commit() }
-    guard let w = words, !w.isEmpty else { text.isHidden = true; return }
-    let rect = shown.videoRect.width > 0 ? shown.videoRect.intersection(bounds) : bounds
-    let scale = Double(tuned["sub-scale"] ?? "1") ?? 1
-    let pos = Double(tuned["sub-pos"] ?? "100") ?? 100
-    let argb = Self.argb(tuned["sub-color"] ?? "#FFFFFF")
-    let size = max(10, rect.height * 0.055 * scale)
-    let font = UIFont.systemFont(ofSize: size, weight: .semibold)
-    let box = tuned["sub-border-style"] == "background-box"
-    let shadow = NSShadow()
-    shadow.shadowColor = UIColor.black
-    shadow.shadowBlurRadius = size / 8
-    shadow.shadowOffset = .zero
-    var attrs: [NSAttributedString.Key: Any] = [
-      .font: font,
-      .foregroundColor: UIColor(red: argb[1], green: argb[2], blue: argb[3], alpha: 1),
-      .strokeColor: UIColor.black,
-    ]
-    if box { attrs[.backgroundColor] = UIColor(white: 0, alpha: 0.75) }
-    else if tuned["sub-border-size"] != "0" { attrs[.shadow] = shadow; attrs[.strokeWidth] = -2 }
-    let str = NSAttributedString(string: w, attributes: attrs)
-    let width = rect.width * 0.9
-    let need = str.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin], context: nil)
-    let bottom = rect.minY + rect.height * CGFloat(min(100, pos)) / 100 - rect.height * 0.04
-    text.string = str
-    text.frame = CGRect(x: rect.midX - width / 2, y: max(rect.minY, bottom - ceil(need.height)), width: width, height: ceil(need.height))
-    text.isHidden = false
+    send(cues.first { $0.start <= at && at < $0.end }?.text ?? "")
+  }
+
+  private let legibleOut = AVPlayerItemLegibleOutput()
+  private var sentText = ""
+  /// The one line AVPlayer shows (its own track's or a file's), when it changes.
+  private func send(_ s: String) {
+    guard s != sentText else { return }
+    sentText = s
+    onText(["line": 0, "text": s])
+  }
+
+  @objc private func floatChanged(_ n: Notification) {
+    legibleOut.suppressesPlayerRendering = !(n.userInfo?["on"] as? Bool ?? false)
   }
 
   // MARK: close
@@ -518,7 +502,6 @@ final class AvPlayerView: ExpoView, OpenStream {
     }
     asset?.cancelLoading()
     player.replaceCurrentItem(with: nil)
-    text.isHidden = true
     #if os(tvOS)
     window?.avDisplayManager.preferredDisplayCriteria = nil
     #endif
@@ -660,7 +643,7 @@ final class AvPip: NSObject, AVPictureInPictureControllerDelegate, Floater {
     possible = nil
     if on {
       on = false
-      Pip.emit?("pip", ["on": false])
+      Pip.tell(["on": false])
     }
     controller?.stopPictureInPicture()
     controller?.delegate = nil
@@ -685,7 +668,7 @@ final class AvPip: NSObject, AVPictureInPictureControllerDelegate, Floater {
   func pictureInPictureControllerWillStartPictureInPicture(_ c: AVPictureInPictureController) {
     on = true
     restored = false
-    Pip.emit?("pip", ["on": true])
+    Pip.tell(["on": true])
   }
 
   func pictureInPictureControllerDidStartPictureInPicture(_ c: AVPictureInPictureController) { reply(true) }
@@ -694,7 +677,7 @@ final class AvPip: NSObject, AVPictureInPictureControllerDelegate, Floater {
     on = false
     let e = error as NSError
     reply(Pip.refusal("failed", "\(e.domain) \(e.code)"))
-    Pip.emit?("pip", ["on": false])
+    Pip.tell(["on": false])
     if UIApplication.shared.applicationState == .background { onClosedInBackground?() }
   }
 
@@ -707,9 +690,17 @@ final class AvPip: NSObject, AVPictureInPictureControllerDelegate, Floater {
   func pictureInPictureControllerDidStopPictureInPicture(_ c: AVPictureInPictureController) {
     on = false
     let background = UIApplication.shared.applicationState == .background && !restored
-    Pip.emit?("pip", ["on": false, "restored": restored])
+    Pip.tell(["on": false, "restored": restored])
     // Its ✕ while the app is in the background: JavaScript may be suspended at any moment, so the stream closes here.
     if background { onClosedInBackground?() }
   }
 }
 #endif
+
+extension AvPlayerView: AVPlayerItemLegibleOutputPushDelegate {
+  /// The stream's own track's text at its time ('' when it goes): the app draws it.
+  func legibleOutput(_ output: AVPlayerItemLegibleOutput, didOutputAttributedStrings strings: [NSAttributedString],
+                     nativeSampleBuffers: [Any], forItemTime itemTime: CMTime) {
+    if fileOn == nil { send(strings.map(\.string).joined(separator: "\n")) }
+  }
+}

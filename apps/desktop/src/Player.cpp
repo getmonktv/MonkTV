@@ -19,8 +19,7 @@ constexpr uint64_t SEEK_REPLY = 1;
 constexpr int CLOSE_MAX_MS = 3000;
 const QStringList TUNABLE = {"speed",           "sub-delay",           "audio-delay",       "sub-scale",
                              "sub-pos",         "sub-color",           "sub-border-style",  "sub-back-color",
-                             "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos", "sub-border-size",
-                             "sub-shadow-offset"};
+                             "secondary-sub-delay", "sub-border-size", "sub-shadow-offset", "sub-visibility"};
 
 /// The variant an HLS master playlist would play (the highest bandwidth), as the iOS module picks it: mpv then opens
 /// one media playlist, not every variant. Empty: `text` is a media playlist. "separateAudio": its sound is a playlist of
@@ -100,7 +99,8 @@ Player::Player(QObject *parent) : QObject(parent) {
   mpv_stream_cb_add_ro(mpv_, "tuo", this, reinterpret_cast<mpv_stream_cb_open_ro_fn>(&Player::openSource));
   const std::pair<const char *, mpv_format> observed[] = {
       {"time-pos", MPV_FORMAT_DOUBLE}, {"duration", MPV_FORMAT_DOUBLE},       {"pause", MPV_FORMAT_FLAG},
-      {"paused-for-cache", MPV_FORMAT_FLAG}, {"track-list", MPV_FORMAT_STRING}};
+      {"paused-for-cache", MPV_FORMAT_FLAG}, {"track-list", MPV_FORMAT_STRING},
+      {"sub-text", MPV_FORMAT_STRING},       {"secondary-sub-text", MPV_FORMAT_STRING}};
   for (auto &[name, format] : observed) mpv_observe_property(mpv_, 0, name, format);
   mpv_set_wakeup_callback(
       mpv_, [](void *me) { QMetaObject::invokeMethod(static_cast<Player *>(me), "drain", Qt::QueuedConnection); }, this);
@@ -428,8 +428,14 @@ void Player::drain() {
     }
     case MPV_EVENT_PROPERTY_CHANGE: {
       auto *p = static_cast<mpv_event_property *>(e->data);
-      if (!p->data || !live) break;
       const QByteArray name(p->name);
+      // The lines the page draws: without a value (no track, or no line now) they are empty.
+      if (live && (name == "sub-text" || name == "secondary-sub-text")) {
+        const bool has = p->data && p->format == MPV_FORMAT_STRING;
+        emit text(id_, name == "sub-text" ? 0 : 1, has ? QString::fromUtf8(*static_cast<char **>(p->data)) : QString());
+        break;
+      }
+      if (!p->data || !live) break;
       if (name == "time-pos" && p->format == MPV_FORMAT_DOUBLE) {
         if (now - lastTime_ >= 250) {
           lastTime_ = now;

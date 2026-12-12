@@ -33,6 +33,7 @@ interface Shell {
   time: Signal<(id: number, seconds: number) => void>;
   duration: Signal<(id: number, seconds: number) => void>;
   tracks: Signal<(id: number, json: string) => void>;
+  text: Signal<(id: number, line: number, text: string) => void>;
   stopped: Signal<(id: number, ok: boolean) => void>;
 }
 /** apps/desktop/src/Frame.h: the window. */
@@ -101,6 +102,7 @@ function MpvView(p: MpvProps) {
       on(s.time, (id, seconds) => mine(id) && ev.current.onTime({ nativeEvent: { seconds } }));
       on(s.duration, (id, seconds) => mine(id) && ev.current.onDuration({ nativeEvent: { seconds } }));
       on(s.tracks, (id, json) => mine(id) && ev.current.onTracks({ nativeEvent: { json } }));
+      on(s.text, (id, line, text) => mine(id) && ev.current.onText({ nativeEvent: { line, text } }));
       on(s.stopped, (id, ok) => {
         if (!mine(id)) return;
         const all = stops.current;

@@ -14,6 +14,13 @@ enum MpvEvent {
   case picture(Double, Double)
   /// mpv's track-list, as JSON.
   case tracks(String)
+  /// The text of a subtitle line (0: sub-text, 1: secondary-sub-text), '' when none: the app draws it.
+  case text(Int, String)
+}
+
+extension Notification.Name {
+  /// The picture floats (userInfo "on"), or no longer: Pip.tell.
+  static let monktvFloat = Notification.Name("MonkTVFloat")
 }
 
 /// A source of either engine (MpvCore, AvPlayerView) whose requests may still be open.
@@ -97,7 +104,8 @@ final class MpvCore: OpenStream {
     }
     for (name, format) in [("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE), ("pause", MPV_FORMAT_FLAG),
                            ("paused-for-cache", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_STRING),
-                           ("dwidth", MPV_FORMAT_DOUBLE), ("dheight", MPV_FORMAT_DOUBLE)] {
+                           ("dwidth", MPV_FORMAT_DOUBLE), ("dheight", MPV_FORMAT_DOUBLE),
+                           ("sub-text", MPV_FORMAT_STRING), ("secondary-sub-text", MPV_FORMAT_STRING)] {
       mpv_observe_property(m, 0, name, format)
     }
     mpv_set_wakeup_callback(m, { me in
@@ -265,6 +273,12 @@ final class MpvCore: OpenStream {
   }
 
   private func changed(_ name: String, _ p: mpv_event_property) {
+    // No line (no track, or none at this time): mpv sends the property without a value.
+    if name == "sub-text" || name == "secondary-sub-text" {
+      let s = p.format == MPV_FORMAT_STRING ? p.data?.assumingMemoryBound(to: UnsafeMutablePointer<CChar>?.self).pointee : nil
+      onEvent(.text(name == "sub-text" ? 0 : 1, s.map { String(cString: $0) } ?? ""))
+      return
+    }
     guard let data = p.data else { return }
     switch (name, p.format) {
     case ("time-pos", MPV_FORMAT_DOUBLE): onEvent(.time(data.assumingMemoryBound(to: Double.self).pointee))

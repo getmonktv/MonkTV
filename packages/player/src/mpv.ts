@@ -2,9 +2,11 @@
 // native/mpv-player) and the desktop app (desktop/index.ts: the shell's mpv under the page, apps/desktop). Each gives
 // an `MpvView` with these props and this ref; the view opens nothing before every other player of the app closed, reads
 // a progressive file with one HTTP request at a time and closes the stream itself when the app is hidden.
-import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef } from 'react';
+import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { httpError } from './gate';
-import { fetchSubtitle, sidecarTracks } from './subtitles';
+import { fetchSubtitle, type Lines, NO_LINES, sidecarTracks } from './subtitles';
+import { Captions } from './native/captions';
 import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
 
@@ -35,11 +37,14 @@ export interface MpvProps {
     start: number;
     options: Record<string, string>;
   };
-  onState: On<{ state: string }>;
+  /** 'picture' comes with the picture's size (Apple). */
+  onState: On<{ state: string; width?: number; height?: number }>;
   onFailure: On<{ kind: string; status?: number }>;
   onTime: On<{ seconds: number }>;
   onDuration: On<{ seconds: number }>;
   onTracks: On<{ json: string }>;
+  /** A line's text (0 the first, 1 the second; AVPlayer: its one line), '' when it goes. */
+  onText: On<{ line: number; text: string }>;
 }
 interface MpvTrack {
   /** mpv's number; AVPlayer's view names its own (a0, t0, x1). */
@@ -52,11 +57,15 @@ interface MpvTrack {
   'hearing-impaired'?: boolean;
   'visual-impaired'?: boolean;
   codec?: string;
+  /** 0: the first line's track, 1: the second's (secondary-sid). */
+  'main-selection'?: number;
   'demux-channel-count'?: number;
   /** A file added with sub-add, and its path (mpv's track-list/N/external-filename). */
   external?: boolean;
   'external-filename'?: string;
 }
+/** Subtitles that are pictures, not text (mpv's codec names). */
+const IMAGE = /pgs|dvd_sub|dvb_sub|vobsub|xsub|hdmv/i;
 /** The subtitle files MpvPlayerView writes: x0.vtt, x1.vtt… */
 const OWN = /\/(x\d{1,3})\.vtt$/;
 
@@ -82,8 +91,8 @@ export function failure(kind: string, status?: number): StreamError {
   );
 }
 
-/** mpv's options for the adjustments and the subtitle look. sub-* options apply to text subtitles; an ASS file keeps
- *  its own styles but for the scale (mpv's sub-ass-override=scale). */
+/** mpv's options for the adjustments and the subtitle look. The app draws the lines (onText, Captions); mpv draws only an
+ *  image subtitle, and the first line while the picture floats (Apple: MpvPlayerView), with this look. */
 function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
   return {
     speed: String(a.speed),
@@ -91,10 +100,7 @@ function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
     'audio-delay': String(a.audioDelay),
     'sub-scale': String(st.size / 100),
     'sub-pos': String(100 - st.position),
-    // The second line sits just above the first: mpv does not stack them, so it is raised by two of the first's lines.
     'secondary-sub-delay': String(a.textDelay),
-    'secondary-sub-scale': String(st.size / 100),
-    'secondary-sub-pos': String(Math.max(0, 100 - st.position - 13.5 * (st.size / 100))),
     'sub-color': SUBTITLE_RGB[st.color],
     'sub-border-style': st.background === 'box' ? 'background-box' : 'outline-and-shadow',
     // No background: no outline and no shadow (mpv's own: 3 and 0).
@@ -120,8 +126,14 @@ export function Video(
     format: s.format,
     headers: s.headers ?? {},
     start: s.live ? 0 : (s.startAt ?? 0),
-    options: tuning(p.adjustments, p.subtitles), // set before mpv starts; changes go through option()
+    // set before mpv starts; changes go through option(). mpv draws no line (the app does: onText).
+    options: { ...tuning(p.adjustments, p.subtitles), 'sub-visibility': 'no', 'secondary-sub-visibility': 'no' },
   }).current;
+  const [lines, setLines] = useState<Lines>(NO_LINES);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [natural, setNatural] = useState<{ width: number; height: number }>();
+  /** The first line is an image subtitle (DVD, Blu-ray, DVB: no text): mpv draws it. */
+  const image = useRef(false);
   const now = useRef({
     loaded: false,
     stopped: false,
@@ -138,7 +150,7 @@ export function Video(
     if (r) f(r).catch(() => undefined);
   };
   // Sent to mpv once it runs (an option before that is dropped: the source carried the first values).
-  const sent = useRef({ ...source.options }).current;
+  const sent: Record<string, string> = useRef({ ...source.options }).current;
   useEffect(() => {
     const next = tuning(p.adjustments, p.subtitles);
     for (const k of Object.keys(next))
@@ -236,15 +248,17 @@ export function Video(
   }, [p.text2Id]);
   const ev = p.onEvent;
   const status = () => ev({ type: 'status', status: now.paused ? 'paused' : 'playing' });
-  return createElement(MpvView, {
+  const video = createElement(MpvView, {
     ref,
     source,
-    style: p.style,
+    style: StyleSheet.absoluteFill,
     paused: p.paused,
     volume: Math.round(p.volume * 100),
     fit: p.fit,
-    onState: ({ nativeEvent: { state } }) => {
-      if (state === 'playing') {
+    onState: ({ nativeEvent: { state, width, height } }) => {
+      if (state === 'picture') {
+        if (width && height) setNatural({ width, height });
+      } else if (state === 'playing') {
         // the first picture, and after every seek
         if (!now.loaded) {
           now.loaded = true;
@@ -308,11 +322,26 @@ export function Video(
       now.audio = of('audio');
       // A file added here stays listed once, under its own id (x0…), not again under mpv's.
       now.text = of('sub').concat(sidecarTracks(subs));
+      // An image subtitle has no text to hand over: mpv draws it (sub-text is empty for it).
+      const first = all.find((t) => t.type === 'sub' && t['main-selection'] === 0);
+      const img = !!first && IMAGE.test(first.codec ?? '');
+      if (img !== image.current) {
+        image.current = img;
+        call((r) => r.option('sub-visibility', img ? 'yes' : 'no'));
+      }
       const sel = all.find((t) => t.type === 'audio' && t.selected);
       if (now.loaded)
         ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });
     },
+    onText: ({ nativeEvent: { line, text } }) =>
+      setLines((l) => (line === 1 ? { ...l, second: text } : { ...l, first: text })),
   });
+  return createElement(
+    View,
+    { style: p.style as never, onLayout: (e) => setBox(e.nativeEvent.layout) },
+    video,
+    createElement(Captions, { lines, look: p.subtitles, box, fit: p.fit, natural }),
+  );
 }
 
 export function mpvVideo(MpvView: ComponentType<MpvProps>): NativeVideo {

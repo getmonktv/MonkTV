@@ -79,6 +79,7 @@ final class MpvPlayerView: ExpoView {
   let onTime = EventDispatcher()
   let onDuration = EventDispatcher()
   let onTracks = EventDispatcher()
+  let onText = EventDispatcher()
 
   var source: MpvSource?
   var paused = false { didSet { if paused != oldValue { core?.set("pause", paused ? "yes" : "no") } } }
@@ -92,8 +93,7 @@ final class MpvPlayerView: ExpoView {
   /// The only options JavaScript may change (video.ios.ts tuning()): none of them opens anything.
   private static let tunable: Set<String> = [
     "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
-    "sub-border-size", "sub-shadow-offset",
-    "secondary-sub-delay", "secondary-sub-scale", "secondary-sub-pos",
+    "sub-border-size", "sub-shadow-offset", "sub-visibility", "secondary-sub-delay",
   ]
 
   private let metal = Canvas()
@@ -141,6 +141,7 @@ final class MpvPlayerView: ExpoView {
     metal.drawableSize = CGSize(width: (canvas.width * scale).rounded(), height: (canvas.height * scale).rounded())
     layer.addSublayer(metal)
     NotificationCenter.default.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(floatChanged(_:)), name: .monktvFloat, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(audioInterrupted(_:)),
                                            name: AVAudioSession.interruptionNotification,
                                            object: AVAudioSession.sharedInstance())
@@ -368,7 +369,18 @@ final class MpvPlayerView: ExpoView {
   func option(_ name: String, _ value: String) {
     guard Self.tunable.contains(name) else { return }
     tuned[name] = value
-    if name == "sub-pos" { setSubPos() } else { core?.set(name, value) }
+    if name == "sub-pos" { setSubPos() } else if name == "sub-visibility" { showSubs() } else { core?.set(name, value) }
+  }
+
+  /// The app draws the lines (onText), mpv only an image subtitle (JavaScript's sub-visibility) and, while the picture
+  /// floats, the first line: the app's own drawing is not in the floating window.
+  private var floating = false
+  private func showSubs() {
+    core?.set("sub-visibility", floating ? "yes" : tuned["sub-visibility"] ?? source?.options["sub-visibility"] ?? "no")
+  }
+  @objc private func floatChanged(_ n: Notification) {
+    floating = n.userInfo?["on"] as? Bool ?? false
+    showSubs()
   }
 
   /// Percent of the picture's height cut at its bottom (cover).
@@ -481,6 +493,7 @@ final class MpvPlayerView: ExpoView {
     case .picture(let w, let h):
       picture = CGSize(width: w, height: h)
       place()
+      onState(["state": "picture", "width": w, "height": h])
     // At most 4 a second: the duration of a live channel changes with every frame. The last one is never lost: without
     // it a film has no bar.
     case .time(let t):
@@ -491,6 +504,7 @@ final class MpvPlayerView: ExpoView {
       duration = d
       sendDuration()
     case .tracks(let json): onTracks(["json": json])
+    case .text(let line, let text): onText(["line": line, "text": text])
     }
   }
 }

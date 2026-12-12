@@ -219,7 +219,8 @@ after it was deleted and this one installed (no record names them, so the start-
 - **Lines drawn by MonkTV** (12 Dec 2026): Chromium (e2e S4, S4b: the browser draws nothing, the second line smaller
   above the first) and the Android 15 emulator (the film's own line from Media3 and a file in one block). Same build:
   Media3 picked only a film's first subtitle (react-native-video matched the number inside its group: fixed in the
-  patch). Never run: Tizen, Vega, webOS, VIDAA on a set. Still drawn by their engine: mpv and AVPlayer (Apple, desktop).
+  patch). Built, never run: the iOS simulator app (mpv's and AVPlayer's text handed over, the floating picture's line),
+  the desktop app; Tizen, Vega, webOS, VIDAA on a set.
 
 ## Open decisions for the owners
 

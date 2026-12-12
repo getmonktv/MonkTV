@@ -53,6 +53,12 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
   static var now = PipNow()
   /// The module's events ("pip", "command").
   static var emit: ((String, [String: Any]) -> Void)?
+  /// JavaScript's 'pip' event, and the views (.monktvFloat): while the picture floats the player draws the subtitles,
+  /// as the app's own drawing is not in the floating window.
+  static func tell(_ e: [String: Any]) {
+    NotificationCenter.default.post(name: .monktvFloat, object: nil, userInfo: e)
+    emit?("pip", e)
+  }
   /// Read from JavaScript's thread (MpvPlayerModule.floating): set on the main thread at the start and the end.
   static var floating: Bool { current?.on ?? false }
 
@@ -424,7 +430,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     trickle()
     // The window shows the frame of the moment mpv switches its output, then the new output's frames from there.
     snapshot { [weak self] in if self?.on == true { self?.startFrames() } }
-    Self.emit?("pip", ["on": true])
+    Pip.tell(["on": true])
   }
 
   func pictureInPictureControllerWillStopPictureInPicture(_ c: AVPictureInPictureController) {
@@ -444,7 +450,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     let noPicture = e.domain == "PGPegasusErrorDomain" && e.code == -1003
     reply(Self.refusal(noPicture ? "noPicture" : "failed", "\(e.domain) \(e.code)"))
     trickle()
-    Self.emit?("pip", ["on": false])
+    Pip.tell(["on": false])
     if UIApplication.shared.applicationState == .background { onClosedInBackground?() }
   }
 
@@ -460,7 +466,7 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     let background = UIApplication.shared.applicationState == .background && !restored
     stopFrames(back: !background)
     trickle()
-    Self.emit?("pip", ["on": false, "restored": restored])
+    Pip.tell(["on": false, "restored": restored])
     // Its ✕ while the app is in the background: JavaScript may be suspended at any moment, so the stream closes here.
     if background { onClosedInBackground?() }
   }

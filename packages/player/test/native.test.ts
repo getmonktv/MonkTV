@@ -21,6 +21,7 @@ const mpv = vi.hoisted(() => ({
         onFailure(e: { nativeEvent: { kind: string; status?: number } }): void;
         onTracks(e: { nativeEvent: { json: string } }): void;
         onDuration(e: { nativeEvent: { seconds: number } }): void;
+        onText(e: { nativeEvent: { line: number; text: string } }): void;
         source: { options: Record<string, string> };
         fit: string;
       },
@@ -61,6 +62,9 @@ vi.mock('expo', async () => {
 vi.mock('react-native', () => ({
   Dimensions: { get: () => ({ width: 844, height: 390 }) },
   PixelRatio: { getPixelSizeForLayoutSize: (n: number) => n * 3 },
+  StyleSheet: { absoluteFill: {} },
+  View: 'View',
+  Text: 'Text',
 }));
 vi.mock('react-native-video', () => ({
   default: () => null,
@@ -313,7 +317,8 @@ describe('iOS adjustments and subtitle look', () => {
   it('starts mpv with them, then sends only what changed', async () => {
     mpv.ref.option.mockClear();
     const { engine, VideoSurface } = createNativeEngine(ios);
-    const root = createRoot(document.createElement('div'));
+    const host = document.createElement('div');
+    const root = createRoot(host);
     root.render(createElement(VideoSurface, { fit: 'cover' }));
     await tick();
     const pb = createPlayback(engine, platform);
@@ -321,7 +326,14 @@ describe('iOS adjustments and subtitle look', () => {
     const r = pb.open(async () => ({ url: 'http://x/movie/2.mkv', format: 'mkv', live: false }));
     for (let i = 0; i < 5; i++) await tick();
     expect(mpv.props!.fit).toBe('cover');
-    expect(mpv.props!.source.options).toMatchObject({ speed: '1', 'sub-scale': '1.5', 'sub-pos': '100' });
+    // The app draws the lines: mpv draws none of them.
+    expect(mpv.props!.source.options).toMatchObject({
+      speed: '1',
+      'sub-scale': '1.5',
+      'sub-pos': '100',
+      'sub-visibility': 'no',
+      'secondary-sub-visibility': 'no',
+    });
     mpv.props!.onDuration({ nativeEvent: { seconds: 600 } });
     mpv.props!.onState({ nativeEvent: { state: 'playing' } });
     expect(await r).toEqual({ ok: true });
@@ -332,10 +344,17 @@ describe('iOS adjustments and subtitle look', () => {
     expect(mpv.ref.option.mock.calls).toEqual([
       ['speed', '1.5'],
       ['audio-delay', '-0.2'],
-      ['sub-pos', '90'],
-      ['secondary-sub-pos', '69.75'], // the second line stays two lines above the first
+      ['sub-pos', '90'], // for what mpv still draws (an image subtitle, the floating picture's line)
     ]);
     expect(pb.state().controls).toBeUndefined();
+    // mpv hands over each line's text; the app draws the second above the first, and clears a line that goes.
+    mpv.props!.onText({ nativeEvent: { line: 0, text: 'Ciao' } });
+    mpv.props!.onText({ nativeEvent: { line: 1, text: 'Hello' } });
+    await tick();
+    expect(host.textContent).toContain('HelloCiao');
+    mpv.props!.onText({ nativeEvent: { line: 1, text: '' } });
+    await tick();
+    expect(host.textContent).not.toContain('Hello');
     root.unmount();
   });
 });

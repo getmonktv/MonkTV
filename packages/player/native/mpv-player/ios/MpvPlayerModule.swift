@@ -46,7 +46,7 @@ public class MpvPlayerModule: Module {
     }.runOnQueue(.main)
 
     View(MpvPlayerView.self) {
-      Events("onState", "onFailure", "onTime", "onDuration", "onTracks")
+      Events("onState", "onFailure", "onTime", "onDuration", "onTracks", "onText")
       Prop("source") { (v: MpvPlayerView, s: MpvSource) in if v.source == nil { v.source = s } }
       Prop("paused", false) { (v: MpvPlayerView, p: Bool) in v.paused = p }
       Prop("muted", false) { (v: MpvPlayerView, m: Bool) in v.muted = m }
@@ -67,7 +67,7 @@ public class MpvPlayerModule: Module {
     // AVPlayer (AvPlayerView.swift): the same props, events and functions, so mpv.ts drives both. After mpv's view, which
     // stays the module's default one (requireNativeView('MpvPlayer')).
     View(AvPlayerView.self) {
-      Events("onState", "onFailure", "onTime", "onDuration", "onTracks")
+      Events("onState", "onFailure", "onTime", "onDuration", "onTracks", "onText")
       Prop("source") { (v: AvPlayerView, s: MpvSource) in if v.source == nil { v.source = s } }
       Prop("paused", false) { (v: AvPlayerView, p: Bool) in v.paused = p }
       Prop("muted", false) { (v: AvPlayerView, m: Bool) in v.muted = m }
