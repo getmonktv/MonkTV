@@ -46,9 +46,9 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: pnpm }
+      # The runner's Android SDK (ANDROID_HOME) is used as it is.
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
       - run: pnpm install --frozen-lockfile
       - name: APKs
         env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}', WORKERS: 4 }
@@ -58,11 +58,16 @@ jobs:
           TV=0 bash apps/native/scripts/apk.sh out/MonkTV-android.apk
       - uses: actions/upload-artifact@v4
         with: { name: MonkTV-android, path: out }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: logs-android, path: .build/*.log }
 
   apple:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      # The newest Xcode on the runner (the app is built with Xcode 27: older ones cannot resolve its packages).
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: pnpm }
@@ -82,6 +87,9 @@ jobs:
           (cd mac && ditto -c -k --keepParent MonkTV.app ../out/MonkTV-macos.zip)
       - uses: actions/upload-artifact@v4
         with: { name: MonkTV-apple, path: out }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: logs-apple, path: .build/*.log }
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')
