@@ -443,6 +443,9 @@ describe('AVPlay engine', () => {
     expect(t.av.log.slice(-2)).toEqual(['select TEXT 3', 'silent false']);
     l.onsubtitlechange('2000', 'Hello<br>there', '0', []);
     expect(shown[shown.length - 1]).toBe('Hello\nthere');
+    // An image subtitle's data is not text: the line goes empty instead of showing it as letters.
+    l.onsubtitlechange('2000', '\u0089PNG\r\n', '1', []);
+    expect(shown[shown.length - 1]).toBe('');
     t.engine.selectText(null);
     expect(shown[shown.length - 1]).toBe('');
     expect(t.av.log[t.av.log.length - 1]).toBe('silent true');

@@ -222,6 +222,11 @@ after it was deleted and this one installed (no record names them, so the start-
   patch). Built, never run: the iOS simulator app (mpv's and AVPlayer's text handed over, the floating picture's line,
   AVPlayer's second line), the desktop app; Tizen, Vega, webOS, VIDAA on a set. Open: Vega's own captions stay the
   system's (its docs say nothing of reading their text in URL mode; to try on a Fire TV).
+- **Not possible, so not shown** (12 Dec 2026): the web's audio delay (a page delays sound only through Web Audio,
+  and a `<video>` routed through it plays silence for any stream from another server without CORS, which IPTV servers
+  rarely send: one element plays every stream); Vega's speed and request headers (Amazon's w3cmedia lists
+  `playbackRate` as unsupported, and URL mode sends the system's own requests); image subtitles on Samsung (AVPlay
+  hands over their data, not text, and draws nothing: the line stays empty instead of showing it as letters).
 
 ## Open decisions for the owners
 

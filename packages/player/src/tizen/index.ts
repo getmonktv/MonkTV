@@ -468,12 +468,14 @@ export function createAvplayEngine(av: AvPlay | undefined) {
         onerror: (error) => mine() && later(String(error)),
         onerrormsg: (error, msg) => fail(avFailure(String(error), stream.format, msg, o.status)),
         // The stream's own text: shown for `duration` ms, or until the next one.
-        onsubtitlechange(duration, t) {
+        onsubtitlechange(duration, t, type) {
           const n = ownLine(o);
           if (!mine() || n < 0) return;
           if (own !== undefined) clearTimeout(own);
           own = undefined;
-          text(cueText(String(t ?? '').replace(/<br\s*\/?>/gi, '\n')), n);
+          // '1': an image subtitle (PGS, DVB, VobSub). AVPlay hands over its data, not text, and draws nothing itself: the
+          // line stays empty rather than show that data as letters.
+          text(String(type) === '1' ? '' : cueText(String(t ?? '').replace(/<br\s*\/?>/gi, '\n')), n);
           const d = Number(duration);
           if (d > 0) own = setTimeout(() => mine() && text('', n), d);
         },
