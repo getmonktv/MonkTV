@@ -215,8 +215,13 @@ export function secondAllowed(c: Controls, first: Track | undefined, second: Tra
   return c.secondText === 'all' || first.from !== undefined || second.from !== undefined;
 }
 
-/** The episodes around the one that plays, for the system's own controls (Playback.setEpisodes). */
-export interface Episodes {
+/** What plays, for the system's own controls (Playback.setNowPlaying): its name, a second line (the episode), its
+ *  picture, and the episodes around it. */
+export interface NowPlaying {
+  title?: string;
+  subtitle?: string;
+  /** An image URL (a poster or a still). */
+  artwork?: string;
   next?(): void;
   previous?(): void;
 }
@@ -342,9 +347,10 @@ export interface Playback {
    *  await. Does nothing while nothing plays or where `pip` is false. Resolves true when the picture floats now, false
    *  when it does not, or why the system refused to float it (phones); `state().pip` follows every change. */
   pip(on: boolean): Promise<boolean | PipRefusal>;
-  /** What the system's own "next" and "previous" controls do (a browser's picture-in-picture window, its media keys):
-   *  the app's next and previous episode, each only while there is one. Nothing where the system has no such controls. */
-  setEpisodes(episodes: Episodes): void;
+  /** What the system's own controls show and do (the lock screen and Control Center on Apple devices, a browser's media
+   *  session and picture-in-picture window, media keys): what plays, and the app's next and previous episode, each only
+   *  while there is one. Nothing where the system has no such controls. */
+  setNowPlaying(now: NowPlaying): void;
   state(): PlaybackState;
   subscribe(listener: (state: PlaybackState) => void): () => void;
   /**

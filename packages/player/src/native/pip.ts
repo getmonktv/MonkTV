@@ -13,9 +13,9 @@ export interface PipModule {
   addListener(event: 'command', listener: (e: { kind: string; by?: number }) => void): { remove(): void };
 }
 
-/** The module's commands: 'play', 'pause', 'next', 'skip' with `by` seconds. Anything else is ignored. */
+/** The module's commands: 'play', 'pause', 'next', 'previous', 'skip' with `by` seconds. Anything else is ignored. */
 export function command(e: { kind: string; by?: number }): PipCommand | undefined {
-  if (e.kind === 'play' || e.kind === 'pause' || e.kind === 'next') return e.kind;
+  if (e.kind === 'play' || e.kind === 'pause' || e.kind === 'next' || e.kind === 'previous') return e.kind;
   if (e.kind === 'skip' && typeof e.by === 'number' && isFinite(e.by) && e.by !== 0) return { skip: e.by };
   return undefined;
 }

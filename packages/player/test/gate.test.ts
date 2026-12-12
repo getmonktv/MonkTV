@@ -455,9 +455,17 @@ describe('gate', () => {
     expect(updates[updates.length - 1]?.auto ?? false).toBe(false);
     await pb.open(resolveTo(vod));
     eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 10 } });
-    expect(updates[updates.length - 1]).toEqual({ auto: true, paused: false, seekable: true, next: false });
-    pb.setEpisodes({ next: () => undefined });
-    expect(updates[updates.length - 1]).toMatchObject({ next: true });
+    expect(updates[updates.length - 1]).toMatchObject({ auto: true, paused: false, seekable: true, next: false });
+    // What plays goes with it (the lock screen, Control Center): only while a stream is open, at the speed it plays.
+    expect(updates[updates.length - 1]).toMatchObject({ title: '', position: 10, duration: 600, rate: 1 });
+    pb.setNowPlaying({ title: 'Film', subtitle: 'S1 E2', artwork: 'http://img/p.jpg', next: () => undefined });
+    expect(updates[updates.length - 1]).toMatchObject({
+      next: true,
+      previous: false,
+      title: 'Film',
+      subtitle: 'S1 E2',
+      artwork: 'http://img/p.jpg',
+    });
     eng.emit({ type: 'state', patch: { status: 'paused' } });
     expect(updates[updates.length - 1]).toMatchObject({ auto: false, paused: true });
     await pb.close();
@@ -511,7 +519,7 @@ describe('gate', () => {
     eng.resume = () => paused.push('resume');
     const pb = createPlayback(eng, fakePlatform());
     const next = vi.fn();
-    pb.setEpisodes({ next });
+    pb.setNowPlaying({ next });
     await pb.open(resolveTo(vod));
     eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 100 } });
     press('pause');

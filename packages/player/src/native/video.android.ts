@@ -181,7 +181,13 @@ function Video(p: VideoProps) {
       ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
     onProgress: (e) => {
       two.at(e.currentTime);
-      ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration });
+      // Live HLS: Media3 plays inside the playlist's window (its position and length), and seeks there by asking for
+      // its segments one at a time. Never a live TS: it cannot seek in one, and would open it again from the start.
+      const window =
+        s.live && s.format === 'hls' && e.seekableDuration > 0
+          ? { back: e.currentTime, ahead: Math.max(0, e.seekableDuration - e.currentTime) }
+          : {};
+      ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration, ...window });
     },
     onSeek: (e) => {
       two.at(e.seekTime);

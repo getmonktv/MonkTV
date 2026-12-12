@@ -758,14 +758,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [pickEpisode]);
   /** The episode asked for (what Previous goes back from, also while it opens) is not its season's first. */
   const hasPrevious = !!asked && asked.season !== undefined && asked.episode !== undefined && asked.episode > 1;
-  // The system's own "next" and "previous" (a browser's picture-in-picture window, media keys), while there are some.
-  useEffect(() => {
-    playback.setEpisodes({
-      ...(nextEp && !card ? { next: playNextNow } : {}),
-      ...(hasPrevious && !card ? { previous: playPrevious } : {}),
-    });
-    return () => playback.setEpisodes({});
-  }, [nextEp, hasPrevious, card, playNextNow, playPrevious]);
   const pickSource = useCallback((source: Source, candidate: Candidate) => {
     setSheet(undefined);
     const { asked: a, playing: p, working: w } = player.getState();
@@ -1075,6 +1067,26 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ? `${episodeCode(shown.season, shown.episode)}${ep && ep.name ? `   ${ep.name}` : ''}`
       : undefined;
   const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
+  const heading = zapping ? '' : name;
+  const subline = sub ?? (shown && shown.kind === 'channel' ? prog?.now?.title : undefined);
+  const artwork =
+    shown && shown.kind === 'title'
+      ? (shown.title.poster ?? shown.title.backdrop)
+      : shown
+        ? shown.channel.logo
+        : undefined;
+  // What the system's own controls show (lock screen, Control Center, a browser's media session) and their "next" and
+  // "previous", while there are some.
+  useEffect(() => {
+    playback.setNowPlaying({
+      ...(heading ? { title: heading } : {}),
+      ...(subline ? { subtitle: subline } : {}),
+      ...(artwork ? { artwork } : {}),
+      ...(nextEp && !card ? { next: playNextNow } : {}),
+      ...(hasPrevious && !card ? { previous: playPrevious } : {}),
+    });
+    return () => playback.setNowPlaying({});
+  }, [heading, subline, artwork, nextEp, hasPrevious, card, playNextNow, playPrevious]);
   const busy = working || status === 'opening' || status === 'buffering';
   // The show's art while the next title opens, and behind the Up Next card at the end.
   const backdrop = (working || card) && shown && shown.kind === 'title' ? shown.title.backdrop : undefined;

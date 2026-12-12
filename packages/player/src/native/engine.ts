@@ -20,7 +20,8 @@ export type NativeEvent =
   /** `controls`: what this view's engine can change, where it is less than the build's (NativeVideo.controls). */
   | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[]; controls?: Controls }
   | { type: 'status'; status: 'playing' | 'paused' | 'buffering' }
-  | { type: 'time'; position: number; duration?: number }
+  /** `back`, `ahead`: live, the seconds the engine holds before and after `position` (a seek stays inside them). */
+  | { type: 'time'; position: number; duration?: number; back?: number; ahead?: number }
   /** `controls`: what the engine can change with the track now shown, where it differs (Vega: the video's own captions
    *  take no delay). */
   | { type: 'tracks'; audio?: Track[]; text?: Track[]; audioId?: string; controls?: Controls }
@@ -157,7 +158,11 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
                 // Paused stays paused while a seek loads its frame, as <video> does (no 'waiting' while paused).
                 if (!(e.status === 'buffering' && cur.props.paused)) state({ status: e.status });
               } else if (e.type === 'time')
-                state({ position: e.position, ...(e.duration && !stream.live ? { duration: e.duration } : {}) });
+                state({
+                  position: e.position,
+                  ...(e.duration && !stream.live ? { duration: e.duration } : {}),
+                  ...(stream.live && e.back !== undefined ? { back: e.back, ahead: e.ahead ?? 0 } : {}),
+                });
               else if (e.type === 'tracks')
                 state({
                   ...(e.audio ? { audio: e.audio } : {}),

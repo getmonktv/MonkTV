@@ -80,6 +80,8 @@ final class MpvPlayerView: ExpoView {
   let onDuration = EventDispatcher()
   let onTracks = EventDispatcher()
   let onText = EventDispatcher()
+  let onCache = EventDispatcher()
+  private var lastCache: CFTimeInterval = 0
 
   var source: MpvSource?
   var paused = false { didSet { if paused != oldValue { core?.set("pause", paused ? "yes" : "no") } } }
@@ -504,6 +506,13 @@ final class MpvPlayerView: ExpoView {
       sendDuration()
     case .tracks(let json): onTracks(["json": json])
     case .text(let line, let text): onText(["line": line, "text": text])
+    // Live only, at most twice a second: it changes with every packet read.
+    case .cache(let json):
+      let now = CACurrentMediaTime()
+      if source?.live == true, now - lastCache >= 0.5 {
+        lastCache = now
+        onCache(["json": json])
+      }
     }
   }
 }

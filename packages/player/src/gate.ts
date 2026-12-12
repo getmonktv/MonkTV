@@ -5,7 +5,7 @@ import { subtitleRoom } from './subtitles';
 import type {
   Adjustments,
   Controls,
-  Episodes,
+  NowPlaying,
   Format,
   OpenResult,
   Playback,
@@ -94,11 +94,21 @@ export interface PipNow {
   paused: boolean;
   /** A title of known length: the window's 10 s back and forward. */
   seekable: boolean;
-  /** There is a next episode (Android's window has a button for it). */
+  /** There is a next episode (Android's window has a button for it), or a previous one. */
   next: boolean;
+  previous: boolean;
+  /** What plays, for the lock screen and Control Center ('' when nothing does), and where: seconds, the length (0:
+   *  live), the speed it moves at (0: paused). */
+  title: string;
+  subtitle: string;
+  artwork: string;
+  position: number;
+  duration: number;
+  rate: number;
 }
-/** The window's own buttons: play, pause, the next episode, and a skip by these seconds (-10, 10). */
-export type PipCommand = 'play' | 'pause' | 'next' | { skip: number };
+/** The system's own buttons (the floating window's, the lock screen's, media keys): play, pause, the next and previous
+ *  episode, and a skip by these seconds (-10, 10, or to where the bar was dragged). */
+export type PipCommand = 'play' | 'pause' | 'next' | 'previous' | { skip: number };
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
 export interface Slot {
@@ -262,22 +272,33 @@ export function videoVolume(apply: (level: number) => void): Volume & { readonly
 export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
   let state = blank();
   const listeners = new Set<(s: PlaybackState) => void>();
-  /** The app's next and previous episode (setEpisodes). */
-  let episodes: Episodes = {};
+  /** What plays and the episodes around it (setNowPlaying). */
+  let playing: NowPlaying = {};
   let pipWas = '';
+  let pipAt = { wall: 0, position: 0, rate: 0 };
   /** Tells the system (phones) whether leaving the app floats the picture and what the window's buttons do. */
   const pipNow = () => {
     const update = engine.pip?.update;
     if (!update) return;
-    const now = {
+    const now: PipNow = {
       auto: active && (state.status === 'playing' || state.status === 'buffering'),
       paused: state.status === 'paused',
       seekable: active && !state.live && state.duration > 0,
-      next: !!episodes.next,
+      next: !!playing.next,
+      previous: !!playing.previous,
+      title: active ? (playing.title ?? '') : '',
+      subtitle: playing.subtitle ?? '',
+      artwork: playing.artwork ?? '',
+      position: state.position,
+      duration: state.live ? 0 : state.duration,
+      rate: state.status === 'playing' ? state.adjustments.speed : 0,
     };
-    const key = `${now.auto}${now.paused}${now.seekable}${now.next}`;
-    if (key === pipWas) return;
+    // The position moves on by itself at `rate` (the system's clock): sent again only when it jumps.
+    const expected = pipAt.position + ((Date.now() - pipAt.wall) / 1000) * pipAt.rate;
+    const key = JSON.stringify({ ...now, position: 0 });
+    if (key === pipWas && Math.abs(state.position - expected) < 2) return;
     pipWas = key;
+    pipAt = { wall: Date.now(), position: state.position, rate: now.rate };
     update(now);
   };
   /** Live: where the wall clock and the picture's clock were together. */
@@ -606,7 +627,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   engine.pip?.command?.((c) => {
     if (c === 'play') resume();
     else if (c === 'pause') pause();
-    else if (c === 'next') episodes.next?.();
+    else if (c === 'next') playing.next?.();
+    else if (c === 'previous') playing.previous?.();
     else if (active && !state.live && state.duration > 0) playback.seek(Math.max(0, state.position + c.skip));
   });
 
@@ -736,8 +758,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       });
     },
     // The phones' window has a next button (engine.pip.update); a browser's controls wrap this (web/browser.ts).
-    setEpisodes(e) {
-      episodes = e;
+    setNowPlaying(n) {
+      playing = n;
       pipNow();
     },
     state: () => state,

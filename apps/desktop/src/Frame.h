@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QRect>
+#include <QVariantMap>
 #include <functional>
 
 class QWindow;
@@ -32,10 +33,15 @@ public:
   Q_INVOKABLE void move();
   /// The window's bottom-right corner follows the pointer while its button stays down.
   Q_INVOKABLE void resize();
+  /// What plays, for the system's media controls (gate.ts PipNow: title, subtitle, artwork, position, duration, rate,
+  /// seekable, next, previous; no title: nothing plays). macOS: Now Playing in Control Center and the media keys.
+  Q_INVOKABLE void nowPlaying(const QVariantMap &now);
 
 signals:
   void pipChanged();
   void shownChanged();
+  /// A press on the system's media controls: play, pause, next, previous, or skip by `by` seconds (gate.ts PipCommand).
+  void command(const QString &kind, double by);
 
 private:
   void apply();
@@ -50,3 +56,6 @@ private:
 void leaveFullScreen(QWindow *window, std::function<void()> done);
 /// macOS: the small window shows on every Space, also over another app's full screen. Elsewhere nothing.
 void floatEverywhere(QWindow *window, bool on);
+/// macOS: Now Playing and the media keys (MPNowPlayingInfoCenter, MPRemoteCommandCenter), their presses to `command`.
+/// Elsewhere nothing yet (Windows' SystemMediaTransportControls, Linux's MPRIS).
+void systemNowPlaying(const QVariantMap &now, std::function<void(const QString &kind, double by)> command);

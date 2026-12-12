@@ -44,6 +44,8 @@ export interface MpvProps {
   onTracks: On<{ json: string }>;
   /** A line's text (0 the first, 1 the second; AVPlayer: its one line), '' when it goes. */
   onText: On<{ line: number; text: string }>;
+  /** Live, mpv: its demuxer-cache-state (JSON), at most twice a second: what a seek can reach without a request. */
+  onCache?: On<{ json: string }>;
 }
 interface MpvTrack {
   /** mpv's number; AVPlayer's view names its own (a0, t0, x1). */
@@ -135,8 +137,15 @@ export function Video(
     format: s.format,
     headers: s.headers ?? {},
     start: s.live ? 0 : (s.startAt ?? 0),
-    // set before mpv starts; changes go through option(). mpv draws no line (the app does: onText).
-    options: { ...tuning(p.adjustments, p.subtitles), 'sub-visibility': 'no', 'secondary-sub-visibility': 'no' },
+    // set before mpv starts; changes go through option(). mpv draws no line (the app does: onText). Live: mpv keeps
+    // what it played (128 MiB, minutes at IPTV rates) and seeks inside it; a live source refuses every other seek
+    // (HttpSource), so going back never asks the server again.
+    options: {
+      ...tuning(p.adjustments, p.subtitles),
+      'sub-visibility': 'no',
+      'secondary-sub-visibility': 'no',
+      ...(s.live ? { 'force-seekable': 'yes', 'demuxer-max-back-bytes': '128MiB' } : {}),
+    },
   }).current;
   const [lines, setLines] = useState<Lines>(NO_LINES);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -157,6 +166,12 @@ export function Video(
     audio: [] as Track[],
     text: sidecarTracks(s.subtitles),
     audioId: undefined as string | undefined,
+    /** Live: what mpv holds (onCache). */
+    range: undefined as { start: number; end: number } | undefined,
+    window(at: number) {
+      const r = this.range;
+      return s.live && r ? { back: Math.max(0, at - r.start), ahead: Math.max(0, r.end - at) } : {};
+    },
   }).current;
   const call = (f: (r: MpvRef) => Promise<unknown>) => {
     const r = ref.current;
@@ -308,7 +323,7 @@ export function Video(
     onTime: ({ nativeEvent: { seconds } }) => {
       now.at = seconds;
       two.at(seconds);
-      if (now.loaded) ev({ type: 'time', position: seconds, duration: now.duration });
+      if (now.loaded) ev({ type: 'time', position: seconds, duration: now.duration, ...now.window(seconds) });
     },
     onTracks: ({ nativeEvent: { json } }) => {
       const all = JSON.parse(json) as MpvTrack[];
@@ -350,6 +365,16 @@ export function Video(
       const sel = all.find((t) => t.type === 'audio' && t.selected);
       if (now.loaded)
         ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });
+    },
+    onCache: ({ nativeEvent: { json } }) => {
+      try {
+        const r = (JSON.parse(json) as { 'seekable-ranges'?: Array<{ start: number; end: number }> })[
+          'seekable-ranges'
+        ];
+        now.range = r && r.length ? { start: r[0]!.start, end: r[r.length - 1]!.end } : undefined;
+      } catch {
+        now.range = undefined;
+      }
     },
     onText: ({ nativeEvent: { line, text } }) =>
       app ? two.setOwn(text) : setLines((l) => (line === 1 ? { ...l, second: text } : { ...l, first: text })),

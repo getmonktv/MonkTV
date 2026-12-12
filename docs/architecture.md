@@ -160,9 +160,18 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   hls.js's buffer, our mpegts.js loader waits on the socket's flow control and says `full`; mpv 48 MiB, Media3 its default, never reported; AVPlay has no
   such cap), and plays on from there. `behind` is the wall clock against the
   picture's since the first picture. A live seek goes only inside what the stream holds (`back`/`ahead`: hls.js's
-  playlist window, mpegts.js's buffer, 60 s back; AVPlay's HLS DVR window, `GET_LIVE_DURATION`; other native engines
-  0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
+  playlist window, mpegts.js's buffer, 60 s back; AVPlay's HLS DVR window, `GET_LIVE_DURATION`; mpv what it holds,
+  128 MiB kept behind (`force-seekable`, `demuxer-cache-state`'s seekable ranges, sent twice a second: a live source
+  refuses any other seek, measured with mpv on the mock's live TS, no low-level seek); Media3 a live HLS playlist's
+  window only (a live TS cannot seek and would open again from its start); Vega 0), never a new request; mpegts.js's live sync (faster play to the edge) is off once
   the user pauses or goes back, through its private config (`liveConfig`, a unit test checks the seam).
+
+**The system's own controls** (`playback.setNowPlaying`: the player screen's title, episode line and poster, and the
+next and previous episode): the gate sends them with the playing state and the position (again only when it jumps;
+the system moves it on at the speed) to `engine.pip.update`; presses come back as `PipCommand`. iPhone, iPad, Apple TV:
+`NowPlaying` in `MpvPlayerModule.swift` (MPNowPlayingInfoCenter, MPRemoteCommandCenter: the lock screen, Control
+Center, headphones); macOS: `FrameMac.mm` (Now Playing and the media keys; Windows and Linux not yet); a browser: its
+media session (`web/browser.ts`, MediaMetadata). Android: its picture-in-picture window's buttons only.
 
 **Volume** (`playback.volume`, the player's slide): on phones and tablets it is the device's media volume
 (`native/volume.ts` over the `system-volume` module in `packages/player/native`: MPVolumeView's slider on iOS,

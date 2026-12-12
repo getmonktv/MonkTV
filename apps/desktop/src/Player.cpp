@@ -19,7 +19,8 @@ constexpr uint64_t SEEK_REPLY = 1;
 constexpr int CLOSE_MAX_MS = 3000;
 const QStringList TUNABLE = {"speed",           "sub-delay",           "audio-delay",       "sub-scale",
                              "sub-pos",         "sub-color",           "sub-border-style",  "sub-back-color",
-                             "secondary-sub-delay", "sub-border-size", "sub-shadow-offset", "sub-visibility"};
+                             "secondary-sub-delay", "sub-border-size", "sub-shadow-offset", "sub-visibility",
+                             "secondary-sub-visibility", "force-seekable", "demuxer-max-back-bytes"};
 
 /// The variant an HLS master playlist would play (the highest bandwidth), as the iOS module picks it: mpv then opens
 /// one media playlist, not every variant. Empty: `text` is a media playlist. "separateAudio": its sound is a playlist of
@@ -100,7 +101,8 @@ Player::Player(QObject *parent) : QObject(parent) {
   const std::pair<const char *, mpv_format> observed[] = {
       {"time-pos", MPV_FORMAT_DOUBLE}, {"duration", MPV_FORMAT_DOUBLE},       {"pause", MPV_FORMAT_FLAG},
       {"paused-for-cache", MPV_FORMAT_FLAG}, {"track-list", MPV_FORMAT_STRING},
-      {"sub-text", MPV_FORMAT_STRING},       {"secondary-sub-text", MPV_FORMAT_STRING}};
+      {"sub-text", MPV_FORMAT_STRING},       {"secondary-sub-text", MPV_FORMAT_STRING},
+      {"demuxer-cache-state", MPV_FORMAT_STRING}};
   for (auto &[name, format] : observed) mpv_observe_property(mpv_, 0, name, format);
   mpv_set_wakeup_callback(
       mpv_, [](void *me) { QMetaObject::invokeMethod(static_cast<Player *>(me), "drain", Qt::QueuedConnection); }, this);
@@ -205,6 +207,7 @@ void Player::begin(int id, const QVariantMap &s) {
 
 void Player::play(const QVariantMap &s, const QString &url) {
   const bool live = s.value(QStringLiteral("live")).toBool();
+  liveStream_ = live;
   const double start = s.value(QStringLiteral("start")).toDouble();
   set("pause", paused_ ? "yes" : "no");
   set("volume", QString::number(volume_));
@@ -436,6 +439,14 @@ void Player::drain() {
         break;
       }
       if (!p->data || !live) break;
+      // Live only, at most twice a second: what a seek can reach without a request (it changes with every packet).
+      if (name == "demuxer-cache-state") {
+        if (p->format == MPV_FORMAT_STRING && liveStream_ && now - lastCache_ >= 500) {
+          lastCache_ = now;
+          emit cache(id_, QString::fromUtf8(*static_cast<char **>(p->data)));
+        }
+        break;
+      }
       if (name == "time-pos" && p->format == MPV_FORMAT_DOUBLE) {
         if (now - lastTime_ >= 250) {
           lastTime_ = now;

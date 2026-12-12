@@ -71,4 +71,9 @@ void leaveFullScreen(QWindow *window, std::function<void()> done) {
   done();
 }
 void floatEverywhere(QWindow *, bool) {}
+void systemNowPlaying(const QVariantMap &, std::function<void(const QString &, double)>) {}
 #endif
+
+void Frame::nowPlaying(const QVariantMap &now) {
+  systemNowPlaying(now, [this](const QString &kind, double by) { emit command(kind, by); });
+}

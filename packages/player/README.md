@@ -57,8 +57,9 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
 
 - `playback`: `open(resolve, reopen?)` (`reopen(at)`: how it opens again once the app shows after hiding closed it,
   or once back online after a live drop; else `resolve` runs again), `close()`, `pause`, `resume`, `seek`, tracks,
-  `adjust`, `pip`, `setEpisodes` (the system's own "next" and "previous": a browser's picture-in-picture window, media
-  keys), `state`, `subscribe`, `lend`,
+  `adjust`, `pip`, `setNowPlaying` (what the system's own controls show and do: the lock screen and Control Center on
+  Apple devices, a browser's media session and picture-in-picture window, media keys; the title, a second line, the
+  artwork, and the app's "next" and "previous"), `state`, `subscribe`, `lend`,
   `volume` (a `Volume`, or undefined where none can be set: iOS browsers, Node): `kind` `'device'` on phones and
   tablets (the device's own media volume, its buttons' level; `watch` follows their changes, and while it does iOS
   draws no indicator of its own) or `'video'` elsewhere (the video's own, kept across opens); `get`, `set`, `watch`
@@ -74,7 +75,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
   Session; on iPhone, iPad and Android AVKit's or the activity's, which also floats by itself when the user leaves the
   app while a stream plays, with play/pause, skips over a title (AVKit's own interval over AVPlayer, else 10 s) and, on
   Android, the next episode of
-  `setEpisodes`), a `PipWindow` (desktop: the app's window turns small and stays on top; `move()` and `resize()` from
+  `setNowPlaying`), a `PipWindow` (desktop: the app's window turns small and stays on top; `move()` and `resize()` from
   the app's own controls) or `false` (TVs, Node). `playback.pip(on)` straight from the press; `state().pip` follows it.
   The floating picture keeps its stream; closing the window closes it, coming back from it keeps it
 
@@ -134,10 +135,10 @@ export function follow(): () => void {
 export const stop = (): Promise<void> => playback.close();
 // Picture in picture where the build has it, straight from the user's press (a browser refuses it after an await).
 // Phones and tablets also float by themselves when the user leaves the app while a stream plays; the window's next
-// button (Android) plays what setEpisodes says.
+// button (Android) plays what setNowPlaying says.
 export function togglePip(next?: () => void): void {
   if (!pip) return;
-  playback.setEpisodes(next ? { next } : {});
+  playback.setNowPlaying(next ? { next } : {});
   void playback
     .pip(!playback.state().pip)
     .then((on) => console.log(on === true ? 'floating' : on ? `refused: ${on.why}` : 'in the app'));

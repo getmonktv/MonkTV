@@ -60,6 +60,8 @@ signals:
   void tracks(int id, const QString &json);
   /// A subtitle line's text (0 the first, 1 the second), empty when none: the page draws it.
   void text(int id, int line, const QString &text);
+  /// Live: mpv's demuxer-cache-state (JSON), at most twice a second.
+  void cache(int id, const QString &json);
   void stopped(int id, bool ok);
   void boxChanged();
 
@@ -93,6 +95,8 @@ private:
   int status_ = -1;
   bool badCertificate_ = false;
   double sentDuration_ = -1, duration_ = -1;
-  qint64 lastTime_ = 0, lastDuration_ = 0;
+  qint64 lastTime_ = 0, lastDuration_ = 0, lastCache_ = 0;
+  /// The open source is a live channel.
+  bool liveStream_ = false;
   QString subtitles_;
 };

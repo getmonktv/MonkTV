@@ -22,6 +22,8 @@ const mpv = vi.hoisted(() => ({
         onTracks(e: { nativeEvent: { json: string } }): void;
         onDuration(e: { nativeEvent: { seconds: number } }): void;
         onText(e: { nativeEvent: { line: number; text: string } }): void;
+        onCache?(e: { nativeEvent: { json: string } }): void;
+        onTime(e: { nativeEvent: { seconds: number } }): void;
         source: { options: Record<string, string> };
         fit: string;
       },
@@ -465,6 +467,20 @@ describe('iOS engine: AVPlayer, mpv for the rest', () => {
       expect(mpv.mounts).toEqual(['av']);
       root.unmount();
     }
+  });
+
+  it('a live channel under mpv keeps what it played and goes back inside it, never asking the server again', async () => {
+    const { pb, r, root } = await play({ url: 'http://x/live/7.ts', format: 'ts', live: true });
+    expect(mpv.props!.source.options).toMatchObject({ 'force-seekable': 'yes', 'demuxer-max-back-bytes': '128MiB' });
+    mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+    await r;
+    mpv.props!.onCache!({ nativeEvent: { json: JSON.stringify({ 'seekable-ranges': [{ start: 2, end: 95 }] }) } });
+    mpv.props!.onTime({ nativeEvent: { seconds: 90 } });
+    expect(pb.state()).toMatchObject({ position: 90, back: 88, ahead: 5 });
+    pb.seek(30);
+    for (let i = 0; i < 3; i++) await tick();
+    expect(mpv.ref.seek).toHaveBeenLastCalledWith(30);
+    root.unmount();
   });
 
   it("lists AVPlayer's own tracks and the subtitle files, which the app reads: the view only turns its own off", async () => {

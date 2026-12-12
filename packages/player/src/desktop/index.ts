@@ -4,7 +4,8 @@
 // Picture in picture is the window itself turned small and always on top: the same player, the same stream.
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { createPlayback, type EnginePip } from '../gate';
+import { createPlayback, type EnginePip, type PipNow } from '../gate';
+import { command } from '../native/pip';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
 import type { Pip, TrailerProps, VideoSurfaceProps } from '../types';
@@ -34,6 +35,7 @@ interface Shell {
   duration: Signal<(id: number, seconds: number) => void>;
   tracks: Signal<(id: number, json: string) => void>;
   text: Signal<(id: number, line: number, text: string) => void>;
+  cache: Signal<(id: number, json: string) => void>;
   stopped: Signal<(id: number, ok: boolean) => void>;
 }
 /** apps/desktop/src/Frame.h: the window. */
@@ -47,6 +49,10 @@ interface Frame {
   setPip(on: boolean): void;
   move(): void;
   resize(): void;
+  /** What plays, for the system's media controls (macOS: Now Playing and the media keys). */
+  nowPlaying(now: PipNow): void;
+  /** A press on those controls (gate.ts PipCommand). */
+  command: Signal<(kind: string, by: number) => void>;
 }
 const objects: Promise<{ mpv: Shell; frame: Frame } | undefined> =
   (typeof window !== 'undefined' &&
@@ -103,6 +109,7 @@ function MpvView(p: MpvProps) {
       on(s.duration, (id, seconds) => mine(id) && ev.current.onDuration({ nativeEvent: { seconds } }));
       on(s.tracks, (id, json) => mine(id) && ev.current.onTracks({ nativeEvent: { json } }));
       on(s.text, (id, line, text) => mine(id) && ev.current.onText({ nativeEvent: { line, text } }));
+      on(s.cache, (id, json) => mine(id) && ev.current.onCache?.({ nativeEvent: { json } }));
       on(s.stopped, (id, ok) => {
         if (!mine(id)) return;
         const all = stops.current;
@@ -164,6 +171,16 @@ const floating: EnginePip = {
       });
     }),
   floating: () => small,
+  // The system's media controls (Frame.h nowPlaying): what plays, and their presses.
+  update: (now) => void frame.then((f) => f?.nowPlaying(now)),
+  command(h) {
+    void frame.then((f) =>
+      f?.command.connect((kind, by) => {
+        const c = command({ kind, by });
+        if (c) h(c);
+      }),
+    );
+  },
   watch(h) {
     void frame.then((f) => {
       if (!f) return;

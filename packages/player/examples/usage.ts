@@ -29,10 +29,10 @@ export const stop = (): Promise<void> => playback.close();
 
 // Picture in picture where the build has it, straight from the user's press (a browser refuses it after an await).
 // Phones and tablets also float by themselves when the user leaves the app while a stream plays; the window's next
-// button (Android) plays what setEpisodes says.
+// button (Android) plays what setNowPlaying says.
 export function togglePip(next?: () => void): void {
   if (!pip) return;
-  playback.setEpisodes(next ? { next } : {});
+  playback.setNowPlaying(next ? { next } : {});
   void playback
     .pip(!playback.state().pip)
     .then((on) => console.log(on === true ? 'floating' : on ? `refused: ${on.why}` : 'in the app'));

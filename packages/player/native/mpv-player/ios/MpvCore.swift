@@ -16,6 +16,8 @@ enum MpvEvent {
   case tracks(String)
   /// The text of a subtitle line (0: sub-text, 1: secondary-sub-text), '' when none: the app draws it.
   case text(Int, String)
+  /// demuxer-cache-state as JSON: what a live stream's seeks can reach without a request.
+  case cache(String)
 }
 
 extension Notification.Name {
@@ -105,7 +107,8 @@ final class MpvCore: OpenStream {
     for (name, format) in [("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE), ("pause", MPV_FORMAT_FLAG),
                            ("paused-for-cache", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_STRING),
                            ("dwidth", MPV_FORMAT_DOUBLE), ("dheight", MPV_FORMAT_DOUBLE),
-                           ("sub-text", MPV_FORMAT_STRING), ("secondary-sub-text", MPV_FORMAT_STRING)] {
+                           ("sub-text", MPV_FORMAT_STRING), ("secondary-sub-text", MPV_FORMAT_STRING),
+                           ("demuxer-cache-state", MPV_FORMAT_STRING)] {
       mpv_observe_property(m, 0, name, format)
     }
     mpv_set_wakeup_callback(m, { me in
@@ -291,6 +294,8 @@ final class MpvCore: OpenStream {
       if width > 0, height > 0 { onEvent(.picture(width, height)) }
     case ("pause", MPV_FORMAT_FLAG): onEvent(.paused(data.assumingMemoryBound(to: Int32.self).pointee != 0))
     case ("paused-for-cache", MPV_FORMAT_FLAG): onEvent(.buffering(data.assumingMemoryBound(to: Int32.self).pointee != 0))
+    case ("demuxer-cache-state", MPV_FORMAT_STRING):
+      if let s = data.assumingMemoryBound(to: UnsafeMutablePointer<CChar>?.self).pointee { onEvent(.cache(String(cString: s))) }
     case ("track-list", MPV_FORMAT_STRING):
       if let s = data.assumingMemoryBound(to: UnsafeMutablePointer<CChar>?.self).pointee { onEvent(.tracks(String(cString: s))) }
     default: break

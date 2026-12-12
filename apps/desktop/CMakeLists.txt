@@ -26,10 +26,10 @@ endif()
 
 qt_add_executable(monktv WIN32 MACOSX_BUNDLE src/main.cpp src/Player.cpp src/HttpSource.cpp src/Frame.cpp)
 if(APPLE)
-  # Frame's full-screen animation end and its window on every Space are AppKit's.
+  # Frame's full-screen animation end and its window on every Space are AppKit's; Now Playing is MediaPlayer's.
   enable_language(OBJCXX)
   target_sources(monktv PRIVATE src/FrameMac.mm)
-  target_link_libraries(monktv PRIVATE "-framework AppKit")
+  target_link_libraries(monktv PRIVATE "-framework AppKit" "-framework MediaPlayer")
 endif()
 qt_add_resources(monktv "qml" PREFIX "/" BASE src FILES src/main.qml)
 target_link_libraries(monktv PRIVATE Qt6::Gui Qt6::Quick Qt6::WebEngineQuick Qt6::WebChannelQuick Qt6::OpenGL mpv_av)
