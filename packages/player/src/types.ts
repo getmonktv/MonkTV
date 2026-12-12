@@ -42,6 +42,10 @@ export interface Stream {
   codecs?: { video?: string; audio?: string };
 }
 
+/** A YouTube video's stream for this device's player (an add-on's YouTube row), or undefined when YouTube gives none.
+ *  Only builds that can ask YouTube for a stream have one: the player's `youtube`. */
+export type YouTubeStream = (id: string, signal: AbortSignal) => Promise<{ url: string; format: Format } | undefined>;
+
 export type FailReason =
   /** The server refused: 401, 403, 429, 458, 509, an account-full answer, or a response that does not match the
    *  format (an "already connected" placeholder video, an HTML page, an empty 200). Never retried. */

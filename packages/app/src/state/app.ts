@@ -3,8 +3,16 @@ import { useMemo } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { lru, platform } from '../platform';
-import { playback } from '@monktv/player';
-import { addSource, builtinAddons, offersOf, openSource, removeSource, setTorrServer } from '@monktv/sources';
+import { playback, youtube } from '@monktv/player';
+import {
+  addSource,
+  builtinAddons,
+  offersOf,
+  openSource,
+  removeSource,
+  setTorrServer,
+  setYouTube,
+} from '@monktv/sources';
 import {
   createCatalog,
   type Catalog,
@@ -30,6 +38,7 @@ export const lists = createLists(platform.kv, user);
 /** Adult content shows: the user turned it on (behind the PIN) and the profile is not a kids one. */
 // Add-ons' torrents play through the TorrServer set in Settings › Sources (none: no torrents).
 setTorrServer(settings.getState().torrServer);
+setYouTube(youtube);
 settings.subscribe((s, was) => {
   if (s.torrServer !== was.torrServer) setTorrServer(s.torrServer);
 });

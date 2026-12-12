@@ -25,6 +25,7 @@ From `@monktv/sources`:
   `'unreachable'`)
 - `onChannelsChanged(fn)`: told when a sync replaced a source's channel pages
 - `builtinAddons()`: the add-ons every device has (OpenSubtitles v3)
+- `setYouTube(streams)`: the player's `youtube` request, which lists and plays add-ons' YouTube videos (none: not listed)
 - `setTorrServer(address)`: the user's TorrServer, through which add-ons' torrents play ('' hides torrent rows)
 - `channelLabel(channel)`: a channel's name with the provider's prefix apart (`{ name, tag }`), for display
 - `foldText(text)`: text as search compares it (no case, accents or punctuation)

@@ -22,6 +22,7 @@ export * from './types';
 export { foldText } from './core/util';
 export { builtinAddons } from './stremio/detect';
 export { setTorrServer } from './stremio/torrent';
+export { setYouTube } from './stremio/index';
 export { channelLabel } from './core/match';
 export { releaseFit, releaseOf, releaseWords } from './core/media';
 export type { Release } from './core/media';

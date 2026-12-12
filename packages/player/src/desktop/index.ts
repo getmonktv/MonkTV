@@ -8,7 +8,7 @@ import { createPlayback, type EnginePip, type SystemNow } from '../gate';
 import { systemControls } from '../native/pip';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
-import type { Pip, TrailerProps, VideoSurfaceProps } from '../types';
+import type { Pip, TrailerProps, VideoSurfaceProps, YouTubeStream } from '../types';
 import { clear, flat, hidden, InkLayer } from '../under';
 
 export * from '../types';
@@ -216,5 +216,7 @@ export function VideoSurface(p: VideoSurfaceProps) {
 /** No trailers: YouTube refuses an app page (file://), as on the TVs. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
+export const youtube: YouTubeStream | undefined = undefined;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

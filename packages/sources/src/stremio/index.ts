@@ -1,12 +1,12 @@
 // Stremio add-ons: any manifest, by what it offers. `stream`: /stream/{type}/{imdb[:season:episode]}.json
-// for the title being opened (http(s) streams, and torrents through the user's TorrServer: torrent.ts); `subtitles`: the files for
+// for the title being opened (http(s) streams, torrents through the user's TorrServer: torrent.ts, and YouTube videos where the player can ask YouTube for them); `subtitles`: the files for
 // it, offered to the player next to any source's video; `catalog`: lists of IMDb titles (Home rows). A manifest that
 // needs a configuration is kept switched off. Built-in add-ons (BUILTIN) have no stored link: the app always lists
 // them, the user can switch them off but not remove them. The manifest URL can hold the user's keys: it lives in the secret store,
 // requests use no cache and no Referer, and keys are built from the stream's name, never from its URL. Answers are kept
 // for the last RECENT titles per add-on; stream() asks again, because links can carry tokens that expire.
 import { StreamError } from '@monktv/player/types';
-import type { Format, Stream, Subtitle } from '@monktv/player/types';
+import type { Format, Stream, Subtitle, YouTubeStream } from '@monktv/player/types';
 import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
 import { best, containerOfName, described, fromText } from '../core/media';
@@ -147,6 +147,26 @@ interface AddonStream {
   candidate: Candidate;
   stream: Stream;
   torrent?: Torrent;
+  /** A YouTube video's id: its stream is asked for on play. */
+  youtube?: string;
+}
+
+/** The player's YouTube stream request, where this build has one (set by the app). */
+let youtube: YouTubeStream | undefined;
+export function setYouTube(streams: YouTubeStream | undefined): void {
+  youtube = streams;
+}
+
+const VIDEO_ID_RE = /^[\w-]{11}$/;
+/** The YouTube video a row offers: its ytId, or a youtube.com / youtu.be link. */
+export function youtubeIdOf(o: J): string | undefined {
+  if (typeof o.ytId === 'string' && VIDEO_ID_RE.test(o.ytId.trim())) return o.ytId.trim();
+  const url = typeof o.url === 'string' ? o.url.trim() : '';
+  const m =
+    /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i.exec(
+      url,
+    );
+  return m?.[1];
 }
 
 // Answers are read only this far: an add-on that sends thousands of rows should not stall a slow TV.
@@ -257,10 +277,13 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
   for (const row of rows.slice(0, STREAM_ROWS)) {
     const o = obj(row);
     const hints = obj(o.behaviorHints);
-    const torrent = torrentsOn() ? torrentOf(o) : undefined;
-    const url = torrent ? undefined : webLink(o.url);
+    // A YouTube video is a web page, not a stream: listed only where the player can ask YouTube for its stream.
+    const video = youtubeIdOf(o);
+    if (video && !youtube) continue;
+    const torrent = !video && torrentsOn() ? torrentOf(o) : undefined;
+    const url = torrent || video ? undefined : webLink(o.url);
     const headers = url ? headersOf(hints) : null;
-    if (!torrent && (!url || headers === null)) continue;
+    if (!torrent && !video && (!url || headers === null)) continue;
 
     const name = text(o.name);
     const description = text(o.description) ?? text(o.title);
@@ -271,12 +294,12 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
     // The same release listed twice still needs two keys, numbered in the answer's order.
     const key = `${title}/${fnv1a(identity).toString(36)}${n > 1 ? `#${n}` : ''}`;
 
-    const format = torrent ? torrentFormat(file) : formatOf(url!, file, hints);
+    const format = video ? undefined : torrent ? torrentFormat(file) : formatOf(url!, file, hints);
     const candidate: Candidate = {
       key,
       // The release line: the player times subtitles to what this label says.
       label: description?.split('\n')[0]!.trim() || file || name || 'Stream',
-      format,
+      ...(format ? { format } : {}),
       sure: true,
     };
     const group = text(hints.bingeGroup);
@@ -290,12 +313,12 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
       container ? { container } : undefined,
     );
 
-    if (torrent) candidate.tags = [...(candidate.tags ?? []), 'Torrent'];
-    const stream: Stream = { url: url ?? '', format, live: false };
+    if (torrent || video) candidate.tags = [...(candidate.tags ?? []), torrent ? 'Torrent' : 'YouTube'];
+    const stream: Stream = { url: url ?? '', format: format ?? 'other', live: false };
     if (headers) stream.headers = headers;
     const subtitles = subtitlesOf(o.subtitles);
     if (subtitles.length) stream.subtitles = subtitles;
-    found.push({ candidate, stream, ...(torrent ? { torrent } : {}) });
+    found.push({ candidate, stream, ...(torrent ? { torrent } : {}), ...(video ? { youtube: video } : {}) });
   }
   return found;
 }
@@ -407,6 +430,11 @@ export function open(entry: SourceEntry): Source {
       void memoRecent(id, slot, () => Promise.resolve(fresh));
       const hit = fresh.find((o) => o.candidate.key === key);
       if (!hit) throw new StreamError('not-found', 'The add-on no longer offers this stream.');
+      if (hit.youtube) {
+        const video = await youtube?.(hit.youtube, signal);
+        if (!video) throw new StreamError('not-found', 'YouTube gives no stream for this video.');
+        return { ...hit.stream, ...video };
+      }
       if (!hit.torrent) return hit.stream;
       const video = await playTorrent(hit.torrent, signal);
       return { ...video, ...(hit.stream.subtitles ? { subtitles: hit.stream.subtitles } : {}) };

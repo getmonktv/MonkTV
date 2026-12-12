@@ -427,6 +427,10 @@ versions.
   60 s, as peers are found) and plays the file at the add-on's `fileIdx`, else the first video that is not a sample.
   When that fails, `/echo` tells `torrserver` (not answering: points to Settings) from `no-peers` (Play tries the next
   candidate). An https page cannot reach an http TorrServer, and says so. TorrServer is the user's program, not ours.
+- **YouTube videos** from add-ons (a `ytId`, or a youtube.com / youtu.be link, which is a page, not a stream) are rows
+  tagged YouTube where the player has `youtube` (`setYouTube`): the trailers' stream request (`native/youtube.ts`),
+  asked only on Play, its HLS or MP4 played like any stream. Elsewhere the rows are not listed (docs/platforms.md ›
+  YouTube). No stream from YouTube is `not-found`: Play tries the next candidate.
 - **People**: the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from

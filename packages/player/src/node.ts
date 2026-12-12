@@ -2,7 +2,7 @@
 import { platform } from '@monktv/platform';
 import { createPlayback, type Engine, NO_CONTROLS } from './gate';
 import { StreamError } from './types';
-import type { Controls, Format, Pip, Playback, Support, TrailerProps, VideoSurfaceProps } from './types';
+import type { Controls, Format, Pip, Playback, Support, TrailerProps, VideoSurfaceProps, YouTubeStream } from './types';
 
 export * from './types';
 
@@ -24,6 +24,8 @@ export const support = (_format: Format): Support => 'no';
 export const VideoSurface = (_props: VideoSurfaceProps) => null;
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
+export const youtube: YouTubeStream | undefined = undefined;
 export const underPage: boolean = false;
 export const pip: Pip = false;
 export const controls: Controls = none.controls;

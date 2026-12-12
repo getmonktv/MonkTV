@@ -2,7 +2,7 @@ import { platform } from '@monktv/platform';
 import { requireNativeModule } from 'expo';
 import { createElement, lazy, Suspense } from 'react';
 import { createPlayback } from '../gate';
-import type { Pip, Playback, TrailerProps } from '../types';
+import type { Pip, Playback, TrailerProps, YouTubeStream } from '../types';
 import { createNativeEngine } from './engine';
 import { video } from './video';
 import { deviceVolume, type SystemVolumeModule } from './volume';
@@ -56,5 +56,13 @@ export const pip: Pip = engine.pip ? 'system' : false;
 /** Not on slow devices; and not on a TV whose build can only use the WebView (a store phone build on a TV). */
 export const trailers: boolean =
   !!NativeTrailer && !platform.lowEnd && !(process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' && platform.isTV);
+/** An add-on's YouTube video, through the trailers' stream request (youtube.ts); store builds leave that out. */
+export const youtube: YouTubeStream | undefined =
+  process.env.EXPO_PUBLIC_TRAILER_EMBED === '1'
+    ? undefined
+    : async (id, signal) => {
+        const got = await (await import('./youtube')).resolve(id, platform.fetch, signal);
+        return 'url' in got ? { url: got.url, format: got.hls ? 'hls' : 'mp4' } : undefined;
+      };
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

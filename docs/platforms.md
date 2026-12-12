@@ -69,6 +69,14 @@ MonkTV embeds none yet. So a phone, an Android TV box or a computer can run it i
 iPad, Apple TV, Samsung, LG, VIDAA, Fire TV on Vega) uses one on a computer or NAS at home. The web app on an https
 page cannot reach an http TorrServer (mixed content) and says so; on http, or in an app, it can.
 
+**YouTube** (add-ons' YouTube rows and trailers): a video's stream comes from YouTube's player API, which only an
+app's own requests can call: a web engine's are refused (CORS, and it cannot set the clients' User-Agent). So iPhone,
+iPad, Apple TV, Android and Android TV play them in their own player; store builds (`MONKTV_TRAILER_EMBED=1`) ask for
+no stream and have trailers only in YouTube's embedded player. The web and VIDAA have that embedded player for
+trailers; Samsung, LG and the desktop page run from `file://`, which the embedded player refuses, so they have
+neither. A full video in the embedded player, and the desktop's native side asking for the stream, are not written.
+Where a device has no stream request, add-ons' YouTube rows are not listed.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS

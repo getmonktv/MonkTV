@@ -2,7 +2,14 @@ import { platform } from '@monktv/platform';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPlayback } from '../gate';
 import { NO_LINES, type Size } from '../subtitles';
-import { DEFAULT_SUBTITLE_STYLE, type Pip, type Playback, type TrailerProps, type VideoSurfaceProps } from '../types';
+import {
+  DEFAULT_SUBTITLE_STYLE,
+  type Pip,
+  type Playback,
+  type TrailerProps,
+  type VideoSurfaceProps,
+  type YouTubeStream,
+} from '../types';
 import { Captions } from '../captions';
 import { flat } from '../under';
 import { extra } from '#web-extra';
@@ -35,6 +42,8 @@ export const playback: Playback = createPlayback(engine, platform, slot);
  *  streams (CORS): no driver in its bundle. The web and VIDAA entry (browser.ts) has its own. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
+export const youtube: YouTubeStream | undefined = undefined;
 export const underPage: boolean = false;
 /** Not on webOS (no API in its engines; a TV floats nothing). The web and VIDAA entry has its own. */
 export const pip: Pip = false;

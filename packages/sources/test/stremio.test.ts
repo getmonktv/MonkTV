@@ -7,7 +7,7 @@ import { StreamError } from '@monktv/player/types';
 import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
-import { subtitlesOf } from '../src/stremio/index';
+import { setYouTube, subtitlesOf, youtubeIdOf } from '../src/stremio/index';
 import { setTorrServer, torrentOf } from '../src/stremio/torrent';
 import opensubs from './fixtures/opensubtitles-tt1727587.json';
 import { HASH, start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
@@ -357,5 +357,30 @@ describe('torrents through TorrServer', () => {
     setTorrServer('http://127.0.0.1:1');
     expect(await reason(src.stream(c[0]!.key, signal()))).toBe('torrserver');
     peers = true;
+  });
+});
+
+describe('YouTube videos', () => {
+  afterAll(() => setYouTube(undefined));
+
+  it('reads a ytId or a YouTube link', () => {
+    expect(youtubeIdOf({ ytId: 'mockmockmoc' })).toBe('mockmockmoc');
+    expect(youtubeIdOf({ url: 'https://www.youtube.com/watch?feature=x&v=aaaaaaaaaaa' })).toBe('aaaaaaaaaaa');
+    expect(youtubeIdOf({ url: 'https://youtu.be/bbbbbbbbbbb?t=3' })).toBe('bbbbbbbbbbb');
+    expect(youtubeIdOf({ url: 'https://www.youtube.com/shorts/ccccccccccc' })).toBe('ccccccccccc');
+    expect(youtubeIdOf({ url: 'https://media.example.org/film.mp4' })).toBeUndefined();
+  });
+
+  it('lists them only where the player can ask YouTube, and asks it on play', async () => {
+    const asked: string[] = [];
+    setYouTube(async (id) => (asked.push(id), { url: `https://video.example.org/${id}.m3u8`, format: 'hls' }));
+    const src = await openSource(await add({ url: m.manifest('kinds', 'yt') }));
+    const c = await src.find(film, signal());
+    const row = c.find((x) => x.tags?.includes('YouTube'))!;
+    expect(asked).toEqual([]);
+    const s = await src.stream(row.key, signal());
+    expect([asked, s.url, s.format]).toEqual([['mockmockmoc'], 'https://video.example.org/mockmockmoc.m3u8', 'hls']);
+    setYouTube(async () => undefined);
+    expect(await reason(src.stream(row.key, signal()))).toBe('not-found');
   });
 });
