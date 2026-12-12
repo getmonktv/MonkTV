@@ -9,12 +9,13 @@ import { sidecarTracks, type Size } from '../subtitles';
 import { Captions, useLines } from '../captions';
 import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
-import { nativePip, type PipModule } from './pip';
+import { nativePip, nativeSystem, type PipModule } from './pip';
 
 const native = requireNativeModule<{ allow(live: boolean): void; close(): void; closed(): Promise<boolean> }>(
   'StreamConnections',
 );
-/** The activity's picture in picture (native/picture-in-picture): phone and tablet builds only (TV builds link none).
+/** The activity's picture in picture and the system's media controls (native/picture-in-picture: NowPlaying.kt), in
+ *  every build; TV builds float nothing (native/index.ts).
  *  react-native-video moves its picture over the whole activity while it floats; the module owns the window's
  *  parameters (the video's shape, floating by itself, its buttons). */
 const pipModule = requireOptionalNativeModule<PipModule & { aspect(width: number, height: number): void }>(
@@ -227,7 +228,7 @@ export const video: NativeVideo = {
   closeAll,
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
   headers: true,
-  ...(pipModule ? { pip: nativePip(pipModule) } : {}),
+  ...(pipModule ? { pip: nativePip(pipModule), system: nativeSystem(pipModule) } : {}),
   // The delays come from MonkTV's patch of react-native-video (Delays.kt: the renderers pick their samples by a shifted
   // time). The lines are drawn here (Captions): the own track's text from Media3, subtitle files read here (useFileText),
   // so the source stays the URL alone.

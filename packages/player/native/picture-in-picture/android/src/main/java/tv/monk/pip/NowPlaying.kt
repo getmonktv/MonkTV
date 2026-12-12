@@ -25,8 +25,8 @@ import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * What plays, for the system's own controls (the notification shade's media controls, the lock screen, headphones and
- * Bluetooth buttons): a media session over a player that only mirrors the app's (gate.ts PipNow) and sends each press
- * back as the module's "command" (gate.ts PipCommand), as the floating window's buttons do. Nothing plays through it.
+ * Bluetooth buttons): a media session over a player that only mirrors the app's (gate.ts SystemNow) and sends each press
+ * back as the module's "command" (gate.ts SystemCommand), as the floating window's buttons do. Nothing plays through it.
  */
 @UnstableApi
 internal class NowPlaying(private val context: Context, private val send: (kind: String, by: Double) -> Unit) {

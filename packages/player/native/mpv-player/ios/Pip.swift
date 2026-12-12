@@ -7,7 +7,7 @@ import Libmpv
 import UIKit
 
 #if os(iOS)
-/// What the player says (gate.ts PipNow), for the whole app: one stream plays at a time.
+/// What the player says (gate.ts SystemNow), for the whole app: one stream plays at a time.
 struct PipNow {
   var auto = false
   var paused = false

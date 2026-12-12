@@ -6,8 +6,8 @@ import {
   type Engine,
   type EngineEvent,
   notMedia,
-  type PipCommand,
-  type PipNow,
+  type SystemCommand,
+  type SystemNow,
   videoVolume,
 } from '../src/gate';
 import { deviceVolume } from '../src/native/volume';
@@ -423,8 +423,8 @@ describe('gate', () => {
   function phoneEngine(log: string[]) {
     let floats = false;
     let watcher: ((on: boolean, restored?: boolean) => void) | undefined;
-    let press: ((c: PipCommand) => void) | undefined;
-    const updates: PipNow[] = [];
+    let press: ((c: SystemCommand) => void) | undefined;
+    const updates: SystemNow[] = [];
     const change = (on: boolean, restored?: boolean) => {
       floats = on;
       log.push(on ? 'float' : restored ? 'restore' : 'land');
@@ -440,13 +440,15 @@ describe('gate', () => {
         watch: (h: (on: boolean, restored?: boolean) => void) => {
           watcher = h;
         },
-        update: (now: PipNow) => updates.push(now),
-        command: (h: (c: PipCommand) => void) => {
+      },
+      system: {
+        update: (now: SystemNow) => updates.push(now),
+        command: (h: (c: SystemCommand) => void) => {
           press = h;
         },
       },
     });
-    return { eng, change, updates, press: (c: PipCommand) => press?.(c) };
+    return { eng, change, updates, press: (c: SystemCommand) => press?.(c) };
   }
 
   it('picture in picture on a phone: it may float by itself only while a stream plays; the window knows its buttons', async () => {

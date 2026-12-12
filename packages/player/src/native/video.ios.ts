@@ -8,7 +8,7 @@ import { type ComponentType, createElement, useState } from 'react';
 import { mpvVideo, type MpvProps, Video } from '../mpv';
 import type { Controls, Stream } from '../types';
 import type { VideoProps } from './engine';
-import { nativePip, type PipModule } from './pip';
+import { nativePip, nativeSystem, type PipModule } from './pip';
 
 const Mpv = requireNativeView('MpvPlayer') as ComponentType<MpvProps>;
 const Av = requireNativeView('MpvPlayer', 'AvPlayerView') as ComponentType<MpvProps>;
@@ -51,4 +51,4 @@ const mpv = mpvVideo(Mpv);
  *  second line pairs one own track with files, as on Android. The subtitle delay moves the files only. */
 const AV_CONTROLS: Controls = { ...mpv.controls, audioDelay: false, secondText: 'one-own' };
 
-export const video = { ...mpv, Video: AppleVideo, pip: nativePip(module) };
+export const video = { ...mpv, Video: AppleVideo, pip: nativePip(module), system: nativeSystem(module) };

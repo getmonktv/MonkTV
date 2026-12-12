@@ -24,7 +24,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 
-/** What the player says (gate.ts PipNow). */
+/** What the player says (gate.ts SystemNow). */
 class Now : Record {
   @Field var auto: Boolean = false
   @Field var paused: Boolean = false

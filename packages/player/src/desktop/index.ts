@@ -4,7 +4,7 @@
 // Picture in picture is the window itself turned small and always on top: the same player, the same stream.
 import { platform } from '@monktv/platform';
 import { createElement, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import { createPlayback, type EnginePip, type PipNow } from '../gate';
+import { createPlayback, type EnginePip, type EngineSystem, type SystemNow } from '../gate';
 import { command } from '../native/pip';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
@@ -50,7 +50,7 @@ interface Frame {
   move(): void;
   resize(): void;
   /** What plays, for the system's media controls (macOS: Now Playing and the media keys). */
-  nowPlaying(now: PipNow): void;
+  nowPlaying(now: SystemNow): void;
   /** A press on those controls (gate.ts PipCommand). */
   command: Signal<(kind: string, by: number) => void>;
 }
@@ -171,16 +171,6 @@ const floating: EnginePip = {
       });
     }),
   floating: () => small,
-  // The system's media controls (Frame.h nowPlaying): what plays, and their presses.
-  update: (now) => void frame.then((f) => f?.nowPlaying(now)),
-  command(h) {
-    void frame.then((f) =>
-      f?.command.connect((kind, by) => {
-        const c = command({ kind, by });
-        if (c) h(c);
-      }),
-    );
-  },
   watch(h) {
     void frame.then((f) => {
       if (!f) return;
@@ -192,12 +182,25 @@ const floating: EnginePip = {
   },
 };
 
+/** The system's media controls (Frame.h nowPlaying): what plays, and their presses. */
+const system: EngineSystem = {
+  update: (now) => void frame.then((f) => f?.nowPlaying(now)),
+  command(h) {
+    void frame.then((f) =>
+      f?.command.connect((kind, by) => {
+        const c = command({ kind, by });
+        if (c) h(c);
+      }),
+    );
+  },
+};
+
 const video = mpvVideo(MpvView);
 const { engine, VideoSurface: Picture } = createNativeEngine(video);
 export const support = video.support;
 export const controls = video.controls;
 // No tab slot: the shell is one window with one player.
-export const playback = createPlayback({ ...engine, pip: floating }, platform);
+export const playback = createPlayback({ ...engine, pip: floating, system }, platform);
 /** The window turns small, without its frame, above every other app's (Frame.h). */
 export const pip: Pip = {
   move: () => void frame.then((f) => f?.move()),

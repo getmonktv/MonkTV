@@ -69,6 +69,7 @@ export interface Engine {
   style(s: SubtitleStyle): void;
   /** Picture in picture, where the build has it (`pip`). */
   readonly pip?: EnginePip;
+  readonly system?: EngineSystem;
 }
 
 /** The picture's small window over other apps. It belongs to the one video, not to an open: a new stream keeps it. */
@@ -81,14 +82,17 @@ export interface EnginePip {
   /** Every change, whoever made it (the user closing the window too, the system floating it by itself). Called once,
    *  by the gate. `restored`: it stopped because the user brought the app back from it (phones), which shows at once. */
   watch(handler: (on: boolean, restored?: boolean) => void): void;
-  /** Phones: what the system needs to float the picture by itself and to draw the window's own buttons, sent on every
-   *  change. */
-  update?(now: PipNow): void;
-  /** Phones: a press on one of the window's own buttons. Called once, by the gate. */
-  command?(handler: (c: PipCommand) => void): void;
 }
 
-export interface PipNow {
+/** The system's own controls (Now Playing, the lock screen and the shade, media keys, a floating window's buttons). */
+export interface EngineSystem {
+  /** What plays and what can be done, sent on every change (the position again only when it jumps). */
+  update(now: SystemNow): void;
+  /** A press on one of the system's buttons. Called once, by the gate. */
+  command(handler: (c: SystemCommand) => void): void;
+}
+
+export interface SystemNow {
   /** A stream plays (not paused): leaving the app floats it. */
   auto: boolean;
   paused: boolean;
@@ -108,7 +112,7 @@ export interface PipNow {
 }
 /** The system's own buttons (the floating window's, the lock screen's, media keys): play, pause, the next and previous
  *  episode, and a skip by these seconds (-10, 10, or to where the bar was dragged). */
-export type PipCommand = 'play' | 'pause' | 'next' | 'previous' | { skip: number };
+export type SystemCommand = 'play' | 'pause' | 'next' | 'previous' | { skip: number };
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
 export interface Slot {
@@ -274,13 +278,13 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const listeners = new Set<(s: PlaybackState) => void>();
   /** What plays and the episodes around it (setNowPlaying). */
   let playing: NowPlaying = {};
-  let pipWas = '';
-  let pipAt = { wall: 0, position: 0, rate: 0 };
+  let systemWas = '';
+  let systemAt = { wall: 0, position: 0, rate: 0 };
   /** Tells the system (phones) whether leaving the app floats the picture and what the window's buttons do. */
-  const pipNow = () => {
-    const update = engine.pip?.update;
+  const systemNow = () => {
+    const update = engine.system?.update;
     if (!update) return;
-    const now: PipNow = {
+    const now: SystemNow = {
       auto: active && (state.status === 'playing' || state.status === 'buffering'),
       paused: state.status === 'paused',
       seekable: active && !state.live && state.duration > 0,
@@ -294,11 +298,11 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       rate: state.status === 'playing' ? state.adjustments.speed : 0,
     };
     // The position moves on by itself at `rate` (the system's clock): sent again only when it jumps.
-    const expected = pipAt.position + ((Date.now() - pipAt.wall) / 1000) * pipAt.rate;
+    const expected = systemAt.position + ((Date.now() - systemAt.wall) / 1000) * systemAt.rate;
     const key = JSON.stringify({ ...now, position: 0 });
-    if (key === pipWas && Math.abs(state.position - expected) < 2) return;
-    pipWas = key;
-    pipAt = { wall: Date.now(), position: state.position, rate: now.rate };
+    if (key === systemWas && Math.abs(state.position - expected) < 2) return;
+    systemWas = key;
+    systemAt = { wall: Date.now(), position: state.position, rate: now.rate };
     update(now);
   };
   /** Live: where the wall clock and the picture's clock were together. */
@@ -314,7 +318,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       state.behind = b.behind;
     }
     watch();
-    pipNow();
+    systemNow();
     listeners.forEach((l) => l(state));
   };
   /** Live, paused or waiting: `behind` grows with no event from the engine, so it is read again each second. */
@@ -624,7 +628,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const resume = () => {
     if (active) engine.resume();
   };
-  engine.pip?.command?.((c) => {
+  engine.system?.command((c) => {
     if (c === 'play') resume();
     else if (c === 'pause') pause();
     else if (c === 'next') playing.next?.();
@@ -757,10 +761,10 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
         return now;
       });
     },
-    // The phones' window has a next button (engine.pip.update); a browser's controls wrap this (web/browser.ts).
+    // The system's controls show it (engine.system); a browser's media session wraps this (web/browser.ts).
     setNowPlaying(n) {
       playing = n;
-      pipNow();
+      systemNow();
     },
     state: () => state,
     subscribe(listener) {

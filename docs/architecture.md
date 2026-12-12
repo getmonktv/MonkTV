@@ -168,12 +168,13 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 
 **The system's own controls** (`playback.setNowPlaying`: the player screen's title, episode line and poster, and the
 next and previous episode): the gate sends them with the playing state and the position (again only when it jumps;
-the system moves it on at the speed) to `engine.pip.update`; presses come back as `PipCommand`. iPhone, iPad, Apple TV:
+the system moves it on at the speed) to `engine.system` (`EngineSystem`, apart from picture in picture: TV builds float
+nothing but keep it); presses come back as `SystemCommand`. iPhone, iPad, Apple TV:
 `NowPlaying` in `MpvPlayerModule.swift` (MPNowPlayingInfoCenter, MPRemoteCommandCenter: the lock screen, Control
 Center, headphones); macOS: `FrameMac.mm` (Now Playing and the media keys; Windows and Linux not yet); a browser: its
 media session (`web/browser.ts`, MediaMetadata). Android phones and tablets: a Media3 session over a player that only
 mirrors the app's (`NowPlaying.kt` in the picture-in-picture module, with its media-style notification: the shade's
-media controls, the lock screen, headphones); Android TV builds have none yet (that module is phone-only).
+media controls, the lock screen, headphones; on Android TV its Now Playing), linked into TV builds for it.
 
 **Volume** (`playback.volume`, the player's slide): on phones and tablets it is the device's media volume
 (`native/volume.ts` over the `system-volume` module in `packages/player/native`: MPVolumeView's slider on iOS,

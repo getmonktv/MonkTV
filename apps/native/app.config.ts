@@ -23,15 +23,13 @@ const NIGHT = '#0F0D0B';
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.ts cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
-// TV builds have no player gestures, no portrait lock, no haptics and no picture in picture, so no expo-brightness,
-// system-volume (the player's device volume, packages/player/native), picture-in-picture (the activity's, same folder),
-// expo-screen-orientation or expo-haptics.
+// TV builds have no player gestures, no portrait lock and no haptics, so no expo-brightness, system-volume (the player's
+// device volume, packages/player/native), expo-screen-orientation or expo-haptics. They keep picture-in-picture for its
+// media session (the system's controls), floating nothing.
 const withAndroidExcludes: ConfigPlugin = (config) => {
   const out = [
     'expo-video',
-    ...(tv
-      ? ['expo-brightness', 'system-volume', 'picture-in-picture', 'expo-screen-orientation', 'expo-haptics']
-      : ['@monktv/platform']),
+    ...(tv ? ['expo-brightness', 'system-volume', 'expo-screen-orientation', 'expo-haptics'] : ['@monktv/platform']),
   ]
     .map((m) => `'${m}'`)
     .join(', ');

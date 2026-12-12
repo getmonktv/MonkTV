@@ -1,6 +1,6 @@
 // Frame.h systemNowPlaying on Windows (the system's media controls: SystemMediaTransportControls, the media keys and the
 // volume flyout) and Linux (MPRIS on the session bus, which desktops show and media keys drive). macOS: FrameMac.mm.
-// Each shows what plays (gate.ts PipNow) and sends each press to `command` (gate.ts PipCommand) on Qt's thread.
+// Each shows what plays (gate.ts SystemNow) and sends each press to `command` (gate.ts SystemCommand) on Qt's thread.
 #include "Frame.h"
 
 #include <QCoreApplication>

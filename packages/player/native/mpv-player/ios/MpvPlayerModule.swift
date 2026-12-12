@@ -2,7 +2,7 @@ import ExpoModulesCore
 import MediaPlayer
 import VideoToolbox
 
-/// What the player says (gate.ts PipNow).
+/// What the player says (gate.ts SystemNow).
 struct PipState: Record {
   @Field var auto: Bool = false
   @Field var paused: Bool = false
@@ -18,7 +18,7 @@ struct PipState: Record {
 }
 
 /// What plays, on the lock screen and in Control Center (iPhone, iPad; Apple TV's Now Playing), and their buttons, which
-/// come back as the module's "command" events, as the floating window's do (gate.ts PipCommand).
+/// come back as the module's "command" events, as the floating window's do (gate.ts SystemCommand).
 enum NowPlaying {
   static var emit: ((String, [String: Any]) -> Void)?
   private static var state = PipState()

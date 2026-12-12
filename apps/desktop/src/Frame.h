@@ -33,14 +33,14 @@ public:
   Q_INVOKABLE void move();
   /// The window's bottom-right corner follows the pointer while its button stays down.
   Q_INVOKABLE void resize();
-  /// What plays, for the system's media controls (gate.ts PipNow: title, subtitle, artwork, position, duration, rate,
+  /// What plays, for the system's media controls (gate.ts SystemNow: title, subtitle, artwork, position, duration, rate,
   /// seekable, next, previous; no title: nothing plays). macOS: Now Playing in Control Center and the media keys.
   Q_INVOKABLE void nowPlaying(const QVariantMap &now);
 
 signals:
   void pipChanged();
   void shownChanged();
-  /// A press on the system's media controls: play, pause, next, previous, or skip by `by` seconds (gate.ts PipCommand).
+  /// A press on the system's media controls: play, pause, next, previous, or skip by `by` seconds (gate.ts SystemCommand).
   void command(const QString &kind, double by);
 
 private:

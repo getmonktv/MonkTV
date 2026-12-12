@@ -2,7 +2,7 @@
 // previous one confirmed that its requests are closed. Not React Native's alone: its views are video.android.ts and
 // video.ios.ts (react-native), vega/video.ts (Vega) and mpv.ts under desktop/index.ts (the Qt shell's mpv).
 import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
-import { type Engine, type EngineEvent, type EnginePip, videoVolume } from '../gate';
+import { type Engine, type EngineEvent, type EnginePip, type EngineSystem, videoVolume } from '../gate';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, StreamError } from '../types';
 import type {
   Adjustments,
@@ -69,6 +69,8 @@ export interface NativeVideo {
   /** Picture in picture on phones and tablets (iOS: AVKit's window, Android: the activity's). TV builds leave it out
    *  (index.ts). */
   pip?: EnginePip;
+  /** The system's own controls (Now Playing, media keys), also in TV builds, which float nothing. */
+  system?: EngineSystem;
 }
 
 /** Copied on every prop change; `box` keeps the native handle across the copies. */
@@ -80,7 +82,7 @@ interface Current {
   state(patch: Extract<EngineEvent, { type: 'state' }>['patch']): void;
 }
 
-export function createNativeEngine({ Video, allow, closeAll, support, controls, headers, pip }: NativeVideo) {
+export function createNativeEngine({ Video, allow, closeAll, support, controls, headers, pip, system }: NativeVideo) {
   let cur: Current | null = null;
   let look = DEFAULT_SUBTITLE_STYLE;
   let keys = 0;
@@ -218,6 +220,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
     volume,
     controls,
     ...(pip ? { pip } : {}),
+    ...(system ? { system } : {}),
     adjust: (a) => update({ adjustments: a }),
     style(s) {
       look = s;
