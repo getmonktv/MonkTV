@@ -132,7 +132,7 @@ class MprisRoot : public QDBusAbstractAdaptor {
   Q_PROPERTY(QStringList SupportedMimeTypes READ none)
 
 public:
-  using QDBusAbstractAdaptor::QDBusAbstractAdaptor;
+  explicit MprisRoot(QObject *parent) : QDBusAbstractAdaptor(parent) {}
   QString identity() const { return QStringLiteral("MonkTV"); }
   QString desktopEntry() const { return QStringLiteral("monktv"); }
   bool no() const { return false; }
@@ -162,7 +162,7 @@ class MprisPlayer : public QDBusAbstractAdaptor {
   Q_PROPERTY(bool CanControl READ canControl)
 
 public:
-  using QDBusAbstractAdaptor::QDBusAbstractAdaptor;
+  explicit MprisPlayer(QObject *parent) : QDBusAbstractAdaptor(parent) {}
   QString status() const {
     if (!on()) return QStringLiteral("Stopped");
     return shown.value(QStringLiteral("rate")).toDouble() > 0 ? QStringLiteral("Playing") : QStringLiteral("Paused");
