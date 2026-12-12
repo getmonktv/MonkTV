@@ -1,7 +1,8 @@
 # Contributing
 
-Thanks for helping. MonkTV is in alpha and some platforms have never run on a real device
-([docs/handoff.md](docs/handoff.md) lists them). Small, focused pull requests are the easiest to review.
+Thanks for helping. MonkTV is in alpha and some platforms have never run on a real device (the README's table lists
+them). Read [AGENTS.md](AGENTS.md) first: it holds the rules every change follows. Small, focused pull requests are the
+easiest to review.
 
 ## Before you start
 
@@ -35,8 +36,8 @@ pnpm dev        # the web app on the Vite dev server
 ```
 
 Without a TMDB key the web app uses Cinemeta (English only). To use TMDB, put your own key in `.env.local` as
-`MONKTV_TMDB_KEY`; it is gitignored and must never be committed. Native, desktop and TV builds:
-[docs/handoff.md](docs/handoff.md) and each app's README under [apps/](apps).
+`MONKTV_TMDB_KEY`; it is gitignored and must never be committed. Native, desktop and TV builds: each
+app's README under [apps/](apps).
 
 ## Find your way
 
@@ -69,3 +70,10 @@ screenshots to the pull request. A passing test does not prove that a video is v
 
 By opening a pull request you agree that your contribution is licensed under the [MPL-2.0](LICENSE), the project's
 licence. The MonkTV name and logo are not part of that licence: see [TRADEMARKS.md](TRADEMARKS.md).
+
+## Testing traps
+
+- Run `pnpm fixtures` before browser tests: without `test-streams/` the IPTV mock answers 503 for media. A worktree uses
+  the main checkout's through `tests/test-streams.ts`.
+- A Mac that sleeps during a test invalidates it. A killed run can keep its Vite port: kill it or move the ports
+  (`MONKTV_E2E_PORT`, `MONKTV_PERF_PORT`, `MONKTV_PERF_WEB_PORT`, `MONKTV_PERF_FRONT_PORT`).

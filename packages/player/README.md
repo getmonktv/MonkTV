@@ -177,5 +177,4 @@ pnpm e2e:player                      # one stream in real Chromium and WebKit, a
 ```
 
 `e2e:player` streams the test media: run `pnpm fixtures` once; in a worktree outside the main checkout set
-`MONKTV_TEST_STREAMS=<main checkout>/test-streams`. Native engines are tested only on devices and simulators
-([docs/handoff.md](../../docs/handoff.md)).
+`MONKTV_TEST_STREAMS=<main checkout>/test-streams`. Native engines are tested only on devices and simulators.

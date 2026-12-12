@@ -21,5 +21,4 @@ other keys come from the repo-root `.env.local` through the web build (never com
 ## Docs
 
 Why Qt and how the page meets mpv: [docs/architecture.md](../../docs/architecture.md#devices). macOS and Windows
-conventions: [docs/platforms.md](../../docs/platforms.md). What was verified, signing and licences:
-[docs/handoff.md](../../docs/handoff.md).
+conventions: [docs/platforms.md](../../docs/platforms.md).

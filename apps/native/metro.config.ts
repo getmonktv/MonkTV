@@ -19,7 +19,7 @@ else
   );
 
 // Store builds: MONKTV_TRAILER_EMBED=1 plays trailers only in YouTube's embedded player, with no stream extraction in
-// the bundle (packages/player/src/native/index.ts, docs/handoff.md).
+// the bundle (packages/player/src/native/index.ts).
 const embed = process.env.MONKTV_TRAILER_EMBED === '1';
 if (embed) process.env.EXPO_PUBLIC_TRAILER_EMBED = '1';
 // TV builds (EXPO_TV=1) link neither the WebView nor the trailer player, and install on phones too: the bundle knows it

@@ -38,4 +38,15 @@ it Metro stops; `NO_TMDB=1` builds on Cinemeta on purpose. [metro.config.ts](met
 ## Docs
 
 Each ecosystem's conventions (Back, menus, haptics, focus, safe areas): [docs/platforms.md](../../docs/platforms.md).
-What was verified on which device, signing and building traps: [docs/handoff.md](../../docs/handoff.md).
+
+## Building traps
+
+- After pulling native changes: `pnpm install`, then `pnpm --filter @monktv/native prebuild:ios` (or `prebuild:android`,
+  `prebuild:tv`); without it the app crashes at launch or on the title page.
+- A key from the shell does not reach an Xcode started from the Dock: put `NO_TMDB=1` or the key's file in reach of
+  `apps/native/ios/.xcode.env.local`.
+- `scripts/ipa.sh` builds unsigned: sign it to install (a free Apple account's profile lasts 7 days; trust the
+  developer in Settings › General › VPN & Device Management). Simulator builds keep signing on, or the keychain refuses
+  the app and saving a source fails.
+- Store builds: `MONKTV_TRAILER_EMBED=1` (no trailer extraction, YouTube's player instead). The scripts print `trailers:
+  extracted | YouTube player only` and fail on a mismatch.

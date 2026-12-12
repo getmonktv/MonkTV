@@ -1,6 +1,6 @@
 // The VIDAA build as a Hisense TV opens it: built, served over http:// (VIDAA runs apps from a URL), 1920×1080, a VIDAA
 // U6 user agent (Chromium 88: lowEnd), remote keys only, the e2e suite's mocks. Playwright's Chromium, not 88: its
-// locators need Chromium 105+ (docs/handoff.md).
+// locators need Chromium 105+.
 //   pnpm e2e:vidaa
 import { defineConfig } from '@playwright/test';
 import base from '../e2e/playwright.config';

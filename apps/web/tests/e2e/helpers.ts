@@ -197,7 +197,7 @@ export async function offline(page: Page): Promise<void> {
   );
 }
 
-/** Skip segments, as the public databases answer them (the shapes of Dec 2026), in seconds. */
+/** Skip segments, as the public databases answer them, in seconds. */
 export interface MockSegments {
   intro?: [number, number];
   recap?: [number, number];

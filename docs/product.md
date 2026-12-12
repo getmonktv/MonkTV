@@ -1,0 +1,62 @@
+# Product
+
+What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how screens look is in `docs/design.md`.
+
+## Navigation
+
+- **Menu** on wide screens and TVs: Search, Home, Movies, Series, TV, Library, Settings. On phones: Home, Browse (Movies
+  and Series on one page, switched only by tapping the words, never by a sideways swipe), TV, Library, and Search as a
+  round button at the bar's end. Settings is Home's gear on phones.
+- **One search**, started where it was opened: a removable chip (Movies, Series, Channels, My library) scopes it, "Also
+  in" shows the rest. No page keeps its own search; on phones pulling a page down from its top opens it. The empty
+  search offers Movies | Series | Anime | Channels (Channels only when a source has live channels). A typed query sets
+  the filters aside, because the catalog's text search cannot filter.
+- **Sheets** on phones touch the screen's edges and slide up from below; wide screens and TVs use a side panel.
+- **One-time tips**: a card with a ✕ that also leaves after 8 seconds on screen; on a TV it leaves at the first key,
+  which still does its job. One at a time, never under a sheet or a dialog.
+
+## Home, titles and the library
+
+- Home's rows are set in Settings; the Library's lists are the user's own (Continue watching first, Watchlist,
+  Favourites, lists they make) and never appear on Home.
+- A Continue watching card plays on tap; its held menu has More info for the title page.
+- **Hide unavailable** (Settings › Sources, per profile, off by default) hides catalog titles none of the sources has,
+  everywhere but the Library. Titles whose availability cannot be known stay visible.
+- Cards in view get their title page's logo and backdrop once scrolling stops, from the catalog only, never a source.
+
+## Playing
+
+- The player's bottom row has Audio, Subtitles and Speed, each opening only its own panel; the gear keeps the rest
+  (picture, next episode, skipping). A panel's list stays still while open: tracks found later wait behind "Show".
+- **Subtitles** are drawn by MonkTV, the same everywhere: size, height, colour (white, yellow, cyan) and background
+  (outline, box, none). A second language can show at the same time, a little smaller above the first, remembered per
+  profile. Only my languages (per profile, on by default) lists just the profile's subtitle languages. Downloaded
+  versions say what release they were timed to, and the one that matches the source plays first.
+- **Picture in picture**: a button on phones, tablets, browsers and desktop (never TVs); phones also float the video
+  when the user leaves the app. The same stream keeps playing; closing the window closes it.
+- **The system's own controls** (lock screen, notification shade, Control Center, media keys, headphones) show what
+  plays and control it.
+- **A busy account**: right after our own stream the provider may still count it for a few seconds, so the app checks
+  the count again quietly for 3 seconds before asking; it never opens a stream while the count is full unless the user
+  says so.
+- **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
+  CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
+
+## Profiles and first run
+
+- A new device, and every profile added later, answers three questions (name, avatar, an optional first source), one
+  screen each, then goes straight to Home.
+- Avatars are MonkTV's own brush drawings.
+- Every setting has a clear name in every language, the same in Settings and in the player; a note appears only where
+  the name cannot say something the user would not guess.
+
+## Identity
+
+Ink & seal: a brush ensō that is a monk's head with closed eyes and a vermilion Play on his forehead. His moods (Still,
+Drawing, One eye open, Awake) are the app's states. One drawing everywhere, only scaled. Paper by day, Night after
+dark, vermilion only for Play, pressed and live. Details in `docs/design.md`; the files in `docs/design/brand/`.
+
+## Releases
+
+Every release has a file for every device, built by `.github/workflows/release.yml` from a version tag. A Tizen package
+is signed with the owners' certificates and Fire TV is built with Amazon's SDK, both by hand.

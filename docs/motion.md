@@ -124,7 +124,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
 
 ## Sequences
 
-- **Launch** (owners, Dec 2026): he is off with his eyes closed, then wakes up. First frame (the OS splash on iOS,
+- **Launch**: he is off with his eyes closed, then wakes up. First frame (the OS splash on iOS,
   Android and tvOS; `#splash` on web and TVs): the app icon's drawing on Night, off (ensō and lids at .4, the Play
   Stone). He stays off until the app is ready (`platform.ready()`, no fixed wait), then: 0–200 he lights up (.4 → 1,
   linear); 100–420 the Seal Play is stamped over the Stone one (1.7 → 1, STAMP); 260–420 he wakes (lids 80, eyes 160
@@ -141,7 +141,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   - **Native**: the OS splash is the static off frame (`splash.png`, `splash-android.png`, 118 pt). The first screen
     mounts an in-app copy of it (`LaunchCopy`, `<Mark off />`), hides the OS splash, then the copy runs the sequence
     (lit at once, Awake at 260, the fade at 420).
-- **First run** (`screens/settings/Setup.tsx`, `SetupHandoff` in `shell/App.tsx`; owners, 8 Dec 2026):
+- **First run** (`screens/settings/Setup.tsx`, `SetupHandoff` in `shell/App.tsx`):
 
   | Moment                       | Verb, timing                                                                                                                                                                                                                                    | Reduced motion                   | Animations off, `lowEnd`  |
   | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------- |
@@ -180,7 +180,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   steps, no tween: nothing runs between ticks, so slow TVs pay a repaint a second), with Animations off too.
 - **Exit dialog**: the dialog enters (220) and the mark goes Awake → Still (120 crossfade).
 - **Wrong PIN**: the line appears with one nudge, translateX 6 → 0, 200 ENTER.
-- **Sheets and dialogs** (sheets: owners, 8 Dec 2026): a sheet slides up from fully below the screen to rest (`enter`
+- **Sheets and dialogs**: a sheet slides up from fully below the screen to rest (`enter`
   220 ENTER, from a screen's height down: it is not measured yet; taken once as it opens, so a keyboard or a resized
   window never plays it again) over its cover fading in (180), and slides down fully off the screen whatever closes it
   (✕, the cover, Back, the grabber, a choice), `exit` 200 EXIT, by its own height (to the screen's bottom when the layer
@@ -218,8 +218,7 @@ unprefixed properties, behind `.go`.
   moving layers at once (focus lift + bleed + one loop); no stagger. A perf project for them: the web build with a
   Chrome/87 webOS 22 user agent at 4× CPU, p90 key → second frame ≤ 50 ms with bleed, lift and one spin running.
 - **webOS 3 and every old TV**: no motion in the app; moods still change (drawings). `pnpm perf` (lowEnd webOS) keeps
-  its gates (p90 key → second frame ≤ 50 ms at 1×, ≤ 100 ms at 6× CPU) with the new look. Both projects' results go in
-  `docs/handoff.md` once run.
+  its gates (p90 key → second frame ≤ 50 ms at 1×, ≤ 100 ms at 6× CPU) with the new look.
 - **While a key is held** (`keyRest.held`): focus lift, bleed, the dense row's inversion and mood changes snap; no
   wipe or stamp starts; images and the billboard wait, as today. A running Draw continues (one layer).
 - **During playback**: nothing loops behind the HUD; the HUD only fades; over video only the bare ring turns.

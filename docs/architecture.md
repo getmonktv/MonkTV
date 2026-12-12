@@ -65,7 +65,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   `<video>` does it by itself). Android's sources each have their own OkHttp connections, closed with the source: a
   pooled one the server had already closed failed a film played again after its end at once, as nothing is retried
   ("unexpected end of stream", seen on the emulator). Samsung's AVPlay
-  does its own requests and cannot be told: whether it goes back to the given URL is an open item (docs/handoff.md).
+  does its own requests and cannot be told: whether it goes back to the given URL is not measured yet.
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
   `close()`, valid in every state but not while a `seekTo` runs: a close during a seek waits for its answer, at most
@@ -106,7 +106,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   `Delays.kt` wraps the text and video renderers to render at a shifted time (the sound is the clock, so the audio
   delay moves the picture). Vega's own captions take no delay (the system draws them): with one shown, its `tracks`
   event names controls without it (`PlaybackState.controls`).
-- **MonkTV draws the subtitle lines** (owners, 12 Dec 2026), one look on every device: the engine hands over the text
+- **MonkTV draws the subtitle lines**, one look on every device: the engine hands over the text
   of each line (`subtitles.ts` `Lines`: the first, and the second language) and the app draws them over the picture,
   the second just above the first and 80 % of its size, in one block (`lineLayout`: 5.33 % of the box's shorter side
   at 100 %, the bottom 8 % of the picture's height above its bottom). One renderer, `captions.ts`, for every build
@@ -218,12 +218,12 @@ float by itself, paused, a title of known length, a next episode) and turns the 
   -1003 is "no picture"), and the player's toast shows it. The picture: in the foreground mpv's renderer draws it
   (`screenshot-sw=no`, mpv's default: the GPU, as the video), because the CPU path cannot read a VideoToolbox frame
   ("Input image format videotoolbox not supported by libswscale", seen on the Simulator with an HEVC Main 10 film) and an
-  iPhone decodes nearly everything so: with the CPU path alone (Dec 2026) no picture ever reached the layer and
+  iPhone decodes nearly everything so: with the CPU path alone no picture ever reached the layer and
   the button said -1003. In the background (iOS refuses GPU work) and on the Simulator (its Metal driver crashes on
   `pl_tex_download`) only the CPU, which reads frames FFmpeg decoded itself. `UIBackgroundModes` audio
   (AVKit needs it). The audio session must be `.playback` without `.mixWithOthers`: mpv sets it so, but expo-video
   (trailers) sets `.mixWithOthers` whenever none of its players is heard, so the button and auto-float set it back to
-  mpv's. No picture from the past (Dec 2026, seen on an iPhone: older scenes at both ends): the window opens on a
+  mpv's. No picture from the past (seen on an iPhone: older scenes at both ends): the window opens on a
   picture taken at the moment of the switch (at `willStart`, and by the button before it asks: AVKit flies the layer's
   picture out at once), never on the once-a-second one (except leaving the app with a VideoToolbox frame: no longer in
   the foreground, the CPU cannot read it, so the window opens on the last in-app picture, up to 1 s old); mpv's `vo`
@@ -544,7 +544,7 @@ versions.
     generators ('impact' medium, 'select'); Android only `performAndroidHapticsAsync` (the view's own feedback: no
     VIBRATE permission, which app.config.ts blocks; its Vibrator calls are never used). 'select' only for a switch, a
     segmented choice and a dropped row. TV builds leave it out (app.config.ts, `build-contents`); the DOM has none.
-  - **The menu is our sheet**, not iOS's own UIContextMenu (measured Dec 2026: `@react-native-menu/menu` 2.4.0 opens
+  - **The menu is our sheet**, not iOS's own UIContextMenu (measured: `@react-native-menu/menu` 2.4.0 opens
     one on a long press under Fabric; zeego and react-native-ios-context-menu sit on it or on an unmaintained
     utilities package). A native menu declares its actions before the press, so every card would carry a native view
     and subscribe to its title's state (slower rows), the actions that open a dialog (Add to list, Rename, a PIN) would
@@ -704,7 +704,7 @@ later: some screens still import another screen's module (`home/page`, `browse/m
 
 ## Tooling and tests
 
-Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured and rejected, Dec 2026). oxlint
+Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured and rejected). oxlint
 enforces the packages' order (`platform` imports no package; `player` and `catalog` only `platform`; `sources` only
 `platform` and the player's `/types`, the caller saying what the device plays; `app` only package roots and `/types`),
 that only `src/play/` and `state/app.ts` take the player's `playback` (screens get `src/play/`'s, without `open`), and
@@ -746,3 +746,74 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
 - `node scripts/old-engines.ts <38|53|68>`: the webOS build in those Chromium snapshots (Docker, linux/amd64, Xvfb),
   offline on the mock, driven by the remote's keys and the pointer over the DevTools protocol; it prints where the focus
   is (`OFF SCREEN` when outside the window) and saves a screenshot per key to look at.
+
+## Traps
+
+**Connections**
+
+- Servers can count a closed stream for several seconds (up to 17 s measured). A cancelled Xtream `/live` request can count too.
+- Opening one MP4 or MKV can take 2–3 requests (start, index, start again; a seek adds one). They must never overlap.
+- XC_VM / Xtream Codes panels count a connection for every redirect they hand out and keep it ~10 s.
+- A full account may return 403, 429 or 458, or kick another viewer. Never retry it through another source on the same account.
+- mpegts.js 1.8.2 does not always abort its fetch: `packages/player` uses its own loader.
+- The browser's `<video>` re-requests a progressive file by itself after a drop and hides the HTTP status: a refused
+  reconnect reads as 'network'. Accepted.
+- hls.js: `strictErrors` overrides a private method; a unit test fails if an update removes it.
+- Media3 retries by itself, and react-native-video may open a source already replaced (`StreamConnections`).
+- FFmpeg (so mpv) opens the new request **before** closing the old one when seeking: `mpv-player` avoids it for direct
+  files, but mpv handles HLS itself. VLCKit and URLSession were tried and failed.
+- iOS suspends JavaScript before it can react to backgrounding: close streams in native code (`MpvPlayerView`, at
+  `didEnterBackground`). JavaScript hears 'background' then 'active' once it runs again, and only then the gate opens
+  the stream again (a new view, after the old one confirmed it closed). 'inactive' alone (Control Centre, the app switcher left at once)
+  closes nothing.
+- Recheck all of this after every player update. Count requests on the server, including blocked ones.
+
+**Playback**
+
+- Samsung Tizen 6: its MSE keeps nothing of an H.264 stream with no IDR picture. Broadcast
+  rebroadcasts (a real panel's Rai channels: 1080i, open GOP, I slices with recovery points, NAL types 1/6/7/8/9 only)
+  append without an error and buffer nothing; audio buffers alone, and after 20 s the player says the provider did not
+  answer. Proved on the set with the same x264 clip with and without its IDR (6 s buffered vs none) and with ffmpeg's own
+  remux of the captured frames (none). `webapis.avplay` plays the same channel (one connection on a live stream, 245
+  ms to close); `<video>` and AVPlay open a finite file 3 times. LG and VIDAA not checked. So the Samsung build plays
+  through AVPlay, with no MSE engine.
+- AVPlay (Samsung's API reference): `setStreamingProperty` only in IDLE, before `prepareAsync`; no other call while a
+  `seekTo` runs, `stop` and `close` included (a close waits for the seek's answer); the sound switches only while it plays; `setDisplayRect` is on a 1920×1080 screen whatever the page's
+  size, and the plane ignores CSS (opacity, overflow); `onerrormsg` (Tizen 6.0+) carries the URL and the HTTP headers:
+  never log or show it. Its `CONNECTION_FAILED` is "failed multiple attempts to connect": AVPlay may retry by itself,
+  and cannot be told not to.
+- Native players report the old position until a seek lands: add repeated presses to the target.
+- MPVKit reads the Metal layer size only once: a 1×1 layer gives sound on a black screen. mpv `sub-add` needs a loaded file.
+- Media3 logs nothing in release builds; never pass react-native-video's `debug` prop. mpv logs contain URLs: never expose them.
+- Media3's FFmpeg extension cannot be added through react-native-video: AC-3, DTS and TrueHD depend on the device.
+- YouTube refuses an embed without a Referer (error 152/153): WebViews load with `baseUrl https://<app id>`. Nothing may
+  be drawn over a YouTube player; its chrome is hidden only by geometry (`embedFrame`).
+- InnerTube answers change: a client that worked stops returning a stream. Test with `curl` before blaming the player.
+
+**Web and TV**
+
+- HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or
+  `Cookie`, so no Stalker.
+- TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
+  syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
+  silently: react-native-web skips the measure, Legend List the scroll). core-js replaces JSON.parse with a JavaScript
+  parser below Chromium 114 and Array methods below 51 for what the app never uses: `src/legacy-natives.ts` keeps the
+  engine's (a webOS 3 set: 23 of 57 s of script in 90 s of use, keys answered in up to 3.9 s; JSON.parse of 1 MB ×5 in
+  the 38 snapshot 15.5 s → 0.14 s). react-native-web's `overflow: clip` (Chromium 90) is patched to `hidden`: older
+  engines drew a Text's lines past `numberOfLines` over what follows.
+- Chromium reads a variable font (`woff2-variations`) from 62, and the 38 snapshot refused fontsource's woff2. Allo
+  1.2.4's release WOFF2 and OTF draw in the 38, 53 and 68 snapshots (a test page: the four weights, Italian accents and
+  Cyrillic seen drawn), so every web build ships the release's WOFF2 only, unchanged. A subset or
+  re-encoded file must pass the three snapshots again. Never seen on a TV; the OTFs never seen on iOS, Android, Apple
+  TV or Vega (Vega configures no font until then).
+- Fire TV ignores the Android TV launcher banner; its store listing sets one.
+
+**Sources and catalogs**
+
+- Catalogs can be huge (9k channels, 30k movie rows, 75 MB M3U): stream them, never block the UI. Row indexes change on refresh.
+- An M3U link with an Xtream login: use the Xtream API, M3U as fallback. Keep the scheme and port the user typed.
+- Almost every M3U row can contain credentials. A Stremio add-on's whole URL is secret.
+- Match titles by TMDB id, then by title and year. Never autoplay an uncertain match.
+- Stalker: only the identity the user entered; create a link only on Play.
+- Jellyfin: DVD and Blu-ray folders start ffmpeg even with `static=true`; exclude them.
+- MDBList's public list JSON sends no CORS headers (native only).

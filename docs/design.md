@@ -6,8 +6,7 @@ haptics, focus, safe areas) is in `docs/platforms.md`: the app feels native on e
 
 The look is **Ink & seal**. How it moves is in `docs/motion.md`. The visual spec to open in a browser is
 `docs/design/ink.html`; the mark's files are `docs/design/mark/*.svg`, the brush images `docs/design/brush/*.svg`.
-This page is the source: where the spec differs, the spec is fixed. Open decisions and device checks are in
-`docs/handoff.md`.
+This page is the source: where the spec differs, the spec is fixed.
 
 ## Look
 
@@ -30,14 +29,14 @@ This page is the source: where the spec differs, the spec is fixed. Open decisio
 - **Full-strength text.** Text is Paper or Ink; secondary text is Ash or Stone-deep. Stone never sets text under 24 px.
 - **Every state has a still frame.** With motion off, on an old TV or with reduced motion, each mood still reads.
 - **Tokens only** (`ui/theme.ts`): no colour, alpha, radius or spacing written in a screen.
-- **Deterministic components** (owners' rule, Dec 2026). Every piece of UI is a reusable component of `ui/` that
+- **Deterministic components**. Every piece of UI is a reusable component of `ui/` that
   follows this system and renders only from its props, the theme tokens and the platform: no hidden state that
   changes the look, no randomness (brush textures are fixed shapes), so the same props give the same pixels. Screens
   only compose components: no colour, size, radius, font or spacing written in a screen. One component per pattern
   (one `Button` with variants, one `Mark` with mood and size, one `Toast`, one `EmptyState`, one `Chip`, one
   `Card`/`Poster`, one `Sheet`/`Dialog`, …), each with its states (rest, focus, pressed, selected, disabled) per input
   as Components says. The kit is listed in `packages/app/README.md`.
-- **iOS keeps Liquid Glass** (owners' rule, Dec 2026). On iOS and iPadOS 26 and later every element the system draws
+- **iOS keeps Liquid Glass**. On iOS and iPadOS 26 and later every element the system draws
   in glass stays native glass: the system tab bar with its search tab, navigation bars, system sheets, menus and
   alerts where the app uses them, and the controls over video (platform `Surface`). Ink tints them (text colour for
   the selection and glyphs, the surface role as the glass's tint); it colours the content inside and never replaces
@@ -96,7 +95,7 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 - **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars
   (Avatars).
 - **Pure black** (Settings › Appearance, Night only): the page becomes `#000000`; every other token stays.
-- **Grounds and pigments** (owners' choice, Dec 2026): the 7 families become 4 grounds and the accent picker becomes 4
+- **Grounds and pigments**: the 7 families become 4 grounds and the accent picker becomes 4
   pigments. Mode (Auto, Day, Night) and Pure black stay. Grounds (Night page / surface / raised; Paper page / surface /
   raised; lowest text2 ratio): Warm `#0F0D0B` / `#1B1713` / `#2A241F`, `#F2EBDD` / `#FAF6EE` / `#E8E0D0`, 4.50; Indigo
   `#0C1018` / `#181C24` / `#272B32`, `#E9EDF1` / `#F6F8F9` / `#DFE3E7`, 4.58; Moss `#0D110E` / `#191D19` / `#272B28`,
@@ -223,13 +222,13 @@ except icons and labels of 19 px bold and up.
 
 ### Avatars
 
-The profile avatars are the app's own (owners, Dec 2026: no set taken from another app or an emoji font). 18 brush
+The profile avatars are the app's own. 18 brush
 subjects in three rows of six, Animals (cat, puppy, bunny, little bird, koi, teddy bear), Cinema (popcorn,
 clapperboard, film reel, ticket, television, star) and Nature (bamboo, boat on the sea, mountain, cherry blossom, leaf,
 bonsai), in `packages/app/src/ui/avatars/` (SVG files, README, path data) and drawn by `AvatarArt`;
 `scripts/avatars.ts` writes them.
 
-- **Friendly** (owners, Dec 2026: some of the first set were scary): something a child would happily pick for a
+- **Friendly**: something a child would happily pick for a
   family profile. Soft round shapes; eyes closed and smiling, or none: never open, slit, glowing or staring; no
   teeth, claws or dark silhouette with a face; nothing that reads as a ghost, skull, demon or wound. Every new
   drawing is checked at 160 and 48 px: could a six-year-old or a grandmother find it scary or odd?
@@ -272,7 +271,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
 - **Layers** (ids in the files): `enso`, `lids` / `eyes` / `lid-left` + `eye-right`, `seal` (the Play: Seal, Stone on
   One eye open), `arc` and `pose` (Drawing). One set of origins: Wake, the open eyes' centres (78.5, 119) / (120.5, 119) (the domes sit just above the lids' 120); Stamp,
   the board's (110, 79), right of the Play's centroid; the arc turns about (100, 100).
-- **One drawing everywhere, only scaled** (owners' rule, Dec 2026): the files above are the only drawing of the monk,
+- **One drawing everywhere, only scaled**: the files above are the only drawing of the monk,
   used at every size (16 px favicon to 1024 px icon), in every icon, splash and screen, only scaled. Never a cut tuned
   for a size: no heavier outline, no larger Play, no other eyes, no bare ring in place of his face. The size cuts tried
   before are kept in `mark/options/retired/cuts/` and are not used. Files: `still`, `awake`, `one-eye-open`,
@@ -297,7 +296,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
 
   - **iOS**: `icon.svg`, the board's dark icon: Night tile with a soft light at its top left (radial `#2A241E` →
     `#0F0D0B` from (60, 40), radius 180 of 200), the mark in Paper at 64/76 with its Seal Play: the Any
-    appearance icon (the App Store's) and the Dark one; tinted `mono-white.svg` at .82 (owners, Dec 2026). The light
+    appearance icon (the App Store's) and the Dark one; tinted `mono-white.svg` at .82. The light
     `icon-light.svg` (Paper tile, Ink monk) stays a master for store art only
   - **Android**: adaptive: `adaptive.svg` (the mark at .7 about its ensō's centre, inside the 66 dp circle) on
     `icon.svg`'s tile; monochrome `mono.svg` at .74; legacy and Play store `icon.svg`
@@ -338,7 +337,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
 
 ### Moods and states
 
-**Eyes and Play** (owners' rule, Dec 2026; every state below follows it):
+**Eyes and Play**:
 
 - **Eyes**: closed (**Still**): the app is calm or working and asks nothing of you (launch while loading, no sources
   yet, the exit dialog closing his eyes, About, the app icon). Closed with the ring turning (**Drawing**): working
@@ -366,14 +365,14 @@ open with its Stone Play. The Play is stamped only as he wakes into Home.
 He is Awake at every first frame, every success and the end of launch, so he reads as a player. Over video only the
 ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, tv)` picks one); words not quoted are unchanged.
 
-- **Launch** (OS splash (native), `#splash` (web, desktop, TVs); owners, Dec 2026): he is off with his eyes closed,
+- **Launch** (OS splash (native), `#splash` (web, desktop, TVs)): he is off with his eyes closed,
   then wakes up. The first frame is the app icon's drawing (Still, as the icon) on Night, off: the ink at .4, the Play
   Stone, no words, so tapping the icon flows straight into it. He stays off until the app is ready, however long
 - **Boot hand-off** (`platform.ready()`, no fixed wait): he lights up (200 ms), the Play turns vermilion with the
   stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
   screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced
   motion, Animations off and old TVs: a cut from off to Awake, then the fade
-- **First run** (`Setup.tsx`; owners, 8 Dec 2026): three questions, then in. A new device opens on it, with no
+- **First run** (`Setup.tsx`): three questions, then in. A new device opens on it, with no
   "Who's watching?", and every profile added later (from the picker or Settings › Profiles) answers the same: **Name**
   ("What should I call you?", an added one "Who's joining?": the big field, Continue), **Avatar** ("Pick your
   picture": the chosen picture large with the name under it, stamped as it changes, 1.15 → 1; the avatar rows) and
@@ -502,8 +501,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Group it is a band of the block (below). **Section** (`Section`, settings): the caption in label type, text2; its
   note, when the whole group shares one, a caption in text2 right under it; then its rows as one Group.
   **Wide Settings category list**: selected washHi + text.
-- **Group** (`Group`, Settings' sections; owners, 9 Dec 2026: grouped rows, as iOS's and Android TV's settings,
-  in place of a card per row): one block, surface + line edge, radius panel, the rows' gap under it; its rows draw no
+- **Group** (`Group`, Settings' sections): one block, surface + line edge, radius panel, the rows' gap under it; its rows draw no
   fill, edge, corners or gap of their own, the same size as alone. Between them a hairline (line, 1 px) from the row's
   own padding (its text's start, or a leading icon's or number's) to the block's right edge; none at its edges. A
   focused row keeps its look, clipped to the block's corners at the first and last row (square between them), its
@@ -521,7 +519,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
-- **Word switch** (`WordSwitch`, Browse's Movies | Series; owners, Dec 2026, in place of a Segmented that read as tabs):
+- **Word switch** (`WordSwitch`, Browse's Movies | Series):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
   it (its width, 8 pt / 10 px, text colour), the others text2; each a tab, 44 pt tall to touch · ring on TV. They sit
   on a band of page colour from the screen's edge to under the stroke, then the page's own fade, so text and text2
@@ -548,7 +546,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
 - **Sheet / dialog**: surface + line edge, radius panel (sheets 24, iOS 26 glass 34), cover behind. On phones
   (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
-  clear of the home indicator; never floating, iOS 26's glass too (owners, 8 Dec 2026). On wide screens (tablets
+  clear of the home indicator; never floating, iOS 26's glass too. On wide screens (tablets
   included) and TVs it is a panel inside the right edge. **Rail opened to
   labels**: a surface panel over cover.
 - **Toast**: surface pill + line edge; success and error carry the small mark; it goes by itself and takes no touch.
@@ -634,7 +632,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
   moves row by row). Settings › Playback's automatic pick ("When you press Play": lowest and highest quality, largest file; none by default)
   only changes which row Play opens by itself; its quality filters hide matching rows on this device. A row picked by hand always plays.
-- **The player's panels** (`screens/player/Panels.tsx`; owners chose it on 8 Dec 2026): what
+- **The player's panels** (`screens/player/Panels.tsx`): what
   plays has three controls, each opening only its own panel, and the gear the rest; each control lives in one place.
   On phones, under the bar, three text chips with an icon: the audio ("Italiano 5.1": its language and channels, shown
   once any track is known, one too), the subtitles (the language that plays, else "Subtitles off"; once there are
@@ -707,8 +705,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   that × takes away: Movies or Series (Browse's side), Channels (TV's categories; "Channels · Sport" from a category's
   page, a typed number first), My library (Library: Continue watching and every list). The scope's results come first, then one row "Also in: Series 3 ·
   Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
-- **Search's type switch** (the field empty): Movies | Series | Anime | Channels (owner, 9 Dec 2026; Channels only
-  when an enabled source has live channels). Channels is the Channels scope (its chip, its recent searches, channels and
+- **Search's type switch** (the field empty): Movies | Series | Anime | Channels. Channels is the Channels scope (its chip, its recent searches, channels and
   programmes only): the switch stays, the filters and Discover rows go. Movies, Series or Anime picked from Channels
   search everything again.
 - **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
@@ -782,8 +779,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
 - A visual rework keeps today's strings; a new state brings its line in both languages.
-- **Settings say what they do in their name** (owners, Dec 2026: names alone were misread; 9 Dec 2026: notes that
-  repeated the name were removed): a row's title names what it does in a few words ("Skip intros automatically",
+- **Settings say what they do in their name**: a row's title names what it does in a few words ("Skip intros automatically",
   "Max quality", "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice
   opens a dialog. No note repeats what the name says. A note stays only for what the name cannot say and the user would
   not guess: "Used when the first is missing." (second subtitle language), "It turns off again at every start." (adult

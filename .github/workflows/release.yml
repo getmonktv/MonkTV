@@ -3,7 +3,7 @@
 #   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh).
 #   iPhone/iPad and Apple TV: unsigned IPAs (ipa.sh, tvos.sh): sign them before installing.
 #   macOS, Windows, Linux: the desktop app (app.sh, desktop.yml).
-#   LG webOS: the IPK (ipk.sh). Samsung Tizen and VIDAA: their web bundles (a Tizen package is signed with the owner's
+#   LG webOS: the IPK (ipk.sh). Samsung Tizen and VIDAA: their web bundles (a Tizen package is signed with the publisher's
 #   certificates, so it is made from that bundle by hand: wgt.sh). The web app: its static files.
 # Not here: Fire TV (Vega needs Amazon's SDK, not on these runners).
 name: release

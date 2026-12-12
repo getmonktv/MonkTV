@@ -1,9 +1,9 @@
 // A trailer's stream for the device's player, from InnerTube's player API, which answers each client with its URLs.
 // The visionOS and iOS clients' answers can have an HLS master (AVPlayer and Media3 play it as is); the Quest client's
 // has a progressive MP4 (360p, sound included). Nothing else: separate video and audio tracks would need a player that
-// merges them. Requests carry a guest session's visitor id (since Dec 2026 most clients get no stream without one): it
-// is asked once, from the service worker's data, and kept for 6 hours. Store builds (MONKTV_TRAILER_EMBED=1,
-// docs/handoff.md) leave this file out and use YouTube's embedded player.
+// merges them. Requests carry a guest session's visitor id (most clients get no stream without one): it is asked once,
+// from the service worker's data, and kept for 6 hours. Store builds (MONKTV_TRAILER_EMBED=1) leave this file out and
+// use YouTube's embedded player.
 // One request at a time, a client after a failed one; the stream is never probed: the player's own first request is
 // its only test. Any answer without a stream is about that client (a client version YouTube retired, a refused
 // request, a video restricted on that client), not a verdict on the video: the next client is asked, and when none has

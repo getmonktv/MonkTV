@@ -5,7 +5,7 @@
 // first run cut short resumes there). It takes the sections' place as a page of Settings without the menu, the root of
 // its section (shell/App.tsx): a source's form is pushed over it and comes back to List; a source added there ends it.
 // Back steps back; on Name it is the root's Back on a new device and cancels an added profile. It asks nothing about
-// the look (docs/decisions.md).
+// the look (docs/product.md).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { View, useWindowDimensions, type HostInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

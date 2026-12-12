@@ -1,4 +1,4 @@
-# Vega app manifest. The id is the placeholder of docs/handoff.md (Open decisions). SDK modules ([[needs.module]] of
+# Vega app manifest. The id is a placeholder until the store listing. SDK modules ([[needs.module]] of
 # the @amazon-devices packages) are added by the build.
 schema-version = 1
 

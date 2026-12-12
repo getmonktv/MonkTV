@@ -99,5 +99,4 @@ pnpm vitest run packages/platform
 pnpm --filter @monktv/platform typecheck   # tsconfig.json (DOM and Node) and tsconfig.native.json (react-native)
 ```
 
-Native and TV behaviour is checked on devices, simulators and old Chromium builds: see
-[docs/handoff.md](../../docs/handoff.md).
+Native and TV behaviour is checked on devices, simulators and old Chromium builds.

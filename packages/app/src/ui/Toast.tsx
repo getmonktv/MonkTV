@@ -73,7 +73,7 @@ interface Tips {
   leaving?: TipItem;
 }
 export const tips = createStore<Tips>(() => ({ wanted: [] }));
-/** A tip on screen goes by itself after this many seconds (owners, 11 Dec 2026), counted while it shows: held under an
+/** A tip on screen goes by itself after this many seconds, counted while it shows: held under an
  *  overlay or withdrawn, it starts again in full the next time it shows. */
 export const TIP_S = 8;
 /** A key closes a tip only once it has shown this long: a press already on its way as the screen opened (a quick run

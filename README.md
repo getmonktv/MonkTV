@@ -115,9 +115,9 @@ Builds are on the [releases page](https://github.com/getmonktv/MonkTV/releases).
 | Hisense TVs (VIDAA)            | `apps/web`, VIDAA           | On a VIDAA TV; live channels do not play yet |
 | Samsung TVs (Tizen)            | `apps/web`, Tizen           | Builds; never run on a TV                    |
 | macOS                          | `apps/desktop` (Qt and mpv) | On a Mac                                     |
-| Windows, Linux                 | `apps/desktop`              | Never built yet                              |
+| Windows, Linux                 | `apps/desktop`              | Built on GitHub; never run on a PC           |
 
-Details per device are in [docs/handoff.md](docs/handoff.md). If you try MonkTV on a device we haven't tested,
+If you try MonkTV on a device we haven't tested,
 please [open an issue](https://github.com/getmonktv/MonkTV/issues/new/choose) and tell us how it went.
 
 ## Build it

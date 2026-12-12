@@ -198,7 +198,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 
 1. Native stack and tabs: the edge swipe and the iOS 26 content swipe go back, and the tab bar floats.
 2. The same long-press context menu on every card: a lifting preview, a dimmed background, short, destructive items last.
-   Done (Dec 2026): the held item sinks over the hold, an impact haptic, then our sheet over the dimmed page. Not done:
+   Done: the held item sinks over the hold, an impact haptic, then our sheet over the dimmed page. Not done:
    the lifted preview and the menu beside the item (iOS's own UIContextMenu was measured and not taken: see
    architecture.md, Held presses).
 3. Haptics only by meaning: selection for pickers and segments, an impact as a menu or preview opens, success or error for results.
@@ -206,7 +206,7 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
    switch, a segmented choice and a dropped row. No notification kind yet.
 4. Sheets with medium and large detents, a grabber and swipe down to close; form sheets on iPad.
    Picture in picture as other players: the player's button, and Home while a video plays floats it; ±10 s over a
-   title. Done (Dec 2026, `Pip.swift`; never run on a device).
+   title. Done (`Pip.swift`; never run on a device).
 5. Touch targets of 44 pt or more, text of 17 pt or more with Dynamic Type, Reduce Motion respected, and short springs (about 0.5 s, no bounce).
    Exception (Ink & seal): body stays 15 pt, today's size, for density; Reduce Motion cuts every scale
    (`docs/motion.md`).
@@ -354,8 +354,7 @@ on a detail.
    video's aspect ratio (2.39:1 to 1:2.39), `setAutoEnterEnabled(true)` on Android 12+ while a video plays (before 12:
    enter in `onUserLeaveHint`), RemoteActions for its buttons (`getMaxNumPictureInPictureActions`, 3 on most phones),
    and `onPause` must not pause it. The ✕ stops the activity before the mode ends; tapping the window to expand resumes
-   it. ([PiP](https://developer.android.com/develop/ui/views/picture-in-picture)) Done (Dec 2026,
-   `native/picture-in-picture`; never run on a device).
+   it. ([PiP](https://developer.android.com/develop/ui/views/picture-in-picture)) Done (`native/picture-in-picture`; never run on a device).
 4. **Motion.** M3 tokens only: emphasized decelerate to enter, emphasized accelerate to leave, 200–500 ms, and the 0.9 / 700 spring for sheets.
 5. **TV focus.** A 1.1 scale plus an outline or glow, never colour alone. Grids leave room for the growth.
 6. **TV safe area.** 48 × 27 dp margins with full-bleed backgrounds; body text at least 14 sp.
@@ -442,7 +441,7 @@ No official documentation could be read; the store takes only partners' hosted H
 - **Install without the store.** (1) A bookmark in the TV's browser. (2) [Sidee](https://github.com/Empi9245/Sidee): an app on a computer pairs with the TV by PIN over its MQTT/TLS control channel and adds a home tile for any URL; no DNS change; mainly tested on U09.60. (3) [vidaa-edge](https://github.com/weinzii/vidaa-edge) and stremio-vidaa-tv's installer: the TV's DNS points `vidaahub.com` at a computer, whose page calls `Hisense_installApp` or writes `websdk/Appinfo.json`; then restart the TV. Some projectors ignore added tiles, so only the bookmark works there. The tile only opens a URL: the files must still be served, over `http://` for IPTV.
 - **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
 - **Storage.** A site gets ~9 MB (seen on a U06.12 TV: a source's lists filled it, then every write failed with `QuotaExceededError`, a 1 KB one too); `navigator.storage.estimate()` never answers. Big values go gzipped, a list is stored once when room runs out, and a refused copy (an account row) never stops Play.
-- **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96. Seen on a 55A56FEVS (U06.12, `V0000.06.12K.N1213`, Dec 2026): Vewd Core 4.21, `Chrome/84.0.4147.140 … OPR/46 OMI/4.21.2.50 … VIDAA/6.0(Hisense;SmartTV;55A56FEVS;…)`, Devtools disabled; a 1280×720 page at devicePixelRatio 1.5 that fills the screen, the viewport meta ignored, and `visualViewport.scale` 1.5 (the pixel ratio again: a TV has no pinch zoom), which libraries that multiply by it (react-native-web's Dimensions) take for a 1920×1080 window.
+- **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96. Seen on a VIDAA U6 set (firmware U06.12): Vewd Core 4.21, `Chrome/84.0.4147.140 … OPR/46 OMI/4.21.2.50 … VIDAA/6.0(Hisense;SmartTV;55A56FEVS;…)`, Devtools disabled; a 1280×720 page at devicePixelRatio 1.5 that fills the screen, the viewport meta ignored, and `visualViewport.scale` 1.5 (the pixel ratio again: a TV has no pinch zoom), which libraries that multiply by it (react-native-web's Dimensions) take for a 1920×1080 window.
 - **Media.** VIDAA's WebApp Development Technical Guide (rev 2.3.5, 2020, a partner PDF now only in web archives; read
   by the player's design review, not re-read since): `<video>` is the only player (no `Hisense_*` media API); HTTP 1.1
   progressive, HLS v3 ("basic features"), DASH and MSS; containers MPEG2-TS (H.264 with AAC, MP3, AC-3) and ISO BMFF;
@@ -580,3 +579,17 @@ No official documentation could be read; the store takes only partners' hosted H
    Done: PiP (the player's button) and the play, pause and ±10 s handlers (`player/src/web/browser.ts`); no metadata
    yet.
 10. **Reduced motion**: slides and zooms become fades or nothing.
+
+## What a player cannot do
+
+A control is hidden only where the device truly cannot; these are the ones, and why.
+
+- **The web: no audio delay.** A page delays sound only through Web Audio, and a `<video>` routed through it plays
+  silence for any stream from another server without CORS, which IPTV servers rarely send.
+- **Fire TV (Vega): no speed and no request headers.** Amazon's w3cmedia lists `playbackRate` as unsupported, and in
+  URL mode the system sends its own requests. Its own captions are drawn by the system (their text is not handed over:
+  no look, no delay), and no documented call sets Now Playing's title for a `VideoPlayer`.
+- **Samsung (AVPlay): no speed** (no 0.5–2× with sound), and image subtitles (PGS, DVB) stay empty: AVPlay hands over
+  their data, not text, and draws nothing.
+- **AVPlayer: no audio delay** (AVFoundation has no offset for the sound alone); mpv plays the streams that need one.
+- **Media3: a live TS cannot be rewound** (it would open again from the start); a live HLS playlist's window can.

@@ -49,7 +49,7 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 20_000 },
   // Each worker has its own mocks (fixtures.ts). The tests mostly wait on the app and the video, not the CPU: 8 at once
-  // took half the time of 4 with no failure, even on a loaded machine (Dec 2026).
+  // took half the time of 4 with no failure, even on a loaded machine.
   fullyParallel: true,
   workers: 8,
   reporter: [['list']],

@@ -17,9 +17,9 @@ pnpm --filter @monktv/vega build            # release .vpkg for aarch64 and armv
 vega run-app .build/monktv_aarch64.vpkg     # install and run (wipes data; vega device install-app -p keeps it)
 ```
 
-[scripts/vpkg.sh](scripts/vpkg.sh) needs the Vega SDK (`vega` on PATH or in `~/vega/bin`; how to install it:
-[docs/handoff.md](../../docs/handoff.md#building)) and checks that the bundle holds only Vega's engine. The Vega
-Virtual Device reaches the Mac at `10.0.2.2`.
+[scripts/vpkg.sh](scripts/vpkg.sh) needs the Vega SDK (`vega` on PATH or in `~/vega/bin`; install it with `curl -fsSL
+https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash`) and checks that the bundle holds only Vega's engine. The
+Vega Virtual Device reaches the computer at `10.0.2.2`.
 
 ## Environment
 
@@ -30,5 +30,4 @@ repo's [scripts/tmdb-key.ts](../../scripts/tmdb-key.ts), which apps/native share
 
 ## Docs
 
-Fire TV's conventions: [docs/platforms.md](../../docs/platforms.md) (Fire TV / Vega OS). What was verified, and on
-what: [docs/handoff.md](../../docs/handoff.md).
+Fire TV's conventions and what its player cannot do: [docs/platforms.md](../../docs/platforms.md) (Fire TV / Vega OS).

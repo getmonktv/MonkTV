@@ -13,7 +13,7 @@ export * from '../types';
  *  '1' in TV builds (EXPO_TV=1). */
 declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
 
-// TV builds float nothing (tvOS and Android TV have their own rules; the owners leave them out).
+// TV builds float nothing (tvOS and Android TV keep picture in picture to their own apps).
 const { engine, VideoSurface } = createNativeEngine(
   process.env.EXPO_PUBLIC_TV === '1' ? { ...video, pip: undefined } : video,
 );

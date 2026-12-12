@@ -488,7 +488,7 @@ export function createAvplayEngine(av: AvPlay | undefined) {
       const ready = () => {
         if (!mine()) return;
         // An "already connected" video served for a live channel is not caught here yet: AVPlay shows neither its bytes
-        // nor its Content-Type, and whether a real live stream reports no length is unmeasured (docs/handoff.md).
+        // nor its Content-Type, and whether a real live stream reports no length is unmeasured.
         o.ready = true;
         const info = read(() => av.getCurrentStreamInfo(), []).find((t) => t.type === 'VIDEO');
         const v = json(info?.extra_info);

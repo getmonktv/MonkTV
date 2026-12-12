@@ -96,7 +96,7 @@ export const bufferedEnd = (v: HTMLVideoElement): number => around(v)?.[1] ?? v.
 // ---------- <video> ----------
 // <video> hides the HTTP status. It also reconnects by itself after a drop (measured in Chromium and WebKit, ~300 ms
 // later, with a range request from where it stopped) and cannot be told not to: a refusal of that reconnect arrives as
-// a network error. An MSE loader of our own was rejected (docs/handoff.md).
+// a network error. An MSE loader of our own was rejected (docs/architecture.md › Traps).
 // `guessed`: the device never claimed the format (a TV's Matroska), so a failure before data is read as "cannot play".
 function videoFailure(v: HTMLVideoElement, loaded: boolean, guessed: boolean): StreamError {
   const code = v.error?.code;

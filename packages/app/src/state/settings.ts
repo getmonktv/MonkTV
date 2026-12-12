@@ -26,7 +26,7 @@ export interface Settings extends PickPrefs {
   /** The Subtitles panel shows only the subtitles in `textLanguages` (and the file's own, and what plays), all of them
    *  when none is in those languages (on by default). */
   subtitleFilter: boolean;
-  /** Shows the second subtitle language as a second line, above the first, where the player can (owners, 11 Dec 2026). */
+  /** Shows the second subtitle language as a second line, above the first, where the player can. */
   bothSubtitles: boolean;
   /** How text subtitles look (the player's Playback sheet), on every stream. */
   subtitleStyle: SubtitleStyle;
