@@ -187,7 +187,10 @@ export async function findAll(
       });
       let result: FindResult;
       try {
-        result = { candidates: await Promise.race([source.find(query, controller.signal), late]) };
+        const asks = source.asks ? await Promise.race([source.asks(query, controller.signal), late]) : true;
+        result = asks
+          ? { candidates: await Promise.race([source.find(query, controller.signal), late]) }
+          : { candidates: [], unasked: true };
       } catch (e) {
         result = {
           error: e instanceof SourceError ? e : new SourceError('unreachable', 'The source could not search.'),

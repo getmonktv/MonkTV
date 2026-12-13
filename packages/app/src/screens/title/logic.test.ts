@@ -89,7 +89,8 @@ describe('title page logic', () => {
     const a = src('a'),
       b = src('b'),
       c = src('c'),
-      d = src('d');
+      d = src('d'),
+      e = src('e');
     const cand = (key: string, format: Candidate['format'] = 'hls'): Candidate => ({
       key,
       label: key,
@@ -100,14 +101,16 @@ describe('title page logic', () => {
       a: { candidates: [cand('a1', 'mkv'), cand('a2'), cand('a3')] },
       c: { error: new SourceError('auth', 'x') },
       d: { candidates: [] },
+      // An add-on that takes none of the title's ids: not listed, but it has answered.
+      e: { candidates: [], unasked: true },
     };
-    const p = panelOf([a, b, c, d], results, { sourceId: 'a', key: 'a3' }, (f) => (f === 'mkv' ? 'no' : 'yes'), []);
+    const p = panelOf([a, b, c, d, e], results, { sourceId: 'a', key: 'a3' }, (f) => (f === 'mkv' ? 'no' : 'yes'), []);
     expect(p.pinned?.item.candidate.key).toBe('a3');
     expect(p.groups.map((g) => g.state)).toEqual(['done', 'pending', 'error', 'done']);
     expect(p.groups[0]!.items.map((x) => x.candidate.key)).toEqual(['a2', 'a1']);
     expect(p.groups[2]!.error).toBe('auth');
     expect(p.groups[0]!.total).toBe(3);
-    expect(p.answered).toBe(3);
+    expect(p.answered).toBe(4);
     expect(p.found).toBe(3);
     expect(p.failed).toBe(1);
     expect(p.waiting).toBe(false);

@@ -38,12 +38,9 @@ interface Res {
   types: string[];
   prefixes?: string[];
 }
-/** What is kept now; a link saved before reads its manifest again once (catalogs of every type, search, meta). */
-const SAVED = 2;
 /** `types` and `prefixes` are the stream resource's (types [] when the add-on has none). */
 interface Saved extends Res {
   url: string;
-  v?: typeof SAVED;
   adult?: boolean;
   subs?: Res;
   /** Where it gives pages of its own titles. */
@@ -183,7 +180,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const key = text(m.id);
   if (!key || !name || !Array.isArray(m.resources))
     throw new SourceError('not-a-source', 'This link is not a Stremio add-on manifest.');
-  const saved: Saved = { url, v: SAVED, ...(resource(m, 'stream') ?? { types: [] }) };
+  const saved: Saved = { url, ...(resource(m, 'stream') ?? { types: [] }) };
   const subs = resource(m, 'subtitles');
   if (subs) saved.subs = subs;
   const meta = resource(m, 'meta');
@@ -532,19 +529,11 @@ function metaOf(json: unknown): AddonMeta {
   };
 }
 
-/** A saved add-on as kept now: one saved before reads its manifest again, once a session (on failure, as it was). */
-async function savedOf(id: string): Promise<Saved> {
-  const builtin = BUILTIN[id];
-  if (builtin) return builtin;
-  const s = await saved<Saved>(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
-  if (s.v === SAVED) return s;
-  return memo(id, 'upgrade', async () => {
-    const p = await probe({ kind: 'stremio', score: 0, data: { url: s.url } }, new AbortController().signal);
-    await p.save(id);
-    forget(id, 'saved');
-    return saved<Saved>(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
-  }).catch(() => s);
-}
+/** A saved add-on (a built-in one has no link stored). */
+const savedOf = (id: string): Promise<Saved> =>
+  BUILTIN[id]
+    ? Promise.resolve(BUILTIN[id])
+    : saved<Saved>(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
 
 /** The page of an add-on's own title, from the add-on whose list gave it; kept with its recent titles. */
 async function metaAt(own: OwnId, signal: AbortSignal): Promise<AddonMeta> {
@@ -612,6 +601,7 @@ export function open(entry: SourceEntry): Source {
       return s.setup || s.configurable ? at(s.url, 'configure') : undefined;
     },
     find,
+    asks: async (q: TitleQuery, signal: AbortSignal) => !!(await videoId(q, await addon(), id, signal)),
     async lookup(q: TitleQuery, signal: AbortSignal) {
       // Streams come per episode, so the first stands for the series; an empty one says nothing of the others.
       const episode = q.type === 'series' ? { ...q, season: 1, episode: 1, absolute: 1 } : q;

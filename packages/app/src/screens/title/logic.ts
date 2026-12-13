@@ -172,14 +172,16 @@ export function panelOf(
     waiting = false;
   const hidden = hiderOf(qualityFilters);
   const supportOf = (c: Candidate): Support => (c.format ? support(c.format) : 'maybe');
-  const groups = list.map((source, index): Group => {
+  const groups = list.flatMap((source, index): Group[] => {
     const r = results[source.entry.id];
-    if (!r) return { source, index, state: 'pending', items: [], total: 0 };
+    if (!r) return [{ source, index, state: 'pending', items: [], total: 0 }];
     answered++;
+    // A source with nothing to ask for this title is not listed.
+    if ('unasked' in r) return [];
     if ('error' in r) {
       failed++;
       if (r.error.reason === 'not-ready') waiting = true;
-      return { source, index, state: 'error', error: r.error.reason, items: [], total: 0 };
+      return [{ source, index, state: 'error', error: r.error.reason, items: [], total: 0 }];
     }
     const pin = last && last.sourceId === source.entry.id ? last : undefined;
     const ordered = playOrder(
@@ -194,7 +196,7 @@ export function panelOf(
       else items.push(shown);
     }
     found += ordered.length;
-    return { source, index, state: 'done', items, total: ordered.length };
+    return [{ source, index, state: 'done', items, total: ordered.length }];
   });
   return { pinned, groups, answered, found, failed, waiting };
 }

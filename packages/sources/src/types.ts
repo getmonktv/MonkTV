@@ -298,6 +298,8 @@ export interface Source {
    *  order; an aggregator add-on's own order). Opens no stream. Throws SourceError 'not-ready' at once while a
    *  source that keeps lists has none stored yet. */
   find(query: TitleQuery, signal: AbortSignal): Promise<Candidate[]>;
+  /** Whether it has anything to ask for this title (an add-on: an id it takes); absent: always. */
+  asks?(query: TitleQuery, signal: AbortSignal): Promise<boolean>;
   /** Whether it holds the film or series (no episode), from what is stored on the device: its lists' index by TMDB id
    *  and by the query's names. True may be another title of the same name; false is sure. Undefined while no list is
    *  stored. Never a request, never a stream: kinds that could tell only over the network leave it out (unknown). */
@@ -477,7 +479,8 @@ export interface AddonVideo {
   released?: string;
 }
 
-export type FindResult = { candidates: Candidate[] } | { error: SourceError };
+/** `unasked`: the source has nothing to ask for this title (an add-on that takes none of its ids). */
+export type FindResult = { candidates: Candidate[]; unasked?: true } | { error: SourceError };
 
 /** Called by findAll exactly once per source: candidates, an error, or a timeout ('unreachable'). */
 export type FindListener = (source: Source, result: FindResult) => void;

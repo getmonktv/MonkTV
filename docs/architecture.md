@@ -441,7 +441,7 @@ versions.
   else one season oldest first), every other id going to the catalog. Play asks the add-on whose list gave the title,
   and any other whose stream resource takes its type and id prefix, by the title's id or the episode's video id. A
   list that takes a search is asked by Search ("From add-ons": only their own titles, as the IMDb ones are the
-  catalog's). A link saved before these were kept reads its manifest again once (`Saved.v`).
+  catalog's).
 - **Add-ons' live TV**: an add-on's `tv` lists are its channels (`Source.channels`: a list in memory, read once a
   session, a category per list, ids `ch:tv/<id>`); a channel plays the add-on's first stream, marked live.
 - **Subtitles by the file's hash**: an add-on stream's `behaviorHints.videoHash` (with `videoSize`) is the candidate's
@@ -455,8 +455,7 @@ versions.
   `addon_catalog/all/community.json`), one request a session, adult ones out; a pick opens the add form filled.
 - **The same add-on again**: an entry keeps its manifest id as `key` (not a credential). A new link whose key one of
   the profile's entries has comes back from `addSource` as `{ twin }` before anything is saved; Replace adds it again
-  with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check. Add-ons saved
-  before the key was kept are not recognized.
+  with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check.
 - **Torrents** (`sources/stremio/torrent.ts`) play through the user's own TorrServer (Settings › Sources, off until
   its address is set; `setTorrServer`): without it torrent rows are not listed. An infoHash (with its trackers and
   file name), a magnet or a `.torrent` link becomes the link TorrServer takes; Play asks `/stream?m3u&link=…` (up to

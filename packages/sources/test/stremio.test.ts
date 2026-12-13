@@ -4,14 +4,13 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
-import { addSource, offersOf, openSource, SourceError } from '../src/index';
-import type { Source } from '../src/index';
+import { addSource, findAll, offersOf, openSource, SourceError } from '../src/index';
+import type { FindResult, Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
 import { setYouTube, subtitlesOf, youtubeIdOf } from '../src/stremio/index';
 import { setTorrServer, torrentOf } from '../src/stremio/torrent';
 import { animeServers } from '../src/stremio/anime';
 import { communityAddons, communityServer } from '../src/stremio/community';
-import { secretGet, secretSet } from '../src/core/store';
 import opensubs from './fixtures/opensubtitles-tt1727587.json';
 import { HASH, start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
@@ -335,9 +334,12 @@ describe('titles of its own', () => {
       signal(),
     );
     expect(asked('own')).toEqual(['channel/mock:chan:v2.json', 'tv/mock:live.json']);
-    // One that takes neither the type nor the ids is not asked.
+    // One that takes neither the type nor the ids is not asked, and says so to the search of every source.
     const simple = await openSource(await add({ url: m.manifest('simple') }));
     expect(await simple.find(ep, signal())).toEqual([]);
+    const said = new Map<Source, FindResult>();
+    await findAll([simple, own], ep, signal(), (s, r) => said.set(s, r));
+    expect(['unasked' in said.get(simple)!, 'unasked' in said.get(own)!]).toEqual([true, false]);
     expect(m.count('simple')).toBe(0);
   });
 
@@ -362,17 +364,6 @@ describe('titles of its own', () => {
     expect(found.map((i) => i.own?.id)).toEqual(['mock:chan', 'mock:show']);
     expect(m.count('own', 'catalog')).toBe(2);
     expect(await own.search!('  ', signal())).toEqual([]);
-  });
-
-  it('reads the manifest of a link saved before again, once', async () => {
-    const e = await add({ url: m.manifest('own') });
-    const { v: _v, meta: _m, ...old } = (await secretGet<Record<string, unknown>>(e.id))!;
-    await secretSet(e.id, old);
-    const before = m.count('own', 'manifest');
-    const own = await openSource(e);
-    expect(await own.meta!('tv', 'mock:live', signal())).toMatchObject({ name: 'Mock Live' });
-    await own.catalogs!();
-    expect(m.count('own', 'manifest')).toBe(before + 1);
   });
 });
 
