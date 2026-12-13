@@ -610,8 +610,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Remove from Continue watching (focused first on a remote). Every other title card, whose tap opens the title page:
   Watchlist, watched, Add to list…. Search's results have no menu. Back from what the menu opened comes to the held
   card.
-- **Library**: the sections Continue watching, Watchlist, Favourites and My lists as a Segmented, each label whole (a
-  phone scrolls them sideways when they do not fit); it opens on Continue watching, and the nav entry keeps the section,
+- **Library**: the sections Watching, Watchlist, Favourites and Lists as a Segmented, short names that fit a phone's
+  width whole (never scrolled sideways); it opens on Continue watching, and the nav entry keeps the section,
   the list and the card. Continue watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are
   the user's. Continue watching is every title in progress, the most recent first, drawn as Home's row: 16:9 cards
   (`WideCell`, card rules) with the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a

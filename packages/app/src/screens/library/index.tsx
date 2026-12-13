@@ -8,7 +8,7 @@
 // or deletes its list. Searching is Search's: a phone's page pulled down from its top (any section, empty or not, the
 // lists too) opens it scoped to My library (shell/scope.ts, shell/pull.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
@@ -540,18 +540,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   ) : naming ? (
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
-  // Phones: the sections scroll sideways when they do not fit.
-  const sections = u.stacked ? (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: u.gutter }}
-    >
-      <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />
-    </ScrollView>
-  ) : (
-    <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />
-  );
+  const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />;
   const filtersButton =
     covers || resuming ? null : (
       <Button
@@ -632,7 +621,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: u.gutter }}>
           <PageTitle title={t.title} />
         </View>
-        <View style={{ marginBottom: 12 }}>{sections}</View>
+        <View style={{ marginBottom: 12, paddingHorizontal: u.gutter }}>{sections}</View>
         <View
           style={{
             flexDirection: 'row',

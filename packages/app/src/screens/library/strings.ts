@@ -31,11 +31,11 @@ export const strings: Dict<{
 }> = {
   en: {
     title: 'Library',
-    continueWatching: 'Continue watching',
+    continueWatching: 'Watching',
     emptyCont: 'Nothing to continue',
     watchlist: 'Watchlist',
     favourites: 'Favourites',
-    lists: 'My lists',
+    lists: 'Lists',
     titles: { one: '{n} title', other: '{n} titles' },
     listCount: { one: '{n} list', other: '{n} lists' },
     newList: 'New list',
@@ -65,11 +65,11 @@ export const strings: Dict<{
   },
   it: {
     title: 'Libreria',
-    continueWatching: 'Continua a guardare',
+    continueWatching: 'In corso',
     emptyCont: 'Niente da continuare',
     watchlist: 'Da guardare',
     favourites: 'Preferiti',
-    lists: 'Le mie liste',
+    lists: 'Liste',
     titles: { one: '{n} titolo', other: '{n} titoli' },
     listCount: { one: '{n} lista', other: '{n} liste' },
     newList: 'Nuova lista',
