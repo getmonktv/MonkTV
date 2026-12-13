@@ -365,10 +365,17 @@ describe('play controller: title walk', () => {
     ]);
   });
 
-  it('plays only sure candidates this device can play', async () => {
+  it('plays only sure candidates this device can play, never one that would start a download', async () => {
     const a = source('a');
     const { ctl, playback, find } = setup([a], {
-      a: { candidates: [cand('unsure', { sure: false }), cand('mkv', { format: 'mkv' }), cand('ok')] },
+      a: {
+        candidates: [
+          cand('unsure', { sure: false }),
+          cand('mkv', { format: 'mkv' }),
+          cand('download', { waits: true }),
+          cand('ok'),
+        ],
+      },
     });
     const done = ctl.playTitle(movie);
     await tick();

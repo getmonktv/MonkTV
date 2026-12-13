@@ -66,6 +66,8 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
     }),
   adult: base('adult', { idPrefixes: ['tt'], behaviorHints: { adult: true } }),
   p2p: base('p2p', { idPrefixes: ['tt'], behaviorHints: { p2p: true } }),
+  // Through a download service, as such add-ons name its state: ready, to download first; and a torrent's seeders.
+  debrid: base('debrid', { idPrefixes: ['tt'] }),
   kinds: base('kinds'),
   headers: base('headers'),
   subtitles: base('subtitles'),
@@ -159,6 +161,20 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
             description: `${RELEASE}\nMock answer ${n}`,
             behaviorHints: { ...file.behaviorHints, filename: `${RELEASE}.mp4`, videoHash: 'ABCDEF0123456789' },
           },
+        ],
+      };
+    case 'debrid':
+      return {
+        streams: [
+          { ...file, name: '[RD download] Mock\n4k', description: 'Mock.2160p.mkv\n👤 40 💾 20 GB' },
+          { ...file, name: '[RD+] Mock\n1080p', description: 'Mock.1080p.mkv\n👤 12 💾 9 GB' },
+          {
+            ...file,
+            name: 'Mock\n720p',
+            description: 'Mock.720p.mkv',
+            behaviorHints: { ...file.behaviorHints, cached: true },
+          },
+          { name: 'Mock\n1080p', description: 'Mock.1080p.mkv\n👤 1,234 💾 2 GB', infoHash: HASH },
         ],
       };
     case 'p2p':
@@ -414,6 +430,31 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify(o));
     };
+    // The community's add-on catalog: one to set up first, one in HTML, an adult one, one listed twice, one broken.
+    if (name === 'community') {
+      const m = (id: string, more: Record<string, unknown> = {}) => ({
+        id,
+        version: '1.0.0',
+        name: `Mock ${id}`,
+        ...more,
+      });
+      json({
+        addons: [
+          {
+            transportUrl: `${origin}/config/manifest.json`,
+            manifest: m('config', { behaviorHints: { configurationRequired: true } }),
+          },
+          {
+            transportUrl: `${origin}/simple/manifest.json`,
+            manifest: m('simple', { description: '<b>Films</b> and <i>series</i>', types: ['movie', 'series'] }),
+          },
+          { transportUrl: `${origin}/adult/manifest.json`, manifest: m('adult', { behaviorHints: { adult: true } }) },
+          { transportUrl: `${origin}/simple/other/manifest.json`, manifest: m('simple') },
+          { transportUrl: 'ftp://example.org/manifest.json', manifest: m('ftp') },
+        ],
+      });
+      return;
+    }
     if (name === 'arm') {
       json(ANIME_MAP[url.slice('/arm/'.length)] ?? []);
       return;

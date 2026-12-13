@@ -169,6 +169,13 @@ export interface Candidate extends MediaInfo {
   group?: string;
   /** The file's OpenSubtitles hash, when its add-on gives it: subtitles made for this very file are asked by it. */
   videoHash?: string;
+  /** Ready at once on the user's download service (a debrid service's cache). */
+  ready?: boolean;
+  /** The user's download service must fetch it first: playing it starts that download. Listed last, never played on
+   *  its own. */
+  waits?: boolean;
+  /** A torrent's seeders, as its add-on counted them. */
+  seeders?: number;
   /** Matched by id with an equal title or an equal year (providers mis-tag ids), or by exact title and year. Only sure
    *  candidates are played automatically. */
   sure: boolean;
@@ -425,6 +432,19 @@ export interface CatalogItem {
   name: string;
   poster?: string;
   year?: number;
+}
+
+/** An add-on the Stremio community lists (`communityAddons`), to add with its link. */
+export interface CommunityAddon {
+  name: string;
+  /** Its manifest link (no settings of the user's: the add-on's public one). */
+  url: string;
+  description?: string;
+  logo?: string;
+  /** Its types as it names them ('movie', 'series', 'channel', 'tv'…). */
+  types: string[];
+  /** It must be set up on its own page first. */
+  setup?: boolean;
 }
 
 /** An add-on's page of one of its own titles. */

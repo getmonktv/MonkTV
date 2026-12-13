@@ -448,6 +448,11 @@ versions.
   `videoHash`. When it plays, the subtitle add-ons are asked again with it (`TitleQuery.video`, the protocol's
   `videoHash=…&videoSize=…` extra) beside the first ask; a file OpenSubtitles found by the hash (`m: 'h'`) is `exact`
   and comes first in its language. The app never computes a hash: that would read the stream (pillar 2).
+- **A download service's state** is read from the add-on's own words: `behaviorHints.cached` or a ready mark in the
+  name ([RD+], ⚡) is `ready` (first of its quality); [RD download], ⏳ or "uncached" is `waits` (last, never picked by
+  Play's walk); 👤 / "Seeders:" on a torrent is `seeders`.
+- **Community add-ons** (`communityAddons`): Stremio's public list of them (the Cinemeta host's
+  `addon_catalog/all/community.json`), one request a session, adult ones out; a pick opens the add form filled.
 - **The same add-on again**: an entry keeps its manifest id as `key` (not a credential). A new link whose key one of
   the profile's entries has comes back from `addSource` as `{ twin }` before anything is saved; Replace adds it again
   with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check. Add-ons saved

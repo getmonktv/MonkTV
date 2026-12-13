@@ -306,16 +306,20 @@ export function described<C extends Candidate>(c: C, ...infos: Array<MediaInfo |
 
 const RELEASE_RANK: Record<string, number> = { REMUX: 6, BluRay: 5, 'WEB-DL': 4, WEBRip: 3, HDTV: 2, CAM: 0 };
 
-/** Within one source, best first: sure ones, then resolution (unknown last), release (REMUX, BluRay, WEB-DL, WEBRip,
- *  HDTV, unknown, CAM), size, and the provider's order (an add-on's own ordering). */
+/** Within one source, best first: sure ones, those that start no download on the user's service, then resolution
+ *  (unknown last), release (REMUX, BluRay, WEB-DL, WEBRip, HDTV, unknown, CAM), ready on that service, size, and the
+ *  provider's order (an add-on's own ordering). */
 export function best<C extends Candidate>(list: readonly C[]): C[] {
   return list
     .map((c, k) => ({ c, k }))
     .sort(
       (a, b) =>
         Number(b.c.sure) - Number(a.c.sure) ||
+        Number(!!a.c.waits) - Number(!!b.c.waits) ||
         (b.c.resolution ?? 0) - (a.c.resolution ?? 0) ||
         (RELEASE_RANK[b.c.release ?? ''] ?? 1) - (RELEASE_RANK[a.c.release ?? ''] ?? 1) ||
+        // Of the same quality, one ready on the user's download service plays at once.
+        Number(!!b.c.ready) - Number(!!a.c.ready) ||
         (b.c.sizeBytes ?? 0) - (a.c.sizeBytes ?? 0) ||
         // Chromium 68's sort is not stable: the index breaks ties.
         a.k - b.k,

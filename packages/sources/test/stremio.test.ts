@@ -10,6 +10,7 @@ import { detectStremio } from '../src/stremio/detect';
 import { setYouTube, subtitlesOf, youtubeIdOf } from '../src/stremio/index';
 import { setTorrServer, torrentOf } from '../src/stremio/torrent';
 import { animeServers } from '../src/stremio/anime';
+import { communityAddons, communityServer } from '../src/stremio/community';
 import { secretGet, secretSet } from '../src/core/store';
 import opensubs from './fixtures/opensubtitles-tt1727587.json';
 import { HASH, start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
@@ -242,6 +243,42 @@ describe('other ids', () => {
     expect(asked('anime')).toHaveLength(5);
     // Played from its own key, of the anime type.
     await expect(anime.stream(film[0]!.key, signal())).resolves.toMatchObject({ format: 'mp4' });
+  });
+});
+
+describe("the community's add-ons", () => {
+  it('lists those that can be added, each once, adult ones left out, their text only', async () => {
+    communityServer.url = `${m.url}/community`;
+    const list = await communityAddons(signal());
+    expect(list).toEqual([
+      { name: 'Mock config', url: `${m.url}/config/manifest.json`, types: [], setup: true },
+      {
+        name: 'Mock simple',
+        url: `${m.url}/simple/manifest.json`,
+        types: ['movie', 'series'],
+        description: 'Films and series',
+      },
+    ]);
+    // Asked once.
+    expect(await communityAddons(signal())).toBe(list);
+  });
+});
+
+describe('a download service', () => {
+  it('says which streams are ready on it and which it must download first (last, never on their own), and seeders', async () => {
+    setTorrServer('http://127.0.0.1:8090');
+    try {
+      const src = await openSource(await add({ url: m.manifest('debrid') }));
+      const found = await src.find(film, signal());
+      expect(found.map((c) => [c.resolution, c.ready, c.waits, c.seeders])).toEqual([
+        [1080, true, undefined, undefined],
+        [1080, undefined, undefined, 1234],
+        [720, true, undefined, undefined],
+        [2160, undefined, true, undefined],
+      ]);
+    } finally {
+      setTorrServer('');
+    }
   });
 });
 

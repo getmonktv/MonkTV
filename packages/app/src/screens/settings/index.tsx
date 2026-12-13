@@ -58,6 +58,7 @@ import {
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Page, after } from './controls';
 import { KindPage, SourceForm } from './Form';
+import { CommunityPage } from './Community';
 import { GroundTiles, LayoutTiles, ModePicker, Swatches } from './Looks';
 import {
   MEDIA_LANGS,
@@ -119,7 +120,7 @@ const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
 
-type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row' | 'profile' | 'setup';
+type PageId = CategoryId | 'add' | 'community' | 'edit' | 'source' | 'groups' | 'row' | 'profile' | 'setup';
 /** `kind`: the kind of source the add page is for (absent: choose one); `url`: its link, already filled (an add-on
  *  site's Install button). `focus`: the control a page opens on (a source's guide link, from TV). */
 type Params = { page?: PageId; id?: string; kind?: AddKind; url?: string; focus?: string };
@@ -160,6 +161,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
         onPick={(kind, from) => pushFrom(save, { focus: from }, 'settings', { page: 'add', kind })}
       />
     );
+  if (page === 'community') return <CommunityPage />;
   if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
   if (page === 'source' && params.id)
     return <SourcePage id={params.id} go={go()} focus={saved?.focus ?? params.focus} />;

@@ -572,7 +572,8 @@ export function createPlayController(d: PlayDeps): PlayController {
     if (g === gen) store.setState({ working: false, retry: undefined });
     return { ok: false, superseded: true };
   };
-  const usable = (c: Candidate): boolean => c.sure && (!c.format || d.support(c.format) !== 'no');
+  // One that would start a download on the user's service waits for the user to pick it.
+  const usable = (c: Candidate): boolean => c.sure && !c.waits && (!c.format || d.support(c.format) !== 'no');
   const NO_PICK: PickPrefs = { autoMinQuality: 0, autoMaxQuality: 0, autoMaxSizeGb: 0, qualityFilters: [] };
 
   type Checked = OpenResult | { ok: false; cancelled: true };

@@ -68,6 +68,12 @@ const Item = memo(function Item({
   const format = formatName(c);
   const reason = no ? (format ? t.cannotPlay.replace('{format}', format) : t.cannotPlayThis) : undefined;
   const chip = { marginRight: u.size(6, 10), marginTop: u.size(6, 10) };
+  const lang = useLang();
+  // Where it stands on the user's download service, and a torrent's seeders, before what the release says.
+  const state = [
+    c.ready ? t.ready : c.waits ? t.waits : undefined,
+    c.seeders !== undefined ? plural(c.seeders, lang, { one: t.seedersOne, other: t.seedersOther }) : undefined,
+  ].filter((x): x is string => !!x);
   return (
     <Focusable
       focusKey={focusKey}
@@ -88,10 +94,13 @@ const Item = memo(function Item({
           <Text variant="body" tone={focused || !no ? 'bone' : 'ash'}>
             {c.label}
           </Text>
-          {pinned || !c.sure || (c.tags && c.tags.length) ? (
+          {pinned || !c.sure || state.length || (c.tags && c.tags.length) ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {pinned ? <Chip label={pinned} tone="strong" style={chip} /> : null}
               {!c.sure ? <Chip label={t.possible} tone="outline" style={chip} /> : null}
+              {state.map((s) => (
+                <Chip key={s} label={s} tone="outline" style={chip} />
+              ))}
               {(c.tags ?? []).map((tag, i) => (
                 <Chip key={`${i}${tag}`} label={tag} tone="outline" style={chip} />
               ))}

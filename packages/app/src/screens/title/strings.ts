@@ -51,6 +51,11 @@ export interface TitleStrings {
   /** The player's Sources panel: the candidate that plays. */
   playingNow: string;
   possible: string;
+  /** A source's state on the user's download service, and a torrent's seeders ({n}). */
+  ready: string;
+  waits: string;
+  seedersOne: string;
+  seedersOther: string;
   /** {format}: MKV, TS... */
   cannotPlay: string;
   cannotPlayThis: string;
@@ -94,6 +99,10 @@ export const strings: Dict<TitleStrings> = {
     lastUsed: 'Last used',
     playingNow: 'Playing',
     possible: 'May be a different title',
+    ready: 'Cached',
+    waits: 'Downloads first',
+    seedersOne: '{n} seeder',
+    seedersOther: '{n} seeders',
     cannotPlay: 'This device cannot play {format} files',
     cannotPlayThis: 'This device cannot play this video',
     showMore: { one: 'Show 1 more', other: 'Show {n} more' },
@@ -146,6 +155,10 @@ export const strings: Dict<TitleStrings> = {
     lastUsed: 'Usato di recente',
     playingNow: 'In riproduzione',
     possible: 'Potrebbe essere un altro titolo',
+    ready: 'In cache',
+    waits: 'Da scaricare',
+    seedersOne: '{n} seeder',
+    seedersOther: '{n} seeder',
     cannotPlay: 'Questo dispositivo non riproduce i file {format}',
     cannotPlayThis: 'Questo dispositivo non può riprodurre questo video',
     showMore: { one: 'Mostra 1 altro', other: 'Mostra altri {n}' },

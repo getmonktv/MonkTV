@@ -133,6 +133,12 @@ export interface SettingsStrings {
   cancel: string;
   // Add or change a source
   addTitle: string;
+  /** The add-ons the community lists: the add-on form's button, the page, its search, note and nothing found. */
+  browse: string;
+  community: string;
+  communitySearch: string;
+  communityNote: string;
+  communityNone: string;
   link: string;
   editNote: string;
   user: string;
@@ -487,6 +493,11 @@ export const strings: Dict<SettingsStrings> = {
     save: 'Save',
     cancel: 'Cancel',
     addTitle: 'Add source',
+    browse: 'Browse add-ons',
+    community: 'Community add-ons',
+    communitySearch: 'Search add-ons',
+    communityNote: 'Made by other people, listed by the Stremio community. Add only the ones you trust.',
+    communityNone: 'No add-on matches',
     link: 'Link',
     editNote: 'Favourites and history stay',
     user: 'Username',
@@ -886,6 +897,11 @@ export const strings: Dict<SettingsStrings> = {
     save: 'Salva',
     cancel: 'Annulla',
     addTitle: 'Aggiungi fonte',
+    browse: 'Sfoglia gli add-on',
+    community: 'Add-on della comunità',
+    communitySearch: 'Cerca add-on',
+    communityNote: 'Fatti da altre persone, elencati dalla comunità di Stremio. Aggiungi solo quelli di cui ti fidi.',
+    communityNone: 'Nessun add-on trovato',
     link: 'Link',
     editNote: 'Preferiti e cronologia restano',
     user: 'Nome utente',

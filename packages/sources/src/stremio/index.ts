@@ -206,6 +206,13 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   };
 }
 
+/** A debrid service's "ready" mark in a stream's name: [RD+], [AD+]… (Torrentio), ⚡ (others). */
+const READY_RE = /\[[A-Z]{2,3}\+\]|⚡/;
+/** One the service must download first: [RD download], ⏳, "uncached". */
+const WAITS_RE = /\[[A-Z]{2,3} ?download\]|⏳|\buncached\b|\bnot cached\b/i;
+/** A torrent's seeders as add-ons write them: 👤 125 (Torrentio), Seeders: 125. */
+const SEEDERS_RE = /(?:👤|🌱|\bseed(?:er)?s?\s*[:=]?)\s*(\d[\d,]{0,9})/i;
+
 /** One add-on stream: the row the app lists, and what the player opens when it is picked (a torrent: through
  *  TorrServer, then). */
 interface AddonStream {
@@ -391,6 +398,12 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
     if (group) candidate.group = group;
     const hash = text(hints.videoHash);
     if (hash && /^[0-9a-f]{16}$/i.test(hash)) candidate.videoHash = hash.toLowerCase();
+    // What the user's download service says of it, in the add-on's own words.
+    const said = `${name ?? ''}\n${description ?? ''}`;
+    if (hints.cached === true || READY_RE.test(name ?? '')) candidate.ready = true;
+    else if (WAITS_RE.test(said)) candidate.waits = true;
+    const seeders = torrent ? SEEDERS_RE.exec(said) : null;
+    if (seeders) candidate.seeders = Number(seeders[1]!.replace(/,/g, ''));
     const size = typeof hints.videoSize === 'number' && hints.videoSize > 0 ? hints.videoSize : undefined;
     const container = containerOfName(file) ?? (url ? containerOfName(url) : undefined);
     described(

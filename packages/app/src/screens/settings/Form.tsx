@@ -73,9 +73,10 @@ const KIND_ICON: Record<AddKind, IconName> = {
   link: 'link',
 };
 
-/** The settings entry of the chooser: what a form added from it leaves along with itself. */
-const isChooser = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
-  e.screen === 'settings' && e.params.page === 'add' && e.params.kind === undefined;
+/** The pages a source was added through (the chooser, the community add-ons, the form a pick came from): they go
+ *  with the form once it added. */
+const isAddPage = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
+  e.screen === 'settings' && (e.params.page === 'add' || e.params.page === 'community');
 
 /** "What do you want to add?": the kind chooser as a page. `focus`: the line to come back to. */
 export function KindPage({
@@ -210,10 +211,10 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
     ctl.current?.abort();
     nav.back();
   };
-  /** Added: the form goes, and the chooser it came from with it. */
+  /** Added: the form goes, and the pages it came through with it. */
   const done = (): void => {
     nav.back();
-    if (isChooser(nav.top())) nav.back();
+    while (isAddPage(nav.top())) nav.back();
   };
 
   /** `playlist`: the answer to the playlist question; `replace` and `both`: the answer to the twin question. */
@@ -342,6 +343,19 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         />
       </View>
     );
+  // The add-on form, empty: the community's add-ons to pick from.
+  const browse =
+    k === 'stremio' && !entry && !url && !question ? (
+      <View style={{ marginTop: gap * 2, alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+        <Button
+          label={t.browse}
+          icon="addon"
+          focusKey="add-browse"
+          testID="add-browse"
+          onPress={() => nav.push('settings', { page: 'community' })}
+        />
+      </View>
+    ) : null;
   const title = entry ? t.editLink : link ? t.addTitle : t.kindName[k];
   // Android TV: the fields on the page, typed on a phone; what it sends fills them, and Add stays the user's.
   const phone = platform.phoneInput ? (
@@ -465,6 +479,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         </View>
       )}
       {guideAdd}
+      {browse}
     </FormPage>
   );
 }

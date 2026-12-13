@@ -52,7 +52,10 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Installing an add-on** from its site: the Install button opens MonkTV on the add form with the link filled, and
   Add adds it (phones, tablets, Android TV and computers; in a browser and on other TVs the link is pasted). An add-on already there with other
   settings (a site's configure page gives a new link each time) is asked about first: Replace it keeps its place,
-  name and rows, or Keep both.
+  name and rows, or Keep both. **Browse add-ons** on the add-on form lists the add-ons the Stremio community lists
+  (searchable; adult ones left out): picking one fills the form, Add stays the user's.
+- **A stream from a download service** (debrid) says Cached when it plays at once, Downloads first when the service
+  must fetch it (listed last, never played on its own); a torrent says its seeders.
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 
