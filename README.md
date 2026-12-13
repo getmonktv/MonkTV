@@ -16,8 +16,8 @@
 </p>
 
 > [!NOTE]
-> **This is an early alpha.** We use it every day on an iPhone, and it has run well on a Mac, an LG TV, a Hisense TV and
-> in the browser. Most other devices have never run it on real hardware yet: expect bugs, and please
+> **This is an early alpha.** We use it every day on an iPhone, and it has run well on a Mac, an LG TV, a Samsung TV, a
+> Hisense TV and in the browser. Most other devices have never run it on real hardware yet: expect bugs, and please
 > [tell us](#try-it-and-tell-us) what you find.
 
 <p align="center">
@@ -114,7 +114,7 @@ or [build it](#build-it) yourself. The last column says honestly where each buil
 | Android TV, Google TV, Fire TV    | [`MonkTV-android-tv.apk`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-android-tv.apk)               | Google Play, Amazon: not yet | Android TV emulator, as Amazon advises for Fire TV; never on a device |
 | Fire TV Stick 4K Select (Vega OS) | None: Vega installs apps only from the store                                                                                      | Amazon: not yet              | Vega Virtual Device only                                              |
 | LG TVs (webOS 3 and later)        | [`MonkTV-webos.ipk`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-webos.ipk)                         | LG Content Store: not yet    | On a webOS 3 TV                                                       |
-| Samsung TVs (Tizen)               | [`MonkTV-tizen-web.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-tizen-web.zip)                 | Samsung Apps: not yet        | Builds; never run on a TV                                             |
+| Samsung TVs (Tizen)               | [`MonkTV-tizen-web.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-tizen-web.zip)                 | Samsung Apps: not yet        | On a Samsung TV                                                       |
 | Hisense TVs (VIDAA)               | [`MonkTV-vidaa.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-vidaa.zip)                         | VIDAA Store: not yet         | On a VIDAA TV; live channels do not play yet                          |
 | macOS                             | [`MonkTV-macos.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-macos.zip)                         | Mac App Store: not yet       | On a Mac                                                              |
 | Windows                           | [`MonkTV-windows-x64.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-windows-x64.zip)             | Microsoft Store: not yet     | Built on GitHub; never run on a PC                                    |
