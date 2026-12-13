@@ -102,24 +102,38 @@ The logo is a monk drawn with a single brush stroke. In the app, his face also s
 
 ## Get it
 
-MonkTV is not in the devices' official stores yet (App Store, Google Play, Amazon, LG, Samsung): it will come to them
-later. For now, download the file for your device from the
-[releases page](https://github.com/getmonktv/MonkTV/releases), or [build it](#build-it) yourself. The iPhone and
-Apple TV files are unsigned: sign them before installing. The table says honestly where each build has run so far.
+MonkTV is not in any store yet: it will come to each one in turn, and this table will link it there. For now,
+download your device's file from the latest release ([v0.1.0-alpha](https://github.com/getmonktv/MonkTV/releases/tag/v0.1.0-alpha)),
+or [build it](#build-it) yourself. The last column says honestly where each build has run so far.
 
-| Device                         | Build                       | Tested                                       |
-| ------------------------------ | --------------------------- | -------------------------------------------- |
-| Web browsers                   | `apps/web`                  | Chromium and WebKit, by the end-to-end tests |
-| iPhone, iPad                   | `apps/native` (mpv)         | Daily on an iPhone; iPad Simulator only      |
-| Apple TV                       | `apps/native`, tvOS (mpv)   | Simulator only                               |
-| Android phones and tablets     | `apps/native` (Media3)      | Builds; never run on a device                |
-| Android TV, Google TV, Fire TV | `apps/native`, TV (Media3)  | Builds; never run on a device                |
-| Fire TV on Vega OS             | `apps/vega`                 | Vega Virtual Device only                     |
-| LG TVs (webOS 3 and later)     | `apps/web`, webOS           | On a webOS 3 TV                              |
-| Hisense TVs (VIDAA)            | `apps/web`, VIDAA           | On a VIDAA TV; live channels do not play yet |
-| Samsung TVs (Tizen)            | `apps/web`, Tizen           | Builds; never run on a TV                    |
-| macOS                          | `apps/desktop` (Qt and mpv) | On a Mac                                     |
-| Windows, Linux                 | `apps/desktop`              | Built on GitHub; never run on a PC           |
+| Device                         | File                                                                                                                              | Store                        | Tested                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------- |
+| iPhone, iPad                   | [`MonkTV-ios-unsigned.ipa`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-ios-unsigned.ipa)           | App Store: not yet           | Daily on an iPhone; iPad Simulator only      |
+| Apple TV                       | [`MonkTV-tvos-unsigned.ipa`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-tvos-unsigned.ipa)         | App Store: not yet           | Simulator only                               |
+| Android phones and tablets     | [`MonkTV-android.apk`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-android.apk)                     | Google Play: not yet         | Emulator only                                |
+| Android TV, Google TV, Fire TV | [`MonkTV-android-tv.apk`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-android-tv.apk)               | Google Play, Amazon: not yet | Builds; never run on a device                |
+| Fire TV on Vega OS             | Not in the release yet (built by hand)                                                                                            | Amazon: not yet              | Vega Virtual Device only                     |
+| LG TVs (webOS 3 and later)     | [`MonkTV-webos.ipk`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-webos.ipk)                         | LG Content Store: not yet    | On a webOS 3 TV                              |
+| Samsung TVs (Tizen)            | [`MonkTV-tizen-web.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-tizen-web.zip)                 | Samsung Apps: not yet        | Builds; never run on a TV                    |
+| Hisense TVs (VIDAA)            | [`MonkTV-vidaa.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-vidaa.zip)                         | VIDAA Store: not yet         | On a VIDAA TV; live channels do not play yet |
+| macOS                          | [`MonkTV-macos.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-macos.zip)                         | Mac App Store: not yet       | On a Mac                                     |
+| Windows                        | [`MonkTV-windows-x64.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-windows-x64.zip)             | Microsoft Store: not yet     | Built on GitHub; never run on a PC           |
+| Linux                          | [`MonkTV-linux-x86_64.AppImage`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-linux-x86_64.AppImage) | Flathub: not yet             | Built on GitHub; never run on a PC           |
+| Web browsers                   | [`MonkTV-web.zip`](https://github.com/getmonktv/MonkTV/releases/download/v0.1.0-alpha/MonkTV-web.zip)                             | —                            | Chromium and WebKit, by the end-to-end tests |
+
+How to install each file:
+
+- **iPhone, iPad, Apple TV**: the files are unsigned; sign them with your Apple account, then install them.
+- **Android, Android TV, Fire TV**: open the APK on the device and allow installs from the app that opened it; on a TV,
+  a downloader app or `adb install` does it.
+- **LG**: turn on Developer Mode on the TV, then `ares-install MonkTV-webos.ipk`.
+- **Samsung**: the zip holds the app's files; a TV installs them only as a package signed with your Samsung
+  certificate ([apps/web](apps/web/README.md)).
+- **Hisense**: the zip's files are served on your home network, and the TV opens them ([apps/web](apps/web/README.md)).
+- **macOS**: unzip and open it. It is not notarized yet: the first time, allow it in System Settings › Privacy &
+  Security › Open Anyway.
+- **Windows**: unzip and run `MonkTV.exe`. **Linux**: make the AppImage executable and run it.
+- **Web**: put the zip's files on any web server.
 
 ## Try it and tell us
 
