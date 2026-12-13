@@ -28,7 +28,7 @@ Window {
 
     WebChannel {
         id: channel
-        Component.onCompleted: channel.registerObjects({ mpv: shell, frame: frame })
+        Component.onCompleted: channel.registerObjects({ mpv: shell, frame: frame, links: links })
     }
 
     WebEngineView {

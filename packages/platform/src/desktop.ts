@@ -6,12 +6,19 @@ import { gamepadKeys } from './dom/gamepad';
 import { WEB_KEYS } from './dom/keys-web';
 import { pickPhoto } from './dom/photo';
 
-/** The shell's window (apps/desktop/src/Frame.h, over Qt WebChannel): full screen is the window's, so it comes back
- *  without a user gesture (Esc out of picture in picture is none). */
-const frame =
-  typeof window === 'undefined'
-    ? undefined
-    : (window as { __monktvShell?: Promise<{ frame: { setFull(on: boolean): void } }> }).__monktvShell;
+interface Shell {
+  /** The shell's window (apps/desktop/src/Frame.h): full screen is the window's, so it comes back without a user
+   *  gesture (Esc out of picture in picture is none). */
+  frame: { setFull(on: boolean): void };
+  /** Add-on install links the system opened the app with (apps/desktop/src/Links.h). */
+  links: {
+    take(answer: (links: string[]) => void): void;
+    added: { connect(f: () => void): void; disconnect(f: () => void): void };
+  };
+}
+
+/** The shell's objects, over Qt WebChannel. */
+const shell = typeof window === 'undefined' ? undefined : (window as { __monktvShell?: Promise<Shell> }).__monktvShell;
 
 const dom = domPlatform({
   name: 'desktop',
@@ -23,9 +30,25 @@ const dom = domPlatform({
   exit() {
     window.close(); // the shell quits on the page's close request
   },
-  fullscreen: (on) => void frame?.then((o) => o.frame.setFull(on)),
+  fullscreen: (on) => void shell?.then((o) => o.frame.setFull(on)),
   clearPage: true,
   pickPhoto,
+  onAddonLink(handler) {
+    let on = true;
+    let off = (): void => undefined;
+    void shell?.then(({ links }) => {
+      if (!on) return;
+      // The links that came before the page (the one that started the app), then each one as it comes.
+      const take = (): void => links.take((list) => on && list.forEach(handler));
+      links.added.connect(take);
+      off = () => links.added.disconnect(take);
+      take();
+    });
+    return () => {
+      on = false;
+      off();
+    };
+  },
 });
 
 export const platform = dom.platform satisfies Platform;

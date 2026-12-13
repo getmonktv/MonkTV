@@ -2,6 +2,7 @@
 // mpv draws into an OpenGL item under the transparent page, in the box the page names (Player::place). The page talks
 // to the one player over Qt WebChannel (`window.__monktvShell`).
 #include "Frame.h"
+#include "Links.h"
 #include "Player.h"
 
 #include <QDir>
@@ -110,7 +111,11 @@ int main(int argc, char *argv[]) {
   const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
   QDir().mkpath(data);
   QLockFile instance(data + QStringLiteral("/instance.lock"));
-  if (!instance.tryLock(100)) return 0;
+  if (!instance.tryLock(100)) {
+    // A link opened while the app runs starts a second copy (Windows, Linux): it goes to the first one.
+    Links::forward(QCoreApplication::arguments());
+    return 0;
+  }
   // The page's console stays in the page: nothing it logs reaches the system's log.
   QLoggingCategory::setFilterRules(QStringLiteral("js=false"));
   // mpv parses numbers with the C locale.
@@ -119,6 +124,7 @@ int main(int argc, char *argv[]) {
   qmlRegisterType<MpvItem>("MonkTV", 1, 0, "MpvItem");
   auto *player = new Player();
   auto *frame = new Frame(&app);
+  auto *links = new Links(QCoreApplication::arguments(), &app);
   // Kept on this device: the app's storage (sources, settings) and its HTTP cache.
   auto *store = new QQuickWebEngineProfile(QStringLiteral("MonkTV"), &app);
   store->setHttpCacheType(QQuickWebEngineProfile::DiskHttpCache);
@@ -129,12 +135,20 @@ int main(int argc, char *argv[]) {
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("shell"), player);
     engine.rootContext()->setContextProperty(QStringLiteral("frame"), frame);
+    engine.rootContext()->setContextProperty(QStringLiteral("links"), links);
     engine.rootContext()->setContextProperty(QStringLiteral("page"), page());
     engine.rootContext()->setContextProperty(QStringLiteral("store"), store);
     engine.rootContext()->setContextProperty(QStringLiteral("channelScript"), QString::fromUtf8(lib.readAll()));
     engine.load(QUrl(QStringLiteral("qrc:/main.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
-    frame->attach(qobject_cast<QWindow *>(engine.rootObjects().constFirst()));
+    auto *window = qobject_cast<QWindow *>(engine.rootObjects().constFirst());
+    frame->attach(window);
+    // A link opens the add form: the window comes to the front for it.
+    QObject::connect(links, &Links::added, window, [window] {
+      if (window->visibility() == QWindow::Minimized) window->showNormal();
+      window->raise();
+      window->requestActivate();
+    });
     result = QGuiApplication::exec();
     // The window and its renderer (the render context) go before mpv.
   }

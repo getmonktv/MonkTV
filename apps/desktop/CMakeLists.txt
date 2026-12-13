@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Quick WebEngineQuick WebChannelQuick OpenGL)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Network Quick WebEngineQuick WebChannelQuick OpenGL)
 # macOS and Linux: pkg-config. Windows: MONKTV_MPV_DIR (mpv's dev package) and MONKTV_FFMPEG_DIR (FFmpeg's shared dev
 # package), each with include/ and an import library.
 if(WIN32)
@@ -24,7 +24,7 @@ else()
   target_link_libraries(mpv_av INTERFACE PkgConfig::MPV PkgConfig::AV)
 endif()
 
-qt_add_executable(monktv WIN32 MACOSX_BUNDLE src/main.cpp src/Player.cpp src/HttpSource.cpp src/Frame.cpp)
+qt_add_executable(monktv WIN32 MACOSX_BUNDLE src/main.cpp src/Player.cpp src/HttpSource.cpp src/Frame.cpp src/Links.cpp)
 if(WIN32)
   # The system's media controls (NowPlaying.cpp): C++/WinRT from the Windows SDK.
   target_sources(monktv PRIVATE src/NowPlaying.cpp)
@@ -43,11 +43,13 @@ if(APPLE)
   target_link_libraries(monktv PRIVATE "-framework AppKit" "-framework MediaPlayer")
 endif()
 qt_add_resources(monktv "qml" PREFIX "/" BASE src FILES src/main.qml)
-target_link_libraries(monktv PRIVATE Qt6::Gui Qt6::Quick Qt6::WebEngineQuick Qt6::WebChannelQuick Qt6::OpenGL mpv_av)
+target_link_libraries(monktv PRIVATE Qt6::Gui Qt6::Network Qt6::Quick Qt6::WebEngineQuick Qt6::WebChannelQuick Qt6::OpenGL mpv_av)
 set_target_properties(monktv PROPERTIES
   OUTPUT_NAME MonkTV
   MACOSX_BUNDLE_BUNDLE_NAME MonkTV
   MACOSX_BUNDLE_GUI_IDENTIFIER tv.monk.desktop
+  # Qt's own keys plus the add-on install link's scheme.
+  MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
   MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
   MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
 install(TARGETS monktv BUNDLE DESTINATION . RUNTIME DESTINATION .)

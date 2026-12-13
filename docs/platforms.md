@@ -81,8 +81,11 @@ Where a device has no stream request, add-ons' YouTube rows are not listed.
 iPhone and iPad register the scheme (`scheme` in apps/native/app.config.ts), so the link opens MonkTV on the add form,
 filled; Add stays the user's. If another app takes the same scheme, the system picks one (Android asks, iOS chooses on
 its own). A browser page cannot take it: `registerProtocolHandler` allows only `web+` schemes, so on the web the link
-is pasted, as it can be everywhere. Samsung, LG and VIDAA hand no browser link to an app. The desktop could register
-it (an Info.plist entry on macOS, a registry key on Windows, a `.desktop` handler on Linux); that is not written.
+is pasted, as it can be everywhere. Samsung, LG and VIDAA hand no browser link to an app. The desktop app takes it
+too (apps/desktop/src/Links.h): macOS from its Info.plist, handing the link to the running app; Windows (a key under
+`HKCU\Software\Classes\stremio`) and Linux (a `.desktop` handler beside the AppImage, set with `xdg-mime`) start the
+app with the link, and a second copy passes it to the first and quits (one app, one player). Those two claim the
+scheme at start only while no other app has it: a choice the user made stays.
 
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
