@@ -45,7 +45,9 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **YouTube videos** from add-ons are a source like the others (tagged YouTube) on phones, tablets and TV boxes; where
   the device cannot play them they are not listed.
 - **Installing an add-on** from its site: the Install button opens MonkTV on the add form with the link filled, and
-  Add adds it (phones, tablets and Android TV; elsewhere the link is pasted).
+  Add adds it (phones, tablets and Android TV; elsewhere the link is pasted). An add-on already there with other
+  settings (a site's configure page gives a new link each time) is asked about first: Replace it keeps its place,
+  name and rows, or Keep both.
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 

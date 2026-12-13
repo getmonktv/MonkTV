@@ -120,7 +120,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const url = claim.data.url!;
   const m = obj(await getJson(url, { signal, force: true, timeout: 15_000 }));
   const name = text(m.name);
-  if (!text(m.id) || !name || !Array.isArray(m.resources))
+  const key = text(m.id);
+  if (!key || !name || !Array.isArray(m.resources))
     throw new SourceError('not-a-source', 'This link is not a Stremio add-on manifest.');
   const saved: Saved = Object.assign({ url }, resource(m, 'stream') ?? { types: [] });
   const subs = resource(m, 'subtitles');
@@ -137,6 +138,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
     // One that must be configured first is kept switched off: the link its configure page gives replaces it.
     ...(saved.setup ? { enabled: false } : {}),
     offers: offersOf(saved),
+    // The manifest id: the same add-on whatever settings its link carries.
+    key: key.slice(0, 200),
     save: (id) => secretSet(id, saved),
   };
 }

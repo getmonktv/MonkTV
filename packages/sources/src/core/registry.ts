@@ -26,6 +26,8 @@ export interface Probed {
   enabled?: false;
   /** What it gives, when it depends on the source (else the kind's). */
   offers?: Offers;
+  /** SourceEntry.key: the same source behind another link. */
+  key?: string;
   /** Stores what the source needs under `id`. Called only after the probe passed. */
   save(id: string): Promise<void>;
 }

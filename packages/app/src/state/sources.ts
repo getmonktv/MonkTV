@@ -21,7 +21,12 @@ import {
 } from '@monktv/sources';
 
 interface SourcesApi {
-  addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
+  addSource(
+    input: SourceInput,
+    signal: AbortSignal,
+    replaceId?: string,
+    twins?: readonly SourceEntry[],
+  ): Promise<Added>;
   removeSource(id: string): Promise<void>;
   openSource(entry: SourceEntry): Promise<Source>;
   /** The built-in add-ons, switched on (none when absent). */
@@ -62,9 +67,14 @@ export type SyncFailure = Exclude<SourceErrorReason, 'not-ready'> | 'other';
 
 export interface SourcesStore extends StoreApi<SourcesState> {
   load(): Promise<void>;
-  /** Probes and saves a source; with `replaceId` it replaces that one in place (keeping who it belongs to). `owner`: a
-   *  new source of that profile only; none, a global one. */
-  add(input: SourceInput, signal: AbortSignal, replaceId?: string, owner?: string): Promise<Added>;
+  /** Probes and saves a source. `replace`: the one it replaces in place (keeping who it belongs to); `owner`: a new
+   *  source of that profile only, none a global one. A new one that is the same as one the profile sees comes back as
+   *  `{ twin }`, unsaved, unless `both` (the user keeps both). */
+  add(
+    input: SourceInput,
+    signal: AbortSignal,
+    to?: { replace?: string; owner?: string; both?: boolean },
+  ): Promise<Added>;
   /** The profile in use: `entries` becomes what it sees, and a sync of a source it does not see stops. */
   setProfile(id: string): void;
   /** Makes a source the profile's own (`owner`) or global (undefined). */
@@ -332,8 +342,8 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         await api.removeSource(e.id).catch(() => undefined);
       }
     },
-    async add(input, signal, replaceId, owner) {
-      const r = await api.addSource(input, signal, replaceId);
+    async add(input, signal, { replace: replaceId, owner, both } = {}) {
+      const r = await api.addSource(input, signal, replaceId, replaceId || both ? undefined : store.getState().entries);
       if ('entry' in r) {
         const list = all;
         opened.delete(r.entry.id);

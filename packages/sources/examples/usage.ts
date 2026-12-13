@@ -16,7 +16,7 @@ import type { Candidate, Channel, Source, SourceEntry } from '@monktv/sources';
 // Add a source from what the user typed. Probes API or playlist endpoints only: never a stream.
 export async function add(signal: AbortSignal): Promise<SourceEntry | undefined> {
   const added = await addSource({ url: 'http://example.com:8080', user: 'user', pass: 'pass' }, signal);
-  if ('needs' in added) return undefined; // ask the user for added.needs ('user', 'pass', 'mac', 'playlist'), add again
+  if (!('entry' in added)) return undefined; // ask the user for added.needs ('user', 'pass', 'mac', 'playlist'), add again
   return added.entry; // the app keeps the entries, in the user's order; the package keeps the rest
 }
 

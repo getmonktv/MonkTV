@@ -166,6 +166,10 @@ export interface SettingsStrings {
   playlistAsk: string;
   playlistYes: string;
   playlistNo: string;
+  /** `{name}`: the source a new link repeats (the same add-on with other settings). */
+  twinAsk: string;
+  twinReplace: string;
+  twinBoth: string;
   added: string;
   saved: string;
   /** `notKind`: a chosen kind found nothing at the address. */
@@ -515,6 +519,9 @@ export const strings: Dict<SettingsStrings> = {
     playlistAsk: 'Is this link a list of channels?',
     playlistYes: 'Yes, a playlist',
     playlistNo: 'No, something else',
+    twinAsk: '{name} is already added. Replace it with this link, or keep both?',
+    twinReplace: 'Replace it',
+    twinBoth: 'Keep both',
     added: 'Source added: {name}',
     saved: 'Source saved: {name}',
     errors: {
@@ -911,6 +918,9 @@ export const strings: Dict<SettingsStrings> = {
     playlistAsk: 'Questo link è un elenco di canali?',
     playlistYes: 'Sì, è una playlist',
     playlistNo: 'No, è altro',
+    twinAsk: '{name} è già aggiunto. Lo sostituisci con questo link o li tieni entrambi?',
+    twinReplace: 'Sostituisci',
+    twinBoth: 'Tienili entrambi',
     added: 'Fonte aggiunta: {name}',
     saved: 'Fonte salvata: {name}',
     errors: {

@@ -1,6 +1,6 @@
 // Public contract of @monktv/sources. Every kind implements `Source`; the app never branches on `kind` and never sees a
 // credential. Entry points (src/index.ts; README.md has the full list):
-//   addSource(input, signal, replaceId?): Promise<Added>      probes API/playlist endpoints only, saves the secrets
+//   addSource(input, signal, replaceId?, twins?): Promise<Added>  probes API/playlist endpoints only, saves the secrets
 //   removeSource(id): Promise<void>                           wipes the secrets and every stored blob of that source
 //   openSource(entry): Promise<Source>                        lazy-loads the kind's module
 //   offersOf(entry): Promise<Offers>                          what it gives, from the entry or its kind: no request
@@ -22,6 +22,9 @@ export interface SourceEntry {
   enabled: boolean;
   /** What it gives (saved when it was added; `offersOf` for an entry saved before). Holds no link. */
   offers?: Offers;
+  /** What makes two entries the same source whatever their links (an add-on's manifest id); absent for the kinds
+   *  without one, and for an add-on saved before it was kept. Never a credential. */
+  key?: string;
 }
 
 /** What a source gives. Video ones are tried by Play in the user's order; the others only add to what plays
@@ -60,8 +63,9 @@ export interface SourceInput {
 /** What a source may still need from the user before it can be checked. */
 export type Need = 'user' | 'pass' | 'mac' | 'playlist';
 
-/** Either a saved source, or what the user still has to type for this kind. */
-export type Added = { entry: SourceEntry } | { needs: Need[] };
+/** Either a saved source, what the user still has to type for this kind, or the entry it would repeat (`twin`, nothing
+ *  saved): the user replaces that one or keeps both. */
+export type Added = { entry: SourceEntry } | { needs: Need[] } | { twin: SourceEntry };
 
 export type SourceErrorReason =
   /** Wrong credentials. */

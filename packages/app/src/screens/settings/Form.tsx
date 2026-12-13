@@ -10,7 +10,7 @@ import { kindAvailable } from '@monktv/sources';
 import { platform } from '../../platform';
 import { plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
-import { playable, profiles, sources, useSources } from '../../state';
+import { playable, profiles, sources, useSources, type SourceItem } from '../../state';
 import {
   Button,
   Group,
@@ -150,6 +150,8 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   const [asked, setAsked] = useState<Asked | undefined>();
   /** The link the playlist question is about. */
   const [askedPlaylist, setAskedPlaylist] = useState<string | undefined>();
+  /** The source the link repeats (the same add-on with other settings), asked about while the link stays. */
+  const [twin, setTwin] = useState<{ url: string; entry: SourceItem } | undefined>();
   const [guides, setGuides] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AddErrorKey | undefined>();
@@ -174,6 +176,8 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   const needs = visibleNeeds(asked, form.url);
   const shown: readonly Need[] = link ? needs : spec.fields.concat(optional);
   const ask = askedPlaylist !== undefined && askedPlaylist === form.url.trim();
+  const repeats = twin && twin.url === form.url.trim() ? twin.entry : undefined;
+  const question = ask || !!repeats;
   const filled = (n: Need): boolean => (n === 'pass' ? !!form.pass : !!form[n].trim());
   const missing = error !== 'missing' ? undefined : link ? needs.find((n) => !filled(n)) : lack;
   /** The remote's focus, and on touch the keyboard (`type`), on a field. */
@@ -184,7 +188,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   // Return goes down the fields in order; on the last one it closes the keyboard and the remote goes to the main
   // button (Add, or Yes to the playlist question), which is what submits.
   const order: Field[] = ['url', ...shown, ...(guides ? (['epg'] as const) : [])];
-  const main = ask ? 'add-playlist-yes' : 'add-go';
+  const main = ask ? 'add-playlist-yes' : repeats ? 'add-twin-yes' : 'add-go';
   const nextOf = (f: Field): (() => void) | undefined => {
     const n = order[order.indexOf(f) + 1];
     return n ? () => focusField(n, true) : undefined;
@@ -212,7 +216,8 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
     if (isChooser(nav.top())) nav.back();
   };
 
-  const submit = (playlist?: boolean): void => {
+  /** `playlist`: the answer to the playlist question; `replace` and `both`: the answer to the twin question. */
+  const submit = ({ playlist, replace, both }: { playlist?: boolean; replace?: string; both?: true } = {}): void => {
     if (busy) return;
     const input = addInput(form, k, needs, playlist);
     if (typeof input === 'string') {
@@ -225,10 +230,18 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
     ctl.current = c;
     setBusy(true);
     setError(undefined);
-    sources.add(input, c.signal, entry?.id, !entry && scope === 'me' ? profiles.now().id : undefined).then(
+    const owner = !entry && scope === 'me' ? profiles.now().id : undefined;
+    sources.add(input, c.signal, { replace: entry?.id ?? replace, owner, both }).then(
       (r) => {
         if (c.signal.aborted) return;
         setBusy(false);
+        if ('twin' in r) {
+          setTwin({ url: input.url, entry: r.twin });
+          after(() => {
+            void setFocus('add-twin-yes');
+          });
+          return;
+        }
         if ('needs' in r) {
           if (!link) {
             // Every field is on the page: the first one the source needs is marked.
@@ -255,7 +268,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         }
         setAskedPlaylist(undefined);
         const name = sources.getState().entries.find((e) => e.id === r.entry.id)?.name ?? r.entry.name;
-        if (entry) {
+        if (entry || replace) {
           toast(t.saved.replace('{name}', name), 'success');
           done();
           return;
@@ -298,9 +311,25 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
       onPress={() => submit()}
     />
   );
+  const questionOf = (
+    id: string,
+    text: string,
+    yes: { label: string; onPress(): void },
+    no: { label: string; onPress(): void },
+  ): ReactElement => (
+    <View testID={`add-${id}-ask`} style={{ marginTop: gap }}>
+      <Text variant="body" style={{ marginBottom: gap }}>
+        {text}
+      </Text>
+      <Actions stack={u.stacked}>
+        <Button primary label={yes.label} focusKey={`add-${id}-yes`} testID={`add-${id}-yes`} onPress={yes.onPress} />
+        <Button label={no.label} focusKey={`add-${id}-no`} testID={`add-${id}-no`} onPress={no.onPress} />
+      </Actions>
+    </View>
+  );
   // The source's own guide comes by itself: a link of the user's is an extra, below the main action.
   const guideAdd =
-    guides || !spec.guide || ask ? null : (
+    guides || !spec.guide || question ? null : (
       <View testID="add-guide-extra" style={{ marginTop: gap * 2, alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
         <Button
           label={t.guideAdd}
@@ -334,7 +363,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
     />
   ) : null;
   return (
-    <FormPage header={{ close: true, title, onBack: close }} bar={ask ? undefined : go} testID="settings-form">
+    <FormPage header={{ close: true, title, onBack: close }} bar={question ? undefined : go} testID="settings-form">
       {/* Above the link: the remote starts on the link, Up reaches it; Down from the link is still the button. */}
       {entry ? null : (
         <View testID="add-scope" style={{ marginBottom: gap }}>
@@ -414,26 +443,19 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         />
       ) : null}
       {ask ? (
-        <View testID="add-playlist-ask" style={{ marginTop: gap }}>
-          <Text variant="body" style={{ marginBottom: gap }}>
-            {t.playlistAsk}
-          </Text>
-          <Actions stack={u.stacked}>
-            <Button
-              primary
-              label={t.playlistYes}
-              focusKey="add-playlist-yes"
-              testID="add-playlist-yes"
-              onPress={() => submit(true)}
-            />
-            <Button
-              label={t.playlistNo}
-              focusKey="add-playlist-no"
-              testID="add-playlist-no"
-              onPress={() => submit(false)}
-            />
-          </Actions>
-        </View>
+        questionOf(
+          'playlist',
+          t.playlistAsk,
+          { label: t.playlistYes, onPress: () => submit({ playlist: true }) },
+          { label: t.playlistNo, onPress: () => submit({ playlist: false }) },
+        )
+      ) : repeats ? (
+        questionOf(
+          'twin',
+          t.twinAsk.replace('{name}', repeats.name),
+          { label: t.twinReplace, onPress: () => submit({ replace: repeats.id }) },
+          { label: t.twinBoth, onPress: () => submit({ both: true }) },
+        )
       ) : u.stacked ? null : (
         <View style={{ marginTop: gap }}>
           <Actions>

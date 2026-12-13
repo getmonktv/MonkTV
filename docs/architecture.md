@@ -428,6 +428,10 @@ versions.
   and are not listed. Request headers are read from `proxyHeaders.request` (the protocol's place, which wins), and
   from `headers` beside the link or in `behaviorHints`, where some add-ons write them. One that cannot be sent as
   written (not a token, or a value outside printable ASCII, which OkHttp refuses) is left out alone: the stream stays.
+- **The same add-on again**: an entry keeps its manifest id as `key` (not a credential). A new link whose key one of
+  the profile's entries has comes back from `addSource` as `{ twin }` before anything is saved; Replace adds it again
+  with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check. Add-ons saved
+  before the key was kept are not recognized.
 - **Torrents** (`sources/stremio/torrent.ts`) play through the user's own TorrServer (Settings › Sources, off until
   its address is set; `setTorrServer`): without it torrent rows are not listed. An infoHash (with its trackers and
   file name), a magnet or a `.torrent` link becomes the link TorrServer takes; Play asks `/stream?m3u&link=…` (up to

@@ -804,7 +804,7 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
     }
     setBusy(true);
     setError(undefined);
-    sources.add({ url: v, kind: entry.kind }, ctl.signal, entry.id).then(
+    sources.add({ url: v, kind: entry.kind }, ctl.signal, { replace: entry.id }).then(
       (r) => {
         if (ctl.signal.aborted) return;
         setBusy(false);

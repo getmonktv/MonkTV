@@ -44,6 +44,11 @@ describe('adding', () => {
     expect(e).toMatchObject({ kind: 'stremio', name: 'Mock simple' });
     expect(m.count('simple', 'manifest')).toBe(1);
     expect(await platform.secrets.get(`source:${e.id}`)).toContain('s3cr3t-conf');
+    // The same add-on with other settings is the entry it repeats, unsaved; another add-on is not.
+    const same = await addSource({ url: m.manifest('simple', 'other-conf') }, signal(), undefined, [e]);
+    expect(same).toEqual({ twin: e });
+    expect(await platform.secrets.get(`source:${e.id}`)).toContain('s3cr3t-conf');
+    expect(await addSource({ url: m.manifest('catalog') }, signal(), undefined, [e])).toHaveProperty('entry');
   });
 
   it('takes any manifest by what it offers (one to configure first switched off), refuses what is not one', async () => {

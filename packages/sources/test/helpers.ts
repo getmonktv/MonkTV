@@ -21,7 +21,7 @@ export const signal = (): AbortSignal => new AbortController().signal;
 
 export async function add(input: SourceInput): Promise<SourceEntry> {
   const r = await addSource(input, signal());
-  if (!('entry' in r)) throw new Error(`needs ${r.needs.join(',')}`);
+  if (!('entry' in r)) throw new Error('needs' in r ? `needs ${r.needs.join(',')}` : 'a twin');
   return r.entry;
 }
 

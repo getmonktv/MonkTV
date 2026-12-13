@@ -213,8 +213,38 @@ describe('sources store', () => {
     await sources.add({ url: 'Other' }, signal);
     expect(sources.getState().entries.map((e) => e.name)).toEqual(['Home', 'Home 2', 'Home 3', 'Other']);
     // A replaced source keeps its name.
-    await sources.add({ url: 'Home' }, signal, 's1');
+    await sources.add({ url: 'Home' }, signal, { replace: 's1' });
     expect(sources.getState().entries.map((e) => e.name)).toEqual(['Home', 'Home 2', 'Home 3', 'Other']);
+  });
+
+  it('a new source asks about the one it repeats; keeping both or replacing does not', async () => {
+    let n = 0;
+    const sources = createSources(
+      testKv(),
+      {
+        addSource: async (input: SourceInput, _signal, replaceId, twins) => {
+          const twin = twins?.find((e) => e.key === input.url);
+          if (twin) return { twin };
+          const id = replaceId ?? `s${++n}`;
+          return { entry: { id, kind: 'stremio', name: 'Add-on', enabled: true, key: input.url } };
+        },
+        removeSource: async () => undefined,
+        openSource: async (entry) => ({ entry, find: async () => [] }) as unknown as Source,
+      },
+      {
+        playback: { state: () => idle, subscribe: () => () => undefined },
+        visible: () => false,
+        onVisibility: () => () => undefined,
+      },
+    );
+    await sources.add({ url: 'a' }, signal);
+    const twin = sources.getState().entries[0];
+    expect(await sources.add({ url: 'a' }, signal)).toEqual({ twin });
+    expect(sources.getState().entries).toHaveLength(1);
+    await sources.add({ url: 'a' }, signal, { both: true });
+    expect(sources.getState().entries.map((e) => e.name)).toEqual(['Add-on', 'Add-on 2']);
+    await sources.add({ url: 'a' }, signal, { replace: twin!.id });
+    expect(sources.getState().entries).toHaveLength(2);
   });
 
   it("removing a source drops its group settings and nothing else's", async () => {
@@ -333,11 +363,11 @@ describe('sources store › global and personal', () => {
     store.setProfile('main');
     const ctl = new AbortController();
     await store.add({ url: 'http://a' }, ctl.signal);
-    await store.add({ url: 'http://b' }, ctl.signal, undefined, 'main');
+    await store.add({ url: 'http://b' }, ctl.signal, { owner: 'main' });
     expect(store.getState().entries.map((e) => e.id)).toEqual(['s1', 's2']);
     store.setProfile('p-anna');
     expect(store.getState().entries.map((e) => e.id)).toEqual(['s1']);
-    await store.add({ url: 'http://c' }, ctl.signal, undefined, 'p-anna');
+    await store.add({ url: 'http://c' }, ctl.signal, { owner: 'p-anna' });
     store.move('s3', 0);
     store.setProfile('main');
     // Each profile has its own order: Anna's move left main's as it was.
@@ -379,7 +409,7 @@ describe('sources: what plays and what only adds to it', () => {
     );
     const add = async (e: Omit<SourceEntry, 'enabled'> & { enabled?: boolean }, replaceId?: string) => {
       queue.push({ enabled: true, ...e } as SourceEntry);
-      await store.add({ url: 'http://x' }, new AbortController().signal, replaceId);
+      await store.add({ url: 'http://x' }, new AbortController().signal, { replace: replaceId });
     };
     return { store, add, kv };
   };

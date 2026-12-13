@@ -14,8 +14,9 @@ The contract is [src/types.ts](src/types.ts). Mechanisms (sync, paged channels, 
 
 From `@monktv/sources`:
 
-- `addSource(input, signal, replaceId?)`: detects and probes the link (API or playlist endpoints only) and saves
-  it: `{ entry }`, or `{ needs }` for what the user must still type
+- `addSource(input, signal, replaceId?, twins?)`: detects and probes the link (API or playlist endpoints only) and
+  saves it: `{ entry }`, `{ needs }` for what the user must still type, or `{ twin }` (nothing saved) when one of
+  `twins` is the same source behind another link (an add-on's manifest id, `entry.key`)
 - `openSource(entry)`: the `Source` of a saved entry (loads its kind's code lazily)
 - `removeSource(id)`: stops its sync, wipes its secrets and stored data
 - `offersOf(entry)`: what it gives (video, channels, subtitles, rows…), with no request
@@ -59,7 +60,7 @@ Add a source, then sync it:
 // Add a source from what the user typed. Probes API or playlist endpoints only: never a stream.
 export async function add(signal: AbortSignal): Promise<SourceEntry | undefined> {
   const added = await addSource({ url: 'http://example.com:8080', user: 'user', pass: 'pass' }, signal);
-  if ('needs' in added) return undefined; // ask the user for added.needs ('user', 'pass', 'mac', 'playlist'), add again
+  if (!('entry' in added)) return undefined; // ask the user for added.needs ('user', 'pass', 'mac', 'playlist'), add again
   return added.entry; // the app keeps the entries, in the user's order; the package keeps the rest
 }
 

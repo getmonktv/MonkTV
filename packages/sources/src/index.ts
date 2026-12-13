@@ -39,9 +39,15 @@ const accepts = (k: SourceKind, c: Claim): boolean =>
  * Recognizes the input (only as the chosen `kind` when there is one), then probes the most likely kinds in turn (API or playlist endpoints only, never a stream)
  * until one works, or until a kind needs more input. Wrong credentials, an expired account or a blocked server end
  * the search: another kind on the same server would only fail the same way. With `replaceId` the source keeps its id (and the user's state) and its old
- * data is replaced once the new probe passed.
+ * data is replaced once the new probe passed. Among `twins` (the entries the user has), one that is the same source
+ * (same kind and key) is returned unsaved as `{ twin }`, for the user to replace or keep beside it.
  */
-export async function addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added> {
+export async function addSource(
+  input: SourceInput,
+  signal: AbortSignal,
+  replaceId?: string,
+  twins?: readonly SourceEntry[],
+): Promise<Added> {
   const url = normalizeInputUrl(input.url);
   const u = parseUrl(url);
   if (!u || !validHost(u)) throw new SourceError('not-a-source', 'This is not a link.');
@@ -83,6 +89,8 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
         break;
       continue;
     }
+    const twin = probed.key ? twins?.find((e) => e.kind === c.kind && e.key === probed.key) : undefined;
+    if (twin) return { twin };
     // The server answered. Saving is the device's part: its failure (a keychain that refuses) is not the server's and
     // no other kind would fare better, so it is thrown as it is.
     const id = replaceId ?? randomId('src_', 12);
@@ -93,7 +101,14 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     if (shift) await kvSet(id, GUIDE_SHIFT, shift);
     const offers = probed.offers ?? kinds[c.kind]!.offers;
     return {
-      entry: { id, kind: c.kind, name: probed.name, enabled: probed.enabled ?? true, ...(offers ? { offers } : {}) },
+      entry: {
+        id,
+        kind: c.kind,
+        name: probed.name,
+        enabled: probed.enabled ?? true,
+        ...(offers ? { offers } : {}),
+        ...(probed.key ? { key: probed.key } : {}),
+      },
     };
   }
   // Only what the server said is a SourceError: anything else failed on this device and keeps its own error.
