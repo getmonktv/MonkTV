@@ -10,6 +10,7 @@ import { detectStremio } from '../src/stremio/detect';
 import { setYouTube, subtitlesOf, youtubeIdOf } from '../src/stremio/index';
 import { setTorrServer, torrentOf } from '../src/stremio/torrent';
 import { animeServers } from '../src/stremio/anime';
+import { secretGet, secretSet } from '../src/core/store';
 import opensubs from './fixtures/opensubtitles-tt1727587.json';
 import { HASH, start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
@@ -241,6 +242,85 @@ describe('other ids', () => {
     expect(asked('anime')).toHaveLength(5);
     // Played from its own key, of the anime type.
     await expect(anime.stream(film[0]!.key, signal())).resolves.toMatchObject({ format: 'mp4' });
+  });
+});
+
+describe('titles of its own', () => {
+  const asked = (name: string): string[] =>
+    m
+      .stats()
+      .requests.filter((r) => r.name === name && r.resource === 'stream')
+      .map((r) => decodeURIComponent(r.path.split('/stream/')[1]!));
+
+  it('lists its own titles of any type beside the IMDb ones, and gives their pages, numbered', async () => {
+    const e = await add({ url: m.manifest('own') });
+    // A list that needs a search is no row.
+    expect(e.offers).toMatchObject({ video: true, rows: 2 });
+    const own = await openSource(e);
+    expect(await own.catalogs!()).toEqual([
+      { key: 'channel/channels', name: 'Channels', type: 'series' },
+      { key: 'tv/live', name: 'Live', type: 'movie' },
+    ]);
+    const items = await own.catalog!('channel/channels', 0, signal());
+    expect(items.map((i) => i.imdb ?? i.own)).toEqual([
+      { source: e.id, type: 'channel', id: 'mock:chan' },
+      { source: e.id, type: 'channel', id: 'mock:show' },
+      'tt0133093',
+    ]);
+    // Videos without seasons: one season, oldest first; with seasons, in their order.
+    const chan = await own.meta!('channel', 'mock:chan', signal());
+    expect(chan).toMatchObject({ name: 'Mock Channel', type: 'series', description: 'Videos of a channel.' });
+    expect(chan.videos.map((v) => [v.season, v.episode, v.id, v.name])).toEqual([
+      [1, 1, 'mock:chan:v1', 'First'],
+      [1, 2, 'mock:chan:v2', 'Second'],
+      [1, 3, 'mock:chan:v3', 'Third'],
+    ]);
+    expect(chan.videos[0]).toMatchObject({ still: 'https://example.org/v1.png', released: '2024-01-01' });
+    const show = await own.meta!('channel', 'mock:show', signal());
+    expect(show).toMatchObject({ year: 2019, runtime: 45, genres: ['Drama'] });
+    expect(show.videos.map((v) => [v.season, v.episode])).toEqual([
+      [1, 1],
+      [1, 2],
+      [2, 1],
+    ]);
+    expect(await own.meta!('tv', 'mock:live', signal())).toMatchObject({ type: 'movie', videos: [] });
+    await expect(own.meta!('channel', 'mock:none', signal())).rejects.toMatchObject({ reason: 'not-a-source' });
+  });
+
+  it('is played by its own id, an episode by its video id, from add-ons that take it', async () => {
+    const e = await add({ url: m.manifest('own') });
+    const own = await openSource(e);
+    const ref = { source: e.id, type: 'channel', id: 'mock:chan' };
+    const ep = { type: 'series' as const, titles: ['Mock Channel'], season: 1, episode: 2, own: ref };
+    expect(await own.find(ep, signal())).toHaveLength(1);
+    await own.find(
+      { type: 'movie', titles: ['Mock Live'], own: { source: e.id, type: 'tv', id: 'mock:live' } },
+      signal(),
+    );
+    expect(asked('own')).toEqual(['channel/mock:chan:v2.json', 'tv/mock:live.json']);
+    // One that takes neither the type nor the ids is not asked.
+    const simple = await openSource(await add({ url: m.manifest('simple') }));
+    expect(await simple.find(ep, signal())).toEqual([]);
+    expect(m.count('simple')).toBe(0);
+  });
+
+  it('searches the lists that take a search, each title once', async () => {
+    const own = await openSource(await add({ url: m.manifest('own') }));
+    const found = await own.search!('mock', signal());
+    expect(found.map((i) => i.own?.id)).toEqual(['mock:chan', 'mock:show']);
+    expect(m.count('own', 'catalog')).toBe(2);
+    expect(await own.search!('  ', signal())).toEqual([]);
+  });
+
+  it('reads the manifest of a link saved before again, once', async () => {
+    const e = await add({ url: m.manifest('own') });
+    const { v: _v, meta: _m, ...old } = (await secretGet<Record<string, unknown>>(e.id))!;
+    await secretSet(e.id, old);
+    const before = m.count('own', 'manifest');
+    const own = await openSource(e);
+    expect(await own.meta!('tv', 'mock:live', signal())).toMatchObject({ name: 'Mock Live' });
+    await own.catalogs!();
+    expect(m.count('own', 'manifest')).toBe(before + 1);
   });
 });
 

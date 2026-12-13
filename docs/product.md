@@ -23,6 +23,9 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Hide unavailable** (Settings › Sources, per profile, off by default) hides catalog titles none of the sources has,
   everywhere but the Library. Titles whose availability cannot be known stay visible.
 - Cards in view get their title page's logo and backdrop once scrolling stops, from the catalog only, never a source.
+- **Add-ons' lists** are Home rows of any kind (films, series, anime, YouTube-like channels, live TV). A title only an
+  add-on knows opens a page made from what the add-on says (its videos as episodes) and plays from that add-on.
+  Search shows such titles too, "From add-ons", from the add-ons that can search.
 
 ## Playing
 

@@ -435,6 +435,13 @@ versions.
   season split in parts, Kitsu's episode counts; an entry numbered from the first episode takes the episode's number
   across seasons (`TitleQuery.absolute`, from the details' season sizes). Asked only for such an add-on, kept for the
   session, public ids only.
+- **Add-ons' own titles**: an add-on list of any type (channels, live TV, anime…) shows, beside its IMDb titles, the
+  ones it gives a page of (`meta` resource); they are `addon:<source>:<type>:<id>` in the app, and
+  state/addon-titles.ts answers `title`/`episodes` for them from `Source.meta` (videos numbered: the add-on's seasons,
+  else one season oldest first), every other id going to the catalog. Play asks the add-on whose list gave the title,
+  and any other whose stream resource takes its type and id prefix, by the title's id or the episode's video id. A
+  list that takes a search is asked by Search ("From add-ons": only their own titles, as the IMDb ones are the
+  catalog's). A link saved before these were kept reads its manifest again once (`Saved.v`).
 - **The same add-on again**: an entry keeps its manifest id as `key` (not a credential). A new link whose key one of
   the profile's entries has comes back from `addSource` as `{ twin }` before anything is saved; Replace adds it again
   with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check. Add-ons saved

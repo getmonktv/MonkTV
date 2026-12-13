@@ -45,6 +45,17 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   }),
   prefixes: base('prefixes', { idPrefixes: ['mock:'] }),
   tmdb: base('tmdb', { idPrefixes: ['tmdb:'] }),
+  // Titles of its own (mock: ids): channels with videos (searchable), and live channels.
+  own: base('own', {
+    types: ['channel', 'tv'],
+    idPrefixes: ['mock:'],
+    resources: ['catalog', 'meta', 'stream'],
+    catalogs: [
+      { type: 'channel', id: 'channels', name: 'Channels', extra: [{ name: 'search' }] },
+      { type: 'tv', id: 'live', name: 'Live' },
+      { type: 'channel', id: 'find', name: 'Find', extra: [{ name: 'search', isRequired: true }] },
+    ],
+  }),
   // Anime only, by Kitsu id, under its own type.
   anime: base('anime', { types: ['anime'], idPrefixes: ['kitsu'] }),
   // As the SDK does: the configured manifest no longer says that it needs a configuration.
@@ -258,7 +269,53 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
   }
 }
 
+/** The 'own' add-on's titles: a channel whose videos have no seasons (newest first, as channels list them), a series
+ *  with seasons, a live channel, and an IMDb title. */
+const OWN_METAS: Record<string, Record<string, unknown>> = {
+  'mock:chan': {
+    id: 'mock:chan',
+    type: 'channel',
+    name: 'Mock Channel',
+    poster: 'https://example.org/chan.png',
+    description: 'Videos of a channel.',
+    videos: [
+      { id: 'mock:chan:v3', title: 'Third', released: '2024-03-01T00:00:00.000Z' },
+      { id: 'mock:chan:v2', title: 'Second', released: '2024-02-01T00:00:00.000Z' },
+      {
+        id: 'mock:chan:v1',
+        title: 'First',
+        released: '2024-01-01T00:00:00.000Z',
+        thumbnail: 'https://example.org/v1.png',
+      },
+    ],
+  },
+  'mock:show': {
+    id: 'mock:show',
+    type: 'channel',
+    name: 'Mock Show',
+    releaseInfo: '2019-',
+    genres: ['Drama'],
+    runtime: '45 min',
+    videos: [
+      { id: 'mock:show:2:1', title: 'Two one', season: 2, episode: 1 },
+      { id: 'mock:show:1:2', title: 'One two', season: 1, episode: 2 },
+      { id: 'mock:show:1:1', title: 'One one', season: 1, episode: 1 },
+    ],
+  },
+  'mock:live': { id: 'mock:live', type: 'tv', name: 'Mock Live', logo: 'https://example.org/live.png' },
+};
+
 function catalogPage(id: string, extra: Record<string, string>) {
+  if (id === 'channels' || id === 'find') {
+    const metas = [
+      { id: 'mock:chan', type: 'channel', name: 'Mock Channel', poster: 'https://example.org/chan.png' },
+      { id: 'mock:show', type: 'channel', name: 'Mock Show' },
+      { id: 'other:x', type: 'channel', name: 'Not its own' },
+      { id: 'tt0133093', type: 'channel', name: 'The Matrix' },
+    ];
+    return { metas: extra.search ? metas.filter((m) => m.name.toLowerCase().indexOf(extra.search!) >= 0) : metas };
+  }
+  if (id === 'live') return { metas: [{ id: 'mock:live', type: 'tv', name: 'Mock Live' }] };
   if (extra.search)
     return { metas: extra.search === 'a & b=c/è' ? [{ id: 'tt0000009', type: 'movie', name: 'Found' }] : [] };
   const skip = Number(extra.skip ?? 0),
@@ -342,7 +399,8 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
     const entry = Object.prototype.hasOwnProperty.call(MANIFESTS, name) ? MANIFESTS[name] : undefined;
     const last = seg[seg.length - 1] ?? '';
     const at = seg.findIndex(
-      (s, i) => i > 0 && (s === 'stream' || s === 'catalog' || s === 'subtitles') && seg.length - i >= 3,
+      (s, i) =>
+        i > 0 && (s === 'stream' || s === 'catalog' || s === 'subtitles' || s === 'meta') && seg.length - i >= 3,
     );
     const resource =
       last === 'manifest.json' ? 'manifest' : at > 0 ? seg[at]! : last === 'configure' ? 'configure' : 'unknown';
@@ -384,6 +442,11 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
     if (resource === 'catalog') {
       const extra = seg.length - at > 3 ? Object.fromEntries(new URLSearchParams(last.slice(0, -5))) : {};
       json(catalogPage(decodeURIComponent(seg[at + 2]!.replace(/\.json$/, '')), extra));
+      return;
+    }
+    if (resource === 'meta') {
+      const meta = OWN_METAS[decodeURIComponent(seg[at + 2]!.replace(/\.json$/, ''))];
+      json(meta ? { meta } : { meta: null }, meta ? 200 : 404);
       return;
     }
     if (resource === 'subtitles' && name === 'polyglot') {

@@ -117,6 +117,7 @@ import {
   type RecentStore,
 } from './model';
 import { strings } from './strings';
+import { searchAddons } from '../home/addons';
 
 const FIELD = 'search-field';
 const CELL = 'search-t';
@@ -322,6 +323,19 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       }),
     [catalog],
   );
+
+  // What the add-ons' own searches found: apart, as they answer later than the catalog.
+  const [addonFound, setAddonFound] = useState<{ q: string; titles: readonly Title[] } | undefined>();
+  useEffect(() => {
+    if (!query) return undefined;
+    const ctl = new AbortController();
+    searchAddons(query, ctl.signal).then(
+      (titles) => setAddonFound({ q: query, titles }),
+      () => undefined,
+    );
+    return () => ctl.abort();
+  }, [query]);
+  const addonHits = addonFound && addonFound.q === query ? addonFound.titles : NONE;
 
   // ── Discover: the kind and the filters (the field empty) ──
   const [kind, setKind] = useState<Kind>(saved?.kind ?? (scope.kind === 'series' ? 'series' : 'movie'));
@@ -582,9 +596,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         : scope.kind === 'library'
           ? libraryHits.length
           : undefined;
-  const nothing = !!query && liveDone && current && !failed && !liveFound && !ranked.length && !people.length;
+  const nothing =
+    !!query && liveDone && current && !failed && !liveFound && !ranked.length && !people.length && !addonHits.length;
   const found = (): number | undefined =>
-    current ? ranked.length + people.length + foundLive.current.n + libraryHits.length : undefined;
+    current ? ranked.length + people.length + foundLive.current.n + libraryHits.length + addonHits.length : undefined;
 
   // ── Actions ──
   const leave = useCallback(() => {
@@ -710,6 +725,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       const list = known(p);
       if (list.length) titles.push(titleRow(`search-person-${p.id}`, p.name, list));
     }
+    if (addonHits.length) titles.push(titleRow('search-addons', t.addons, addonHits));
     const channelList = rowsOf(channels.map((m) => m.row));
     const channelRow: Block | undefined = channels.length
       ? {
@@ -832,6 +848,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     ranked,
     byType,
     people,
+    addonHits,
     credits,
     channels,
     live.data.sources,

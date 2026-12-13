@@ -12,26 +12,43 @@ import { formatOfExt } from '../core/match';
 import { best, containerOfName, described, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
 import { kitsuOf } from './anime';
-import { forget, memoRecent, saved, secretSet } from '../core/store';
+import { forget, memo, memoRecent, saved, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
-import { obj } from '../core/util';
+import { abortError, obj } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
 import { playTorrent, type Torrent, torrentOf, torrentsOn } from './torrent';
-import type { AddonCatalog, Candidate, CatalogItem, Offers, Source, SourceEntry, TitleQuery } from '../types';
+import type {
+  AddonCatalog,
+  AddonMeta,
+  AddonVideo,
+  Candidate,
+  CatalogItem,
+  Offers,
+  OwnId,
+  Source,
+  SourceEntry,
+  TitleQuery,
+} from '../types';
 
 /** Where a resource is answered: its types, and the id prefixes it knows. */
 interface Res {
   types: string[];
   prefixes?: string[];
 }
+/** What is kept now; a link saved before reads its manifest again once (catalogs of every type, search, meta). */
+const SAVED = 2;
 /** `types` and `prefixes` are the stream resource's (types [] when the add-on has none). */
 interface Saved extends Res {
   url: string;
+  v?: typeof SAVED;
   adult?: boolean;
   subs?: Res;
-  /** Its catalogs that need nothing but a page number: type and id as the add-on names them. */
-  catalogs?: Array<{ type: 'movie' | 'series'; id: string; name: string }>;
+  /** Where it gives pages of its own titles. */
+  meta?: Res;
+  /** Its catalogs that need nothing but a page number or a search: type and id as the add-on names them. `search`: it
+   *  takes one; `searchOnly`: it needs one (no row). */
+  catalogs?: Array<{ type: string; id: string; name: string; search?: true; searchOnly?: true }>;
   /** It must be configured before it works (behaviorHints.configurationRequired). */
   setup?: boolean;
   /** It has a configure page (behaviorHints.configurable). */
@@ -47,15 +64,16 @@ const BUILTIN: Record<string, Saved> = {
   },
 };
 
-/** What an add-on gives: video when its stream resource takes films or series. */
+/** What an add-on gives: video when it has streams of any type (films, series, channels…). */
 function offersOf(s: Saved): Offers {
   // An anime add-on's own type covers its films and its series.
   const anime = s.types.indexOf('anime') >= 0;
-  const o: Offers = { video: anime || s.types.some((t) => t === 'movie' || t === 'series') };
+  const o: Offers = { video: s.types.length > 0 };
   if (anime || s.types.indexOf('movie') >= 0) o.films = true;
   if (anime || s.types.indexOf('series') >= 0) o.series = true;
   if (s.subs && s.subs.types.length) o.subtitles = true;
-  if (s.catalogs?.length) o.rows = s.catalogs.length;
+  const rows = (s.catalogs ?? []).filter((c) => !c.searchOnly).length;
+  if (rows) o.rows = rows;
   if (s.setup) o.setup = true;
   if (s.setup || s.configurable) o.configurable = true;
   return o;
@@ -80,19 +98,37 @@ function resource(m: J, name: string): Res | undefined {
   return undefined;
 }
 
-/** The catalogs a row can show: a film or series list that needs no genre or search, only (at most) a page. */
+const TYPE_RE = /^[a-z][\w-]{0,30}$/i;
+
+/** How a type's titles show: one video (a film, a live channel) or episodes (a series, a channel's videos…). */
+const shownAs = (type: string): 'movie' | 'series' =>
+  type === 'movie' || type === 'tv' || type === 'events' ? 'movie' : 'series';
+
+/** The catalogs a row or a search can use: any type, needing nothing but (at most) a page or a search. */
 function catalogsOf(m: J): Saved['catalogs'] {
   const out: NonNullable<Saved['catalogs']> = [];
   for (const v of Array.isArray(m.catalogs) ? m.catalogs : []) {
     const c = obj(v);
-    const type = c.type === 'movie' || c.type === 'series' ? c.type : undefined;
+    const type = text(c.type);
     const id = text(c.id),
       name = text(c.name);
-    const required = (Array.isArray(c.extra) ? c.extra : []).some(
-      (e) => obj(e).isRequired === true && obj(e).name !== 'skip',
-    );
-    if (!type || !id || !name || required || (strings(c.extraRequired) ?? []).length) continue;
-    out.push({ type, id, name: name.slice(0, 80) });
+    if (!type || !TYPE_RE.test(type) || !id || !name) continue;
+    // Its extras (the protocol's object form, or the older name lists), and which it cannot do without.
+    const extra = (Array.isArray(c.extra) ? c.extra : []).map(obj);
+    const takes = extra.map((e) => e.name).concat(strings(c.extraSupported) ?? []);
+    const needs = extra
+      .filter((e) => e.isRequired === true)
+      .map((e) => e.name)
+      .concat(strings(c.extraRequired) ?? [])
+      .filter((n) => n !== 'skip');
+    if (needs.some((n) => n !== 'search')) continue;
+    out.push({
+      type,
+      id,
+      name: name.slice(0, 80),
+      ...(takes.indexOf('search') >= 0 || needs.length ? { search: true as const } : {}),
+      ...(needs.length ? { searchOnly: true as const } : {}),
+    });
     if (out.length >= MAX_CATALOGS) break;
   }
   return out.length ? out : undefined;
@@ -109,8 +145,18 @@ function at(url: string, path: string): string {
 async function videoId(
   q: TitleQuery,
   r: Res | undefined,
+  source: string,
   signal: AbortSignal,
 ): Promise<{ type: string; vid: string } | undefined> {
+  // A title of an add-on's own: the add-on whose list gave it, and any other that takes its ids.
+  if (q.own) {
+    const own = q.own;
+    if (!r || r.types.indexOf(own.type) < 0) return undefined;
+    if (own.source !== source && !r.prefixes?.some((p) => own.id.indexOf(p) === 0)) return undefined;
+    if (q.type === 'movie') return { type: own.type, vid: own.id };
+    const video = (await metaAt(own, signal)).videos.find((v) => v.season === q.season && v.episode === q.episode);
+    return video ? { type: own.type, vid: video.id } : undefined;
+  }
   const episode =
     q.type === 'movie' ? '' : typeof q.season === 'number' && q.episode ? `:${q.season}:${q.episode}` : undefined;
   if (!r || episode === undefined) return undefined;
@@ -134,9 +180,11 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const key = text(m.id);
   if (!key || !name || !Array.isArray(m.resources))
     throw new SourceError('not-a-source', 'This link is not a Stremio add-on manifest.');
-  const saved: Saved = Object.assign({ url }, resource(m, 'stream') ?? { types: [] });
+  const saved: Saved = { url, v: SAVED, ...(resource(m, 'stream') ?? { types: [] }) };
   const subs = resource(m, 'subtitles');
   if (subs) saved.subs = subs;
+  const meta = resource(m, 'meta');
+  if (meta) saved.meta = meta;
   const catalogs = resource(m, 'catalog') && catalogsOf(m);
   if (catalogs) saved.catalogs = catalogs;
   const hints = obj(m.behaviorHints);
@@ -361,28 +409,128 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
  */
 const keepsOwnOrder = (name: string, url: string): boolean => /aiostreams/i.test(`${name} ${url}`);
 
-/** A catalog page's titles that the public catalogs know (IMDb ids), in the add-on's order. */
-function itemsOf(json: unknown, type: 'movie' | 'series'): CatalogItem[] {
+const IMDB_RE = /^tt\d{1,15}$/;
+const MAX_VIDEOS = 2000;
+const webLinkOf = (v: unknown): string | undefined => {
+  const s = text(v);
+  return s && /^https?:\/\//i.test(s) ? s : undefined;
+};
+const yearOf = (o: J): number | undefined => {
+  const y = /\b(19|20)\d{2}\b/.exec(text(o.releaseInfo) ?? String(o.year ?? ''));
+  return y ? Number(y[0]) : undefined;
+};
+
+/** Whether the add-on gives the page of a title it names so. */
+const hasMeta = (s: Saved, type: string, id: string): boolean =>
+  !!s.meta && s.meta.types.indexOf(type) >= 0 && (!s.meta.prefixes || s.meta.prefixes.some((p) => id.indexOf(p) === 0));
+
+/** A catalog page's titles in the add-on's order: those the public catalogs know (IMDb ids), and its own ones it
+ *  gives a page of. */
+function itemsOf(json: unknown, type: string, source: string, s: Saved): CatalogItem[] {
   const out: CatalogItem[] = [];
   for (const v of Array.isArray(obj(json).metas) ? (obj(json).metas as unknown[]).slice(0, MAX_ITEMS) : []) {
     const o = obj(v);
-    const imdb = text(o.imdb_id) ?? text(o.id);
     const name = text(o.name);
-    if (!imdb || !/^tt\d{1,15}$/.test(imdb) || !name) continue;
-    const item: CatalogItem = { imdb, type, name: name.slice(0, 200) };
-    const poster = text(o.poster);
-    if (poster && /^https?:\/\//i.test(poster)) item.poster = poster;
-    const year = /\b(19|20)\d{2}\b/.exec(text(o.releaseInfo) ?? String(o.year ?? ''));
-    if (year) item.year = Number(year[0]);
+    const metaId = text(o.id);
+    const imdb = [text(o.imdb_id), metaId].find((x) => x && IMDB_RE.test(x));
+    const own = !imdb && metaId && metaId.length <= 200 && hasMeta(s, type, metaId);
+    if (!name || (!imdb && !own)) continue;
+    const item: CatalogItem = imdb
+      ? { imdb, type: shownAs(type), name: name.slice(0, 200) }
+      : { own: { source, type, id: metaId! }, type: shownAs(type), name: name.slice(0, 200) };
+    const poster = webLinkOf(o.poster);
+    if (poster) item.poster = poster;
+    const year = yearOf(o);
+    if (year) item.year = year;
     out.push(item);
   }
   return out;
 }
 
+/** An add-on's page of a title: what it says of it, and its videos numbered (the add-on's seasons and episodes when
+ *  each has them, else one season in release order, oldest first). */
+function metaOf(json: unknown): AddonMeta {
+  const m = obj(obj(json).meta);
+  const name = text(m.name);
+  if (!name) throw new SourceError('not-a-source', 'The add-on has no page for this title.');
+  const raw = (Array.isArray(m.videos) ? m.videos : []).slice(0, MAX_VIDEOS).map(obj);
+  const all = raw.flatMap((v): AddonVideo[] => {
+    const id = text(v.id);
+    if (!id) return [];
+    const released = text(v.released);
+    const day = released && /^\d{4}-\d{2}-\d{2}/.exec(released)?.[0];
+    const still = webLinkOf(v.thumbnail);
+    const overview = text(v.overview) ?? text(v.description);
+    return [
+      {
+        id,
+        season: typeof v.season === 'number' ? v.season : NaN,
+        episode: typeof v.episode === 'number' ? v.episode : typeof v.number === 'number' ? v.number : NaN,
+        name: (text(v.title) ?? text(v.name) ?? '').slice(0, 200),
+        ...(overview ? { overview: overview.slice(0, 2000) } : {}),
+        ...(still ? { still } : {}),
+        ...(day ? { released: day } : {}),
+      },
+    ];
+  });
+  const numbered = all.every((v) => v.season >= 0 && v.episode >= 1);
+  const videos = numbered
+    ? all.sort((a, b) => a.season - b.season || a.episode - b.episode)
+    : all
+        .map((v, i) => ({ v, i }))
+        .sort((a, b) => (a.v.released ?? '').localeCompare(b.v.released ?? '') || b.i - a.i)
+        .map(({ v }, i) => ({ ...v, season: 1, episode: i + 1 }));
+  const genres = strings(m.genres)?.slice(0, 5);
+  const runtime = /(\d{1,3})\s*(?:min|m\b)/i.exec(text(m.runtime) ?? '');
+  const rating = Number(text(m.imdbRating));
+  const poster = webLinkOf(m.poster),
+    background = webLinkOf(m.background),
+    logo = webLinkOf(m.logo),
+    description = text(m.description),
+    year = yearOf(m);
+  return {
+    name: name.slice(0, 200),
+    // A page with videos is a series, whatever its type; one without is played by its own id.
+    type: videos.length && !(videos.length === 1 && videos[0]!.id === text(m.id)) ? 'series' : 'movie',
+    videos: videos.length === 1 && videos[0]!.id === text(m.id) ? [] : videos,
+    ...(poster ? { poster } : {}),
+    ...(background ? { background } : {}),
+    ...(logo ? { logo } : {}),
+    ...(description ? { description: description.slice(0, 4000) } : {}),
+    ...(year ? { year } : {}),
+    ...(genres?.length ? { genres } : {}),
+    ...(runtime ? { runtime: Number(runtime[1]) } : {}),
+    ...(rating > 0 && rating <= 10 ? { rating } : {}),
+  };
+}
+
+/** A saved add-on as kept now: one saved before reads its manifest again, once a session (on failure, as it was). */
+async function savedOf(id: string): Promise<Saved> {
+  const builtin = BUILTIN[id];
+  if (builtin) return builtin;
+  const s = await saved<Saved>(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
+  if (s.v === SAVED) return s;
+  return memo(id, 'upgrade', async () => {
+    const p = await probe({ kind: 'stremio', score: 0, data: { url: s.url } }, new AbortController().signal);
+    await p.save(id);
+    forget(id, 'saved');
+    return saved<Saved>(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
+  }).catch(() => s);
+}
+
+/** The page of an add-on's own title, from the add-on whose list gave it; kept with its recent titles. */
+async function metaAt(own: OwnId, signal: AbortSignal): Promise<AddonMeta> {
+  const s = await savedOf(own.source);
+  if (!hasMeta(s, own.type, own.id)) throw new SourceError('not-a-source', 'The add-on has no page for this title.');
+  const url = at(s.url, `meta/${own.type}/${encodeURIComponent(own.id)}.json`);
+  return memoRecent(own.source, `m:${own.type}/${own.id}`, async () =>
+    metaOf(await getJson(url, { signal, scope: own.source, timeout: 15_000 })),
+  );
+}
+
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const addon = async (): Promise<Saved> =>
-    BUILTIN[id] ?? saved(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
+  const addon = (): Promise<Saved> => savedOf(id);
 
   /** Asks the add-on for one title's streams, always over the network. */
   async function ask(type: string, vid: string, signal: AbortSignal): Promise<AddonStream[]> {
@@ -392,7 +540,7 @@ export function open(entry: SourceEntry): Source {
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
     const s = await addon();
-    const asked = await videoId(q, s, signal);
+    const asked = await videoId(q, s, id, signal);
     if (!asked) return [];
     const { type, vid } = asked;
     const found = await memoRecent(id, `q:${type}/${vid}`, () => ask(type, vid, signal));
@@ -427,13 +575,13 @@ export function open(entry: SourceEntry): Source {
       // Streams come per episode, so the first stands for the series; an empty one says nothing of the others.
       const episode = q.type === 'series' ? { ...q, season: 1, episode: 1, absolute: 1 } : q;
       // No id it takes: there is nothing to ask.
-      if (!(await videoId(episode, await addon(), signal))) return undefined;
+      if (!(await videoId(episode, await addon(), id, signal))) return undefined;
       if ((await find(episode, signal)).length) return true;
       return q.type === 'movie' ? false : undefined;
     },
     async subtitles(q: TitleQuery, signal: AbortSignal) {
       const s = await addon();
-      const asked = await videoId(q, s.subs, signal);
+      const asked = await videoId(q, s.subs, id, signal);
       if (!asked) return [];
       const { type, vid } = asked;
       const url = at(s.url, `subtitles/${type}/${encodeURIComponent(vid)}.json`);
@@ -442,18 +590,49 @@ export function open(entry: SourceEntry): Source {
       );
     },
     async catalogs(): Promise<AddonCatalog[]> {
-      return ((await addon()).catalogs ?? []).map((c) => ({ key: `${c.type}/${c.id}`, name: c.name, type: c.type }));
+      return ((await addon()).catalogs ?? [])
+        .filter((c) => !c.searchOnly)
+        .map((c) => ({ key: `${c.type}/${c.id}`, name: c.name, type: shownAs(c.type) }));
     },
     async catalog(key: string, skip: number, signal: AbortSignal): Promise<CatalogItem[]> {
       const s = await addon();
-      const c = (s.catalogs ?? []).find((x) => `${x.type}/${x.id}` === key);
+      const c = (s.catalogs ?? []).find((x) => `${x.type}/${x.id}` === key && !x.searchOnly);
       if (!c) return [];
       const page = skip > 0 ? `/skip=${skip}` : '';
       const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
-      return itemsOf(await getJson(url, { signal, scope: id, timeout: 15_000 }), c.type);
+      return itemsOf(await getJson(url, { signal, scope: id, timeout: 15_000 }), c.type, id, s);
     },
+    async search(query: string, signal: AbortSignal): Promise<CatalogItem[]> {
+      const s = await addon();
+      const words = query.trim().slice(0, 100);
+      if (!words) return [];
+      // Every list that takes a search, at once; one that fails gives nothing.
+      const pages = await Promise.all(
+        (s.catalogs ?? [])
+          .filter((c) => c.search)
+          .map((c) => {
+            const url = at(
+              s.url,
+              `catalog/${c.type}/${encodeURIComponent(c.id)}/search=${encodeURIComponent(words)}.json`,
+            );
+            return getJson(url, { signal, scope: id, timeout: 15_000 }).then(
+              (j) => itemsOf(j, c.type, id, s),
+              () => [],
+            );
+          }),
+      );
+      if (signal.aborted) throw abortError();
+      const seen = new Set<string>();
+      return pages.flat().filter((i) => {
+        const k = i.imdb ?? `${i.own!.type}/${i.own!.id}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    },
+    meta: (type: string, metaId: string, signal: AbortSignal) => metaAt({ source: id, type, id: metaId }, signal),
     async stream(key: string, signal: AbortSignal) {
-      const title = /^(movie|series|anime)\/([^/]+)\//.exec(key);
+      const title = /^([a-z][\w-]*)\/([^/]+)\//i.exec(key);
       if (!title) throw new StreamError('not-found', 'This stream is not from this add-on.');
       const type = title[1]!,
         vid = title[2]!;

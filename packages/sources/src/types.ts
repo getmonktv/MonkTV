@@ -116,6 +116,18 @@ export interface TitleQuery {
   episode?: number;
   /** The episode's number counted from the series' first (seasons before it added up): anime add-ons number them so. */
   absolute?: number;
+  /** A title of an add-on's own (an id the public catalogs do not know): the add-on whose list gave it, the type and
+   *  the id it names it by. Add-ons that take such ids are asked by it (an episode by its video's id). */
+  own?: OwnId;
+}
+
+/** An add-on's own name for a title. */
+export interface OwnId {
+  /** The source whose list gave it. */
+  source: string;
+  /** The add-on's type ('movie', 'series', 'channel', 'tv', 'anime'…). */
+  type: string;
+  id: string;
 }
 
 /** What is known of a candidate's video without opening it: read from its name and from the metadata its source sends
@@ -332,6 +344,10 @@ export interface Source {
   catalogs?(): Promise<AddonCatalog[]>;
   /** A page of a list, from `skip`. */
   catalog?(key: string, skip: number, signal: AbortSignal): Promise<CatalogItem[]>;
+  /** Its lists' answers to a search (the lists that take one), [] when none does. */
+  search?(query: string, signal: AbortSignal): Promise<CatalogItem[]>;
+  /** The page of one of its own titles (`own.type`, `own.id`). Throws SourceError 'not-a-source' when it has none. */
+  meta?(type: string, id: string, signal: AbortSignal): Promise<AddonMeta>;
   /** Refreshes lists, the VOD match index and the guide. Never opens a stream. `progress` hears how far it is, at most
    *  4 times a second. */
   sync?(signal: AbortSignal, progress?: (p: SyncProgress) => void): Promise<void>;
@@ -392,16 +408,49 @@ export interface AddonCatalog {
   /** Opaque, stable for the add-on. */
   key: string;
   name: string;
+  /** How its titles show: a film (one video, also a live channel) or a series (episodes, also a channel's videos). */
   type: 'movie' | 'series';
 }
 
-/** A title of an add-on's list: one the public catalogs know by its IMDb id. */
+/** A title of an add-on's list or search: one the public catalogs know by its IMDb id (`imdb`), or one of the
+ *  add-on's own (`own`), whose page comes from the add-on (`Source.meta`). */
 export interface CatalogItem {
-  imdb: string;
+  imdb?: string;
+  own?: OwnId;
   type: 'movie' | 'series';
   name: string;
   poster?: string;
   year?: number;
+}
+
+/** An add-on's page of one of its own titles. */
+export interface AddonMeta {
+  name: string;
+  type: 'movie' | 'series';
+  poster?: string;
+  background?: string;
+  logo?: string;
+  description?: string;
+  year?: number;
+  genres?: string[];
+  /** Minutes. */
+  runtime?: number;
+  /** 0..10. */
+  rating?: number;
+  /** Its episodes or videos in order, numbered: by the add-on's season and episode, else one season in its order. */
+  videos: AddonVideo[];
+}
+
+export interface AddonVideo {
+  /** What add-ons are asked by for this episode. */
+  id: string;
+  season: number;
+  episode: number;
+  name: string;
+  overview?: string;
+  still?: string;
+  /** ISO date. */
+  released?: string;
 }
 
 export type FindResult = { candidates: Candidate[] } | { error: SourceError };

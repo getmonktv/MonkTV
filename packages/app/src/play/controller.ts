@@ -26,6 +26,7 @@ import type {
 } from '@monktv/sources';
 import { releaseFit, releaseOf } from '@monktv/sources';
 import { channelKey, titleKey, type LastUsed, type UserStore } from '../state/user';
+import { ownOf } from '../state/addon-titles';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
 /** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
@@ -390,6 +391,8 @@ export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): Title
   if (t.tmdb !== undefined) q.tmdb = t.tmdb;
   if (t.imdb) q.imdb = t.imdb;
   if (t.year) q.year = t.year;
+  const own = ownOf(t.id);
+  if (own) q.own = own;
   if (ep?.season !== undefined) q.season = ep.season;
   if (ep?.episode !== undefined) q.episode = ep.episode;
   // Counted across seasons when the details give their sizes (specials, season 0, aside).

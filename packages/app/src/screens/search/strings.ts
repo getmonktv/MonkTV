@@ -22,6 +22,8 @@ export const strings: Dict<{
   /** Result rows: {n} is how many. */
   top: string;
   movies: string;
+  /** What add-ons' own searches found. */
+  addons: string;
   /** Under a result: what it is, then its year ("Movie · 2013"). */
   movie: string;
   show: string;
@@ -63,6 +65,7 @@ export const strings: Dict<{
     },
     top: 'Top results ({n})',
     movies: 'Movies ({n})',
+    addons: 'From add-ons ({n})',
     movie: 'Movie',
     show: 'Series',
     series: 'Series ({n})',
@@ -103,6 +106,7 @@ export const strings: Dict<{
     },
     top: 'Risultati principali ({n})',
     movies: 'Film ({n})',
+    addons: 'Dagli add-on ({n})',
     movie: 'Film',
     show: 'Serie',
     series: 'Serie ({n})',

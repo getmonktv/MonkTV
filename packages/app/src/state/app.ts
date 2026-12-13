@@ -28,6 +28,7 @@ import { createProfiles, draftOf, dropOldAccounts, listsKey, settingsKey, userKe
 import { createLists } from './lists';
 import { createSettings, orderNames, type OpenGroups, type Settings } from './settings';
 import { createSources } from './sources';
+import { withAddonTitles } from './addon-titles';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
 
@@ -94,7 +95,11 @@ export function getCatalog(): Catalog {
   if (!made || made.id !== id) {
     made = {
       id,
-      catalog: createCatalog(key ? { tmdbKey: key, language, store: catalogStore } : { language, store: catalogStore }),
+      // Add-ons' own titles have their pages from the add-on.
+      catalog: withAddonTitles(
+        createCatalog(key ? { tmdbKey: key, language, store: catalogStore } : { language, store: catalogStore }),
+        (sourceId) => sources.get(sourceId),
+      ),
     };
   }
   return made.catalog;
