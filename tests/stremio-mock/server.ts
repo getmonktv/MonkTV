@@ -157,7 +157,7 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
             ...file,
             name: 'Mock 1080p',
             description: `${RELEASE}\nMock answer ${n}`,
-            behaviorHints: { ...file.behaviorHints, filename: `${RELEASE}.mp4` },
+            behaviorHints: { ...file.behaviorHints, filename: `${RELEASE}.mp4`, videoHash: 'ABCDEF0123456789' },
           },
         ],
       };
@@ -451,6 +451,11 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
     }
     if (resource === 'subtitles' && name === 'polyglot') {
       json({ subtitles: POLYGLOT.map((lang, i) => ({ id: `p${i}`, url: `${origin}/media/subs.srt?p=${i}`, lang })) });
+      return;
+    }
+    // Asked with the file's hash (the protocol's extra): the file made for it, as OpenSubtitles marks it.
+    if (resource === 'subtitles' && seg.length - at > 3 && last.indexOf('videoHash=') === 0) {
+      json({ subtitles: [{ id: 'h', url: `${origin}/media/subs.srt?hash`, lang: 'eng', m: 'h' }] });
       return;
     }
     if (resource === 'subtitles') {

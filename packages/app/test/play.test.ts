@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Catalog, Episode, Title } from '@monktv/catalog';
 import { NO_ADJUSTMENTS, StreamError } from '@monktv/player/types';
-import type { FailReason, OpenResult, Playback, PlaybackState, Stream } from '@monktv/player/types';
+import type { FailReason, OpenResult, Playback, PlaybackState, Stream, Subtitle } from '@monktv/player/types';
 import type {
   Candidate,
   Channel,
@@ -322,6 +322,47 @@ describe('play controller: title walk', () => {
     await done;
     expect(playback.opened[0]!.subtitles!.map((x) => x.url).slice(0, 3)).toEqual(['it1', 'it0', 'en5']);
     expect(playback.opened[0]!.subtitles![2]!.matches).toBe(true);
+  });
+
+  it("asks again by the file's hash when its add-on gave it: those made for the file come first", async () => {
+    const a = source('a');
+    const asked: Array<TitleQuery['video']> = [];
+    const sub = (url: string, more: Partial<Subtitle> = {}): Subtitle => ({
+      url,
+      label: '',
+      language: 'eng',
+      format: 'srt',
+      ...more,
+    });
+    const { ctl, playback, find } = setup(
+      [a],
+      {
+        a: {
+          candidates: [
+            cand('a1', { label: 'Sintel.2010.1080p.BluRay.x264-GROUPA', videoHash: '0123456789abcdef', sizeBytes: 42 }),
+          ],
+        },
+      },
+      {},
+      {
+        subtitles: async (q) => {
+          asked.push(q.video);
+          return q.video
+            ? [sub('hash', { exact: true }), sub('timed', { release: 'Sintel.2010.1080p.BluRay.x264-GROUPA' })]
+            : [sub('plain'), sub('timed', { release: 'Sintel.2010.1080p.BluRay.x264-GROUPA' })];
+        },
+      },
+    );
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    await done;
+    expect(asked).toEqual([undefined, { hash: '0123456789abcdef', size: 42 }]);
+    expect(playback.opened[0]!.subtitles!.map((x) => `${x.url}${x.matches ? '*' : ''}`)).toEqual([
+      'hash*',
+      'timed',
+      'plain',
+    ]);
   });
 
   it('plays only sure candidates this device can play', async () => {

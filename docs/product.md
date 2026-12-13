@@ -23,7 +23,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Hide unavailable** (Settings › Sources, per profile, off by default) hides catalog titles none of the sources has,
   everywhere but the Library. Titles whose availability cannot be known stay visible.
 - Cards in view get their title page's logo and backdrop once scrolling stops, from the catalog only, never a source.
-- **Add-ons' lists** are Home rows of any kind (films, series, anime, YouTube-like channels, live TV). A title only an
+- **Add-ons' lists** are Home rows of any kind (films, series, anime, YouTube-like channels, live TV); their live TV
+  lists are also channels in TV, a category per list. A title only an
   add-on knows opens a page made from what the add-on says (its videos as episodes) and plays from that add-on.
   Search shows such titles too, "From add-ons", from the add-ons that can search.
 
@@ -34,7 +35,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Subtitles** are drawn by MonkTV, the same everywhere: size, height, colour (white, yellow, cyan) and background
   (outline, box, none). A second language can show at the same time, a little smaller above the first, remembered per
   profile. Only my languages (per profile, on by default) lists just the profile's subtitle languages. Downloaded
-  versions say what release they were timed to, and the one that matches the source plays first.
+  versions say what release they were timed to, and the one that matches the source plays first; when the source's
+  add-on gives its file's hash, a version made for that very file comes before all.
 - **Picture in picture**: a button on phones, tablets, browsers and desktop (never TVs); phones also float the video
   when the user leaves the app. The same stream keeps playing; closing the window closes it.
 - **The system's own controls** (lock screen, notification shade, Control Center, media keys, headphones) show what

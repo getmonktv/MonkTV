@@ -119,6 +119,8 @@ export interface TitleQuery {
   /** A title of an add-on's own (an id the public catalogs do not know): the add-on whose list gave it, the type and
    *  the id it names it by. Add-ons that take such ids are asked by it (an episode by its video's id). */
   own?: OwnId;
+  /** The file about to play, for subtitles made for it: its OpenSubtitles hash and size (Candidate.videoHash). */
+  video?: { hash: string; size?: number };
 }
 
 /** An add-on's own name for a title. */
@@ -165,6 +167,8 @@ export interface Candidate extends MediaInfo {
   format?: Format;
   /** Same release family for the next episode (Stremio bingeGroup, provider series id). */
   group?: string;
+  /** The file's OpenSubtitles hash, when its add-on gives it: subtitles made for this very file are asked by it. */
+  videoHash?: string;
   /** Matched by id with an equal title or an equal year (providers mis-tag ids), or by exact title and year. Only sure
    *  candidates are played automatically. */
   sure: boolean;

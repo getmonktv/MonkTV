@@ -319,7 +319,8 @@ export function timedFirst(
   const r = releaseOf(video.label);
   if (!r.type && video.release) r.type = video.release;
   if (!r.resolution && video.resolution) r.resolution = video.resolution;
-  const fit = subs.map((x) => (x.release ? releaseFit(releaseOf(x.release), r) : 0));
+  // One made for the very file (found by its hash) fits best of all.
+  const fit = subs.map((x) => (x.exact ? Infinity : x.release ? releaseFit(releaseOf(x.release), r) : 0));
   const langs = new Map<string, number[]>();
   subs.forEach((x, i) => {
     const k = languageKey(x.language);
@@ -365,12 +366,12 @@ const titlePlaying = (
   season,
   episode,
 });
-/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles (those timed to it first)
- *  and the codecs the catalog names (the player picks its engine by them, iOS). */
+/** The candidate's stream, from `startAt` unless it is live, with the add-ons' subtitles for it (`subs`; those timed to
+ *  it first) and the codecs the catalog names (the player picks its engine by them, iOS). */
 const titleStream =
-  (source: Source, c: Candidate, subs: Promise<Subtitle[]>, startAt: number | undefined) =>
+  (source: Source, c: Candidate, subs: (c: Candidate) => Promise<Subtitle[]>, startAt: number | undefined) =>
   async (signal: AbortSignal): Promise<Stream> => {
-    const [s, extra] = await Promise.all([source.stream(c.key, signal), subs]);
+    const [s, extra] = await Promise.all([source.stream(c.key, signal), subs(c)]);
     const codecs = { ...(c.videoCodec ? { video: c.videoCodec } : {}), ...(c.audio ? { audio: c.audio } : {}) };
     const known = c.videoCodec || c.audio ? { ...s, codecs } : s;
     return withSubtitles(startAt !== undefined && !s.live ? { ...known, startAt } : known, extra, source.entry.name, c);
@@ -503,11 +504,18 @@ export function createPlayController(d: PlayDeps): PlayController {
     });
   };
   /** The add-ons' subtitles for what starts now, asked at once: the stream waits for them at most SUBS_MS after
-   *  they were asked, so a slow add-on never holds the video (it is usually found and opened by then). */
-  const addonSubtitles = (title: Title | TitleDetail, ep?: Partial<EpisodeRef>): Promise<Subtitle[]> => {
+   *  they were asked, so a slow add-on never holds the video (it is usually found and opened by then). With `video`
+   *  (a candidate whose add-on gave its file's hash), those made for that file. */
+  const askSubtitles = (
+    title: Title | TitleDetail,
+    ep?: Partial<EpisodeRef>,
+    video?: Candidate,
+  ): Promise<Subtitle[]> => {
     if (!d.subtitles) return Promise.resolve([]);
     const ctl = new AbortController();
-    const asked = d.subtitles(queryOf(title, ep), ctl.signal).catch((): Subtitle[] => []);
+    const q = queryOf(title, ep);
+    if (video?.videoHash) q.video = { hash: video.videoHash, ...(video.sizeBytes ? { size: video.sizeBytes } : {}) };
+    const asked = d.subtitles(q, ctl.signal).catch((): Subtitle[] => []);
     const late = new Promise<Subtitle[]>((ok) =>
       setTimeout(() => {
         ctl.abort();
@@ -515,6 +523,20 @@ export function createPlayController(d: PlayDeps): PlayController {
       }, SUBS_MS),
     );
     return Promise.race([asked, late]);
+  };
+  /** Each candidate's subtitles: those asked at the start, and for a file whose hash its add-on gave, those made for
+   *  it first (each file once). */
+  const addonSubtitles = (
+    title: Title | TitleDetail,
+    ep?: Partial<EpisodeRef>,
+  ): ((c: Candidate) => Promise<Subtitle[]>) => {
+    const early = askSubtitles(title, ep);
+    return (c) =>
+      c.videoHash
+        ? Promise.all([askSubtitles(title, ep, c), early]).then(([own, all]) =>
+            own.concat(all.filter((x) => !own.some((y) => y.url === x.url))),
+          )
+        : early;
   };
   /** Ends what the last request started (its question, walk, search and CH± wait) and starts `req`; `patch` is the new
    *  request's state, by default working. stop() ends everything with no request and nothing working. */

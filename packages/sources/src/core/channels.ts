@@ -467,7 +467,7 @@ export async function openList(id: string): Promise<ChannelList | undefined> {
 }
 
 let held = 0;
-/** A list held in memory, every page read already (tests). */
+/** A list held in memory, every page read already: an add-on's channels (a few hundred), and tests. */
 export function listOf(channels: readonly Channel[]): ChannelList {
   const b = new HeadBuilder();
   for (const c of channels) b.add(c);

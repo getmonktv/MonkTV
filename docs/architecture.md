@@ -442,6 +442,12 @@ versions.
   and any other whose stream resource takes its type and id prefix, by the title's id or the episode's video id. A
   list that takes a search is asked by Search ("From add-ons": only their own titles, as the IMDb ones are the
   catalog's). A link saved before these were kept reads its manifest again once (`Saved.v`).
+- **Add-ons' live TV**: an add-on's `tv` lists are its channels (`Source.channels`: a list in memory, read once a
+  session, a category per list, ids `ch:tv/<id>`); a channel plays the add-on's first stream, marked live.
+- **Subtitles by the file's hash**: an add-on stream's `behaviorHints.videoHash` (with `videoSize`) is the candidate's
+  `videoHash`. When it plays, the subtitle add-ons are asked again with it (`TitleQuery.video`, the protocol's
+  `videoHash=…&videoSize=…` extra) beside the first ask; a file OpenSubtitles found by the hash (`m: 'h'`) is `exact`
+  and comes first in its language. The app never computes a hash: that would read the stream (pillar 2).
 - **The same add-on again**: an entry keeps its manifest id as `key` (not a credential). A new link whose key one of
   the profile's entries has comes back from `addSource` as `{ twin }` before anything is saved; Replace adds it again
   with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check. Add-ons saved

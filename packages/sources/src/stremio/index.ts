@@ -7,6 +7,7 @@
 // for the last RECENT titles per add-on; stream() asks again, because links can carry tokens that expire.
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle, YouTubeStream } from '@monktv/player/types';
+import { listOf } from '../core/channels';
 import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
 import { best, containerOfName, described, fromText } from '../core/media';
@@ -23,6 +24,7 @@ import type {
   AddonMeta,
   AddonVideo,
   Candidate,
+  Channel,
   CatalogItem,
   Offers,
   OwnId,
@@ -71,6 +73,7 @@ function offersOf(s: Saved): Offers {
   const o: Offers = { video: s.types.length > 0 };
   if (anime || s.types.indexOf('movie') >= 0) o.films = true;
   if (anime || s.types.indexOf('series') >= 0) o.series = true;
+  if (liveLists(s).length) o.channels = true;
   if (s.subs && s.subs.types.length) o.subtitles = true;
   const rows = (s.catalogs ?? []).filter((c) => !c.searchOnly).length;
   if (rows) o.rows = rows;
@@ -341,6 +344,8 @@ function subtitleFile(url: string, o: J): Subtitle {
     ...(release ? { release } : {}),
     ...(fps >= 1 && fps <= 240 ? { fps } : {}),
     ...(sdh ? { sdh: true } : {}),
+    // OpenSubtitles' own field: 'h', found by the file's hash.
+    ...(o.m === 'h' ? { exact: true } : {}),
   };
 }
 
@@ -384,6 +389,8 @@ function streamsIn(answer: unknown, title: string): AddonStream[] {
     };
     const group = text(hints.bingeGroup);
     if (group) candidate.group = group;
+    const hash = text(hints.videoHash);
+    if (hash && /^[0-9a-f]{16}$/i.test(hash)) candidate.videoHash = hash.toLowerCase();
     const size = typeof hints.videoSize === 'number' && hints.videoSize > 0 ? hints.videoSize : undefined;
     const container = containerOfName(file) ?? (url ? containerOfName(url) : undefined);
     described(
@@ -419,6 +426,14 @@ const yearOf = (o: J): number | undefined => {
   const y = /\b(19|20)\d{2}\b/.exec(text(o.releaseInfo) ?? String(o.year ?? ''));
   return y ? Number(y[0]) : undefined;
 };
+
+/** Its lists of live channels: the TV section's channels, grouped by list. */
+const liveLists = (s: Saved): NonNullable<Saved['catalogs']> =>
+  (s.catalogs ?? []).filter((c) => c.type === 'tv' && !c.searchOnly);
+/** Channels of an add-on, at most: a page of 100 at a time. */
+const MAX_CHANNELS = 1000;
+/** A channel's id: its type and its own id, apart from a stream's key (`type/id/…`) by a prefix no type has. */
+const CHANNEL_RE = /^ch:([a-z][\w-]*)\/(.+)$/i;
 
 /** Whether the add-on gives the page of a title it names so. */
 const hasMeta = (s: Saved, type: string, id: string): boolean =>
@@ -528,6 +543,19 @@ async function metaAt(own: OwnId, signal: AbortSignal): Promise<AddonMeta> {
   );
 }
 
+/** What the player opens for a stream the add-on listed: a YouTube video through the player's request, a torrent
+ *  through TorrServer, else its link. */
+async function playable(hit: AddonStream, signal: AbortSignal): Promise<Stream> {
+  if (hit.youtube) {
+    const video = await youtube?.(hit.youtube, signal);
+    if (!video) throw new StreamError('not-found', 'YouTube gives no stream for this video.');
+    return { ...hit.stream, ...video, unlimited: true };
+  }
+  if (!hit.torrent) return hit.stream;
+  const video = await playTorrent(hit.torrent, signal);
+  return { ...video, ...(hit.stream.subtitles ? { subtitles: hit.stream.subtitles } : {}) };
+}
+
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
   const addon = (): Promise<Saved> => savedOf(id);
@@ -584,8 +612,11 @@ export function open(entry: SourceEntry): Source {
       const asked = await videoId(q, s.subs, id, signal);
       if (!asked) return [];
       const { type, vid } = asked;
-      const url = at(s.url, `subtitles/${type}/${encodeURIComponent(vid)}.json`);
-      return memoRecent(id, `s:${type}/${vid}`, async () =>
+      // The protocol's extra: the file's hash and size, for files made for it.
+      const v = q.video;
+      const extra = v ? `/videoHash=${v.hash}${v.size ? `&videoSize=${v.size}` : ''}` : '';
+      const url = at(s.url, `subtitles/${type}/${encodeURIComponent(vid)}${extra}.json`);
+      return memoRecent(id, `s:${type}/${vid}${extra}`, async () =>
         subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
       );
     },
@@ -631,8 +662,37 @@ export function open(entry: SourceEntry): Source {
       });
     },
     meta: (type: string, metaId: string, signal: AbortSignal) => metaAt({ source: id, type, id: metaId }, signal),
+    async channels(signal: AbortSignal) {
+      const s = await addon();
+      const lists = liveLists(s);
+      if (!lists.length) return undefined;
+      return memo(id, 'channels', async () => {
+        const byId = new Map<string, Channel>();
+        for (const c of lists) {
+          for (let skip = 0; byId.size < MAX_CHANNELS;) {
+            const page = skip > 0 ? `/skip=${skip}` : '';
+            const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
+            const metas = obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).metas;
+            const items = Array.isArray(metas) ? metas.map(obj) : [];
+            for (const o of items) {
+              const own = text(o.id),
+                name = text(o.name);
+              const logo = webLinkOf(o.logo) ?? webLinkOf(o.poster);
+              const key = own && `ch:${c.type}/${own}`;
+              if (!key || !name || own.length > 200 || byId.has(key)) continue;
+              byId.set(key, { id: key, name: name.slice(0, 200), group: c.name, ...(logo ? { logo } : {}) });
+            }
+            // Lists come in pages of 100 at most: a shorter one is the last.
+            if (items.length < 100) break;
+            skip += items.length;
+          }
+        }
+        return listOf(Array.from(byId.values()).slice(0, MAX_CHANNELS));
+      });
+    },
     async stream(key: string, signal: AbortSignal) {
-      const title = /^([a-z][\w-]*)\/([^/]+)\//i.exec(key);
+      const channel = CHANNEL_RE.exec(key);
+      const title = channel ?? /^([a-z][\w-]*)\/([^/]+)\//i.exec(key);
       if (!title) throw new StreamError('not-found', 'This stream is not from this add-on.');
       const type = title[1]!,
         vid = title[2]!;
@@ -641,16 +701,12 @@ export function open(entry: SourceEntry): Source {
       const slot = `q:${type}/${vid}`;
       forget(id, slot);
       void memoRecent(id, slot, () => Promise.resolve(fresh));
-      const hit = fresh.find((o) => o.candidate.key === key);
+      // A channel plays the add-on's first stream.
+      const hit = channel ? fresh[0] : fresh.find((o) => o.candidate.key === key);
       if (!hit) throw new StreamError('not-found', 'The add-on no longer offers this stream.');
-      if (hit.youtube) {
-        const video = await youtube?.(hit.youtube, signal);
-        if (!video) throw new StreamError('not-found', 'YouTube gives no stream for this video.');
-        return { ...hit.stream, ...video, unlimited: true };
-      }
-      if (!hit.torrent) return hit.stream;
-      const video = await playTorrent(hit.torrent, signal);
-      return { ...video, ...(hit.stream.subtitles ? { subtitles: hit.stream.subtitles } : {}) };
+      const stream = await playable(hit, signal);
+      // A live channel's stream never ends: the player shows it as live.
+      return type === 'tv' ? { ...stream, live: true } : stream;
     },
   };
 }

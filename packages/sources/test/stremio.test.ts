@@ -304,6 +304,21 @@ describe('titles of its own', () => {
     expect(m.count('simple')).toBe(0);
   });
 
+  it('gives its live TV lists as channels, which play its first stream, live', async () => {
+    const e = await add({ url: m.manifest('own') });
+    expect(e.offers).toMatchObject({ channels: true });
+    const own = await openSource(e);
+    const list = (await own.channels!(signal()))!;
+    expect(list.count).toBe(1);
+    expect(await list.read(0)).toMatchObject({ id: 'ch:tv/mock:live', name: 'Mock Live', group: 'Live' });
+    // Asked once a session.
+    expect(await own.channels!(signal())).toBe(list);
+    expect(await own.stream('ch:tv/mock:live', signal())).toMatchObject({ format: 'mp4', live: true });
+    expect(asked('own')).toEqual(['tv/mock:live.json']);
+    // An add-on without live lists has no channels.
+    expect(await (await openSource(await add({ url: m.manifest('simple') }))).channels!(signal())).toBeUndefined();
+  });
+
   it('searches the lists that take a search, each title once', async () => {
     const own = await openSource(await add({ url: m.manifest('own') }));
     const found = await own.search!('mock', signal());
@@ -390,6 +405,13 @@ describe('subtitles and catalogs', () => {
     ]);
     expect(await subs.subtitles!(film, signal())).toEqual(files);
     expect(m.count('opensubs', 'subtitles')).toBe(1);
+    // With the file's hash and size: the files made for it, marked so.
+    const exact = await subs.subtitles!({ ...film, video: { hash: '0123456789abcdef', size: 42 } }, signal());
+    expect(exact).toEqual([expect.objectContaining({ url: `${m.url}/media/subs.srt?hash`, exact: true })]);
+    expect(m.stats().requests.slice(-1)[0]!.path).toContain('/tt0133093/videoHash=0123456789abcdef&videoSize=42.json');
+    // A stream's add-on that gives its file's hash.
+    const releases = await openSource(await add({ url: m.manifest('releases') }));
+    expect((await releases.find(film, signal()))[0]).toMatchObject({ videoHash: 'abcdef0123456789' });
     const ep = await subs.subtitles!(
       { type: 'series', imdb: 'tt0944947', titles: ['x'], season: 1, episode: 2 },
       signal(),

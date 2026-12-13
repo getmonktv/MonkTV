@@ -23,6 +23,8 @@ export interface Subtitle {
   fps?: number;
   /** For the deaf and hard of hearing: its name says SDH, HI or CC. */
   sdh?: boolean;
+  /** Made for the very file that plays: the add-on found it by the file's hash. */
+  exact?: boolean;
   /** Set by the app: timed to the release that plays (the best fit of its language); listed first. */
   matches?: boolean;
 }
