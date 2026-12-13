@@ -428,6 +428,13 @@ versions.
   and are not listed. Request headers are read from `proxyHeaders.request` (the protocol's place, which wins), and
   from `headers` beside the link or in `behaviorHints`, where some add-ons write them. One that cannot be sent as
   written (not a token, or a value outside printable ASCII, which OkHttp refuses) is left out alone: the stream stays.
+- **Which id an add-on is asked by** (`videoId` in sources/stremio): the first its stream resource takes, by its
+  `idPrefixes`, of the title's IMDb id (also when it lists none: the protocol's own), TMDB id (`tmdb:<id>[:s:e]`) and
+  Kitsu id (`kitsu:<id>[:episode]`), under the title's type or else `anime`. Kitsu ids come from the public anime id
+  map (arm.haglund.dev: a series by its TMDB id, each entry with its TMDB season; a film by its IMDb id) and, for a
+  season split in parts, Kitsu's episode counts; an entry numbered from the first episode takes the episode's number
+  across seasons (`TitleQuery.absolute`, from the details' season sizes). Asked only for such an add-on, kept for the
+  session, public ids only.
 - **The same add-on again**: an entry keeps its manifest id as `key` (not a credential). A new link whose key one of
   the profile's entries has comes back from `addSource` as `{ twin }` before anything is saved; Replace adds it again
   with that entry's id (`replaceId`: place, name, rows and settings stay), Keep both without the check. Add-ons saved

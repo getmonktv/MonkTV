@@ -11,6 +11,7 @@ import { getJson } from '../core/http';
 import { formatOfExt } from '../core/match';
 import { best, containerOfName, described, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
+import { kitsuOf } from './anime';
 import { forget, memoRecent, saved, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
 import { obj } from '../core/util';
@@ -48,9 +49,11 @@ const BUILTIN: Record<string, Saved> = {
 
 /** What an add-on gives: video when its stream resource takes films or series. */
 function offersOf(s: Saved): Offers {
-  const o: Offers = { video: s.types.some((t) => t === 'movie' || t === 'series') };
-  if (s.types.indexOf('movie') >= 0) o.films = true;
-  if (s.types.indexOf('series') >= 0) o.series = true;
+  // An anime add-on's own type covers its films and its series.
+  const anime = s.types.indexOf('anime') >= 0;
+  const o: Offers = { video: anime || s.types.some((t) => t === 'movie' || t === 'series') };
+  if (anime || s.types.indexOf('movie') >= 0) o.films = true;
+  if (anime || s.types.indexOf('series') >= 0) o.series = true;
   if (s.subs && s.subs.types.length) o.subtitles = true;
   if (s.catalogs?.length) o.rows = s.catalogs.length;
   if (s.setup) o.setup = true;
@@ -101,19 +104,27 @@ function at(url: string, path: string): string {
   return `${u.slice(0, -'/manifest.json'.length)}/${path}${url.slice(u.length)}`;
 }
 
-/** The id an add-on answers for a film or an episode (IMDb only), if its resource takes it. */
-function videoId(q: TitleQuery, r: Res | undefined): string | undefined {
+/** What an add-on is asked for a film or an episode: the type and the id, the first its resource takes of the
+ *  title's IMDb id, its TMDB one (`tmdb:`) and its Kitsu one (`kitsu:`, anime only, looked up in anime.ts). */
+async function videoId(
+  q: TitleQuery,
+  r: Res | undefined,
+  signal: AbortSignal,
+): Promise<{ type: string; vid: string } | undefined> {
+  const episode =
+    q.type === 'movie' ? '' : typeof q.season === 'number' && q.episode ? `:${q.season}:${q.episode}` : undefined;
+  if (!r || episode === undefined) return undefined;
+  // An anime add-on may list only its own type.
+  const type = r.types.indexOf(q.type) >= 0 ? q.type : r.types.indexOf('anime') >= 0 ? 'anime' : undefined;
+  if (!type) return undefined;
+  // Without prefixes an add-on takes IMDb ids, the protocol's own.
+  const names = (family: string): boolean => !!r.prefixes?.some((p) => p === family || p === `${family}:`);
   const imdb = q.imdb && /^tt\d{1,15}$/.test(q.imdb) ? q.imdb : undefined;
-  if (!imdb || !r) return undefined;
-  const vid =
-    q.type === 'movie'
-      ? imdb
-      : typeof q.season === 'number' && q.episode
-        ? `${imdb}:${q.season}:${q.episode}`
-        : undefined;
-  if (!vid || r.types.indexOf(q.type) < 0 || (r.prefixes && !r.prefixes.some((p) => vid.indexOf(p) === 0)))
-    return undefined;
-  return vid;
+  if (imdb && type === q.type && (!r.prefixes || r.prefixes.some((p) => imdb.indexOf(p) === 0)))
+    return { type, vid: imdb + episode };
+  if (q.tmdb && type === q.type && names('tmdb')) return { type, vid: `tmdb:${q.tmdb}${episode}` };
+  const kitsu = names('kitsu') ? await kitsuOf(q, signal) : undefined;
+  return kitsu ? { type, vid: kitsu } : undefined;
 }
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
@@ -381,9 +392,10 @@ export function open(entry: SourceEntry): Source {
 
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
     const s = await addon();
-    const vid = videoId(q, s);
-    if (!vid) return [];
-    const found = await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal));
+    const asked = await videoId(q, s, signal);
+    if (!asked) return [];
+    const { type, vid } = asked;
+    const found = await memoRecent(id, `q:${type}/${vid}`, () => ask(type, vid, signal));
     const list = found.map((o) => o.candidate);
     // Sorted on every find, never in the cache: an answer refreshed by stream() is sorted again too.
     return keepsOwnOrder(entry.name, s.url) ? list : best(list);
@@ -412,19 +424,20 @@ export function open(entry: SourceEntry): Source {
     },
     find,
     async lookup(q: TitleQuery, signal: AbortSignal) {
-      // Add-ons answer by IMDb id: without one there is nothing to ask.
-      if (!q.imdb) return undefined;
       // Streams come per episode, so the first stands for the series; an empty one says nothing of the others.
-      const episode = q.type === 'series' ? { ...q, season: 1, episode: 1 } : q;
+      const episode = q.type === 'series' ? { ...q, season: 1, episode: 1, absolute: 1 } : q;
+      // No id it takes: there is nothing to ask.
+      if (!(await videoId(episode, await addon(), signal))) return undefined;
       if ((await find(episode, signal)).length) return true;
       return q.type === 'movie' ? false : undefined;
     },
     async subtitles(q: TitleQuery, signal: AbortSignal) {
       const s = await addon();
-      const vid = videoId(q, s.subs);
-      if (!vid) return [];
-      const url = at(s.url, `subtitles/${q.type}/${encodeURIComponent(vid)}.json`);
-      return memoRecent(id, `s:${q.type}/${vid}`, async () =>
+      const asked = await videoId(q, s.subs, signal);
+      if (!asked) return [];
+      const { type, vid } = asked;
+      const url = at(s.url, `subtitles/${type}/${encodeURIComponent(vid)}.json`);
+      return memoRecent(id, `s:${type}/${vid}`, async () =>
         subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
       );
     },
@@ -440,7 +453,7 @@ export function open(entry: SourceEntry): Source {
       return itemsOf(await getJson(url, { signal, scope: id, timeout: 15_000 }), c.type);
     },
     async stream(key: string, signal: AbortSignal) {
-      const title = /^(movie|series)\/([^/]+)\//.exec(key);
+      const title = /^(movie|series|anime)\/([^/]+)\//.exec(key);
       if (!title) throw new StreamError('not-found', 'This stream is not from this add-on.');
       const type = title[1]!,
         vid = title[2]!;

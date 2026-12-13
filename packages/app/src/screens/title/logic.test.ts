@@ -73,6 +73,9 @@ describe('title page logic', () => {
       season: 1,
       episode: 3,
     });
+    // Counted across seasons once the details give their sizes (specials aside), as anime add-ons number them.
+    expect(queryOf({ ...show, seasons }, { season: 2, episode: 4 }).absolute).toBe(14);
+    expect(queryOf({ ...show, seasons: seasons.slice(0, 2) }, { season: 2, episode: 4 }).absolute).toBeUndefined();
   });
 
   it('groups by source in order, pins the last used and puts unplayable ones last', () => {

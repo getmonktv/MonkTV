@@ -114,6 +114,8 @@ export interface TitleQuery {
   year?: number;
   season?: number;
   episode?: number;
+  /** The episode's number counted from the series' first (seasons before it added up): anime add-ons number them so. */
+  absolute?: number;
 }
 
 /** What is known of a candidate's video without opening it: read from its name and from the metadata its source sends

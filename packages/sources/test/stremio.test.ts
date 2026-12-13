@@ -9,6 +9,7 @@ import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
 import { setYouTube, subtitlesOf, youtubeIdOf } from '../src/stremio/index';
 import { setTorrServer, torrentOf } from '../src/stremio/torrent';
+import { animeServers } from '../src/stremio/anime';
 import opensubs from './fixtures/opensubtitles-tt1727587.json';
 import { HASH, start, type StremioMock } from '../../../tests/stremio-mock/server.ts';
 import { add, kvWrites, signal } from './helpers';
@@ -16,6 +17,8 @@ import { add, kvWrites, signal } from './helpers';
 let m: StremioMock;
 beforeAll(async () => {
   m = await start();
+  animeServers.map = `${m.url}/arm/`;
+  animeServers.kitsu = `${m.url}/kitsu/`;
 });
 afterAll(async () => {
   expect(kvWrites.filter((w) => w.indexOf('s3cr3t-conf') >= 0)).toEqual([]);
@@ -196,6 +199,48 @@ describe('a saved add-on', () => {
     expect(m.stats().media).toBe(0);
     expect(await (await openSource(await add({ url: m.manifest('adult') }))).adult!()).toBe(true);
     expect(await subs.adult!()).toBe(false);
+  });
+});
+
+describe('other ids', () => {
+  const asked = (name: string): string[] =>
+    m
+      .stats()
+      .requests.filter((r) => r.name === name && r.resource === 'stream')
+      .map((r) => decodeURIComponent(r.path.split('/stream/')[1]!));
+
+  it('asks an add-on that takes TMDB ids by the TMDB id when it takes no IMDb one', async () => {
+    const tmdb = await openSource(await add({ url: m.manifest('tmdb') }));
+    await tmdb.find({ type: 'movie', tmdb: 603, imdb: 'tt0133093', titles: ['x'] }, signal());
+    await tmdb.find({ type: 'series', tmdb: 1399, titles: ['x'], season: 2, episode: 3 }, signal());
+    expect(asked('tmdb')).toEqual(['movie/tmdb:603.json', 'series/tmdb:1399:2:3.json']);
+  });
+
+  it('asks an anime add-on by Kitsu id, its parts and numbering read from the anime map and Kitsu', async () => {
+    const anime = await openSource(await add({ url: m.manifest('anime') }));
+    expect(anime.entry.offers).toMatchObject({ video: true, films: true, series: true });
+    const ep = (tmdb: number, season: number, episode: number, absolute?: number) =>
+      anime.find({ type: 'series', tmdb, titles: ['x'], season, episode, ...(absolute ? { absolute } : {}) }, signal());
+    await ep(1429, 1, 5);
+    // The third season aired as two entries: the first has 12 episodes, so the 15th is the second's 3rd.
+    await ep(1429, 3, 15);
+    // One entry numbered from the first episode: a later season's episode by its number across seasons.
+    await ep(37854, 1, 2);
+    await ep(37854, 3, 2, 80);
+    await ep(37854, 3, 2);
+    const film = await anime.find({ type: 'movie', imdb: 'tt0245429', titles: ['x'] }, signal());
+    expect(asked('anime')).toEqual([
+      'anime/kitsu:7442:5.json',
+      'anime/kitsu:41982:3.json',
+      'anime/kitsu:12:2.json',
+      'anime/kitsu:12:80.json',
+      'anime/kitsu:176.json',
+    ]);
+    // A title the map does not know asks nothing, and says nothing of whether the add-on has it.
+    expect(await anime.lookup!({ type: 'series', tmdb: 1399, titles: ['x'] }, signal())).toBeUndefined();
+    expect(asked('anime')).toHaveLength(5);
+    // Played from its own key, of the anime type.
+    await expect(anime.stream(film[0]!.key, signal())).resolves.toMatchObject({ format: 'mp4' });
   });
 });
 

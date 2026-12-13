@@ -392,6 +392,12 @@ export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): Title
   if (t.year) q.year = t.year;
   if (ep?.season !== undefined) q.season = ep.season;
   if (ep?.episode !== undefined) q.episode = ep.episode;
+  // Counted across seasons when the details give their sizes (specials, season 0, aside).
+  const seasons = (t as TitleDetail).seasons;
+  if (seasons && ep?.season !== undefined && ep.season >= 1 && ep.episode !== undefined) {
+    const before = seasons.filter((s) => s.number >= 1 && s.number < ep.season!);
+    if (before.length === ep.season - 1) q.absolute = before.reduce((n, s) => n + s.episodeCount, ep.episode);
+  }
   return q;
 }
 

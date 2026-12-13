@@ -45,6 +45,8 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   }),
   prefixes: base('prefixes', { idPrefixes: ['mock:'] }),
   tmdb: base('tmdb', { idPrefixes: ['tmdb:'] }),
+  // Anime only, by Kitsu id, under its own type.
+  anime: base('anime', { types: ['anime'], idPrefixes: ['kitsu'] }),
   // As the SDK does: the configured manifest no longer says that it needs a configuration.
   config: (configuration?: string) =>
     base('config', {
@@ -96,6 +98,22 @@ export const MANIFESTS: Record<string, Manifest | ((configuration?: string) => M
   invalid: { id: 'org.example.invalid', name: 'No resources' },
   huge: base('huge', { description: 'x'.repeat(2 * 1024 * 1024) }),
 };
+
+/** The public anime id map (/arm/…) and Kitsu (/kitsu/<id>), as packages/sources/src/stremio/anime.ts asks them: a
+ *  series whose third TMDB season aired as two Kitsu entries, one numbered from its first episode, and a film. */
+const ANIME_MAP: Record<string, unknown[]> = {
+  'themoviedb?id=1429': [
+    { kitsu: 7442, 'themoviedb-season': 1, media: 'TV' },
+    { kitsu: 7694, 'themoviedb-season': 0, media: 'OVA' },
+    { kitsu: 8671, 'themoviedb-season': 2, media: 'TV' },
+    { kitsu: 13569, 'themoviedb-season': 3, media: 'TV' },
+    { kitsu: 41487, 'themoviedb-season': 0, media: 'MOVIE' },
+    { kitsu: 41982, 'themoviedb-season': 3, media: 'TV' },
+  ],
+  'themoviedb?id=37854': [{ kitsu: 12, 'themoviedb-season': null, media: 'TV' }],
+  'imdb?id=tt0245429': [{ kitsu: 176, media: 'MOVIE' }],
+};
+const KITSU_EPISODES: Record<string, number | null> = { '7442': 25, '13569': 12, '41982': 10 };
 
 /** The 'releases' add-on's stream, and the release each opensubs English file (e0…e3) was made for. */
 const RELEASE = 'Mock.Film.2024.1080p.BluRay.x264-MOCKRG';
@@ -338,6 +356,15 @@ export async function start(options: StremioOptions = {}): Promise<StremioMock> 
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify(o));
     };
+    if (name === 'arm') {
+      json(ANIME_MAP[url.slice('/arm/'.length)] ?? []);
+      return;
+    }
+    if (name === 'kitsu') {
+      const n = KITSU_EPISODES[seg[1] ?? ''];
+      json({ data: { id: seg[1], attributes: { episodeCount: n ?? null } } });
+      return;
+    }
     if (!entry) {
       json({ err: 'not found' }, 404);
       return;
