@@ -76,6 +76,6 @@ dark, vermilion only for Play, pressed and live. Details in `docs/design.md`; th
 ## Releases
 
 Every release has a file for every device, built by `.github/workflows/release.yml` from a version tag. A Tizen package
-is signed with the owners' certificates and Fire TV is built with Amazon's SDK, both by hand. The README's Get it table
-links each device's file of the current release (its tag is in each link: a new release updates them) and the store
-it is in, once it is.
+is signed with the owners' certificates and Fire TV is built with Amazon's SDK, both by hand. Each release is the latest one (never a pre-release, whatever its name says), so the README's
+Get it table links each device's file as `releases/latest/download/<file>` and never needs a change; it also names the
+store each build is in, once it is.
