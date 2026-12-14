@@ -9,6 +9,7 @@
 // then is it seen.
 import { memo, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { SafeAreaView, type Edges } from 'react-native-safe-area-context';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { KeyEvent } from '@monktv/platform/types';
@@ -124,6 +125,10 @@ export function closeOnKey(
   return off;
 }
 
+/** The box keeps inside the safe area's sides, so the cards' widths are of the safe width (a phone in landscape over
+ *  the player: the Dynamic Island, a cutout, a navigation bar). */
+const SIDES: Edges = ['left', 'right'];
+
 const styles = themed((u) => ({
   box: {
     position: 'absolute' as const,
@@ -182,12 +187,16 @@ export const Toasts = memo(function Toasts({ bottom, hold }: { bottom: number; h
   useEffect(() => (open && keys ? closeOnKey(open) : undefined), [open, keys]);
   if (!items.length && !tip) return null;
   return (
-    <View style={[pe.boxNone, st.box, { bottom: bottom + u.size(12, 48) }]} accessibilityLiveRegion="polite">
+    <SafeAreaView
+      edges={SIDES}
+      style={[pe.boxNone, st.box, { bottom: bottom + u.size(12, 48) }]}
+      accessibilityLiveRegion="polite"
+    >
       {items.map((x) => (
         <Toast key={x.id} item={x} u={u} />
       ))}
       {tip ? <Tip key={tip.id} item={tip} leaving={leaving} u={u} /> : null}
-    </View>
+    </SafeAreaView>
   );
 });
 

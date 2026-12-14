@@ -12,6 +12,7 @@ vi.mock('../src/ui/Mark', () => ({ Mark: () => null }));
 vi.mock('../src/ui/Progress', () => ({ Progress: () => null }));
 vi.mock('../src/ui/Layer', () => ({ useLayerOpen: () => false }));
 vi.mock('../src/ui/press', () => ({ Pressable: () => null }));
+vi.mock('react-native-safe-area-context', async () => ({ SafeAreaView: (await import('react-native')).View }));
 // A profile that has not seen the hint yet.
 vi.mock('../src/state', () => ({ useHint: () => [true, () => undefined] }));
 const { TIP_KEY_MS, TIP_S, closeOnKey, closeTip, tipShown, tips, useTipTime, wantTip } =
