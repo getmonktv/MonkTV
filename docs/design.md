@@ -546,7 +546,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
 - **Sheet / dialog**: surface + line edge, radius panel (sheets 24, iOS 26 glass 34), cover behind. On phones
   (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
-  clear of the home indicator; never floating, iOS 26's glass too. On wide screens (tablets
+  inside the safe area (the home indicator; the Dynamic Island on either side in landscape); never floating, iOS 26's glass
+  too. On wide screens (tablets
   included) and TVs it is a panel inside the right edge. **Rail opened to
   labels**: a surface panel over cover.
 - **Toast**: surface pill + line edge; success and error carry the small mark; it goes by itself and takes no touch.

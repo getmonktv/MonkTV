@@ -5,10 +5,13 @@
 // Android) it also has a grabber that drags it down to close, or closes it on a tap. They are drawn in the device's
 // shapes and material (the surface with its line edge; the system's glass on iOS 26) over a cover that fades. A sheet
 // slides in from below the screen (wide screens: from the right edge) and slides off it as it closes; a dialog zooms in
-// and fades out (docs/motion.md › Sheets and dialogs; none with animations off or on slow devices).
+// and fades out (docs/motion.md › Sheets and dialogs; none with animations off or on slow devices). Every panel stays
+// inside the safe area, clear of the notch, the Dynamic Island, the home indicator and a cutout or navigation bar on
+// either side (a phone over the landscape player): the cover lays it out in a SafeAreaView, and a phone's sheet, whose
+// surface runs to the screen's edges, keeps its content in one.
 import { useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edges } from 'react-native-safe-area-context';
 import {
   FocusContext,
   getCurrentFocusKey,
@@ -26,11 +29,19 @@ import { Mark, type Mood } from './Mark';
 import { Portal } from './Layer';
 import { MotionView, sheetAt, sheetDrop, sheetEnd, useFrom, useTo } from './motion';
 import { Pressable, leavingFocus } from './press';
-import { color, motion, scheme, themed, useChrome, useUi } from './theme';
+import { color, motion, pe, scheme, themed, useChrome, useUi } from './theme';
 import { Text } from './Text';
 import { ScrollPage } from './ScrollPage';
 
 const NO_HIT = { pointerEvents: 'none' as const };
+const DIALOG_ROOM = { justifyContent: 'center' as const };
+/** The cover's room: a dialog and a side sheet keep inside every edge of the safe area; a phone's sheet only below its
+ *  top (its surface runs to the other edges, SHEET_CONTENT keeps what is on it inside). */
+const ALL: Edges = ['top', 'right', 'bottom', 'left'];
+const TOP: Edges = ['top'];
+/** A phone's sheet content: its own 20 or the inset, whichever is wider, on the sides (landscape over the player:
+ *  the Dynamic Island, a cutout, a navigation bar), and clear of the home indicator below. */
+const SHEET_CONTENT: Edges = { left: 'maximum', right: 'maximum', bottom: 'additive' };
 
 /** Wide screens: the side sheet floats this far inside the screen. */
 const sideInset = (u: { px(n: number): number }): number => u.px(24);
@@ -44,7 +55,7 @@ const styles = themed((u) => ({
     paddingHorizontal: u.px(48),
     paddingVertical: u.px(48),
   },
-  bottom: { flexShrink: 1, borderTopWidth: 1, borderTopColor: color.hairline, padding: 20 },
+  bottom: { flexShrink: 1, borderTopWidth: 1, borderTopColor: color.hairline },
   dialog: {
     alignSelf: 'center' as const,
     marginTop: 'auto' as const,
@@ -152,42 +163,45 @@ function useOverlayFocus(p: OverlayProps & { onBack?(): void }) {
   return { ref, focusKey, close };
 }
 
-/** The overlay's frame over the screen, on the dimmed page, which fades in (the panel enters on its own). `fades`: it
- *  also fades out as the overlay leaves (a sheet's own exit; the layer fades a dialog whole). `onPress`: a tap or click
- *  on it closes the overlay (a dialog's menu or question, as every phone's and desktop's do); the remote's Back does
- *  the same on a TV. */
+/** The overlay's frame over the screen, on the dimmed page, which fades in (the panel enters on its own). The panel is
+ *  laid out in its room, the screen less the safe area's `edges` (react-native-safe-area-context's SafeAreaView, which
+ *  follows a rotation in the same layout pass) and the room's own padding. `fades`: it also fades out as the overlay
+ *  leaves (a sheet's own exit; the layer fades a dialog whole). A tap or click on it closes the overlay (`onPress`), as
+ *  every phone's and desktop's do; the remote's Back does the same on a TV. */
 function Cover({
   children,
   testID,
-  center,
+  edges,
+  room,
   fades,
   onPress,
 }: {
   children: ReactNode;
   testID?: string;
-  center?: object;
+  edges: Edges;
+  room: object;
   fades?: boolean;
-  onPress?(): void;
+  onPress(): void;
 }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fadeMs);
   const leaving = useContext(LeavingContext);
   const leave = useTo({ opacity: fades && leaving ? 0 : 1 }, motion.exitMs);
   const t = useStrings(shellStrings);
   return (
-    <View style={[StyleSheet.absoluteFill, center]} testID={testID}>
+    <View style={StyleSheet.absoluteFill} testID={testID}>
       <MotionView style={[StyleSheet.absoluteFill, NO_HIT, leave as object]}>
         <MotionView style={[StyleSheet.absoluteFill, { backgroundColor: color.cover }, enter as object]} />
       </MotionView>
-      {onPress ? (
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onPress}
-          accessibilityLabel={t.close}
-          focusable={false}
-          testID="cover-close"
-        />
-      ) : null}
-      {children}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onPress}
+        accessibilityLabel={t.close}
+        focusable={false}
+        testID="cover-close"
+      />
+      <SafeAreaView edges={edges} style={[StyleSheet.absoluteFill, pe.boxNone, room]}>
+        {children}
+      </SafeAreaView>
     </View>
   );
 }
@@ -212,7 +226,6 @@ function SheetBody(p: SheetProps): ReactElement {
     done: () => close.current(),
   });
   const r = c.sheetRadius;
-  const maxHeight = u.height - insets.top - 24;
   const inset = sideInset(u);
   // It slides in from fully off the screen, below it (a screen's height: it is not measured yet) or past the right
   // edge, taken once as it opens: on the web a keyboard or a resized window changes the screen's size, and a new start
@@ -220,29 +233,25 @@ function SheetBody(p: SheetProps): ReactElement {
   // panel as it enters: UIKit never draws a glass effect laid out inside a transparent view, so a sheet that faded in
   // from 0 stayed clear glass on iOS 26. A drag that closed it has already taken it off (the view the finger moves), so
   // its slide goes on from there.
-  const [from] = useState(() => (u.stacked ? { y: u.height } : { x: u.px(720) + inset }));
-  const away = u.stacked ? sheetDrop(at.top, at.height, u.height) : u.px(720) + inset;
+  const [from] = useState(() => (u.stacked ? { y: u.height } : { x: u.px(720) + inset + insets.right }));
+  const away = u.stacked ? sheetDrop(at.top, at.height, u.height) : u.px(720) + inset + insets.right;
   const enter = useFrom(from, motion.enterMs);
   const leave = useTo(sheetAt(u.stacked, away, leaving, animation.reduced), motion.exitMs, 'exit');
-  // Phones (stacked): on the left, right and bottom edges, rounded only at the top, its content clear of the home
-  // indicator (glass too: no floating sheet). Wide screens (tablets included) and TVs: a panel inside the right edge.
-  const frame = !u.stacked
-    ? { position: 'absolute' as const, top: inset, right: inset, bottom: inset, width: u.px(720) }
-    : {
-        position: 'absolute' as const,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        ...(full ? { top: insets.top } : { maxHeight }),
-      };
+  // Phones (stacked): on the left, right and bottom edges, rounded only at the top, its content in the safe area
+  // (glass too: no floating sheet); 'full' from the status bar down, else at most up to 24 below it (the room's top,
+  // which a keyboard pushes down too). Wide screens (tablets included) and TVs: a panel inside the right edge, inside
+  // the safe area.
+  const room = u.stacked
+    ? { justifyContent: 'flex-end' as const, paddingTop: full ? 0 : 24 }
+    : { alignItems: 'flex-end' as const, padding: inset };
+  const frame = u.stacked ? (full ? { flex: 1 } : { flexShrink: 1 }) : { flex: 1, width: u.px(720) };
   const box = !u.stacked
     ? [st.side, c.glass ? { borderWidth: 0 } : null, { borderRadius: r }]
     : [
         st.bottom,
         full ? { flex: 1 } : null,
         c.glass ? { borderTopWidth: 0 } : null,
-        { borderTopLeftRadius: r, borderTopRightRadius: r, paddingBottom: 20 + insets.bottom },
-        drag ? { paddingTop: 0 } : null,
+        { borderTopLeftRadius: r, borderTopRightRadius: r },
       ];
   const head = u.tv ? (
     p.title ? (
@@ -272,9 +281,38 @@ function SheetBody(p: SheetProps): ReactElement {
   );
   const g = c.grabber;
   const grow = [{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null];
+  const content = (
+    <>
+      {drag ? (
+        // The grabber and the title row take the drag; the list below keeps its own scroll.
+        <View {...(pan.handlers as object)}>
+          <Pressable
+            onPress={p.onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t.close}
+            accessibilityHint={t.sheetHint}
+            testID="sheet-grabber"
+            style={{ height: g.top * 2 + g.height, alignItems: 'center', paddingTop: g.top }}
+          >
+            <View
+              style={{
+                width: g.width,
+                height: g.height,
+                borderRadius: g.height / 2,
+                backgroundColor: color.line2,
+              }}
+            />
+          </Pressable>
+          {head}
+        </View>
+      ) : (
+        head
+      )}
+      {p.children}
+    </>
+  );
   return (
-    <Cover testID={p.testID} fades>
-      <Pressable style={{ flex: 1 }} onPress={p.onClose} accessibilityLabel={t.close} />
+    <Cover testID={p.testID} edges={u.stacked ? TOP : ALL} room={room} onPress={p.onClose} fades>
       <FocusContext.Provider value={focusKey}>
         <MotionView
           ref={ref}
@@ -294,32 +332,13 @@ function SheetBody(p: SheetProps): ReactElement {
               pointerEvents={pan.busy ? 'none' : undefined}
             >
               <Surface fill={color.stone} scheme={scheme()} tint={c.sheetTint} style={box}>
-                {drag ? (
-                  // The grabber and the title row take the drag; the list below keeps its own scroll.
-                  <View {...(pan.handlers as object)}>
-                    <Pressable
-                      onPress={p.onClose}
-                      accessibilityRole="button"
-                      accessibilityLabel={t.close}
-                      accessibilityHint={t.sheetHint}
-                      testID="sheet-grabber"
-                      style={{ height: g.top * 2 + g.height, alignItems: 'center', paddingTop: g.top }}
-                    >
-                      <View
-                        style={{
-                          width: g.width,
-                          height: g.height,
-                          borderRadius: g.height / 2,
-                          backgroundColor: color.line2,
-                        }}
-                      />
-                    </Pressable>
-                    {head}
-                  </View>
+                {u.stacked ? (
+                  <SafeAreaView edges={SHEET_CONTENT} style={[grow, { padding: 20 }, drag ? { paddingTop: 0 } : null]}>
+                    {content}
+                  </SafeAreaView>
                 ) : (
-                  head
+                  content
                 )}
-                {p.children}
               </Surface>
             </MotionView>
           </MotionView>
@@ -333,17 +352,13 @@ function DialogBody(p: DialogProps): ReactElement {
   const u = useUi();
   const c = useChrome();
   const st = styles(u);
-  const insets = useSafeAreaInsets();
   const { ref, focusKey } = useOverlayFocus(p);
   // Zoom only, as the sheet: a glass panel must never start transparent.
   const enter = useFrom({ scale: 0.96 }, 200);
   return (
-    // Centred in the safe area: clear of the notch, the home indicator and (the layer's padding) the keyboard.
-    <Cover
-      center={{ justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }}
-      testID={p.testID}
-      onPress={p.onClose}
-    >
+    // Centred in the safe area: clear of the notch, the Dynamic Island, the home indicator, a cutout on either side
+    // and (the layer's padding) the keyboard.
+    <Cover edges={ALL} room={DIALOG_ROOM} testID={p.testID} onPress={p.onClose}>
       <FocusContext.Provider value={focusKey}>
         {/* At most the room it has (above the keyboard too): what does not fit scrolls, never under the keyboard. */}
         <MotionView
