@@ -914,11 +914,14 @@ export function NumberOverlay({
   entry,
   find,
   top,
+  right,
 }: {
   entry: NumberEntry;
   /** The channel a number reaches, read from its list. */
   find(n: number): Promise<LiveRow | undefined> | undefined;
   top: number;
+  /** From the right edge: the player's side, clear of the Dynamic Island in landscape. Default: the gutter. */
+  right?: number;
 }): ReactElement | null {
   const u = useUi();
   // Over the player it is on media (dark in Light too), like its text.
@@ -955,7 +958,7 @@ export function NumberOverlay({
         {
           position: 'absolute',
           top,
-          right: u.stacked ? 16 : u.gutter,
+          right: right ?? u.gutter,
           minWidth: u.size(120, 260),
           alignItems: 'flex-end',
           paddingVertical: u.size(10, 20),

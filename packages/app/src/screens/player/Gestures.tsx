@@ -436,7 +436,17 @@ function Ripple({ size, children }: { size: number; children: ReactElement[] }):
 /** The gestures, told once: over the first video this profile plays on a touch screen, until a tap. Labelled as a tip
  *  that shows only this once; each side is drawn as the area a vertical slide uses (where the device lets the app set
  *  that level), the middle says what taps and sideways moves do. */
-export function GestureGuide({ live, seekable }: { live: boolean; seekable: boolean }): ReactElement | null {
+export function GestureGuide({
+  live,
+  seekable,
+  room,
+}: {
+  live: boolean;
+  seekable: boolean;
+  /** The player's controls box: the guide's text and zones keep inside it, clear of the notch, the Dynamic Island and
+   *  the home indicator; its scrim covers the whole screen. */
+  room: { top: number; right: number; bottom: number; left: number };
+}): ReactElement | null {
   const u = useUi();
   const t = useStrings(strings);
   const sh = useStrings(shellStrings);
@@ -466,7 +476,16 @@ export function GestureGuide({ live, seekable }: { live: boolean; seekable: bool
   return (
     <MotionView style={[StyleSheet.absoluteFill, enter as object]}>
       <Pressable
-        style={[StyleSheet.absoluteFill, { backgroundColor: media.scrim, padding: u.size(16, 40) }]}
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: media.scrim,
+            paddingTop: room.top,
+            paddingRight: room.right,
+            paddingBottom: room.bottom,
+            paddingLeft: room.left,
+          },
+        ]}
         onPress={seen}
         accessibilityRole="button"
         accessibilityLabel={`${sh.tip}. ${g.ok}`}

@@ -1656,7 +1656,14 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               <View
                 style={[
                   fill,
-                  { alignItems: 'center', justifyContent: 'center', paddingLeft: left, paddingRight: right },
+                  {
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingTop: top,
+                    paddingBottom: bottom,
+                    paddingLeft: left,
+                    paddingRight: right,
+                  },
                 ]}
                 testID="player-error"
               >
@@ -1759,9 +1766,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         !working &&
         !channels &&
         !sheet ? (
-          <GestureGuide live={live} seekable={seekable} />
+          <GestureGuide live={live} seekable={seekable} room={{ top, right, bottom, left }} />
         ) : null}
-        <NumberOverlay entry={numbers} find={findNumber} top={top} />
+        <NumberOverlay entry={numbers} find={findNumber} top={top} right={right} />
         {sheet === 'audio' ? (
           <AudioSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
         ) : sheet === 'subtitles' ? (

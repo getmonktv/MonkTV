@@ -347,7 +347,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
           backgroundColor: color.ink,
           paddingTop: frame.top + u.px(40),
           paddingLeft: frame.left + u.px(24),
-          paddingBottom: u.px(24),
+          paddingBottom: frame.bottom + u.px(24),
         }}
       >
         <View style={{ width: u.px(320) }} testID="ov-rail">

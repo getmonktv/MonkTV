@@ -640,6 +640,13 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   counts that began at the top going down (the moves React saw first), ended at the top and lasted 250 ms (no cue,
   no haptic); the DOM reads each touch's pageY (WebKit's TouchEvent has one of its own, always 0). Told once
   (`pull-search`), one tip at a time with the held card's.
+- **Safe area** comes from react-native-safe-area-context (the root `SafeAreaProvider`; one per iOS system tab). Phones
+  are locked to portrait except in the player, where iOS reports ~62 pt on both sides for the Dynamic Island. Overlays
+  lay out in a `SafeAreaView` (`ui/Sheet` Cover's room, the toasts' box): a phone's sheet keeps its surface on the
+  screen's edges and its content inside (`maximum` sides, `additive` bottom). The player owns its controls box
+  (`max(gutter, inset)`) and passes it to what it draws over the video. A `SafeAreaView` applies the provider's whole
+  inset, not its own overlap: only on views that touch the edge, edges always explicit, never in list cells. On the
+  web, `pointerEvents` works only in `StyleSheet.create` styles (`pe.boxNone`), never inline.
 - **Focus** is norigin everywhere. Screen keys go through `platform.onKey` (newest first; an overlay's handlers,
   `{ layer: true }`, always before a screen's); the shell's Back ladder is the oldest: pop, menu, then the device's root Back (`platform.rootBack`, docs/platforms.md): Samsung, LG and Hisense ask in a dialog where only Exit leaves; Android, Android TV, Fire TV and Apple TV leave at once; web and desktop stay. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven
