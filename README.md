@@ -125,7 +125,8 @@ How to install each file:
 
 - **iPhone, iPad, Apple TV**: the files are unsigned; sign them with your Apple account, then install them.
 - **Android, Android TV, Fire TV**: open the APK on the device and allow installs from the app that opened it. On a
-  Fire TV, the Downloader app with the APK's link does it (every Fire TV but the 4K Select, which runs Vega OS).
+  Fire TV, type code **9019075** in the Downloader app (or `aftv.news/9019075` in any browser): it always fetches the
+  latest APK (every Fire TV but the 4K Select, which runs Vega OS).
 - **LG**: turn on Developer Mode on the TV, then `ares-install MonkTV-webos.ipk`.
 - **Samsung**: the zip holds the app's files; a TV installs them only as a package signed with your Samsung
   certificate ([apps/web](apps/web/README.md)).
