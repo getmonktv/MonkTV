@@ -215,6 +215,14 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
   - A sidebar opened with Back or a swipe holds Search, Home, Library and profiles.
   - Home has a full-screen hero, then rows.
   - Leaving playback shows the title page with Resume.
+- **Store.** The Apple Developer Program costs USD 99 a year for an individual too (waivers only for non-profits,
+  schools and governments), and the seller shown is the legal name. A free app needs no Paid Apps agreement, tax or
+  bank details. Every account declares EU trader status; a hobbyist with no revenue may be a non-trader (no contact
+  details shown), and apps without a status leave the EU store. Review is 1–2 days, but guideline 5.2.3 ("unauthorized
+  access to third-party … streaming, catalogs, and discovery services") has rejected player apps in 2026, and the
+  Stremio app was removed in January 2026. Rights holders have had IPTV players pulled (36 in March 2026).
+  [membership](https://developer.apple.com/programs/enroll/), [DSA](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-compliance-information),
+  [5.2.3](https://developer.apple.com/app-store/review/guidelines/#intellectual-property)
 
 ### MonkTV must
 
@@ -337,6 +345,15 @@ on a detail.
 - **Type.** The M3 type scale. Display only for the main heading; headline for row headings, title for cards. [typography](https://developer.android.com/design/ui/tv/guides/styles/typography)
 - **Text.** The system keyboard, which has a voice key; the remote's microphone opens Assistant or voice input.
 - **Watch Next.** Continue watching goes to the system row with the title id and a deep link only. [Watch Next](https://developer.android.com/training/tv/discovery/watch-next-add-programs)
+- **Store.** A personal Play Console account costs USD 25 once, with ID verification; a personal account made after
+  13 Nov 2023 must run a closed test with 12 testers for 14 days before production. A free app stays free forever (a
+  paid one needs a new package) and needs no payments profile. Every account declares EU trader status (by 1 Feb
+  2027 for older ones). The TV build goes through its own quality review (Back on the home screen leaves to the
+  launcher, among others). No rule names IPTV players; the intellectual property policy bans inducing infringement,
+  and rights holders have had players pulled (TiviMate, IPTV Smarters, 36 apps in March 2026).
+  [testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465),
+  [TV quality](https://developer.android.com/docs/quality-guidelines/tv-app-quality),
+  [IP policy](https://support.google.com/googleplay/android-developer/answer/9888072)
 
 ### Fire TV / Vega OS
 
@@ -367,6 +384,15 @@ on a detail.
   (Allo's OTFs, `docs/design.md` › Type). They are CFF outlines: if Vega refuses CFF, static TTFs made from them
   are needed (the OFL allows it, as Allo reserves no font name).
 - **Reference patterns.** A left global menu with horizontal rows; wide lists wrap from the end back to the first item; on the details page the actions sit under the description, with related content beside them.
+- **Store.** The Amazon developer account is free, for an individual too ("Sole Proprietorship"), with an ID check;
+  apps are free by default, and tax and bank details are asked only to earn money. The Appstore still runs on Fire TV
+  (it closed on other Android devices in August 2025) and Vega apps are submitted the same way. Fire TV sticks sold in
+  Italy in 2026 mostly run Vega, where nothing can be sideloaded. Amazon wants testing on a real device and a test
+  login or source. The content policy bans torrents and links to pirated streams; the Stremio app was listed in
+  December 2025 and removed weeks later. Since October 2025 Fire TV disables apps an anti-piracy coalition lists,
+  Appstore installs included.
+  [registration](https://developer.amazon.com/docs/app-submission/manage-account-and-permissions.html),
+  [content policy](https://developer.amazon.com/docs/policy-center/understanding-content-policy.html)
 
 ### MonkTV must
 
@@ -411,9 +437,17 @@ on a detail.
 - **Text input.** Focusing an input opens the IME, and Enter opens it too. Back closes it, and from 2020 models so does Up at the top row. Its action key reads Done, or Go inside a form, or a search icon for `type=search`. [keyboard / IME](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html)
 - **Mouse.** Give on-screen Return and Exit buttons. A click outside an overlay closes it. Horizontal lists get arrow buttons for the pointer, dimmed at the ends. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
 - **Chromium by year.** 2017 M47, 2018 M56, 2019 M63, 2020 M69, 2021 M76, 2022 M85, 2023 M94, 2024 M108, 2025 M120, 2026 M130. 2016 is WebKit. [web engine](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
-- **Store.** A Samsung account joins Seller Office for free as a Public Seller, an individual too, but a Public Seller
-  publishes only in the United States; other countries need Partner status, which starts with an offline contract with
-  Samsung or its local subsidiary. Review fails if a feature cannot be tested, so it needs a test source to play. Developers report reviews of 6–10 weeks and support answering after days (Seller Office told one: testing can take up to 35 business days).
+- **Store.** Seller Office is free with a Samsung account (18+), with an "Individual" seller group (no registration
+  number); a free app pays nothing (Billing = Free). But a Public Seller publishes only in the United States: other
+  countries need Partner status, granted by the country's Content Manager after a request (1:1 Q&A for their email,
+  then Membership › Partnership) and an offline agreement. On 16 Nov 2026 Samsung refused Partner status to an M3U/Xtream
+  player as a final decision: playlists and Xtream logins are "access mechanisms, not content licences", with no
+  "authorised content supply framework" ([flutter-tizen #851](https://github.com/flutter-tizen/flutter-tizen/issues/851)).
+  Companies' IPTV players are in the Italian store, and so is Jellyfin (2026, after about three months of review).
+  Releases need a packaged `.wgt` (hosted apps need a Partner group), an App UI Description on Samsung's template, a
+  test source per model group that QA can play (an untestable feature is a critical defect), and in the EU an
+  Accessibility Act declaration of conformity. One developer reports that 2020 and older models can no longer be
+  picked (since March 2025). Reviews take 4 weeks to 3 months; every update is certified again.
   [membership](https://developer.samsung.com/tv-seller-office/guides/membership/becoming-seller-office-member.html),
   [registration Q&A](https://developer.samsung.com/tv-seller-office/faq/application-registration.html)
 
@@ -465,9 +499,14 @@ on a detail.
 - **Storage on webOS 3: ~20 MB** (seen on a webOS 3 set: `webkitTemporaryStorage` quota 19.9 MB; a big Xtream source's
   lists stored plain reached 21.9 MB, then every write failed with `QuotaExceededError` and syncs failed). Chromium 38
   has no CompressionStream: big values go gzipped with fflate.
-- **Store.** LG Seller Lounge takes Individual Sellers (a personal name) as well as companies; LG's pages list no fee
-  (guides by app vendors say there is none) and no country limit for individuals. QA tests the app's functions and
-  content, with a self-checklist and a UX scenario sent with the IPK.
+- **Store.** LG Seller Lounge takes Individual Sellers (a personal name, shown as Seller ID) as well as companies, with
+  no fee and no country limit; the app has no price field, so it is free unless the seller signs a webOS Pay contract
+  (Test Info: Billing and In-App Ad "Not applicable"). M3U/Xtream players are in the Italian store and still being
+  approved in 2026, with player-only descriptions ("does not provide any content"). QA (official average 2–3 weeks;
+  reports of 1–2 months per round) needs the self-checklist, a UX scenario and a test source reachable from Korea; a
+  rejection costs a round. The public store API shows the seller's account e-mail (`sellrUserId`), so use a dedicated
+  one. From March 2027 `appinfo.json` needs `requiredACG`. In Nov 2026 a developer found the non-Korean sign-up page
+  returning 404; LG forum staff pointed to sellerlounge@lge.com.
   [app ecosystem](https://webostv.developer.lge.com/distribute/app-ecosystem),
   [approval](https://webostv.developer.lge.com/distribute/app-approval-process)
 
@@ -475,7 +514,13 @@ on a detail.
 
 No official documentation could be read; the store takes only partners' hosted HTTPS apps. The notes below come from community ports and are unverified ([stremio-vidaa-tv](https://github.com/NoobyGains/stremio-vidaa-tv), [vidaa-edge](https://github.com/weinzii/vidaa-edge)).
 
-- **Store.** No public developer portal: the developer account and portal are for partners only. Publishing means asking VIDAA through its contact page, filling in a partner form, signing a contract with fees, and working with a partner manager. The app is a web app hosted over HTTPS by the partner, and VIDAA submits it. Agencies (Muvi, Enveu) do it for a fee. Source: [Muvi](https://help.muvi.com/help/how-to-create-and-publish-your-vidaa-app).
+- **Store.** No public developer portal: "The Partner Portal is invite-only" (VIDAA's privacy policy, Feb 2026), and the
+  old become-a-partner page is gone. The contact form at [v-home.com](https://v-home.com/csp/) (VIDAA is now "V") has a
+  Developer option, with no stated outcome. Reported terms vary: a USD 1,000 yearly fee (2023), a no-cost distribution
+  agreement (2024, never seen to lead to a listing), an NDA for the specs. Emby got no answer to repeated requests
+  (Oct 2025), and no individual developer is known to have got in. Partner apps are web apps hosted over HTTPS by the
+  partner, so http:// sources would be mixed content. IPTV players (all from companies) are in the Italian store.
+  Agencies publish only their own white-label apps.
 - **Install without the store.** (1) A bookmark in the TV's browser. (2) [Sidee](https://github.com/Empi9245/Sidee): an app on a computer pairs with the TV by PIN over its MQTT/TLS control channel and adds a home tile for any URL; no DNS change; mainly tested on U09.60. (3) [vidaa-edge](https://github.com/weinzii/vidaa-edge) and stremio-vidaa-tv's installer: the TV's DNS points `vidaahub.com` at a computer, whose page calls `Hisense_installApp` or writes `websdk/Appinfo.json`; then restart the TV. Some projectors ignore added tiles, so only the bookmark works there. The tile only opens a URL: the files must still be served, over `http://` for IPTV.
 - **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
 - **Storage.** A site gets ~9 MB (seen on a U06.12 TV: a source's lists filled it, then every write failed with `QuotaExceededError`, a 1 KB one too); `navigator.storage.estimate()` never answers. Big values go gzipped, a list is stored once when room runs out, and a refused copy (an account row) never stops Play.
