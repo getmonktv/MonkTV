@@ -413,7 +413,7 @@ on a detail.
 - **Chromium by year.** 2017 M47, 2018 M56, 2019 M63, 2020 M69, 2021 M76, 2022 M85, 2023 M94, 2024 M108, 2025 M120, 2026 M130. 2016 is WebKit. [web engine](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 - **Store.** A Samsung account joins Seller Office for free as a Public Seller, an individual too, but a Public Seller
   publishes only in the United States; other countries need Partner status, which starts with an offline contract with
-  Samsung or its local subsidiary. Review fails if a feature cannot be tested, so it needs a test source to play.
+  Samsung or its local subsidiary. Review fails if a feature cannot be tested, so it needs a test source to play. Developers report reviews of 6–10 weeks and support answering after days (Seller Office told one: testing can take up to 35 business days).
   [membership](https://developer.samsung.com/tv-seller-office/guides/membership/becoming-seller-office-member.html),
   [registration Q&A](https://developer.samsung.com/tv-seller-office/faq/application-registration.html)
 
