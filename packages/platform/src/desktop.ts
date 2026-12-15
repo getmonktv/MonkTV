@@ -1,15 +1,18 @@
 // The desktop app (apps/desktop: Windows, macOS, Linux): the page in Qt WebEngine, mpv's picture under it. Mouse,
 // keyboard and media keys as in a browser; a gamepad's buttons are keys too. The window closes from the exit prompt.
-import type { Platform } from './types';
+import type { AppWindow, Platform } from './types';
 import { domPlatform, wakeLock } from './dom';
 import { gamepadKeys } from './dom/gamepad';
 import { WEB_KEYS } from './dom/keys-web';
 import { pickPhoto } from './dom/photo';
 
 interface Shell {
-  /** The shell's window (apps/desktop/src/Frame.h): full screen is the window's, so it comes back without a user
-   *  gesture (Esc out of picture in picture is none). */
-  frame: { setFull(on: boolean): void };
+  /** The shell's window (apps/desktop/src/Frame.h): full screen is the window's, which needs no user gesture. */
+  frame: {
+    readonly full: boolean;
+    setFull(on: boolean): void;
+    fullChanged: { connect(f: () => void): void; disconnect(f: () => void): void };
+  };
   /** Add-on install links the system opened the app with (apps/desktop/src/Links.h). */
   links: {
     take(answer: (links: string[]) => void): void;
@@ -19,6 +22,30 @@ interface Shell {
 
 /** The shell's objects, over Qt WebChannel. */
 const shell = typeof window === 'undefined' ? undefined : (window as { __monktvShell?: Promise<Shell> }).__monktvShell;
+
+/** The window as the page knows it: not full until the channel is up (WebChannel keeps its properties current). */
+let frame: Shell['frame'] | undefined;
+void shell?.then((o) => (frame = o.frame));
+const appWindow: AppWindow = {
+  get full() {
+    return !!frame?.full;
+  },
+  setFull: (on) => void shell?.then((o) => o.frame.setFull(on)),
+  onFull(h) {
+    let on = true;
+    let off = (): void => undefined;
+    void shell?.then((o) => {
+      if (!on) return;
+      const tell = (): void => h(o.frame.full);
+      o.frame.fullChanged.connect(tell);
+      off = () => o.frame.fullChanged.disconnect(tell);
+    });
+    return () => {
+      on = false;
+      off();
+    };
+  },
+};
 
 const dom = domPlatform({
   name: 'desktop',
@@ -30,7 +57,7 @@ const dom = domPlatform({
   exit() {
     window.close(); // the shell quits on the page's close request
   },
-  fullscreen: (on) => void shell?.then((o) => o.frame.setFull(on)),
+  window: appWindow,
   clearPage: true,
   pickPhoto,
   onAddonLink(handler) {

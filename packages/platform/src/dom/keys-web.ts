@@ -13,6 +13,7 @@ export const WEB_KEYS: KeyMap = {
     73: 'info',
     71: 'guide',
     77: 'menu',
+    70: 'full',
   },
   names: {
     ...NAV_NAMES,
@@ -23,6 +24,7 @@ export const WEB_KEYS: KeyMap = {
     i: 'info',
     g: 'guide',
     m: 'menu',
+    f: 'full',
     ContextMenu: 'menu',
   },
 };

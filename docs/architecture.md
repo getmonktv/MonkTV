@@ -749,7 +749,8 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   have a background: the VideoSurface gives the picture's views (mpv.ts wraps them with the captions) its style without
   the ink, which only the ink layer around the box paints.
   One instance; a minimized window closes the stream. The window is `Frame` (`apps/desktop/src/Frame.h`, `frame` on the
-  channel): full screen is the window's (no user gesture needed), and picture in picture turns the same window small,
+  channel): full screen is the window's (no user gesture needed; `platform.window`, the user's to turn on, never the
+  player's), and the small window gives it back when it turns big again; picture in picture turns the same window small,
   frameless and on top, on every Space: the same render context and stream (libmpv has one render context per core,
   and macOS's own PiP needs AVKit layers mpv cannot feed). It leaves full screen first and waits for AppKit's end of
   the animation (Qt reports the new state at once); never `Qt::Tool` (macOS hides it when another app is active); a

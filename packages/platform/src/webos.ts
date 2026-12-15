@@ -65,7 +65,6 @@ const dom = domPlatform({
       /* not on a TV */
     }
   },
-  fullscreen: false,
   relaunchEvent: 'webOSRelaunch',
 });
 

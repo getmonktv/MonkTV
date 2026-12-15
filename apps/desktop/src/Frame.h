@@ -17,6 +17,8 @@ class Frame : public QObject {
   Q_PROPERTY(bool pip READ pip NOTIFY pipChanged)
   /// The window is on screen (not minimized or hidden): a small window that is not shown floats nothing.
   Q_PROPERTY(bool shown READ shown NOTIFY shownChanged)
+  /// The window fills the screen: the user's choice (the player's button, F, the system's own), never the app's.
+  Q_PROPERTY(bool full READ full NOTIFY fullChanged)
 
 public:
   explicit Frame(QObject *parent = nullptr) : QObject(parent) {}
@@ -24,10 +26,12 @@ public:
   void attach(QWindow *window);
   bool pip() const { return pip_; }
   bool shown() const;
+  bool full() const;
 
   /// Small, frameless and on top (out of full screen first), or back where the window was. Answers pipChanged.
   Q_INVOKABLE void setPip(bool on);
-  /// The window's own full screen (no user gesture needed, unlike the page's). Ignored while small.
+  /// The window's own full screen (no user gesture needed, unlike the page's). Ignored while small; the small window
+  /// gives full screen back when it turns big again.
   Q_INVOKABLE void setFull(bool on);
   /// The window follows the pointer while its button stays down (the small window has no title bar).
   Q_INVOKABLE void move();
@@ -40,6 +44,7 @@ public:
 signals:
   void pipChanged();
   void shownChanged();
+  void fullChanged();
   /// A press on the system's media controls: play, pause, next, previous, or skip by `by` seconds (gate.ts SystemCommand).
   void command(const QString &kind, double by);
 
@@ -47,7 +52,7 @@ private:
   void apply();
 
   QWindow *w_ = nullptr;
-  bool pip_ = false, wanted_ = false;
+  bool pip_ = false, wanted_ = false, fullBefore_ = false;
   /// Where the window was before it turned small.
   QRect normal_;
 };

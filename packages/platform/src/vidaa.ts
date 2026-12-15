@@ -85,7 +85,6 @@ const dom = domPlatform({
       /* not on a TV */
     }
   },
-  fullscreen: false,
 });
 
 export const platform = dom.platform satisfies Platform;

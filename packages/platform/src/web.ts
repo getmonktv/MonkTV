@@ -2,7 +2,7 @@
 // prompt.
 import { phonePage, phoneValues } from './phone-page';
 import type { PhoneInput, Platform } from './types';
-import { domPlatform, lookFromQuery, wakeLock } from './dom';
+import { domPlatform, lookFromQuery, pageWindow, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
 import { pickPhoto } from './dom/photo';
@@ -52,7 +52,8 @@ const dom = domPlatform({
   lowEnd: false,
   keys: WEB_KEYS,
   keepAwake: wakeLock(),
-  fullscreen: true,
+  // A touch screen's video fills the screen by itself; with a mouse the page is a window the user sizes.
+  ...(touch ? { fullscreen: true } : { window: pageWindow() }),
   historyBack: true,
   speech,
   pickPhoto,

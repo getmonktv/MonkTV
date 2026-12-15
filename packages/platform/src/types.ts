@@ -320,6 +320,14 @@ export interface Brightness {
   restore(): void;
 }
 
+/** The app's window: the desktop shell's own, or the page's full screen in a browser. */
+export interface AppWindow {
+  readonly full: boolean;
+  /** A browser allows it only from a press or a key. */
+  setFull(on: boolean): void;
+  onFull(handler: (full: boolean) => void): () => void;
+}
+
 export type Key =
   | 'up'
   | 'down'
@@ -340,6 +348,8 @@ export type Key =
   | 'info'
   | 'menu'
   | 'guide'
+  /** A keyboard's F: the window's full screen (`window`). */
+  | 'full'
   | '0'
   | '1'
   | '2'
@@ -510,8 +520,12 @@ export interface Platform {
   onNetwork(handler: (online: boolean) => void): () => void;
   readonly online: boolean;
   keepAwake(on: boolean): void;
-  /** Full-screen video: hides system bars and allows landscape on phones; fullscreen on web; no-op on TVs. */
+  /** Full-screen video: hides system bars and allows landscape on phones, a touch screen's browser fills the screen;
+   *  no-op on TVs and where the app is a window (`window`). */
   immersive(on: boolean): void;
+  /** Where the app is a window the user sizes (the desktop app, a page with a mouse): full screen is the user's choice,
+   *  the player never takes it by itself. Absent elsewhere. */
+  readonly window?: AppWindow;
   /** On the root screen an unconsumed Back leaves the app the platform's way (no-op where apps cannot quit). */
   setBackLeaves(on: boolean): void;
   /** What Back on the root screen does, as each ecosystem asks (docs/platforms.md): 'ask', a dialog where only Exit

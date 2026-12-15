@@ -12,7 +12,10 @@ void Frame::attach(QWindow *window) {
   w_ = window;
   w_->setMinimumSize(WIDE);
   connect(w_, &QWindow::visibilityChanged, this, &Frame::shownChanged);
+  connect(w_, &QWindow::visibilityChanged, this, &Frame::fullChanged);
 }
+
+bool Frame::full() const { return w_ && w_->visibility() == QWindow::FullScreen; }
 
 bool Frame::shown() const {
   const auto v = w_ ? w_->visibility() : QWindow::Hidden;
@@ -20,6 +23,8 @@ bool Frame::shown() const {
 }
 
 void Frame::setPip(bool on) {
+  // Full screen comes back with the big window; a repeated request does not forget it.
+  if (on && !wanted_ && !pip_) fullBefore_ = full();
   wanted_ = on;
   if (on && !pip_ && w_->visibility() == QWindow::FullScreen) {
     leaveFullScreen(w_, [this] { apply(); });
@@ -30,7 +35,7 @@ void Frame::setPip(bool on) {
 }
 
 void Frame::setFull(bool on) {
-  if (pip_ || wanted_) return; // the small window is never full screen; the page asks again once it is big
+  if (pip_ || wanted_) return; // the small window is never full screen
   if (on && w_->visibility() != QWindow::FullScreen) w_->showFullScreen();
   else if (!on && w_->visibility() == QWindow::FullScreen) w_->showNormal();
 }
@@ -62,6 +67,7 @@ void Frame::apply() {
   }
   w_->setVisible(true); // a flag change may unmap the window (X11)
   pip_ = wanted_;
+  if (!pip_ && fullBefore_) w_->showFullScreen();
   emit pipChanged();
 }
 

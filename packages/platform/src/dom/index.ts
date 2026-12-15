@@ -1,6 +1,6 @@
 // The platform of the DOM targets (web, Tizen, webOS, VIDAA, desktop). They differ only in what `DomTarget` holds.
 import { PLAIN, imageFailed, keyHub, noteImageFailed, signal } from '../common';
-import type { Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } from '../types';
+import type { AppWindow, Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } from '../types';
 import { toKey, type KeyMap } from './keys';
 import { createAnimation } from './motion';
 import { browserStorage } from './storage';
@@ -20,9 +20,10 @@ interface DomTarget {
   keepAwake(on: boolean): void;
   /** Leaves the app; absent where a page cannot. */
   exit?(): void;
-  /** Full screen: the document's (browsers), the window's (the desktop shell: no user gesture needed), none (TVs: the
-   *  system's). */
-  fullscreen: boolean | ((on: boolean) => void);
+  /** Video fills the screen by itself (the document's full screen): a touch screen's browser. TVs are always full. */
+  fullscreen?: boolean;
+  /** The app is a window the user sizes, whose full screen is the user's (desktop.ts, a page with a mouse). */
+  window?: AppWindow;
   /** A document event that also means "shown again" (webOS relaunching a running app). */
   relaunchEvent?: string;
   /** The browser's Back (a phone's gesture or button) is the remote's Back: one history entry is kept in front, and
@@ -70,13 +71,18 @@ function watchVisibility(set: (visible: boolean) => void, relaunchEvent?: string
   window.addEventListener('pageshow', () => set(shownNow()));
 }
 
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?(): void };
+const fullNow = (): boolean => {
+  const d = document as FsDoc;
+  return !!(d.fullscreenElement || d.webkitFullscreenElement);
+};
+
 function setFullscreen(on: boolean): void {
-  type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?(): void };
   type FsEl = HTMLElement & { webkitRequestFullscreen?(): void };
   const d = document as FsDoc,
     el = document.documentElement as FsEl;
   try {
-    const current = d.fullscreenElement || d.webkitFullscreenElement;
+    const current = fullNow();
     // Older Chromium returns no promise: the result is ignored either way, a refusal is not an error here.
     if (on && !current)
       void Promise.resolve(el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.()).catch(
@@ -87,6 +93,26 @@ function setFullscreen(on: boolean): void {
   } catch (_e) {
     /* not allowed here */
   }
+}
+
+/** A page's full screen as the app's window (a browser with a mouse). */
+export function pageWindow(): AppWindow {
+  return {
+    get full() {
+      return hasDom && fullNow();
+    },
+    setFull: (on) => hasDom && setFullscreen(on),
+    onFull(h) {
+      if (!hasDom) return () => undefined;
+      const tell = (): void => h(fullNow());
+      document.addEventListener('fullscreenchange', tell);
+      document.addEventListener('webkitfullscreenchange', tell);
+      return () => {
+        document.removeEventListener('fullscreenchange', tell);
+        document.removeEventListener('webkitfullscreenchange', tell);
+      };
+    },
+  };
 }
 
 /** The page's Chromium is `major` or older; unknown counts as old (TVs' slow sets). */
@@ -243,9 +269,9 @@ export function domPlatform(t: DomTarget) {
     },
     keepAwake: t.keepAwake,
     immersive: (on: boolean) => {
-      if (typeof t.fullscreen === 'function') t.fullscreen(on);
-      else if (t.fullscreen && hasDom) setFullscreen(on);
+      if (t.fullscreen && hasDom) setFullscreen(on);
     },
+    ...(t.window ? { window: t.window } : {}),
     setBackLeaves: (on: boolean) => {
       start();
       backLeaves = on;
