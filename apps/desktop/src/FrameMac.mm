@@ -5,7 +5,7 @@
 #import <AppKit/AppKit.h>
 #import <MediaPlayer/MediaPlayer.h>
 
-static NSWindow *nsWindow(QWindow *w) { return [reinterpret_cast<NSView *>(w->winId()) window]; }
+static NSWindow *nsWindow(QWindow *w) { return [(__bridge NSView *)reinterpret_cast<void *>(w->winId()) window]; }
 
 void leaveFullScreen(QWindow *window, std::function<void()> done) {
   NSWindow *ns = nsWindow(window);
@@ -21,6 +21,7 @@ void leaveFullScreen(QWindow *window, std::function<void()> done) {
                                                                    usingBlock:^(NSNotification *) {
                                                                      [[NSNotificationCenter defaultCenter]
                                                                          removeObserver:token];
+                                                                     token = nil; // the observer held this block
                                                                      done();
                                                                    }];
   window->showNormal();

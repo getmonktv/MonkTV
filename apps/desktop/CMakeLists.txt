@@ -40,6 +40,8 @@ if(APPLE)
   # Frame's full-screen animation end and its window on every Space are AppKit's; Now Playing is MediaPlayer's.
   enable_language(OBJCXX)
   target_sources(monktv PRIVATE src/FrameMac.mm)
+  # ARC: the objects it keeps between calls (the poster's link and picture) stay alive, and are freed when replaced.
+  set_source_files_properties(src/FrameMac.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
   target_link_libraries(monktv PRIVATE "-framework AppKit" "-framework MediaPlayer")
 endif()
 qt_add_resources(monktv "qml" PREFIX "/" BASE src FILES src/main.qml)
