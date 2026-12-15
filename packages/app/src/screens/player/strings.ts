@@ -104,6 +104,9 @@ export interface PlayerStrings {
   pipWhy: Record<PipRefusal['why'], string>;
   pipExpand: string;
   pipStop: string;
+  /** Where the app is a window (desktop, a page with a mouse): its full screen, on and off. */
+  fullScreen: string;
+  exitFullScreen: string;
   /** The live channel list over the picture: its button, and the a11y of its close button. */
   channels: string;
   closeChannels: string;
@@ -235,6 +238,8 @@ export const strings: Dict<PlayerStrings> = {
       failed: 'Picture in picture did not start: the system refused it',
     },
     pipExpand: 'Back to the full window',
+    fullScreen: 'Full screen',
+    exitFullScreen: 'Exit full screen',
     pipStop: 'Stop',
     channels: 'Channels',
     closeChannels: 'Close the channel list',
@@ -352,6 +357,8 @@ export const strings: Dict<PlayerStrings> = {
       failed: 'Picture in picture non avviato: il sistema lo ha rifiutato',
     },
     pipExpand: 'Torna alla finestra intera',
+    fullScreen: 'Schermo intero',
+    exitFullScreen: 'Esci dallo schermo intero',
     pipStop: 'Interrompi',
     channels: 'Canali',
     closeChannels: 'Chiudi l’elenco dei canali',

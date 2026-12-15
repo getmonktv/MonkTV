@@ -555,6 +555,46 @@ test('Episodes panel by remote: the episode that plays has its number sealed, th
   await shot(page, 'player-episodes-panel');
 });
 
+const fullScreen = (page: Page): Promise<boolean> => page.evaluate(() => !!document.fullscreenElement);
+/** A click shows the HUD when it is hidden. */
+async function showHud(page: Page): Promise<void> {
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await page.getByTestId('player-tap').click();
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+}
+
+test('With a mouse the player stays in the window: F, the full screen button and a double-click turn it on and off, Esc leaves full screen before the player, and leaving the player leaves it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addPanel(page);
+  await playFirstEpisode(page);
+  await page.waitForTimeout(1000);
+  expect(await fullScreen(page)).toBe(false);
+  await page.keyboard.press('f');
+  await expect.poll(() => fullScreen(page)).toBe(true);
+  await page.keyboard.press('f');
+  await expect.poll(() => fullScreen(page)).toBe(false);
+  // The button, in the HUD's row; Esc then leaves full screen and the player stays.
+  await showHud(page);
+  await page.getByTestId('player-fullscreen').click();
+  await expect.poll(() => fullScreen(page)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => fullScreen(page)).toBe(false);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  // A double-click on the picture, on and off.
+  await page.getByTestId('player-tap').dblclick();
+  await expect.poll(() => fullScreen(page)).toBe(true);
+  await page.getByTestId('player-tap').dblclick();
+  await expect.poll(() => fullScreen(page)).toBe(false);
+  await page.keyboard.press('f');
+  await expect.poll(() => fullScreen(page)).toBe(true);
+  await showHud(page);
+  await page.getByTestId('player-back').click();
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+  await expect.poll(() => fullScreen(page)).toBe(false);
+});
+
 test('Sources panel by remote: what the search found, the one that plays pinned; another source opens after the first closes', async ({
   page,
 }) => {

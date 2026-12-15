@@ -39,6 +39,9 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   add-on gives its file's hash, a version made for that very file comes before all.
 - **Picture in picture**: a button on phones, tablets, browsers and desktop (never TVs); phones also float the video
   when the user leaves the app. The same stream keeps playing; closing the window closes it.
+- **Full screen** on a computer (the desktop app, a browser with a mouse) is the user's: video plays in the window as
+  it is, and the player's button, F or a double-click turns full screen on and off; Esc leaves it before the player, and leaving the
+  player leaves it. Phones and touch screens go full screen by themselves.
 - **The system's own controls** (lock screen, notification shade, Control Center, media keys, headphones) show what
   plays and control it.
 - **A busy account**: right after our own stream the provider may still count it for a few seconds, so the app checks

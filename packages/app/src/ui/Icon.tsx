@@ -43,6 +43,7 @@ export type IconName =
   | 'chevron-right'
   | 'chevron-up'
   | 'expand'
+  | 'collapse'
   | 'recall'
   | 'eye'
   | 'eye-off'
@@ -286,6 +287,8 @@ function shapes(name: IconName, c: string): ReactElement {
       return <Path d="M6 15l6-6 6 6" />;
     case 'expand':
       return <Path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />;
+    case 'collapse':
+      return <Path d="M19 11h-6V5M13 11l7-7M5 13h6v6M11 13l-7 7" />;
     case 'recall':
       return (
         <>

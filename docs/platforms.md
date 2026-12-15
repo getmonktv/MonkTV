@@ -601,6 +601,8 @@ No official documentation could be read; the store takes only partners' hosted H
 4. **Player keys**, inside the player only:
    - Space or K play and pause; ←/→ seek; J/L move 10 s; ↑/↓ change the volume.
    - M mutes; F or a double-click goes full screen; Esc leaves it.
+     Done: F, a double-click and a button in the player (`platform.window`); the player never goes full screen by
+     itself.
    - C turns subtitles on and off; 0–9 jump to a percentage; ? lists the keys.
    - Each button's tooltip names its key.
 5. **Live channels**: ↑/↓ zap. Each zap fully closes the old stream before opening the new one (one-stream rule).

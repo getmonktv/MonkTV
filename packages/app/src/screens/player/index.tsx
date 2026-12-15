@@ -18,7 +18,7 @@
 // - Touch builds: gestures on the picture (Gestures.tsx), and a lock that leaves only "Tap to unlock".
 // Keys come here before norigin. Back: typed digits, then the HUD, then the screen: the stream stops, unless a channel
 // goes back to a screen that shows video (Live and the Guide keep it in their preview).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
 import type { BrowserLimit } from '@monktv/player/types';
@@ -137,6 +137,7 @@ const SOURCES = 'player-sources';
 const CHANNELS = 'player-channels';
 const PLAYBACK = 'player-playback';
 const PIP = 'player-pip';
+const FULL = 'player-fullscreen';
 const RESTART = 'player-restart';
 const TO_LIVE = 'player-tolive';
 const PREV_CH = 'player-prev-ch';
@@ -200,6 +201,15 @@ function useProgramme(p: Playing | undefined): { now?: Programme; next?: Program
 
 const fill = StyleSheet.absoluteFill;
 
+/** Where the app is a window the user sizes (desktop, a page with a mouse): full screen is only ever theirs. */
+const appWindow = platform.window;
+const noWindow = (): (() => void) => () => undefined;
+const useFull = (): boolean => useSyncExternalStore(appWindow?.onFull ?? noWindow, () => !!appWindow?.full);
+/** Straight from the press or the key: a browser refuses it later. */
+const toggleFull = (): void => appWindow?.setFull(!appWindow.full);
+/** Two clicks this close on the picture are a double-click: full screen, as in every window's player. */
+const DOUBLE_CLICK_MS = 400;
+
 function failureText(
   t: PlayerStrings,
   pt: PlayStrings,
@@ -241,6 +251,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   /** Picture in picture: the picture floats (in the browser's window, or in this window turned small on a desktop). */
   const floating = usePlayback((s) => s.pip);
   const small = floating && typeof pip === 'object' ? pip : undefined;
+  const full = useFull();
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
   const failure: { message: string; browser?: BrowserLimit } | undefined =
     playFailure ??
@@ -868,6 +879,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (k === 'back') {
       if (e.repeat) return true;
       if (numbers.clear()) return true;
+      // Full screen goes first, as Esc does in every window.
+      if (appWindow?.full) {
+        appWindow.setFull(false);
+        return true;
+      }
       // The HUD goes first; while opening, waiting or failed, Back leaves at once.
       if (hud && !failure && !working && !waiting) {
         setHud(false);
@@ -890,6 +906,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         else playPrevious();
       }
       show(false);
+      return true;
+    }
+    if (k === 'full' && appWindow) {
+      if (!e.repeat) toggleFull();
       return true;
     }
     if (k === 'info') {
@@ -1001,6 +1021,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (!hud) guard();
     show(false);
   }, [card, hud, isLocked, show, flashUnlock, guard]);
+  // A double-click toggles full screen; its two clicks also show and hide the HUD, which ends as it was.
+  const lastClick = useRef(0);
+  const click = useCallback(() => {
+    const at = Date.now();
+    const double = at - lastClick.current < DOUBLE_CLICK_MS;
+    lastClick.current = double ? 0 : at;
+    tap();
+    if (double && !card && !isLocked) toggleFull();
+  }, [tap, card, isLocked]);
   const lock = useCallback(() => {
     setLocked(true);
     setHud(false);
@@ -1013,7 +1042,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [show, hideUnlock]);
 
   // ── Device: full screen while here ──
-  // The desktop's small window is not full screen; the full window comes back to it.
+  // Phones and touch screens' browsers; where the app is a window (appWindow) only the user turns it on. The desktop's
+  // small window is not full screen; the full window comes back to it.
   useEffect(() => {
     platform.immersive(!small);
   }, [small]);
@@ -1021,6 +1051,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     () => () => {
       void playback.pip(false); // a channel going back to Live plays on in its preview, in the full window
       platform.immersive(false);
+      appWindow?.setFull(false);
     },
     [],
   );
@@ -1183,6 +1214,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // Where the build can float the picture, once the stream plays.
   const canPip =
     !!pip && !failure && !working && (status === 'playing' || status === 'paused' || status === 'buffering');
+  const fullButton: { icon: IconName; label: string } | undefined = appWindow
+    ? full
+      ? { icon: 'collapse', label: t.exitFullScreen }
+      : { icon: 'expand', label: t.fullScreen }
+    : undefined;
   const lockButton =
     gestures && touch && !failure ? (
       <IconButton overVideo icon="lock" label={t.lock} onPress={lock} size={40} testID="player-lock" />
@@ -1204,6 +1240,19 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               focusKey={PIP}
               testID={PIP}
               onPress={togglePip}
+              size={40}
+            />
+          </View>
+        ) : null}
+        {fullButton ? (
+          <View style={{ marginRight: 12 }}>
+            <IconButton
+              overVideo
+              icon={fullButton.icon}
+              label={fullButton.label}
+              focusKey={FULL}
+              testID={FULL}
+              onPress={toggleFull}
               size={40}
             />
           </View>
@@ -1421,6 +1470,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {panels.subtitles ? icon(SUBTITLES, 'tracks', t.subtitles, open.subtitles) : null}
       {panels.speed ? icon(SPEED, 'speed', t.speed, open.speed) : null}
       {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
+      {fullButton ? icon(FULL, fullButton.icon, fullButton.label, toggleFull) : null}
       {icon(PLAYBACK, 'settings', t.playback, open.playback)}
       {skipInRow ? (
         <>
@@ -1603,7 +1653,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             onZap={zapBy}
           />
         ) : (
-          <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
+          <Pressable
+            style={fill}
+            onPress={appWindow ? click : tap}
+            accessibilityLabel={t.controls}
+            testID="player-tap"
+          />
         )}
         {failure ? null : (
           <Working
