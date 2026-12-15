@@ -745,7 +745,9 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   `manifest.toml` must allow cleartext; no network state API (`online` stays true).
 - **Desktop**: the `desktop` web build in a see-through `WebEngineView` over libmpv's OpenGL render; Qt was chosen over
   Electron and Tauri because only its scene graph composes mpv under the page on every OS. The page reaches the player
-  over Qt WebChannel (`apps/desktop/src/Player.h`), mirroring the iOS mpv module.
+  over Qt WebChannel (`apps/desktop/src/Player.h`), mirroring the iOS mpv module. Nothing over the picture's box may
+  have a background: the VideoSurface gives the picture's views (mpv.ts wraps them with the captions) its style without
+  the ink, which only the ink layer around the box paints.
   One instance; a minimized window closes the stream. The window is `Frame` (`apps/desktop/src/Frame.h`, `frame` on the
   channel): full screen is the window's (no user gesture needed), and picture in picture turns the same window small,
   frameless and on top, on every Space: the same render context and stream (libmpv has one render context per core,

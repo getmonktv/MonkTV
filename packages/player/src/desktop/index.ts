@@ -205,11 +205,14 @@ export const underPage: boolean = true;
 
 /** Under everything: the app's ink everywhere but the picture's box, where the page is see-through. */
 export function VideoSurface(p: VideoSurfaceProps) {
+  const style = flat(p.style);
+  // The ink is the layer's: on the picture's own views (mpv.ts wraps it with the captions) it would cover the picture.
+  const { backgroundColor: _ink, ...picture } = style;
   return createElement(
     Fragment,
     null,
-    createElement(InkLayer, { style: flat(p.style), ink: p.ink ?? '#000' }),
-    createElement(Picture, p),
+    createElement(InkLayer, { style, ink: p.ink ?? '#000' }),
+    createElement(Picture, { ...p, style: picture }),
   );
 }
 
