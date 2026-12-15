@@ -411,6 +411,11 @@ on a detail.
 - **Text input.** Focusing an input opens the IME, and Enter opens it too. Back closes it, and from 2020 models so does Up at the top row. Its action key reads Done, or Go inside a form, or a search icon for `type=search`. [keyboard / IME](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html)
 - **Mouse.** Give on-screen Return and Exit buttons. A click outside an overlay closes it. Horizontal lists get arrow buttons for the pointer, dimmed at the ends. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
 - **Chromium by year.** 2017 M47, 2018 M56, 2019 M63, 2020 M69, 2021 M76, 2022 M85, 2023 M94, 2024 M108, 2025 M120, 2026 M130. 2016 is WebKit. [web engine](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
+- **Store.** A Samsung account joins Seller Office for free as a Public Seller, an individual too, but a Public Seller
+  publishes only in the United States; other countries need Partner status, which starts with an offline contract with
+  Samsung or its local subsidiary. Review fails if a feature cannot be tested, so it needs a test source to play.
+  [membership](https://developer.samsung.com/tv-seller-office/guides/membership/becoming-seller-office-member.html),
+  [registration Q&A](https://developer.samsung.com/tv-seller-office/faq/application-registration.html)
 
 ### LG webOS
 
@@ -460,6 +465,11 @@ on a detail.
 - **Storage on webOS 3: ~20 MB** (seen on a webOS 3 set: `webkitTemporaryStorage` quota 19.9 MB; a big Xtream source's
   lists stored plain reached 21.9 MB, then every write failed with `QuotaExceededError` and syncs failed). Chromium 38
   has no CompressionStream: big values go gzipped with fflate.
+- **Store.** LG Seller Lounge takes Individual Sellers (a personal name) as well as companies; LG's pages list no fee
+  (guides by app vendors say there is none) and no country limit for individuals. QA tests the app's functions and
+  content, with a self-checklist and a UX scenario sent with the IPK.
+  [app ecosystem](https://webostv.developer.lge.com/distribute/app-ecosystem),
+  [approval](https://webostv.developer.lge.com/distribute/app-approval-process)
 
 ### Hisense VIDAA
 
