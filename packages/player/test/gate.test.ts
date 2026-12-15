@@ -531,6 +531,20 @@ describe('gate', () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
+  it("the system's bar dragged to a time seeks there, however long the title played since the system was told", async () => {
+    const { eng, press } = phoneEngine([]);
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 600, position: 100 } });
+    // Five minutes on, with nothing sent to the system meanwhile.
+    eng.emit({ type: 'state', patch: { position: 400 } });
+    press({ to: 500 });
+    await tick();
+    eng.emit({ type: 'seeked' });
+    press({ to: 9999 });
+    expect(eng.seeks).toEqual([500, 600]);
+  });
+
   it('an app that starts hidden does not play until shown', async () => {
     const p = fakePlatform();
     p.visible = false;

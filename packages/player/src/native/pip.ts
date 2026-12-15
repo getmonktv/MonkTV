@@ -13,10 +13,13 @@ export interface PipModule {
   addListener(event: 'command', listener: (e: { kind: string; by?: number }) => void): { remove(): void };
 }
 
-/** The module's commands: 'play', 'pause', 'next', 'previous', 'skip' with `by` seconds. Anything else is ignored. */
+/** The module's commands: 'play', 'pause', 'next', 'previous', 'skip' by `by` seconds, 'seek' to `by` seconds (the
+ *  system's bar). Anything else is ignored. */
 export function command(e: { kind: string; by?: number }): SystemCommand | undefined {
   if (e.kind === 'play' || e.kind === 'pause' || e.kind === 'next' || e.kind === 'previous') return e.kind;
-  if (e.kind === 'skip' && typeof e.by === 'number' && isFinite(e.by) && e.by !== 0) return { skip: e.by };
+  if (typeof e.by !== 'number' || !isFinite(e.by)) return undefined;
+  if (e.kind === 'skip' && e.by !== 0) return { skip: e.by };
+  if (e.kind === 'seek' && e.by >= 0) return { to: e.by };
   return undefined;
 }
 

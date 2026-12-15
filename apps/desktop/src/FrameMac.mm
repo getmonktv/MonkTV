@@ -61,11 +61,9 @@ void listen() {
   [c.skipBackwardCommand addTargetWithHandler:^(MPRemoteCommandEvent *) { return send("skip", -10); }];
   [c.nextTrackCommand addTargetWithHandler:^(MPRemoteCommandEvent *) { return send("next"); }];
   [c.previousTrackCommand addTargetWithHandler:^(MPRemoteCommandEvent *) { return send("previous"); }];
-  // The bar dragged to a time: a skip from where it is now (the position moves on at its rate since it was sent).
+  // The bar dragged to a time: that time (gate.ts SystemCommand).
   [c.changePlaybackPositionCommand addTargetWithHandler:^(MPRemoteCommandEvent *e) {
-    NSNumber *now = MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime];
-    double at = now ? now.doubleValue : shown.value("position").toDouble();
-    return send("skip", static_cast<MPChangePlaybackPositionCommandEvent *>(e).positionTime - at);
+    return send("seek", static_cast<MPChangePlaybackPositionCommandEvent *>(e).positionTime);
   }];
 }
 

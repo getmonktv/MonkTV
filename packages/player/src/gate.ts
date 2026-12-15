@@ -131,8 +131,9 @@ export interface SystemNow {
   rate: number;
 }
 /** The system's own buttons (the floating window's, the lock screen's, media keys): play, pause, the next and previous
- *  episode, and a skip by these seconds (-10, 10, or to where the bar was dragged). */
-export type SystemCommand = 'play' | 'pause' | 'next' | 'previous' | { skip: number };
+ *  episode, a skip by these seconds (-10, 10), and the system's bar dragged to a time. The time is sent as it is: the
+ *  system's own position moves on by itself between updates, so a skip worked out from it lands off. */
+export type SystemCommand = 'play' | 'pause' | 'next' | 'previous' | { skip: number } | { to: number };
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
 export interface Slot {
@@ -649,7 +650,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     else if (c === 'pause') pause();
     else if (c === 'next') playing.next?.();
     else if (c === 'previous') playing.previous?.();
-    else if (active && !state.live && state.duration > 0) playback.seek(Math.max(0, state.position + c.skip));
+    else if (active && !state.live && state.duration > 0)
+      playback.seek(Math.max(0, 'to' in c ? c.to : state.position + c.skip));
   });
 
   platform.onNetwork((online) => {

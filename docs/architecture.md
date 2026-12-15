@@ -171,9 +171,12 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 **The system's own controls** (`playback.setNowPlaying`: the player screen's title, episode line and poster, and the
 next and previous episode): the gate sends them with the playing state and the position (again only when it jumps;
 the system moves it on at the speed) to `engine.system` (`EngineSystem`, apart from picture in picture: TV builds float
-nothing but keep it); presses come back as `SystemCommand`. iPhone, iPad, Apple TV:
+nothing but keep it); presses come back as `SystemCommand`. The system's bar dragged to a time comes back as that
+time (`{ to }`), never a skip worked out from the position last sent, which is stale by however long it played since.
+iPhone, iPad, Apple TV:
 `NowPlaying` in `MpvPlayerModule.swift` (MPNowPlayingInfoCenter, MPRemoteCommandCenter: the lock screen, Control
-Center, headphones); macOS: `FrameMac.mm` (Now Playing and the media keys; Windows and Linux not yet); a browser: its
+Center, headphones); macOS: `FrameMac.mm` (Now Playing and the media keys; compiled with ARC); Windows and Linux: `NowPlaying.cpp`
+(SMTC, MPRIS: its Position moves on at Rate between updates); a browser: its
 media session (`web/browser.ts`, MediaMetadata). Android phones and tablets: a Media3 session over a player that only
 mirrors the app's (`NowPlaying.kt` in the picture-in-picture module, with its media-style notification: the shade's
 media controls, the lock screen, headphones; on Android TV its Now Playing), linked into TV builds for it.

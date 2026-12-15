@@ -580,6 +580,10 @@ describe('picture in picture on phones (native/pip.ts)', () => {
     expect(pipCommand({ kind: 'skip', by: -10 })).toEqual({ skip: -10 });
     expect(pipCommand({ kind: 'skip', by: 0 })).toBeUndefined();
     expect(pipCommand({ kind: 'skip' })).toBeUndefined();
+    expect(pipCommand({ kind: 'seek', by: 1000 })).toEqual({ to: 1000 });
+    expect(pipCommand({ kind: 'seek', by: 0 })).toEqual({ to: 0 });
+    expect(pipCommand({ kind: 'seek', by: -1 })).toBeUndefined();
+    expect(pipCommand({ kind: 'seek', by: NaN })).toBeUndefined();
     expect(pipCommand({ kind: 'eject' })).toBeUndefined();
   });
 });

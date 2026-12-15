@@ -77,11 +77,10 @@ enum NowPlaying {
     c.skipBackwardCommand.addTarget { _ in send(["kind": "skip", "by": -10]) }
     c.nextTrackCommand.addTarget { _ in send(["kind": "next"]) }
     c.previousTrackCommand.addTarget { _ in send(["kind": "previous"]) }
-    // The bar dragged to a time: a skip from where it is now (the position moves on at its rate since it was sent).
+    // The bar dragged to a time: that time (gate.ts SystemCommand).
     c.changePlaybackPositionCommand.addTarget { e in
       guard let to = (e as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return .commandFailed }
-      let now = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double
-      return send(["kind": "skip", "by": to - (now ?? state.position)])
+      return send(["kind": "seek", "by": to])
     }
   }
 }

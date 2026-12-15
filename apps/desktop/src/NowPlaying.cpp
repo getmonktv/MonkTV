@@ -18,10 +18,9 @@ using namespace winrt::Windows::Media;
 namespace {
 SystemMediaTransportControls controls{nullptr};
 std::function<void(const QString &, double)> pressed;
-QVariantMap shown;
 
 void send(const QString &kind, double by = 0) {
-  // SMTC calls back on its own thread.
+  // SMTC calls back on its own thread: nothing here reads what the main thread writes.
   QMetaObject::invokeMethod(qApp, [kind, by] {
     if (pressed) pressed(kind, by);
   });
@@ -34,7 +33,6 @@ winrt::Windows::Foundation::TimeSpan span(double seconds) {
 
 void systemNowPlaying(QWindow *window, const QVariantMap &now, std::function<void(const QString &, double)> command) {
   pressed = std::move(command);
-  shown = now;
   try {
     if (!controls) {
       if (!window) return;
@@ -53,10 +51,9 @@ void systemNowPlaying(QWindow *window, const QVariantMap &now, std::function<voi
         default: break;
         }
       });
-      // The bar dragged to a time: a skip from where it was last told.
+      // The bar dragged to a time: that time (gate.ts SystemCommand).
       controls.PlaybackPositionChangeRequested([](auto &&, PlaybackPositionChangeRequestedEventArgs const &e) {
-        const double to = std::chrono::duration<double>(e.RequestedPlaybackPosition()).count();
-        send(QStringLiteral("skip"), to - shown.value(QStringLiteral("position")).toDouble());
+        send(QStringLiteral("seek"), std::chrono::duration<double>(e.RequestedPlaybackPosition()).count());
       });
     }
     const QString title = now.value(QStringLiteral("title")).toString();
@@ -104,12 +101,15 @@ void systemNowPlaying(QWindow *window, const QVariantMap &now, std::function<voi
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QElapsedTimer>
 
 namespace {
 const QString PATH = QStringLiteral("/org/mpris/MediaPlayer2");
 const QString PLAYER = QStringLiteral("org.mpris.MediaPlayer2.Player");
 std::function<void(const QString &, double)> pressed;
 QVariantMap shown;
+/// Since `shown` came: the page sends it again only when the position jumps, so it moves on at its rate meanwhile.
+QElapsedTimer told;
 
 void send(const QString &kind, double by = 0) {
   if (pressed) pressed(kind, by);
@@ -151,8 +151,8 @@ class MprisPlayer : public QDBusAbstractAdaptor {
   Q_PROPERTY(QVariantMap Metadata READ metadata)
   Q_PROPERTY(qlonglong Position READ position)
   Q_PROPERTY(double Rate READ rate)
-  Q_PROPERTY(double MinimumRate READ rate)
-  Q_PROPERTY(double MaximumRate READ rate)
+  Q_PROPERTY(double MinimumRate READ minimumRate)
+  Q_PROPERTY(double MaximumRate READ maximumRate)
   Q_PROPERTY(double Volume READ volume)
   Q_PROPERTY(bool CanGoNext READ canNext)
   Q_PROPERTY(bool CanGoPrevious READ canPrevious)
@@ -177,8 +177,19 @@ public:
     if (us("duration") > 0) m.insert(QStringLiteral("mpris:length"), us("duration"));
     return m;
   }
-  qlonglong position() const { return us("position"); }
-  double rate() const { return 1.0; }
+  /// Desktops read it when they please and move it on at Rate themselves.
+  qlonglong position() const {
+    const double rate = shown.value(QStringLiteral("rate")).toDouble();
+    return us("position") + (rate > 0 && told.isValid() ? qlonglong(told.elapsed() * 1000 * rate) : 0);
+  }
+  /// The speed it plays at; paused, the status says so.
+  double rate() const {
+    const double r = shown.value(QStringLiteral("rate")).toDouble();
+    return r > 0 ? r : 1.0;
+  }
+  /// The player's speeds (packages/app/src/screens/player/model.ts SPEEDS).
+  double minimumRate() const { return 0.5; }
+  double maximumRate() const { return 2.0; }
   double volume() const { return 1.0; }
   bool canNext() const { return on() && shown.value(QStringLiteral("next")).toBool(); }
   bool canPrevious() const { return on() && shown.value(QStringLiteral("previous")).toBool(); }
@@ -197,7 +208,7 @@ public slots:
     if (seekable()) send(QStringLiteral("skip"), offset / 1e6);
   }
   void SetPosition(const QDBusObjectPath &, qlonglong to) {
-    if (seekable()) send(QStringLiteral("skip"), (to - us("position")) / 1e6);
+    if (seekable() && to >= 0) send(QStringLiteral("seek"), to / 1e6);
   }
 };
 
@@ -206,6 +217,7 @@ void systemNowPlaying(QWindow *, const QVariantMap &now, std::function<void(cons
   static MprisPlayer *player = nullptr;
   pressed = std::move(command);
   shown = now;
+  told.start();
   QDBusConnection bus = QDBusConnection::sessionBus();
   if (!holder) {
     if (!bus.isConnected()) return;
@@ -221,6 +233,7 @@ void systemNowPlaying(QWindow *, const QVariantMap &now, std::function<void(cons
   changed << PLAYER
           << QVariantMap{{QStringLiteral("PlaybackStatus"), player->status()},
                          {QStringLiteral("Metadata"), player->metadata()},
+                         {QStringLiteral("Rate"), player->rate()},
                          {QStringLiteral("CanGoNext"), player->canNext()},
                          {QStringLiteral("CanGoPrevious"), player->canPrevious()},
                          {QStringLiteral("CanPlay"), player->canPlay()},
