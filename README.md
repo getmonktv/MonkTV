@@ -40,8 +40,9 @@ add-ons) and it turns them into one library of movies, series and channels. It d
 **Watching**
 
 - **Skip intro, recap and credits**, by hand or automatically, and the next episode starts on its own.
-- **Subtitles that look the same everywhere**: size, colour and background are yours, and a second language can show
-  at the same time. Versions timed to your exact file come first.
+- **Two subtitle languages at once**, one above the other, remembered per profile.
+- **Subtitles that look the same everywhere**: size, colour and background are yours. Versions timed to your exact
+  file come first.
 - **Picture in picture** on phones, tablets and computers; the lock screen, Control Center and media keys control
   what plays.
 - **Continue watching** picks up where you stopped.
