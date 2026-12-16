@@ -37,15 +37,45 @@
 MonkTV is a media player: you bring the sources (an IPTV subscription, an M3U playlist, a Jellyfin server, Stremio
 add-ons) and it turns them into one library of movies, series and channels. It does not provide any content.
 
-- **Movie and series pages.** Posters, descriptions, cast and trailers come from TMDB (or Cinemeta without a
-  TMDB key), whichever source the title comes from.
-- **All your sources in one place.** Add as many as you want and put them in order: Play uses the first one that has
-  the title, and the title page lists all of them so you can choose.
-- **Live TV with a guide.** Channels by category, a TV guide, catch-up where your provider offers it, pause and rewind
-  on live channels. Big channel lists stay fast, even on old TVs.
-- **Every device.** iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS, Windows,
-  Linux and the browser, with every feature each device's player allows.
-- **Private.** Your sources and passwords stay on your device. No ads, no tracking, no account.
+**Watching**
+
+- **Skip intro, recap and credits**, by hand or automatically, and the next episode starts on its own.
+- **Subtitles that look the same everywhere**: size, colour and background are yours, and a second language can show
+  at the same time. Versions timed to your exact file come first.
+- **Picture in picture** on phones, tablets and computers; the lock screen, Control Center and media keys control
+  what plays.
+- **Continue watching** picks up where you stopped.
+
+**Finding something to watch**
+
+- **Title pages** with the IMDb rating, description, cast, trailer and "More like this", whichever source the title
+  comes from (TMDB, or Cinemeta without a key).
+- **Home rows you choose**: Trending today, Top 10 movies and series, Coming soon, your add-ons' lists, any TMDB or
+  MDBList list. Trailers can start on their own.
+- **One search** for movies, series, people and channels, by voice too. Actor and director pages show their
+  filmography.
+- **Your Library**: Watchlist, Favourites and your own lists. Hide unavailable keeps only what your sources have.
+
+**Live TV**
+
+- **A TV guide** (your provider's or any XMLTV link), catch-up where your provider keeps it, pause and rewind on live
+  channels, favourite channels. Big channel lists stay fast, even on old TVs.
+- **One connection, always**: the old stream is closed before the next one opens, so zapping never hits your
+  provider's limit.
+
+**Sources and add-ons**
+
+- **All your sources in one place**: Xtream, M3U, Stalker, Jellyfin and Stremio add-ons. Put them in order: Play uses
+  the first one that has the title, and the title page lists all of them so you can choose.
+- **Stremio add-ons** install from their site in one tap, or from the community list inside the app. Debrid streams
+  say if they play at once; torrents play through your own TorrServer.
+
+**Everyone at home**
+
+- **Profiles**, each with its own history, lists and languages. Kids profiles, and a PIN for any profile or category.
+- **Every device**: iPhone, iPad, Android, Android TV, Fire TV, Apple TV, Samsung, LG and Hisense TVs, macOS,
+  Windows, Linux and the browser, with every feature each device's player allows.
+- **Private and free**: your sources and passwords stay on your device. No ads, no tracking, no account.
 
 <table>
   <tr>
