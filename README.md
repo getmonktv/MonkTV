@@ -16,8 +16,8 @@
 </p>
 
 > [!NOTE]
-> **This is an early alpha.** We use it every day on an iPhone, and it has run well on a Mac, an LG TV, a Samsung TV, a
-> Hisense TV and in the browser. Most other devices have never run it on real hardware yet: expect bugs, and please
+> **This is an early alpha.** We use it every day on an iPhone, and it has run well on an Android phone, an Android TV,
+> a Mac, an LG TV, a Samsung TV, a Hisense TV and in the browser. Most other devices have never run it on real hardware yet: expect bugs, and please
 > [tell us](#try-it-and-tell-us) what you find.
 
 <p align="center">
@@ -111,8 +111,8 @@ has run so far.
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------ |
 | iPhone, iPad                           | [`MonkTV-ios-unsigned.ipa`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-ios-unsigned.ipa)           | Sign it with your Apple account, then install it                                                  | App Store: not yet        | Daily on an iPhone; iPad only in the Simulator               |
 | Apple TV                               | [`MonkTV-tvos-unsigned.ipa`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-tvos-unsigned.ipa)         | Sign it with your Apple account, then install it                                                  | App Store: not yet        | Simulator only                                               |
-| Android phones and tablets             | [`MonkTV-android.apk`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-android.apk)                     | Open it on the device and allow installs from the app that opened it                              | Google Play: not yet      | Emulator only                                                |
-| Android TV, Google TV                  | [`MonkTV-android-tv.apk`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-android-tv.apk)               | Open it on the TV and allow installs from the app that opened it                                  | Google Play: not yet      | Emulator only                                                |
+| Android phones and tablets             | [`MonkTV-android.apk`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-android.apk)                     | Open it on the device and allow installs from the app that opened it                              | Google Play: not yet      | On an Android phone                                          |
+| Android TV, Google TV                  | [`MonkTV-android-tv.apk`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-android-tv.apk)               | Open it on the TV and allow installs from the app that opened it                                  | Google Play: not yet      | On an Android TV                                             |
 | **Fire TV** (Stick, Cube, Fire TV TVs) | Downloader code **9019075**                                                                                                 | In the Downloader app type `9019075`: it installs the latest APK                                  | Amazon Appstore: not yet  | Android TV emulator, as Amazon advises; not yet on a Fire TV |
 | Fire TV Stick 4K Select (Vega OS)      | Coming with the Amazon Appstore                                                                                             | Vega installs apps only from the Appstore                                                         | Amazon Appstore: not yet  | Vega Virtual Device only                                     |
 | LG TVs (webOS 3 and later)             | [`MonkTV-webos.ipk`](https://github.com/getmonktv/MonkTV/releases/latest/download/MonkTV-webos.ipk)                         | Turn on Developer Mode, then `ares-install MonkTV-webos.ipk`                                      | LG Content Store: not yet | On a webOS 3 TV                                              |
