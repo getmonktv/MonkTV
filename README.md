@@ -17,8 +17,8 @@
 
 > [!NOTE]
 > **This is an early alpha.** We use it every day on an iPhone, and it has run well on an Android phone, an Android TV,
-> a Mac, an LG TV, a Samsung TV, a Hisense TV and in the browser. Most other devices have never run it on real hardware yet: expect bugs, and please
-> [tell us](#try-it-and-tell-us) what you find.
+> a Mac, an LG TV, a Samsung TV, a Hisense TV and in the browser. Most other devices have never run it on real hardware
+> yet: expect bugs, and please [tell us](#try-it-and-tell-us) what you find.
 
 <p align="center">
   <a href="#get-it">Get it</a> ·
