@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Tizen web app manifest. The ids are placeholders (tv.monk.app); packaging needs a Samsung author certificate and a
-     distributor certificate bound to the TV. -->
+<!-- Tizen web app manifest. The package id is random, as Tizen Studio makes it, and the store keeps it for good: never
+     change it. Packaging needs a Samsung author certificate and a distributor certificate bound to the TV. -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://monk.tv/app" version="0.1.0" viewmodes="maximized">
-  <tizen:application id="tvmonkapp0.MonkTV" package="tvmonkapp0" required_version="5.5"/>
+  <tizen:application id="tdbwA5e0UT.MonkTV" package="tdbwA5e0UT" required_version="5.5"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
   <icon src="icon.png"/>

@@ -65,5 +65,5 @@ Tizen Studio's `web-cli` installer, then `package-manager-cli.bin install Certif
 TV-SAMSUNG-Extension-Tools` (on Apple silicon install Rosetta first: `sdb` and the bundled JDK are x86_64). On the set:
 Apps, 12345, Developer mode on with the computer's IP, restart. `sdb connect <tv>`; in Certificate Manager make a
 Samsung TV profile (a Samsung account login, the set's DUID read over sdb); `PROFILE=<name> scripts/wgt.sh <out.wgt>`,
-then `tizen install -n <out.wgt> -t <model>`. `sdb shell 0 debug tvmonkapp0.MonkTV` prints the inspector's port (forward
+then `tizen install -n <out.wgt> -t <model>`. `sdb shell 0 debug tdbwA5e0UT.MonkTV` prints the inspector's port (forward
 it with `sdb forward`). The set takes no screenshots: look at the TV.
