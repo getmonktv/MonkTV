@@ -59,6 +59,7 @@ libraries, tools and UI can all be replaced when something better comes along.
   webOS, VIDAA, desktop, web), and what each player can and cannot do. Research a question once and add the answer.
 - `docs/design.md` (with `docs/design/ink.html` and `docs/design/mark/`): how every screen looks and behaves.
 - `docs/motion.md`: how everything moves, per platform, with its budgets.
+- `docs/store.md`: the store listings' text, the notes for reviewers, the screenshots and what each store still needs.
 - Each package (`packages/*`, `apps/*`) has a `README.md` with its API and how to build it; its code examples are
   copies of its `examples/` files, which `pnpm check` compiles.
 - `pnpm check` runs everything a commit needs: format, lint, types, unit tests and each build's contents.
