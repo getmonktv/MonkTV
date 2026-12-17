@@ -27,7 +27,7 @@ export { communityAddons } from './stremio/community';
 export { channelLabel } from './core/match';
 export { releaseFit, releaseOf, releaseWords } from './core/media';
 export type { Release } from './core/media';
-export { onChannelsChanged } from './core/library';
+export { onChannelsChanged, syncPlace } from './core/library';
 
 const FIND_TIMEOUT_MS = 8000;
 

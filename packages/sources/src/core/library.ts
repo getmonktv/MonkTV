@@ -149,6 +149,28 @@ export function synced(id: string, step: SyncStep): void {
   else if (step === 'guide') forget(id, 'guideObject');
   else forget(id, step === 'live' ? 'live' : `${step}Index`);
   if (step === 'live') listeners.forEach((f) => f(id));
+  relay?.(step);
+}
+let relay: ((step: SyncStep) => void) | undefined;
+/** A sync worker tells the page each step (core/thread). */
+export function relaySteps(f: typeof relay): void {
+  relay = f;
+}
+
+/** Runs a source's sync somewhere else and settles when it has stopped there (core/thread). */
+type RemoteSync = (entry: SourceEntry, signal: AbortSignal, progress: (p: SyncProgress) => void) => Promise<void>;
+let remote: RemoteSync | undefined;
+let place: 'worker' | 'page' | undefined;
+/** Where syncs run: 'worker', 'page' (the worker failed in this run of the app), undefined where the build has no
+ *  worker (native, the dev server). */
+export const syncPlace = (): 'worker' | 'page' | undefined => place;
+export function useRemote(r: RemoteSync): void {
+  remote = r;
+  place = 'worker';
+}
+/** The worker could not sync here: the rest of this run syncs in the page. */
+export function fellBack(): void {
+  place = 'page';
 }
 
 /** What each download of the last sync found (core/progress Counts). */
@@ -450,7 +472,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     const { controller, done } = childController(signal);
     st.stop = controller;
     signal = controller.signal;
-    const run = (async () => {
+    const here = async (): Promise<void> => {
       let chans: GuideChannels | undefined;
       /** Channels in the new list. */
       let channels = 0;
@@ -532,7 +554,9 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
       } else if (await kvGet(id, GUIDE_STATUS)) await kvSet(id, GUIDE_STATUS, null);
       meter.end();
       await kvSet(id, COUNTS, meter.counts).catch(() => undefined);
-    })();
+    };
+    // The same slots either way: ready(), wipe and a second sync of the source wait for the remote run as for this one.
+    const run = remote && place === 'worker' ? remote(entry, signal, progress || (() => undefined)) : here();
     run.then(undefined, () => meter.stop());
     st.sync = run;
     const clear = (): void => {

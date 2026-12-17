@@ -25,6 +25,8 @@ From `@monktv/sources`:
 - `findAll(sources, query, signal, onResult)`: searches every source in parallel; `onResult` once per source (8 s, then
   `'unreachable'`)
 - `onChannelsChanged(fn)`: told when a sync replaced a source's channel pages
+- `syncPlace()`: where syncs run: `'worker'`, `'page'` (the worker failed in this run), undefined where the build
+  installs no worker
 - `builtinAddons()`: the add-ons every device has (OpenSubtitles v3)
 - `communityAddons(signal)`: the add-ons the Stremio community lists (name, link, description, types), once a session
 - `setYouTube(streams)`: the player's `youtube` request, which lists and plays add-ons' YouTube videos (none: not listed)
@@ -134,6 +136,11 @@ export async function onNow(source: Source, channel: Channel, signal: AbortSigna
 ```
 
 All of them, with their imports: [examples/usage.ts](examples/usage.ts).
+
+From `@monktv/sources/thread`, for the web and TV builds only (native never imports it): `setSyncWorker(start)` makes
+every sync run in a fresh worker that `start` creates, and `serveSync(self)` is that worker's whole entry. The page
+lends it its lane and refusals, records its names and drops its own memory at each step; a worker that fails here
+moves syncs back to the page ([docs/architecture.md](../../docs/architecture.md#data-and-flows), Sync worker).
 
 ## Platforms
 

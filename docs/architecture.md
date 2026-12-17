@@ -297,6 +297,19 @@ versions.
   M3U parser resolves ids at the end from parallel arrays (a repeat is known only then). The XMLTV ingest keeps a
   channel's programmes as parallel arrays (`Progs`) with each title and description once, and drops them as the
   channel's block is made.
+- **Sync worker** (`@monktv/sources/thread`, only for builds that install it): `setSyncWorker(start)` runs each
+  `Source.sync` in a fresh worker (`serveSync` there, on `@monktv/platform/worker`: no DOM), terminated at the sync's
+  end, the only way a TV gives its memory back. `sync()` keeps its slots, so `ready()`, `removeSource` and a second
+  sync wait for the worker as for an in-page run. The page keeps what both must share: the lane of each server, its
+  spacing and the refusals (`Lane`: the worker borrows turns and reports 401/403/429/503), the key manifest (`record`:
+  the worker's names go to the page, so a wipe finds them all) and its memory (each step the worker reports drops
+  what it replaced, `synced`, and with each list the M3U seal table). The worker posts `end` after its sync settled,
+  so every turn is free by then; an abort it does not answer within 1 s (`STOP_MS`) terminates it. It first reads
+  back a value the page wrote (the same storage). One that cannot start, is not ready in 15 s, sees other storage, or
+  fails for a reason that is not the server's (`blocked-here` too, on a page that is not http(s)) moves syncs to the
+  page for the rest of the run (`syncPlace()`: `'worker'`, `'page'`, undefined where there is no worker) and rejects
+  with an AbortError. What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a
+  SourceError's fixed text.
 - **Guide status** (`GuideStatus`, kv `guideStatus`, kinds with `setGuide`): each sync records where the guide links
   came from (`ListKind.lists` gives `GuideLinks`: the user's, the panel's xmltv.php, the playlist's url-tvg, or none),
   whether the source has one of its own, why its links gave nothing (the first link's reason: HTTP status, timeout,
