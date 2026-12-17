@@ -13,6 +13,7 @@ import {
   mock,
   openApp,
   openSection,
+  openSettings,
   openSourcePage,
   openSources,
   press,
@@ -200,6 +201,19 @@ test.describe('pages', () => {
     const firsts = await page.evaluate(() => (window as unknown as { firsts: (string | null)[] }).firsts);
     expect(firsts.filter((x) => x !== null)).toEqual([name]);
     await shot(page, 'SET22-phone-search');
+  });
+
+  test('SET23. @phone About: Privacy policy opens the website’s privacy page in the browser', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page);
+    await page.getByTestId('settings-go-about').click();
+    await expect(page.getByTestId('settings-privacy')).toBeVisible();
+    await shot(page, 'SET23-phone-about');
+    // Offline, the new tab only asks for the page (the app's own tab stays).
+    const asked = page.context().waitForEvent('request', (r) => r.url().includes('getmonktv.github.io'));
+    await page.getByTestId('settings-privacy').click();
+    expect((await asked).url()).toBe('https://getmonktv.github.io/website/privacy/');
+    await expect(page.getByTestId('settings-about')).toBeVisible();
   });
 });
 

@@ -5,7 +5,7 @@
 // after the remote rests on it, OK enters it, Back in it returns to its category); deeper pages are pushed. The add /
 // change-link form and the Home row form are pages of their own without the menu.
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { CatalogError, createCatalog } from '@monktv/catalog';
 import { trailers } from '@monktv/player';
@@ -52,6 +52,7 @@ import {
   type IconName,
   Actions,
   ChoiceLine,
+  QrCode,
   Section,
   SettingSwitch,
 } from '../../ui';
@@ -667,11 +668,16 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
   );
 }
 
+/** The privacy page on the website, in the app's language (the stores want it reachable from inside the app). */
+const privacyUrl = (lang: Lang): string => `https://getmonktv.github.io/website/${lang === 'it' ? 'it/' : ''}privacy/`;
+
 function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const u = useUi();
   const catalog = useCatalog();
   const own = useSettings((s) => s.tmdbKey);
+  const privacy = privacyUrl(useLang());
   const [open, setOpen] = useState(false);
+  const [qr, setQr] = useState(false);
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
   return (
     <View testID="settings-about">
@@ -681,9 +687,17 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       <Text variant="heading" style={{ marginBottom: u.size(4, 8) }}>
         {`MonkTV · ${t.version.replace('{v}', VERSION)}`}
       </Text>
-      <Text variant="body" tone="ash">
+      <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
         {t.privacy}
       </Text>
+      <Line
+        label={t.privacyPolicy}
+        chevron
+        focusKey="settings-privacy"
+        testID="settings-privacy"
+        // A TV has no browser to hand the page to: its address goes to the phone as a QR code.
+        onPress={() => (platform.isTV ? setQr(true) : void Linking.openURL(privacy).catch(() => undefined))}
+      />
       <Section label={t.catalogSection} />
       <Line
         label={t.tmdbKey}
@@ -702,6 +716,19 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
         {t.licenceList}
       </Text>
       {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
+      {qr ? (
+        <Dialog title={t.privacyPolicy} focusKey="privacy-dialog" onClose={() => setQr(false)} testID="privacy-dialog">
+          <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
+            {t.privacyScan}
+          </Text>
+          <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
+            <QrCode text={privacy} side={u.size(160, 240)} label={t.privacyPolicy} testID="privacy-qr" />
+          </View>
+          <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
+            {privacy.replace('https://', '')}
+          </Text>
+        </Dialog>
+      ) : null}
     </View>
   );
 }

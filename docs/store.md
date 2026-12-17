@@ -90,8 +90,8 @@ The app collects no data and has no account, ads or in-app purchases.
 
 ## Still to do
 
-- **Everywhere**: a support e-mail (owner); the privacy link (https://getmonktv.github.io/website/privacy/) in
-  Settings › About (Google Play wants it inside the app).
+- **Everywhere**: a support e-mail (owner). The privacy page (https://getmonktv.github.io/website/privacy/) is in
+  Settings › About › Privacy policy: opened in the browser, or as a QR code on a TV (Google Play wants it in the app).
 - **EU stores (Apple, Google)**: declare non-trader. It holds while the app earns nothing through the store; a paid
   account sold later makes the publisher a trader, whose address and phone are shown.
 - **LG**: the 400×400 store icon; the tile colour: LG rejects an icon whose background differs from it, and the webOS

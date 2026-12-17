@@ -303,6 +303,23 @@ test("V8. Settings by a TV's remote: a section's rows are one block, a focused r
   await shot(page, 'V8-settings-block-last');
 });
 
+test('V9. About by a remote: Privacy policy shows the page as a QR code; Back closes it', async ({ page }) => {
+  await openApp(page, '/');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowDown', 7, 300);
+  expect(await focusedTestId(page)).toBe('settings-tab-about');
+  await press(page, 'Enter', 1, 500);
+  expect(await focusedTestId(page)).toBe('settings-privacy');
+  await press(page, 'Enter', 1, 500);
+  await expect(page.getByTestId('privacy-qr')).toBeVisible();
+  await expect(page.getByTestId('privacy-dialog')).toContainText('getmonktv.github.io/website/privacy/');
+  await shot(page, 'V9-privacy-qr');
+  await remote(page, BACK, 1, 500);
+  await expect(page.getByTestId('privacy-dialog')).toHaveCount(0);
+  expect(await focusedTestId(page)).toBe('settings-privacy');
+});
+
 test.describe('a U06.12 TV', () => {
   // Its engine's numbers (logged on the TV): a 1280×720 page, device pixel ratio 1.5, and that ratio reported again as
   // the visual viewport's pinch-zoom scale.

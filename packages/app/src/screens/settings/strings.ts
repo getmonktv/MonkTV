@@ -228,6 +228,9 @@ export interface SettingsStrings {
   // About
   version: string;
   privacy: string;
+  privacyPolicy: string;
+  /** On a TV, over the privacy page's QR code. */
+  privacyScan: string;
   catalogSection: string;
   tmdbKey: string;
   tmdbBuiltIn: string;
@@ -605,6 +608,8 @@ export const strings: Dict<SettingsStrings> = {
     },
     version: 'Version {v}',
     privacy: 'Your sources, sign-ins and links stay on this device.',
+    privacyPolicy: 'Privacy policy',
+    privacyScan: 'Scan it with your phone to read it there.',
     catalogSection: 'Catalogue',
     tmdbKey: 'TMDB key',
     tmdbBuiltIn: 'Built-in',
@@ -1010,6 +1015,8 @@ export const strings: Dict<SettingsStrings> = {
     },
     version: 'Versione {v}',
     privacy: 'Fonti, dati di accesso e link restano su questo dispositivo.',
+    privacyPolicy: 'Informativa sulla privacy',
+    privacyScan: 'Inquadralo con il telefono per leggerla lì.',
     catalogSection: 'Catalogo',
     tmdbKey: 'Chiave TMDB',
     tmdbBuiltIn: 'Inclusa',
