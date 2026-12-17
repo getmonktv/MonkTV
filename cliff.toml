@@ -1,0 +1,64 @@
+# git-cliff: writes a release's notes (its CHANGELOG.md section and the GitHub Release's text) from the commits since the
+# last release. Run by scripts/release.ts. Docs: https://git-cliff.org/docs/configuration
+# Preview the next ones, offline (names instead of @handles): pnpm dlx git-cliff@2.14.2 --unreleased --offline
+
+[remote.github]
+owner = "getmonktv"
+repo = "MonkTV"
+
+[changelog]
+# A new release goes right after the marker (--prepend rewrites what is above it: change the header here).
+header = """
+# Changelog
+
+<!-- releases -->
+"""
+header_marker = "<!-- releases -->"
+# Each commit by its first sentence, up to a semicolon: the rest of a message is for whoever reads the code.
+body = """
+{%- set url = "https://github.com/" ~ remote.github.owner ~ "/" ~ remote.github.repo -%}
+{% raw %}\n{% endraw %}\
+{% if version -%}
+## [{{ version | trim_start_matches(pat="v") }}]({{ url }}/compare/{{ previous.version }}...{{ version }}) - \
+{{ timestamp | date(format="%Y-%m-%d") }}
+{% else -%}
+## Unreleased
+{% endif %}
+{%- for commit in commits %}
+- {{ commit.message | split(pat="\n") | first | split(pat=". ") | first | split(pat="; ") | first | trim | trim_end_matches(pat=".") | replace(from="<", to="&lt;") }}\
+{% if commit.remote.username %} by @{{ commit.remote.username }}{% else %} by {{ commit.author.name }}{% endif %}\
+{% if commit.remote.pr_number %} in [#{{ commit.remote.pr_number }}]({{ url }}/pull/{{ commit.remote.pr_number }})\
+{% else %} ([{{ commit.id | truncate(length=7, end="") }}]({{ url }}/commit/{{ commit.id }})){% endif %}
+{%- endfor %}
+
+### Contributors
+{% if github and github.contributors | length != 0 %}
+{%- for c in github.contributors %}\
+{% if c.username and c.username is not ending_with("[bot]") %}
+- @{{ c.username }}{% if c.is_first_time %} (first contribution){% endif %}
+{%- endif %}\
+{% endfor %}
+{%- else %}
+{%- for name in commits | map(attribute="author.name") | unique %}
+- {{ name }}
+{%- endfor %}
+{%- endif %}
+"""
+trim = true
+footer = ""
+
+[git]
+# Commits here are "Area: what changed. Why…", not "feat: …".
+conventional_commits = false
+filter_unconventional = false
+# A squash merge's "(#12)": the pull request's link comes from GitHub.
+commit_preprocessors = [{ pattern = '(?m)\s*\(#[0-9]+\)$', replace = "" }]
+# Left out: what changes nothing in the app.
+commit_parsers = [
+  { message = "^Merge (pull request|branch|remote)", skip = true },
+  { message = "^(README|CHANGELOG|AGENTS|Docs?\\b|docs/|Store\\b|CI\\b|Release v)", skip = true },
+  { message = ".*", group = "Changes" },
+]
+# Every release counts, alphas included.
+tag_pattern = "^v[0-9]"
+sort_commits = "oldest"

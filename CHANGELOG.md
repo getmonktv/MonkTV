@@ -1,5 +1,7 @@
 # Changelog
 
+<!-- releases -->
+
 ## 0.1.0-alpha
 
 The first public alpha. Used every day on an iPhone, and run on a Mac, an LG TV, a Hisense TV and in the browser; most

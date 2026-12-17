@@ -1,5 +1,7 @@
-# A release: every build's file, attached to the GitHub Release of the tag (v0.1.0…). Pushing a tag starts it; by hand
-# it builds the same files and keeps them as the run's artifacts, without a release.
+# A release: Actions › release › Run workflow, with the version (0.2.0, 0.2.0-beta). It runs `pnpm check`, writes the
+# version and the changelog, commits and tags (scripts/release.ts), builds every file from the tag and publishes the GitHub
+# Release with the notes and who contributed. Without a version it builds the same files and keeps them as the run's
+# artifacts, without a release.
 #   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh).
 #   iPhone/iPad and Apple TV: unsigned IPAs (ipa.sh, tvos.sh): sign them before installing.
 #   macOS, Windows, Linux: the desktop app (app.sh, desktop.yml).
@@ -7,21 +9,67 @@
 #   certificates, so it is made from that bundle by hand: wgt.sh). The web app: its static files.
 # Not here: Fire TV (Vega needs Amazon's SDK, not on these runners).
 name: release
+run-name: "release ${{ inputs.version || '(build only)' }}"
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
-permissions: { contents: write }
+    inputs:
+      version:
+        description: 'Version, as 0.2.0 or 0.2.0-beta. Empty: only build the files, no release.'
+        type: string
+        required: false
+concurrency: { group: release }
+permissions: { contents: read }
 
 jobs:
+  prepare:
+    # A release is made from main only.
+    if: inputs.version == '' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, pull-requests: read }
+    outputs:
+      ref: ${{ steps.tag.outputs.tag || github.sha }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - name: Version, changelog, tag
+        id: tag
+        if: inputs.version != ''
+        env:
+          {
+            VERSION: '${{ inputs.version }}',
+            NOTES: '${{ runner.temp }}/notes.md',
+            GITHUB_TOKEN: '${{ github.token }}',
+          }
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/release.ts "$VERSION"
+          tag=$(git describe --exact-match)
+          # Both or neither: refused when main has moved since the run started (run it again).
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: inputs.version != ''
+        with: { name: notes, path: '${{ runner.temp }}/notes.md' }
+
   desktop:
+    needs: prepare
     uses: ./.github/workflows/desktop.yml
+    with: { ref: '${{ needs.prepare.outputs.ref }}' }
     secrets: inherit
 
   web:
+    needs: prepare
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.prepare.outputs.ref }}' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: pnpm }
@@ -40,9 +88,11 @@ jobs:
         with: { name: MonkTV-web, path: out }
 
   android:
+    needs: prepare
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.prepare.outputs.ref }}' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: pnpm }
@@ -63,9 +113,11 @@ jobs:
         with: { name: logs-android, path: .build/*.log }
 
   apple:
+    needs: prepare
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.prepare.outputs.ref }}' }
       # The newest Xcode on the runner (the app is built with Xcode 27: older ones cannot resolve its packages).
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: pnpm/action-setup@v4
@@ -92,9 +144,10 @@ jobs:
         with: { name: logs-apple, path: .build/*.log }
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [desktop, web, android, apple]
+    if: inputs.version != ''
+    needs: [prepare, desktop, web, android, apple]
     runs-on: ubuntu-24.04
+    permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
         with: { path: dl }
@@ -106,5 +159,5 @@ jobs:
           cp dl/MonkTV-linux-x86_64/*.AppImage files/MonkTV-linux-x86_64.AppImage
           ls -l files
       - name: Release
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --latest
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.prepare.outputs.tag }}' }
+        run: gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file dl/notes/notes.md --latest

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.1.0 alpha" src="https://img.shields.io/badge/version-0.1.0--alpha-E0432A?style=flat-square&labelColor=1B1713">
+  <img alt="Latest version" src="https://img.shields.io/github/v/release/getmonktv/MonkTV?label=version&style=flat-square&color=E0432A&labelColor=1B1713">
   <a href="LICENSE"><img alt="Licence MPL-2.0" src="https://img.shields.io/badge/licence-MPL--2.0-F2EBDD?style=flat-square&labelColor=1B1713"></a>
 </p>
 

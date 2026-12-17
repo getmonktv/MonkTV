@@ -4,6 +4,8 @@ name: desktop
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      ref: { description: 'What to build (a release: its tag)', type: string }
 permissions: { contents: read }
 
 jobs:
@@ -15,6 +17,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref }}' }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: pnpm }
