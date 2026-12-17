@@ -66,6 +66,14 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   pooled one the server had already closed failed a film played again after its end at once, as nothing is retried
   ("unexpected end of stream", seen on the emulator). Samsung's AVPlay
   does its own requests and cannot be told: whether it goes back to the given URL is not measured yet.
+- **Android** (`native/video.android.ts`, Media3 through react-native-video): the source's format is its type, so
+  Media3 never guesses from the URL. A link whose URL does not say its format (`other`: a .php, an .mpd, none) lets
+  its first answer say (`FirstAnswer.kt`): a Content-Type ending in `mpegurl` or a body starting `#EXTM3U` is HLS,
+  `application/dash+xml` or `<MPD` is DASH, the rest is media for Media3's extractors (TS, FLV, MP4). That answer is
+  handed on, a playlist read whole, media still open, so the stream sends no request a known format would not; text
+  that is neither stays a refusal (Media3 2003). Measured on a public free list's first answers (17 Dec): 42 HLS, 17
+  DASH, 106 TS and 6 FLV links told apart; with ExoPlayer under Robolectric, HLS, DASH, TS and FLV behind such links
+  made the requests of the same link played as its known format, one at a time.
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
   `close()`, valid in every state but not while a `seekTo` runs: a close during a seek waits for its answer, at most

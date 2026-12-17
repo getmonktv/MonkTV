@@ -44,7 +44,8 @@ private val closer = Executors.newSingleThreadExecutor { r -> Thread(r, "monktv-
 private fun accepts(format: String?, contentType: String): Boolean {
   val ct = contentType.substringBefore(';').trim().lowercase()
   if (ct.startsWith("text/html") || ct.startsWith("application/json") || ct.startsWith("image/")) return false
-  if (ct.startsWith("text/") && format != "m3u8") return false
+  // A link that does not say its format may answer with a playlist sent as text/plain (FirstAnswerSource reads it).
+  if (ct.startsWith("text/") && format != "m3u8" && format != "other") return false
   return !(format == "ts" && (ct == "video/mp4" || ct == "video/webm" || ct == "video/x-matroska"))
 }
 
@@ -248,14 +249,19 @@ internal class StreamConnections(private val context: Context) : RNVExoplayerPlu
     return DefaultDataSource.Factory(context, http)
   }
 
-  /** The library reads DASH and SS manifests with its own client, not with the factory above: all on it. No retries. */
+  /**
+   * The library reads DASH and SS manifests with its own client, not with the factory above: all on it. No retries.
+   * A link whose URL does not say its format (type 'other', which the library plays as a file): its first answer says.
+   */
   override fun overrideMediaSourceFactory(
     source: Source,
     mediaSourceFactory: MediaSource.Factory,
     mediaDataSourceFactory: DataSource.Factory
-  ): MediaSource.Factory = NoRetryFactory(when (mediaSourceFactory) {
-    is DashMediaSource.Factory -> DashMediaSource.Factory(mediaDataSourceFactory)
-    is SsMediaSource.Factory -> SsMediaSource.Factory(mediaDataSourceFactory)
+  ): MediaSource.Factory = NoRetryFactory(when {
+    mediaSourceFactory is DashMediaSource.Factory -> DashMediaSource.Factory(mediaDataSourceFactory)
+    mediaSourceFactory is SsMediaSource.Factory -> SsMediaSource.Factory(mediaDataSourceFactory)
+    source.extension == "other" && source.uri?.scheme?.lowercase()?.startsWith("http") == true ->
+      FirstAnswerSource.Factory(mediaDataSourceFactory)
     else -> mediaSourceFactory
   })
 
