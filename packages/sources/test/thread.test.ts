@@ -24,6 +24,8 @@ let wp: Platform['platform'];
 
 /** Every message, both ways, in order. */
 const log: Array<{ from: 'page' | 'worker'; m: { t: string; n?: number; step?: string } }> = [];
+/** Sees each message as it is sent. */
+let tapped: ((m: { t: string }) => void) | undefined;
 let terminated = 0;
 function start(): SyncWorker {
   const { port1, port2 } = new MessageChannel();
@@ -31,6 +33,7 @@ function start(): SyncWorker {
     const send = p.postMessage.bind(p);
     p.postMessage = (msg: unknown) => {
       log.push({ from, m: msg as { t: string } });
+      tapped?.(msg as { t: string });
       send(msg);
     };
     return p;
@@ -121,6 +124,22 @@ describe('a sync in a worker', () => {
     expect(await x.guide!(signal())).toBeDefined();
     const f = film();
     expect((await x.find(f.q, signal())).map((c) => c.key)).toContain(f.key);
+  });
+
+  it("the page drops its memory of the old lists before the worker's downloads", async () => {
+    const x = src.x!;
+    const id = x.entry.id;
+    await allChannels(x);
+    await x.guide!(signal());
+    const held = (): string[] => ['live', 'guideObject'].filter((k) => state(id).cache.has(k));
+    expect(held()).toEqual(['live', 'guideObject']);
+    let atFirst: string[] | undefined;
+    tapped = (m) => {
+      if (m.t === 'take') atFirst ??= held();
+    };
+    await x.sync!(signal());
+    tapped = undefined;
+    expect(atFirst).toEqual([]);
   });
 
   it("a playlist's links: the page reads the credentials the worker stored before each list", async () => {

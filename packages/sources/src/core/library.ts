@@ -472,14 +472,14 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     const { controller, done } = childController(signal);
     st.stop = controller;
     signal = controller.signal;
+    // What memory holds of the old lists goes before the new ones download, not after: here, wherever they download.
+    for (const k of ['live', 'moviesIndex', 'seriesIndex', 'guideObject']) forget(id, k);
     const here = async (): Promise<void> => {
       let chans: GuideChannels | undefined;
       /** Channels in the new list. */
       let channels = 0;
       // What the last sync found moves a download that says no length.
       meter.guess(await kvGet<Counts>(id, COUNTS));
-      // What memory holds of the old lists goes before the new ones download, not after.
-      for (const k of ['live', 'moviesIndex', 'seriesIndex', 'guideObject']) forget(id, k);
       const tick = pacer(signal);
       const save = async (name: 'live' | VodList, rows: Array<LiveRow | MovieRow | SeriesRow>): Promise<void> => {
         meter.stage(name, true);
