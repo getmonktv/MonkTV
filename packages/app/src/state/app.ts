@@ -12,6 +12,7 @@ import {
   removeSource,
   setTorrServer,
   setYouTube,
+  syncPlace,
 } from '@monktv/sources';
 import {
   createCatalog,
@@ -58,7 +59,7 @@ export function closeGroup(sourceId: string, name: string): void {
 }
 export const sources = createSources(
   platform.kv,
-  { addSource, openSource, removeSource, builtinAddons, offersOf },
+  { addSource, openSource, removeSource, builtinAddons, offersOf, syncPlace },
   {
     playback,
     visible: () => platform.visible,

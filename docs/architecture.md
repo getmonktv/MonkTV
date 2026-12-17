@@ -294,8 +294,12 @@ versions.
   video are the Play order (`sources.enabled()`: Play, Live TV, Search), the rest are Extras (subtitles, Home rows);
   `withAddons()` adds the subtitle extras and the built-ins. Adding never fetches a link
   that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min,
-  so stored lists show and the start stays light. Sync runs in-thread with streaming parsers that yield,
-  only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`
+  so stored lists show and the start stays light. A sync runs while nothing plays; one in a worker (below) also beside
+  a video that has played or paused for 30 s (a Refresh at once), never while a stream opens, and a stall stops it
+  and keeps syncs away from the video for an hour (`state/sources.ts`). Memory guard: such a sync leaves a mark in kv
+  (`app:sync:beside`) until it settles; a mark found at load counts a run that died in it, and after two in a row the
+  device syncs only while nothing plays until the app's version changes. Sync uses streaming parsers that yield:
+  bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`
   (Stalker's `get_all_channels` too, inside `js.data`: no size cap), lists and guide stored in pages of ~1000 rows
   (`kvSetRows`) into the slot not in use, switched last; where storage refuses a page for room (a TV engine's few MB),
   the previous list goes and the list is stored once. Browsers store values from 8 KB gzipped (`dom/storage.ts`:
@@ -317,7 +321,8 @@ versions.
   back a value the page wrote (the same storage). One that cannot start, is not ready in 15 s, sees other storage, or
   fails for a reason that is not the server's (`blocked-here` too, on a page that is not http(s)) moves syncs to the
   page for the rest of the run (`syncPlace()`: `'worker'`, `'page'`, undefined where there is no worker) and rejects
-  with an AbortError. What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a
+  with an AbortError, which the app takes as a move: that source is due again, in the page. What crosses holds no
+  credential: the entry, an origin, a status, a name, a step, progress, a
   SourceError's fixed text.
 - **Guide status** (`GuideStatus`, kv `guideStatus`, kinds with `setGuide`): each sync records where the guide links
   came from (`ListKind.lists` gives `GuideLinks`: the user's, the panel's xmltv.php, the playlist's url-tvg, or none),

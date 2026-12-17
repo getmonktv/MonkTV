@@ -59,6 +59,9 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   (searchable; adult ones left out): picking one fills the form, Add stays the user's.
 - **A stream from a download service** (debrid) says Cached when it plays at once, Downloads first when the service
   must fetch it (listed last, never played on its own); a torrent says its seeders.
+- **Sources update by themselves** once a day while nothing plays. In a browser and on TVs they also update beside a
+  video that has played for 30 seconds, and Refresh works while watching; the video always comes first (a stall stops
+  the update for an hour), and a TV that closed twice during such an update keeps them for when nothing plays.
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 

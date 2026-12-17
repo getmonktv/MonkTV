@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, type PlaybackState, type Preferences } from '@monktv/player/types';
+import {
+  DEFAULT_SUBTITLE_STYLE,
+  NO_ADJUSTMENTS,
+  type PlaybackState,
+  type Preferences,
+  type Status,
+} from '@monktv/player/types';
+import type { Kv } from '@monktv/platform/types';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
 import { createSettings, groupHidden, groupShut, moveName, orderNames, toggleHidden } from '../src/state/settings';
 import { createSources } from '../src/state/sources';
+import { configure } from '../src/config';
 import { testKv } from './kv';
+
+type Place = { place?: 'worker' | 'page' };
 
 describe('settings', () => {
   it('a blob saved before checkInUse and groups loads them with their defaults', async () => {
@@ -272,15 +282,20 @@ describe('sources store', () => {
     afterEach(() => {
       vi.useRealTimers();
     });
-    // 'old' synced two days ago, 'new' never did; the app is shown and nothing plays.
-    const start = async (sync: (signal: AbortSignal) => Promise<void> = async () => undefined) => {
+    // 'old' synced two days ago, 'new' never did; the app is shown and nothing plays (`status`: what plays).
+    // `where.place`: where syncs run. `kv`: the device's storage, kept from an earlier run.
+    const start = async (
+      sync: (signal: AbortSignal) => Promise<void> = async () => undefined,
+      { where = {}, status = 'idle', kv = testKv() }: { where?: Place; status?: Status; kv?: Kv } = {},
+    ) => {
       vi.useFakeTimers();
-      const kv = testKv();
       const entry = (id: string) => ({ id, kind: 'm3u', name: id, enabled: true }) as SourceEntry;
       await kv.set('app:sources', [entry('old'), entry('new')]);
       await kv.set('app:sync', { old: Date.now() - 2 * 24 * 3600 * 1000 });
       const synced: string[] = [];
       let shown: (v: boolean) => void = () => undefined;
+      let state: PlaybackState = { ...idle, status };
+      const subs = new Set<(s: PlaybackState) => void>();
       const sources = createSources(
         kv,
         {
@@ -294,9 +309,16 @@ describe('sources store', () => {
                 return sync(signal);
               },
             }) as unknown as Source,
+          syncPlace: () => where.place,
         },
         {
-          playback: { state: () => idle, subscribe: () => () => undefined },
+          playback: {
+            state: () => state,
+            subscribe: (l) => {
+              subs.add(l);
+              return () => void subs.delete(l);
+            },
+          },
           visible: () => true,
           onVisibility: (h) => {
             shown = h;
@@ -307,8 +329,17 @@ describe('sources store', () => {
       await sources.load();
       const stop = sources.startSync();
       await vi.advanceTimersByTimeAsync(0);
-      return { sources, synced, stop, shown: (v: boolean) => shown(v) };
+      const play = async (st: Status): Promise<void> => {
+        state = { ...state, status: st };
+        subs.forEach((l) => l(state));
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      return { sources, synced, stop, kv, play, shown: (v: boolean) => shown(v) };
     };
+    /** A sync that runs until it is stopped. */
+    const hang = (signal: AbortSignal): Promise<void> =>
+      new Promise((_, no) => signal.addEventListener('abort', () => no(new DOMException('Stopped', 'AbortError'))));
+    const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
     it('at start a source that never synced syncs at once, one with lists waits 6 minutes, even if shown again', async () => {
       const { sources, synced, stop, shown } = await start();
@@ -358,6 +389,103 @@ describe('sources store', () => {
       expect(stopped).toBe(true);
       expect(sources.getState().syncing).toBeUndefined();
       stop();
+    });
+
+    it('in a worker a sync starts beside a video after 30 s of steady play, and a stream opening stops it', async () => {
+      const { sources, synced, stop, play } = await start(hang, { where: { place: 'worker' }, status: 'playing' });
+      await wait(29_000);
+      expect(synced).toEqual([]);
+      await wait(1_000);
+      expect(sources.getState().syncing).toBe('new');
+      await play('paused');
+      expect(sources.getState().syncing).toBe('new');
+      await play('opening');
+      expect(sources.getState().syncing).toBeUndefined();
+      await play('playing');
+      await wait(30_000);
+      expect(synced).toEqual(['new', 'new']);
+      stop();
+    });
+
+    it('in the page, or in a worker during a stall, it never runs beside a video', async () => {
+      const page = await start(hang, { where: { place: 'page' }, status: 'playing' });
+      await wait(3600_000);
+      expect(page.synced).toEqual([]);
+      expect(page.sources.refresh('old')).toBe(false);
+      page.stop();
+      // A stall beside a sync stops it, and no sync runs beside the video for an hour.
+      const { sources, synced, stop, play } = await start(hang, { where: { place: 'worker' }, status: 'playing' });
+      await wait(30_000);
+      await play('buffering');
+      expect(sources.getState().syncing).toBeUndefined();
+      await play('playing');
+      expect(sources.refresh('new')).toBe(false);
+      // The hourly round an hour after the stall syncs again (the source due first: 'old', past its first minutes).
+      await wait(3600_000);
+      expect(synced).toEqual(['new']);
+      await wait(3600_000);
+      expect(synced).toEqual(['new', 'old']);
+      stop();
+    });
+
+    it('in a worker a refresh while a video plays runs at once', async () => {
+      const { sources, synced, stop } = await start(undefined, { where: { place: 'worker' }, status: 'playing' });
+      expect(sources.refresh('old')).toBe(true);
+      await wait(0);
+      expect(synced).toEqual(['old']);
+      stop();
+    });
+
+    it('a worker that fails moves the sync to the page: due again, run once nothing plays, no failure shown', async () => {
+      const where: Place = { place: 'worker' };
+      const { sources, synced, stop, play } = await start(
+        async () => {
+          if (where.place === 'page') return;
+          where.place = 'page';
+          throw new DOMException('Moved', 'AbortError');
+        },
+        { where, status: 'playing' },
+      );
+      await wait(30_000);
+      expect(synced).toEqual(['new']);
+      expect(sources.getState().failed).toEqual({});
+      await wait(3600_000);
+      expect(synced).toEqual(['new']);
+      await play('ended');
+      expect(synced.filter((id) => id === 'new')).toEqual(['new', 'new']);
+      expect(sources.getState().lastSync.new).toBe(Date.now());
+      stop();
+    });
+
+    it('after two runs in a row that died during a sync beside a video, none runs beside one until the version changes', async () => {
+      const kv = testKv();
+      const run = async (version: string) => {
+        configure({ version });
+        const r = await start(hang, { where: { place: 'worker' }, status: 'playing', kv });
+        await wait(30_000);
+        return r;
+      };
+      try {
+        // Each run dies while its sync runs: its mark stays.
+        expect((await run('1')).sources.getState().syncing).toBe('new');
+        expect(await kv.get('app:sync:beside')).toEqual({ v: '1', deaths: 0, on: true });
+        expect((await run('1')).sources.getState().syncing).toBe('new');
+        const third = await run('1');
+        expect(third.sources.getState().syncing).toBeUndefined();
+        expect(third.sources.refresh('new')).toBe(false);
+        // Nothing plays: it syncs as always.
+        await third.play('ended');
+        expect(third.sources.getState().syncing).toBe('new');
+        third.stop();
+        // A new version tries again, and a sync beside a video that ends clears the count.
+        const next = await run('2');
+        expect(next.sources.getState().syncing).toBe('new');
+        next.stop();
+        await wait(0);
+        expect(await kv.get('app:sync:beside')).toEqual({ v: '2', deaths: 0 });
+      } finally {
+        configure({ version: undefined });
+      }
     });
   });
 });

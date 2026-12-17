@@ -3,9 +3,11 @@
 // videos, only what goes with them (subtitles). What an entry gives (`offers`) splits them: those with video are
 // Play's, in the user's order (enabled()); the others only add subtitles or Home rows (extras). A source is global
 // (every profile sees it) or a profile's own (`owner`); `entries` holds those the profile in use sees. Source objects
-// open lazily and stay cached. Sync runs every 24 h per source, only while nothing plays and the app is shown, one
-// source at a time. At start a source that has synced before waits STARTUP_MS: its stored lists show and the start
-// stays light.
+// open lazily and stay cached. Sync runs every 24 h per source while the app is shown, one source at a time, while
+// nothing plays; a sync in a worker (web and TV builds) also beside a video that has played steadily for STEADY_MS,
+// until the video stalls (then not again for RETRY_MS) or a stream opens. At start a source that has synced before
+// waits STARTUP_MS: its stored lists show and the start stays light. A device whose app died twice in a row during a
+// sync beside a video (memory, on a TV) syncs only while nothing plays, until the app's version changes (BESIDE_KEY).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
@@ -19,6 +21,7 @@ import {
   type SourceInput,
   type SyncProgress,
 } from '@monktv/sources';
+import { config } from '../config';
 
 interface SourcesApi {
   addSource(
@@ -33,6 +36,8 @@ interface SourcesApi {
   builtinAddons?(): SourceEntry[];
   /** What an entry saved without `offers` gives (absent: it plays). */
   offersOf?(entry: SourceEntry): Promise<Offers>;
+  /** Where syncs run now: only one in a worker may run beside a video. Absent or undefined: in the page. */
+  syncPlace?(): 'worker' | 'page' | undefined;
 }
 
 /** It gives something to play: Play, Live TV and Search use it, in the user's order. An entry not yet known plays. */
@@ -88,7 +93,8 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   rename(id: string, name: string): void;
   /** Reads again what a source without a sync gives (an add-on's manifest) and keeps it. False when it cannot. */
   update(id: string, signal: AbortSignal): Promise<boolean>;
-  /** Syncs this source now, whenever it last synced, if nothing plays. False while something plays. */
+  /** Syncs this source now, whenever it last synced, if nothing plays (or a sync may run beside the video). False
+   *  when it cannot now. */
   refresh(id: string): boolean;
   setEnabled(id: string, enabled: boolean): void;
   /** Moves every programme of the source's guide by `minutes` (rounded to 30, at most 12 h either way). */
@@ -115,6 +121,14 @@ const SYNC_KEY = 'app:sync';
 const ADDONS_KEY = 'app:addons';
 const ORDER_KEY = 'app:sources:order';
 const IDLE: readonly Status[] = ['idle', 'ended', 'failed'];
+/** A video that plays steadily: a sync in a worker may run beside it. */
+const STEADY: readonly Status[] = ['playing', 'paused'];
+/** A sync starts beside a video only after it has played steadily this long, so a zap never starts one. */
+const STEADY_MS = 30_000;
+/** { v: app version, deaths: runs in a row that died during a sync beside a video, on: such a sync runs now }. */
+const BESIDE_KEY = 'app:sync:beside';
+/** After this many such deaths, no sync runs beside a video on this device until the version changes. */
+const DEATHS = 2;
 const DAY_MS = 24 * 3600 * 1000;
 /** A sync that failed is tried again after this long. */
 const RETRY_MS = 3600 * 1000;
@@ -220,7 +234,22 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     store.setState({ failed: f });
   };
   const idle = (): boolean => IDLE.indexOf(env.playback.state().status) >= 0;
-  const may = (): boolean => idle() && env.visible();
+  /** Since when the video has played steadily (undefined: it does not). */
+  let steadySince: number | undefined;
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  /** When a video stalled beside a sync, which stopped it. */
+  let stalledAt = -Infinity;
+  /** Runs that died during a sync beside a video, in a row, on this version (load). */
+  let deaths = 0;
+  /** A sync may run beside the video that plays now: it runs in a worker and the video is steady, not stalled lately. */
+  const besideOk = (): boolean =>
+    api.syncPlace?.() === 'worker' &&
+    deaths < DEATHS &&
+    steadySince !== undefined &&
+    Date.now() - stalledAt >= RETRY_MS;
+  /** A sync may start now. One the user asked for (`asked`, or any while one is due) does not wait for STEADY_MS. */
+  const may = (asked = false): boolean =>
+    env.visible() && (idle() || (besideOk() && (asked || due.size > 0 || Date.now() - steadySince! >= STEADY_MS)));
   const stopSync = (): Promise<void> => {
     running?.abort();
     return ending ?? Promise.resolve();
@@ -255,11 +284,15 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
           setFailed(entry.id, reasonOf(e));
           continue;
         }
-        if (!source.sync || !may()) continue;
+        if (!source.sync || !may(asked)) continue;
         const ctl = new AbortController();
         running = ctl;
+        // A sync beside a video leaves a mark until it settles: one still there at load means the app died in it.
+        const marked = !idle();
+        const place = api.syncPlace?.();
         store.setState({ syncing: entry.id, progress: undefined });
         try {
+          if (marked) await kv.set(BESIDE_KEY, { v: config.version ?? '', deaths, on: true }).catch(() => undefined);
           const run = source.sync(ctl.signal, (p) => {
             if (running === ctl) store.setState({ progress: p });
           });
@@ -277,6 +310,12 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
           // Aborted: tried again when nothing plays (a refresh the user asked for too). Failed: after RETRY_MS.
           if (ctl.signal.aborted) {
             if (asked) due.add(entry.id);
+          } else if ((e as { name?: unknown } | null)?.name === 'AbortError') {
+            // Not ours: the source was removed, or its worker failed and syncs moved to the page, where it runs again.
+            if (api.syncPlace?.() !== place) {
+              due.add(entry.id);
+              again = true;
+            }
           } else {
             failedAt.set(entry.id, Date.now());
             setFailed(entry.id, reasonOf(e));
@@ -284,6 +323,10 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         } finally {
           if (running === ctl) running = undefined;
           ending = undefined;
+          if (marked) {
+            deaths = 0;
+            void kv.set(BESIDE_KEY, { v: config.version ?? '', deaths }).catch(() => undefined);
+          }
           store.setState({ syncing: undefined, progress: undefined });
         }
         // Let the UI breathe between sources.
@@ -298,12 +341,18 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   return Object.assign(store, {
     async load() {
       const read = <T>(k: string): Promise<T | undefined> => kv.get<T>(k).catch(() => undefined);
-      const [saved, on, ord, synced] = await Promise.all([
+      const [saved, on, ord, synced, marks] = await Promise.all([
         read<Entry[]>(KEY),
         read<Record<string, boolean>>(ADDONS_KEY),
         read<Record<string, string[]>>(ORDER_KEY),
         read<Record<string, number>>(SYNC_KEY),
+        read<{ v: string; deaths: number; on?: boolean }>(BESIDE_KEY),
       ]);
+      // The last run died during a sync beside a video: counted, for this version only.
+      const v = config.version ?? '';
+      const mine = marks?.v === v ? marks : undefined;
+      deaths = (mine?.deaths ?? 0) + (mine?.on ? 1 : 0);
+      if (marks?.on) void kv.set(BESIDE_KEY, { v, deaths }).catch(() => undefined);
       all = saved ?? [];
       // Entries saved before `offers`: said once, saved once.
       if (api.offersOf && all.some((e) => !e.offers)) {
@@ -420,7 +469,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return true;
     },
     refresh(id) {
-      if (!idle()) return false;
+      if (!idle() && !besideOk()) return false;
       due.add(id);
       // A sync of another source gives way; this one runs next.
       if (store.getState().syncing && store.getState().syncing !== id) void stopSync();
@@ -464,19 +513,32 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       const timer = setInterval(() => {
         void runSync();
       }, RETRY_MS);
-      let wasIdle = idle();
-      const offPlay = env.playback.subscribe((s) => {
-        const now = IDLE.indexOf(s.status) >= 0;
-        if (!now) void stopSync();
-        else if (!wasIdle) void runSync();
+      let wasIdle = true;
+      const onStatus = (st: Status): void => {
+        if (STEADY.indexOf(st) < 0) {
+          steadySince = undefined;
+          clearTimeout(settle);
+        } else if (steadySince === undefined) {
+          steadySince = Date.now();
+          settle = setTimeout(() => void runSync(), STEADY_MS);
+        }
+        const now = IDLE.indexOf(st) >= 0;
+        if (now && !wasIdle) void runSync();
         wasIdle = now;
-      });
+        if (now || besideOk()) return;
+        // A stall beside a sync: the video comes first, and no sync runs beside it for a while.
+        if (st === 'buffering' && running && !running.signal.aborted) stalledAt = Date.now();
+        void stopSync();
+      };
+      onStatus(env.playback.state().status);
+      const offPlay = env.playback.subscribe((s) => onStatus(s.status));
       const offVis = env.onVisibility((v) => {
         if (v) void runSync();
         else void stopSync();
       });
       return () => {
         clearTimeout(quiet);
+        clearTimeout(settle);
         clearInterval(timer);
         offPlay();
         offVis();
