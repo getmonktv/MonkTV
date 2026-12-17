@@ -117,6 +117,8 @@ const lowerWorker = (engine: 'chrome 38' | 'chrome 68'): Plugin => {
       configFile: false,
       cwd: HERE,
       sourceType: 'script',
+      // What Babel does by itself past 500 KB, said so: no note in the build's output.
+      compact: true,
       presets: [['@babel/preset-env', { targets: engine, modules: false }]],
     });
     if (!r?.code) throw new Error(`${file}: Babel gave no code`);
