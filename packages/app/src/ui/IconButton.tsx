@@ -49,7 +49,7 @@ export const IconButton = memo(function IconButton({
   const page = usePalette();
   // Over a picture: the media palette in every theme (a Paper glyph on the scrim).
   const p = overVideo ? media : page;
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
     onPress,
     focusKey,
     focusable,
@@ -67,6 +67,8 @@ export const IconButton = memo(function IconButton({
     <MotionPressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="borderless"

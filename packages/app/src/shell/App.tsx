@@ -28,7 +28,7 @@ import { openTitle, settings, startApp, user, useProfiles, type Settings as Sett
 import { openFromLauncher } from '../state/launcher';
 import { Grain } from '../ui/Image';
 import { Button } from '../ui/Button';
-import { startKeyRest } from '../ui/keyRest';
+import { okGoesToFocus, startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Mark } from '../ui/Mark';
 import { MotionView, moves, useTo } from '../ui/motion';
@@ -80,6 +80,8 @@ function boot(): void {
       if (r === 'leave') platform.setBackLeaves(true);
       return r !== 'leave';
     }
+    // A Magic Remote's OK with the pointer away from the focused control: its click (if any) is the press.
+    if (e.key === 'ok' && !okGoesToFocus(getCurrentFocusKey())) return true;
     if (e.type !== 'down') return false;
     if (nav.getState().exitPrompt) nav.dismissExit();
     if (e.key in ARROWS) {

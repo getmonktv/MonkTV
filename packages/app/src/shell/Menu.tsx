@@ -102,7 +102,7 @@ const BarItem = memo(function BarItem({
 }): ReactElement {
   const u = useUi();
   const onPress = useCallback(() => openSection(section), [section]);
-  const { ref, focused, pressed, press } = usePress({ focusKey: menuKey(section.id), onPress });
+  const { ref, focused, pressed, press, onHoverIn, onHoverOut } = usePress({ focusKey: menuKey(section.id), onPress });
   const lift = useLift(u, focused, pressed);
   const ink = focused ? color.onSolid : active ? color.bone : color.ash;
   const h = u.px(60);
@@ -110,6 +110,8 @@ const BarItem = memo(function BarItem({
     <Pressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       accessibilityRole="tab"
       accessibilityLabel={label}
       aria-selected={active}
@@ -148,11 +150,22 @@ const BarItem = memo(function BarItem({
 /** The profile in use, as a round avatar: OK opens the profile picker. */
 function ProfileItem({ u, label }: { u: Ui; label: string }): ReactElement | null {
   const me = useProfiles((s) => s.list.find((p) => p.id === s.current));
-  const { ref, focused, press } = usePress({ focusKey: 'menu-profile', onPress: () => profiles.pick('closable') });
+  const { ref, focused, press, onHoverIn, onHoverOut } = usePress({
+    focusKey: 'menu-profile',
+    onPress: () => profiles.pick('closable'),
+  });
   const d = u.px(56);
   if (!me) return null;
   return (
-    <Pressable ref={ref} onPress={press} accessibilityRole="button" accessibilityLabel={label} testID="menu-profile">
+    <Pressable
+      ref={ref}
+      onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID="menu-profile"
+    >
       <Avatar profile={me} size={d} round />
       <Ring u={u} radius={d / 2} on={focused} />
     </Pressable>
@@ -242,7 +255,7 @@ const RailItem = memo(function RailItem({
 }): ReactElement {
   const u = useUi();
   const onPress = useCallback(() => openSection(section), [section]);
-  const { ref, focused, press } = usePress({ focusKey: menuKey(section.id), onPress });
+  const { ref, focused, press, onHoverIn, onHoverOut } = usePress({ focusKey: menuKey(section.id), onPress });
   // The section shown: the text colour and a brush mark at the rail's edge; the focus: a solid pill and the ring.
   const ink = focused ? color.onSolid : active ? color.bone : color.glyph;
   const icon = u.px(34);
@@ -250,6 +263,8 @@ const RailItem = memo(function RailItem({
     <Pressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       accessibilityRole="tab"
       accessibilityLabel={label}
       aria-selected={active}

@@ -6,16 +6,19 @@
 // focused row says of its title (`footer`).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useStore } from 'zustand';
+import { useStrings } from '../i18n';
+import { shellStrings } from '../shell/strings';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
 import { Card, artSize, cardSize, openSize, type CardItem, type CardShape } from './Card';
-import { atRest, useAtRest } from './keyRest';
+import { atRest, focusScrolls, keyRest, pointerOver, useAtRest } from './keyRest';
 import { glides } from './reveal';
 import { Icon } from './Icon';
 import { MotionView, Pulse, Skel, useFrom, useLift } from './motion';
 import { noteScroll, useInView } from './Poster';
-import { Pressable, Ring, useNextChild, usePress } from './press';
-import { font, color, motion, themed, useUi, veil, type Ui } from './theme';
+import { Pressable, Ring, doesFocusableExist, getCurrentFocusKey, setFocus, useNextChild, usePress } from './press';
+import { font, color, motion, pe, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + u.size(6, 10);
@@ -160,13 +163,19 @@ const ViewAll = memo(function ViewAll({
   onPress(): void;
 }): ReactElement {
   const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ focusKey, onFocus, onPress });
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
+    focusKey,
+    onFocus,
+    onPress,
+  });
   const moved = useLift(u, focused, pressed, true);
   const art = artSize(u, shape);
   return (
     <Pressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityRole="button"
@@ -208,6 +217,59 @@ const ViewAll = memo(function ViewAll({
   );
 });
 
+/** A TV's pointer (LG's Magic Remote, a mouse) cannot scroll a row sideways (the wheel scrolls the page): while it
+ *  shows, each end of the row has an arrow that turns it by a screenful, dimmed where the row ends (docs/platforms.md).
+ *  Not focusable: the remote's arrows move along the row themselves. */
+function RowArrows({
+  u,
+  top,
+  inset,
+  ends,
+  onPage,
+}: {
+  u: Ui;
+  /** The middle of the cards' art. */
+  top: number;
+  /** The room before the first card: the start arrow sits in it. */
+  inset: number;
+  ends: { start: boolean; end: boolean };
+  onPage(dir: -1 | 1): void;
+}): ReactElement {
+  const t = useStrings(shellStrings);
+  const d = u.px(64);
+  const arrow = (dir: -1 | 1, at: boolean) => (
+    <Pressable
+      onPress={() => onPage(dir)}
+      disabled={at}
+      // Over an arrow OK presses nothing focused: the arrow's own click turns the row.
+      onHoverIn={() => pointerOver(undefined)}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? t.rowBack : t.rowOn}
+      testID={dir < 0 ? 'row-arrow-left' : 'row-arrow-right'}
+      style={{
+        position: 'absolute',
+        top: top - d / 2,
+        [dir < 0 ? 'left' : 'right']: dir < 0 ? Math.max(0, (inset - d) / 2) : u.px(16),
+        width: d,
+        height: d,
+        borderRadius: d / 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: color.scrim,
+        opacity: at ? 0.35 : 1,
+      }}
+    >
+      <Icon name={dir < 0 ? 'chevron-left' : 'chevron-right'} size={u.px(36)} color={color.bone} />
+    </Pressable>
+  );
+  return (
+    <View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, pe.boxNone]}>
+      {arrow(-1, ends.start)}
+      {arrow(1, ends.end)}
+    </View>
+  );
+}
+
 export const Row = memo(function Row(p: RowProps): ReactElement {
   const {
     id,
@@ -233,6 +295,10 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const step = card.width + u.gap;
   const visible = Math.max(1, Math.ceil((u.width - inset) / step));
   const scroll = useRef<ScrollViewInstance>(null);
+  // Where the rail is and how far it goes, for the pointer's arrows.
+  const rail = useRef({ x: 0, width: 0, content: 0 });
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const pointer = useStore(keyRest, (s) => u.tv && s.pointer);
   const [first, setFirst] = useState(0);
   const [limit, setLimit] = useState(() => Math.max(visible + 3, (p.minMount ?? 0) + 3));
   const rest = useAtRest();
@@ -250,7 +316,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const onViewAll = useCallback(() => viewAll?.onPress(id), [viewAll, id]);
   const onFocusCard = useCallback(
     (pos: number) => {
-      if (pos !== lastPos.current) {
+      // Only a focus the user moves by key scrolls: a TV's pointer focuses what it hovers, and the row stays under it.
+      if (pos !== lastPos.current && focusScrolls()) {
         const glide = glides() && lastPos.current >= 0 && Math.abs(pos - lastPos.current) <= 3;
         lastPos.current = pos;
         scroll.current?.scrollTo({ x: pos * step, animated: glide });
@@ -271,6 +338,33 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     [id, onHoverItem],
   );
   const ready = mounted && !!items && items.length > 0;
+  const measureEnds = useCallback(() => {
+    const r = rail.current;
+    const next = { start: r.x <= 1, end: r.x + r.width >= r.content - 1 };
+    setEnds((e) => (e.start === next.start && e.end === next.end ? e : next));
+  }, []);
+  /** The card to focus once it is mounted (a page turned by the pointer's arrows). */
+  const wanted = useRef(-1);
+  /** A screenful on: the first card of the next page (or of the previous one) at the row's start. The focus, if it was
+   *  in this row, comes to that card: it would be out of view, and the keys go on from there. */
+  const page = useCallback(
+    (dir: -1 | 1) => {
+      const r = rail.current;
+      const last = Math.max(0, Math.ceil((r.content - r.width) / step));
+      const to = Math.max(0, Math.min(last, Math.round(r.x / step) + dir * Math.max(1, visible - 1)));
+      scroll.current?.scrollTo({ x: Math.min(to * step, Math.max(0, r.content - r.width)), animated: glides() });
+      at(to);
+      if ((getCurrentFocusKey() ?? '').indexOf(`${focusPrefix}-`) === 0) wanted.current = to;
+    },
+    [step, visible, at, focusPrefix],
+  );
+  useEffect(() => {
+    const key = `${focusPrefix}-${wanted.current}`;
+    if (wanted.current >= 0 && doesFocusableExist(key)) {
+      wanted.current = -1;
+      void setFocus(key);
+    }
+  });
   // The next screenful's art (the same URLs its cards ask for) while the keys rest: `first` moves only at rest, and
   // items that arrive during a held key wait for it.
   useEffect(() => {
@@ -317,8 +411,18 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       ]}
       onScroll={(e) => {
         noteScroll();
+        rail.current.x = e.nativeEvent.contentOffset.x;
+        if (pointer) measureEnds();
         const pos = Math.max(0, Math.floor(e.nativeEvent.contentOffset.x / step));
         if (pos !== first) at(pos);
+      }}
+      onLayout={(e) => {
+        rail.current.width = e.nativeEvent.layout.width;
+        measureEnds();
+      }}
+      onContentSizeChange={(w) => {
+        rail.current.content = w;
+        measureEnds();
       }}
     >
       {/* Keyed by position: a cell keeps the focus key it registered. */}
@@ -374,6 +478,15 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           </Rise>
         ) : mounted && !items ? (
           <Skeleton u={u} id={id} shape={shape} count={Math.min(visible, 10)} inset={inset} />
+        ) : null}
+        {cards && pointer && !(ends.start && ends.end) ? (
+          <RowArrows
+            u={u}
+            top={headH(u) + railPad(u, shape === 'card' ? shape : undefined) + artSize(u, shape).height / 2}
+            inset={inset}
+            ends={ends}
+            onPage={page}
+          />
         ) : null}
         {shape === 'card' && p.footer ? (
           <View style={{ height: footerHeight(u), paddingLeft: inset, paddingRight: u.gutter }}>{p.footer}</View>

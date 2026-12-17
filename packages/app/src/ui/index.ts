@@ -23,7 +23,7 @@ export {
 export { MotionView, useTo, useFrom, useLift, useAfter, moves, Pulse, Skel, Appear } from './motion';
 export { Busy, Lockup, Mark } from './Mark';
 export { AvatarArt } from './AvatarArt';
-export { atRest, focusScrolls, keyRest, useAtRest, useRailRest, useShowFocus } from './keyRest';
+export { atRest, focusScrolls, keyRest, pointerMoves, useAtRest, useRailRest, useShowFocus } from './keyRest';
 export { glides, offsetToShow } from './reveal';
 export { RowList, type RowListRef } from './RowList';
 export {
@@ -34,7 +34,9 @@ export {
   Pressable,
   RevealContext,
   Ring,
+  cellPointer,
   doesFocusableExist,
+  firstOfTwin,
   focusIfLost,
   getCurrentFocusKey,
   setFocus,

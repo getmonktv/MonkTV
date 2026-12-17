@@ -6,6 +6,7 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
 import {
+  focusScrolls,
   Fade,
   media,
   font,
@@ -89,7 +90,7 @@ const EpisodeRow = memo(function EpisodeRow({
   const lang = useLang();
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
     focusKey: episodeKey(pos),
     onPress: () => onPlay(pos),
     onFocus: focus,
@@ -182,6 +183,8 @@ const EpisodeRow = memo(function EpisodeRow({
     <MotionPressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityRole="button"
@@ -284,7 +287,8 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   const showPill = (i: number): void => {
     const b = pillBox.current[i],
       v = pillView.current;
-    if (!b || !v.w) return;
+    // A TV's pointer focuses what it hovers: the row stays under it.
+    if (!b || !v.w || !focusScrolls()) return;
     const to = offsetToShow(v.x, v.w, b.x, b.w, u.gutter);
     if (to === v.x) return;
     v.x = to;

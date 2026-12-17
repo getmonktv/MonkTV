@@ -281,15 +281,20 @@ export function domPlatform(t: DomTarget) {
     ...(t.isTV && hasDom
       ? {
           watchPointer(h: (visible: boolean) => void): () => void {
-            let shown: boolean | undefined;
-            const tell = (v: boolean): void => {
-              if (v === shown) return;
-              shown = v;
-              h(v);
+            // Every real move says so, even when the pointer was already shown: a key hides it in the app without
+            // telling the platform (a Tizen or VIDAA mouse sends no cursorStateChange), and the next move brings it
+            // back. Chromium also sends a mousemove when the page scrolls under a still pointer (a key's scroll): the
+            // position has not changed, so that is no move.
+            let x = NaN;
+            let y = NaN;
+            const move = (e: MouseEvent): void => {
+              if (e.clientX === x && e.clientY === y) return;
+              x = e.clientX;
+              y = e.clientY;
+              h(true);
             };
-            const move = (): void => tell(true);
-            // webOS: the Magic Remote's pointer shows on a shake or a move, hides on a key or after a rest.
-            const cursor = (e: Event): void => tell(!!(e as CustomEvent<{ visibility?: boolean }>).detail?.visibility);
+            // webOS: the Magic Remote's pointer shows on a shake or a move, hides on an arrow key or after a rest.
+            const cursor = (e: Event): void => h(!!(e as CustomEvent<{ visibility?: boolean }>).detail?.visibility);
             document.addEventListener('mousemove', move, { passive: true });
             document.addEventListener('cursorStateChange', cursor);
             return () => {

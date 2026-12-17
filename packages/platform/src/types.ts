@@ -532,8 +532,9 @@ export interface Platform {
    *  leaves (Samsung, LG and Hisense store rules); 'leave', at once (Google forbids an exit prompt; Fire TV and Apple TV
    *  leave through the system); 'stay', nothing (a web page or the desktop window). */
   readonly rootBack: 'ask' | 'leave' | 'stay';
-  /** TVs on the web engine with a pointer (LG's Magic Remote, a mouse on a Samsung, VIDAA's browser): `true` when it
-   *  moves or shows, `false` when it hides (webOS `cursorStateChange`). Absent elsewhere. Returns an unsubscribe. */
+  /** TVs on the web engine with a pointer (LG's Magic Remote, a mouse on a Samsung, VIDAA's browser): `true` on every
+   *  move (not a scroll under a still pointer) and when it shows, `false` when it hides (webOS `cursorStateChange`).
+   *  Repeats are the caller's to ignore. Absent elsewhere. Returns an unsubscribe. */
   watchPointer?(h: (visible: boolean) => void): () => void;
   /** Browsers and the desktop with a mouse (`(hover: hover) and (pointer: fine)`): what the pointer is over shows a
    *  wash. Absent elsewhere. */

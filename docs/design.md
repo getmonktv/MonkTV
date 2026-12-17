@@ -444,8 +444,9 @@ Focus by input:
   shows nothing. Ring: none.
 - **Touch, Android**. Rest: as iOS. Focus: none. Pressed: a bounded ripple (washHi) on every press; buttons Seal-deep
   after `pressDelay` while held; no scale. Ring: none.
-- **Pointer on a TV (webOS, Tizen, VIDAA)**. Rest: as remote. Focus: hover moves focus; the fill flip stays, the ring
-  hides while the pointer shows. Pressed: as remote. Ring: hidden while the pointer shows.
+- **Pointer on a TV (webOS, Tizen, VIDAA)**. Rest: as remote. Focus: hover moves the focus, so the focused control is
+  the one under the pointer, with the remote's look (LG's own apps do the same, and its QA wants every pointed object
+  to show it). Pressed: as remote. Ring: as remote. A row shows arrows at its ends while the pointer shows.
 
 - Mouse hover (`(hover: hover) and (pointer: fine)`) is a wash, never a ring.
 - **Paper on a TV** inverts the remote model: rest Well, focus Ink with Paper text and an Ink ring.

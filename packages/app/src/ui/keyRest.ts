@@ -18,6 +18,28 @@ export const keyRest = createStore<{ resting: boolean; keys: boolean; held: bool
   pointer: false,
 }));
 
+/** A TV's pointer is shown, so what it hovers takes the focus. */
+export const pointerMoves = (): boolean => platform.isTV && keyRest.getState().pointer;
+
+/** The focus key of the control under a TV's pointer (`hoverFocus`), if any. */
+let under: string | undefined;
+/** The pointer is over the control with `key`: hovering moves the focus there. */
+export function pointerOver(key: string | undefined): void {
+  under = key;
+}
+/** The focus key of the control under a TV's pointer, if any. */
+export const underPointer = (): string | undefined => under;
+/** The pointer left the control with `key`. */
+export function pointerLeft(key: string): void {
+  if (under === key) under = undefined;
+}
+/** Whether OK while a TV's pointer shows goes to the focused control: only when the pointer is on it. A Magic Remote's
+ *  OK sends the key and, over what the pointer is on, a click (LG's own toolkit keeps the pointer mode on that key and
+ *  focuses what the pointer hovers); over nothing focusable (empty space, a row's arrow) the key must press nothing. */
+export function okGoesToFocus(focused: string | undefined): boolean {
+  return !keyRest.getState().pointer || (under !== undefined && under === focused);
+}
+
 let moves = 0;
 /** How many times the user could have moved the focus (a key, a TV pointer's hover): a focus that changed without one
  *  was moved by code, such as norigin giving a removed element's focus to the screen's first child. */
@@ -41,10 +63,11 @@ function wait(ms: number): void {
 }
 const LATE_MS = 20;
 
-function notePress(): void {
+function notePress(key: string): void {
   moves++;
-  // A key hides a TV's pointer (webOS does so itself): the remote's focus model again.
-  if (keyRest.getState().pointer) keyRest.setState({ pointer: false });
+  // A key hides a TV's pointer (webOS does so itself): the remote's focus model again. Not OK: on a Magic Remote it is
+  // the pointer's click too.
+  if (key !== 'ok' && keyRest.getState().pointer) keyRest.setState({ pointer: false });
   const s = keyRest.getState();
   if (!s.resting && !s.held) keyRest.setState({ held: true });
   else if (!s.keys || s.resting) keyRest.setState({ keys: true, resting: false });
@@ -57,9 +80,11 @@ export function startKeyRest(): void {
   if (started) return;
   started = true;
   platform.watchKeys((e) => {
-    if (e.type === 'down') notePress();
+    if (e.type === 'down') notePress(e.key);
   });
-  platform.watchPointer?.((visible) => keyRest.setState({ pointer: visible }));
+  platform.watchPointer?.((visible) => {
+    if (keyRest.getState().pointer !== visible) keyRest.setState({ pointer: visible });
+  });
   // A mouse or a finger in a browser or on the desktop: no ring until the next key (`:focus-visible`).
   platform.watchPointerPress?.(() => {
     if (keyRest.getState().keys) keyRest.setState({ keys: false });

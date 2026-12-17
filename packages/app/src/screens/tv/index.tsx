@@ -67,6 +67,7 @@ import {
   type ListFocus,
   doesFocusableExist,
   focusIfLost,
+  focusScrolls,
   getCurrentFocusKey,
   setFocus,
   useUi,
@@ -527,7 +528,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       onFocus: (pos) => {
         if (store.getState().pos !== pos) store.setState({ pos });
         if (latest.current.catId) remembered.current.set(latest.current.catId, pos);
-        reveal(pos);
+        // A TV's pointer moves the focus by hovering: the guide stays under it.
+        if (focusScrolls()) reveal(pos);
       },
       arrow,
       press,

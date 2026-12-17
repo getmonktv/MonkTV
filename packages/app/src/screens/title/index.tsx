@@ -30,6 +30,7 @@ import {
   useAvailable,
 } from '../../state';
 import {
+  focusScrolls,
   Appear,
   BackButton,
   Backdrop,
@@ -993,6 +994,8 @@ const Cast = memo(function Cast({
   const last = useRef(-1);
   const onFocusPos = useCallback(
     (pos: number) => {
+      // A TV's pointer focuses what it hovers: the row stays under it.
+      if (!focusScrolls()) return;
       const glide = glides() && last.current >= 0 && Math.abs(pos - last.current) <= 3;
       last.current = pos;
       scroll.current?.scrollTo({ x: pos * step, animated: glide });
@@ -1079,7 +1082,7 @@ const CastCard = memo(function CastCard({
   onPerson(pos: number): void;
 }): ReactElement {
   const w = castWidth(u);
-  const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({
+  const { ref, focused, pressed, press, onPressIn, onPressOut, onHoverIn, onHoverOut } = usePress({
     focusKey: `title-cast-${pos}`,
     focusable: !!c.id,
     onPress: () => onPerson(pos),
@@ -1091,6 +1094,8 @@ const CastCard = memo(function CastCard({
     <MotionPressable
       ref={ref}
       onPress={c.id ? press : undefined}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={c.id ? onPressIn : undefined}
       onPressOut={c.id ? onPressOut : undefined}
       disabled={!c.id}

@@ -33,8 +33,16 @@ import {
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { LeavingContext, useLatest } from '../nav/keys';
-import { useStore } from 'zustand';
-import { focusScrolls, keyRest, noteHover, useShowFocus } from './keyRest';
+import {
+  focusScrolls,
+  keyRest,
+  noteHover,
+  pointerLeft,
+  pointerMoves,
+  pointerOver,
+  underPointer,
+  useShowFocus,
+} from './keyRest';
 import { MotionView, heldTo, moves, useFrom, useLift } from './motion';
 import { BRAND, color, motion, pe, usePalette, useUi, type Ui } from './theme';
 
@@ -284,9 +292,15 @@ export function useHeldOk(press: () => void, longPress: (() => void) | undefined
 export function usePress(o: PressOptions) {
   const reveal = useContext(RevealContext);
   const latest = useLatest(o);
+  const key = useRef('');
   // With a long press, OK down only starts the hold: its release presses, or the hold ends as a long press. A release
   // without a down here (OK held from the screen before) does nothing.
-  const ok = useHeldOk(() => latest.current.onPress?.(), o.onLongPress && (() => latest.current.onLongPress?.()));
+  const ok = useHeldOk(
+    () => {
+      if (firstOfTwin(key.current, 'key')) latest.current.onPress?.();
+    },
+    o.onLongPress && (() => latest.current.onLongPress?.()),
+  );
   const held = usePressed();
   const holds = !!o.holds || !!o.onLongPress;
   const host = useRef<{ current: unknown } | null>(null);
@@ -326,13 +340,22 @@ export function usePress(o: PressOptions) {
   if (o.focusKey) cfg.focusKey = o.focusKey;
   const f = useFocusable(cfg);
   host.current = f.ref;
+  key.current = f.focusKey;
   useEffect(() => {
     if (!leaving) return undefined;
     leavingFocus.add(f.focusKey);
     return () => void leavingFocus.delete(f.focusKey);
   }, [leaving, f.focusKey]);
   /** A click or a tap. It does not move the remote's focus: that would scroll its target away from the pointer. */
-  const press = useCallback(() => latest.current.onPress?.(), []);
+  const press = useCallback(() => {
+    if (firstOfTwin(key.current, 'pointer')) latest.current.onPress?.();
+  }, []);
+  const focusable = o.focusable !== false;
+  /** A TV's pointer over it: the remote's focus comes here (`hoverFocus`). Spread on its Pressable. */
+  const onHoverIn = useCallback(() => {
+    if (focusable) hoverFocus(key.current);
+  }, [focusable]);
+  const onHoverOut = useCallback(() => pointerLeft(key.current), []);
   const show = useShowFocus();
   const { pressed, onPressIn, onPressOut } = held;
   return {
@@ -343,7 +366,22 @@ export function usePress(o: PressOptions) {
     pressed,
     onPressIn,
     onPressOut,
+    onHoverIn,
+    onHoverOut,
   };
+}
+
+/** A Magic Remote's OK over the control the pointer focused sends the key and the click: both press the same control
+ *  (`hoverFocus`), within a moment of each other. Only the first counts. */
+const TWIN_MS = 600;
+let lastPress: { key: string; via: 'key' | 'pointer'; at: number } | undefined;
+/** Whether this press of the control with `key` is not the second half of one OK (a TV's key and its pointer's click). */
+export function firstOfTwin(key: string, via: 'key' | 'pointer'): boolean {
+  if (!platform.isTV) return true;
+  const at = Date.now();
+  const l = lastPress;
+  lastPress = { key, via, at };
+  return !(l && l.key === key && l.via !== via && at - l.at < TWIN_MS);
 }
 
 /** A touch held 80 ms shows "pressed" until it lifts; a fling or a quick tap never flashes it. Spread `onPressIn` and
@@ -375,18 +413,15 @@ export function usePressed(): {
 export type Corners = number | readonly [top: number, bottom: number];
 
 /** The focus ring: `ring` wide in the ring colour (text), `ringGap` outside the element, its corners `radius` and the
- *  ring's own width and gap; hidden while a TV's pointer shows. It moves at once (never animated). Tests find the
- *  focused control as the parent of the view with testID "ring". */
+ *  ring's own width and gap. A TV's pointer moves the focus, so the ring is on what the pointer is on (LG's own apps
+ *  show the focus there too). It moves at once (never animated). Tests find the focused control as the parent of the
+ *  view with testID "ring". */
 export function Ring(p: { u: Ui; radius: Corners; on?: boolean }): ReactElement | null {
-  // Only a shown ring listens to the pointer: the hundreds of unfocused controls on a page keep no subscription.
   return p.on === false ? null : <RingOn u={p.u} radius={p.radius} />;
 }
 
-function RingOn({ u, radius }: { u: Ui; radius: Corners }): ReactElement | null {
+function RingOn({ u, radius }: { u: Ui; radius: Corners }): ReactElement {
   const p = usePalette();
-  // A TV's pointer shows (webOS's Magic Remote): the fill flip stays, the ring hides until a key.
-  const pointer = useStore(keyRest, (s) => u.tv && s.pointer);
-  if (pointer) return null;
   const out = u.ring + u.ringGap;
   const [top, bottom] = typeof radius === 'number' ? [radius, radius] : radius;
   return (
@@ -461,12 +496,40 @@ export interface FocusableProps extends PressOptions {
 }
 
 /** A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md) and counts
- *  as the user's move (keyRest's userMoves). */
+ *  as the user's move (keyRest's userMoves). Pair it with `pointerLeft` on the way out. */
 export function hoverFocus(key: string): void {
-  if (platform.isTV && keyRest.getState().pointer) {
-    noteHover();
-    void setFocus(key);
-  }
+  if (!platform.isTV) return;
+  pointerOver(key);
+  if (pointerMoves()) focusUnder(key);
+}
+
+function focusUnder(key: string): void {
+  if (getCurrentFocusKey() === key || !doesFocusableExist(key)) return;
+  noteHover();
+  void setFocus(key);
+}
+
+// The pointer shows after the hover that brought it (the browser reports what is under it before the move, webOS its
+// cursorStateChange later still): what it is on takes the focus then.
+if (platform.isTV)
+  keyRest.subscribe((s, was) => {
+    const key = underPointer();
+    if (s.pointer && !was.pointer && key) focusUnder(key);
+  });
+
+/** A list cell's pointer, for cells that register their focus themselves (FocusList, PosterGrid, the guide): hovering
+ *  takes the focus, and a click presses unless it is the twin of the OK that already did. Spread on its Pressable. */
+export function cellPointer(
+  key: string,
+  press: () => void,
+): { onPress(): void; onHoverIn(): void; onHoverOut(): void } {
+  return {
+    onPress: () => {
+      if (firstOfTwin(key, 'pointer')) press();
+    },
+    onHoverIn: () => hoverFocus(key),
+    onHoverOut: () => pointerLeft(key),
+  };
 }
 
 /** A pressable, remote-focusable box with the focus signature: the accent ring and a slight growth. */
@@ -487,14 +550,11 @@ export function Focusable({
   ...press
 }: FocusableProps): ReactElement {
   const u = useUi();
-  const { ref, focused, focusKey, pressed, press: onPress, onPressIn, onPressOut } = usePress(press);
+  const { ref, focused, pressed, press: onPress, onPressIn, onPressOut, onHoverIn, onHoverOut } = usePress(press);
   const long = press.onLongPress;
   // It sinks itself: the Pressable must not animate the view this one does.
   const sinks = SINKS && !!long;
   const moved = useLift(u, lift && focused, (lift || sinks) && pressed, false, sinks) as ViewStyle;
-  const hover = useCallback(() => {
-    if (press.focusable !== false) hoverFocus(focusKey);
-  }, [focusKey, press.focusable]);
   return (
     <MotionPressable
       ref={ref}
@@ -510,7 +570,8 @@ export function Focusable({
           long();
         })
       }
-      onHoverIn={hover}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       accessibilityRole={role}
       accessibilityLabel={label}
       testID={testID}

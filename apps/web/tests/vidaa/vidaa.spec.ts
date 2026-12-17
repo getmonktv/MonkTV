@@ -320,6 +320,80 @@ test('V9. About by a remote: Privacy policy shows the page as a QR code; Back cl
   expect(await focusedTestId(page)).toBe('settings-privacy');
 });
 
+test('V10. a TV pointer: hover takes the focus and shows it, rows stay put and turn by their arrows, OK and its click press once, a key hides the pointer and a move brings it back', async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  const center = async (id: string): Promise<{ x: number; y: number }> => {
+    const b = (await page.getByTestId(id).first().boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const hover = async (id: string): Promise<void> => {
+    const c = await center(id);
+    await page.mouse.move(c.x - 5, c.y - 5);
+    await page.mouse.move(c.x, c.y, { steps: 3 });
+    await page.waitForTimeout(250);
+  };
+  // The menu: the item under the pointer has the focus, its ring shown.
+  await hover('menu-movies');
+  expect(await focusedTestId(page)).toBe('menu-movies');
+  // A Home row: the card under the pointer has the focus, and the row does not move under it.
+  const row = page.locator('[data-testid="screen-home"] [data-testid^="row-"]').first();
+  const rowId = await row.getAttribute('data-testid');
+  const cards = row.locator('[data-testid^="card-"]');
+  const third = (await cards.nth(2).getAttribute('data-testid'))!;
+  const before = (await cards.nth(2).boundingBox())!;
+  await hover(third);
+  expect(await focusedTestId(page)).toBe(third);
+  const after = (await cards.nth(2).boundingBox())!;
+  expect(Math.abs(after.x - before.x)).toBeLessThan(2);
+  await shot(page, 'V10-pointer-card');
+  // Its arrows: the start one dimmed, the end one turns the row by a screenful.
+  const arrows = page.getByTestId(rowId!).locator('[data-testid^="row-arrow-"]');
+  await expect(arrows).toHaveCount(2);
+  await expect(page.getByTestId(rowId!).getByTestId('row-arrow-left')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByTestId(rowId!).getByTestId('row-arrow-right').click();
+  await expect.poll(async () => (await cards.nth(2).boundingBox())!.x).toBeLessThan(before.x - 200);
+  await expect(page.getByTestId(rowId!).getByTestId('row-arrow-left')).not.toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'V10-pointer-arrow');
+  // OK over an arrow presses nothing focused.
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await expect(page.getByTestId('screen-home')).toBeVisible();
+  // OK over a card sends the key and its click: the title opens once, so one Back is Home again.
+  // A card in view now that the row turned.
+  const boxes = await cards.evaluateAll((els) =>
+    els.map((e) => ({ id: e.getAttribute('data-testid')!, x: e.getBoundingClientRect().left })),
+  );
+  const card = boxes.find((b) => b.x > 400 && b.x < 1400)!.id;
+  await hover(card);
+  expect(await focusedTestId(page)).toBe(card);
+  await page.keyboard.down('Enter');
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.up('Enter');
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await remote(page, BACK, 1, 600);
+  await expect(page.getByTestId('screen-home')).toBeVisible();
+  await expect(page.getByTestId('screen-title')).toHaveCount(0);
+  // An arrow key hides the pointer: the arrows go, the keys move the focus again.
+  await press(page, 'ArrowRight', 1, 300);
+  await expect(page.getByTestId(rowId!).locator('[data-testid^="row-arrow-"]')).toHaveCount(0);
+  // A move brings the pointer back (a VIDAA or Samsung mouse sends nothing else).
+  await hover('menu-tv');
+  expect(await focusedTestId(page)).toBe('menu-tv');
+  await expect(page.getByTestId(rowId!).locator('[data-testid^="row-arrow-"]')).toHaveCount(2);
+  // The exit dialog: the button under the pointer is the focused one.
+  for (let i = 0; i < 4 && !(await page.getByTestId('exit-dialog').count()); i++) await remote(page, BACK, 1, 500);
+  await expect(page.getByTestId('exit-dialog')).toBeVisible();
+  await hover('exit-leave');
+  expect(await focusedTestId(page)).toBe('exit-leave');
+  await shot(page, 'V10-pointer-exit');
+  await hover('exit-cancel');
+  await page.mouse.click((await center('exit-cancel')).x, (await center('exit-cancel')).y);
+  await expect(page.getByTestId('exit-dialog')).toHaveCount(0);
+});
+
 test.describe('a U06.12 TV', () => {
   // Its engine's numbers (logged on the TV): a 1280×720 page, device pixel ratio 1.5, and that ratio reported again as
   // the visual viewport's pinch-zoom scale.

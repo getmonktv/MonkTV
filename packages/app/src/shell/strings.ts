@@ -4,7 +4,7 @@ import type { Dict } from '../i18n';
  *  `sheetHint`: a sheet's grabber (a11y hint). `crash`: the screen when a part of the app failed. `tip`: a one-time
  *  hint's label. `save` and `cancel`: the kit's dialogs (ui/Dialogs). `voice`: the search field's microphone. `inUse`:
  *  the account-in-use dialog (`recent` and `other` take {active} and {max}). `profiles`: the profile picker (`enter`
- *  takes {name}). `pin`: the PIN dialog. */
+ *  takes {name}). `pin`: the PIN dialog. `rowBack` and `rowOn`: a row's arrows for a TV's pointer (a11y). */
 const en = {
   sections: {
     home: 'Home',
@@ -24,6 +24,8 @@ const en = {
   loading: 'Loading',
   back: 'Back',
   close: 'Close',
+  rowBack: 'Previous',
+  rowOn: 'Next',
   crash: { title: 'Something went wrong', body: 'What was playing has stopped.', restart: 'Start again' },
   tip: 'Tip',
   tipOnce: 'Shown only this once',
@@ -111,6 +113,8 @@ export const shellStrings: Dict<typeof en> = {
     loading: 'Caricamento',
     back: 'Indietro',
     close: 'Chiudi',
+    rowBack: 'Precedenti',
+    rowOn: 'Successivi',
     crash: {
       title: 'Qualcosa è andato storto',
       body: 'Quello che stavi guardando si è fermato.',

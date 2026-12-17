@@ -282,7 +282,10 @@ export const HudIcon = memo(function HudIcon({
   big?: boolean;
 }): ReactElement {
   const u = useUi();
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
+    onPress,
+    focusKey,
+  });
   const d = big ? u.size(64, 96) : u.size(40, 60);
   const lit = focused || pressed;
   const moved = useLift(u, focused, pressed, true);
@@ -290,6 +293,8 @@ export const HudIcon = memo(function HudIcon({
     <MotionPressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="borderless"
@@ -815,7 +820,10 @@ export function SkipPill({
   compact?: boolean;
 }): ReactElement {
   const u = useUi();
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
+    onPress,
+    focusKey,
+  });
   const moved = useLift(u, focused, pressed, true);
   const enter = useFrom({ opacity: 0, scale: 0.9 }, 240);
   const left = usePlayback((s) =>
@@ -829,6 +837,8 @@ export function SkipPill({
       <MotionPressable
         ref={ref}
         onPress={press}
+        onHoverIn={onHoverIn}
+        onHoverOut={onHoverOut}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         accessibilityRole="button"

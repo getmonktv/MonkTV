@@ -10,7 +10,7 @@ import { useStore } from 'zustand';
 import { FocusContext, doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { focusScrolls, useShowFocus } from './keyRest';
 import { platform } from '../platform';
-import { Pressable, RevealContext, useHeldOk, useRowFocusable } from './press';
+import { Pressable, RevealContext, cellPointer, firstOfTwin, useHeldOk, useRowFocusable } from './press';
 import { RingSpace, ringRoom } from './ScrollPage';
 import { RowList, type RowListRef } from './RowList';
 import { motion, useUi } from './theme';
@@ -58,10 +58,16 @@ type Ctx<T> = Pick<BaseProps<T>, 'focus' | 'renderCell' | 'onPress' | 'onLongPre
 function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }): ReactElement {
   const show = useShowFocus();
   const focused = useStore(ctx.focus, (s) => s.focused === pos) && show;
-  const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
+  const key = `${ctx.focus.prefix}-${pos}`;
+  const ok = useHeldOk(
+    () => {
+      if (firstOfTwin(key, 'key')) ctx.onPress(item, pos);
+    },
+    ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined,
+  );
   // A RowList recycles the cell for another position: the focus key follows it.
   const { ref } = useRowFocusable({
-    focusKey: `${ctx.focus.prefix}-${pos}`,
+    focusKey: key,
     onFocus: () => {
       ctx.focus.setState({ focused: pos });
       // Only a focus the user moves scrolls (a TV, a key): on touch or a TV's pointer, a cell scrolled out of the drawn
@@ -98,7 +104,7 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
   return (
     <Pressable
       ref={ref}
-      onPress={() => ctx.onPress(item, pos)}
+      {...cellPointer(key, () => ctx.onPress(item, pos))}
       {...(ctx.onLongPress
         ? { onLongPress: () => ctx.onLongPress?.(item, pos), delayLongPress: motion.longPressMs }
         : {})}

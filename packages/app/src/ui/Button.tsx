@@ -91,6 +91,8 @@ export const Button = memo(function Button({
     onPressIn,
     onPressOut,
     press: onPress,
+    onHoverIn,
+    onHoverOut,
   } = usePress({
     ...press,
     holds: !u.tv || stays,
@@ -108,6 +110,8 @@ export const Button = memo(function Button({
     <MotionPressable
       ref={ref}
       onPress={onPress}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"

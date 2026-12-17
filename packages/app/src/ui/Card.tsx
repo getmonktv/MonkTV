@@ -169,7 +169,7 @@ export const Card = memo(function Card({
   const u = useUi();
   const st = styles(u);
   const onLongPress = onLongPressCard ? () => onLongPressCard(pos) : undefined;
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
     focusKey,
     onFocus: () => onFocusCard(pos),
     onPress: () => onPressCard(pos),
@@ -288,7 +288,11 @@ export const Card = memo(function Card({
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"
-      onHoverIn={onHoverCard ? () => onHoverCard(pos) : undefined}
+      onHoverIn={() => {
+        onHoverIn();
+        onHoverCard?.(pos);
+      }}
+      onHoverOut={onHoverOut}
       accessibilityRole="button"
       accessibilityLabel={item.title}
       testID={`card-${focusKey}`}

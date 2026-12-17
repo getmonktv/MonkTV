@@ -101,7 +101,10 @@ export function ChromeButton({
   glyph?: number;
 }): ReactElement {
   const u = useUi();
-  const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({ onPress, focusKey: focusKey ?? testID });
+  const { ref, focused, pressed, press, onPressIn, onPressOut, onHoverIn, onHoverOut } = usePress({
+    onPress,
+    focusKey: focusKey ?? testID,
+  });
   const moved = useLift(u, focused, pressed);
   const d = c.backSize;
   const round = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: d / 2 };
@@ -109,6 +112,8 @@ export function ChromeButton({
     <MotionPressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="borderless"

@@ -12,7 +12,7 @@ import { platform } from '../platform';
 import { focusScrolls, useAtRest, useShowFocus } from './keyRest';
 import { glides } from './reveal';
 import { HeldCell, noteScroll, showInView } from './Poster';
-import { Pressable, useHeldOk, usePressed } from './press';
+import { Pressable, cellPointer, firstOfTwin, useHeldOk, usePressed } from './press';
 import { useUi } from './theme';
 
 export interface ListFocus extends StoreApi<{ focused: number }> {
@@ -114,7 +114,13 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     ctx.nearEnd(pos);
     ctx.ahead(pos);
   }, [ctx, pos, item]);
-  const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
+  const key = `${ctx.focus.prefix}-${pos}`;
+  const ok = useHeldOk(
+    () => {
+      if (firstOfTwin(key, 'key')) ctx.onPress(item, pos);
+    },
+    ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined,
+  );
   const onBlur = useCallback(() => {
     ok.cancel();
     if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
@@ -158,7 +164,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
   // A finger held on it (80 ms: never a fling): its title is rested on (Poster's HeldCell).
   const held = usePressed();
   const { ref } = useFocusable({
-    focusKey: `${ctx.focus.prefix}-${pos}`,
+    focusKey: key,
     onFocus,
     onBlur,
     onArrowPress,
@@ -171,7 +177,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
   return (
     <Pressable
       ref={ref}
-      onPress={() => ctx.onPress(item, pos)}
+      {...cellPointer(key, () => ctx.onPress(item, pos))}
       onLongPress={ctx.onLongPress && (() => ctx.onLongPress?.(item, pos))}
       onPressIn={held.onPressIn}
       onPressOut={held.onPressOut}

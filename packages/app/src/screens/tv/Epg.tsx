@@ -22,8 +22,11 @@ import {
   ringRoom,
   Skel,
   Text,
+  cellPointer,
   color,
+  firstOfTwin,
   motion,
+  pointerMoves,
   themed,
   useHeldOk,
   useRowFocusable,
@@ -129,14 +132,17 @@ export const GuideRow = memo(function GuideRow({
   const guide = row ? ctx.guides.get(row.source.entry.id) : undefined;
   const id = row?.channel.id;
   const progs = useProgrammes(guide, id, from, to);
+  const key = rowKey(pos);
   const ok = useHeldOk(
-    () => ctx.press(pos, ctx.store.getState().zone),
+    () => {
+      if (firstOfTwin(key, 'key')) ctx.press(pos, ctx.store.getState().zone);
+    },
     () => ctx.menu(pos),
   );
   // A held OK belongs to the position it started on (RowList recycles the row for another).
   useEffect(() => ok.cancel, [pos, ok.cancel]);
   const { ref, focused } = useRowFocusable({
-    focusKey: rowKey(pos),
+    focusKey: key,
     onFocus: () => ctx.onFocus(pos),
     onBlur: ok.cancel,
     onEnterPress: (d) => ok.onEnterPress(NO_PROPS, d),
@@ -157,14 +163,28 @@ export const GuideRow = memo(function GuideRow({
   const playing = usePlayingKey() === row?.key;
   const fav = useUser((s) => !!row && !!s.entries[row.key]?.fav);
   const at = progs && time >= 0 ? programmeAt(progs, time) : -1;
+  /** The time under a pointer or a finger on the strip. */
+  const timeAt = (pageX: number): number => {
+    const x = ctx.store.getState();
+    return x.start + (Math.max(0, Math.min(ctx.area.width, pageX - ctx.area.left)) / ctx.area.width) * x.win;
+  };
   const tap = (e: GestureResponderEvent): void => {
     const x = ctx.store.getState();
-    const tt =
-      x.start + (Math.max(0, Math.min(ctx.area.width, e.nativeEvent.pageX - ctx.area.left)) / ctx.area.width) * x.win;
     const list = progs ?? [];
-    const i = programmeAt(list, tt);
+    const i = programmeAt(list, timeAt(e.nativeEvent.pageX));
     if (i < 0 || list[i]!.start > x.start + x.win) ctx.press(pos, 'ch');
     else ctx.press(pos, 'epg', list[i]!);
+  };
+  // A TV's pointer: the channel or the programme it enters takes the focus, in its zone (and at its time).
+  const channel = cellPointer(key, () => ctx.press(pos, 'ch'));
+  const strip = cellPointer(key, () => undefined);
+  const hoverStrip = (e: { nativeEvent: { pageX: number } }): void => {
+    if (pointerMoves()) ctx.store.setState({ zone: 'epg', time: timeAt(e.nativeEvent.pageX) });
+    strip.onHoverIn();
+  };
+  const hoverChannel = (): void => {
+    if (pointerMoves()) ctx.store.setState({ zone: 'ch' });
+    channel.onHoverIn();
   };
   const cells: ReactElement[] = [];
   const common = { store: ctx.store, from, pps: ctx.pps, pos, lang, archive: t.archive };
@@ -204,7 +224,9 @@ export const GuideRow = memo(function GuideRow({
   return (
     <View ref={ref} style={{ height: sz.row, flexDirection: 'row' }} testID={rowKey(pos)}>
       <Pressable
-        onPress={() => ctx.press(pos, 'ch')}
+        onPress={channel.onPress}
+        onHoverIn={hoverChannel}
+        onHoverOut={channel.onHoverOut}
         onLongPress={() => ctx.menu(pos)}
         delayLongPress={motion.longPressMs}
         accessibilityRole="button"
@@ -260,7 +282,11 @@ export const GuideRow = memo(function GuideRow({
       </Pressable>
       <View style={{ width: 1, backgroundColor: color.hairline }} />
       <Pressable
-        onPress={tap}
+        onPress={(e) => {
+          if (firstOfTwin(key, 'pointer')) tap(e);
+        }}
+        onHoverIn={hoverStrip}
+        onHoverOut={strip.onHoverOut}
         onLongPress={() => ctx.menu(pos)}
         delayLongPress={motion.longPressMs}
         accessibilityRole="button"

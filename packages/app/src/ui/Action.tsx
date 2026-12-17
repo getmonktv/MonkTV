@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, moves, useFrom, useLift, useTo } from './motion';
-import { hoverFocus, MotionPressable, Ring, usePress } from './press';
+import { MotionPressable, Ring, usePress } from './press';
 import { buttonLook } from './Button';
 import { font, motion, themed, usePalette, useUi } from './theme';
 import { Text } from './Text';
@@ -109,7 +109,10 @@ export const ActionButton = memo(function ActionButton({
   const run = useCallback(() => {
     if (!off) onPress();
   }, [off, onPress]);
-  const { ref, focused, pressed, onPressIn, onPressOut, press, focusKey: key } = usePress({ onPress: run, focusKey });
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
+    onPress: run,
+    focusKey,
+  });
   const [hovered, setHovered] = useState(false);
   const watch = play || icon === 'play';
   // What plays always shows its name; the others only while focused.
@@ -120,9 +123,12 @@ export const ActionButton = memo(function ActionButton({
   // A TV's pointer moves the remote's focus (docs/platforms.md); a computer's mouse only shows where it is.
   const hoverIn = useCallback(() => {
     if (!platform.isTV) setHovered(true);
-    else hoverFocus(key);
-  }, [key]);
-  const hoverOut = useCallback(() => setHovered(false), []);
+    else onHoverIn();
+  }, [onHoverIn]);
+  const hoverOut = useCallback(() => {
+    setHovered(false);
+    onHoverOut();
+  }, [onHoverOut]);
   const look = buttonLook(true, p, {
     play: watch,
     disabled: off,
@@ -182,13 +188,19 @@ export const ActionPill = memo(function ActionPill({
   const u = useUi();
   const p = usePalette();
   const st = styles(u);
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey, holds: true });
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
+    onPress,
+    focusKey,
+    holds: true,
+  });
   const moved = useLift(u, focused, pressed);
   const look = buttonLook(u.tv, p, { play: primary, focused, pressed });
   return (
     <MotionPressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"
@@ -223,12 +235,17 @@ export const ActionTile = memo(function ActionTile({
   const run = useCallback(() => {
     if (!off) onPress();
   }, [off, onPress]);
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress: run, focusKey });
+  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
+    onPress: run,
+    focusKey,
+  });
   const moved = useLift(u, focused, pressed);
   return (
     <MotionPressable
       ref={ref}
       onPress={press}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"
