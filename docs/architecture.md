@@ -318,8 +318,9 @@ versions.
   turns and reports 401/403/429/503), the key manifest (`record`: the worker's names go to the page, so a wipe finds
   them all) and its memory (each step the worker reports drops what it replaced, `synced`, and with each list the M3U
   seal table). The worker posts `end` after its sync settled, so every turn is free by then; an abort it does not answer
-  within 1 s (`STOP_MS`) terminates it. It first reads back a value the page wrote (the same storage). One that cannot
-  start, is not ready in 15 s, sees other storage, or fails for a reason that is not the server's (`blocked-here` too,
+  within 1 s (`STOP_MS`) terminates it. It first reads back a value the page stored once (the same storage; once, so
+  a full store refuses no write before a sync frees room). One that cannot start, is not ready in 15 s, sees other
+  storage, whose page cannot store that value, or fails for a reason that is not the server's (`blocked-here` too,
   on a page that is not http(s)) moves syncs to the page for the rest of the run (`syncPlace()`: `'worker'`, `'page'`,
   undefined where there is no worker) and rejects with an AbortError, which the app takes as a move: that source is due
   again, in the page. What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a

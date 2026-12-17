@@ -19,7 +19,8 @@ import { abortError, isAbort } from './util';
 const READY_MS = 15_000;
 /** Time for an aborted sync's worker to stop, ms: then it is terminated, and Play waits no longer. */
 export const STOP_MS = 1_000;
-/** A value the page writes and the worker reads back before it syncs: proof that both use the same storage. */
+/** A random value the page stores once and the worker reads back before it syncs: proof that both use the same
+ *  storage. Once, so a full store (a TV's few MB) refuses no write before the sync, whose own writes free room. */
 const PROBE = 'sources:sync';
 
 /** A Worker, the worker's own scope, or a MessagePort in tests. */
@@ -82,8 +83,17 @@ async function remoteSync(
   progress: (p: SyncProgress) => void,
 ): Promise<void> {
   const id = entry.id;
-  const probe = Math.random().toString(36).slice(2);
-  await platform.kv.set(PROBE, probe);
+  let probe = await platform.kv.get<string>(PROBE).catch(() => undefined);
+  if (!probe) {
+    probe = Math.random().toString(36).slice(2);
+    try {
+      await platform.kv.set(PROBE, probe);
+    } catch (_e) {
+      // Storage too full for it: this run syncs in the page, where a full store frees the previous list (kvSetRows).
+      fellBack();
+      throw abortError();
+    }
+  }
   if (signal.aborted) throw abortError();
   let w: SyncWorker;
   try {

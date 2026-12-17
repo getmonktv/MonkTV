@@ -1,5 +1,6 @@
 // A sync in a worker, against the IPTV mock: the page and the worker are two copies of this package (each its own
 // memory, lane and refusals) over one IndexedDB, joined by a MessageChannel that clones as a worker's port does.
+import { platform } from '@monktv/platform';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from '../src/core/http';
@@ -254,6 +255,22 @@ describe('a sync in a worker', () => {
       expect(e).toMatchObject({ reason });
     }
     expect(syncPlace()).toBe('worker');
+  });
+
+  it('a store too full for the proof of storage moves syncs to the page, before any request', async () => {
+    await platform.kv.del('sources:sync');
+    const set = platform.kv.set;
+    const full = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    platform.kv.set = (k, v) => (k === 'sources:sync' ? Promise.reject(full) : set(k, v));
+    const started = terminated;
+    try {
+      expect(await failed(src.x!.sync!(signal()))).toMatchObject({ name: 'AbortError' });
+    } finally {
+      platform.kv.set = set;
+    }
+    expect(syncPlace()).toBe('page');
+    expect(terminated).toBe(started);
+    expect(m.stats().requests).toEqual([]);
   });
 
   it('a worker that fails on its own moves syncs to the page', async () => {
