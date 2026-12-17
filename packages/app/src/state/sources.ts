@@ -105,8 +105,9 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   withAddons(): Promise<Source[]>;
   /** Starts the sync schedule. Returns a stop function. */
   startSync(): () => void;
-  /** Stops a running sync now (playback is about to open). */
-  stopSync(): void;
+  /** Stops a running sync now (playback is about to open). Resolves once it has stopped, its requests ended (a sync in
+   *  a worker is terminated past 1 s); never rejects. */
+  stopSync(): Promise<void>;
 }
 
 const KEY = 'app:sources';
@@ -202,6 +203,8 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
 
   // ── Sync ──
   let running: AbortController | undefined;
+  /** The running sync, settled either way. */
+  let ending: Promise<void> | undefined;
   let busy = false;
   /** A run was asked for while one was running: it runs again once that one ends. */
   let again = false;
@@ -218,8 +221,9 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   };
   const idle = (): boolean => IDLE.indexOf(env.playback.state().status) >= 0;
   const may = (): boolean => idle() && env.visible();
-  const stopSync = (): void => {
+  const stopSync = (): Promise<void> => {
     running?.abort();
+    return ending ?? Promise.resolve();
   };
   const runSync = async (): Promise<void> => {
     if (busy) {
@@ -256,9 +260,14 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         running = ctl;
         store.setState({ syncing: entry.id, progress: undefined });
         try {
-          await source.sync(ctl.signal, (p) => {
+          const run = source.sync(ctl.signal, (p) => {
             if (running === ctl) store.setState({ progress: p });
           });
+          ending = run.then(
+            () => undefined,
+            () => undefined,
+          );
+          await run;
           last[entry.id] = Date.now();
           store.setState({ lastSync: { ...last } });
           failedAt.delete(entry.id);
@@ -274,6 +283,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
           }
         } finally {
           if (running === ctl) running = undefined;
+          ending = undefined;
           store.setState({ syncing: undefined, progress: undefined });
         }
         // Let the UI breathe between sources.
@@ -316,7 +326,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       profile = id;
       show();
       const s = store.getState().syncing;
-      if (s && !store.getState().entries.some((e) => e.id === s)) stopSync();
+      if (s && !store.getState().entries.some((e) => e.id === s)) void stopSync();
       void runSync();
     },
     setOwner(id, owner) {
@@ -370,7 +380,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     },
     async remove(id) {
       if (isBuiltin(id)) return;
-      if (store.getState().syncing === id) stopSync();
+      if (store.getState().syncing === id) void stopSync();
       setFailed(id, undefined);
       save(all.filter((e) => e.id !== id));
       opened.delete(id);
@@ -413,7 +423,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       if (!idle()) return false;
       due.add(id);
       // A sync of another source gives way; this one runs next.
-      if (store.getState().syncing && store.getState().syncing !== id) stopSync();
+      if (store.getState().syncing && store.getState().syncing !== id) void stopSync();
       void runSync();
       return true;
     },
@@ -457,20 +467,20 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       let wasIdle = idle();
       const offPlay = env.playback.subscribe((s) => {
         const now = IDLE.indexOf(s.status) >= 0;
-        if (!now) stopSync();
+        if (!now) void stopSync();
         else if (!wasIdle) void runSync();
         wasIdle = now;
       });
       const offVis = env.onVisibility((v) => {
         if (v) void runSync();
-        else stopSync();
+        else void stopSync();
       });
       return () => {
         clearTimeout(quiet);
         clearInterval(timer);
         offPlay();
         offVis();
-        stopSync();
+        void stopSync();
       };
     },
     stopSync,

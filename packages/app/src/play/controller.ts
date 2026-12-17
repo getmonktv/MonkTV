@@ -177,8 +177,8 @@ export interface PlayDeps {
   /** The add-ons' subtitles for a film or an episode (any source plays it): requests to add-ons, never a stream. */
   subtitles?(query: TitleQuery, signal: AbortSignal): Promise<Subtitle[]>;
   user: UserStore;
-  /** Runs right before every open (stops a sync). */
-  beforeOpen?(): void;
+  /** Runs right before every open (stops a sync): the open asks its source nothing until it resolves. */
+  beforeOpen?(): void | Promise<void>;
   catalog?(): Catalog;
   /** Settings › Playback "Warn if the account is busy". Read at every open. Default: true. */
   checkInUse?(): boolean;
@@ -609,8 +609,10 @@ export function createPlayController(d: PlayDeps): PlayController {
       // An object: TypeScript does not follow assignments made inside the closure.
       const seen: { full?: InUse } = {};
       store.setState(retry ? { playing: item, retry } : { playing: item });
-      d.beforeOpen?.();
+      const stopping = d.beforeOpen?.();
       const res = await d.playback.open(async (signal) => {
+        // A sync's requests to the server have ended before this open sends its own (one at a time per server).
+        await stopping;
         // A full count right after our own stream from this source is likely that stream: asked again before the user.
         for (let n = 0; check; n++) {
           const u = await source.inUse!(signal);

@@ -988,6 +988,23 @@ describe('play controller: the account in use', () => {
     expect(playback.opened).toEqual([]);
   });
 
+  it('a sync stops first: the account is asked nothing until it has, and a newer open wins', async () => {
+    vi.useFakeTimers();
+    const stops: Array<() => void> = [];
+    const beforeOpen = vi.fn(() => new Promise<void>((r) => stops.push(r)));
+    const { ctl, a, playback, done } = await asking([FREE], { beforeOpen });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(a.checks).toBe(0);
+    expect(playback.opened).toEqual([]);
+    const next = ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(beforeOpen).toHaveBeenCalledTimes(2);
+    for (const stopped of stops) stopped();
+    expect(await done).toMatchObject({ ok: false });
+    expect(await next).toEqual({ ok: true });
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/2']);
+  });
+
   it('with the check off, the account is never asked', async () => {
     vi.useFakeTimers();
     const { ctl, a, done } = await asking([FULL], { checkInUse: () => false });

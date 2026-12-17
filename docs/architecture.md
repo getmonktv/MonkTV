@@ -53,6 +53,9 @@ check: the provider may still count the stream that just closed), a live drop re
 online change (through the same `reopen`), a live stream buffering for 20 s or ending ends as 'network'. `play/` in
 the app is its only caller (oxlint's `monktv/no-playback`).
 
+- Every open stops a running sync first (`beforeOpen`: `sources.stopSync()`), and `resolve` asks the source nothing
+  until that sync has stopped with its requests ended (in a worker: its `end`, or terminated after 1 s), so the account
+  check and the stream never go out beside a sync's request.
 - Xtream's `inUse()` runs inside `resolve`, after the close. With _Warn if the account is busy_ on (default) a full
   account asks: Retry, Open anyway or Cancel. Within `RECENT_MS` (30 s) of our own stream from that source the full
   count is likely that stream: `inUse()` is asked again every `CHECK_MS` (1 s), `SETTLE_CHECKS` (3) times inside the
@@ -109,6 +112,12 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   Trap: HLS is not AVPlayer's here. A segment's loading request accepts only a redirect, so AVFoundation would fetch
   the segments itself: their end after a close cannot be confirmed (mpv's END_FILE comes after its demuxer and its
   FFmpeg I/O are freed), and it would read every rendition of a master playlist and probe variants.
+- **mpv, a link that does not say its format** (`other`; iOS `MpvPlayerView.swift`, desktop `Player.cpp`): `HttpSource`
+  opens it and reads 512 bytes (`sniff`), read as `answerKind`. A playlist is read whole and goes the HLS way (mpv
+  gets its variant, or the playlist itself, which it then asks for again, as for any `.m3u8`); media goes to mpv on
+  the same request, its first bytes first; DASH is `unsupported`: Homebrew's FFmpeg has no DASH demuxer, and MPVKit's
+  would ask for the manifest again. Measured with libmpv 0.42 headless against a local server: TS and FLV play on one
+  request, a 8.7 KB playlist arrives whole on one.
 - Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them). Media3 would take one only in a new
   source and Vega's URL mode never: there `captions.ts` (`useLines`, shared with AVPlayer) fetches the picked file and reads its

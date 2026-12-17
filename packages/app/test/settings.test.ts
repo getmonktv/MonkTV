@@ -273,7 +273,7 @@ describe('sources store', () => {
       vi.useRealTimers();
     });
     // 'old' synced two days ago, 'new' never did; the app is shown and nothing plays.
-    const start = async () => {
+    const start = async (sync: (signal: AbortSignal) => Promise<void> = async () => undefined) => {
       vi.useFakeTimers();
       const kv = testKv();
       const entry = (id: string) => ({ id, kind: 'm3u', name: id, enabled: true }) as SourceEntry;
@@ -289,8 +289,9 @@ describe('sources store', () => {
           openSource: async (e) =>
             ({
               entry: e,
-              sync: async () => {
+              sync: (signal: AbortSignal) => {
                 synced.push(e.id);
+                return sync(signal);
               },
             }) as unknown as Source,
         },
@@ -336,6 +337,26 @@ describe('sources store', () => {
       await sources.add({ url: 'x' }, signal);
       await vi.advanceTimersByTimeAsync(0);
       expect(synced).toEqual(['new', 'old', 'added']);
+      stop();
+    });
+
+    it('stopSync resolves once the running sync has stopped, and never rejects', async () => {
+      let end = (): void => undefined;
+      const { sources, stop } = await start(
+        (signal) =>
+          new Promise((_, no) => {
+            signal.addEventListener('abort', () => (end = () => no(new DOMException('Stopped', 'AbortError'))));
+          }),
+      );
+      expect(sources.getState().syncing).toBe('new');
+      let stopped = false;
+      void sources.stopSync().then(() => (stopped = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stopped).toBe(false);
+      end();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stopped).toBe(true);
+      expect(sources.getState().syncing).toBeUndefined();
       stop();
     });
   });
