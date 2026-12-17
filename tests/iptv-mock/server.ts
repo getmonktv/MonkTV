@@ -90,7 +90,8 @@ export interface RequestEntry {
   range?: string | null;
 }
 /** One counted stream (connection audits): opened at t0, closed at t1 (null while the panel counts it), its last
- *  request, the requests it made; `closed` when the client closed it while the panel still counts it (tslag). */
+ *  request, the requests it made; `closed` when the client closed it while the panel still counts it (tslag); `api`:
+ *  the API requests in flight when it opened. */
 export interface StreamEntry {
   id: number;
   kind: string;
@@ -103,6 +104,7 @@ export interface StreamEntry {
   last: number;
   reqs: number;
   closed?: boolean;
+  api: number;
 }
 interface Stats {
   maxApiConcurrent: number;
@@ -382,7 +384,16 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       stats.streamsInFlight++;
       stats.streamOpens++;
       const t0 = Date.now() - stats.startedAt;
-      tl = { id: stats.streams.length + 1, kind: '', ...info, t0, t1: null, last: t0, reqs: info?.hls ? 0 : 1 };
+      tl = {
+        id: stats.streams.length + 1,
+        kind: '',
+        ...info,
+        t0,
+        t1: null,
+        last: t0,
+        reqs: info?.hls ? 0 : 1,
+        api: stats.apiInFlight,
+      };
       if (stats.streams.length < REQUEST_LOG_CAP) stats.streams.push(tl);
     }
     stats.maxApiConcurrent = Math.max(stats.maxApiConcurrent, stats.apiInFlight);

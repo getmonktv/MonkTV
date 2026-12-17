@@ -835,11 +835,11 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   workers (about 2 min), each worker with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed:
   screenshots are looked at instead. Playwright on a production build of the web target (`vite preview`;
   `MONKTV_E2E_BUILD=1` keeps `?phone=1` and `?look=`) in Chromium (keys at 1920×1080, taps at 390×844), offline against
-  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock`; `pnpm e2e:iphone` runs `@phone` tests in
-  WebKit. No fixed sleeps: after a key `press` waits for the app to answer (`quiet`: two frames, animations ended, the
-  page unchanged for 100 ms), keys of a run 130 ms apart (less is a held key for the app); a test waits for what it
-  checks (`expect.poll`, the mock's counters), and sleeps only to prove that nothing happens. A new feature adds at most
-  one test, for its logic.
+  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock` (its syncs run in the sync worker, as in every build); `pnpm
+  e2e:iphone` runs `@phone` tests in WebKit. No fixed sleeps: after a key `press` waits for the app to answer
+  (`quiet`: two frames, animations ended, the page unchanged for 100 ms), keys of a run 130 ms apart (less is a held
+  key for the app); a test waits for what it checks (`expect.poll`, the mock's counters), and sleeps only to prove that
+  nothing happens. A new feature adds at most one test, for its logic.
   `MONKTV_E2E_THEME=<family>[-light][-oled]` runs a spec in a theme. Helpers seed a set-up profile with hints seen.
 - `pnpm e2e:player` (one-stream tests of the web engines), `pnpm e2e:vidaa`, `pnpm perf` (webOS build at CPU throttle
   1×/6×/20×: key → frame budgets, frame lengths, the JS heap, sync longest task, cold and warm start), one test at a
@@ -847,7 +847,9 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   only art the page never showed (art seen before shows at once on purpose). Not part of `pnpm check`.
 - `node scripts/old-engines.ts <38|53|68>`: the webOS build in those Chromium snapshots (Docker, linux/amd64, Xvfb),
   offline on the mock, driven by the remote's keys and the pointer over the DevTools protocol; it prints where the focus
-  is (`OFF SCREEN` when outside the window) and saves a screenshot per key to look at.
+  is (`OFF SCREEN` when outside the window) and saves a screenshot per key to look at. The `sync` tour (only when
+  named) updates the mock panel in the sync worker beside a WebM film (the snapshots have no H.264) and prints the
+  film's time beside it; `MONKTV_OLD_DIST` runs another TV build, e.g. VIDAA's on 68.
 
 ## Traps
 

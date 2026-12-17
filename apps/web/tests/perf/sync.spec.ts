@@ -1,7 +1,8 @@
 // A source's first sync on a slow TV (the webOS build, scale 'user': about 9k channels, 31k movies, 7k series and their
 // guide): the app stays usable while the lists download and parse. Long tasks from Add until the sync is done, at each
 // CPU throttle rate; the longest must stay within budget (a parser working through a whole network chunk at once held
-// an old TV for seconds per chunk).
+// an old TV for seconds per chunk). The build syncs in a worker, so these are the page's own tasks while it does (its
+// steps and progress); the parse itself is the worker's, and an engine where the worker fails syncs in the page again.
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

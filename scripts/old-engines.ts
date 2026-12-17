@@ -4,9 +4,11 @@
 // (cached in test-results/old-engines/chromium) run under Xvfb in a linux/amd64 Docker container; TMDB and its images
 // come from a local HTTPS front (the mock's catalog and flat art), every other host fails to resolve.
 //   node scripts/old-engines.ts <38|53|68> [outDir] [tour…]   tours: TOURS below (all by default); also
-//   `js:<expression>` (prints the page's answer) and `sleep:<ms>`. MONKTV_OLD_SIZE=1280x720: a TV that runs apps at 720p.
+//   `js:<expression>` (prints the page's answer), `sleep:<ms>` and `sync` (only when named: a source's update in the
+//   sync worker beside a film; see syncTour). MONKTV_OLD_SIZE=1280x720: a TV that runs apps at 720p.
 // Screenshots: <outDir>/<version>-<tour>-<n>.png (default test-results/old-engines). Look at them.
-// MONKTV_OLD_DIST=<dir> uses a webOS build made elsewhere; otherwise one is built with the mock's TMDB key.
+// MONKTV_OLD_DIST=<dir> uses a build made elsewhere (another TV target's, e.g. apps/web/dist/vidaa on 68); otherwise a
+// webOS one is built with the mock's TMDB key.
 import { type ExecFileSyncOptions, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream } from 'node:fs';
 import { type Server, createServer } from 'node:http';
@@ -304,7 +306,7 @@ class Page {
    *  element, not its prototype). */
   async fill(id: string, value: string) {
     await this.eval(
-      `(function(){var e=document.querySelector('[data-testid="${id}"]');e.focus();var v=${JSON.stringify(value)},d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');if(d)d.set.call(e,v);else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+      `(function(){var e=document.querySelector('[data-testid="${id}"]');e.focus();var v=${JSON.stringify(value)},d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');if(d)d.set.call(e,v);else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))})()`,
     );
   }
   /** Polls until `expr` is truthy (old engines lack awaitPromise). */
@@ -401,20 +403,87 @@ async function tour(page: Page, name: string, base: string) {
   }
 }
 
-/** Adds the mock panel as a user does: Settings › Add a source › Paste any link; waits for its first sync. */
-async function addSource(page: Page, base: string, mockUrl: string) {
+/** Adds the mock panel as a user does: Settings › Add a source › Paste any link; waits for its first sync. `toggles`:
+ *  the mock's switches (tests/iptv-mock). */
+async function addSource(page: Page, base: string, mockUrl: string, toggles = '') {
   await page.goto(base);
   await page.until(`!!document.querySelector('[data-testid=home-play]')`);
   await page.tap('menu-settings');
   await page.tap('settings-add');
   await page.tap('add-kind-link');
+  const at = toggles ? `/x/${encodeURIComponent(toggles)}` : '';
   await page.fill(
     'add-url',
-    `${mockUrl}/get.php?username=u1&password=${encodeURIComponent('p@ss/1')}&type=m3u_plus&output=ts`,
+    `${mockUrl}${at}/get.php?username=u1&password=${encodeURIComponent('p@ss/1')}&type=m3u_plus&output=ts`,
   );
   await page.tap('add-go');
   await page.until(`!document.querySelector('[data-testid=settings-form]')`);
   await sleep(8000);
+}
+
+const videoTime = `(function(){var v=document.querySelector('video');return v?Math.round(v.currentTime*10)/10:-1})()`;
+const aboutLine = `(function(){var e=document.querySelector('[data-testid=settings-sync]');return e?e.textContent:'no line'})()`;
+/** A source's update in the sync worker beside a film (the panel's films are WebM: the snapshots have no H.264; each
+ *  answer comes 1.5 s late, so the update lasts). Home's Play, again after a restart while the billboard's film is one
+ *  the app cannot play here (an AVI); the film plays and pauses (a paused video is steady too, and it lasts 20 s); the
+ *  source's last update is forgotten, so it is due; the update starts 30 s later, only off the page, and the film plays
+ *  on beside it. Then About says where updates ran. Prints the film's time and the mock's counters. */
+async function syncTour(page: Page, base: string) {
+  let n = 0;
+  const shot = () => page.shot(join(OUT, `${version}-sync-${++n}.png`));
+  const count = (action: string) => mock.stats().apiByAction[action] ?? 0;
+  /** Waits up to `s` seconds for `action` to be asked for more than `than` times. */
+  const asked = async (action: string, than: number, s: number) => {
+    for (let i = 0; i < s && count(action) <= than; i++) await sleep(1000);
+    return count(action) > than;
+  };
+  // The first update (addSource's) ends with the guide.
+  await asked('xmltv.php', 0, 120);
+  await sleep(3000);
+  for (let i = 0; ; i++) {
+    await page.goto(base);
+    await page.until(`!!document.querySelector('[data-testid=home-play]')`);
+    await page.tap('home-play');
+    const plays = await page.until(`${videoTime}>1`, 30_000).then(
+      () => true,
+      () => false,
+    );
+    await shot();
+    if (plays) break;
+    if (i === 3) throw new Error('no film played');
+  }
+  await page.key(19);
+  await page.eval(putKv('app:sync', {}));
+  const paused = Date.now();
+  const started = await asked('get_live_streams', count('get_live_streams'), 90);
+  console.log(
+    `  update ${started ? `started after ${Math.round((Date.now() - paused) / 1000)} s paused` : 'NOT started in 90 s'}`,
+  );
+  const guides = count('xmltv.php');
+  await page.key(415);
+  for (let i = 0; i < 4; i++) {
+    const t0 = Number(await page.eval(videoTime));
+    await sleep(2000);
+    const s = mock.stats();
+    const t1 = Number(await page.eval(videoTime));
+    console.log(`  film ${t0} → ${t1} s in 2 s; requests out: ${s.inFlight.api}`);
+  }
+  await shot();
+  console.log(`  update ${(await asked('xmltv.php', guides, 120)) ? 'ended' : 'NOT ended in 120 s'}`);
+  await sleep(3000);
+  // The film has ended: Back (webOS's 461, VIDAA's 27; each build ignores the other's) until the menu shows.
+  await shot();
+  const menu = `!!document.querySelector('[data-testid=menu-settings]')`;
+  for (let i = 0; i < 3 && !(await page.eval(menu)); i++) {
+    await page.key(461, 1, 0);
+    await page.key(27, 1, 800);
+  }
+  await page.tap('menu-settings');
+  await page.tap('settings-tab-about');
+  console.log('  about:', await page.text(aboutLine));
+  await shot();
+  const s = mock.stats();
+  console.log(`  at most ${s.max.streams} stream(s) at once, ${s.max.streamsPlusApi} with the update's requests`);
 }
 
 const mock = await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: 0 });
@@ -440,8 +509,14 @@ try {
   );
   await page.until('window.__kv===2');
   const tours = tourArgs.length ? tourArgs : [...TOURS.keys()];
-  if (tours.some((t) => t === 'tv' || t === 'sources' || t === 'player')) await addSource(page, base, mockDocker);
+  if (tours.some((t) => t === 'tv' || t === 'sources' || t === 'player' || t === 'sync'))
+    await addSource(page, base, mockDocker, tours.includes('sync') ? 'body=webm;ttfb=1500' : '');
   for (const t of tours) {
+    if (t === 'sync') {
+      console.log(`${version}: sync`);
+      await syncTour(page, base).catch((e: unknown) => console.log(`  sync failed: ${why(e)}`));
+      continue;
+    }
     if (t.startsWith('sleep:')) {
       await sleep(Number(t.slice(6)));
       continue;
@@ -453,6 +528,8 @@ try {
     console.log(`${version}: ${t}`);
     await tour(page, t, base).catch((e: unknown) => console.log(`  ${t} failed: ${why(e)}`));
   }
+} catch (e) {
+  console.log(`failed: ${why(e)}`);
 } finally {
   execFileSync('docker', ['rm', '-f', b.name], { stdio: 'ignore' });
   await mock.close();

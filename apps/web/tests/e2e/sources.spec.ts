@@ -19,8 +19,10 @@ import {
   openSources,
   panelLink,
   press,
+  putKv,
   quiet,
   resetStats,
+  restartWith,
   saveSettings,
   shot,
   stats,
@@ -617,6 +619,44 @@ test('S16. a big panel syncing says how far it is: count and percentage on its r
   await shot(page, 'S16-sync-row-phone', false);
   // Nothing was ever opened as a stream.
   expect((await stats()).streamOpens).toBe(0);
+});
+
+test('S25. a source updates in the background beside a video that plays on; a zap stops it before the next stream opens', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  // Every answer of the panel comes 2 s late: an update that lasts.
+  await addPanel(page, 'click', 'ttfb=2000');
+  await openSettings(page);
+  await page.getByTestId('settings-tab-about').click();
+  await expect(page.getByTestId('settings-sync')).toHaveText('Source updates: in the background');
+  await shot(page, 'S25-about');
+  // Never updated on this device: it updates at start, until a stream opens; then beside the video after 30 s.
+  await restartWith(page, () => putKv(page, 'app:sync', {}));
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
+  await quiet(page);
+  await press(page, 'ArrowRight', 1, 400);
+  await press(page, 'Enter', 1, 300);
+  await expectVideoPlays(page, 1);
+  const opened = await stats();
+  expect(opened.streams[opened.streams.length - 1]!.api).toBe(0);
+  await expect
+    .poll(async () => (await stats()).apiByAction.get_live_streams ?? 0, { timeout: 60_000 })
+    .toBeGreaterThan(opened.apiByAction.get_live_streams ?? 0);
+  // The video goes on beside it.
+  await expectVideoPlays(page, 3);
+  await shot(page, 'S25-playing-while-updating', false);
+  // A zap while one of its requests is out: the update stops first, so the stream opens alone.
+  await expect.poll(async () => (await stats()).inFlight.api, { timeout: 30_000 }).toBeGreaterThan(0);
+  const zap = await stats();
+  await press(page, 'PageUp', 1, 100);
+  await expect.poll(async () => (await stats()).streamOpens, { timeout: 30_000 }).toBe(zap.streamOpens + 1);
+  await expectVideoPlays(page, 1);
+  const s = await stats();
+  expect(s.streams[s.streams.length - 1]!.api).toBe(0);
+  expect(s.maxStreams).toBe(1);
 });
 
 test('S17. the guide says where it comes from: the panel’s own, a playlist’s header link, none, or why the user’s link fails; TV points to it', async ({
