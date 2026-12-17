@@ -65,8 +65,8 @@ Questo prodotto usa le API di TMDB ma non è approvato né certificato da TMDB. 
 
 ## Notes for reviewers
 
-Every store needs something to play. The test playlist (the website's `public/test.m3u`, served at `/test.m3u`) holds
-two vendor test channels and nine open-licence or public-domain films; it was played in the web build on 16 Dec 2026
+Every store needs something to play. The test playlist (the website's `public/test.m3u`, served at
+https://getmonktv.github.io/website/test.m3u) holds two vendor test channels and nine open-licence or public-domain films; it was played in the web build on 16 Dec 2026
 (both channels, Tears of Steel, His Girl Friday). Re-check its links before each submission: their hosts can change.
 LG's QA tests from Korea. No lawful public Xtream or Stalker test account exists, so those sources are explained,
 not shown.
@@ -90,8 +90,8 @@ The app collects no data and has no account, ads or in-app purchases.
 
 ## Still to do
 
-- **Everywhere**: a support e-mail (owner); the website hosted, so that `/privacy/` and `/test.m3u` have an address;
-  the privacy link in Settings › About once it does (Google Play wants it inside the app).
+- **Everywhere**: a support e-mail (owner); the privacy link (https://getmonktv.github.io/website/privacy/) in
+  Settings › About (Google Play wants it inside the app).
 - **EU stores (Apple, Google)**: declare non-trader. It holds while the app earns nothing through the store; a paid
   account sold later makes the publisher a trader, whose address and phone are shown.
 - **LG**: the 400×400 store icon; the tile colour: LG rejects an icon whose background differs from it, and the webOS
