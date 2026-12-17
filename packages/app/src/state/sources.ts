@@ -4,9 +4,9 @@
 // Play's, in the user's order (enabled()); the others only add subtitles or Home rows (extras). A source is global
 // (every profile sees it) or a profile's own (`owner`); `entries` holds those the profile in use sees. Source objects
 // open lazily and stay cached. Sync runs every 24 h per source while the app is shown, one source at a time, while
-// nothing plays; a sync in a worker (web and TV builds) also beside a video that has played steadily for STEADY_MS,
-// until the video stalls (then not again for RETRY_MS) or a stream opens. At start a source that has synced before
-// waits STARTUP_MS: its stored lists show and the start stays light. A device whose app died twice in a row during a
+// nothing plays and Play is not working (setPlayWorking); a sync in a worker (web and TV builds) also beside a video
+// that has played steadily for STEADY_MS, until the video stalls (then not again for RETRY_MS) or a stream opens. At
+// start a source that has synced before waits STARTUP_MS: its stored lists show and the start stays light. A device whose app died twice in a row during a
 // sync beside a video (memory, on a TV) syncs only while nothing plays, until the app's version changes (BESIDE_KEY).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
@@ -112,6 +112,9 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   withAddons(): Promise<Source[]>;
   /** Starts the sync schedule. Returns a stop function. */
   startSync(): () => void;
+  /** Play works (a walk between two candidates, the in-use question) or no longer does: while it does no sync starts,
+   *  though the video says nothing plays, as its next open would wait for that sync to stop. */
+  setPlayWorking(working: boolean): void;
   /** Stops a running sync now (playback is about to open). Resolves once it has stopped, its requests ended (a sync in
    *  a worker is terminated past 1 s); never rejects. */
   stopSync(): Promise<void>;
@@ -242,6 +245,8 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   let stalledAt = -Infinity;
   /** Runs that died during a sync beside a video, in a row, on this version (load). */
   let deaths = 0;
+  /** Play works (setPlayWorking). */
+  let playWorking = false;
   /** A sync (`id`'s) may run beside the video that plays now: it runs in a worker and the video is steady, not stalled
    *  lately. */
   const besideOk = (id?: string): boolean =>
@@ -251,7 +256,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     Date.now() - stalledAt >= RETRY_MS;
   /** A sync (`id`'s) may start now. One the user asked for (`asked`) does not wait for STEADY_MS. */
   const may = (asked = false, id?: string): boolean =>
-    env.visible() && (idle() || (besideOk(id) && (asked || Date.now() - steadySince! >= STEADY_MS)));
+    env.visible() && !playWorking && (idle() || (besideOk(id) && (asked || Date.now() - steadySince! >= STEADY_MS)));
   const stopSync = (): Promise<void> => {
     running?.abort();
     return ending ?? Promise.resolve();
@@ -552,6 +557,10 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         offVis();
         void stopSync();
       };
+    },
+    setPlayWorking(working) {
+      playWorking = working;
+      if (!working) void runSync();
     },
     stopSync,
   } satisfies Omit<SourcesStore, keyof StoreApi<SourcesState>>);

@@ -294,9 +294,11 @@ versions.
   video are the Play order (`sources.enabled()`: Play, Live TV, Search), the rest are Extras (subtitles, Home rows);
   `withAddons()` adds the subtitle extras and the built-ins. Adding never fetches a link
   that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min,
-  so stored lists show and the start stays light. A sync runs while nothing plays; one in a worker (below) also beside
-  a video that has played or paused for 30 s (a Refresh at once), never while a stream opens, and a stall stops it
-  and keeps syncs away from the video for an hour (`state/sources.ts`). Memory guard: such a sync leaves a mark in kv
+  so stored lists show and the start stays light. A sync runs while nothing plays and Play is not working (between
+  two candidates, or asking about the stream limit, the video says nothing plays, but Play's next open would wait for
+  that sync: `setPlayWorking`); one in a worker (below) also beside a video that has played or paused for 30 s (a
+  Refresh at once), never while a stream opens, and a stall stops it and keeps syncs away from the video for an hour
+  (`state/sources.ts`). Memory guard: such a sync leaves a mark in kv
   (`app:sync:beside`) until it settles; a mark found at load counts a run that died in it, and after two in a row the
   device syncs only while nothing plays until the app's version changes. Sync uses streaming parsers that yield:
   bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`

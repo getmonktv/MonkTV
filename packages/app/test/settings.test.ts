@@ -393,6 +393,18 @@ describe('sources store', () => {
       stop();
     });
 
+    it('while Play works no sync starts, though its video failed: Play opens another candidate, or asks', async () => {
+      const { sources, synced, stop, play } = await start(undefined, { status: 'playing' });
+      sources.setPlayWorking(true);
+      await play('failed');
+      await wait(60_000);
+      expect(synced).toEqual([]);
+      sources.setPlayWorking(false);
+      await wait(0);
+      expect(synced).toEqual(['new']);
+      stop();
+    });
+
     it('in a worker a sync starts beside a video after 30 s of steady play, and a stream opening stops it', async () => {
       const { sources, synced, stop, play } = await start(hang, { where: { place: 'worker' }, status: 'playing' });
       await wait(29_000);

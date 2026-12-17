@@ -65,6 +65,9 @@ const wake = (): void => {
 };
 player.subscribe(wake);
 own.subscribe(wake);
+player.subscribe((s, was) => {
+  if (s.working !== was.working) sources.setPlayWorking(s.working);
+});
 
 const subscribe = (cb: () => void): (() => void) => playback.subscribe(() => cb());
 
