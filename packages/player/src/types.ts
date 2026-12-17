@@ -53,7 +53,8 @@ export type YouTubeStream = (id: string, signal: AbortSignal) => Promise<{ url: 
 
 export type FailReason =
   /** The server refused: 401, 403, 429, 458, 509, an account-full answer, or a response that does not match the
-   *  format (an "already connected" placeholder video, an HTML page, an empty 200). Never retried. */
+   *  format (an "already connected" placeholder video, an HTML page, an empty 200), where the engine can tell; one that
+   *  cannot (`<video>` alone, Fire TV's player, AVPlay without a codec) says 'unknown'. Never retried. */
   | 'refused'
   /** 404 or 410. The caller may try another candidate. */
   | 'not-found'
@@ -293,7 +294,8 @@ export interface Preferences {
  * - Never more than one stream. open(): cancel a pending open, close the current stream and wait for the engine's
  *   confirmed close, take the device slot, call `resolve`, open. The newest call wins; an older one resolves
  *   `{ ok: false, superseded: true }` and never opens. close() also supersedes a pending open.
- * - `{ ok: true }` only after the first media response matched `format`. Otherwise 'refused'.
+ * - `{ ok: true }` only after the first media response matched `format`. Otherwise 'refused', or 'unknown' where the
+ *   engine cannot tell a refusal from a stream it cannot read.
  * - Engines never retry, reconnect or switch engine on their own. The exception is the browser's <video>, which
  *   re-requests a progressive file after a drop (sequentially, and it cannot be told not to); a refusal of that request
  *   reads as 'network'. No probing, no preloading.

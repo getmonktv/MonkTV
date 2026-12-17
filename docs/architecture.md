@@ -142,8 +142,8 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 - **Web and TV engine** (`packages/player/src/web/engine.ts`): the `<video>` element, the device's own player; an
   add-on (`mse.ts`: hls.js, mpegts.js) only where that `<video>` cannot take the format from a URL. Chosen before
   opening from static facts (the format, the build's `#web-extra`, `canPlayType`, MSE), never switched while a stream
-  plays, never a second engine after a failure: a failure before data ends that open as today (`unsupported` or
-  `unknown`) and the app's next candidate opens after the confirmed close. Before the first data `<video>` gives a
+  plays, never a second engine after a failure: a failure before data ends that open (`unsupported`, or `unknown`
+  where the engine cannot tell why), and the Play walk decides what comes next, after the confirmed close. Before the first data `<video>` gives a
   refusal (403, 458), no answer, a page and a stream it cannot decode the same code 4 and events, and Chromium leaves
   the message empty for a stream from another origin (measured 17 Dec, Chromium 151): only a decode error or a message
   naming a codec is `unsupported`, the rest `unknown`. webOS: everything in LG's pipeline, no

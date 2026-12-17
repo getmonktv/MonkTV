@@ -318,7 +318,7 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
     `largeIcon` 130 and the store's 400 (`docs/store/lg-icon-400.png`), as LG rejects an icon whose ground differs
     from its store tile, which is one flat colour (`#0F0D0B`). `splash.png`: the mark lit (Still: Paper ink, Seal Play,
     eyes closed) at 40 vh on Night, as webOS's `#splash` starts (`.still`), since LG rejects a splash that reads as a
-    black screen and the off mark at 26 vh did; `splashBackground` `#0F0D0B`
+    black screen and the off mark at 26 vh did; `bgColor` `#0F0D0B`
   - **Web**: favicon `carved.svg`; the web target's `manifest.webmanifest` (installable): `icon.svg` at 512, maskable
     `adaptive.svg` on `icon.svg`'s tile at 512, Night background and theme colour
 
@@ -375,7 +375,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   Stone, no words, so tapping the icon flows straight into it (webOS: lit and larger, as its own splash: LG's rule).
   He stays off until the app is ready, however long
 - **Boot hand-off** (`platform.ready()`, no fixed wait): he lights up (200 ms), the Play turns vermilion with the
-  stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
+  stamp (webOS starts lit, its Play already vermilion: only the wake), he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
   screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced
   motion, Animations off and old TVs: a cut from off to Awake, then the fade
 - **First run** (`Setup.tsx`): three questions, then in. A new device opens on it, with no

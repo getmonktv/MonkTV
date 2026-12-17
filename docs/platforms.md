@@ -561,7 +561,7 @@ No official documentation could be read; the store takes only partners' hosted H
      ends, that turn a screenful (done: `ui/Row`);
    - an arrow key hides the pointer (webOS's `cursorStateChange`; a mouse's next real move shows it again, a scroll
      under a still pointer does not).
-4. **Back** goes back one step. On Home, Back opens our own exit dialog, and only Yes exits: `tizen…exit()`, `window.close()` on webOS 22 and older, `Hisense_Exit()` on VIDAA. On webOS 23+ Back on Home leaves to Home at once (`platformBack()`). Never take a long press of Back or Exit; never draw a close button.
+4. **Back** goes back one step. On Home, Back opens our own exit dialog, and only Yes exits: `tizen…exit()`, `window.close()` on webOS 22 and older, `Hisense_Exit()` on VIDAA. On webOS 23+ Back on Home leaves to Home at once, not yet tried on such a set (`platformBack()`). Never take a long press of Back or Exit; never draw a close button.
 5. **Hidden app** (`visibilitychange`): pause and close the stream (also our one-stream rule). On return, check that links still work.
    **Player keys:** Play 415, Pause 19, Play/Pause (Tizen 10252), Rewind 412, Fast-forward 417 and Stop 413 work on a
    live channel as on a film: pause on the same connection, 10 s inside what the stream holds, Stop leaves. With the

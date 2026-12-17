@@ -133,10 +133,11 @@ describe('web', () => {
 });
 
 describe('webos', () => {
-  const tv = (chrome: number) => {
+  const tv = (chrome: number, runtime: 'webOSSystem' | 'PalmSystem' | 'none' = 'webOSSystem') => {
     const platformBack = vi.fn();
     const close = vi.fn();
-    vi.stubGlobal('webOSSystem', { platformBack });
+    vi.stubGlobal('webOSSystem', runtime === 'webOSSystem' ? { platformBack } : undefined);
+    vi.stubGlobal('PalmSystem', runtime === 'PalmSystem' ? { platformBack } : undefined);
     vi.stubGlobal('close', close);
     vi.stubGlobal('navigator', {
       ...navigator,
@@ -164,7 +165,21 @@ describe('webos', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it.each([38, 53, 68, 79, 87])('asks in its own dialog, then closes, on Chromium %i', async (chrome) => {
+  it('takes the older runtime object (PalmSystem) when webOSSystem is missing', async () => {
+    const { platformBack, close } = tv(94, 'PalmSystem');
+    await leaveFromRoot();
+    expect(platformBack).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('closes the window when the runtime has no platformBack', async () => {
+    const { close } = tv(94, 'none');
+    await leaveFromRoot();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  // The dialog itself is the app's (shell/App.tsx): here, the platform asks for it and its Exit closes the window.
+  it.each([38, 53, 68, 79, 87])('asks first, and leaves by closing the window, on Chromium %i', async (chrome) => {
     const { platformBack, close } = tv(chrome);
     const platform = await leaveFromRoot();
     expect(platform.rootBack).toBe('ask');
