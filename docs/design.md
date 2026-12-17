@@ -15,8 +15,8 @@ This page is the source: where the spec differs, the spec is fixed.
 - **Ink on paper.** Two grounds: **Paper** by day, **Night** after dark. Phones, tablets, web and desktop follow the
   system (Auto); TVs start in Night and can switch like any device. Flat colour only: no glow, glass, blur or
   gradient drawn by the app (iOS 26's system glass stays: iOS keeps Liquid Glass, below), except a picture's own fades (which end in the page colour), the player's scrims and the focused episode
-  still's, tvOS's focus shadow (Components) and the first board's soft light on its brand art (the dark app icon, the
-  TV tile, the Night lockup in store art: The mark).
+  still's, tvOS's focus shadow (Components) and the first board's soft light on its brand art (the dark app icon, flat
+  on webOS and LG's store, the TV tile, the Night lockup in store art: The mark).
 - **One red.** Seal vermilion means three things: **Play, pressed, live**. That covers the focused seek knob (you move
   what plays) and the Seal number (Components): a held reorder row's number and a held Top 10 card's numeral
   (pressed), the number of the channel on air (live) and of the episode that plays or that Play resumes (Play). Never selection, progress, links, errors or a focus ring. At rest
@@ -305,20 +305,25 @@ used; the retired outline (uninked) Play is in `mark/options/retired/`.
   - **Monochrome**: `mono.svg` (black), `mono-white.svg`, `mono-seal.svg` (Paper ink, Ink Play, on Seal): the mark in
     one colour with its Play solid in that colour
   - **Splash**: the app icon's drawing, off (Paper ink at .4, the Play Stone, eyes closed) on Night, no wordmark:
-    118 pt on iOS and Android 12+ (inside its 192 dp circle), 30 vw / 26 vh in the HTML `#splash`
+    118 pt on iOS and Android 12+ (inside its 192 dp circle), 30 vw / 26 vh in the HTML `#splash`; webOS: lit (Still)
+    at 40 vh (webOS, below)
   - **tvOS**: icon layers `tvos-back` (Night), `tvos-middle` (ensō), `tvos-front` (lids, Play), one image per layer
     at each size (`@react-native-tvos/config-tv`'s `iconLayers`), so the focused icon moves in parallax; Top Shelf:
     the lockup centred on the TV tile's ground
   - **Android TV**: banner 320 × 180: the board's 16:9 TV tile, the lockup (brush mark) centred on Night with its soft
     light (radial `#221D18` → `#0F0D0B`, 120 % × 90 % at 30 % / 20 %), the same light as the board's Night lockup card
     in store art
-  - **webOS, Tizen, VIDAA, Vega**: `icon.svg` at each manifest's sizes; webOS `largeIcon` the same, `splash.png` the
-    mark off on Night, as `#splash` draws it, `splashBackground` `#0F0D0B`
+  - **Tizen, VIDAA, Vega**: `icon.svg` at each manifest's sizes
+  - **webOS and LG's store**: `icon.svg`'s square tile flat `#0F0D0B`, without the soft light: `icon` 80,
+    `largeIcon` 130 and the store's 400 (`docs/store/lg-icon-400.png`), as LG rejects an icon whose ground differs
+    from its store tile, which is one flat colour (`#0F0D0B`). `splash.png`: the mark lit (Still: Paper ink, Seal Play,
+    eyes closed) at 40 vh on Night, as webOS's `#splash` starts (`.still`), since LG rejects a splash that reads as a
+    black screen and the off mark at 26 vh did; `splashBackground` `#0F0D0B`
   - **Web**: favicon `carved.svg`; the web target's `manifest.webmanifest` (installable): `icon.svg` at 512, maskable
     `adaptive.svg` on `icon.svg`'s tile at 512, Night background and theme colour
 
-  These three are the identity's only gradients (Principles); screens and splashes stay flat. The vermilion carved
-  tile is a candidate alternate icon. `scripts/icons.ts` writes every build's images from the masters; the web and TV
+  These three are the identity's only gradients (Principles), never on webOS; screens and splashes stay flat. The
+  vermilion carved tile is a candidate alternate icon. `scripts/icons.ts` writes every build's images from the masters; the web and TV
   `#splash` is drawn from them by `apps/web/vite.config.ts`.
 
 - **Brand kit** (`docs/design/brand/`, its `README.md` lists every file): standalone SVGs with no filter, no nested
@@ -367,7 +372,8 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 
 - **Launch** (OS splash (native), `#splash` (web, desktop, TVs)): he is off with his eyes closed,
   then wakes up. The first frame is the app icon's drawing (Still, as the icon) on Night, off: the ink at .4, the Play
-  Stone, no words, so tapping the icon flows straight into it. He stays off until the app is ready, however long
+  Stone, no words, so tapping the icon flows straight into it (webOS: lit and larger, as its own splash: LG's rule).
+  He stays off until the app is ready, however long
 - **Boot hand-off** (`platform.ready()`, no fixed wait): he lights up (200 ms), the Play turns vermilion with the
   stamp, he wakes, then the splash fades over the first screen: 620 ms (`docs/motion.md` › Launch). Native: the first
   screen mounts an in-app copy of the OS splash, hides the OS splash, then the copy runs the same sequence. Reduced

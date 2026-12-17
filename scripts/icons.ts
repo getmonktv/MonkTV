@@ -30,6 +30,12 @@ const off = (svg: string): string =>
     .replace(/(<g id="seal" fill=")#E0432A"/, '$1#7A7166"');
 /** A tile master with square corners: stores and launchers apply their own mask. */
 const square = (svg: string): string => svg.replace(/(<rect id="tile"[^>]*?) rx="[^"]+"/, '$1');
+/** A square tile on flat Night, without its soft light: LG rejects a webOS icon whose ground differs from its store
+ *  tile, which is one flat colour. */
+const flat = (svg: string): string =>
+  square(svg)
+    .replace(/<defs>[\s\S]*?<\/defs>\s*/, '')
+    .replace('fill="url(#night)"', `fill="${NIGHT}"`);
 /** A master drawn into a box of `w` × `h` px. */
 const svgOf = (f: string, w: number, h: number, edit = (s: string) => s): string => sized(edit(mark(f)), w, h);
 
@@ -131,13 +137,12 @@ for (const [name, w, h] of [
   const l = lockup(Math.round(h * 0.4));
   jobs.push([`apps/native/assets/tvos/${name}.png`, w, h, page(w, h, LIGHT, l.svg)]);
 }
-// The web builds: the square icon at each manifest's size; webOS's splash the mark off on Night, as #splash draws it.
+// The web builds: the square icon at each manifest's size.
 for (const [t, size] of [
   ['web', 180],
   ['desktop', 180],
   ['tizen', 512],
   ['vidaa', 512],
-  ['webos', 80],
 ] as const)
   jobs.push([
     `apps/web/targets/${t}/icon.png`,
@@ -145,12 +150,13 @@ for (const [t, size] of [
     size,
     page(size, size, 'transparent', svgOf('icon', size, size, square)),
   ]);
-jobs.push([
-  'apps/web/targets/webos/largeIcon.png',
-  130,
-  130,
-  page(130, 130, 'transparent', svgOf('icon', 130, 130, square)),
-]);
+// webOS and the LG store's icon: the square icon on flat Night (`flat`).
+for (const [path, size] of [
+  ['apps/web/targets/webos/icon.png', 80],
+  ['apps/web/targets/webos/largeIcon.png', 130],
+  ['docs/store/lg-icon-400.png', 400],
+] as const)
+  jobs.push([path, size, size, page(size, size, 'transparent', svgOf('icon', size, size, flat))]);
 // The web app's manifest (apps/web/targets/web/manifest.webmanifest): the square icon, and the maskable one (the
 // adaptive foreground on the icon's tile).
 jobs.push([
@@ -171,7 +177,9 @@ jobs.push([
     `<div style="position:relative;width:512px;height:512px"><div style="position:absolute;inset:0">${tile}</div><div style="position:absolute;inset:0">${svgOf('adaptive', 512, 512)}</div></div>`,
   ),
 ]);
-jobs.push(['apps/web/targets/webos/splash.png', 1920, 1080, page(1920, 1080, NIGHT, svgOf('still', 281, 281, off))]);
+// webOS's splash: the mark lit (Still) and large, 40 vh, on Night, as webOS's #splash starts: LG rejects a splash that
+// reads as a black screen, which the mark off at 26 vh did.
+jobs.push(['apps/web/targets/webos/splash.png', 1920, 1080, page(1920, 1080, NIGHT, svgOf('still', 432, 432, paper))]);
 
 // The favicons (web and desktop): the carved tile (the mark only scaled, on Seal) as it is.
 for (const t of ['web', 'desktop']) writeFileSync(new URL(`apps/web/targets/${t}/favicon.svg`, root), mark('carved'));

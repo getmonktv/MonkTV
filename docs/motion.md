@@ -138,6 +138,9 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
     `tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')` (synchronous) ≥ 6.5 on Tizen; always
     on web and desktop. The same cuts as `platform/src/{webos,tizen,vidaa}.ts`, which stay the source; `ready()` drops
     `go` when Animations are off. Check the Tizen `config.xml` CSP (it may need `'unsafe-inline'` or the script's hash).
+  - **webOS**: the system shows `splash.png` before the page, and LG rejects a splash that reads as a black screen, so
+    both start lit: Still (ink at 1, the Seal Play, no Stone under it) at 40 vh (`#splash .mark.still`), the same
+    pixels, so the page takes over with no jump; then only the wake (260–420) and the fade (420–620) run.
   - **Native**: the OS splash is the static off frame (`splash.png`, `splash-android.png`, 118 pt). The first screen
     mounts an in-app copy of it (`LaunchCopy`, `<Mark off />`), hides the OS splash, then the copy runs the sequence
     (lit at once, Awake at 260, the fade at 420).

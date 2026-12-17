@@ -514,8 +514,9 @@ on a detail.
   approved in 2026, with player-only descriptions ("does not provide any content"). QA (official average 2–3 weeks;
   reports of 1–2 months per round) needs the self-checklist, a UX scenario and a test source reachable from Korea; a
   rejection costs a round. The public store API shows the seller's account e-mail (`sellrUserId`), so use a dedicated
-  one. From March 2027 `appinfo.json` needs `requiredACG`. In Nov 2026 a developer found the non-Korean sign-up page
-  returning 404; LG forum staff pointed to sellerlounge@lge.com.
+  one. Images: the icon's background must be the store tile's colour (one flat colour), and the splash must not read
+  as a black screen and carry little text. From March 2027 `appinfo.json` needs `requiredACG`. In Nov 2026 a developer
+  found the non-Korean sign-up page returning 404; LG forum staff pointed to sellerlounge@lge.com.
   [app ecosystem](https://webostv.developer.lge.com/distribute/app-ecosystem),
   [approval](https://webostv.developer.lge.com/distribute/app-approval-process)
 

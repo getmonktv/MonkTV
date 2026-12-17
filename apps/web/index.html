@@ -37,7 +37,8 @@
        Stone), drawn by vite.config.ts from the mark's masters, until the first screen is ready. platform.ready() adds
        `awake`: he lights up (0-200), the Play is stamped (100-420), he wakes (260-420) and the screen fades (420-620).
        Without `go` (old TVs, Animations off) or under reduced motion: a cut to Awake, then the fade. No CSS min() or
-       variables: Chromium 38 and 68 lack them. */
+       variables: Chromium 38 and 68 lack them. webOS starts as its splash.png (`.still`, vite.config.ts): lit, the Play
+       Seal and 40 vh, so only the wake and the fade run. */
       #splash {
         position: fixed;
         left: 0;
@@ -81,6 +82,18 @@
       }
       #splash .eyes,
       #splash .seal {
+        opacity: 0;
+      }
+      /* webOS: its splash.png, lit and large; no Stone under the Seal Play's edges. */
+      #splash .mark.still {
+        width: 40vh;
+        height: 40vh;
+      }
+      #splash .still .lit,
+      #splash .still .seal {
+        opacity: 1;
+      }
+      #splash .still .stone {
         opacity: 0;
       }
       #splash .eyes {
@@ -139,6 +152,10 @@
         .go #splash.awake .seal {
           -webkit-animation: stamp 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 100ms backwards;
           animation: stamp 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 100ms backwards;
+        }
+        .go #splash.awake .still .seal {
+          -webkit-animation: none;
+          animation: none;
         }
         /* Wake: the lids fade out in 80 ms while the eyes grow from 0.2 of their height in 160 ms. */
         .go #splash .eyes {

@@ -97,7 +97,8 @@ const fontLicence = (): Plugin => ({
 /** The launch screen (docs/motion.md › Launch): the app icon's drawing, off (the ink at .4, the Play Stone), drawn from
  *  the mark's masters into `#splash`, and an inline script that adds `go` to <html> above this build's lowEnd cut (the
  *  cuts of platform/src/{webos,tizen,vidaa}.ts), under which index.html's CSS lights him up, stamps the Play and wakes
- *  him when the app is ready (platform.ready()). */
+ *  him when the app is ready (platform.ready()). webOS starts lit and large (`still`): its own splash (splash.png)
+ *  comes first and LG rejects one that reads as a black screen, so both draw Still at 40 vh and only the wake is left. */
 const splash = (target: string): Plugin => {
   const read = (f: string): string =>
     readFileSync(new URL(`../../docs/design/mark/${f}.svg`, import.meta.url), 'utf8')
@@ -109,7 +110,7 @@ const splash = (target: string): Plugin => {
     return `<svg viewBox="0 0 200 200">${fill ? g[0].replace(/fill="[^"]+"/, `fill="${fill}"`) : g[0]}</svg>`;
   };
   const mark =
-    `<div class="mark"><div class="lit">${layer('still', 'enso')}` +
+    `<div class="mark${target === 'webos' ? ' still' : ''}"><div class="lit">${layer('still', 'enso')}` +
     `<div class="lids">${layer('still', 'lids')}</div><div class="eyes">${layer('awake', 'eyes')}</div></div>` +
     `<div class="stone">${layer('still', 'seal', '#7A7166')}</div><div class="seal">${layer('still', 'seal')}</div></div>`;
   const chrome = (n: number): string => `var m=/Chrome\\/(\\d+)/.exec(navigator.userAgent);go=!!m&&+m[1]>${n};`;
