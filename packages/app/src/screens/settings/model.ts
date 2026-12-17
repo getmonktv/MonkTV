@@ -1,6 +1,6 @@
 // Settings logic without React: the add-source form (each kind's fields, what to send, which sign-in fields to show,
 // error keys), a source row's state, the guide's status and time shift, the Sources value on the root, a source's
-// channel groups, the language choices, and the custom row form's year choices and default name.
+// channel groups, the language choices, the custom row form's year choices and default name, and About's sync line.
 import {
   foldText,
   type Account,
@@ -17,7 +17,7 @@ import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../s
 import type { SyncFailure } from '../../state/sources';
 import { groupMatch } from '../../live/model';
 import { formatRuntime, type Lang } from '../../i18n';
-import { strings } from './strings';
+import { strings, type SettingsStrings } from './strings';
 
 export type AddErrorKey = SyncFailure | 'empty' | 'missing';
 /** Sign-in fields; 'playlist' is a question, not a field. */
@@ -156,6 +156,13 @@ export function guideLine(s: GuideStatus | undefined): GuideLine | undefined {
   const { matched, channels, until } = s.guide;
   return { key: 'ok', from: s.from, matched, channels, until };
 }
+
+/** About's line on where sources update; none in a build whose syncs have no worker (native, the dev server). */
+export const syncLine = (
+  place: 'worker' | 'page' | undefined,
+  t: Pick<SettingsStrings, 'syncWhere' | 'syncInBackground' | 'syncInPage'>,
+): string | undefined =>
+  place && t.syncWhere.replace('{where}', place === 'worker' ? t.syncInBackground : t.syncInPage);
 
 /** Whose guide link a source uses: the user's, the source's own, or none (unknown before a sync said). */
 export function guideLink(s: GuideStatus | undefined): 'user' | 'own' | 'none' | undefined {

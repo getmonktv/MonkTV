@@ -23,6 +23,7 @@ import {
   sourcesFocus,
   sourcesValue,
   secondChoice,
+  syncLine,
   secondPatch,
   textChoice,
   textPatch,
@@ -31,6 +32,7 @@ import {
   yearChoices,
   yearsLabel,
 } from './model';
+import { strings } from './strings';
 
 describe('settings model', () => {
   it("says a source's guide: in use, none, or why its link failed with the guide kept", () => {
@@ -273,6 +275,13 @@ describe('settings model', () => {
     expect(secondPatch('it', { textLanguages: ['it'] })).toEqual({ textLanguages: ['it'] });
     expect(withCurrent(['', 'en'], 'ja')).toEqual(['', 'en', 'ja']);
     expect(withCurrent(['', 'en'], 'en')).toEqual(['', 'en']);
+  });
+
+  it("About's sync line: where sources update, none in a build without a sync worker", () => {
+    expect(syncLine('worker', strings.en)).toBe('Source updates: in the background');
+    expect(syncLine('page', strings.en)).toBe('Source updates: in the page');
+    expect(syncLine('worker', strings.it)).toBe('Aggiornamento sorgenti: in background');
+    expect(syncLine(undefined, strings.en)).toBeUndefined();
   });
 });
 

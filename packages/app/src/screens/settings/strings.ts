@@ -227,6 +227,10 @@ export interface SettingsStrings {
   profiles: ProfilesStrings;
   // About
   version: string;
+  /** Where sources update, in a build that can sync in a worker: `{where}` is one of the two below. */
+  syncWhere: string;
+  syncInBackground: string;
+  syncInPage: string;
   privacy: string;
   privacyPolicy: string;
   /** On a TV, over the privacy page's QR code. */
@@ -607,6 +611,9 @@ export const strings: Dict<SettingsStrings> = {
       removeBody: 'Its history and Watchlist are deleted from this device.',
     },
     version: 'Version {v}',
+    syncWhere: 'Source updates: {where}',
+    syncInBackground: 'in the background',
+    syncInPage: 'in the page',
     privacy: 'Your sources, sign-ins and links stay on this device.',
     privacyPolicy: 'Privacy policy',
     privacyScan: 'Scan it with your phone to read it there.',
@@ -1014,6 +1021,9 @@ export const strings: Dict<SettingsStrings> = {
       removeBody: 'Cronologia e lista Da guardare vengono cancellate da questo dispositivo.',
     },
     version: 'Versione {v}',
+    syncWhere: 'Aggiornamento sorgenti: {where}',
+    syncInBackground: 'in background',
+    syncInPage: 'nella pagina',
     privacy: 'Fonti, dati di accesso e link restano su questo dispositivo.',
     privacyPolicy: 'Informativa sulla privacy',
     privacyScan: 'Inquadralo con il telefono per leggerla lì.',

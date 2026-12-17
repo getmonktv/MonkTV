@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Linking, View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { CatalogError, createCatalog } from '@monktv/catalog';
+import { syncPlace } from '@monktv/sources';
 import { trailers } from '@monktv/player';
 import { languageName } from '@monktv/player/types';
 import { platform } from '../../platform';
@@ -69,6 +70,7 @@ import {
   sourcesFocus,
   secondChoice,
   secondPatch,
+  syncLine,
   textChoice,
   textPatch,
   withCurrent,
@@ -679,6 +681,8 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const [open, setOpen] = useState(false);
   const [qr, setQr] = useState(false);
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
+  // Read as About opens: a worker that failed moved syncs to the page for this run.
+  const sync = syncLine(syncPlace(), t);
   return (
     <View testID="settings-about">
       <View style={{ marginBottom: u.size(12, 24) }}>
@@ -687,6 +691,11 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       <Text variant="heading" style={{ marginBottom: u.size(4, 8) }}>
         {`MonkTV · ${t.version.replace('{v}', VERSION)}`}
       </Text>
+      {sync ? (
+        <Text variant="body" tone="ash" style={{ marginBottom: u.size(4, 8) }} testID="settings-sync">
+          {sync}
+        </Text>
+      ) : null}
       <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
         {t.privacy}
       </Text>

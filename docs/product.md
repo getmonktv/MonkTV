@@ -62,6 +62,7 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Sources update by themselves** once a day while nothing plays. In a browser and on TVs they also update beside a
   video that has played for 30 seconds, and Refresh works while watching; the video always comes first (a stall stops
   the update for an hour), and a TV that closed twice during such an update keeps them for when nothing plays.
+  Settings › About says where they update there: in the background, or in the page when this device cannot.
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 
