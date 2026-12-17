@@ -107,6 +107,8 @@ final class MpvPlayerView: ExpoView {
   private var picture = CGSize.zero
   private var core: MpvCore?
   private var input: HttpSource?
+  /// mpv reads an HLS playlist itself: the source's, or a link of unknown format whose first answer was one.
+  private var playsHls = false
   /// HLS: the playlist being read before mpv starts (see open).
   private var playlist: HttpSource?
   private var started = false
@@ -253,25 +255,44 @@ final class MpvPlayerView: ExpoView {
   private func open(_ s: MpvSource) {
     let scheme = URL(string: s.uri)?.scheme?.lowercased()
     guard scheme == "http" || scheme == "https" else { return onFailure(["kind": "source"]) }
-    guard s.hls else { return play(s, s.uri) }
+    // A link that does not say its format: its first answer says (a playlist, media, or a DASH manifest).
+    let sniffing = !s.hls && s.format == "other"
+    guard s.hls || sniffing else { return play(s, s.uri) }
     // FFmpeg's HLS demuxer reads every variant of a master playlist and the first segment of each, and plays another
     // variant when one is refused. So the playlist is read here first and mpv gets one variant.
-    let p = HttpSource(url: s.uri, headers: s.headers, live: true, format: "hls")
-    playlist = p
+    let p = HttpSource(url: s.uri, headers: s.headers, live: sniffing ? s.live : true, format: sniffing ? "other" : "hls")
+    playlist = p // closed and waited for as a playlist is, until mpv takes it over
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      let text = p.readAll(limit: 4 << 20).map { String(decoding: $0, as: UTF8.self) }
+      var kind = Answer.hls
+      if sniffing { kind = p.sniff(Self.sniffBytes) ? Self.answerKind(p.contentType, p.head) : .failed }
+      let text = kind == .hls ? p.readAll(limit: 4 << 20).map { String(decoding: $0, as: UTF8.self) } : nil
+      if kind == .dash { p.close() }
       DispatchQueue.main.async {
-        guard let self = self, self.playlist === p else { return }
+        // Media it read stays open until mpv takes it: closed here when nobody will.
+        let drop = { DispatchQueue.global(qos: .userInitiated).async { p.close() } }
+        guard let self = self, self.playlist === p else { return drop() }
         self.playlist = nil
-        guard self.stopping == nil, !self.stopped, !self.inBackground else { return }
+        guard self.stopping == nil, !self.stopped, !self.inBackground else { return drop() }
+        switch kind {
+        case .failed: return self.onFailure(self.failure(p, nil))
+        case .dash: return self.onFailure(["kind": "dash"])
+        case .media:
+          // Text that is no playlist, a page, JSON or nothing: a message in place of the stream (gate.ts notMedia).
+          if Self.notMedia(p.contentType, p.head) {
+            drop()
+            return self.onFailure(["kind": "notMedia"])
+          }
+          return self.play(s, s.uri, given: p) // mpv reads the same request, its first bytes first
+        case .hls: break
+        }
         guard let text = text else { return self.onFailure(self.failure(p, nil)) }
         guard text.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}").union(.whitespacesAndNewlines)).hasPrefix("#EXTM3U") else {
           return self.onFailure(["kind": "notMedia"])
         }
         let base = p.location ?? s.uri
         switch Self.pick(text, base: base) {
-        case .media: self.play(s, base)
-        case .variant(let url): self.play(s, url)
+        case .media: self.play(s, base, hls: true)
+        case .variant(let url): self.play(s, url, hls: true)
         case .separateAudio: self.onFailure(["kind": "separateAudio"])
         }
       }
@@ -280,6 +301,30 @@ final class MpvPlayerView: ExpoView {
 
   /// What mpv gets for an HLS playlist.
   private enum Pick: Equatable { case media, variant(String), separateAudio }
+
+  /// What the first answer to a link that does not say its format is (`failed`: no answer to read).
+  private enum Answer { case hls, dash, media, failed }
+  private static let sniffBytes = 512
+
+  /// The rule of the app's gate.ts answerKind: TS, FLV and the rest are all media here, as FFmpeg reads them.
+  private static func answerKind(_ contentType: String, _ head: Data) -> Answer {
+    let ct = contentType.lowercased().split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    if ct.hasSuffix("mpegurl") { return .hls }
+    if ct == "application/dash+xml" { return .dash }
+    var bytes = [UInt8](head)
+    if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
+    let text = String(decoding: bytes.drop { $0 <= 0x20 }, as: UTF8.self)
+    if text.hasPrefix("#EXTM3U") { return .hls }
+    if text.hasPrefix("<"), text.contains("<MPD") { return .dash }
+    return .media
+  }
+
+  /// Media that is none: text that is no playlist, a page or JSON, or nothing at all.
+  private static func notMedia(_ contentType: String, _ head: Data) -> Bool {
+    if contentType.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("text/") { return true }
+    guard let first = head.first(where: { $0 > 0x20 }) else { return true }
+    return first == 0x3C || first == 0x7B // '<' or '{'
+  }
 
   /// An attribute of a playlist tag, without its quotes.
   private static func attr(_ line: String, _ name: String) -> String? {
@@ -319,16 +364,20 @@ final class MpvPlayerView: ExpoView {
     return .variant(url)
   }
 
-  private func play(_ s: MpvSource, _ url: String) {
+  /// `given`: the request a link of unknown format already opened (open's sniff), else a new one for a file. `hls`: mpv
+  /// reads a playlist (the source's, or one a link of unknown format answered with).
+  private func play(_ s: MpvSource, _ url: String, given: HttpSource? = nil, hls: Bool? = nil) {
+    let hls = hls ?? s.hls
+    playsHls = hls
     var options = [
       ("mute", muted ? "yes" : "no"), ("pause", paused ? "yes" : "no"), ("sid", "no"), ("volume", String(volume)),
     ]
     if s.start > 0, !s.live { options.append(("start", String(s.start))) }
     var input: HttpSource?
-    if s.hls {
+    if hls {
       for (k, v) in s.headers where k.lowercased() == "user-agent" { options.append(("user-agent", v)) }
     } else {
-      input = HttpSource(url: s.uri, headers: s.headers, live: s.live, format: s.format)
+      input = given ?? HttpSource(url: s.uri, headers: s.headers, live: s.live, format: s.format)
     }
     options += s.options.map { ($0.key, $0.value) }
     options += tuned.map { ($0.key, $0.value) }
@@ -339,7 +388,7 @@ final class MpvPlayerView: ExpoView {
     }) else { return onFailure(["kind": "player"]) }
     core = c
     self.input = input
-    if s.hls { c.setHeaders(s.headers.filter { $0.key.lowercased() != "user-agent" }) }
+    if hls { c.setHeaders(s.headers.filter { $0.key.lowercased() != "user-agent" }) }
     c.load(url)
     onState(["state": "started"])
     #if os(iOS)
@@ -484,7 +533,7 @@ final class MpvPlayerView: ExpoView {
     case .httpError(let code):
       status = code
       // FFmpeg's HLS demuxer goes on to the next segment after a refused one: the stream ends at the first refusal.
-      if source?.hls == true, code >= 400, core != nil, stopping == nil, !stopped, !inBackground {
+      if playsHls, code >= 400, core != nil, stopping == nil, !stopped, !inBackground {
         onFailure(failure(nil, nil))
         stop { _ in }
       }

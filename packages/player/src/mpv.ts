@@ -73,7 +73,8 @@ const IMAGE = /pgs|dvd_sub|dvb_sub|vobsub|xsub|hdmv/i;
 const OWN = /\/(x\d{1,3})\.vtt$/;
 
 /** `kind` from MpvPlayerView: http (with the status when the log gave it), notMedia, media (not of a known format),
- *  player or source (cannot play it), separateAudio (an HLS variant whose sound is a playlist of its own), stillOpen,
+ *  player or source (cannot play it), dash (a link of unknown format answered with a DASH manifest), separateAudio
+ *  (an HLS variant whose sound is a playlist of its own), stillOpen,
  *  tls, network (no answer: DNS, refused connection, timeout). */
 export function failure(kind: string, status?: number): StreamError {
   if (kind === 'http' && status) return httpError(status);
@@ -85,6 +86,7 @@ export function failure(kind: string, status?: number): StreamError {
     return new StreamError('network', 'The previous stream did not close, so this one was not opened');
   if (kind === 'source' || kind === 'player')
     return new StreamError('unsupported', 'This device cannot play the stream');
+  if (kind === 'dash') return new StreamError('unsupported', 'This player cannot read DASH streams');
   if (kind === 'separateAudio')
     return new StreamError(
       'unsupported',

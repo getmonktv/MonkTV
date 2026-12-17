@@ -24,6 +24,13 @@ final class HttpSource {
   private(set) var unreachable = false
   /// Where the answer came from, after redirects.
   private(set) var location: String?
+  /// The answer's Content-Type.
+  private(set) var contentType = ""
+  /// The first bytes sniff() read, served before the rest of the same request; `headAt` of them already were.
+  private(set) var head = Data()
+  private var headAt = 0
+  /// sniff() opened the request: the next open() takes it over instead of asking again.
+  private var sniffed = false
   /// Not live: where the first request was redirected to. Later requests go there, not through the panel again.
   private var target: String?
   /// The target failed once and the panel was asked again: one chance per source, never more.
@@ -47,14 +54,21 @@ final class HttpSource {
     cancelled.initialize(to: 0)
   }
 
-  deinit { cancelled.deallocate() }
+  deinit {
+    disconnect()
+    cancelled.deallocate()
+  }
 
-  /// Ends a connect or a read that waits. Nothing can be opened after it. Never blocks.
+  /// Ends a connect or a read that waits. Nothing can be opened after it. Never blocks: a request sniff() opened that
+  /// nobody took over closes on a queue of its own.
   func cancel() {
     cancelled.pointee = 1
     lock.lock()
     if !opened { closed = true } // mpv has not opened it, and now cannot
+    let untaken = sniffed
+    sniffed = false
     lock.unlock()
+    if untaken { DispatchQueue.global(qos: .userInitiated).async { self.close() } } // no reader will close it now
     settle()
   }
 
@@ -79,17 +93,26 @@ final class HttpSource {
   /// False when it was cancelled, was already opened once, or the server refuses it.
   func open() -> Bool {
     lock.lock()
-    let first = !opened && !closed && cancelled.pointee == 0
+    let taken = sniffed
+    sniffed = false // the request sniff() opened, taken over once
+    if taken, !closed, cancelled.pointee == 0 { lock.unlock(); return true }
+    let first = !taken && !opened && !closed && cancelled.pointee == 0
     if first { opened = true }
     lock.unlock()
-    guard first else { return false }
-    if connect() { return true }
-    close()
+    guard first || taken else { return false }
+    if first, connect() { return true }
+    close() // also a sniffed request whose source was closed or cancelled meanwhile
     return false
   }
 
   func read(_ out: UnsafeMutablePointer<CChar>, _ most: UInt64) -> Int64 {
     if cancelled.pointee != 0 { return -1 }
+    if headAt < head.count {
+      let n = min(Int(min(most, UInt64(Int.max))), head.count - headAt)
+      head.withUnsafeBytes { b in out.withMemoryRebound(to: UInt8.self, capacity: n) { $0.update(from: b.baseAddress!.assumingMemoryBound(to: UInt8.self) + headAt, count: n) } }
+      headAt += n
+      return Int64(n)
+    }
     if size >= 0, position >= size { return 0 }
     if io == nil, !connect() { return -1 }
     let want = Int32(min(most, UInt64(Int32.max)))
@@ -103,10 +126,36 @@ final class HttpSource {
   /// The next read opens the new request: several seeks in a row cost one.
   func seek(_ to: Int64) -> Bool {
     if live || to < 0 || cancelled.pointee != 0 { return false }
-    if to == position { return true }
+    if to == position - Int64(head.count - headAt) { return true }
+    head = Data()
+    headAt = 0
     disconnect()
     position = to
     return true
+  }
+
+  /// Opens and reads the answer's first `most` bytes (fewer if it ends), for a link that does not say its format. They
+  /// stay the first bytes of the next open() (mpv's), which reuses this request, or of readAll(). False as open().
+  /// Blocks: never on the main thread.
+  func sniff(_ most: Int) -> Bool {
+    guard open() else { return false }
+    var buffer = [CChar](repeating: 0, count: most)
+    var got = 0
+    while got < most {
+      let n = buffer.withUnsafeMutableBufferPointer { read($0.baseAddress! + got, UInt64(most - got)) }
+      if n < 0 { close(); return false }
+      if n == 0 { break }
+      got += Int(n)
+    }
+    head = buffer.withUnsafeBytes { Data($0.prefix(got)) }
+    headAt = 0
+    // cancel() sets `cancelled` before it looks at `sniffed`: one of the two closes the request.
+    lock.lock()
+    let ok = cancelled.pointee == 0
+    if ok { sniffed = true }
+    lock.unlock()
+    if !ok { close() }
+    return ok
   }
 
   var length: Int64? { live || size < 0 ? nil : size }
@@ -149,7 +198,8 @@ final class HttpSource {
   private func accepts(_ contentType: String) -> Bool {
     let ct = contentType.lowercased().split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
     if ct.hasPrefix("text/html") || ct.hasPrefix("application/json") || ct.hasPrefix("image/") { return false }
-    if ct.hasPrefix("text/") && format != "hls" { return false }
+    // A link that does not say its format may answer with a playlist as text/plain: MpvPlayerView reads it (sniff).
+    if ct.hasPrefix("text/") && format != "hls" && format != "other" { return false }
     return !(format == "ts" && ["video/mp4", "video/webm", "video/x-matroska"].contains(ct))
   }
 
@@ -206,7 +256,8 @@ final class HttpSource {
     }
     location = option("location")
     if !live, target == nil, let l = location, l != url { target = l }
-    if !accepts(option("mime_type") ?? "") { notMedia = true; disconnect(); return false }
+    contentType = option("mime_type") ?? ""
+    if !accepts(contentType) { notMedia = true; disconnect(); return false }
     if !live, size < 0 { size = avio_size(io) }
     return true
   }

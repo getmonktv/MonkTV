@@ -12,6 +12,7 @@
 #include <QVariantMap>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <mutex>
 #include <vector>
 
@@ -68,7 +69,13 @@ signals:
 private:
   Q_INVOKABLE void drain();
   void begin(int id, const QVariantMap &source);
-  void play(const QVariantMap &source, const QString &url);
+  /// `in`: the request a link of unknown format already opened (sniff), else a new one for a file.
+  void play(const QVariantMap &source, const QString &url, std::shared_ptr<HttpSource> in = nullptr);
+  /// A link that does not say its format: its first answer says (a playlist, media, or a DASH manifest).
+  void sniff(int id, const QVariantMap &source, const QString &uri);
+  /// mpv gets the playlist's variant, or the playlist itself.
+  void fromPlaylist(const QVariantMap &source, const QString &uri, const std::shared_ptr<HttpSource> &p,
+                    const std::optional<std::string> &text);
   void closeThen(std::function<void(bool)> done);
   void settle();
   void fail(const QVariantMap &f);

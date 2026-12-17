@@ -573,6 +573,8 @@ describe('native failures', () => {
     expect(iosFailure('player')).toMatchObject({ reason: 'unsupported' });
     expect(iosFailure('notMedia')).toMatchObject({ reason: 'refused' });
     expect(iosFailure('media')).toMatchObject({ reason: 'unknown' });
+    // A link of unknown format that answered with a DASH manifest: said, never tried.
+    expect(iosFailure('dash')).toMatchObject({ reason: 'unsupported', detail: /DASH/ });
     // An HLS variant whose sound is a playlist of its own: refused before mpv reads anything (no probe).
     expect(iosFailure('separateAudio')).toMatchObject({ reason: 'unsupported', detail: /separate playlist/ });
   });

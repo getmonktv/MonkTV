@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -17,12 +18,13 @@
 
 struct AVIOContext;
 
-class HttpSource {
+class HttpSource : public std::enable_shared_from_this<HttpSource> {
 public:
   HttpSource(std::string url, std::map<std::string, std::string> headers, bool live, std::string format);
   ~HttpSource();
 
-  /// Ends a connect or a read that waits. Nothing can be opened after it. Never blocks.
+  /// Ends a connect or a read that waits. Nothing can be opened after it. Never blocks: a request sniff() opened that
+  /// nobody took over closes on a thread of its own (owned by a shared_ptr).
   void cancel();
   /// Runs `done` (on the thread that closes, or at once) once no request of this source is open or can be.
   void whenClosed(std::function<void()> done);
@@ -39,6 +41,14 @@ public:
 
   /// The whole answer (a playlist), up to `limit` bytes. Blocks: never on the main thread.
   std::optional<std::string> readAll(size_t limit);
+
+  /// Opens and reads the answer's first `most` bytes (fewer if it ends), for a link that does not say its format. They
+  /// stay the first bytes of the next open() (mpv's), which reuses this request, or of readAll(). False as open().
+  /// Blocks: never on the main thread.
+  bool sniff(size_t most);
+  const std::string &head() const { return head_; }
+  /// The answer's Content-Type.
+  std::string contentType() const { return mime_; }
 
   /// The server answered with something that is not media of the format (a page, a placeholder video).
   std::atomic<bool> notMedia{false};
@@ -62,6 +72,12 @@ private:
   const std::string format_;
   std::string target_;
   std::string location_;
+  std::string mime_;
+  /// The first bytes sniff() read, served before the rest of the same request; `headAt_` of them already were.
+  std::string head_;
+  size_t headAt_ = 0;
+  /// sniff() opened the request: the next open() takes it over instead of asking again.
+  bool sniffed_ = false;
   bool refreshed_ = false;
   AVIOContext *io_ = nullptr;
   int64_t position_ = 0;

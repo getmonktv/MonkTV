@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <thread>
 
 extern "C" {
 #include <libavformat/avio.h>
@@ -61,10 +62,15 @@ HttpSource::~HttpSource() { disconnect(); }
 
 void HttpSource::cancel() {
   cancelled_ = 1;
+  bool untaken;
   {
     std::lock_guard<std::mutex> g(lock_);
     if (!opened_) closed_ = true; // mpv has not opened it, and now cannot
+    untaken = sniffed_;
+    sniffed_ = false;
   }
+  // The request sniff() opened and nobody took over: no reader will close it now.
+  if (auto self = untaken ? weak_from_this().lock() : nullptr) std::thread([self] { self->close(); }).detach();
   settle();
 }
 
@@ -88,16 +94,28 @@ void HttpSource::settle() {
 bool HttpSource::open() {
   {
     std::lock_guard<std::mutex> g(lock_);
-    if (opened_ || closed_ || cancelled_) return false;
-    opened_ = true;
+    if (sniffed_) {
+      sniffed_ = false; // the request sniff() opened, taken over once
+      if (!closed_ && !cancelled_) return true;
+    } else if (opened_ || closed_ || cancelled_) {
+      return false;
+    } else {
+      opened_ = true;
+    }
   }
-  if (connect()) return true;
-  close();
+  if (!cancelled_ && connect()) return true;
+  close(); // also a sniffed request whose source was closed or cancelled meanwhile
   return false;
 }
 
 int64_t HttpSource::read(char *out, uint64_t most) {
   if (cancelled_) return -1;
+  if (headAt_ < head_.size()) {
+    size_t n = std::min<size_t>(size_t(most), head_.size() - headAt_);
+    std::copy_n(head_.data() + headAt_, n, out);
+    headAt_ += n;
+    return int64_t(n);
+  }
   if (size_ >= 0 && position_ >= size_) return 0;
   if (!io_ && !connect()) return -1;
   int want = int(std::min<uint64_t>(most, 1 << 30));
@@ -110,10 +128,39 @@ int64_t HttpSource::read(char *out, uint64_t most) {
 
 bool HttpSource::seek(int64_t to) {
   if (live_ || to < 0 || cancelled_) return false;
-  if (to == position_) return true;
+  if (to == position_ - int64_t(head_.size() - headAt_)) return true;
+  head_.clear();
+  headAt_ = 0;
   disconnect();
   position_ = to;
   return true;
+}
+
+bool HttpSource::sniff(size_t most) {
+  if (!open()) return false;
+  std::vector<char> buffer(most);
+  size_t got = 0;
+  while (got < most) {
+    int64_t n = read(buffer.data() + got, most - got);
+    if (n < 0) {
+      close();
+      return false;
+    }
+    if (n == 0) break;
+    got += size_t(n);
+  }
+  head_.assign(buffer.data(), got);
+  headAt_ = 0;
+  {
+    // cancel() sets cancelled_ before it looks at sniffed_: one of the two closes the request.
+    std::lock_guard<std::mutex> g(lock_);
+    if (!cancelled_) {
+      sniffed_ = true;
+      return true;
+    }
+  }
+  close();
+  return false;
 }
 
 std::optional<std::string> HttpSource::readAll(size_t limit) {
@@ -163,7 +210,8 @@ bool HttpSource::accepts(const std::string &contentType) const {
   ct.erase(0, ct.find_first_not_of(' '));
   ct.erase(ct.find_last_not_of(' ') + 1);
   if (ct.rfind("text/html", 0) == 0 || ct.rfind("application/json", 0) == 0 || ct.rfind("image/", 0) == 0) return false;
-  if (ct.rfind("text/", 0) == 0 && format_ != "hls") return false;
+  // A link that does not say its format may answer with a playlist as text/plain: the app reads it (Player::sniff).
+  if (ct.rfind("text/", 0) == 0 && format_ != "hls" && format_ != "other") return false;
   return !(format_ == "ts" && (ct == "video/mp4" || ct == "video/webm" || ct == "video/x-matroska"));
 }
 
@@ -215,7 +263,8 @@ bool HttpSource::connect() {
     if (location_.empty()) location_ = at;
   }
   if (!live_ && target_.empty() && !at.empty() && at != url_) target_ = at;
-  if (!accepts(option("mime_type"))) {
+  mime_ = option("mime_type");
+  if (!accepts(mime_)) {
     notMedia = true;
     disconnect();
     return false;

@@ -11,6 +11,7 @@
 #include <QUuid>
 #include <mpv/client.h>
 #include <mpv/stream_cb.h>
+#include <cctype>
 #include <thread>
 
 namespace {
@@ -21,6 +22,38 @@ const QStringList TUNABLE = {"speed",           "sub-delay",           "audio-de
                              "sub-pos",         "sub-color",           "sub-border-style",  "sub-back-color",
                              "secondary-sub-delay", "sub-border-size", "sub-shadow-offset", "sub-visibility",
                              "secondary-sub-visibility", "force-seekable", "demuxer-max-back-bytes"};
+
+/// Enough of an answer to tell a playlist, a manifest and media apart.
+constexpr size_t SNIFF_BYTES = 512;
+
+enum class Answer { Hls, Dash, Media };
+
+/// What the first answer to a link that does not say its format is: the rule of the app's gate.ts answerKind (TS, FLV
+/// and the rest are all media here: FFmpeg reads them).
+Answer answerKind(std::string contentType, const std::string &head) {
+  std::string ct = contentType.substr(0, contentType.find(';'));
+  ct.erase(0, ct.find_first_not_of(' '));
+  ct.erase(ct.find_last_not_of(' ') + 1);
+  for (auto &c : ct) c = char(std::tolower((unsigned char)c));
+  if (ct.size() >= 7 && ct.compare(ct.size() - 7, 7, "mpegurl") == 0) return Answer::Hls;
+  if (ct == "application/dash+xml") return Answer::Dash;
+  size_t i = head.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3 : 0;
+  while (i < head.size() && (unsigned char)head[i] <= 0x20) i++;
+  if (head.compare(i, 7, "#EXTM3U") == 0) return Answer::Hls;
+  if (i < head.size() && head[i] == '<' && head.find("<MPD", i) != std::string::npos) return Answer::Dash;
+  return Answer::Media;
+}
+
+/// Media that is none: text that is no playlist, a page or JSON, or nothing at all.
+bool notMedia(const std::string &contentType, const std::string &head) {
+  std::string ct;
+  for (char c : contentType)
+    if (c != ' ') ct += char(std::tolower((unsigned char)c));
+  if (ct.rfind("text/", 0) == 0) return true;
+  size_t i = 0;
+  while (i < head.size() && (unsigned char)head[i] <= 0x20) i++;
+  return i == head.size() || head[i] == '<' || head[i] == '{';
+}
 
 /// The variant an HLS master playlist would play (the highest bandwidth), as the iOS module picks it: mpv then opens
 /// one media playlist, not every variant. Empty: `text` is a media playlist. "separateAudio": its sound is a playlist of
@@ -176,6 +209,7 @@ void Player::begin(int id, const QVariantMap &s) {
   const QString scheme = QUrl(uri).scheme().toLower();
   if (scheme != QLatin1String("http") && scheme != QLatin1String("https"))
     return fail({{"kind", "source"}});
+  if (!hls_ && s.value(QStringLiteral("format")).toString() == QLatin1String("other")) return sniff(id, s, uri);
   if (!hls_) return play(s, uri);
   // The master playlist is read here, then closed, before mpv opens the one variant it plays.
   auto p = std::make_shared<HttpSource>(uri.toStdString(), headersOf(s), true, "hls");
@@ -191,21 +225,67 @@ void Player::begin(int id, const QVariantMap &s) {
     auto text = p->readAll(4 << 20);
     QMetaObject::invokeMethod(this, [this, p, id, s, uri, text] {
       if (playlist_ != p || id != id_ || !closing_.empty()) return;
-      if (!text) return fail({{"kind", p->notMedia ? "notMedia" : p->httpStatus >= 0 ? "http" : "network"},
-                              {"status", qMax(0, p->httpStatus.load())}});
-      QString body = QString::fromUtf8(text->data(), qsizetype(text->size()));
-      if (!body.trimmed().remove(QChar(0xFEFF)).startsWith(QLatin1String("#EXTM3U")))
-        return fail({{"kind", "notMedia"}});
-      const QString loc = QString::fromStdString(p->location());
-      const QUrl base(loc.isEmpty() ? uri : loc);
-      QString variant = pick(body, base);
-      if (variant == QLatin1String("separateAudio")) return fail({{"kind", "separateAudio"}});
-      play(s, variant.isEmpty() ? base.toString() : variant);
+      fromPlaylist(s, uri, p, text);
     }, Qt::QueuedConnection);
   }).detach();
 }
 
-void Player::play(const QVariantMap &s, const QString &url) {
+void Player::fromPlaylist(const QVariantMap &s, const QString &uri, const std::shared_ptr<HttpSource> &p,
+                          const std::optional<std::string> &text) {
+  if (!text) return fail({{"kind", p->notMedia ? "notMedia" : p->httpStatus >= 0 ? "http" : "network"},
+                          {"status", qMax(0, p->httpStatus.load())}});
+  QString body = QString::fromUtf8(text->data(), qsizetype(text->size()));
+  if (!body.trimmed().remove(QChar(0xFEFF)).startsWith(QLatin1String("#EXTM3U"))) return fail({{"kind", "notMedia"}});
+  const QString loc = QString::fromStdString(p->location());
+  const QUrl base(loc.isEmpty() ? uri : loc);
+  QString variant = pick(body, base);
+  if (variant == QLatin1String("separateAudio")) return fail({{"kind", "separateAudio"}});
+  play(s, variant.isEmpty() ? base.toString() : variant);
+}
+
+void Player::sniff(int id, const QVariantMap &s, const QString &uri) {
+  const bool live = s.value(QStringLiteral("live")).toBool();
+  auto p = std::make_shared<HttpSource>(uri.toStdString(), headersOf(s), live, "other");
+  playlist_ = p; // closed and waited for as a playlist is, until mpv takes it over
+  playlistClosed_ = false;
+  p->whenClosed([this, p] {
+    QMetaObject::invokeMethod(this, [this, p] {
+      if (playlist_ == p) playlistClosed_ = true;
+      settle();
+    }, Qt::QueuedConnection);
+  });
+  std::thread([this, p, id, s, uri] {
+    const bool ok = p->sniff(SNIFF_BYTES);
+    const Answer kind = ok ? answerKind(p->contentType(), p->head()) : Answer::Media;
+    std::optional<std::string> text;
+    if (ok && kind == Answer::Hls) text = p->readAll(4 << 20);
+    else if (ok && kind == Answer::Dash) p->close();
+    QMetaObject::invokeMethod(this, [this, p, id, s, uri, ok, kind, text] {
+      if (playlist_ != p || id != id_ || !closing_.empty()) {
+        std::thread([p] { p->close(); }).detach(); // media it read stays open until here: nobody takes it now
+        return;
+      }
+      if (!ok) return fail({{"kind", p->notMedia ? "notMedia" : p->httpStatus >= 0 ? "http" : "network"},
+                            {"status", qMax(0, p->httpStatus.load())}});
+      if (kind == Answer::Hls) {
+        hls_ = true;
+        return fromPlaylist(s, uri, p, text);
+      }
+      if (kind == Answer::Dash) return fail({{"kind", "dash"}});
+      // Text that is no playlist, a page, JSON or nothing: a message in place of the stream (gate.ts notMedia).
+      if (notMedia(p->contentType(), p->head())) {
+        std::thread([p] { p->close(); }).detach();
+        return fail({{"kind", "notMedia"}});
+      }
+      // Media: mpv reads it from the same request, its first bytes first.
+      playlist_.reset();
+      playlistClosed_ = true;
+      play(s, uri, p);
+    }, Qt::QueuedConnection);
+  }).detach();
+}
+
+void Player::play(const QVariantMap &s, const QString &url, std::shared_ptr<HttpSource> in) {
   const bool live = s.value(QStringLiteral("live")).toBool();
   liveStream_ = live;
   const double start = s.value(QStringLiteral("start")).toDouble();
@@ -245,8 +325,9 @@ void Player::play(const QVariantMap &s, const QString &url) {
   for (auto it = options.begin(); it != options.end(); ++it)
     if (TUNABLE.contains(it.key())) set(it.key(), it.value().toString());
   if (!hls_) {
-    auto in = std::make_shared<HttpSource>(url.toStdString(), headersOf(s), live,
-                                           s.value(QStringLiteral("format")).toString().toStdString());
+    if (!in)
+      in = std::make_shared<HttpSource>(url.toStdString(), headersOf(s), live,
+                                        s.value(QStringLiteral("format")).toString().toStdString());
     {
       std::lock_guard<std::mutex> g(inputLock_);
       input_ = in;
