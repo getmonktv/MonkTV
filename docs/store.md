@@ -66,17 +66,18 @@ Questo prodotto usa le API di TMDB ma non è approvato né certificato da TMDB. 
 ## Notes for reviewers
 
 Every store needs something to play. The test playlist (the website's `public/test.m3u`, served at
-https://getmonktv.github.io/website/test.m3u with CORS open) holds two vendor test channels and seven open-licence or
-public-domain films, each named and dated as TMDB has it, since the app finds films by name and year (Spring and Sprite
-Fright are left out: TMDB's search does not return the first and dates the second 2024). All nine played in the web
-build from that address on 17 Dec 2026. Re-check its links before each submission: their hosts can change. LG's QA tests
-from Korea. No lawful public Xtream or Stalker test account exists, so those sources are explained, not shown.
+https://getmonktv.github.io/website/test.m3u with CORS open) holds two vendor test channels and six open-licence or
+public-domain films with no violent or adult scenes, each named and dated as TMDB has it, since the app finds films by
+name and year (Spring and Sprite Fright are left out: TMDB's search does not return the first and dates the second
+2024). Every entry played in the web build from that address on 17 Dec 2026. Re-check its links before each submission:
+their hosts can change. LG's QA tests from Korea. No lawful public Xtream or Stalker test account exists, so those
+sources are explained, not shown.
 
 ```text
 MonkTV is a media player with no content of its own. To try it, add our test playlist of openly licensed and public-domain media:
 1. Open Settings (the last icon in the side menu) › Sources › Add source › Paste any link.
 2. Enter https://getmonktv.github.io/website/test.m3u and confirm. The playlist updates in a few seconds.
-3. Live (antenna icon) has two test channels. Search finds the films, for example Tears of Steel or His Girl Friday.
+3. TV (antenna icon) has two test channels. Search finds the films, for example Tears of Steel or His Girl Friday.
 A Jellyfin server can be tried with Jellyfin's public demo: Add source › Jellyfin server, server https://demo.jellyfin.org/stable, user "demo", empty password (the demo resets daily).
 Xtream accounts and Stalker portals come from a user's TV provider; no lawful public test account exists. They fill the same library and player as the playlist.
 MonkTV opens one stream at a time on purpose: a provider counts every open stream.
