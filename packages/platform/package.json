@@ -16,7 +16,8 @@
       "web": "./src/web.ts",
       "default": "./src/memory.ts"
     },
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./worker": "./src/worker.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.native.json"

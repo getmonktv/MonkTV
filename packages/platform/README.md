@@ -35,6 +35,10 @@ Optional features are `undefined` where a build has none, so the app shows no co
 `AnimationKit`, `Lru`, the components' props and each feature's options. `@monktv/platform/types` has the same types
 and no implementation, for code that must not pull one in (other packages' contracts, tests).
 
+`@monktv/platform/worker` is the part a web worker can have: `platform` with `name`, `webSecurity`, `fetch`, `kv` and
+`secrets` (the page's own IndexedDB, so both read what the other wrote), and `lru`. No window, React or player. The
+web and TV builds resolve `@monktv/platform` to it inside the sources' sync worker.
+
 ## Usage
 
 ```ts
