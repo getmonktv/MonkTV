@@ -36,8 +36,8 @@ interface SourcesApi {
   builtinAddons?(): SourceEntry[];
   /** What an entry saved without `offers` gives (absent: it plays). */
   offersOf?(entry: SourceEntry): Promise<Offers>;
-  /** Where syncs run now (with a source's id, where its next one runs): only one in a worker may run beside a video.
-   *  Absent or undefined: in the page. */
+  /** Where syncs run now (with a source's id, under whose rules its next one runs): only one in a worker may run
+   *  beside a video. Absent or undefined: in the page. */
   syncPlace?(id?: string): 'worker' | 'page' | undefined;
 }
 

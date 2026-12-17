@@ -167,10 +167,11 @@ type RemoteSync = (
 ) => Promise<void>;
 let remote: RemoteSync | undefined;
 let place: 'worker' | 'page' | undefined;
-/** Sources whose next sync runs in the page, as a trial: their worker reached no server (core/thread). */
+/** Sources whose next sync is a trial, under the page's rules: their worker reached no server, so the worker tries
+ *  again and the page right after it if it still reaches none (core/thread). */
 export const trials = new Set<string>();
 /** Where syncs run: 'worker', 'page' (the worker failed in this run of the app), undefined where the build has no
- *  worker (native, the dev server). With a source's id, where its next sync runs: 'page' during its trial. */
+ *  worker (native, the dev server). With a source's id, under whose rules its next sync runs: 'page' for a trial. */
 export const syncPlace = (id?: string): 'worker' | 'page' | undefined =>
   place === 'worker' && id !== undefined && trials.has(id) ? 'page' : place;
 export function useRemote(r: RemoteSync): void {

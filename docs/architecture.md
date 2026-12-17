@@ -324,11 +324,13 @@ versions.
   for the rest of the run (`syncPlace()`: `'worker'`, `'page'`, undefined where there is no worker) and rejects with an
   AbortError, which the app takes as a move: that source is due again, in the page. On a page that is not http(s)
   (file://) a worker may not reach other origins where its page may, and a browser says `blocked-here` of that and of
-  a server that is down alike: a worker that ends so before any server answered it makes that source's next sync a
-  trial in the page (`syncPlace(id)` says `'page'`) and rejects with an AbortError, so the app runs the trial under
-  the page's rules, only while nothing plays; a trial that gets further (a list, or another failure) moves syncs to
-  the page, one that fails as an outage (`blocked-here`, `unreachable`) gives the server's failure and the worker
-  stays, and one stopped stays the next sync. Every sync in the page, a trial too, starts only while nothing plays.
+  a server that is down alike, and only the page trying the same server right after tells which: a worker that ends
+  so before any server answered it makes that source's next sync a trial (`syncPlace(id)` says `'page'`) and rejects
+  with an AbortError, so the app runs the trial under the page's rules, only while nothing plays. In the trial the
+  worker tries again (one that reaches a server stays: the server was down), then, if it still reaches none, the page
+  at once: a page that gets further (a list, or another failure) moves syncs to the page, one that fails as an outage
+  (`blocked-here`, `unreachable`) gives the server's failure and the worker stays, and a trial stopped stays the next
+  sync. Every sync in the page, a trial too, starts only while nothing plays.
   What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a SourceError's fixed
   text.
 - **Guide status** (`GuideStatus`, kv `guideStatus`, kinds with `setGuide`): each sync records where the guide links

@@ -86,22 +86,9 @@ async function remoteSync(
   here: () => Promise<void>,
 ): Promise<void> {
   const id = entry.id;
-  // The page tries what this source's worker reached nothing of (its trial, run under the page's rules): a page that
-  // gets further (a list, or a failure that is not an outage) moves syncs to the page; one that fails as an outage
-  // gives the server's failure and the worker stays. An abort says nothing: the trial waits for the next sync.
-  if (trials.has(id)) {
-    try {
-      await here();
-    } catch (e) {
-      if (isAbort(e)) throw e;
-      trials.delete(id);
-      if (!(e instanceof SourceError && (e.reason === 'blocked-here' || e.reason === 'unreachable'))) fellBack();
-      throw e;
-    }
-    trials.delete(id);
-    fellBack();
-    return;
-  }
+  // This sync is the source's trial (its worker reached no server last time): the app runs it only while nothing
+  // plays, so the page may run it here at once if the worker reaches nothing again.
+  const trial = trials.has(id);
   let probe = await platform.kv.get<string>(PROBE).catch(() => undefined);
   if (!probe) {
     probe = Math.random().toString(36).slice(2);
@@ -141,18 +128,24 @@ async function remoteSync(
       }
       lent.clear();
       w.terminate?.();
-      if ('ok' in m) return resolve();
+      if ('ok' in m) {
+        trials.delete(id);
+        return resolve();
+      }
       // A step may have been lost to the terminate after its list switched in storage.
       synced(id, 'live');
       synced(id, 'lists');
       if (signal.aborted || 'abort' in m) return reject(abortError());
-      // No server answered the worker: one is down, or the worker may not reach it. This source's next sync is a
-      // trial in the page (syncPlace(id) says 'page', so the app runs it only while nothing plays), and the AbortError
-      // tells the app it moved.
+      // No server answered the worker: one is down, or the worker may not reach it. Only the page, trying the same
+      // server right after, tells which; it may not run beside a video, so this source's next sync is a trial
+      // (syncPlace(id) says 'page', and the app runs it only while nothing plays), and the AbortError tells the app it
+      // moved. In the trial the worker tries first: one that reaches a server now stays.
       if ('reason' in m && m.reason === 'blocked-here' && !m.answered && pageNotHttp()) {
+        if (trial) return resolve(inPage(id, here));
         trials.add(id);
         return reject(abortError());
       }
+      trials.delete(id);
       if ('quota' in m || 'reason' in m) return reject(rebuild(m));
       // The worker failed for a reason that is not the server's: the app syncs again, in the page.
       fellBack();
@@ -231,6 +224,22 @@ async function remoteSync(
     timer = setTimeout(broke, READY_MS);
     post({ t: 'start', entry, probe });
   });
+}
+
+/** A trial's page run, right after its worker reached no server: a page that gets further (a list, or a failure that
+ *  is not an outage) can reach what its worker cannot, and syncs move to the page; one that fails as an outage gives
+ *  the server's failure, and the worker stays. An abort says nothing: the next sync is the trial again. */
+async function inPage(id: string, here: () => Promise<void>): Promise<void> {
+  try {
+    await here();
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    trials.delete(id);
+    if (!(e instanceof SourceError && (e.reason === 'blocked-here' || e.reason === 'unreachable'))) fellBack();
+    throw e;
+  }
+  trials.delete(id);
+  fellBack();
 }
 
 /** The worker's side: syncs the source the page names, lending its requests and names to the page. */

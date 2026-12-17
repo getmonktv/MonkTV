@@ -691,8 +691,8 @@ No official documentation could be read; the store takes only partners' hosted H
      - libmpv bypasses the OS media controls, so the shell must feed MPNowPlayingInfoCenter on macOS and SMTC on Windows itself;
      - whether Qt WebEngine passes the mouse back button through is untested;
      - whether the sync worker, started from `file://`, gets the page's leave to reach other origins: if none of its
-       requests is answered (`blocked-here`), the page tries that sync once nothing plays, and syncs move to the page
-       once it gets further.
+       requests is answered (`blocked-here`), that sync is tried again once nothing plays, in the worker and then
+       in the page, and syncs move to the page only when the page gets further than the worker just did.
 9. **Web**: Media Session metadata and handlers; PiP and full screen only from a user gesture.
    Done: PiP (the player's button) and the play, pause and ±10 s handlers (`player/src/web/browser.ts`); no metadata
    yet.
