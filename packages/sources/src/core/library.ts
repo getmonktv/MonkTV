@@ -140,6 +140,17 @@ export function onChannelsChanged(fn: (sourceId: string) => void): () => void {
   return () => listeners.delete(fn);
 }
 
+/** What a sync has stored, in order: each list, then all of them, then the guide. */
+export type SyncStep = 'live' | 'movies' | 'series' | 'lists' | 'guide';
+
+/** Drops what memory holds of what a sync just replaced in storage, and tells whoever shows channels. */
+export function synced(id: string, step: SyncStep): void {
+  if (step === 'lists') forget(id);
+  else if (step === 'guide') forget(id, 'guideObject');
+  else forget(id, step === 'live' ? 'live' : `${step}Index`);
+  if (step === 'live') listeners.forEach((f) => f(id));
+}
+
 /** What each download of the last sync found (core/progress Counts). */
 const COUNTS = 'syncCounts';
 /** What the last sync found of the guide (GuideStatus). */
@@ -288,7 +299,9 @@ function vodIndex(id: string, name: VodList): Promise<VodIndex | undefined> {
     });
     if (g === undefined) return undefined;
     ix.seal(g);
-    if (g >= 0) await kvSet(id, `${name}Index`, ix.bytes()).catch(() => undefined);
+    // Not while a sync writes the list (it stores its own index), nor once the source is removed.
+    const st = state(id);
+    if (g >= 0 && !st.sync && !st.gone) await kvSet(id, `${name}Index`, ix.bytes()).catch(() => undefined);
     return ix;
   });
 }
@@ -482,12 +495,11 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         if (ix) await kvSet(id, `${name}Index`, ix.seal(g).bytes());
         if (head) await saveHead(id, head, g, signal);
         rows.length = 0;
-        forget(id, name === 'live' ? 'live' : `${name}Index`);
-        if (head) listeners.forEach((f) => f(id));
+        synced(id, name);
       };
       const links = await kind.lists(signal, meter, save);
       const epg = links.urls;
-      forget(id);
+      synced(id, 'lists');
       let got: Parameters<typeof guideStatus>[1];
       if (epg.length && chans && !chans.ids.length) got = { error: 'unmatched' };
       if (epg.length && chans && chans.ids.length) {
@@ -506,7 +518,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
             await kvSetRows(id, TEXT, g.texts, signal, () => Infinity, each);
             await kvSetRows(id, 'guide', rows, signal, weight, each);
           }
-          forget(id, 'guideObject');
+          synced(id, 'guide');
         } catch (e) {
           // The lists are saved; a guide that could not be stored keeps the previous one, and so does its status.
           if (isAbort(e)) throw e;
