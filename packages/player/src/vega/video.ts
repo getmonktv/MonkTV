@@ -29,13 +29,13 @@ const each = <T>(l: ListLike<T> | undefined): T[] => Array.from({ length: l?.len
 const tracks = (l: ListLike<MediaTrack> | undefined): Track[] => each(l).map(mediaTrack);
 
 /** MediaError codes. The system's player does not tell the HTTP status, as <video> does not: before the first data a
- *  refusal, an unreachable server and a page that is not a video read alike. */
+ *  refusal, an unreachable server, a page that is not a video and a format it cannot read look alike. */
 function failure(code: number | undefined, loaded: boolean): StreamError {
   if (code === 3) return new StreamError('unsupported', 'This device cannot decode the stream');
   if (code === 4 && !loaded)
     return new StreamError(
-      'refused',
-      'The server refused the stream, could not be reached, or did not send a playable video',
+      'unknown',
+      'The device could not open the stream and does not say why: refused, unreachable, or a format it cannot read',
     );
   return new StreamError('network', 'The connection failed or was closed');
 }

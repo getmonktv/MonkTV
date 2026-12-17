@@ -421,6 +421,25 @@ describe('play controller: title walk', () => {
     expect(ctl.getState()).toMatchObject({ working: false, playing: { sourceId: 'b', candidate: { key: 'b1' } } });
   });
 
+  it('stops at a failure the player cannot explain (it may be a refusal) and says the format or the account', async () => {
+    const a = Object.assign(source('a'), { limited: true }),
+      b = source('b');
+    const results = { a: { candidates: [cand('a1'), cand('a2')] }, b: { candidates: [cand('b1'), cand('b2')] } };
+    const iptv = setup([a], results, { 'a/a1': 'unknown' });
+    const done = iptv.ctl.playTitle(movie);
+    await tick();
+    iptv.find.release('a');
+    expect(await done).toEqual({ ok: false, message: 'unknown-shared' });
+    expect(iptv.playback.opened.map((s) => s.url)).toEqual(['a/a1']);
+    // A source with no stream limit: no account to name.
+    const plain = setup([b], results, { 'b/b1': 'unknown' });
+    const other = plain.ctl.playTitle(movie);
+    await tick();
+    plain.find.release('b');
+    expect(await other).toEqual({ ok: false, message: 'unknown' });
+    expect(plain.playback.opened.map((s) => s.url)).toEqual(['b/b1']);
+  });
+
   it('says which candidate did not play while the next one opens, and forgets it once one plays', async () => {
     const a = source('a'),
       b = source('b');
@@ -1147,11 +1166,15 @@ describe('play controller: the account in use', () => {
     const t = setup([iptv], {});
     await t.ctl.playChannel(iptv, channels[0]!);
     expect(t.ctl.message('refused')).toBe('refused-shared');
+    expect(t.ctl.message('unknown')).toBe('unknown-shared');
+    // A format the device cannot read never names the account.
+    expect(t.ctl.message('unsupported')).toBe('unsupported');
     expect(t.ctl.message('network')).toBe('network');
     const plain = source('b');
     const u = setup([plain], {});
     await u.ctl.playChannel(plain, channels[0]!);
     expect(u.ctl.message('refused')).toBe('refused');
+    expect(u.ctl.message('unknown')).toBe('unknown');
   });
 });
 

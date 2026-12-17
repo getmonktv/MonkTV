@@ -108,10 +108,12 @@ function videoFailure(v: HTMLVideoElement, loaded: boolean, guessed: boolean): S
       'The connection failed or was closed (the browser does not tell whether the server refused it)',
     );
   if (guessed) return new StreamError('unsupported', 'This device could not open the file', undefined, 'format');
-  // Before the first data Chromium reports 401/403/404/458, an unreachable server and a non-media answer alike.
+  // Before the first data Chromium reports 401/403/404/458, an unreachable server, a non-media answer and a stream it
+  // cannot decode alike, with the same events, and leaves the message empty for a stream from another origin
+  // (measured 17 Dec 2026, Chromium 151): neither a refusal nor a format can be claimed.
   return new StreamError(
-    'refused',
-    'The server refused the file, could not be reached, or did not send a playable video',
+    'unknown',
+    'The device could not open the file and does not say why: refused, unreachable, or a format it cannot read',
   );
 }
 

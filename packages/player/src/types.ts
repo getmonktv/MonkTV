@@ -59,6 +59,10 @@ export type FailReason =
   | 'not-found'
   /** This device cannot play it: container, codec, no MSE, mixed content, required headers on web. */
   | 'unsupported'
+  /** The device's player could not open it and does not say why: a refusal, an unreachable server, a page instead of a
+   *  video and a format it cannot read look alike (`<video>` and Fire TV's player before the first data, AVPlay's
+   *  NOT_SUPPORTED without a codec). Never retried, as it may be a refusal. */
+  | 'unknown'
   /** Unreachable, timed out, or dropped while the device stayed online. Not retried. */
   | 'network'
   /** The device is offline. */

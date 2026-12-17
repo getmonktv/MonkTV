@@ -108,6 +108,10 @@ describe('error actions', () => {
   it('a refused stream offers an explicit retry and other sources', () => {
     expect(actionsFor('refused', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
   });
+  it('a stream the player could not explain (maybe refused) offers the same', () => {
+    expect(actionsFor('unknown', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
+    expect(actionsFor('unknown-shared', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
+  });
   it('an account in use offers an explicit retry and other sources', () => {
     expect(actionsFor('in-use', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
   });

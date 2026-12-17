@@ -72,7 +72,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   5 s, and confirms only after; callbacks of an older open are dropped by a generation count). A failure closes it at
   once. Only `not-found` and a NOT_SUPPORTED that names a codec (`onerrormsg`'s JSON, Tizen 6.0+) move to
   the next candidate: a non-media answer (an account-full page) also arrives as NOT_SUPPORTED, so without a codec it
-  is `refused`. That JSON holds the URL and the HTTP headers: only the status, the Content-Type (of the last answer, past
+  is `unknown`. That JSON holds the URL and the HTTP headers: only the status, the Content-Type (of the last answer, past
   a panel's redirect), the curl code and the codec names are read. A hidden app closes it (the gate), never AVPlay's suspend/restore (restore reuses the stored
   URL, maybe a one-shot token).
 - **iPhone, iPad, Apple TV** (`native/video.ios.ts`, `packages/player/native/mpv-player/ios`): AVPlayer
@@ -143,7 +143,10 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   add-on (`mse.ts`: hls.js, mpegts.js) only where that `<video>` cannot take the format from a URL. Chosen before
   opening from static facts (the format, the build's `#web-extra`, `canPlayType`, MSE), never switched while a stream
   plays, never a second engine after a failure: a failure before data ends that open as today (`unsupported` or
-  `refused`) and the app's next candidate opens after the confirmed close. webOS: everything in LG's pipeline, no
+  `unknown`) and the app's next candidate opens after the confirmed close. Before the first data `<video>` gives a
+  refusal (403, 458), no answer, a page and a stream it cannot decode the same code 4 and events, and Chromium leaves
+  the message empty for a stream from another origin (measured 17 Dec, Chromium 151): only a decode error or a message
+  naming a codec is `unsupported`, the rest `unknown`. webOS: everything in LG's pipeline, no
   add-on, speed hidden (LG: rates other than 1.0 not supported). VIDAA: MPEG-TS in its own player where its
   `<video>` answers `video/mp2t` (its MSE shows no broadcast H.264 without IDR frames), HLS and the rest as the web. Samsung has its own engine (AVPlay, below). Web and VIDAA: hls.js and mpegts.js wherever MSE
   exists, `<video>` HLS only without MSE: a browser's own HLS hides the status and asks again around a refusal (WebKit,
@@ -339,8 +342,10 @@ versions.
   the source's order, a format the device only may play, `support` 'maybe', after the rest), only those within
   Settings › Playback's automatic-pick limits and not hidden by its quality filters (`withinLimits`, `hiderOf`; none
   left: `limits`):
-  `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
-  `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
+  `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `unknown` (maybe a refusal),
+  `busy`, `in-use`, `offline` → stop and tell the user. From a source with a stream limit (`Source.limited`) a
+  `refused` says the account may be in use (`refused-shared`); an `unknown` says both, the format this device may not
+  play first (`unknown-shared`); `unsupported` never names the account. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation). A list source keeps no film or series
   list in memory: `find` and `stream` use an index of row places by TMDB id, title and key (8 bytes a row; the sync builds it
   while it writes the list and stores it as `<list>Index`, rebuilt from the pages only when missing or of another

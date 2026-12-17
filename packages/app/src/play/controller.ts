@@ -30,7 +30,8 @@ import { ownOf } from '../state/addon-titles';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
 /** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
- *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere. 'in-use': the account looked full
+ *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere; 'unknown-shared': the player could
+ *  not tell such a refusal from a format it cannot read, so both are said. 'in-use': the account looked full
  *  before anything was opened, and the user chose Cancel. When a title walk opened nothing: 'unsure', only candidates
  *  that may be another title; 'not-ready', a source has not downloaded its lists yet; 'not-searched', a source could not
  *  search; 'limits', what was found is outside Settings › Playback's limits or hidden by its filters; 'nothing-found',
@@ -44,7 +45,11 @@ export type PlayMessage =
   | 'not-ready'
   | 'not-searched'
   | 'refused-shared'
+  | 'unknown-shared'
   | 'in-use';
+
+/** The message for a failure from a source with a stream limit: only one that may be a refusal names the account. */
+const SHARED: Partial<Record<PlayMessage, PlayMessage>> = { refused: 'refused-shared', unknown: 'unknown-shared' };
 
 export type Playing =
   | {
@@ -211,8 +216,8 @@ export interface PlayController extends StoreApi<PlayState> {
   recall(): boolean;
   /** The user's answer to `ask`. Ignored when nothing is asked. */
   answer(a: InUseAnswer): void;
-  /** What the UI says for a failure the player reported by itself (a drop): 'refused' from a source with a stream
-   *  limit becomes 'refused-shared'. */
+  /** What the UI says for a failure the player reported by itself (a drop): 'refused' or 'unknown' from a source with a
+   *  stream limit becomes 'refused-shared' or 'unknown-shared'. */
   message(reason: FailReason): PlayMessage;
   /** The episode after the one playing, from the catalog (metadata only: nothing is searched or opened), looked up
    *  once per playback. */
@@ -475,11 +480,11 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
     return q.promise;
   }
-  /** 'refused' from a source with a stream limit (IPTV) says the account may be in use. */
-  const messageOf = (reason: FailReason): PlayMessage => {
+  /** A failure that may be a refusal, from a source with a stream limit (IPTV), says the account may be in use. */
+  const messageOf = (m: PlayMessage): PlayMessage => {
     const st = store.getState();
     const item = st.playing ?? st.failure?.item;
-    return reason === 'refused' && item && limited.has(item.sourceId) ? 'refused-shared' : reason;
+    return (item && limited.has(item.sourceId) && SHARED[m]) || m;
   };
   const keyOf = (r: TitleRequest | undefined): string | undefined => r && titleKey(r.title, r.season, r.episode);
   const dropSearch = (): void => {
@@ -556,7 +561,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     return ++gen;
   };
   const fail = (g: number, reason: PlayMessage, detail?: string, browser?: BrowserLimit): PlayOutcome => {
-    const message: PlayMessage = reason === 'refused' ? messageOf(reason) : reason;
+    const message = messageOf(reason);
     if (g === gen) {
       const what = store.getState().playing;
       store.setState({
@@ -726,7 +731,7 @@ export function createPlayController(d: PlayDeps): PlayController {
             failed = playing;
           if (reason === 'not-found' || reason === 'unsupported' || reason === 'no-peers') continue;
           if (reason === 'network') break;
-          // refused, busy, offline: never worked around.
+          // refused, unknown (maybe refused), busy, offline: never worked around.
           return fail(g, reason, res.failure.detail, res.failure.browser);
         }
       }

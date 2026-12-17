@@ -74,19 +74,20 @@ function fakeAddOn() {
   return { addOn, loaded };
 }
 
-/** An engine on a fake <video>; `open` opens a URL of a format, then fails it (code 4, before any data). */
+/** An engine on a fake <video>; `open` opens a URL of a format, then fails it before any data (by default code 4 with
+ *  no message, as Chromium gives for a stream from another origin). */
 function setup({ createWebEngine }: Awaited<ReturnType<typeof load>>, extra?: Extra) {
   const v = fakeVideo();
   const engine = createWebEngine(extra);
   engine.attach(v as unknown as HTMLVideoElement);
-  const open = async (format: Format) => {
+  const open = async (format: Format, error = { code: 4, message: '' }) => {
     const opened = engine.open(
       { url: 'http://example.com/file', format, live: false },
       new AbortController().signal,
       () => undefined,
     );
     await new Promise((r) => setTimeout(r));
-    v.error = { code: 4, message: '' };
+    v.error = error;
     v.dispatchEvent(new Event('error'));
     return opened.then(
       () => 'opened',
@@ -109,10 +110,30 @@ describe('web engine: Matroska', () => {
     expect(tv.support('mp4')).toBe('no');
   });
 
-  it('a TV that could not open it says unsupported (the next candidate), a claimed format refused', async () => {
+  it('a TV that could not open it says unsupported (the next candidate), a claimed format unknown', async () => {
     const { open } = setup(await load(['video/mp4'], true));
     expect(await open('mkv')).toBe('unsupported');
-    expect(await open('mp4')).toBe('refused');
+    expect(await open('mp4')).toBe('unknown');
+  });
+});
+
+describe('web engine: why <video> failed before any data', () => {
+  // It hides the HTTP status: only what the element itself says is claimed (measured in Chromium 151, 17 Dec 2026).
+  it.each([
+    // Decoding failed: the device cannot play this format.
+    [{ code: 3, message: 'PIPELINE_ERROR_DECODE' }, 'unsupported'],
+    [{ code: 4, message: 'DEMUXER_ERROR_NO_SUPPORTED_STREAMS' }, 'unsupported'],
+    [{ code: 4, message: 'video codec not supported' }, 'unsupported'],
+    // The connection failed.
+    [{ code: 2, message: '' }, 'network'],
+    // A 403 or 458, no answer, a page instead of a video or a format it cannot read, all alike: never "refused",
+    // which would say the account is in use, nor "unsupported", which would open the next candidate.
+    [{ code: 4, message: '' }, 'unknown'],
+    [{ code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' }, 'unknown'],
+    [{ code: 4, message: 'PipelineStatus::DEMUXER_ERROR_COULD_NOT_PARSE' }, 'unknown'],
+  ])('%j → %s', async (error, reason) => {
+    const { open } = setup(await load([], true), webos);
+    expect(await open('hls', error)).toBe(reason);
   });
 });
 
@@ -122,8 +143,8 @@ describe('web engine: who plays a stream, chosen before opening', () => {
     expect(engine.support('hls')).toBe('yes');
     expect(engine.support('ts')).toBe('yes');
     expect(engine.controls.speed).toBe(false);
-    expect(await open('ts')).toBe('refused'); // a claimed format failing before data
-    expect(await open('hls')).toBe('refused');
+    expect(await open('ts')).toBe('unknown'); // a claimed format failing before data
+    expect(await open('hls')).toBe('unknown');
     expect(v.calls.filter((c) => c.startsWith('src='))).toEqual([
       'src=http://example.com/file',
       'src=http://example.com/file',
@@ -150,7 +171,7 @@ describe('web engine: who plays a stream, chosen before opening', () => {
   it('VIDAA: TS goes to its own <video> when it says it plays video/mp2t, else to the add-on', async () => {
     const own = fakeAddOn();
     const yes = setup(await load(['video/mp2t'], true), { pipeline: ['ts'], addOn: own.addOn });
-    expect(await yes.open('ts')).toBe('refused');
+    expect(await yes.open('ts')).toBe('unknown');
     expect(own.loaded).toEqual([]);
     expect(yes.v.calls).toContain('src=http://example.com/file');
     const other = fakeAddOn();

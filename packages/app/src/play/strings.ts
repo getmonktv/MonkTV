@@ -30,6 +30,18 @@ export const playStrings: Dict<PlayStrings> = {
         toast:
           'The provider refused the stream: the account may be in use on another device, or still counts the last stream. Stop it there, or wait a few seconds, then try again.',
       },
+      unknown: {
+        title: 'This video did not play',
+        body: 'This device may not play its format, or the server refused it. Pick another source, or try again later.',
+        toast:
+          'This video did not play: this device may not play its format, or the server refused it. Pick another source, or try again later.',
+      },
+      'unknown-shared': {
+        title: 'This stream did not play',
+        body: 'This device may not play its format, or your provider refused it: your account may be in use on another device, or still count the last stream. Pick another source, or wait a few seconds and try again.',
+        toast:
+          'The stream did not play: this device may not play its format, or the provider refused it (the account may be in use on another device, or still count the last stream). Try again in a few seconds.',
+      },
       busy: {
         title: 'The app is playing in another window',
         body: 'Close the other tab or window, then try again.',
@@ -111,6 +123,14 @@ export const playStrings: Dict<PlayStrings> = {
       },
       unsupported: { title: 'This device cannot play this format', body: 'Pick another channel.' },
       network: { title: 'Your provider did not answer', body: 'Try again in a moment.' },
+      unknown: {
+        title: 'This channel did not play',
+        body: 'This device may not play its format, or the server refused it. Try again later, or pick another channel.',
+      },
+      'unknown-shared': {
+        title: 'This channel did not play',
+        body: 'This device may not play its format, or your provider refused it: your account may be in use on another device, or still count the last stream. Wait a few seconds and try again, or pick another channel.',
+      },
     },
   },
   it: {
@@ -126,6 +146,18 @@ export const playStrings: Dict<PlayStrings> = {
         body: 'Il tuo account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Fermalo lì o attendi qualche secondo, poi riprova.',
         toast:
           'Il provider ha rifiutato lo stream: l’account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Fermalo lì o attendi qualche secondo, poi riprova.',
+      },
+      unknown: {
+        title: 'Questo video non è partito',
+        body: 'Questo dispositivo potrebbe non riprodurre il suo formato, o il server lo ha rifiutato. Scegli un’altra fonte o riprova più tardi.',
+        toast:
+          'Questo video non è partito: questo dispositivo potrebbe non riprodurre il suo formato, o il server lo ha rifiutato. Scegli un’altra fonte o riprova più tardi.',
+      },
+      'unknown-shared': {
+        title: 'Questo stream non è partito',
+        body: 'Questo dispositivo potrebbe non riprodurre il suo formato, o il provider lo ha rifiutato: il tuo account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Scegli un’altra fonte, o attendi qualche secondo e riprova.',
+        toast:
+          'Lo stream non è partito: questo dispositivo potrebbe non riprodurre il suo formato, o il provider lo ha rifiutato (l’account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream). Riprova tra qualche secondo.',
       },
       busy: {
         title: 'L’app è in riproduzione in un’altra finestra',
@@ -209,6 +241,14 @@ export const playStrings: Dict<PlayStrings> = {
       },
       unsupported: { title: 'Questo dispositivo non può riprodurre questo formato', body: 'Scegli un altro canale.' },
       network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco.' },
+      unknown: {
+        title: 'Questo canale non è partito',
+        body: 'Questo dispositivo potrebbe non riprodurre il suo formato, o il server lo ha rifiutato. Riprova più tardi o scegli un altro canale.',
+      },
+      'unknown-shared': {
+        title: 'Questo canale non è partito',
+        body: 'Questo dispositivo potrebbe non riprodurre il suo formato, o il provider lo ha rifiutato: il tuo account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Attendi qualche secondo e riprova, o scegli un altro canale.',
+      },
     },
   },
 };

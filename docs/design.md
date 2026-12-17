@@ -401,7 +401,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   fall under 3), "{source} didn't play this. Trying {next}…" (Italian
   in `strings.ts`). The next candidate opens at once; the line stays up to 3.5 s and is replaced by the next result.
   After 3.5 s with the next one still opening: "Opening" and Drawing, the Play hidden at once. Never for `refused`,
-  `busy` or `offline`: the walk stops there. The play store's `retry` (`{ from, at }`: the candidate that did not play
+  `unknown`, `busy` or `offline`: the walk stops there. The play store's `retry` (`{ from, at }`: the candidate that did not play
   and when the next started) says it; a `network` failure (no answer) moves the walk to the next source the same way
 - **Searching sources** (title's Sources sheet): the ring 40/64 over "Searching your sources: 2 of 5 done"; a group's
   own Drawing 14/24

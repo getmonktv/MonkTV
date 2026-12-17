@@ -93,7 +93,7 @@ const name = (s: string): string => (/^[\w.-]{1,32}$/.test(s) ? s : '');
 
 /** Why AVPlay failed, as a FailReason. `msg`: onerrormsg's JSON (Tizen 6.0+), which holds the URL and the HTTP
  *  headers: only the status, the Content-Type, the curl code and the codec names are read, nothing is copied. A
- *  non-media answer (an account-full page) also reads as NOT_SUPPORTED: without a codec named it is 'refused', never
+ *  non-media answer (an account-full page) also reads as NOT_SUPPORTED: without a codec named it is 'unknown', never
  *  'unsupported', which would send the next candidate to the same account. */
 export function avFailure(error: string, format: Format, msg?: string, status?: number): StreamError {
   const j = json(msg);
@@ -110,7 +110,7 @@ export function avFailure(error: string, format: Format, msg?: string, status?: 
     const c = name(str(j, 'codec')) || name(str(j, 'demux'));
     return c
       ? new StreamError('unsupported', `This TV cannot decode this file (${c})`)
-      : new StreamError('refused', "The server's answer is not a video this TV can read");
+      : new StreamError('unknown', "The server's answer is not a video this TV can read, or not a video at all");
   }
   if (/INVALID_URI/.test(error)) return new StreamError('unsupported', 'The TV player cannot open this address');
   if (/CONNECTION_FAILED/.test(error)) {
