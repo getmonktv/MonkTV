@@ -7,13 +7,15 @@ import {
   type Status,
 } from '@monktv/player/types';
 import type { Kv } from '@monktv/platform/types';
+import { SourceError } from '@monktv/sources';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
 import { createSettings, groupHidden, groupShut, moveName, orderNames, toggleHidden } from '../src/state/settings';
 import { createSources } from '../src/state/sources';
 import { configure } from '../src/config';
 import { testKv } from './kv';
 
-type Place = { place?: 'worker' | 'page' };
+/** `trials`: sources whose next sync runs in the page while syncs run in a worker (as @monktv/sources says). */
+type Place = { place?: 'worker' | 'page'; trials?: Set<string> };
 
 describe('settings', () => {
   it('a blob saved before checkInUse and groups loads them with their defaults', async () => {
@@ -285,7 +287,7 @@ describe('sources store', () => {
     // 'old' synced two days ago, 'new' never did; the app is shown and nothing plays (`status`: what plays).
     // `where.place`: where syncs run. `kv`: the device's storage, kept from an earlier run.
     const start = async (
-      sync: (signal: AbortSignal) => Promise<void> = async () => undefined,
+      sync: (signal: AbortSignal, id: string) => Promise<void> = async () => undefined,
       { where = {}, status = 'idle', kv = testKv() }: { where?: Place; status?: Status; kv?: Kv } = {},
     ) => {
       vi.useFakeTimers();
@@ -306,10 +308,10 @@ describe('sources store', () => {
               entry: e,
               sync: (signal: AbortSignal) => {
                 synced.push(e.id);
-                return sync(signal);
+                return sync(signal, e.id);
               },
             }) as unknown as Source,
-          syncPlace: () => where.place,
+          syncPlace: (id) => (where.place === 'worker' && id && where.trials?.has(id) ? 'page' : where.place),
         },
         {
           playback: {
@@ -454,6 +456,51 @@ describe('sources store', () => {
       await play('ended');
       expect(synced.filter((id) => id === 'new')).toEqual(['new', 'new']);
       expect(sources.getState().lastSync.new).toBe(Date.now());
+      stop();
+    });
+
+    it('a worker that reached no server: that source is tried in the page only once nothing plays, and the trial decides', async () => {
+      const where: Place = { place: 'worker', trials: new Set() };
+      const ran: string[] = [];
+      /** The page's trial meets an outage, or gets the lists. */
+      let outage = true;
+      const { sources, stop, play } = await start(
+        async (_signal, id) => {
+          const trial = where.trials!.has(id);
+          ran.push(`${id} in the ${trial ? 'page' : 'worker'}`);
+          if (id !== 'new') return;
+          if (!trial) {
+            where.trials!.add(id);
+            throw new DOMException('Moved', 'AbortError');
+          }
+          where.trials!.delete(id);
+          if (outage) throw new SourceError('blocked-here', 'The server could not be reached.');
+          where.place = 'page';
+        },
+        { where, status: 'playing' },
+      );
+      await wait(30_000);
+      expect(ran).toEqual(['new in the worker']);
+      expect(sources.getState().failed).toEqual({});
+      // An hour of play: 'old' syncs beside it in its worker, 'new' never in the page, asked or not.
+      await wait(3600_000);
+      expect(ran).toEqual(['new in the worker', 'old in the worker']);
+      expect(sources.refresh('new')).toBe(false);
+      await play('ended');
+      expect(ran.slice(2)).toEqual(['new in the page']);
+      // An outage: the server's failure, and its next sync, an hour later, is in its worker beside a video again.
+      expect(sources.getState().failed).toEqual({ new: 'blocked-here' });
+      await play('playing');
+      await wait(2 * 3600_000);
+      expect(ran.slice(3)).toEqual(['new in the worker']);
+      // This time the page's trial gets the lists: syncs run in the page, never beside a video.
+      outage = false;
+      await play('ended');
+      expect(ran.slice(4)).toEqual(['new in the page']);
+      expect(sources.getState().failed).toEqual({});
+      expect(sources.getState().lastSync.new).toBe(Date.now());
+      await play('playing');
+      expect(sources.refresh('old')).toBe(false);
       stop();
     });
 

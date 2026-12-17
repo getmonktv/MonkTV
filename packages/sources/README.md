@@ -25,8 +25,8 @@ From `@monktv/sources`:
 - `findAll(sources, query, signal, onResult)`: searches every source in parallel; `onResult` once per source (8 s, then
   `'unreachable'`)
 - `onChannelsChanged(fn)`: told when a sync replaced a source's channel pages
-- `syncPlace()`: where syncs run: `'worker'`, `'page'` (the worker failed in this run), undefined where the build
-  installs no worker
+- `syncPlace(id?)`: where syncs run: `'worker'`, `'page'` (the worker failed in this run), undefined where the build
+  installs no worker; with a source's id, where its next sync runs (`'page'` while it is a trial in the page)
 - `builtinAddons()`: the add-ons every device has (OpenSubtitles v3)
 - `communityAddons(signal)`: the add-ons the Stremio community lists (name, link, description, types), once a session
 - `setYouTube(streams)`: the player's `youtube` request, which lists and plays add-ons' YouTube videos (none: not listed)

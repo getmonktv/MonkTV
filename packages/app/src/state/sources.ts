@@ -36,8 +36,9 @@ interface SourcesApi {
   builtinAddons?(): SourceEntry[];
   /** What an entry saved without `offers` gives (absent: it plays). */
   offersOf?(entry: SourceEntry): Promise<Offers>;
-  /** Where syncs run now: only one in a worker may run beside a video. Absent or undefined: in the page. */
-  syncPlace?(): 'worker' | 'page' | undefined;
+  /** Where syncs run now (with a source's id, where its next one runs): only one in a worker may run beside a video.
+   *  Absent or undefined: in the page. */
+  syncPlace?(id?: string): 'worker' | 'page' | undefined;
 }
 
 /** It gives something to play: Play, Live TV and Search use it, in the user's order. An entry not yet known plays. */
@@ -241,15 +242,16 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   let stalledAt = -Infinity;
   /** Runs that died during a sync beside a video, in a row, on this version (load). */
   let deaths = 0;
-  /** A sync may run beside the video that plays now: it runs in a worker and the video is steady, not stalled lately. */
-  const besideOk = (): boolean =>
-    api.syncPlace?.() === 'worker' &&
+  /** A sync (`id`'s) may run beside the video that plays now: it runs in a worker and the video is steady, not stalled
+   *  lately. */
+  const besideOk = (id?: string): boolean =>
+    api.syncPlace?.(id) === 'worker' &&
     deaths < DEATHS &&
     steadySince !== undefined &&
     Date.now() - stalledAt >= RETRY_MS;
-  /** A sync may start now. One the user asked for (`asked`, or any while one is due) does not wait for STEADY_MS. */
-  const may = (asked = false): boolean =>
-    env.visible() && (idle() || (besideOk() && (asked || due.size > 0 || Date.now() - steadySince! >= STEADY_MS)));
+  /** A sync (`id`'s) may start now. One the user asked for (`asked`) does not wait for STEADY_MS. */
+  const may = (asked = false, id?: string): boolean =>
+    env.visible() && (idle() || (besideOk(id) && (asked || Date.now() - steadySince! >= STEADY_MS)));
   const stopSync = (): Promise<void> => {
     running?.abort();
     return ending ?? Promise.resolve();
@@ -259,13 +261,13 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       again = true;
       return;
     }
-    if (!may()) return;
+    if (!may(due.size > 0)) return;
     busy = true;
     again = false;
     try {
       const last = (await kv.get<Record<string, number>>(SYNC_KEY).catch(() => undefined)) ?? {};
       for (const entry of store.getState().entries) {
-        if (!may()) break;
+        if (!may(due.size > 0)) break;
         const now = Date.now();
         const asked = due.delete(entry.id);
         if (
@@ -284,12 +286,17 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
           setFailed(entry.id, reasonOf(e));
           continue;
         }
-        if (!source.sync || !may(asked)) continue;
+        if (!source.sync) continue;
+        // Not now (its next sync runs in the page while a video plays, say): one asked for stays due.
+        if (!may(asked, entry.id)) {
+          if (asked) due.add(entry.id);
+          continue;
+        }
         const ctl = new AbortController();
         running = ctl;
         // A sync beside a video leaves a mark until it settles: one still there at load means the app died in it.
         const marked = !idle();
-        const place = api.syncPlace?.();
+        const place = api.syncPlace?.(entry.id);
         store.setState({ syncing: entry.id, progress: undefined });
         try {
           if (marked) await kv.set(BESIDE_KEY, { v: config.version ?? '', deaths, on: true }).catch(() => undefined);
@@ -311,8 +318,9 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
           if (ctl.signal.aborted) {
             if (asked) due.add(entry.id);
           } else if ((e as { name?: unknown } | null)?.name === 'AbortError') {
-            // Not ours: the source was removed, or its worker failed and syncs moved to the page, where it runs again.
-            if (api.syncPlace?.() !== place) {
+            // Not ours: the source was removed, or its worker failed and its sync moved to the page, where it runs
+            // again under the page's rules.
+            if (api.syncPlace?.(entry.id) !== place) {
               due.add(entry.id);
               again = true;
             }
@@ -469,7 +477,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return true;
     },
     refresh(id) {
-      if (!idle() && !besideOk()) return false;
+      if (!idle() && !besideOk(id)) return false;
       due.add(id);
       // A sync of another source gives way; this one runs next.
       if (store.getState().syncing && store.getState().syncing !== id) void stopSync();
@@ -525,7 +533,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         const now = IDLE.indexOf(st) >= 0;
         if (now && !wasIdle) void runSync();
         wasIdle = now;
-        if (now || besideOk()) return;
+        if (now || besideOk(store.getState().syncing)) return;
         // A stall beside a sync: the video comes first, and no sync runs beside it for a while.
         if (st === 'buffering' && running && !running.signal.aborted) stalledAt = Date.now();
         void stopSync();

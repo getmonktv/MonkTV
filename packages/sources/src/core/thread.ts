@@ -10,7 +10,7 @@ import { openSource } from '../index';
 import { SourceError } from '../types';
 import type { SourceEntry, SourceErrorReason, SyncProgress } from '../types';
 import { localLane, useLane } from './http';
-import { fellBack, relaySteps, synced, useRemote } from './library';
+import { fellBack, relaySteps, synced, trials, useRemote } from './library';
 import type { SyncStep } from './library';
 import { forget, record, recordVia } from './store';
 import { abortError, isAbort } from './util';
@@ -86,6 +86,22 @@ async function remoteSync(
   here: () => Promise<void>,
 ): Promise<void> {
   const id = entry.id;
+  // The page tries what this source's worker reached nothing of (its trial, run under the page's rules): a page that
+  // gets further (a list, or a failure that is not an outage) moves syncs to the page; one that fails as an outage
+  // gives the server's failure and the worker stays. An abort says nothing: the trial waits for the next sync.
+  if (trials.has(id)) {
+    try {
+      await here();
+    } catch (e) {
+      if (isAbort(e)) throw e;
+      trials.delete(id);
+      if (!(e instanceof SourceError && (e.reason === 'blocked-here' || e.reason === 'unreachable'))) fellBack();
+      throw e;
+    }
+    trials.delete(id);
+    fellBack();
+    return;
+  }
   let probe = await platform.kv.get<string>(PROBE).catch(() => undefined);
   if (!probe) {
     probe = Math.random().toString(36).slice(2);
@@ -130,17 +146,12 @@ async function remoteSync(
       synced(id, 'live');
       synced(id, 'lists');
       if (signal.aborted || 'abort' in m) return reject(abortError());
-      // No server answered the worker: one is down, or the worker may not reach it. The page tries this sync, and a
-      // page that gets further than its worker moves syncs to the page.
+      // No server answered the worker: one is down, or the worker may not reach it. This source's next sync is a
+      // trial in the page (syncPlace(id) says 'page', so the app runs it only while nothing plays), and the AbortError
+      // tells the app it moved.
       if ('reason' in m && m.reason === 'blocked-here' && !m.answered && pageNotHttp()) {
-        const outage = (e: unknown): boolean =>
-          isAbort(e) || (e instanceof SourceError && (e.reason === 'blocked-here' || e.reason === 'unreachable'));
-        return resolve(
-          here().then(fellBack, (e: unknown) => {
-            if (!outage(e)) fellBack();
-            throw e;
-          }),
-        );
+        trials.add(id);
+        return reject(abortError());
       }
       if ('quota' in m || 'reason' in m) return reject(rebuild(m));
       // The worker failed for a reason that is not the server's: the app syncs again, in the page.

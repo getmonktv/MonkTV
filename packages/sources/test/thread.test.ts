@@ -279,21 +279,41 @@ describe('a sync in a worker', () => {
   // Node has no location, so these run as on a file:// page, where a browser says `blocked-here` of a server that is
   // down and of one the worker may not reach.
   describe('a request no server answered', () => {
-    it("is tried in the page, and a server that is down stays the server's", async () => {
+    it("makes that source's next sync a trial in the page, and a server that is down stays the server's", async () => {
+      const id = src.down!.entry.id;
       const before = terminated;
+      // The page runs nothing now: the app starts the trial under the page's rules, only while nothing plays.
+      expect(await failed(src.down!.sync!(signal()))).toMatchObject({ name: 'AbortError' });
+      expect(terminated).toBe(before + 1);
+      expect(syncPlace(id)).toBe('page');
+      expect(syncPlace()).toBe('worker');
+      // The trial, in the page: an outage there too gives the server's failure, and the worker stays.
       expect(await failed(src.down!.sync!(signal()))).toMatchObject({ reason: 'blocked-here' });
       expect(terminated).toBe(before + 1);
+      expect(syncPlace(id)).toBe('worker');
       expect(syncPlace()).toBe('worker');
     });
 
-    it('that the page gets an answer to moves syncs to the page', async () => {
+    it('moves syncs to the page once its trial gets further', async () => {
+      const id = src.plain!.entry.id;
       const fetch = wp.fetch;
       wp.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
       try {
-        await src.plain!.sync!(signal());
+        expect(await failed(src.plain!.sync!(signal()))).toMatchObject({ name: 'AbortError' });
       } finally {
         wp.fetch = fetch;
       }
+      expect(m.stats().requests).toEqual([]);
+      expect(syncPlace(id)).toBe('page');
+      // A trial stopped (a video opens) says nothing: the next sync is still the trial.
+      const ac = new AbortController();
+      ac.abort();
+      expect(await failed(src.plain!.sync!(ac.signal))).toMatchObject({ name: 'AbortError' });
+      expect(syncPlace(id)).toBe('page');
+      expect(syncPlace()).toBe('worker');
+      const before = terminated;
+      await src.plain!.sync!(signal());
+      expect(terminated).toBe(before);
       expect(syncPlace()).toBe('page');
       expect((await allChannels(src.plain!)).length).toBeGreaterThan(0);
     });
