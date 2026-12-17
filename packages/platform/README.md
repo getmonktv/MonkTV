@@ -79,7 +79,8 @@ With its imports: [examples/usage.ts](examples/usage.ts).
 Export conditions in [package.json](package.json), one entry each, every one ending in `satisfies Platform`:
 
 - `tizen` → `src/tizen.ts`: Samsung TVs (apps/web `--mode tizen`)
-- `webos` → `src/webos.ts`: LG TVs; adds the DOM methods webOS 3 and 4 lack
+- `webos` → `src/webos.ts`: LG TVs; adds the DOM methods webOS 3 and 4 lack; `rootBack` is `'leave'` from webOS 23
+  (Chromium 94, LG's self-checklist: Back on Home shows the TV's Home), `'ask'` before
 - `vidaa` → `src/vidaa.ts`: Hisense TVs
 - `desktop` → `src/desktop.ts`: the page of the Qt desktop app
 - `vega` → `src/vega/index.ts`: Fire TV on Vega OS (`.kepler.tsx` files by its Metro)

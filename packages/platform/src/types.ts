@@ -529,8 +529,9 @@ export interface Platform {
   /** On the root screen an unconsumed Back leaves the app the platform's way (no-op where apps cannot quit). */
   setBackLeaves(on: boolean): void;
   /** What Back on the root screen does, as each ecosystem asks (docs/platforms.md): 'ask', a dialog where only Exit
-   *  leaves (Samsung, LG and Hisense store rules); 'leave', at once (Google forbids an exit prompt; Fire TV and Apple TV
-   *  leave through the system); 'stay', nothing (a web page or the desktop window). */
+   *  leaves (Samsung, LG to webOS 22 and Hisense store rules); 'leave', at once (Google forbids an exit prompt; LG wants
+   *  Home from webOS 23; Fire TV and Apple TV leave through the system); 'stay', nothing (a web page or the desktop
+   *  window). */
   readonly rootBack: 'ask' | 'leave' | 'stay';
   /** TVs on the web engine with a pointer (LG's Magic Remote, a mouse on a Samsung, VIDAA's browser): `true` on every
    *  move (not a scroll under a still pointer) and when it shows, `false` when it hides (webOS `cursorStateChange`).

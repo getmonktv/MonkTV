@@ -49,18 +49,31 @@ if (typeof Node !== 'undefined') {
     });
 }
 
-/** webOS 6 and older run Chromium 79 or older (webOS 22 has 87). The version API needs webOSTV.js, which is not
- *  shipped, so the browser version decides. */
+/** webOS 6 and older run Chromium 79 or older (webOS 22 has 87). The version API needs webOSTV.js and a Luna service,
+ *  neither shipped, so the browser version decides. */
 const low = chromeAtMost(79);
+/** webOS 23 and later (Chromium 94; webOS 22 has 87): LG's self-checklist wants Back on the entry page to show Home,
+ *  not a dialog of the app's. Older webOS ask in the app's own dialog, as LG's Back guide allows. */
+const backShowsHome = !chromeAtMost(93);
+
+/** The web runtime's object (`PalmSystem` before `webOSSystem`), in every app's page: webOSTV.js's
+ *  `webOS.platformBack()` only calls its `platformBack`, the system's own Back from the entry page. */
+type WebOSSystem = { platformBack?(): void };
+
 const dom = domPlatform({
   name: 'webos',
   isTV: true,
   lowEnd: low,
   keys: WEBOS_KEYS,
   keepAwake: () => undefined,
+  rootBack: backShowsHome ? 'leave' : 'ask',
   exit() {
     try {
-      window.close();
+      const w = window as { webOSSystem?: WebOSSystem; PalmSystem?: WebOSSystem };
+      const sys = w.webOSSystem ?? w.PalmSystem;
+      // The system's Back leaves to Home; window.close() is LG's way out after an app's own dialog.
+      if (backShowsHome && sys?.platformBack) sys.platformBack();
+      else window.close();
     } catch (_e) {
       /* not on a TV */
     }

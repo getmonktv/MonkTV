@@ -419,7 +419,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   ("Removed") carry no mark
 - **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 26/39) above "Who's watching?"; it wakes on a pick; the ring 24/40 under the avatar after 400 ms.
   Only with two profiles or more: a new device has none (its first run opens at once)
-- **Exit dialog** (Samsung, LG, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
+- **Exit dialog** (Samsung, LG to webOS 22, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
   focused, [Exit]
 - **About** (Settings › About): the lockup 30/44, Still
 - **Crash** (`Crash` boundary): One eye open 88/176, Stone Play (brush on TV)

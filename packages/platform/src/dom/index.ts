@@ -20,6 +20,8 @@ interface DomTarget {
   keepAwake(on: boolean): void;
   /** Leaves the app; absent where a page cannot. */
   exit?(): void;
+  /** Back on the root screen. Default: a TV asks (store rules), a page or window stays. */
+  rootBack?: Platform['rootBack'];
   /** Video fills the screen by itself (the document's full screen): a touch screen's browser. TVs are always full. */
   fullscreen?: boolean;
   /** The app is a window the user sizes, whose full screen is the user's (desktop.ts, a page with a mouse). */
@@ -276,8 +278,7 @@ export function domPlatform(t: DomTarget) {
       start();
       backLeaves = on;
     },
-    // TVs on the web engine ask (store rules); a page or the desktop window stays.
-    rootBack: t.isTV ? 'ask' : 'stay',
+    rootBack: t.rootBack ?? (t.isTV ? 'ask' : 'stay'),
     ...(t.isTV && hasDom
       ? {
           watchPointer(h: (visible: boolean) => void): () => void {

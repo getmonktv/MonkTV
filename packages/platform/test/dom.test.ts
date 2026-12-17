@@ -132,6 +132,47 @@ describe('web', () => {
   });
 });
 
+describe('webos', () => {
+  const tv = (chrome: number) => {
+    const platformBack = vi.fn();
+    const close = vi.fn();
+    vi.stubGlobal('webOSSystem', { platformBack });
+    vi.stubGlobal('close', close);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      userAgent: `Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome}.0.0.0 Safari/537.36 WebAppManager`,
+    });
+    return { platformBack, close };
+  };
+  // Each import's key listeners stay on the window: disarm the last one so it never leaves in a later test.
+  let armed: Platform | undefined;
+  afterEach(() => armed?.setBackLeaves(false));
+  const leaveFromRoot = async () => {
+    const { platform } = (await import('../src/webos')) as { platform: Platform };
+    armed = platform;
+    platform.setBackLeaves(true);
+    press(461, 'GoBack');
+    return platform;
+  };
+
+  // LG's self-checklist: from webOS 23 (Chromium 94) Back on the entry page shows Home.
+  it.each([94, 108, 120, 132])('leaves to Home through the system Back on Chromium %i', async (chrome) => {
+    const { platformBack, close } = tv(chrome);
+    const platform = await leaveFromRoot();
+    expect(platform.rootBack).toBe('leave');
+    expect(platformBack).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it.each([38, 53, 68, 79, 87])('asks in its own dialog, then closes, on Chromium %i', async (chrome) => {
+    const { platformBack, close } = tv(chrome);
+    const platform = await leaveFromRoot();
+    expect(platform.rootBack).toBe('ask');
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(platformBack).not.toHaveBeenCalled();
+  });
+});
+
 describe('tizen', () => {
   const fakeTizen = (version: string) => {
     const registered: string[] = [];
