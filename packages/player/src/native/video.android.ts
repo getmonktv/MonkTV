@@ -94,8 +94,11 @@ export function failure(e: { errorCode?: string; errorStackTrace?: string } | un
   const status = Number(/InvalidResponseCodeException: Response code: (\d{3})\b/.exec(e?.errorStackTrace ?? '')?.[1]);
   if (code >= 2000 && code < 3000 && status) return httpError(status);
   if (code === 2004) return new StreamError('refused', 'The server refused the stream (Media3 2004)');
-  if (code === 2003 || (code > 3000 && code < 3004))
-    return new StreamError('refused', `The answer is not a playable stream (Media3 ${code})`);
+  // A Content-Type that is not media (a page, an "account full" video): a refusal Media3 can tell.
+  if (code === 2003) return new StreamError('refused', `The answer is not a playable stream (Media3 ${code})`);
+  // Bytes no extractor reads: a refusal sent as video, or a format this device does not know. Media3 cannot tell.
+  if (code > 3000 && code < 3004)
+    return new StreamError('unknown', `The answer could not be read as a stream (Media3 ${code})`);
   if (code === 2005) return new StreamError('not-found', 'The file does not exist');
   if (code === 2007 || code === 3004 || (code > 4000 && code < 5000))
     return new StreamError('unsupported', `This device cannot play the stream (Media3 ${code})`);

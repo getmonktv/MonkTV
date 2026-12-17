@@ -556,7 +556,10 @@ describe('native failures', () => {
     expect(androidFailure(rnv(2004, http(458)))).toMatchObject({ reason: 'refused', status: 458 });
     expect(androidFailure(rnv(2004, http(404)))).toMatchObject({ reason: 'not-found', status: 404 });
     expect(androidFailure(rnv(2004))).toMatchObject({ reason: 'refused' });
-    expect(androidFailure(rnv(3002))).toMatchObject({ reason: 'refused' });
+    expect(androidFailure(rnv(2003))).toMatchObject({ reason: 'refused' });
+    // Unreadable bytes may be a refusal or a format the device does not know: never "your account is in use" alone.
+    expect(androidFailure(rnv(3002))).toMatchObject({ reason: 'unknown' });
+    expect(androidFailure(rnv(3003))).toMatchObject({ reason: 'unknown' });
     expect(androidFailure(rnv(2001, 'java.net.ConnectException: http://user:secret@panel/live/1.ts'))).toMatchObject({
       reason: 'network',
     });
@@ -568,6 +571,8 @@ describe('native failures', () => {
     expect(iosFailure('http', 458)).toMatchObject({ reason: 'refused', status: 458 });
     expect(iosFailure('http')).toMatchObject({ reason: 'refused' });
     expect(iosFailure('player')).toMatchObject({ reason: 'unsupported' });
+    expect(iosFailure('notMedia')).toMatchObject({ reason: 'refused' });
+    expect(iosFailure('media')).toMatchObject({ reason: 'unknown' });
     // An HLS variant whose sound is a playlist of its own: refused before mpv reads anything (no probe).
     expect(iosFailure('separateAudio')).toMatchObject({ reason: 'unsupported', detail: /separate playlist/ });
   });

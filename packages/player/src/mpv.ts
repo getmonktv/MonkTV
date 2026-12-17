@@ -78,7 +78,9 @@ const OWN = /\/(x\d{1,3})\.vtt$/;
 export function failure(kind: string, status?: number): StreamError {
   if (kind === 'http' && status) return httpError(status);
   if (kind === 'http') return new StreamError('refused', 'The server refused the stream');
-  if (kind === 'notMedia' || kind === 'media') return new StreamError('refused', 'The answer is not a playable stream');
+  if (kind === 'notMedia') return new StreamError('refused', 'The answer is not a playable stream');
+  // No demuxer reads it: a refusal sent as video, or a format mpv does not know. mpv cannot tell.
+  if (kind === 'media') return new StreamError('unknown', 'The answer could not be read as a stream');
   if (kind === 'stillOpen')
     return new StreamError('network', 'The previous stream did not close, so this one was not opened');
   if (kind === 'source' || kind === 'player')
