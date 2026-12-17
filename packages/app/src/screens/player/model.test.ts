@@ -202,18 +202,26 @@ describe('skip segments', () => {
   });
   it('an episode with a next one and no credits ends with NEAR_END_S of them, once it is long enough', () => {
     const end = { kind: 'credits', start: 1785, end: 1800 };
-    expect(withEnd([intro], 1800, true)).toEqual([intro, end]);
-    expect(segmentAt(withEnd([intro], 1800, true), 1790, 1800.4)).toEqual(end);
+    expect(withEnd([intro], 1800, true, 30)).toEqual([intro, end]);
+    expect(segmentAt(withEnd([intro], 1800, true, 30), 1790, 1800.4)).toEqual(end);
     // Its own credits, no next episode, a short file or one not known yet: as it is.
     const own = [intro, credits];
-    expect(withEnd(own, 1800, true)).toBe(own);
-    expect(withEnd([intro], 1800, false)).toEqual([intro]);
-    expect(withEnd([intro], 299, true)).toEqual([intro]);
-    expect(withEnd([], 0, true)).toEqual([]);
+    expect(withEnd(own, 1800, true, 30)).toBe(own);
+    expect(withEnd([intro], 1800, false, 30)).toEqual([intro]);
+    expect(withEnd([intro], 299, true, 5)).toEqual([intro]);
+    expect(withEnd([], 0, true, 30)).toEqual([]);
+  });
+  it("the end is the length only where the catalog agrees with it: an engine's guess never is", () => {
+    // A rounded runtime, or the show's usual one, is near enough.
+    expect(withEnd([], 2580, true, 45)).toHaveLength(1);
+    expect(withEnd([], 2700, true, 43)).toHaveLength(1);
+    // How far a 45-minute file has been read, 10 minutes in; no runtime at all.
+    expect(withEnd([], 615, true, 45)).toEqual([]);
+    expect(withEnd([], 1800, true, undefined)).toEqual([]);
   });
   it('the end moved by a corrected length is still the same segment; another kind or time is not', () => {
-    const a = withEnd([intro], 1800, true)[1];
-    const b = withEnd([intro], 1801, true)[1];
+    const a = withEnd([intro], 1800, true, 30)[1];
+    const b = withEnd([intro], 1801, true, 30)[1];
     expect(a).not.toBe(b);
     expect(sameSegment(a, b)).toBe(true);
     expect(sameSegment(a, undefined)).toBe(false);

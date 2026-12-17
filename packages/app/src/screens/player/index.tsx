@@ -10,8 +10,8 @@
 //   do the same with the HUD hidden.
 // - Up Next (`offerNext`): an episode with a next one ends on a card: Play now, a 10 s countdown or OK plays it through
 //   playNext; Back or Cancel leaves for the title page. Before the end nothing takes the screen: over its credits (or
-//   NEAR_END_S before the end of one with no credits segment) the episode plays on with a Next episode button in
-//   Skip's place.
+//   NEAR_END_S before the end of one with no credits segment, when its length is the catalog's runtime) the episode
+//   plays on with a Next episode button in Skip's place.
 // - Skip segments (`findSegments`, by catalog ids only): a Skip button while one plays, alone (holding OK and Back) for
 //   15 s at most with the HUD hidden; credits with a next episode: Next episode instead. Settings › Skip intros
 //   automatically skips those once each per playback.
@@ -293,7 +293,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // ── The next episode ──
   const [next, setNext] = useState<{ key: string; ep: NextEpisode | undefined } | undefined>();
-  const [epInfo, setEpInfo] = useState<{ key: string; name: string; overview?: string } | undefined>();
+  const [epInfo, setEpInfo] = useState<
+    { key: string; name: string; overview?: string; runtime?: number } | undefined
+  >();
   const userKey = playing?.userKey;
   useEffect(() => {
     const p = player.getState().playing;
@@ -311,7 +313,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       .then(
         (eps) => {
           const e = eps.find((x) => x.episode === episode);
-          if (alive && e) setEpInfo({ key, name: e.name, overview: e.overview });
+          if (alive && e) setEpInfo({ key, name: e.name, overview: e.overview, runtime: e.runtime });
         },
         () => undefined,
       );
@@ -374,12 +376,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // The end of an episode with a next one and no credits segment counts as credits (withEnd).
   const length = usePlayback((s) => (s.live ? 0 : Math.floor(s.duration)));
   const hasNext = !!nextEp;
+  const runtime = epInfo && epInfo.key === shown?.userKey ? epInfo.runtime : undefined;
   const segmentList = useMemo(
     () =>
       working
         ? NO_SEGMENTS
-        : withEnd(segments && segments.key === shown?.userKey ? segments.list : NO_SEGMENTS, length, hasNext),
-    [working, segments, shown?.userKey, hasNext, length],
+        : withEnd(segments && segments.key === shown?.userKey ? segments.list : NO_SEGMENTS, length, hasNext, runtime),
+    [working, segments, shown?.userKey, hasNext, length, runtime],
   );
   const seg = usePlayback(
     (s) => (segmentList.length && !s.live ? segmentAt(segmentList, s.position, s.duration) : undefined),

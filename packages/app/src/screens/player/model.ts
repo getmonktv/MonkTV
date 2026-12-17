@@ -265,16 +265,24 @@ export function segmentAt(list: readonly Segment[], position: number, duration: 
 }
 
 /** An episode whose next one is known and that has no credits segment ends with one NEAR_END_S long (for the Next
- *  episode button), when it lasts NEAR_END_MIN_S or more (`length`: whole seconds, 0 while not known). */
+ *  episode button), when it lasts NEAR_END_MIN_S or more (`length`: whole seconds, 0 while not known) and about as long
+ *  as the catalog says (`runtime`: minutes): an engine's guess at a length is never taken for the episode's end. */
 export const NEAR_END_S = 15;
 const NEAR_END_MIN_S = 300;
-export function withEnd(list: readonly Segment[], length: number, next: boolean): readonly Segment[] {
+export function withEnd(
+  list: readonly Segment[],
+  length: number,
+  next: boolean,
+  runtime: number | undefined,
+): readonly Segment[] {
   if (!next || length < NEAR_END_MIN_S || list.some((x) => x.kind === 'credits')) return list;
+  // A quarter either way: a catalog's runtime is rounded, and some give the show's usual one.
+  if (!runtime || Math.abs(length - runtime * 60) > (runtime * 60) / 4) return list;
   return [...list, { kind: 'credits', start: length - NEAR_END_S, end: length }];
 }
 
-/** One segment seen twice: the same kind over overlapping times. withEnd's moves when a length is corrected while it
- *  plays (an HLS end, mpv's estimate for TS): it stays the one the user hid. */
+/** One segment seen twice: the same kind over overlapping times. withEnd's moves when a length is corrected before the
+ *  first picture or by the last frame (the gate drops one that moves more): it stays the one the user hid. */
 export const sameSegment = (a: Segment | undefined, b: Segment | undefined): boolean =>
   a === b || (!!a && !!b && a.kind === b.kind && a.start < b.end && b.start < a.end);
 
