@@ -134,7 +134,7 @@ export interface PlaybackState {
   status: Status;
   /** Seconds. */
   position: number;
-  /** Seconds; 0 when unknown or live. */
+  /** Seconds; 0 when unknown or live, and for the rest of a stream whose length moved while it played (a guess). */
   duration: number;
   live: boolean;
   audio: Track[];

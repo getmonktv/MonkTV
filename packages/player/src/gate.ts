@@ -225,6 +225,9 @@ const until = <T>(p: Promise<T>, signal: AbortSignal) =>
     p.then(ok, ko);
   });
 
+/** How far a file's length may move while it plays and still be its length: the last frame past the declared end. */
+const LENGTH_SLACK_S = 2;
+
 const blank = (): PlaybackState => ({
   status: 'idle',
   position: 0,
@@ -392,6 +395,11 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let applied = { audio: false, text: false };
   let seeking = false;
   let seekTo: number | undefined;
+  /** This stream's length: the last its engine gave before the first picture, or the first after it. Undefined before
+   *  one comes, NaN once it moved while playing: an estimate (mpv's for a TS file, how far a file with no length has
+   *  been read, a playlist still growing) that would put the end, Next episode and watched where they are not. */
+  let length: number | undefined;
+  let played = false;
 
   /** The trailer the video is lent to (lend): its stop, which resolves once it has ended. */
   let guest: (() => Promise<void>) | undefined;
@@ -475,6 +483,18 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     set({ text2Id: id });
   };
 
+  /** A file's length as the gate reports it: 0 when unknown, and for good once it moved by more than LENGTH_SLACK_S
+   *  while playing. */
+  const lengthOf = (d: number): number => {
+    if (Number.isNaN(length) || !(d > 0) || !isFinite(d)) return 0;
+    if (!played || length === undefined) length = d;
+    else if (Math.abs(d - length) > LENGTH_SLACK_S) {
+      length = NaN;
+      return 0;
+    }
+    return d;
+  };
+
   const onEvent = (my: number, e: EngineEvent) => {
     if (my !== gen) return;
     if (e.type === 'seeked') {
@@ -499,7 +519,9 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       return;
     }
     const patch = { ...e.patch };
+    if (patch.duration !== undefined && !state.live) patch.duration = lengthOf(patch.duration);
     if (patch.status) {
+      if (patch.status === 'playing') played = true;
       engineStatus = patch.status;
       if (!active) delete patch.status; // 'opening' until open() resolves
     }
@@ -526,6 +548,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     manual = { audio: false, text: false };
     applied = { audio: false, text: false };
     engineStatus = undefined;
+    length = undefined;
+    played = false;
     set({ status: 'opening' }, true);
 
     await endGuest(); // a trailer stops, and confirms it, before anything else

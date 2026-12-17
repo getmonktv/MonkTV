@@ -639,6 +639,28 @@ describe('gate', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
+  it("a file's length is the one it played with: one that moves while it plays was a guess, and is none", async () => {
+    const eng = fakeEngine([]);
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(vod));
+    // Before the first picture an engine may still correct it.
+    eng.emit({ type: 'state', patch: { duration: 30 } });
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: 2700, position: 600 } });
+    eng.emit({ type: 'state', patch: { duration: 2701.5 } }); // the last frame past the declared end
+    expect(pb.state().duration).toBe(2701.5);
+    // How far it has been read, growing as it plays: no length for this stream from then on.
+    eng.emit({ type: 'state', patch: { duration: 2710, position: 605 } });
+    expect(pb.state().duration).toBe(0);
+    eng.emit({ type: 'state', patch: { duration: 2700 } });
+    expect(pb.state().duration).toBe(0);
+    // The next open starts afresh; a length that is not a number of seconds is none.
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'playing', duration: -9.2e15 } });
+    expect(pb.state().duration).toBe(0);
+    eng.emit({ type: 'state', patch: { duration: 1800 } });
+    expect(pb.state().duration).toBe(1800);
+  });
+
   it('coalesces seeks: only the newest target follows the one in flight', async () => {
     const eng = fakeEngine([]);
     const pb = createPlayback(eng, fakePlatform());

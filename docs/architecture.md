@@ -841,6 +841,11 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   never log or show it. Its `CONNECTION_FAILED` is "failed multiple attempts to connect": AVPlay may retry by itself,
   and cannot be told not to.
 - Native players report the old position until a seek lands: add repeated presses to the target.
+- An engine's length can be a guess that moves as it plays: mpv gives how far it has read a file with no length (and
+  where it starts, on a resume), or FFmpeg's estimate for a TS; a playlist still growing gives its edge. Taken as the
+  length, it put Next episode (the last 15 s), watched and the seek bar's end mid-episode. The gate keeps the length an
+  engine gave before the first picture (or its first after) and reports 0 for the rest of the stream once it moves by
+  more than 2 s.
 - MPVKit reads the Metal layer size only once: a 1×1 layer gives sound on a black screen. mpv `sub-add` needs a loaded file.
 - Media3 logs nothing in release builds; never pass react-native-video's `debug` prop. mpv logs contain URLs: never expose them.
 - Media3's FFmpeg extension cannot be added through react-native-video: AC-3, DTS and TrueHD depend on the device.
