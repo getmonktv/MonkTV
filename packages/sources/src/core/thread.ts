@@ -34,7 +34,8 @@ export interface SyncWorker {
 
 /** How a sync or a write failed, as it crosses. */
 type Failure = { abort: true } | { reason: SourceErrorReason; message: string } | { quota: true } | { other: true };
-type End = { t: 'end' } & ({ ok: true } | Failure);
+/** `answered`: a server answered one of the worker's requests before it failed. */
+type End = { t: 'end'; answered?: boolean } & ({ ok: true } | Failure);
 type ToWorker =
   | { t: 'start'; entry: SourceEntry; probe: string }
   | { t: 'abort' }
@@ -67,13 +68,14 @@ function rebuild(f: Failure): Error {
   return 'abort' in f ? abortError() : new Error('The sync failed in its worker.');
 }
 
-/** Where a server's refusal of the worker is not a server's: a page that is not http(s) (desktop, Tizen: file://)
- *  may let the page reach another origin and not its worker. */
+/** Where a failed request of the worker may not be the server's: a page that is not http(s) (desktop, webOS, Tizen:
+ *  file://) may reach other origins where its worker may not, and a browser says the same of that and of a server
+ *  that is down (`blocked-here`). */
 const pageNotHttp = (): boolean => !/^https?:$/.test((globalThis as { location?: Location }).location?.protocol ?? '');
 
 /** Syncs run in a worker from `start` from now on (until one fails here, see fellBack). */
 export function setSyncWorker(start: () => SyncWorker): void {
-  useRemote((entry, signal, progress) => remoteSync(start, entry, signal, progress));
+  useRemote((entry, signal, progress, here) => remoteSync(start, entry, signal, progress, here));
 }
 
 async function remoteSync(
@@ -81,6 +83,7 @@ async function remoteSync(
   entry: SourceEntry,
   signal: AbortSignal,
   progress: (p: SyncProgress) => void,
+  here: () => Promise<void>,
 ): Promise<void> {
   const id = entry.id;
   let probe = await platform.kv.get<string>(PROBE).catch(() => undefined);
@@ -127,7 +130,19 @@ async function remoteSync(
       synced(id, 'live');
       synced(id, 'lists');
       if (signal.aborted || 'abort' in m) return reject(abortError());
-      if ('quota' in m || ('reason' in m && !(m.reason === 'blocked-here' && pageNotHttp()))) return reject(rebuild(m));
+      // No server answered the worker: one is down, or the worker may not reach it. The page tries this sync, and a
+      // page that gets further than its worker moves syncs to the page.
+      if ('reason' in m && m.reason === 'blocked-here' && !m.answered && pageNotHttp()) {
+        const outage = (e: unknown): boolean =>
+          isAbort(e) || (e instanceof SourceError && (e.reason === 'blocked-here' || e.reason === 'unreachable'));
+        return resolve(
+          here().then(fellBack, (e: unknown) => {
+            if (!outage(e)) fellBack();
+            throw e;
+          }),
+        );
+      }
+      if ('quota' in m || 'reason' in m) return reject(rebuild(m));
       // The worker failed for a reason that is not the server's: the app syncs again, in the page.
       fellBack();
       reject(abortError());
@@ -212,6 +227,7 @@ export function serveSync(port: SyncWorker): void {
   const post = (m: FromWorker): void => port.postMessage(m);
   const ac = new AbortController();
   let last = 0;
+  let answered = false;
   /** What the page is asked by number (a lane turn, a name), waiting for its answer. */
   const asked = new Map<number, (a: Extract<ToWorker, { n: number }>) => void>();
   useLane({
@@ -238,6 +254,7 @@ export function serveSync(port: SyncWorker): void {
       }),
     // Only the answers that keep a scope away (http noteRefusal).
     note(scope, origin, status, retryAfter) {
+      answered = true;
       if (status === 401 || status === 403 || status === 429 || status === 503)
         post({ t: 'note', scope, origin, status, retryAfter });
     },
@@ -261,7 +278,7 @@ export function serveSync(port: SyncWorker): void {
       await (await openSource(entry)).sync?.(ac.signal, (p) => post({ t: 'progress', p }));
       end = { t: 'end', ok: true };
     } catch (e) {
-      end = { t: 'end', ...failure(e) };
+      end = { t: 'end', answered, ...failure(e) };
     }
     // Last: every turn the sync took was freed before its promise settled, so the page has every `free` before it.
     post(end);

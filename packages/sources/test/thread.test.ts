@@ -70,6 +70,9 @@ beforeAll(async () => {
   await made('busy', 'xtream', xt(`${m.url}/x/rate=429`));
   await made('missing', 'm3u', { url: `${m.url}/lists/missing.m3u` });
   await made('refused', 'm3u', { url: `${m.url}/x/auth=0/get.php?username=${U}&password=${PE}` });
+  // Playlists with no guide link: a sync in the page loads no guide (late, it would load the worker's copy).
+  await made('down', 'm3u', { url: 'http://127.0.0.1:9/lists/plain.m3u' });
+  await made('plain', 'm3u', { url: `${m.url}/lists/plain.m3u` });
   vi.resetModules();
   const fresh = await import('../../platform/src/worker');
   vi.doMock('@monktv/platform', () => fresh);
@@ -271,6 +274,48 @@ describe('a sync in a worker', () => {
     expect(syncPlace()).toBe('page');
     expect(terminated).toBe(started);
     expect(m.stats().requests).toEqual([]);
+  });
+
+  // Node has no location, so these run as on a file:// page, where a browser says `blocked-here` of a server that is
+  // down and of one the worker may not reach.
+  describe('a request no server answered', () => {
+    it("is tried in the page, and a server that is down stays the server's", async () => {
+      const before = terminated;
+      expect(await failed(src.down!.sync!(signal()))).toMatchObject({ reason: 'blocked-here' });
+      expect(terminated).toBe(before + 1);
+      expect(syncPlace()).toBe('worker');
+    });
+
+    it('that the page gets an answer to moves syncs to the page', async () => {
+      const fetch = wp.fetch;
+      wp.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+      try {
+        await src.plain!.sync!(signal());
+      } finally {
+        wp.fetch = fetch;
+      }
+      expect(syncPlace()).toBe('page');
+      expect((await allChannels(src.plain!)).length).toBeGreaterThan(0);
+    });
+
+    it("after one did is the server's, and the page asks nothing", async () => {
+      const message = 'The server could not be reached, or it does not allow this app (CORS).';
+      setSyncWorker(() => {
+        const w: SyncWorker = {
+          onmessage: null,
+          postMessage(msg) {
+            if ((msg as { t: string }).t !== 'start') return;
+            answer({ t: 'ready', shared: true });
+            answer({ t: 'end', answered: true, reason: 'blocked-here', message });
+          },
+        };
+        const answer = (data: unknown): void => void setTimeout(() => w.onmessage?.({ data } as MessageEvent));
+        return w;
+      });
+      expect(await failed(src.plain!.sync!(signal()))).toMatchObject({ reason: 'blocked-here', message });
+      expect(syncPlace()).toBe('worker');
+      expect(m.stats().requests).toEqual([]);
+    });
   });
 
   it('a worker that fails on its own moves syncs to the page', async () => {

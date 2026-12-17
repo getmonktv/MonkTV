@@ -320,10 +320,13 @@ versions.
   seal table). The worker posts `end` after its sync settled, so every turn is free by then; an abort it does not answer
   within 1 s (`STOP_MS`) terminates it. It first reads back a value the page stored once (the same storage; once, so
   a full store refuses no write before a sync frees room). One that cannot start, is not ready in 15 s, sees other
-  storage, whose page cannot store that value, or fails for a reason that is not the server's (`blocked-here` too,
-  on a page that is not http(s)) moves syncs to the page for the rest of the run (`syncPlace()`: `'worker'`, `'page'`,
-  undefined where there is no worker) and rejects with an AbortError, which the app takes as a move: that source is due
-  again, in the page. What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a
+  storage, whose page cannot store that value, or fails for a reason that is not the server's moves syncs to the page
+  for the rest of the run (`syncPlace()`: `'worker'`, `'page'`, undefined where there is no worker) and rejects with an
+  AbortError, which the app takes as a move: that source is due again, in the page. On a page that is not http(s)
+  (file://) a worker may not reach other origins where its page may, and a browser says `blocked-here` of that and of
+  a server that is down alike: a worker that ends so before any server answered it hands that sync to the page, and
+  only a page that gets further (an answer, a list) moves syncs there; a page that fails the same way gives the
+  server's failure, so an outage leaves the worker in use. What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a
   SourceError's fixed text.
 - **Guide status** (`GuideStatus`, kv `guideStatus`, kinds with `setGuide`): each sync records where the guide links
   came from (`ListKind.lists` gives `GuideLinks`: the user's, the panel's xmltv.php, the playlist's url-tvg, or none),

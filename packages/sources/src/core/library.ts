@@ -157,8 +157,14 @@ export function relaySteps(f: typeof relay): void {
   relay = f;
 }
 
-/** Runs a source's sync somewhere else and settles when it has stopped there (core/thread). */
-type RemoteSync = (entry: SourceEntry, signal: AbortSignal, progress: (p: SyncProgress) => void) => Promise<void>;
+/** Runs a source's sync somewhere else and settles when it has stopped there (core/thread); `here` runs it in the
+ *  page instead. */
+type RemoteSync = (
+  entry: SourceEntry,
+  signal: AbortSignal,
+  progress: (p: SyncProgress) => void,
+  here: () => Promise<void>,
+) => Promise<void>;
 let remote: RemoteSync | undefined;
 let place: 'worker' | 'page' | undefined;
 /** Where syncs run: 'worker', 'page' (the worker failed in this run of the app), undefined where the build has no
@@ -556,7 +562,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
       await kvSet(id, COUNTS, meter.counts).catch(() => undefined);
     };
     // The same slots either way: ready(), wipe and a second sync of the source wait for the remote run as for this one.
-    const run = remote && place === 'worker' ? remote(entry, signal, progress || (() => undefined)) : here();
+    const run = remote && place === 'worker' ? remote(entry, signal, progress || (() => undefined), here) : here();
     run.then(undefined, () => meter.stop());
     st.sync = run;
     const clear = (): void => {
