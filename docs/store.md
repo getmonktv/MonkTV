@@ -91,13 +91,14 @@ The app collects no data and has no account, ads or in-app purchases.
 
 ## Still to do
 
-- **Everywhere**: a support e-mail (owner). The privacy page (https://getmonktv.github.io/website/privacy/) is in
-  Settings › About › Privacy policy: opened in the browser, or as a QR code on a TV (Google Play wants it in the app).
+- **Everywhere**: the support e-mail is getmonktv@gmail.com, also on the privacy page. The privacy page
+  (https://getmonktv.github.io/website/privacy/) is in Settings › About › Privacy policy: opened in the browser, or as a
+  QR code on a TV (Google Play wants it in the app).
 - **EU stores (Apple, Google)**: declare non-trader. It holds while the app earns nothing through the store; a paid
   account sold later makes the publisher a trader, whose address and phone are shown.
 - **LG**: the 400×400 store icon; the tile colour: LG rejects an icon whose background differs from it, and the webOS
   icon's tile is a gradient (#201B17 to #0F0D0B), so either a flat tile for webOS or the risk; the UX scenario on
-  LG's template; a dedicated account e-mail (the store's API shows it).
+  LG's template; the account's e-mail, which the store's API shows: getmonktv@gmail.com, not a personal one.
 - **Google Play**: the 512×512 icon (full square), the 1024×500 feature graphic, phone screenshots at an accepted
   ratio, the 12-tester closed test.
 - **Amazon**: the 1280×720 Fire TV icon and the 1920×1080 background with the logo inside Amazon's safe areas

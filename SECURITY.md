@@ -6,9 +6,8 @@ security issue.
 
 ## Report a vulnerability
 
-Use GitHub's private reporting: the repository's **Security** tab, then **Report a vulnerability**. Please do not open
-a public issue, and never include working credentials, playlist URLs or MAC addresses: describe how to reproduce it
-with the mock servers in `tests/` if you can.
+Write to getmonktv@gmail.com. Please do not open a public issue, and never include working credentials, playlist URLs
+or MAC addresses: describe how to reproduce it with the mock servers in `tests/` if you can.
 
 We answer within a week. Fixes go into the next release, and we credit the reporter unless they ask us not to.
 

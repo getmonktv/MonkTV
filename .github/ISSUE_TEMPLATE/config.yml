@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security issue
-    url: https://github.com/getmonktv/MonkTV/security/advisories/new
-    about: Report it privately, never in a public issue.
+    url: https://github.com/getmonktv/MonkTV/blob/main/SECURITY.md
+    about: Report it privately by e-mail to getmonktv@gmail.com, never in a public issue.
