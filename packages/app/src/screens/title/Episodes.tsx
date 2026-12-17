@@ -6,6 +6,8 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
 import {
+  SideArrows,
+  useSideArrows,
   focusScrolls,
   Fade,
   media,
@@ -281,6 +283,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   // Seasons: the focus applies after a short rest (a held key does not load every season), OK applies at once.
   const rest = useRailRest(onSeason);
   const pills = useRef<ScrollViewInstance>(null);
+  const side = useSideArrows(pills);
   const pillBox = useRef<Array<{ x: number; w: number }>>([]);
   const pillView = useRef({ x: 0, w: 0 });
   /** Scrolls the season row only as far as needed to show pill `i` whole. */
@@ -346,10 +349,13 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
             scrollEventThrottle={64}
             onLayout={(e) => {
               pillView.current.w = e.nativeEvent.layout.width;
+              side.onLayout(e);
             }}
             onScroll={(e) => {
               pillView.current.x = e.nativeEvent.contentOffset.x;
+              side.onScroll(e);
             }}
+            onContentSizeChange={side.onContentSizeChange}
             contentContainerStyle={{
               paddingLeft: u.gutter,
               paddingRight: u.gutter,
@@ -378,6 +384,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
               </View>
             ))}
           </ScrollView>
+          <SideArrows state={side} inset={u.gutter} />
         </FocusGroup>
       ) : p.seasonsPending ? (
         <Pulse

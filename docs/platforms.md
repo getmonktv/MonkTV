@@ -557,8 +557,8 @@ No official documentation could be read; the store takes only partners' hosted H
      on that key): OK goes to the focused control only while the pointer is on it, and the key and its click press
      once (`ui/keyRest` `okGoesToFocus`, `ui/press` `firstOfTwin`);
    - a focus moved by hovering never scrolls (`focusScrolls`): the page and its rows stay under the pointer;
-   - the wheel scrolls the page; rows get arrow buttons at their ends while the pointer shows, dimmed where the row
-     ends, that turn a screenful (done: `ui/Row`);
+   - the wheel scrolls the page; every sideways list gets arrow buttons at its ends while the pointer shows, dimmed
+     where it ends, that turn it (done: `ui/SideArrows`, on the rows, the cast, the seasons and the avatar picker);
    - an arrow key hides the pointer (webOS's `cursorStateChange`; a mouse's next real move shows it again, a scroll
      under a still pointer does not).
 4. **Back** goes back one step. On Home, Back opens our own exit dialog, and only Yes exits: `tizen…exit()`, `window.close()` on webOS 22 and older, `Hisense_Exit()` on VIDAA. On webOS 23+ Back on Home leaves to Home at once, not yet tried on such a set (`platformBack()`). Never take a long press of Back or Exit; never draw a close button.

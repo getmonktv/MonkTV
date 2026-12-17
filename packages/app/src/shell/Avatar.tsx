@@ -9,6 +9,8 @@ import { Picture, lru, platform } from '../platform';
 import { AVATAR_COLORS, AVATAR_GROUPS, profiles, type AvatarId, type Profile } from '../state';
 import { avatarArt } from '../ui/avatars';
 import {
+  SideArrows,
+  useSideArrows,
   AvatarArt,
   font,
   Button,
@@ -194,6 +196,7 @@ function AvatarRow({
   const step = cell + gap;
   const tile = tileOf(cell);
   const scroll = useRef<ScrollViewInstance>(null);
+  const side = useSideArrows(scroll);
   const view = useRef({ x: 0, w: 0 });
   const reveal = (i: number): void => {
     if (!focusScrolls()) return;
@@ -208,49 +211,55 @@ function AvatarRow({
       <Text variant="caption" tone="ash" style={{ marginLeft: u.size(2, 8) }}>
         {label}
       </Text>
-      <ScrollView
-        ref={scroll}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={64}
-        onLayout={(e) => {
-          view.current.w = e.nativeEvent.layout.width;
-        }}
-        onScroll={(e) => {
-          view.current.x = e.nativeEvent.contentOffset.x;
-        }}
-        contentContainerStyle={{ padding: pad }}
-      >
-        {items.map((c, i) => {
-          const on = c === value;
-          const d = draw(c, cell);
-          return (
-            <Focusable
-              key={avatarKey(c)}
-              focusKey={avatarKey(c)}
-              testID={`profile-${avatarKey(c)}`}
-              label={d.label}
-              checked={on}
-              ringRadius={tile.borderRadius + u.ringGap}
-              onFocus={() => reveal(i)}
-              onPress={() => onPick(c)}
-              style={{ width: cell, height: cell, marginRight: i < items.length - 1 ? gap : 0 }}
-            >
-              {d.art}
-              {/* The chosen picture: a 1.5 px edge in the text colour (docs/design.md › Components). */}
-              {on ? (
-                <View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone },
-                  ]}
-                  testID="avatar-chosen"
-                />
-              ) : null}
-            </Focusable>
-          );
-        })}
-      </ScrollView>
+      <View>
+        <ScrollView
+          ref={scroll}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={64}
+          onLayout={(e) => {
+            view.current.w = e.nativeEvent.layout.width;
+            side.onLayout(e);
+          }}
+          onScroll={(e) => {
+            view.current.x = e.nativeEvent.contentOffset.x;
+            side.onScroll(e);
+          }}
+          onContentSizeChange={side.onContentSizeChange}
+          contentContainerStyle={{ padding: pad }}
+        >
+          {items.map((c, i) => {
+            const on = c === value;
+            const d = draw(c, cell);
+            return (
+              <Focusable
+                key={avatarKey(c)}
+                focusKey={avatarKey(c)}
+                testID={`profile-${avatarKey(c)}`}
+                label={d.label}
+                checked={on}
+                ringRadius={tile.borderRadius + u.ringGap}
+                onFocus={() => reveal(i)}
+                onPress={() => onPick(c)}
+                style={{ width: cell, height: cell, marginRight: i < items.length - 1 ? gap : 0 }}
+              >
+                {d.art}
+                {/* The chosen picture: a 1.5 px edge in the text colour (docs/design.md › Components). */}
+                {on ? (
+                  <View
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { borderRadius: tile.borderRadius, borderWidth: 1.5, borderColor: color.bone },
+                    ]}
+                    testID="avatar-chosen"
+                  />
+                ) : null}
+              </Focusable>
+            );
+          })}
+        </ScrollView>
+        <SideArrows state={side} inset={pad} />
+      </View>
     </View>
   );
 }

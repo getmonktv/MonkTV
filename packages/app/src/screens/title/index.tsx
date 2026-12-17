@@ -30,6 +30,8 @@ import {
   useAvailable,
 } from '../../state';
 import {
+  SideArrows,
+  useSideArrows,
   focusScrolls,
   Appear,
   BackButton,
@@ -989,6 +991,7 @@ const Cast = memo(function Cast({
   const pad = castPad(u);
   const line = u.type.caption.lineHeight as number;
   const scroll = useRef<ScrollViewInstance>(null);
+  const side = useSideArrows(scroll);
   const step = w + u.gap;
   // As a row: glides for a step of 3 people or fewer, unless a key is held.
   const last = useRef(-1);
@@ -1039,6 +1042,10 @@ const Cast = memo(function Cast({
               ref={scroll}
               horizontal
               showsHorizontalScrollIndicator={false}
+              scrollEventThrottle={64}
+              onScroll={side.onScroll}
+              onLayout={side.onLayout}
+              onContentSizeChange={side.onContentSizeChange}
               // The ring's room inside, and as much out, so nothing moves.
               style={{ marginVertical: -pad }}
               contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter, paddingVertical: pad }}
@@ -1056,6 +1063,7 @@ const Cast = memo(function Cast({
                 />
               ))}
             </ScrollView>
+            <SideArrows state={side} top={w / 2} inset={u.gutter} />
           </FocusGroup>
         </Appear>
       )}
