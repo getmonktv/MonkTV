@@ -172,6 +172,28 @@ async function takeTurn(origin: string, signal: AbortSignal, force: boolean): Pr
   return free;
 }
 
+/** One request per server and the refusals, for every request of this package. A sync worker borrows the page's
+ *  (core/thread), so the rules hold across both. */
+export interface Lane {
+  /** The refusal check (unless forced), then the server's turn; gives the function that frees it. A refused request
+   *  is not queued and does not count as a start: nothing reaches the server. */
+  enter(scope: string, origin: string, force: boolean, signal: AbortSignal): Promise<() => void>;
+  /** Hears every answer's status, forced or not: 401/403/429/503 keep the scope away from the server. */
+  note(scope: string, origin: string, status: number, retryAfter: string | null): void;
+}
+
+export const localLane: Lane = {
+  async enter(scope, origin, force, signal) {
+    if (!force) honourRefusal(scope, origin);
+    return takeTurn(origin, signal, force);
+  },
+  note: noteRefusal,
+};
+let lane = localLane;
+export function useLane(l: Lane): void {
+  lane = l;
+}
+
 const pageIsHttps = (): boolean => {
   const loc = (globalThis as { location?: { protocol?: string } }).location;
   return !!loc && loc.protocol === 'https:';
@@ -204,8 +226,6 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
   if (web && u.scheme === 'http' && pageIsHttps())
     throw new SourceError('blocked-here', 'An https page cannot reach an http:// server. Open the app over http://.');
   const scope = o.scope ?? '';
-  // A refused request is not queued and does not count as a start: nothing reaches the server.
-  if (!o.force) honourRefusal(scope, u.origin);
   let free = (): void => undefined;
 
   const ac = new AbortController();
@@ -216,7 +236,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let res: Response;
   try {
-    free = await takeTurn(u.origin, o.signal, !!o.force);
+    free = await lane.enter(scope, u.origin, !!o.force, o.signal);
     o.signal.addEventListener('abort', onAbort);
     timer = setTimeout(() => {
       timedOut = true;
@@ -250,7 +270,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
 
   const status = res.status;
   // Forced or not, the answer is remembered: the background requests of this scope then leave the server alone.
-  noteRefusal(scope, u.origin, status, res.headers.get('retry-after'));
+  lane.note(scope, u.origin, status, res.headers.get('retry-after'));
   const end = (): void => {
     free();
     o.signal.removeEventListener('abort', onAbort);

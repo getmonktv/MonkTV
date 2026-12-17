@@ -41,12 +41,19 @@ function names(id: string): Promise<Set<string>> {
   return s.names || (s.names = platform.kv.get<string[]>(kvKey(id, MANIFEST)).then((l) => new Set(l ?? [])));
 }
 
-async function record(id: string, name: string): Promise<void> {
+/** Where names go instead of the manifest: a sync worker's go to the page, the manifest's only writer (core/thread). */
+let recorder: ((id: string, name: string) => Promise<void>) | undefined;
+export function recordVia(f: typeof recorder): void {
+  recorder = f;
+}
+
+/** Adds a name to the manifest before its value is written, so a wipe finds it. */
+export async function record(id: string, name: string): Promise<void> {
   if (state(id).gone) throw abortError();
   const set = await names(id);
   if (set.has(name)) return;
   set.add(name);
-  await platform.kv.set(kvKey(id, MANIFEST), Array.from(set));
+  await (recorder ? recorder(id, name) : platform.kv.set(kvKey(id, MANIFEST), Array.from(set)));
 }
 
 export function kvGet<T>(id: string, name: string): Promise<T | undefined> {
