@@ -154,7 +154,11 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   where the engine cannot tell why), and the Play walk decides what comes next, after the confirmed close. Before the first data `<video>` gives a
   refusal (403, 458), no answer, a page and a stream it cannot decode the same code 4 and events, and Chromium leaves
   the message empty for a stream from another origin (measured 17 Dec, Chromium 151): only a decode error or a message
-  naming a codec is `unsupported`, the rest `unknown`. webOS: everything in LG's pipeline, no
+  naming a codec is `unsupported`, the rest `unknown`. A link that does not say its format (`other`): where the
+  add-on runs, its one `fetch` is the stream's first request (`firstAnswer`, read as on Android: `answerKind`); a
+  playlist goes to hls.js as the answer to its first load, TS and FLV go on in mpegts.js on that same request, and
+  DASH or other media fail as `unsupported` (no DASH player in a browser; `<video>` would need a second request).
+  Without an add-on (webOS) a TV's `<video>` takes it. webOS: everything in LG's pipeline, no
   add-on, speed hidden (LG: rates other than 1.0 not supported). VIDAA: MPEG-TS in its own player where its
   `<video>` answers `video/mp2t` (its MSE shows no broadcast H.264 without IDR frames), HLS and the rest as the web. Samsung has its own engine (AVPlay, below). Web and VIDAA: hls.js and mpegts.js wherever MSE
   exists, `<video>` HLS only without MSE: a browser's own HLS hides the status and asks again around a refusal (WebKit,

@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  answerKind,
   behindLive,
   createPlayback,
   type Engine,
@@ -1422,6 +1423,23 @@ describe('notMedia', () => {
     expect(notMedia('ts', null, new Uint8Array(400).fill(1))).toMatch(/MPEG-TS/);
     expect(notMedia('ts', null, new Uint8Array(0))).toMatch(/nothing/);
     expect(notMedia('hls', 'text/plain', undefined)).toBeUndefined();
+  });
+});
+
+describe('answerKind', () => {
+  const text = (t: string) => new TextEncoder().encode(t);
+  it('tells a playlist, a manifest and media apart from the first answer', () => {
+    expect(answerKind('application/vnd.apple.mpegurl', new Uint8Array(0))).toBe('hls');
+    expect(answerKind('text/plain', text('\uFEFF\n#EXTM3U\n#EXT-X-VERSION:3'))).toBe('hls'); // a byte order mark
+    expect(answerKind('application/dash+xml', new Uint8Array(0))).toBe('dash');
+    expect(answerKind(null, text('<?xml version="1.0"?>\n<MPD xmlns="urn:mpeg:dash:schema:mpd:2011">'))).toBe('dash');
+    expect(answerKind('video/x-flv', text('FLV\x01\x05'))).toBe('flv');
+    const ts = new Uint8Array(400);
+    ts[0] = 0x47;
+    ts[188] = 0x47;
+    expect(answerKind('application/octet-stream', ts)).toBe('ts');
+    expect(answerKind('text/html', text('<html><body>Max connections</body></html>'))).toBe('media');
+    expect(answerKind(null, new Uint8Array(400).fill(1))).toBe('media');
   });
 });
 

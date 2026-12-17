@@ -535,6 +535,13 @@ async function fakePanel(page: Page, refuse: (path: string) => boolean) {
     if (/^v\d\/index\.m3u8$/.test(path)) return reply(200, 'application/vnd.apple.mpegurl', variant);
     const seg = /^v\d\/(s_\d{3}\.ts)$/.exec(path)?.[1];
     if (seg) return reply(200, 'video/mp2t', readFileSync(join(MEDIA, 'hls_live_src', seg)));
+    // Links that do not say their format (Format 'other'): a playlist sent as text/plain, TS, FLV, a DASH manifest.
+    if (path === 'alt/play') return reply(200, 'text/plain', readFileSync(join(MEDIA, 'hls_ts/master.m3u8')));
+    if (path === 'play/ts') return reply(200, 'application/octet-stream', readFileSync(join(MEDIA, 'ts_h264_aac.ts')));
+    if (path === 'play/flv') return reply(200, 'video/x-flv', readFileSync(join(MEDIA, 'flv_h264_aac.flv')));
+    if (path === 'play/dash')
+      return reply(200, 'application/dash+xml', readFileSync(join(MEDIA, 'dash_h264/manifest.mpd')));
+    if (path === 'play/text') return reply(200, 'text/plain', 'Max connections reached');
     // A VOD master with alternate audio renditions (EXT-X-MEDIA), as the repo's test stream has it.
     const alt = /^alt\/([\w.]+)$/.exec(path)?.[1];
     if (alt)
@@ -616,6 +623,43 @@ test('TS: an "already connected" placeholder video or a page is a refusal, not a
     const r = await result(page, await open(page, `${mock.url}/__fake/${path}`, 'ts', true));
     expect(r).toMatchObject({ ok: false, failure: { reason: 'refused' } });
   }
+});
+
+test('a link that does not say its format: its first answer picks the engine, and is the only request for it', async ({
+  page,
+}) => {
+  await harness(page);
+  const log = await fakePanel(page, () => false);
+  const once = (path: string) => log.filter((x) => x.path === path).length;
+  for (const [path, live] of [
+    ['alt/play', false],
+    // Files: a live stream that ends has dropped.
+    ['play/ts', false],
+    ['play/flv', false],
+  ] as const) {
+    const r = await result(page, await open(page, `${mock.url}/__fake/${path}`, 'other', live));
+    expect(r, path).toEqual({ ok: true });
+    // Headless WebKit buffers but its clock stays near 0, as with the HLS test stream played as such (test below).
+    if (webkit())
+      await page.waitForFunction(() => document.querySelector('video')!.readyState >= 3, undefined, {
+        timeout: 15_000,
+      });
+    else
+      await page.waitForFunction(() => document.querySelector('video')!.currentTime > 1, undefined, {
+        timeout: 15_000,
+      });
+    expect(once(path), path).toBe(1);
+  }
+  // The playlist's renditions resolve against its link, as they would after a .m3u8.
+  expect(log.some((x) => /^alt\/.*\.ts$/.test(x.path))).toBe(true);
+  // No DASH player in a browser: said before anything else is asked. A text answer is a refusal.
+  const dash = await result(page, await open(page, `${mock.url}/__fake/play/dash`, 'other', true));
+  expect(dash).toMatchObject({ ok: false, failure: { reason: 'unsupported' } });
+  expect(log.filter((x) => /^dash|chunk|init/.test(x.path))).toEqual([]);
+  const text = await result(page, await open(page, `${mock.url}/__fake/play/text`, 'other', true));
+  expect(text).toMatchObject({ ok: false, failure: { reason: 'refused' } });
+  expect(once('play/dash') + once('play/text')).toBe(2);
+  await page.evaluate(() => (window as any).H.playback.close());
 });
 
 test('two tabs that open at the same moment never stream at once', async ({ browser }) => {

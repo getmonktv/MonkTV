@@ -56,8 +56,9 @@ export interface Run extends Omit<Running, 'stop'> {
 export interface AddOn {
   /** Static: whether it plays this format here. */
   takes(f: Format): boolean;
-  /** Loads its library, or throws a StreamError for what it cannot start; then starts on the engine's <video>. */
-  load(stream: Stream): Promise<(c: Ctx) => Run>;
+  /** Loads its library, or throws a StreamError for what it cannot start; then starts on the engine's <video>.
+   *  `signal`: the open was superseded, and whatever load opened closes. */
+  load(stream: Stream, signal: AbortSignal): Promise<(c: Ctx) => Run>;
 }
 /** What a build adds to the <video> (`#web-extra`). */
 export interface Extra {
@@ -288,6 +289,10 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
         return canPlay('video/mp4') && !overlapsRanges() ? 'video' : undefined;
       case 'mkv':
         return (canPlay('video/x-matroska') || platform.isTV) && !overlapsRanges() ? 'video' : undefined;
+      // A link that does not say its format: the add-on's first request finds out (mse.ts firstAnswer). Without one, a
+      // TV's <video> sends it to the set's own pipeline, which reads it.
+      case 'other':
+        return addOn?.takes(f) ? addOn : platform.isTV ? 'video' : undefined;
       // AVI, FLV, WMV and the like: no browser plays them, and <video> reports that only as a vague error after opening.
       default:
         return undefined;
@@ -296,7 +301,8 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
   /** Worked out once per format: none of it changes while the page lives, and the title page asks for every source it
    *  sorts. */
   const known: Partial<Record<Format, Support>> = {};
-  const support = (f: Format): Support => (known[f] ??= !playerOf(f) ? 'no' : f === 'mkv' ? 'maybe' : 'yes');
+  const support = (f: Format): Support =>
+    (known[f] ??= !playerOf(f) ? 'no' : f === 'mkv' || f === 'other' ? 'maybe' : 'yes');
   const controls: Controls = { ...CONTROLS, ...own };
 
   let video: HTMLVideoElement | null = null;
@@ -385,7 +391,7 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
     const guessed = stream.format === 'mkv' && !canPlay('video/x-matroska');
     if (!by)
       throw new StreamError('unsupported', `This browser cannot play ${stream.format} streams`, undefined, 'format');
-    const start = by === 'video' ? undefined : await by.load(stream);
+    const start = by === 'video' ? undefined : await by.load(stream, signal);
     if (signal.aborted) throw new StreamError('network', 'Aborted');
 
     return new Promise<void>((resolve, reject) => {

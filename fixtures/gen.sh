@@ -15,6 +15,7 @@ X264="-c:v libx264 -preset veryfast -profile:v main -pix_fmt yuv420p -g 50 -keyi
 echo "mp4 h264/aac";   $FF -f lavfi -i "$SRC_V" -f lavfi -i "$TONE" $X264 -c:a aac -b:a 96k -movflags +faststart mp4_h264_aac.mp4
 echo "webm vp9/opus";  $FF -f lavfi -i "$SRC_V" -f lavfi -i "$TONE" -c:v libvpx-vp9 -b:v 600k -deadline realtime -cpu-used 8 -c:a libopus webm_vp9_opus.webm
 echo "ts h264/aac";    $FF -i mp4_h264_aac.mp4 -c copy -f mpegts ts_h264_aac.ts
+echo "flv h264/aac";   $FF -i mp4_h264_aac.mp4 -c copy -f flv flv_h264_aac.flv
 
 echo "hls ts segments for the live window"
 rm -rf hls_live_src && mkdir -p hls_live_src

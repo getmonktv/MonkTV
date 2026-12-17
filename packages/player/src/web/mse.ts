@@ -2,8 +2,8 @@
 // both through MSE. In the web, VIDAA and Tizen builds (`#web-extra` in package.json); the webOS build carries neither.
 // Both close synchronously (XHR/fetch abort), never retry and never load ahead.
 import type HlsType from 'hls.js';
-import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
-import { httpError, notMedia } from '../gate';
+import type { ErrorData, LoaderConfig, LoadPolicy, PlaylistLoaderConstructor } from 'hls.js';
+import { answerKind, httpError, notMedia } from '../gate';
 import { isFile } from '../subtitles';
 import { LIVE_BUFFER_S, StreamError } from '../types';
 import type { Format, Track } from '../types';
@@ -111,6 +111,98 @@ function hlsFailure(d: ErrorData): StreamError {
   return new StreamError('unsupported', 'This device cannot play the stream', undefined, 'format');
 }
 
+// ---------- a link that does not say its format: its first answer says, and is handed on ----------
+/** Enough of an answer to tell a playlist, a manifest and media apart; a playlist larger than PLAYLIST_MAX is none. */
+const SNIFF = 512;
+const PLAYLIST_MAX = 4 << 20;
+/** The one request of a link of Format 'other', opened by `firstAnswer` and handed to the engine its bytes chose: a
+ *  playlist read whole (it ends), or media still open after its first bytes. */
+interface Answer {
+  kind: 'hls' | 'ts' | 'flv';
+  /** Where it landed after redirects: a playlist's relative URLs resolve against it. */
+  landed: string;
+  head: Uint8Array;
+  text?: string;
+  reader?: ReadableStreamDefaultReader<Uint8Array>;
+  ac: AbortController;
+  /** Taken by the engine that plays it; until then an abort cancels it. */
+  taken: boolean;
+}
+
+const join = (parts: Uint8Array[], n: number) => {
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+};
+
+async function firstAnswer(url: string, signal: AbortSignal): Promise<Answer> {
+  const ac = new AbortController();
+  const abort = () => ac.abort();
+  signal.addEventListener('abort', abort);
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  const close = () => {
+    reader?.cancel().catch(() => undefined);
+    ac.abort();
+  };
+  try {
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac.signal }).catch(
+      () => {
+        throw new StreamError(
+          'network',
+          'The connection failed',
+          undefined,
+          !signal.aborted && online() ? 'cors' : undefined, // as mpegts.js's loader: no CORS, or the server is down
+        );
+      },
+    );
+    if (!res.ok || !res.body) {
+      res.body?.cancel().catch(() => undefined);
+      throw httpError(res.status);
+    }
+    const r = (reader = res.body.getReader());
+    const parts: Uint8Array[] = [];
+    let n = 0,
+      ended = false;
+    const more = async (limit: number) => {
+      while (n < limit && !ended) {
+        const c = await r.read();
+        if (c.done) ended = true;
+        else {
+          parts.push(c.value);
+          n += c.value.length;
+        }
+      }
+    };
+    await more(SNIFF);
+    let head = join(parts, n);
+    const ct = res.headers.get('Content-Type');
+    const kind = answerKind(ct, head);
+    if (kind === 'hls') {
+      await more(PLAYLIST_MAX + 1);
+      if (n > PLAYLIST_MAX) throw new StreamError('refused', 'The playlist is larger than 4 MB');
+      close();
+      return { kind, landed: res.url || url, head, text: new TextDecoder().decode(join(parts, n)), ac, taken: false };
+    }
+    if (kind === 'dash')
+      throw new StreamError('unsupported', 'This browser has no player for DASH streams', undefined, 'format');
+    const bad = notMedia(kind === 'ts' ? 'ts' : 'other', ct, head);
+    if (bad) throw new StreamError('refused', bad);
+    if (kind === 'media')
+      throw new StreamError('unsupported', 'This browser cannot play this stream from a link', undefined, 'format');
+    head = head.slice();
+    return { kind, landed: res.url || url, head, reader: r, ac, taken: false };
+  } catch (e) {
+    close();
+    throw signal.aborted ? new StreamError('network', 'Aborted') : e;
+  } finally {
+    signal.removeEventListener('abort', abort);
+  }
+}
+
 // ---------- mpegts.js: a loader that always aborts its fetch at once ----------
 // mpegts.js 1.8.2's FetchStreamLoader skips AbortController.abort() on Chrome while buffering and closes only when the
 // next chunk arrives: the old stream stayed open during a zap. This one aborts synchronously, checks the status and the
@@ -153,7 +245,7 @@ export function liveConfig(p: object): { liveSync: boolean } | undefined {
 
 /** `hold`: undefined to read on, or a promise to wait for first (the buffer ahead is full: the socket's own flow
  *  control then keeps the server waiting on the one connection, and memory stays bounded). */
-function abortingLoader(lib: MpegtsLib, format: Format, hold: () => Promise<void> | undefined) {
+function abortingLoader(lib: MpegtsLib, format: Format, hold: () => Promise<void> | undefined, answer?: Answer) {
   const S = lib.LoaderStatus,
     E = lib.LoaderErrors;
   return class AbortingLoader extends lib.BaseLoader {
@@ -183,23 +275,42 @@ function abortingLoader(lib: MpegtsLib, format: Format, hold: () => Promise<void
         this.onError?.(E.EXCEPTION, { code: -2, msg: NOT_MEDIA + why });
       };
       this._status = S.kConnecting;
-      fetch(ds.url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac.signal })
+      // The answer firstAnswer opened, checked already: its first bytes, then the rest of the same request.
+      const given = answer && !answer.taken ? answer : undefined;
+      if (given) {
+        given.taken = true;
+        given.ac.signal.addEventListener('abort', () => ac.abort());
+        ac.signal.addEventListener('abort', () => given.ac.abort());
+      }
+      const start = given
+        ? Promise.resolve({ ok: true, status: 200, body: null, headers: null, reader: given.reader!, head: given.head })
+        : fetch(ds.url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac.signal }).then((res) => ({
+            ok: res.ok,
+            status: res.status,
+            body: res.body,
+            headers: res.headers,
+            reader: res.body?.getReader(),
+            head: undefined as Uint8Array | undefined,
+          }));
+      start
         .then(async (res) => {
-          if (!res.ok || !res.body) {
+          if (!res.ok || !res.reader) {
             res.body?.cancel().catch(() => undefined);
             return fail(E.HTTP_STATUS_CODE_INVALID, res.status, 'HTTP status');
           }
-          const reader = res.body.getReader();
+          const reader = res.reader;
           let received = 0,
-            checked = false;
+            checked = !!res.head,
+            head = res.head;
           for (;;) {
-            const wait = checked ? hold() : undefined;
+            const wait = checked && !head ? hold() : undefined;
             if (wait) await wait;
             if (ac.signal.aborted) {
               reader.cancel().catch(() => undefined);
               return;
             }
-            const r = await reader.read();
+            const r: ReadableStreamReadResult<Uint8Array> = head ? { done: false, value: head } : await reader.read();
+            head = undefined;
             if (ac.signal.aborted) {
               reader.cancel().catch(() => undefined);
               return;
@@ -211,7 +322,7 @@ function abortingLoader(lib: MpegtsLib, format: Format, hold: () => Promise<void
             }
             if (!checked) {
               checked = true;
-              const bad = notMedia(format, res.headers.get('Content-Type'), r.value);
+              const bad = notMedia(format, res.headers?.get('Content-Type') ?? null, r.value);
               if (bad) {
                 reader.cancel().catch(() => undefined);
                 return refuse(bad);
@@ -247,10 +358,32 @@ function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamErr
   return new StreamError('unsupported', 'This device cannot decode the stream', undefined, 'format');
 }
 
-function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }: Ctx): Run {
+/** hls.js's playlist loader, which answers the first load of the link with the playlist firstAnswer read: no second
+ *  request for it. Every other load is hls.js's own. */
+function servedPlaylist(Hls: typeof HlsType, url: string, answer: Answer): PlaylistLoaderConstructor {
+  type Load = InstanceType<typeof Hls.DefaultConfig.loader>['load'];
+  // hls.js types its default loader for any context; as pLoader it only ever gets playlist contexts.
+  return class Served extends Hls.DefaultConfig.loader {
+    load(...[context, config, callbacks]: Parameters<Load>) {
+      if (answer.taken || context.url !== url) return super.load(context, config, callbacks);
+      answer.taken = true;
+      this.context = context;
+      const s = this.stats;
+      s.loading.start = s.loading.first = s.loading.end = performance.now();
+      s.loaded = s.total = answer.text!.length;
+      const data = { url: answer.landed, data: answer.text!, code: 200 };
+      Promise.resolve().then(() => {
+        if (this.context === context && !s.aborted) callbacks.onSuccess(data, s, context, null);
+      });
+    }
+  } as unknown as PlaylistLoaderConstructor;
+}
+
+function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }: Ctx, answer?: Answer): Run {
   const h = new Hls({
     ...HLS_CONFIG,
     ...(stream.live ? HLS_LIVE : {}),
+    ...(answer ? { pLoader: servedPlaylist(Hls, stream.url, answer) } : {}),
     errorController: strictErrors(Hls),
     startPosition: stream.startAt ?? -1,
   });
@@ -305,7 +438,7 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
   };
 }
 
-function mpegts(ts: MpegtsLib, { v, stream, side, on, state, emit, report, failed, done }: Ctx): Run {
+function mpegts(ts: MpegtsLib, { v, stream, side, on, state, emit, report, failed, done }: Ctx, answer?: Answer): Run {
   // mpegts.js logs to the console by itself, stream URLs (credentials) included: errors reach us as events instead.
   ts.LoggingControl.applyConfig({ enableAll: false });
   // isLive for every TS (live and catch-up): one request, no range or seek requests, no lazy-load reconnects. So a
@@ -327,7 +460,7 @@ function mpegts(ts: MpegtsLib, { v, stream, side, on, state, emit, report, faile
         });
   for (const ev of ['timeupdate', 'seeking', 'play']) on(v, ev, kick);
   const p = ts.createPlayer(
-    { type: 'mpegts', isLive: true, url: stream.url },
+    { type: answer?.kind === 'flv' ? 'flv' : 'mpegts', isLive: true, url: stream.url },
     {
       enableWorker: false,
       lazyLoad: false,
@@ -335,7 +468,7 @@ function mpegts(ts: MpegtsLib, { v, stream, side, on, state, emit, report, faile
       liveSync: stream.live,
       autoCleanupMaxBackwardDuration: TS_BACK_S,
       autoCleanupMinBackwardDuration: TS_BACK_S / 2,
-      customLoader: abortingLoader(ts, stream.format, hold),
+      customLoader: abortingLoader(ts, answer ? 'ts' : stream.format, hold, answer),
     },
   );
   // What it holds around the picture: the buffered range the picture is in, a little short of each end.
@@ -387,8 +520,31 @@ function mpegts(ts: MpegtsLib, { v, stream, side, on, state, emit, report, faile
 }
 
 const addOn: AddOn = {
-  takes: (f) => (f === 'hls' || f === 'ts') && !!mse()?.isTypeSupported(MP4_AVC),
-  async load(stream) {
+  // 'other': the first answer says which of the two plays it (firstAnswer).
+  takes: (f) => (f === 'hls' || f === 'ts' || f === 'other') && !!mse()?.isTypeSupported(MP4_AVC),
+  async load(stream, signal) {
+    if (stream.format === 'other') {
+      const a = await firstAnswer(stream.url, signal);
+      // Superseded before its engine took it: the answer closes with the open.
+      signal.addEventListener('abort', () => {
+        if (!a.taken) a.ac.abort();
+      });
+      if (a.kind === 'hls') {
+        const Hls = (await import('hls.js')).default;
+        return (c) => hls(Hls, c, a);
+      }
+      if (stream.startAt) {
+        a.ac.abort();
+        throw new StreamError(
+          'unsupported',
+          'This browser cannot start this stream at a position',
+          undefined,
+          'format',
+        );
+      }
+      const ts = ((await import('mpegts.js')) as unknown as { default: MpegtsLib }).default;
+      return (c) => mpegts(ts, c, a);
+    }
     if (stream.format === 'ts') {
       if (stream.startAt)
         throw new StreamError(

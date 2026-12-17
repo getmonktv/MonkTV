@@ -187,6 +187,22 @@ export function httpError(status: number): StreamError {
   return new StreamError('network', `HTTP ${status}: the server failed`, status);
 }
 
+/** What the first answer to a link that does not say its format is (Format 'other': a .php, an .mpd, no extension),
+ *  from its Content-Type and its first bytes. Android's FirstAnswer.kt and mpv's HttpSource read it the same way. */
+export function answerKind(contentType: string | null, head: Uint8Array): 'hls' | 'dash' | 'ts' | 'flv' | 'media' {
+  const ct = (contentType ?? '').split(';')[0]!.trim().toLowerCase();
+  if (/mpegurl$/.test(ct)) return 'hls'; // application/vnd.apple.mpegurl, application/x-mpegurl, audio/mpegurl
+  if (ct === 'application/dash+xml') return 'dash';
+  let i = head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? 3 : 0; // a UTF-8 byte order mark
+  while (i < head.length && head[i]! <= 0x20) i++;
+  const text = String.fromCharCode.apply(null, Array.from(head.subarray(i, i + 512)));
+  if (text.indexOf('#EXTM3U') === 0) return 'hls';
+  if (text[0] === '<' && text.indexOf('<MPD') >= 0) return 'dash';
+  if (head[0] === 0x46 && head[1] === 0x4c && head[2] === 0x56) return 'flv'; // "FLV"
+  if (!notMedia('ts', null, head)) return 'ts';
+  return 'media';
+}
+
 /** Why a response is not media of `format` (an HTML page, a placeholder video, an empty answer), or undefined. */
 export function notMedia(format: Format, contentType: string | null, head?: Uint8Array): string | undefined {
   const ct = (contentType ?? '').split(';')[0]!.trim().toLowerCase();
