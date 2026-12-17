@@ -1,7 +1,10 @@
-// Every DOM build (web, Tizen, webOS, VIDAA and the desktop's page): mount the app into #root.
+// Every DOM build (web, Tizen, webOS, VIDAA and the desktop's page): mount the app into #root, its sources syncing
+// in a worker.
 import { createRoot } from 'react-dom/client';
 import { App, configure } from '@monktv/app';
+import { setSyncWorker } from '@monktv/sources/thread';
 import '@monktv/app/fonts/allo.css';
+import SyncWorker from './sync-worker.ts?worker';
 
 // Allo in every web build (docs/design.md › Type). The first screen waits for its four weights (no text drawn twice),
 // never more than 1 s; a face that cannot load resolves at once with none.
@@ -28,4 +31,6 @@ configure({
   font: (fontWeight) => ({ fontFamily: 'Allo, sans-serif', fontWeight }),
   fontsReady,
 });
+// Sources sync in a worker in every build; not under the dev server, whose worker would get the page's platform.
+if (!import.meta.env.DEV) setSyncWorker(() => new SyncWorker());
 createRoot(document.getElementById('root')!).render(<App />);

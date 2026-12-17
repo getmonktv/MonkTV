@@ -55,6 +55,15 @@ const WEB_ENGINES: Marker[] = [
   ['hls.js', /hlsjs|Hls\.isSupported|enableWorker/],
   ['mpegts.js', /mpegts/],
 ];
+// The sync worker (apps/web/src/sync-worker.ts): in every web/TV build, its own file on the platform a worker can have,
+// so no renderer and no player engine (core-js's own code names `document` and `createElement`: not searched).
+const SYNC_WORKER = /^sync-worker-[\w-]+\.js$/;
+const SYNC_PROTOCOL: Marker = ['sync worker protocol', /sources:sync/];
+const WORKER_DENY: Marker[] = [
+  ['React DOM', /createRoot|__reactContainer/],
+  ['react-native-web', /react-native-web(?!view)/],
+  ...WEB_ENGINES,
+];
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
 // system's; voice search is expo-speech-recognition; phones play trailers from an extracted stream, else in a WebView), the native animation kit (CSS runs the
 // web and TVs), Liquid Glass and the system's tab bar (iOS).
@@ -147,6 +156,10 @@ for (const t of named.length ? (named as Target[]) : TARGETS) {
     const code = readFileSync(resolve(dir, f), 'utf8');
     for (const [label, re] of DENY[t]) if (re.test(code)) errs.push(`${f}: ${label}`);
   }
+  const worker = files.find((f) => SYNC_WORKER.test(f));
+  const workerCode = worker ? readFileSync(resolve(dir, worker), 'utf8') : '';
+  if (!SYNC_PROTOCOL[1].test(workerCode)) errs.push(`sync worker missing (${worker ?? 'no file'})`);
+  for (const [label, re] of WORKER_DENY) if (re.test(workerCode)) errs.push(`${worker}: ${label}`);
   // Its own markers must be there, or the search proves nothing.
   const all = files.map((f) => readFileSync(resolve(dir, f), 'utf8')).join('\n');
   for (const [label, re] of MARK[t]) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
@@ -158,7 +171,7 @@ for (const t of named.length ? (named as Target[]) : TARGETS) {
   if (errs.length) {
     failed++;
     console.error(`FAIL app ${t}:\n  ${errs.join('\n  ')}`);
-  } else console.log(`ok   app ${t}: ${files.length} chunks, no other target's code`);
+  } else console.log(`ok   app ${t}: ${files.length} chunks, no other target's code; a sync worker without DOM`);
 }
 if (named.length) process.exit(failed ? 1 : 0);
 
@@ -174,6 +187,7 @@ const NATIVE_DENY: Marker[] = [
   ['react-native-web', /react-native-web(?!view)/],
   ['indexedDB', /indexedDB/],
   ['localStorage', /localStorage/],
+  SYNC_PROTOCOL,
   ...MARK.tizen,
   ...MARK.webos,
   // Phones' WebView page loads YouTube's player too; the phone page is Android TV's as well (PHONE_INPUT).

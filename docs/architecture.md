@@ -310,19 +310,19 @@ versions.
   M3U parser resolves ids at the end from parallel arrays (a repeat is known only then). The XMLTV ingest keeps a
   channel's programmes as parallel arrays (`Progs`) with each title and description once, and drops them as the
   channel's block is made.
-- **Sync worker** (`@monktv/sources/thread`, only for builds that install it): `setSyncWorker(start)` runs each
-  `Source.sync` in a fresh worker (`serveSync` there, on `@monktv/platform/worker`: no DOM), terminated at the sync's
-  end, the only way a TV gives its memory back. `sync()` keeps its slots, so `ready()`, `removeSource` and a second
-  sync wait for the worker as for an in-page run. The page keeps what both must share: the lane of each server, its
-  spacing and the refusals (`Lane`: the worker borrows turns and reports 401/403/429/503), the key manifest (`record`:
-  the worker's names go to the page, so a wipe finds them all) and its memory (each step the worker reports drops
-  what it replaced, `synced`, and with each list the M3U seal table). The worker posts `end` after its sync settled,
-  so every turn is free by then; an abort it does not answer within 1 s (`STOP_MS`) terminates it. It first reads
-  back a value the page wrote (the same storage). One that cannot start, is not ready in 15 s, sees other storage, or
-  fails for a reason that is not the server's (`blocked-here` too, on a page that is not http(s)) moves syncs to the
-  page for the rest of the run (`syncPlace()`: `'worker'`, `'page'`, undefined where there is no worker) and rejects
-  with an AbortError, which the app takes as a move: that source is due again, in the page. What crosses holds no
-  credential: the entry, an origin, a status, a name, a step, progress, a
+- **Sync worker** (`@monktv/sources/thread`; `apps/web` installs it in every build, not under the dev server, whose
+  worker would get the page's platform): `setSyncWorker(start)` runs each `Source.sync` in a fresh worker (`serveSync`
+  there, on `@monktv/platform/worker`: no DOM), terminated at the sync's end, the only way a TV gives its memory back.
+  `sync()` keeps its slots, so `ready()`, `removeSource` and a second sync wait for the worker as for an in-page run.
+  The page keeps what both must share: the lane of each server, its spacing and the refusals (`Lane`: the worker borrows
+  turns and reports 401/403/429/503), the key manifest (`record`: the worker's names go to the page, so a wipe finds
+  them all) and its memory (each step the worker reports drops what it replaced, `synced`, and with each list the M3U
+  seal table). The worker posts `end` after its sync settled, so every turn is free by then; an abort it does not answer
+  within 1 s (`STOP_MS`) terminates it. It first reads back a value the page wrote (the same storage). One that cannot
+  start, is not ready in 15 s, sees other storage, or fails for a reason that is not the server's (`blocked-here` too,
+  on a page that is not http(s)) moves syncs to the page for the rest of the run (`syncPlace()`: `'worker'`, `'page'`,
+  undefined where there is no worker) and rejects with an AbortError, which the app takes as a move: that source is due
+  again, in the page. What crosses holds no credential: the entry, an origin, a status, a name, a step, progress, a
   SourceError's fixed text.
 - **Guide status** (`GuideStatus`, kv `guideStatus`, kinds with `setGuide`): each sync records where the guide links
   came from (`ListKind.lists` gives `GuideLinks`: the user's, the panel's xmltv.php, the playlist's url-tvg, or none),
@@ -901,13 +901,15 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
 
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or
   `Cookie`, so no Stalker.
-- TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
-  syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails
-  silently: react-native-web skips the measure, Legend List the scroll). core-js replaces JSON.parse with a JavaScript
-  parser below Chromium 114 and Array methods below 51 for what the app never uses: `src/legacy-natives.ts` keeps the
-  engine's (a webOS 3 set: 23 of 57 s of script in 90 s of use, keys answered in up to 3.9 s; JSON.parse of 1 MB ×5 in
-  the 38 snapshot 15.5 s → 0.14 s). react-native-web's `overflow: clip` (Chromium 90) is patched to `hidden`: older
-  engines drew a Text's lines past `numberOfLines` over what follows.
+- TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no
+  `crossorigin`. The sync worker is one too, lowered and polyfilled on its own (plugin-legacy handles no worker:
+  `vite.config.ts` `lowerWorker`); where it was tried, docs/platforms.md. es-check covers syntax only: feature-detect
+  missing APIs by hand, and run `scripts/old-engines.ts` (a missing DOM method fails silently: react-native-web skips
+  the measure, Legend List the scroll). core-js replaces JSON.parse with a JavaScript parser below Chromium 114 and
+  Array methods below 51 for what the app never uses: `src/legacy-natives.ts` keeps the engine's (a webOS 3 set: 23 of
+  57 s of script in 90 s of use, keys answered in up to 3.9 s; JSON.parse of 1 MB ×5 in the 38 snapshot 15.5 s →
+  0.14 s). react-native-web's `overflow: clip` (Chromium 90) is patched to `hidden`: older engines drew a Text's lines
+  past `numberOfLines` over what follows.
 - Chromium reads a variable font (`woff2-variations`) from 62, and the 38 snapshot refused fontsource's woff2. Allo
   1.2.4's release WOFF2 and OTF draw in the 38, 53 and 68 snapshots (a test page: the four weights, Italian accents and
   Cyrillic seen drawn), so every web build ships the release's WOFF2 only, unchanged. A subset or

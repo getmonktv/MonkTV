@@ -8,11 +8,15 @@
 //   fetch, AbortController, ResizeObserver), unminified. All three keep the engine's JSON and Array methods where
 //   core-js would replace them for nothing the app uses (src/legacy-natives.ts). VIDAA opens the files from a URL (http://, on the owner's
 //   network: it has no packaged apps).
+// - Every target: the sync worker (src/sync-worker.ts) is a classic script of its own, on @monktv/platform/worker
+//   (workerPlatform); on TVs lowered and given its own polyfills (lowerWorker), since plugin-legacy handles no worker.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { transformAsync } from '@babel/core';
 import {
+  build,
   defineConfig,
   defaultClientConditions,
   defaultServerConditions,
@@ -21,7 +25,7 @@ import {
   type Plugin,
 } from 'vite';
 import react from '@vitejs/plugin-react';
-import legacy from '@vitejs/plugin-legacy';
+import legacy, { detectPolyfills } from '@vitejs/plugin-legacy';
 import pkg from './package.json' with { type: 'json' };
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -83,6 +87,82 @@ const lowerToEs5 = (): Plugin => ({
     }
   },
 });
+
+/** The sync worker's platform (packages/platform/src/worker.ts: fetch and the page's storage, no DOM). The worker
+ *  resolves with the page's export conditions, which would give it the page's platform; a worker plugin's resolveId
+ *  is the one hook that changes the worker alone. */
+const workerPlatform = (): Plugin => ({
+  name: 'monktv-worker-platform',
+  enforce: 'pre',
+  resolveId(id, importer) {
+    return id === '@monktv/platform' ? this.resolve('@monktv/platform/worker', importer, { skipSelf: true }) : null;
+  },
+});
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+const PRELUDE = '\0monktv-worker-prelude';
+/** The sync worker on a TV's engine. Once its bundle is complete (oxc minifies after renderChunk and would write
+ *  modern syntax back), it is lowered as the page's chunks are (Chromium 38: ES5 by Babel, as plugin-legacy does; 68:
+ *  ES2017) and preceded by what its code uses and the engine lacks: legacy-natives first as in the page, the core-js
+ *  modules its lowered code calls for, and on 38 AbortController and fetch (webos3-polyfills.ts reads `window`, which a
+ *  worker has not). */
+const lowerWorker = (engine: 'chrome 38' | 'chrome 68'): Plugin => {
+  const lower = async (code: string, file: string): Promise<string> => {
+    if (engine === 'chrome 68')
+      return (
+        await transformWithEsbuild(code, file, { loader: 'js', target: 'es2017', format: 'iife', sourcemap: false })
+      ).code;
+    const r = await transformAsync(code, {
+      babelrc: false,
+      configFile: false,
+      cwd: HERE,
+      sourceType: 'script',
+      presets: [['@babel/preset-env', { targets: engine, modules: false }]],
+    });
+    if (!r?.code) throw new Error(`${file}: Babel gave no code`);
+    return r.code;
+  };
+  /** The imports, in order, as one classic script (plugin-legacy builds its polyfill chunk the same way). */
+  const prelude = async (imports: string[]): Promise<string> => {
+    const res = await build({
+      root: HERE,
+      configFile: false,
+      envDir: false,
+      logLevel: 'silent',
+      plugins: [
+        {
+          name: 'monktv-worker-prelude',
+          resolveId: (id) => (id === PRELUDE ? id : null),
+          load: (id) => (id === PRELUDE ? imports.map((i) => `import ${JSON.stringify(i)};`).join('\n') : null),
+        },
+      ],
+      build: {
+        write: false,
+        minify: engine === 'chrome 68',
+        rolldownOptions: { input: PRELUDE, output: { format: 'iife' } },
+      },
+    });
+    const out = Array.isArray(res) ? res[0] : res;
+    const chunk = out && 'output' in out ? out.output.find((c) => c.type === 'chunk') : undefined;
+    if (!chunk) throw new Error('the sync worker prelude did not build');
+    return lower(chunk.code, 'prelude.js');
+  };
+  return {
+    name: 'monktv-lower-worker',
+    apply: 'build',
+    async generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const code = await lower(chunk.code, chunk.fileName);
+        const found = new Set<string>();
+        await detectPolyfills(code, [engine], {}, found);
+        const webApis =
+          engine === 'chrome 38' ? ['abortcontroller-polyfill/dist/abortcontroller-polyfill-only', 'whatwg-fetch'] : [];
+        chunk.code = `${await prelude([natives, ...found, ...webApis])}\n${code}`;
+      }
+    },
+  };
+};
 
 /** The font's licence ships beside the files in every web build (docs/design.md › Type): licenses/OFL.txt. */
 const fontLicence = (): Plugin => ({
@@ -335,6 +415,14 @@ export default defineConfig(({ mode, command }) => {
       ...(target === 'web' ? [webManifest()] : []),
       ...(target === 'vidaa' ? [vidaaPhone()] : []),
     ],
+    // A classic script (a module worker would not start from file://), a fresh one for each source's sync.
+    worker: {
+      format: 'iife',
+      plugins: () => [
+        workerPlatform(),
+        ...(target === 'webos' ? [lowerWorker('chrome 38')] : tv ? [lowerWorker('chrome 68')] : []),
+      ],
+    },
     build: {
       outDir: `dist/${target}`,
       emptyOutDir: true,

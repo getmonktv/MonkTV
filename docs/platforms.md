@@ -436,6 +436,10 @@ on a detail.
 - **Resolution.** Design at 1920×1080; 1280×720 works through the viewport meta tag. Published apps are 16:9. [screen resolution](https://developer.samsung.com/smarttv/develop/guides/fundamentals/managing-screen-resolution.html)
 - **Text input.** Focusing an input opens the IME, and Enter opens it too. Back closes it, and from 2020 models so does Up at the top row. Its action key reads Done, or Go inside a form, or a search icon for `type=search`. [keyboard / IME](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html)
 - **Mouse.** Give on-screen Return and Exit buttons. A click outside an overlay closes it. Horizontal lists get arrow buttons for the pointer, dimmed at the ends. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
+- **A sync worker (Tizen 6.0, Chromium 76).** Seen on a UE50AU7170 with the hand-built ES5 copy of the sync worker
+  inside a `.wgt`: it starts from `file://` and synced a real source in 39.5 s while a 4K MKV played on AVPlay, which
+  kept its time. That panel's `active_cons` stayed at 1 (the film) through the lists, the guide and a 75 MB `get.php`:
+  it does not count downloads. The shipped build's worker (ES2017, `lowerWorker`) is not yet tried on a set.
 - **Chromium by year.** 2017 M47, 2018 M56, 2019 M63, 2020 M69, 2021 M76, 2022 M85, 2023 M94, 2024 M108, 2025 M120, 2026 M130. 2016 is WebKit. [web engine](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
 - **Store.** Seller Office is free with a Samsung account (18+), with an "Individual" seller group (no registration
   number); a free app pays nothing (Billing = Free). But a Public Seller publishes only in the United States: other
@@ -508,6 +512,14 @@ on a detail.
 - **Storage on webOS 3: ~20 MB** (seen on a webOS 3 set: `webkitTemporaryStorage` quota 19.9 MB; a big Xtream source's
   lists stored plain reached 21.9 MB, then every write failed with `QuotaExceededError` and syncs failed). Chromium 38
   has no CompressionStream: big values go gzipped with fflate.
+- **A sync worker (webOS 3).** Seen on a webOS 3 set (49UJ701V) with a hand-built copy of the sync worker: an ES5
+  worker file in the package starts from the `file://` page; it opens the page's IndexedDB (each reads the other's
+  writes) and its XHR reaches a panel on another origin. A worker there has TextDecoder, Promise, Map and Symbol, but no
+  fetch, AbortController or CompressionStream (the build's worker brings the first two: `lowerWorker`). A real source
+  (10,594 channels, 29,636 films, 7,508 series and their guide) synced in 126 s while a film played: the film never
+  waited and no page task passed 200 ms; under a 4K MKV, 135 s and one task of 328 ms. Available memory fell from 207
+  to 136 MB (80 MB under 4K) and came back only when the worker was terminated, so each sync has a fresh one. The
+  shipped build's worker (started by the SystemJS chunk, its prelude from `lowerWorker`) is not yet tried on a set.
 - **Store.** LG Seller Lounge takes Individual Sellers (a personal name, shown as Seller ID) as well as companies, with
   no fee and no country limit; the app has no price field, so it is free unless the seller signs a webOS Pay contract
   (Test Info: Billing and In-App Ad "Not applicable"). M3U/Xtream players are in the Italian store and still being
@@ -544,6 +556,8 @@ No official documentation could be read; the store takes only partners' hosted H
 - **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
 - **Input modes.** The built-in browser shows a mouse cursor; a home-screen tile gets D-pad focus. Support both.
 - **On-screen keyboard.** A window over the app (seen on a U06.12 TV): OK on a field opens it and the page loses the focus; it sends the page no keys while open; on confirm the field gets the focus back with the whole text (one `insertText` input event); a cancel gives the focus back with no text. So every key the page gets is the remote's, even in a field, and Back there is Backspace (8): MonkTV treats it as Back (`keyboardOverlay`). It drops input on some firmware: search after a pause or on OK. Long links go through "Type on your phone" (the computer serving the app relays the page).
+- **Sync worker.** Not tried on a set. The page is served over `http://`, so the worker is an ordinary same-origin one;
+  one that does not start leaves syncs in the page.
 - **Keys.** Back is Backspace 8 (some remotes send Escape 27); CH± is 427/428. These codes are in `packages/platform/src/dom/keys-vidaa.ts`, taken from community ports and never checked on a TV.
 
 ### MonkTV must
@@ -675,7 +689,9 @@ No official documentation could be read; the store takes only partners' hosted H
    - on Windows, the system caption buttons (snap layouts).
    - Not verified:
      - libmpv bypasses the OS media controls, so the shell must feed MPNowPlayingInfoCenter on macOS and SMTC on Windows itself;
-     - whether Qt WebEngine passes the mouse back button through is untested.
+     - whether Qt WebEngine passes the mouse back button through is untested;
+     - whether the sync worker, started from `file://`, gets the page's leave to reach other origins: if its requests
+       are refused (`blocked-here`), syncs move to the page.
 9. **Web**: Media Session metadata and handlers; PiP and full screen only from a user gesture.
    Done: PiP (the player's button) and the play, pause and ±10 s handlers (`player/src/web/browser.ts`); no metadata
    yet.
