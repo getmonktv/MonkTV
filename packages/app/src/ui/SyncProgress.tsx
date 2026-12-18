@@ -8,7 +8,7 @@ import { useSources } from '../state';
 import { Progress } from './Progress';
 import { syncText, syncWords } from './syncText';
 import { Mark } from './Mark';
-import { font, surface, useUi } from './theme';
+import { tabular, font, surface, useUi } from './theme';
 import { Text, type Tone } from './Text';
 
 /** The words, and the bar under them; `fallback` until the sync says how far it is. */
@@ -32,7 +32,7 @@ export const SyncLine = memo(function SyncLine({
   const gap = u.size(6, 10);
   return (
     <View>
-      <Text variant={variant} tone={tone} numberOfLines={1} testID={testID}>
+      <Text variant={variant} tone={tone} numberOfLines={1} style={tabular} testID={testID}>
         {p ? syncText(p, w, lang) : fallback}
       </Text>
       <View style={{ marginTop: gap }} testID={testID ? `${testID}-bar` : undefined}>

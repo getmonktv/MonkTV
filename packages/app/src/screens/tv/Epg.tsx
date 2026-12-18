@@ -11,6 +11,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { Guide, Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import {
+  tabular,
   Chip,
   font,
   Icon,
@@ -452,6 +453,7 @@ const Cell = memo(function Cell({
             numberOfLines={1}
             style={{
               ...font('500'),
+              ...tabular,
               letterSpacing: 0,
               textTransform: 'none',
               lineHeight: u.size(13, 20),
@@ -570,7 +572,7 @@ export const Ruler = memo(function Ruler({
                 paddingLeft: u.size(4, 24),
               }}
             >
-              <Text variant="caption" tone="ash" numberOfLines={1}>
+              <Text variant="caption" tone="ash" numberOfLines={1} style={tabular}>
                 {dayStart(tick) === tick
                   ? `${formatDay(tick, lang, 'short').split(' ')[0]} ${formatTime(tick, lang)}`
                   : formatTime(tick, lang)}

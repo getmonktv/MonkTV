@@ -5,6 +5,7 @@ export {
   surface,
   pe,
   font,
+  tabular,
   GROUNDS,
   GROUND,
   PIGMENTS,

@@ -14,6 +14,7 @@ import type { EpisodeRef } from '../../play';
 import { orderedSeasons } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
+  tabular,
   Busy,
   font,
   Button,
@@ -69,7 +70,7 @@ const bars = themed((u: Ui) => ({
   },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const },
   // At least a short time's room, so the bar keeps its place; longer times ("−1:20:15") widen it, never cut.
-  time: { minWidth: u.size(56, 130), flexShrink: 0, fontVariant: ['tabular-nums' as const] },
+  time: { minWidth: u.size(56, 130), flexShrink: 0, ...tabular },
   gap: u.size(10, 20),
 }));
 
@@ -124,11 +125,7 @@ const SeekTrack = memo(function SeekTrack({
         <View
           style={[pe.none, { position: 'absolute', left: pct, bottom: k, width: u.px(240), marginLeft: -u.px(120) }]}
         >
-          <Text
-            variant="caption"
-            style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}
-            testID="player-knob-time"
-          >
+          <Text variant="caption" style={{ textAlign: 'center', ...tabular }} testID="player-knob-time">
             {label}
           </Text>
         </View>
@@ -358,7 +355,7 @@ export const EndsAt = memo(function EndsAt({ variant }: { variant: AppTextProps[
   });
   if (end === undefined) return null;
   return (
-    <Text variant={variant} tone="ash" numberOfLines={1} testID="player-ends">
+    <Text variant={variant} tone="ash" numberOfLines={1} style={tabular} testID="player-ends">
       {t.endsAt.replace('{t}', formatTime(Math.floor(end / 1000), lang))}
     </Text>
   );
@@ -748,7 +745,7 @@ export const LiveBadge = memo(function LiveBadge(): ReactElement {
   return behind < 0 ? (
     <Chip label={t.live} tone="live" testID="player-live" />
   ) : (
-    <Text variant="caption" style={{ ...font('700'), fontVariant: ['tabular-nums'] }} testID="player-behind">
+    <Text variant="caption" style={{ ...font('700'), ...tabular }} testID="player-behind">
       {t.behind.replace('{t}', clock(behind))}
     </Text>
   );
@@ -784,7 +781,7 @@ export const LiveLine = memo(function LiveLine({
       <Text
         variant="caption"
         tone="ash"
-        style={{ marginLeft: u.size(10, 20), fontVariant: ['tabular-nums'] }}
+        style={{ marginLeft: u.size(10, 20), ...tabular }}
         testID="player-programme-time"
       >
         {`${clock(Math.floor(at))} / ${clock(total)}`}

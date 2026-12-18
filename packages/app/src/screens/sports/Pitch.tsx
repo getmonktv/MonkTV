@@ -6,7 +6,7 @@ import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
 import type { Lineup } from '@monktv/catalog';
-import { Text, color, font, useUi } from '../../ui';
+import { Text, color, font, tabular, useUi } from '../../ui';
 import { spots } from './model';
 
 /** A pitch's size in metres, as drawn. */
@@ -126,10 +126,7 @@ export const Pitch = memo(function Pitch({
                   borderColor: color.bone,
                 }}
               >
-                <Text
-                  variant="caption"
-                  style={[font('700'), { color: filled ? color.ink : color.bone, fontVariant: ['tabular-nums'] }]}
-                >
+                <Text variant="caption" style={[font('700'), { color: filled ? color.ink : color.bone, ...tabular }]}>
                   {player.jersey ?? ''}
                 </Text>
               </View>

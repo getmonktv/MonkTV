@@ -8,6 +8,7 @@ import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings, type Lang } from '../i18n';
 import { useUser } from '../state';
 import {
+  tabular,
   font,
   Button,
   Chip,
@@ -318,7 +319,7 @@ function Panel({
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {onAir ? <Chip label={t.schedule.onNow} tone="live" style={{ marginRight: s.gap / 2 }} /> : null}
         {note ? (
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
+          <Text variant="caption" tone="ash" numberOfLines={1} style={[tabular, { flexShrink: 1 }]}>
             {note}
           </Text>
         ) : null}
@@ -392,17 +393,13 @@ export function ProgrammeRow({
             <Text
               variant="caption"
               tone="ash"
-              style={{
-                position: 'absolute',
-                right: u.size(10, 16),
-                top: u.size(2, 4),
-              }}
+              style={[tabular, { position: 'absolute', right: u.size(10, 16), top: u.size(2, 4) }]}
             >
               {t.schedule.nowAt.replace('{time}', formatTime(now, lang))}
             </Text>
           </>
         ) : null}
-        <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time, fontVariant: ['tabular-nums'] }}>
+        <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time, ...tabular }}>
           {formatTime(p.start, lang)}
         </Text>
         <Text variant="body" tone={past ? 'ash' : 'bone'} numberOfLines={1} style={{ flex: 1, ...font('400') }}>

@@ -20,7 +20,7 @@ import { MotionView, useFrom, useLift } from './motion';
 import { Poster, TitleNote, Watched } from './Poster';
 import { Progress } from './Progress';
 import { CardFocus, Pressable, SINKS, usePress } from './press';
-import { font, OnMedia, color, media, motion, themed, useUi, type Ui } from './theme';
+import { font, tabular, OnMedia, color, media, motion, themed, useUi, type Ui } from './theme';
 import { SealNumber } from './SealNumber';
 import { Text } from './Text';
 
@@ -227,7 +227,7 @@ export const Card = memo(function Card({
                 fontSize: size.height * 0.26,
                 lineHeight: size.height * 0.34,
                 color: media.bone,
-                fontVariant: ['tabular-nums'],
+                ...tabular,
               },
             ]}
           >

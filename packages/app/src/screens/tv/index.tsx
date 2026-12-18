@@ -49,6 +49,7 @@ import { usePullSearch } from '../../shell/pull';
 import { closeGroup, openGroup, profiles, settings, useKids, user, useUser } from '../../state';
 import { moveName, toggleHidden } from '../../state/settings';
 import {
+  tabular,
   Appear,
   PageTitle,
   font,
@@ -1292,7 +1293,7 @@ function Band({
           <Text variant="title" numberOfLines={2} style={{ marginTop: u.px(8) }} testID="tv-title">
             {on ? on.title : nameAndQuality(channelLabel(row.channel).name).name}
           </Text>
-          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.px(8) }}>
+          <Text variant="body" tone="ash" numberOfLines={1} style={[tabular, { marginTop: u.px(8) }]}>
             {on
               ? [
                   `${formatTime(on.start, lang)} – ${formatTime(on.end, lang)}`,
@@ -1827,7 +1828,9 @@ function TimeSheet({
                 }}
                 testID={`time-${k}-${h}`}
               >
-                <Text variant="caption">{formatTime(atHour(day, h), lang)}</Text>
+                <Text variant="caption" style={tabular}>
+                  {formatTime(atHour(day, h), lang)}
+                </Text>
               </Pressable>
             ))}
           </View>

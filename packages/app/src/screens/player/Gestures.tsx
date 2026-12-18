@@ -16,7 +16,7 @@ import { playback, usePlayback } from '../../play';
 import { clock, useStrings } from '../../i18n';
 import { shellStrings } from '../../shell/strings';
 import { useHint } from '../../state';
-import { font, Icon, MotionView, Pressable, Text, media, pe, useFrom, useUi } from '../../ui';
+import { tabular, font, Icon, MotionView, Pressable, Text, media, pe, useFrom, useUi } from '../../ui';
 import { strings } from './strings';
 
 const SEEK_S = 10;
@@ -396,10 +396,10 @@ export function Gestures({
               borderColor: media.line2,
             }}
           >
-            <Text variant="title" style={font('700')} testID="player-scrub-by">
+            <Text variant="title" style={[font('700'), tabular]} testID="player-scrub-by">
               {signed(scrubbing.by)}
             </Text>
-            <Text variant="caption" tone="ash" style={{ marginTop: 2 }}>
+            <Text variant="caption" tone="ash" style={[tabular, { marginTop: 2 }]}>
               {`${clock(scrubbing.to)} / ${clock(scrubbing.duration)}`}
             </Text>
           </View>

@@ -175,7 +175,9 @@ except icons and labels of 19 px bold and up.
     weights, tracking 0.
   - Licence: Allo is OFL-1.1. Its `OFL.txt` ships beside the files in every build (`licenses/` on the web builds,
     the native assets, Vega's `assets/fonts`) and is listed in Settings › About › Licences.
-- **Numbers**: tabular figures (Allo's `tnum`) in the HUD, the guide and sync lines. Top 10 numerals: Allo 700,
+- **Numbers**: tabular figures (Allo's `tnum`, `tabular` in `ui/theme`) wherever a time or a number ticks or lines up:
+  the clocks (the menu's, the player's, when it ends), the HUD and the scrub, a programme's times in the guide, TV and
+  the player, the hour picker, sync lines, scores and the match's minute. Top 10 numerals: Allo 700,
   numeral at rest, text when their card is focused, sealed while it is pressed (Seal number).
 - One line of help at most under a title.
 

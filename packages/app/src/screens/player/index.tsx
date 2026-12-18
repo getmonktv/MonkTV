@@ -53,6 +53,7 @@ import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../.
 import { createNumberEntry, findByNumber, readRow } from '../../live/model';
 import { ChannelName, LogoPlate, NumberOverlay } from '../../live/parts';
 import {
+  tabular,
   font,
   Backdrop,
   Button,
@@ -1324,7 +1325,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {titleWide}
       {lockButton ? <View style={{ marginLeft: u.px(24) }}>{lockButton}</View> : null}
       <View style={{ marginLeft: u.px(32), alignItems: 'flex-end' }}>
-        <Text variant="title" style={font('500')}>
+        <Text variant="title" style={[font('500'), tabular]}>
           {formatTime(now, lang)}
         </Text>
         {endsShown ? (
@@ -1344,7 +1345,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <LiveBadge />
         {prog.now && !zapping ? (
-          <Text variant="caption" tone="ash" style={{ marginLeft: u.size(8, 16) }}>
+          <Text variant="caption" tone="ash" style={[tabular, { marginLeft: u.size(8, 16) }]}>
             {`${formatTime(prog.now.start, lang)} – ${formatTime(prog.now.end, lang)}`}
           </Text>
         ) : null}
@@ -1365,7 +1366,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ) : null}
       <LiveFull />
       {prog.next && !zapping ? (
-        <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(6, 12) }}>
+        <Text variant="caption" tone="ash" numberOfLines={1} style={[tabular, { marginTop: u.size(6, 12) }]}>
           {`${t.nextAt.replace('{t}', formatTime(prog.next.start, lang))}   `}
           <Text variant="caption">{prog.next.title}</Text>
         </Text>
@@ -1379,7 +1380,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       <Text
         variant="caption"
         tone="ash"
-        style={{ marginTop: u.size(4, 8) }}
+        style={[tabular, { marginTop: u.size(4, 8) }]}
       >{`${formatTime(shown.catchup.start, lang)} – ${formatTime(shown.catchup.end, lang)}`}</Text>
     </View>
   ) : null;

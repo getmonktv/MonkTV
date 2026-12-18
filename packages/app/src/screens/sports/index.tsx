@@ -35,6 +35,7 @@ import {
   offsetToShow,
   useLift,
   useSideArrows,
+  tabular,
 } from '../../ui';
 import { useHintToast } from '../../shell/hints';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
@@ -284,7 +285,7 @@ const EventCell = memo(function EventCell({
             // A long score ("112–108") a size down, so it fits.
             variant={u.stacked || big.length > 5 ? 'body' : 'heading'}
             numberOfLines={1}
-            style={[font('700'), { fontVariant: ['tabular-nums'] }]}
+            style={[font('700'), { ...tabular }]}
             testID={`sports-big-${pos}`}
           >
             {big}

@@ -15,7 +15,7 @@ import { Brush } from '../ui/Brush';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom, useLift } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { DOCK_EDGE, color, font, motion, pe, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
+import { DOCK_EDGE, color, font, motion, pe, tabular, useChrome, useUi, type Chrome, type Ui } from '../ui/theme';
 import { Fade } from '../ui/HeroArt';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
@@ -177,7 +177,7 @@ function Clock({ u }: { u: Ui }): ReactElement {
   const now = useMinute();
   const lang = useLang();
   return (
-    <Text variant="body" tone="ash" style={{ marginLeft: u.px(24) }} testID="menu-clock">
+    <Text variant="body" tone="ash" style={[tabular, { marginLeft: u.px(24) }]} testID="menu-clock">
       {formatTime(now, lang)}
     </Text>
   );

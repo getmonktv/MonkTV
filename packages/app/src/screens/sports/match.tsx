@@ -10,7 +10,7 @@ import { formatTime, useLang, useStrings } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { playLive } from '../../live/data';
 import { strings as liveStrings } from '../../live/strings';
-import { BackPage, Busy, Button, Chip, FocusGroup, Line, Text, color, font } from '../../ui';
+import { tabular, BackPage, Busy, Button, Chip, FocusGroup, Line, Text, color, font } from '../../ui';
 import { openSearch } from '../../shell/sections';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { channelsKnown } from './channels';
@@ -77,7 +77,7 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
               </Text>
               <Text
                 variant="display"
-                style={[font('700'), { marginHorizontal: u.size(16, 40), fontVariant: ['tabular-nums'] }]}
+                style={[font('700'), { marginHorizontal: u.size(16, 40), ...tabular }]}
                 testID="match-score"
               >
                 {scored ? `${e.home.score}–${e.away.score}` : '–'}
@@ -95,7 +95,7 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
             {e.state === 'in' && e.off !== 'suspended' ? (
               <Chip label={lt.live} tone="live" style={{ marginRight: u.size(8, 12) }} />
             ) : null}
-            <Text variant="body" tone={e.state === 'in' ? 'bone' : 'ash'} testID="match-status">
+            <Text variant="body" tone={e.state === 'in' ? 'bone' : 'ash'} style={tabular} testID="match-status">
               {status}
             </Text>
           </View>
@@ -209,16 +209,13 @@ function StatBar({
   return (
     <View style={{ marginBottom: u.size(10, 18) }} testID="match-stat">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text variant="body" style={[font('700'), { width: u.size(48, 80), fontVariant: ['tabular-nums'] }]}>
+        <Text variant="body" style={[font('700'), { width: u.size(48, 80), ...tabular }]}>
           {show(home)}
         </Text>
         <Text variant="body" tone="ash" numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>
           {label}
         </Text>
-        <Text
-          variant="body"
-          style={[font('700'), { width: u.size(48, 80), textAlign: 'right', fontVariant: ['tabular-nums'] }]}
-        >
+        <Text variant="body" style={[font('700'), { width: u.size(48, 80), textAlign: 'right', ...tabular }]}>
           {show(away)}
         </Text>
       </View>

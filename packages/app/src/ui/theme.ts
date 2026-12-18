@@ -329,6 +329,8 @@ const STACKED: Record<TypeName, Spec> = {
  *  and the weight, native builds the face's own name), else the system font at that weight. Every `fontWeight` in the
  *  app goes through it. */
 export const font = (weight: Weight): TextStyle => config.font?.(weight) ?? { fontWeight: weight };
+/** Tabular figures, for times and numbers that tick or line up (docs/design.md › Numbers). */
+export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 
 export interface Size {
   width: number;

@@ -7,7 +7,7 @@ import { StyleSheet, View, type TextStyle } from 'react-native';
 import { keyRest } from './keyRest';
 import { MotionView, useFrom } from './motion';
 import { Text } from './Text';
-import { Inverted, font, media, motion, usePalette, useUi, veil, type Palette } from './theme';
+import { Inverted, font, media, tabular, motion, usePalette, useUi, veil, type Palette } from './theme';
 
 export interface SealNumberProps {
   n: number | string;
@@ -41,7 +41,7 @@ export function SealNumber({ n, size, sealed, on = 'page', bare, dim, testID }: 
     fontSize,
     lineHeight: Math.round(fontSize * 1.2),
     ...font('700'),
-    fontVariant: ['tabular-nums' as const],
+    ...tabular,
   };
   const label = String(n);
   // Sealed as it mounts (a list scrolled to what plays, a sheet opened on it), it shows at once; it fades in only when

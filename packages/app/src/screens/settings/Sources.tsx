@@ -29,6 +29,7 @@ import {
 } from '../../state';
 import { moveName, toggleHidden } from '../../state/settings';
 import {
+  tabular,
   font,
   Button,
   Dialog,
@@ -369,7 +370,13 @@ const RowText = memo(function RowText({
           <SyncLine id={entry.id} fallback={line.text} testID={testID} />
         </View>
       ) : (
-        <Text variant="caption" tone={line.tone} numberOfLines={1} style={{ marginTop: u.size(2, 4) }} testID={testID}>
+        <Text
+          variant="caption"
+          tone={line.tone}
+          numberOfLines={1}
+          style={[tabular, { marginTop: u.size(2, 4) }]}
+          testID={testID}
+        >
           {line.text}
         </Text>
       )}
@@ -568,7 +575,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
           </View>
         ) : sync ? (
-          <Text variant="body" tone={sync.tone} style={{ marginTop: gap }} testID="src-page-sync">
+          <Text variant="body" tone={sync.tone} style={[tabular, { marginTop: gap }]} testID="src-page-sync">
             {sync.text}
           </Text>
         ) : null}
