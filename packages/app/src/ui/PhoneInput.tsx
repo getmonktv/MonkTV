@@ -10,7 +10,9 @@ import { platform } from '../platform';
 import { useStrings, type Dict } from '../i18n';
 import { shellStrings } from '../shell/strings';
 import { Button } from './Button';
+import { Chip } from './Chip';
 import { QrCode } from './QrCode';
+import { SealNumber } from './SealNumber';
 import { Dialog } from './Sheet';
 import { Text } from './Text';
 import { toast } from './Toast';
@@ -21,7 +23,7 @@ const OPEN_FOR = 10 * 60_000;
 const strings: Dict<{
   button: string;
   title: string;
-  scan: string;
+  steps: [string, string, string];
   network: string;
   starting: string;
   failed: string;
@@ -33,8 +35,9 @@ const strings: Dict<{
   en: {
     button: 'Type on your phone',
     title: 'Type on your phone',
-    scan: 'Scan the code with your phone’s camera, fill in the page and tap Send: the fields fill in here.',
-    network: 'Your phone must be on the same network as this TV.',
+    steps: ['Scan the code with your phone’s camera.', 'Fill in the page.', 'Tap Send: the fields fill in here.'],
+    network:
+      'Your phone must be on the same network as this TV: on a guest network or a VPN it cannot reach it. The page’s address must match this one:',
     starting: 'Starting…',
     failed: 'This TV is not on a local network. Connect it to Wi-Fi or Ethernet, or type here.',
     received: 'Filled in from your phone',
@@ -50,8 +53,13 @@ const strings: Dict<{
   it: {
     button: 'Scrivi dal telefono',
     title: 'Scrivi dal telefono',
-    scan: 'Inquadra il codice con la fotocamera del telefono, compila la pagina e tocca Invia: i campi si riempiono qui.',
-    network: 'Il telefono deve essere sulla stessa rete di questa TV.',
+    steps: [
+      'Inquadra il codice con la fotocamera del telefono.',
+      'Compila la pagina.',
+      'Tocca Invia: i campi si riempiono qui.',
+    ],
+    network:
+      'Il telefono deve essere sulla stessa rete di questa TV: su una rete ospiti o con una VPN non la raggiunge. L’indirizzo della pagina deve essere questo:',
     starting: 'Avvio…',
     failed: 'Questa TV non è su una rete locale. Collegala al Wi-Fi o via cavo, oppure scrivi qui.',
     received: 'Compilato dal telefono',
@@ -141,16 +149,21 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
             <QrCode text={session.url} side={side} testID="phone-qr" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text variant="body" style={{ marginBottom: u.px(20) }}>
-              {t.scan}
-            </Text>
-            <Text variant="caption" tone="ash" style={{ marginBottom: u.px(12) }}>
+            {t.steps.map((step, i) => (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.px(16) }}>
+                <SealNumber n={i + 1} size={u.px(44)} sealed={false} />
+                <Text variant="body" style={{ flex: 1, marginLeft: u.px(16) }}>
+                  {step}
+                </Text>
+              </View>
+            ))}
+            <Text variant="caption" tone="ash" style={{ marginTop: u.px(8), marginBottom: u.px(12) }}>
               {t.network}
             </Text>
-            <Text variant="caption" tone="ash" testID="phone-url">
+            <View style={{ flexDirection: 'row' }}>
               {/* The address without its one-time path: the code is the way in. */}
-              {session.url.replace(/^http:\/\/([^/]+)\/.*$/, '$1')}
-            </Text>
+              <Chip label={session.url.replace(/^http:\/\/([^/]+)\/.*$/, '$1')} tone="outline" testID="phone-url" />
+            </View>
           </View>
         </View>
       ) : (

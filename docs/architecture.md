@@ -788,7 +788,8 @@ later: some screens still import another screen's module (`home/page`, `browse/m
 - **Android TV** (TV bundle only): the launcher's Watch Next row mirrors Continue watching (`WatchNextModule.kt`, a
   card opens the title page, never plays); "Type on your phone" (`platform.phoneInput`): a one-time HTTP server on the
   TV's LAN address with a 128-bit token, private peers only, one POST, closed on Back, answer, 10 min or hide. The phone
-  page never shows a value.
+  page never shows a value. The dialog: the QR code beside three numbered steps (scan, fill in, Send), why a phone on a
+  guest network or a VPN cannot reach the TV, and the TV's address as a chip to match the page's.
 - **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), AVPlayer with mpv for the rest (as iPhone), Siri
   Remote through react-native-tvos; Menu is Back. On ready AVPlayer's view hands the TV the video's display criteria
   (`avDisplayManager`: frame rate and dynamic range, when the user's Match Content allows), and clears them on close.
