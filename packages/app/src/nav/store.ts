@@ -13,6 +13,7 @@ export type ScreenId =
   | 'service'
   | 'tv'
   | 'sports'
+  | 'match'
   | 'search'
   | 'player'
   | 'settings';

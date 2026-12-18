@@ -1,7 +1,8 @@
 // Sport (from TV's categories): today's games and events of many competitions, playing first, then to come, then
 // ended; in each, those the user's channels air first. A row shows the score or the start, the sides (or the event),
 // the competition and the channel that airs it, found in the user's own guides. OK plays that channel as TV does (one
-// stream, nothing asked before); held, the other channels that air it. A game no guide names opens Search on it.
+// stream, nothing asked before); held, the game's page (its channels, line-ups, numbers and moments), where a game no
+// guide names opens too.
 // The rows show at once; the channels fill in as they are found, and the order (yours first) follows once all are.
 import { memo, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -21,18 +22,16 @@ import {
   FocusGroup,
   FocusList,
   Inverted,
-  Line,
   MotionView,
   PageTitle,
   Ring,
-  Sheet,
   Text,
   color,
   createListFocus,
   font,
   useLift,
 } from '../../ui';
-import { openSearch } from '../../shell/sections';
+import { useHintToast } from '../../shell/hints';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import type { ProgrammeResult } from '../search/model';
 import { refreshSports, useSportsDay } from './data';
@@ -90,7 +89,6 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
     const at = shown.findIndex((e) => e.id === focusedId.current);
     if (f >= 0 && at >= 0 && at !== f) focus.want(at);
   }, [shown]);
-  const [choices, setChoices] = useState<SportEvent | undefined>();
 
   const sz = sizes(u);
   const heading = u.size(32, 56);
@@ -106,6 +104,11 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
   useInitialFocus(shown.length ? `sports-${first}` : undefined, loaded);
 
   const leave = (e: SportEvent): void => save({ ...(sport ? { sport } : {}), id: e.id });
+  const open = (e: SportEvent): void => {
+    leave(e);
+    nav.push('match', { event: e.id });
+  };
+  useHintToast('sports-hold', u.tv ? t.hintTv : t.hint, loaded && shown.length > 0);
   const play = (e: SportEvent, r: ProgrammeResult, list: readonly ProgrammeResult[]): void => {
     leave(e);
     nav.push('player');
@@ -114,9 +117,8 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
   const press = (e: SportEvent): void => {
     const hits = found.get(e.id);
     if (hits?.length) return play(e, hits[0]!, hits);
-    // No guide names it: Search on its first side (or the competition), across channels and programmes; Back returns.
-    leave(e);
-    openSearch({ q: e.home?.short ?? e.league.words?.[0] ?? e.league.name }, { kind: 'channels' }, true);
+    // No guide names it: its page, which searches the channels for it.
+    open(e);
   };
 
   const chips = sports.length > 1 ? [undefined, ...sports] : [];
@@ -184,7 +186,7 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
               <EventCell e={item} pos={pos} focused={focused} found={found.get(item.id)} />
             )}
             onPress={press}
-            onLongPress={(e) => (found.get(e.id)?.length ?? 0) > 1 && setChoices(e)}
+            onLongPress={open}
             testID="sports-list"
           />
           <Text variant="caption" tone="ash" style={{ paddingHorizontal: u.gutter, paddingTop: u.size(4, 8) }}>
@@ -192,28 +194,6 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
           </Text>
         </View>
       )}
-      {choices ? (
-        <Sheet
-          title={eventName(choices)}
-          focusKey="sports-channels"
-          onClose={() => setChoices(undefined)}
-          testID="sports-channels"
-        >
-          {(found.get(choices.id) ?? []).map((r, i, list) => (
-            <Line
-              key={r.row.key}
-              label={r.row.channel.name}
-              note={r.programme.title}
-              focusKey={`sports-channel-${i}`}
-              testID={`sports-channel-${i}`}
-              onPress={() => {
-                setChoices(undefined);
-                play(choices, r, list);
-              }}
-            />
-          ))}
-        </Sheet>
-      ) : null}
     </View>
   );
 }

@@ -580,6 +580,13 @@ What each component adds to that model (rest · focus · selected; pressed and d
   is not played (Postponed, Canceled, Suspended, Delayed); the sides "Granito – Ebano" (or the event) over the competition (in the app's language where it has a name of its own: "Mondiali") · the session ("Gara") in text2; Live as
   the live chip while it plays; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
   now, Later, Ended; a chip per sport. Focus inverts the row. The credit "Results: ESPN" under the list.
+- **Game page** (a pushed page, as a person's): centred, the competition in text2, the sides around the score
+  (display, bold tabular), Live and the minute; the channels as buttons (the first primary, with Play's glyph), else
+  "Find a channel". Then Line-ups: a pitch drawn in line2 on the surface (lengthways in 55% of the height on wide
+  screens, home on the left; upright on phones, home at the bottom), each starter a disc with the shirt number (home
+  filled bone, away outlined) and the surname under it, each side's name and formation at its goal. Numbers: the two
+  values at the ends, the name centred in text2, a track split bone/line2. What happened: a line per goal (the ball
+  icon), card or change, the minute as its value; focusable, so the remote walks the page.
 - **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start
   big (bold tabular, a quarter of the art's height) and under it the minute, the "PM" or the session; Live as the
   live chip; the caption is the sides over the competition · the channel that airs it.

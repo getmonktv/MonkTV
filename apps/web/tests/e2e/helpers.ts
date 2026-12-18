@@ -259,7 +259,7 @@ export async function finishSetup(page: Page): Promise<void> {
 /** The one-time hints (a held press, the player's gestures), already seen: a tip stays until closed and would cover
  *  what a test looks at. nav.spec.ts N3 shows one (pull-search) and closes it. */
 export const SEEN_HINTS = {
-  hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys', 'pull-search'],
+  hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys', 'pull-search', 'sports-hold'],
 };
 
 /** The device's one profile, its first run done: a returning user with nothing else saved. */

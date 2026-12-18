@@ -596,10 +596,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (b.kind === 'sports') {
         const e = latest.current.games[pos];
         if (!e) return;
-        // A channel airs it: played as Sport plays it; else Sport's page opens on it.
+        // A channel airs it: played as Sport plays it; else the game's page, which searches the channels for it.
         const hits = latest.current.sportsFound.get(e.id);
         leave();
-        if (!hits?.length) return nav.push('sports', { event: e.id });
+        if (!hits?.length) return nav.push('match', { event: e.id });
         nav.push('player');
         playLive(hits[0]!.row.source, hits[0]!.row.channel, { zap: hits.map((h) => h.row) }, 'home');
         return;
@@ -642,12 +642,24 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     { title: Title; row: string; pos: number; entry?: ContinueEntry; remote: boolean } | undefined
   >();
   const actionsNow = useLatest(actions);
-  const onLongPressItem = useCallback((row: string, pos: number) => {
-    const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
-    const title = entry ? entry.title : titleAt(row, pos);
-    if (!title) return;
-    setActions({ title, row, pos, entry, remote: getCurrentFocusKey() === `home-${row}-${pos}` });
-  }, []);
+  const onLongPressItem = useCallback(
+    (row: string, pos: number) => {
+      // A game held: its page.
+      if (row === 'sports') {
+        const e = latest.current.games[pos];
+        if (!e) return;
+        place.current = { row, pos };
+        leave();
+        nav.push('match', { event: e.id });
+        return;
+      }
+      const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
+      const title = entry ? entry.title : titleAt(row, pos);
+      if (!title) return;
+      setActions({ title, row, pos, entry, remote: getCurrentFocusKey() === `home-${row}-${pos}` });
+    },
+    [leave],
+  );
   useKey((e) => {
     if (e.key !== 'menu' || e.type !== 'down') return false;
     if (e.repeat) return true;

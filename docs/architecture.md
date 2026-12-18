@@ -561,6 +561,11 @@ versions.
   One event after another, for the events playing or starting within 12 hours, once per hour and per guide (a sync
   gives a new guide). The rows show at once and the channels fill in; the order (yours first) follows only a whole
   search, and the focus follows its event, not its place. The mock guide airs the live mock game on one channel.
+  The game's page (`sports/match.tsx`) reads `Sports.match` (ESPN's `<sport>/<league>/summary?event=<id>`, ~400 KB, asked
+  on open and every minute while the game plays; `readSummary` keeps the line-ups, key events and team stats) and the
+  channels any search found this hour (`channelsKnown`). `spots` places a line-up: the keeper at the goal, the others
+  in the formation's lines by how far up their position plays (ESPN's abbreviations), each line left to right; the
+  mock serves the live game's summary.
   `sports/channels.ts` (`useChannels`, `comingUp`) is shared with Home's Sport row (an own row, `OWN_ROWS`), which
   shows only with a source of channels, asks the day while Home is on top and searches the channels once its keys
   rest; one polling loop serves every screen that shows the day. Both start the live data (`startLive`) themselves:

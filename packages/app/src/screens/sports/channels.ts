@@ -22,6 +22,9 @@ const guideId = (g: object): number => {
 
 /** The last search's channels, kept while the app runs: back from the player, the order is the one left. */
 let lastFound: Found = NONE;
+/** Every event's channels found this hour, whichever search found them (the match page shows them). */
+const known = new Map<string, readonly ProgrammeResult[]>();
+export const channelsKnown = (id: string): readonly ProgrammeResult[] | undefined => known.get(id);
 
 /** The channels that air each event that plays or starts within 12 hours, found once per hour, per day's events and
  *  per guide, one event after another (a slow TV keeps its keys). `found` fills in as they come; `settled` is the last
@@ -59,6 +62,7 @@ export function useChannels(events: readonly SportEvent[], on = true): { found: 
         const hits = await channelsFor(e, d.sources, a, nowSec(), ctl.signal).catch(() => []);
         if (ctl.signal.aborted) return;
         found.set(e.id, hits);
+        known.set(e.id, hits);
         setState((s) => ({ ...s, found: new Map([...s.found, [e.id, hits]]) }));
       }
       lastFound = found;

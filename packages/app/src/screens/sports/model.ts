@@ -2,7 +2,7 @@
 // their own TV guides (a programme whose title names both sides, or the competition, at the event's time). Nothing
 // here opens a stream: OK on an event plays the channel found, as a tap in TV does.
 import { foldText, type Programme } from '@monktv/sources';
-import type { Side, Sport, SportEvent } from '@monktv/catalog';
+import type { Lineup, Player, Side, Sport, SportEvent } from '@monktv/catalog';
 import type { LiveIndex, SourceLive } from '../../live/model';
 import { programmeHits, type ProgrammeResult } from '../search/model';
 
@@ -173,5 +173,74 @@ export function dayOrder(events: readonly SportEvent[], onYours: (e: SportEvent)
 export function sportsOf(events: readonly SportEvent[]): Sport[] {
   const out: Sport[] = [];
   for (const e of events) if (out.indexOf(e.league.sport) < 0) out.push(e.league.sport);
+  return out;
+}
+
+// ── The pitch ──
+
+/** How far up the pitch a position plays (ESPN's abbreviations): keeper, defence, wing-backs, holding, midfield,
+ *  attacking midfield, wide forwards, second strikers, strikers. */
+function depthOf(pos = ''): number {
+  const p = pos.toUpperCase();
+  if (p === 'G' || p === 'GK') return 0;
+  if (/WB/.test(p)) return 1.5;
+  if (/^(CD|CB|SW|LB|RB|D)/.test(p)) return 1;
+  if (/^DM/.test(p)) return 2;
+  if (/^AM/.test(p)) return 3;
+  if (/^(LW|RW|W|LF|RF)/.test(p)) return 3.5;
+  if (/^CF-/.test(p)) return 3.6;
+  if (/^(F|CF|ST|S$)/.test(p)) return 4;
+  return 2.5;
+}
+
+/** Left to right as the team faces: wide left, left, centre, right, wide right. */
+function sideOf(pos = ''): number {
+  const p = pos.toUpperCase();
+  if (/-L$/.test(p)) return 1;
+  if (/-R$/.test(p)) return 3;
+  if (/^L/.test(p)) return 0;
+  if (/^R/.test(p)) return 4;
+  return 2;
+}
+
+export interface Spot {
+  player: Player;
+  /** 0 the team's own goal line, 1 the halfway line. */
+  depth: number;
+  /** 0 the team's left touchline, 1 its right. */
+  across: number;
+}
+
+/** Where each starter stands in the team's half: the keeper at its goal, the others in the formation's lines
+ *  ("3-4-2-1": 3, 4, 2, 1 from the back), each line ordered left to right by position. Without a formation that fits,
+ *  lines by position. */
+export function spots(l: Lineup): Spot[] {
+  const starters = l.players.filter((p) => p.starter);
+  const keeper = starters.find((p) => depthOf(p.pos) === 0);
+  const field = starters
+    .filter((p) => p !== keeper)
+    .map((p, i) => ({ p, d: depthOf(p.pos), i }))
+    .sort((a, b) => a.d - b.d || a.i - b.i);
+  const counts = (l.formation ?? '').split('-').map(Number);
+  let lines: (typeof field)[];
+  if (counts.every((n) => n > 0) && counts.reduce((a, n) => a + n, 0) === field.length) {
+    let at = 0;
+    lines = counts.map((n) => field.slice(at, (at += n)));
+  } else {
+    lines = [];
+    for (const f of field) {
+      const last = lines[lines.length - 1];
+      if (last && last[0]!.d === f.d) last.push(f);
+      else lines.push([f]);
+    }
+  }
+  const out: Spot[] = keeper ? [{ player: keeper, depth: 0.06, across: 0.5 }] : [];
+  lines.forEach((line, k) => {
+    const depth = lines.length === 1 ? 0.55 : 0.24 + (k / (lines.length - 1)) * (0.9 - 0.24);
+    line
+      .slice()
+      .sort((a, b) => sideOf(a.p.pos) - sideOf(b.p.pos) || a.i - b.i)
+      .forEach((f, j) => out.push({ player: f.p, depth, across: (j + 1) / (line.length + 1) }));
+  });
   return out;
 }

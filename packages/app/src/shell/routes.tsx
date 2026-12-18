@@ -46,6 +46,7 @@ export const routes: Readonly<Record<ScreenId, Route>> = {
   service: route(() => import('../screens/service')),
   tv: route(() => import('../screens/tv'), { video: 'box' }),
   sports: route(() => import('../screens/sports')),
+  match: route(() => import('../screens/sports/match')),
   search: route(() => import('../screens/search')),
   player: route(() => import('../screens/player'), { video: 'full', menu: false }),
   // Forms have the whole screen: a source's (add, edit), a Home row's and the first run.

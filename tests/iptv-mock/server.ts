@@ -937,7 +937,10 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
     if (path.startsWith('/espn/')) {
       log({ cls: 'espn', action: path.slice(6) });
       bump('espn');
-      return send(req, res, t, { json: espnScoreboard(path.slice(6)) });
+      const espn = path.slice(6);
+      return send(req, res, t, {
+        json: espn === 'soccer/ita.1/summary' && q.get('event') === '1' ? espnSummary() : espnScoreboard(espn),
+      });
     }
     if (path.startsWith('/mdblist/')) {
       log({ cls: 'mdblist' });
@@ -1505,6 +1508,88 @@ function espnScoreboard(path: string): unknown {
     ],
   };
   return { events: events[path] ?? [] };
+}
+
+/** The live Serie A game's summary (Granito FC 1–0 Ebano United, 67'): both line-ups (4-3-3 and 3-5-2), a goal, a
+ *  card and a change, a few numbers. */
+function espnSummary(): unknown {
+  const team = (id: string, side: string) => ({ homeAway: side, team: { id } });
+  const shape = (side: string, formation: string, names: [string, string][]) => ({
+    homeAway: side,
+    formation,
+    roster: names.map(([name, pos], i) => ({
+      starter: i < 11,
+      jersey: String(i + 1),
+      athlete: { displayName: name },
+      position: { abbreviation: i < 11 ? pos : 'SUB' },
+      ...(name === 'Ivo Salice' ? { subbedOut: true } : name === 'Remo Tasso' ? { subbedIn: true } : {}),
+    })),
+  });
+  const moment = (type: string, text: string, clock: string, team: string, who: string[], scoring = false) => ({
+    type: { type, text },
+    scoringPlay: scoring,
+    clock: { displayValue: clock },
+    team: { id: team },
+    participants: who.map((displayName) => ({ athlete: { displayName } })),
+  });
+  const stats = (id: string, v: [string, string][]) => ({
+    team: { id },
+    statistics: v.map(([name, displayValue]) => ({ name, displayValue })),
+  });
+  return {
+    header: { competitions: [{ competitors: [team('11', 'home'), team('12', 'away')] }] },
+    rosters: [
+      shape('home', '4-3-3', [
+        ['Aldo Pino', 'G'],
+        ['Bruno Cedro', 'LB'],
+        ['Carlo Faggio', 'CD-L'],
+        ['Dario Larice', 'CD-R'],
+        ['Elio Olmo', 'RB'],
+        ['Fabio Tiglio', 'CM-L'],
+        ['Gino Acero', 'CM'],
+        ['Ivo Salice', 'CM-R'],
+        ['Lino Abete', 'LF'],
+        ['Mario Granito', 'F'],
+        ['Nico Frassino', 'RF'],
+        ['Remo Tasso', 'SUB'],
+      ]),
+      shape('away', '3-5-2', [
+        ['Paolo Ebano', 'G'],
+        ['Quinto Mogano', 'CD-L'],
+        ['Rino Tek', 'CD'],
+        ['Sergio Wenge', 'CD-R'],
+        ['Tino Iroko', 'LM'],
+        ['Ugo Sapelli', 'CM-L'],
+        ['Vito Doussie', 'DM'],
+        ['Zeno Padouk', 'CM-R'],
+        ['Aldo Zebrano', 'RM'],
+        ['Bepi Teak', 'CF-L'],
+        ['Ciro Afrormosia', 'CF-R'],
+      ]),
+    ],
+    keyEvents: [
+      moment('kickoff', 'Kickoff', '', '', []),
+      moment('goal', 'Goal', "23'", '11', ['Mario Granito'], true),
+      moment('yellow-card', 'Yellow Card', "41'", '12', ['Rino Tek']),
+      moment('substitution', 'Substitution', "60'", '11', ['Remo Tasso', 'Ivo Salice']),
+    ],
+    boxscore: {
+      teams: [
+        stats('11', [
+          ['possessionPct', '58.2'],
+          ['totalShots', '11'],
+          ['shotsOnTarget', '5'],
+          ['wonCorners', '6'],
+        ]),
+        stats('12', [
+          ['possessionPct', '41.8'],
+          ['totalShots', '7'],
+          ['shotsOnTarget', '2'],
+          ['wonCorners', '3'],
+        ]),
+      ],
+    },
+  };
 }
 
 function youtubeStub(base: string): string {

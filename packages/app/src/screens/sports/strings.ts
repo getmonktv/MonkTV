@@ -1,4 +1,4 @@
-import type { Sport, SportEvent } from '@monktv/catalog';
+import type { Moment, Sport, SportEvent, StatId } from '@monktv/catalog';
 import type { Dict } from '../../i18n';
 
 export const strings: Dict<{
@@ -15,6 +15,20 @@ export const strings: Dict<{
   /** Competitions' names where the language has its own, by id. */
   leagues: Readonly<Record<string, string>>;
   more: string;
+  /** The one-time tip on the page: what a held OK (a held finger) does. */
+  hint: string;
+  hintTv: string;
+  /** The match page. */
+  watchOn: string;
+  findChannel: string;
+  lineups: string;
+  noLineups: string;
+  moments: string;
+  stats: string;
+  kinds: Record<Moment['kind'], string>;
+  inFor: string;
+  statNames: Record<StatId, string>;
+  matchFailed: string;
   empty: string;
   failed: string;
   retry: string;
@@ -44,6 +58,35 @@ export const strings: Dict<{
     parts: { FP1: 'Practice 1', FP2: 'Practice 2', FP3: 'Practice 3', Qual: 'Qualifying', Race: 'Race' },
     leagues: {},
     more: '+{n}',
+    hint: 'Hold a game for its line-ups, what happened and the numbers.',
+    hintTv: 'Hold OK on a game for its line-ups, what happened and the numbers.',
+    watchOn: 'Watch on {channel}',
+    findChannel: 'Find a channel',
+    lineups: 'Line-ups',
+    noLineups: 'The line-ups come out about an hour before kick-off.',
+    moments: 'What happened',
+    stats: 'Numbers',
+    kinds: {
+      goal: 'Goal',
+      penalty: 'Penalty',
+      'own-goal': 'Own goal',
+      yellow: 'Yellow card',
+      red: 'Red card',
+      sub: 'Substitution',
+    },
+    inFor: 'on for {name}',
+    statNames: {
+      possession: 'Possession',
+      shots: 'Shots',
+      onTarget: 'On target',
+      corners: 'Corners',
+      fouls: 'Fouls',
+      offsides: 'Offsides',
+      saves: 'Saves',
+      yellow: 'Yellow cards',
+      red: 'Red cards',
+    },
+    matchFailed: 'The details of this game did not load.',
     empty: 'No games today.',
     failed: 'The results did not load: ESPN, which gives them, does not answer. Check the connection and try again.',
     retry: 'Try again',
@@ -90,6 +133,35 @@ export const strings: Dict<{
       'rugby/164205': 'Coppa del Mondo di rugby',
     },
     more: '+{n}',
+    hint: 'Tieni premuta una partita per formazioni, cronaca e statistiche.',
+    hintTv: 'Tieni premuto OK su una partita per formazioni, cronaca e statistiche.',
+    watchOn: 'Guarda su {channel}',
+    findChannel: 'Cerca un canale',
+    lineups: 'Formazioni',
+    noLineups: "Le formazioni escono circa un'ora prima del calcio d'inizio.",
+    moments: 'Cronaca',
+    stats: 'Statistiche',
+    kinds: {
+      goal: 'Gol',
+      penalty: 'Rigore',
+      'own-goal': 'Autogol',
+      yellow: 'Ammonizione',
+      red: 'Espulsione',
+      sub: 'Sostituzione',
+    },
+    inFor: 'entra per {name}',
+    statNames: {
+      possession: 'Possesso palla',
+      shots: 'Tiri',
+      onTarget: 'Tiri in porta',
+      corners: "Calci d'angolo",
+      fouls: 'Falli',
+      offsides: 'Fuorigioco',
+      saves: 'Parate',
+      yellow: 'Ammonizioni',
+      red: 'Espulsioni',
+    },
+    matchFailed: 'I dettagli della partita non si sono caricati.',
     empty: 'Nessuna partita oggi.',
     failed:
       'I risultati non si sono caricati: ESPN, che li fornisce, non risponde. Controlla la connessione e riprova.',

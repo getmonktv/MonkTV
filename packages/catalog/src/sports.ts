@@ -220,10 +220,165 @@ export function readScoreboard(league: League, json: unknown): SportEvent[] {
   return out;
 }
 
+// ── One game: line-ups, what happened, the numbers (ESPN's summary) ──
+
+export interface Player {
+  name: string;
+  /** "S. Beukema". */
+  short?: string;
+  jersey?: string;
+  /** ESPN's abbreviation: "G", "CD-L", "CM-R", "LM", "CF-L", "F". */
+  pos?: string;
+  starter: boolean;
+  /** Came on, went off. */
+  on?: boolean;
+  off?: boolean;
+}
+
+export interface Lineup {
+  /** "4-3-3", the goalkeeper not counted. */
+  formation?: string;
+  players: Player[];
+}
+
+export interface Moment {
+  kind: 'goal' | 'penalty' | 'own-goal' | 'yellow' | 'red' | 'sub';
+  /** "46'", "90'+3'". */
+  clock: string;
+  side: 'home' | 'away';
+  /** Who scored, was booked, came on. */
+  who: string;
+  /** Who went off (a substitution). */
+  also?: string;
+}
+
+export type StatId =
+  | 'possession'
+  | 'shots'
+  | 'onTarget'
+  | 'corners'
+  | 'fouls'
+  | 'offsides'
+  | 'saves'
+  | 'yellow'
+  | 'red';
+
+export interface MatchStat {
+  id: StatId;
+  home: number;
+  away: number;
+}
+
+export interface Match {
+  lineups?: { home: Lineup; away: Lineup };
+  moments: Moment[];
+  stats: MatchStat[];
+}
+
+interface EspnRosterEntry {
+  starter?: boolean;
+  jersey?: string;
+  subbedIn?: boolean;
+  subbedOut?: boolean;
+  athlete?: { displayName?: string; shortName?: string };
+  position?: { abbreviation?: string };
+}
+interface EspnSummary {
+  header?: { competitions?: { competitors?: { homeAway?: string; team?: { id?: string } }[] }[] };
+  rosters?: { homeAway?: string; formation?: string; roster?: EspnRosterEntry[] }[];
+  keyEvents?: {
+    type?: { type?: string; text?: string };
+    scoringPlay?: boolean;
+    clock?: { displayValue?: string };
+    team?: { id?: string };
+    participants?: { athlete?: { displayName?: string } }[];
+  }[];
+  boxscore?: {
+    teams?: { homeAway?: string; team?: { id?: string }; statistics?: { name?: string; displayValue?: string }[] }[];
+  };
+}
+
+/** ESPN's statistic names, in the order shown. */
+const STATS: readonly [StatId, string][] = [
+  ['possession', 'possessionPct'],
+  ['shots', 'totalShots'],
+  ['onTarget', 'shotsOnTarget'],
+  ['corners', 'wonCorners'],
+  ['fouls', 'foulsCommitted'],
+  ['offsides', 'offsides'],
+  ['saves', 'saves'],
+  ['yellow', 'yellowCards'],
+  ['red', 'redCards'],
+];
+
+function momentKind(type: string, text: string, scoring: boolean): Moment['kind'] | undefined {
+  if (scoring) return /own/i.test(text) ? 'own-goal' : /penalty/i.test(text) ? 'penalty' : 'goal';
+  if (/red/.test(type)) return 'red';
+  if (/yellow/.test(type)) return 'yellow';
+  if (type === 'substitution') return 'sub';
+  return undefined;
+}
+
+/** A game's summary read: the line-ups (when ESPN has them), the goals, cards and changes in order, the numbers. */
+export function readSummary(json: unknown): Match {
+  const d = (json ?? {}) as EspnSummary;
+  // Which team id is which side.
+  const sideOf = new Map<string, 'home' | 'away'>();
+  for (const c of d.header?.competitions?.[0]?.competitors ?? [])
+    if (c.team?.id && (c.homeAway === 'home' || c.homeAway === 'away')) sideOf.set(c.team.id, c.homeAway);
+  const lineup = (side: string): Lineup | undefined => {
+    const r = d.rosters?.find((x) => x.homeAway === side);
+    const players = (r?.roster ?? []).flatMap((p): Player[] => {
+      const name = p.athlete?.displayName;
+      if (!name) return [];
+      return [
+        {
+          name,
+          ...(p.athlete?.shortName ? { short: p.athlete.shortName } : {}),
+          ...(p.jersey ? { jersey: p.jersey } : {}),
+          ...(p.position?.abbreviation ? { pos: p.position.abbreviation } : {}),
+          starter: !!p.starter,
+          ...(p.subbedIn ? { on: true } : {}),
+          ...(p.subbedOut ? { off: true } : {}),
+        },
+      ];
+    });
+    return players.some((p) => p.starter)
+      ? { ...(r?.formation ? { formation: r.formation } : {}), players }
+      : undefined;
+  };
+  const home = lineup('home'),
+    away = lineup('away');
+  const moments: Moment[] = [];
+  for (const k of d.keyEvents ?? []) {
+    const kind = momentKind(k.type?.type ?? '', k.type?.text ?? '', !!k.scoringPlay);
+    const side = sideOf.get(k.team?.id ?? '');
+    const who = k.participants?.[0]?.athlete?.displayName;
+    if (!kind || !side || !who) continue;
+    const also = kind === 'sub' ? k.participants?.[1]?.athlete?.displayName : undefined;
+    moments.push({ kind, clock: k.clock?.displayValue ?? '', side, who, ...(also ? { also } : {}) });
+  }
+  const teams = d.boxscore?.teams ?? [];
+  const statsOf = (side: 'home' | 'away'): Map<string, number> => {
+    const t = teams.find((x) => x.homeAway === side || sideOf.get(x.team?.id ?? '') === side);
+    return new Map((t?.statistics ?? []).map((s) => [s.name ?? '', Number(s.displayValue)]));
+  };
+  const hs = statsOf('home'),
+    as = statsOf('away');
+  const stats = STATS.flatMap(([id, name]): MatchStat[] => {
+    const h = hs.get(name),
+      a = as.get(name);
+    return h !== undefined && a !== undefined && !isNaN(h) && !isNaN(a) ? [{ id, home: h, away: a }] : [];
+  });
+  return { ...(home && away ? { lineups: { home, away } } : {}), moments, stats };
+}
+
 export interface Sports {
   readonly leagues: readonly League[];
   /** The competition's current day (ESPN's): fresh on every call, never cached. */
   scoreboard(league: League, signal: AbortSignal): Promise<SportEvent[]>;
+  /** One event's summary (`SportEvent.id`): fresh on every call. */
+  match(event: SportEvent, signal: AbortSignal): Promise<Match>;
 }
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
@@ -234,5 +389,9 @@ export function createSports(concurrency = 4): Sports {
   return {
     leagues: LEAGUES,
     scoreboard: async (league, signal) => readScoreboard(league, await get(`${league.id}/scoreboard`, signal, false)),
+    match: async (e, signal) => {
+      const espnId = e.id.slice(e.league.id.length + 1).split('/')[0];
+      return readSummary(await get(`${e.league.id}/summary?event=${espnId}`, signal, false));
+    },
   };
 }

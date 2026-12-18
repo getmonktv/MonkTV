@@ -22,6 +22,7 @@ import {
   shot,
   stats,
   holdTouch,
+  holdOk,
 } from './helpers';
 const oneStream = async (): Promise<void> => expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 /** Catch-up streams the mock opened. */
@@ -75,6 +76,26 @@ test.describe('phone', () => {
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('sports-name-0')).toHaveText('Granito – Ebano');
     await shot(page, 'T20b-sports-phone');
+  });
+
+  test('T21b. @phone Sport: a game held opens its page, the pitch upright', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-tv').click();
+    await page.getByTestId('tv-tile-sport').click();
+    await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
+    // A finger held: the page opens while it is still down (the row is gone when it lifts).
+    const row = page.getByTestId('sports-row-0');
+    const box = (await row.boundingBox())!;
+    const finger = { identifier: 1, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+    await row.dispatchEvent('touchstart', { touches: [finger], targetTouches: [finger], changedTouches: [finger] });
+    await expect(page.getByTestId('screen-match')).toBeVisible();
+    await expect(page.getByTestId('match-player-home')).toHaveCount(11);
+    const pitch = (await page.getByTestId('match-pitch').boundingBox())!;
+    expect(pitch.height).toBeGreaterThan(pitch.width);
+    await shot(page, 'T21b-match-phone');
+    await page.getByTestId('match-pitch').scrollIntoViewIfNeeded();
+    await shot(page, 'T21b-match-phone-pitch');
   });
 
   test('T1b. @phone a held category opens its menu; a tap outside closes it', async ({ page }) => {
@@ -335,7 +356,7 @@ async function toButton(page: Page, id: string, key: 'ArrowLeft' | 'ArrowRight')
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('T20. Sport heads the categories: the day by the remote, live first, the game a guide names first; OK plays its channel, on a game no guide names opens Search on it', async ({
+  test('T20. Sport heads the categories: the day by the remote, live first, the game a guide names first; OK plays its channel, on a game no guide names opens its page, which searches the channels for it', async ({
     page,
   }) => {
     await openApp(page);
@@ -364,16 +385,59 @@ test.describe('TV', () => {
     await expect(page.getByTestId('sports-name-0')).toHaveText('Owls – Foxes');
     await expect(page.getByTestId('sports-name-1')).toHaveCount(0);
     await page.getByTestId('sports-chip-all').click();
-    // A game no guide names: OK searches the channels for it, nothing plays; Back comes back to Sport.
+    // A game no guide names: its page, whose button searches the channels for it; nothing plays; Back comes back.
     await resetStats();
     await page.locator('[data-testid^="sports-row-"]', { hasText: 'Lavanda – Felce' }).click();
+    await expect(page.getByTestId('screen-match')).toBeVisible();
+    await expect(page.getByTestId('match-home')).toHaveText('Lavanda');
+    await page.getByTestId('match-find').click();
     await expect(page.getByTestId('screen-search')).toBeVisible();
     await expect(page.getByTestId('search-input')).toHaveValue('Lavanda');
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('screen-match')).toBeVisible();
     await press(page, 'Escape', 1, 300);
     await expect(page.getByTestId('screen-sports')).toBeVisible();
     expect((await stats()).streamOpens).toBe(0);
     // OK on the game the guide names plays its channel: one stream.
     await page.getByTestId('sports-row-0').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    expect((await stats()).streamOpens).toBe(1);
+  });
+
+  test('T21. Sport: OK held on a game opens its page: the score, the channel to watch it on, the line-ups on a pitch, the numbers and what happened; Watch plays it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'sports');
+    await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('sports-name-0')).toHaveText('Granito – Ebano');
+    await press(page, 'ArrowRight', 1, 300);
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'sports-row-0'; i++) await press(page, 'ArrowUp', 1, 200);
+    await expect.poll(() => focusedTestId(page)).toBe('sports-row-0');
+    await holdOk(page);
+    await expect(page.getByTestId('screen-match')).toBeVisible();
+    await expect(page.getByTestId('match-score')).toHaveText('1–0');
+    await expect(page.getByTestId('match-home')).toHaveText('Granito FC');
+    await expect(page.getByTestId('match-status')).toHaveText("67'");
+    // The line-ups: 11 a side on the pitch.
+    await expect(page.getByTestId('match-pitch')).toBeVisible();
+    await expect(page.getByTestId('match-player-home')).toHaveCount(11);
+    await expect(page.getByTestId('match-player-away')).toHaveCount(11);
+    await expect(page.getByTestId('match-pitch')).toContainText('Granito · 4-3-3');
+    await expect(page.getByTestId('match-stat').first()).toContainText('Possession');
+    await expect(page.getByTestId('match-moment-0')).toContainText('Mario Granito');
+    await expect(page.getByTestId('match-moment-2')).toContainText('on for Ivo Salice');
+    await expect.poll(() => focusedTestId(page)).toBe('match-watch-0');
+    await shot(page, 'T21-match');
+    // Down walks what happened; the page follows.
+    await press(page, 'ArrowDown', 3, 250);
+    await expect.poll(() => focusedTestId(page)).toBe('match-moment-2');
+    await shot(page, 'T21-match-moments');
+    await press(page, 'ArrowUp', 4, 250);
+    await resetStats();
+    await press(page, 'Enter', 1, 600);
     await expect(page.getByTestId('screen-player')).toBeVisible();
     await expectVideoPlays(page, 1);
     expect((await stats()).streamOpens).toBe(1);

@@ -1,10 +1,10 @@
 // Today's events, kept while the app runs and asked again only while a screen shows them and the app is in view: the
 // competitions with a game on (or about to start) every 30 s, every competition every 5 minutes. Tennis and golf
 // answer with every match of a tournament (MBs): asked apart every 15 minutes, so the rest never waits for them.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import { createSports, type League, type Sports, type SportEvent } from '@monktv/catalog';
+import { createSports, type League, type Match, type Sports, type SportEvent } from '@monktv/catalog';
 import { platform } from '../../platform';
 
 const LIVE_MS = 30_000;
@@ -112,4 +112,44 @@ export function useSportsDay(on = true): SportsDay {
     };
   }, [on]);
   return useStore(sportsDay);
+}
+
+/** The event of that id in the day known, if any. */
+export const eventOf = (day: SportsDay, id: string): SportEvent | undefined => {
+  for (const list of day.byLeague.values()) for (const e of list) if (e.id === id) return e;
+  return undefined;
+};
+
+/** The game's line-ups, moments and numbers (ESPN's summary): asked when the page opens, then every minute while it
+ *  plays and the page is on top. `failed`: the first ask failed. */
+export function useMatch(e: SportEvent | undefined, on: boolean): { match?: Match; failed: boolean } {
+  const [state, setState] = useState<{ id?: string; match?: Match; failed: boolean }>({ failed: false });
+  const id = e?.id;
+  const live = e?.state === 'in';
+  useEffect(() => {
+    if (!e || !on) return undefined;
+    const ctl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = (): void => {
+      void (espn ??= createSports()).match(e, ctl.signal).then(
+        (match) => {
+          if (ctl.signal.aborted) return;
+          setState({ id: e.id, match, failed: false });
+          if (live) timer = setTimeout(ask, 60_000);
+        },
+        () => {
+          if (ctl.signal.aborted) return;
+          setState((s) => (s.id === e.id && s.match ? s : { id: e.id, failed: true }));
+          if (live) timer = setTimeout(ask, 60_000);
+        },
+      );
+    };
+    ask();
+    return () => {
+      ctl.abort();
+      clearTimeout(timer);
+    };
+    // The event's identity and whether it plays, not each new score.
+  }, [id, live, on]);
+  return state.id === id ? state : { failed: false };
 }

@@ -1,6 +1,6 @@
-// ESPN's scoreboards read into rows: pure, no network.
+// ESPN's scoreboards read into rows and a game's summary into a match: pure, no network.
 import { describe, expect, it } from 'vitest';
-import { LEAGUES, readScoreboard, type League } from '../src/sports';
+import { LEAGUES, readScoreboard, readSummary, type League } from '../src/sports';
 
 const league = (id: string): League => LEAGUES.find((l) => l.id === id)!;
 const status = (state: string, name: string, shortDetail: string, displayClock?: string) => ({
@@ -102,5 +102,103 @@ describe('readScoreboard', () => {
   it('reads nothing from an answer with no events', () => {
     expect(readScoreboard(league('mma/ufc'), {})).toEqual([]);
     expect(readScoreboard(league('mma/ufc'), undefined)).toEqual([]);
+  });
+
+  it('reads a summary: the line-ups, the goals, cards and changes by side, the numbers', () => {
+    const player = (name: string, pos: string, starter = true, more = {}) => ({
+      starter,
+      jersey: '9',
+      athlete: { displayName: name, shortName: name.slice(0, 1) + '.' },
+      position: { abbreviation: pos },
+      ...more,
+    });
+    const json = {
+      header: {
+        competitions: [
+          {
+            competitors: [
+              { homeAway: 'home', team: { id: '1' } },
+              { homeAway: 'away', team: { id: '2' } },
+            ],
+          },
+        ],
+      },
+      rosters: [
+        {
+          homeAway: 'home',
+          formation: '4-3-3',
+          roster: [player('Gina', 'G'), player('Ugo', 'F', false, { subbedIn: true })],
+        },
+        { homeAway: 'away', formation: '3-5-2', roster: [player('Pia', 'G')] },
+      ],
+      keyEvents: [
+        { type: { type: 'kickoff' }, clock: { displayValue: '' } },
+        {
+          type: { type: 'goal', text: 'Goal' },
+          scoringPlay: true,
+          clock: { displayValue: "46'" },
+          team: { id: '2' },
+          participants: [{ athlete: { displayName: 'Pia' } }],
+        },
+        {
+          type: { type: 'penalty---scored', text: 'Penalty - Scored' },
+          scoringPlay: true,
+          clock: { displayValue: "70'" },
+          team: { id: '1' },
+          participants: [{ athlete: { displayName: 'Ugo' } }],
+        },
+        {
+          type: { type: 'yellow-card', text: 'Yellow Card' },
+          clock: { displayValue: "73'" },
+          team: { id: '1' },
+          participants: [{ athlete: { displayName: 'Gina' } }],
+        },
+        {
+          type: { type: 'substitution' },
+          clock: { displayValue: "80'" },
+          team: { id: '1' },
+          participants: [{ athlete: { displayName: 'Ugo' } }, { athlete: { displayName: 'Gina' } }],
+        },
+      ],
+      boxscore: {
+        teams: [
+          {
+            team: { id: '1' },
+            statistics: [
+              { name: 'possessionPct', displayValue: '52.4' },
+              { name: 'totalShots', displayValue: '13' },
+            ],
+          },
+          {
+            team: { id: '2' },
+            statistics: [
+              { name: 'possessionPct', displayValue: '47.6' },
+              { name: 'totalShots', displayValue: '9' },
+            ],
+          },
+        ],
+      },
+    };
+    const m = readSummary(json);
+    expect(m.lineups?.home).toEqual({
+      formation: '4-3-3',
+      players: [
+        { name: 'Gina', short: 'G.', jersey: '9', pos: 'G', starter: true },
+        { name: 'Ugo', short: 'U.', jersey: '9', pos: 'F', starter: false, on: true },
+      ],
+    });
+    expect(m.lineups?.away.formation).toBe('3-5-2');
+    expect(m.moments).toEqual([
+      { kind: 'goal', clock: "46'", side: 'away', who: 'Pia' },
+      { kind: 'penalty', clock: "70'", side: 'home', who: 'Ugo' },
+      { kind: 'yellow', clock: "73'", side: 'home', who: 'Gina' },
+      { kind: 'sub', clock: "80'", side: 'home', who: 'Ugo', also: 'Gina' },
+    ]);
+    expect(m.stats).toEqual([
+      { id: 'possession', home: 52.4, away: 47.6 },
+      { id: 'shots', home: 13, away: 9 },
+    ]);
+    // Before the line-ups are out: none.
+    expect(readSummary({}).lineups).toBeUndefined();
   });
 });

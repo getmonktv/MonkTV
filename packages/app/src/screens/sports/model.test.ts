@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEAGUES, type SportEvent } from '@monktv/catalog';
 import type { Programme } from '@monktv/sources';
-import { airs, dayOrder, eventQueries, localClock, sideNames, startParts, today } from './model';
+import { airs, dayOrder, eventQueries, localClock, sideNames, spots, startParts, today } from './model';
 
 const league = (id: string) => LEAGUES.find((l) => l.id === id)!;
 const START = Date.parse('2026-12-18T19:45:00Z');
@@ -88,5 +88,49 @@ describe('startParts', () => {
     expect(startParts('10:30 PM')).toEqual({ big: '10:30', small: 'PM' });
     expect(startParts('10:30\u202fPM')).toEqual({ big: '10:30', small: 'PM' });
     expect(startParts('21:00')).toEqual({ big: '21:00' });
+  });
+});
+
+describe('spots', () => {
+  const p = (name: string, pos: string) => ({ name, pos, starter: true });
+  // Napoli's 3-4-2-1 as ESPN gave it (13 Dec 2026), in its order.
+  const napoli = {
+    formation: '3-4-2-1',
+    players: [
+      p('Milinkovic-Savic', 'G'),
+      p('Rrahmani', 'CD'),
+      p('Olivera', 'CD-L'),
+      p('Beukema', 'CD-R'),
+      p('Gilmour', 'CM-L'),
+      p('McTominay', 'CM-R'),
+      p('Lang', 'LM'),
+      p('Di Lorenzo', 'RM'),
+      p('Hojlund', 'F'),
+      p('De Bruyne', 'CF-L'),
+      p('Giovane', 'CF-R'),
+      { name: 'Spinazzola', pos: 'SUB', starter: false },
+    ],
+  };
+  it('puts the keeper at the goal and each line of the formation left to right', () => {
+    const at = spots(napoli);
+    expect(at).toHaveLength(11);
+    const line = (depth: number) =>
+      at
+        .filter((s) => s.depth === depth)
+        .sort((a, b) => a.across - b.across)
+        .map((s) => s.player.name);
+    const depths = [...new Set(at.map((s) => s.depth))].sort((a, b) => a - b);
+    expect(depths.map(line)).toEqual([
+      ['Milinkovic-Savic'],
+      ['Olivera', 'Rrahmani', 'Beukema'],
+      ['Lang', 'Gilmour', 'McTominay', 'Di Lorenzo'],
+      ['De Bruyne', 'Giovane'],
+      ['Hojlund'],
+    ]);
+  });
+  it('without a formation that fits, lines by position', () => {
+    const at = spots({ players: napoli.players.slice(0, 4) });
+    expect(at.map((s) => s.player.name)).toEqual(['Milinkovic-Savic', 'Olivera', 'Rrahmani', 'Beukema']);
+    expect(new Set(at.slice(1).map((s) => s.depth)).size).toBe(1);
   });
 });

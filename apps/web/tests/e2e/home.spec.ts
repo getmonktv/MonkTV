@@ -392,7 +392,7 @@ test.describe('TV size', () => {
     await expect.poll(() => focusedTestId(page)).toBe('card-home-continue-1');
   });
 
-  test("H15. Sport's row: the games on now and to come, the one the user's guide airs first with its channel; OK plays it, a game no guide names opens Sport on it", async ({
+  test("H15. Sport's row: the games on now and to come, the one the user's guide airs first with its channel; OK plays it, a game no guide names opens its page", async ({
     page,
   }) => {
     await openApp(page);
@@ -407,10 +407,10 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('card-home-sports-1')).toContainText('Owls – Foxes');
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'H15-home-sports');
-    // No guide names the NBA game: Sport opens, on it.
+    // No guide names the NBA game: its page opens.
     await page.getByTestId('card-home-sports-1').click();
-    await expect(page.getByTestId('screen-sports')).toBeVisible();
-    await expect(page.getByTestId('sports-name-1')).toHaveText('Owls – Foxes');
+    await expect(page.getByTestId('screen-match')).toBeVisible();
+    await expect(page.getByTestId('match-home')).toHaveText('Aurora Owls');
     await press(page, 'Escape', 1, 400);
     await expect(page.getByTestId('screen-home')).toBeVisible();
     await resetStats();
