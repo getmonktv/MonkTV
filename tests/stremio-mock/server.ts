@@ -175,6 +175,7 @@ function answer(name: string, origin: string, n: number): Record<string, unknown
             behaviorHints: { ...file.behaviorHints, cached: true },
           },
           { name: 'Mock\n1080p', description: 'Mock.1080p.mkv\n👤 1,234 💾 2 GB', infoHash: HASH },
+          { name: 'Mock\n720p', description: 'Mock.720p.mkv\n🔗 Torrentio (ThePirateBay) 👥 78', infoHash: HASH },
         ],
       };
     case 'p2p':

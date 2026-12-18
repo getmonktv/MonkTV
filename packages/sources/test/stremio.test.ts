@@ -273,6 +273,7 @@ describe('a download service', () => {
         [1080, true, undefined, undefined],
         [1080, undefined, undefined, 1234],
         [720, true, undefined, undefined],
+        [720, undefined, undefined, 78],
         [2160, undefined, true, undefined],
       ]);
     } finally {

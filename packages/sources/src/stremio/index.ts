@@ -207,8 +207,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
 const READY_RE = /\[[A-Z]{2,3}\+\]|⚡/;
 /** One the service must download first: [RD download], ⏳, "uncached". */
 const WAITS_RE = /\[[A-Z]{2,3} ?download\]|⏳|\buncached\b|\bnot cached\b/i;
-/** A torrent's seeders as add-ons write them: 👤 125 (Torrentio), Seeders: 125. */
-const SEEDERS_RE = /(?:👤|🌱|\bseed(?:er)?s?\s*[:=]?)\s*(\d[\d,]{0,9})/i;
+/** A torrent's seeders as add-ons write them: 👤 125 (Torrentio), 👥 125 (IlCorsaroViola), Seeders: 125. */
+const SEEDERS_RE = /(?:👤|👥|🌱|\bseed(?:er)?s?\s*[:=]?)\s*(\d[\d,]{0,9})/i;
 
 /** One add-on stream: the row the app lists, and what the player opens when it is picked (a torrent: through
  *  TorrServer, then). */
