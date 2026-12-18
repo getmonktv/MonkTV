@@ -527,8 +527,9 @@ on a detail.
   reports of 1–2 months per round) needs the self-checklist, a UX scenario and a test source reachable from Korea; a
   rejection costs a round. The public store API shows the seller's account e-mail (`sellrUserId`), so use a dedicated
   one. Images: the icon's background must be the store tile's colour (one flat colour), and the splash must not read
-  as a black screen and carry little text. From March 2027 `appinfo.json` needs `requiredACG`. In Nov 2026 a developer
-  found the non-Korean sign-up page returning 404; LG forum staff pointed to sellerlounge@lge.com.
+  as a black screen and carry little text. The package's version must be 1.0.0 or higher ("File Version can't smaller
+  than 1.0.0", Dec 2026), and a later one never lower. From March 2027 `appinfo.json` needs `requiredACG`. In Nov 2026
+  a developer found the non-Korean sign-up page returning 404; LG forum staff pointed to sellerlounge@lge.com.
   [app ecosystem](https://webostv.developer.lge.com/distribute/app-ecosystem),
   [approval](https://webostv.developer.lge.com/distribute/app-approval-process)
 
