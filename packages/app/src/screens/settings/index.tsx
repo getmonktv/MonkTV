@@ -9,7 +9,7 @@ import { Linking, View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { CatalogError, createCatalog } from '@monktv/catalog';
 import { syncPlace } from '@monktv/sources';
-import { trailers } from '@monktv/player';
+import { licences, trailers } from '@monktv/player';
 import { languageName } from '@monktv/player/types';
 import { platform } from '../../platform';
 import { config } from '../../config';
@@ -722,7 +722,7 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       </Text>
       <Section label={t.licences} />
       <Text variant="body" tone="ash" testID="settings-licences">
-        {t.licenceList}
+        {[t.licenceList, ...licences].join('\n')}
       </Text>
       {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
       {qr ? (

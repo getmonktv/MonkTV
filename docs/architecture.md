@@ -90,7 +90,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   a pick select it (Media3 plays an override as given: a forced undecodable track failed the stream as 4001), and the
   Audio panel says so. A decoder that fails (Media3 4001–4005) names its format: the patch adds the renderer's MIME type
   to the error (`mimeType`), carried as `PlayFailure.codec`, and the screen says "This device cannot play MPEG-2
-  video".
+  video". The engine's libraries and their licences (`licences` of `@monktv/player`) close Settings › Licences.
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
   `close()`, valid in every state but not while a `seekTo` runs: a close during a seek waits for its answer, at most

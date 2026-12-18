@@ -10,6 +10,8 @@ import { createTrailer } from './trailer';
 export * from './index';
 export const Trailer = createTrailer(base, () => animation.on);
 export const trailers: boolean = !platform.lowEnd;
+/** hls.js and mpegts.js, which this build loads for HLS and MPEG-TS (mse.ts). */
+export const licences: readonly string[] = ['hls.js, mpegts.js: Apache License 2.0'];
 /** A page in a browser: what it cannot play (a format, CORS, http in https, headers) the MonkTV apps can. */
 export const browser: boolean = true;
 /** The browser's own small window; never on a TV (VIDAA's browser). */

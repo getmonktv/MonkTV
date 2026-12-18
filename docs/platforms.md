@@ -595,6 +595,13 @@ No official documentation could be read; the store takes only partners' hosted H
 
 `…/` = https://developer.apple.com/design/human-interface-guidelines/.
 
+**Licences of the desktop builds** (checked Dec 2026): each bundles Qt (LGPL 3.0) and a GPL build of mpv (Homebrew's on
+macOS, Ubuntu's on Linux, shinchiro's on Windows, with rubberband and dvdnav); FFmpeg is GPL on macOS (Homebrew's: GPL
+3.0 or later, with x264 and x265) and Linux (Ubuntu's) and LGPL on Windows (BtbN's). MonkTV's MPL 2.0 allows the GPL as a
+secondary licence, so these builds go out under the GPL's terms: Settings › Licences names them, but their libraries'
+sources are not yet given with a release. LGPL builds of mpv and FFmpeg (which the player only decodes with) would
+leave the desktop under the LGPL, as Android and iOS are.
+
 ### macOS
 
 - **Full screen**: the system's own, from the green button, View › Enter Full Screen and Control‑Command‑F. (…/going-full-screen)

@@ -42,6 +42,8 @@ export const playback: Playback = createPlayback(engine, platform, slot);
  *  streams (CORS): no driver in its bundle. The web and VIDAA entry (browser.ts) has its own. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** The libraries this build's engine links in, with their licences (Settings › Licences): none of its own. */
+export const licences: readonly string[] = [];
 /** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
 export const youtube: YouTubeStream | undefined = undefined;
 export const underPage: boolean = false;

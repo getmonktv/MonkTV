@@ -17,6 +17,8 @@ export const playback: Playback = createPlayback(engine, platform);
 /** No trailers on Vega (no stream extraction or player for them in this build yet). */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** The libraries this build's engine links in, with their licences (Settings › Licences): none of its own. */
+export const licences: readonly string[] = [];
 /** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
 export const youtube: YouTubeStream | undefined = undefined;
 export const underPage: boolean = false;

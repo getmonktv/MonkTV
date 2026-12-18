@@ -5,6 +5,7 @@ import { createPlayback } from '../gate';
 import type { Pip, Playback, TrailerProps, YouTubeStream } from '../types';
 import { createNativeEngine } from './engine';
 import { video } from './video';
+export { licences } from './video';
 import { deviceVolume, type SystemVolumeModule } from './volume';
 
 export * from '../types';

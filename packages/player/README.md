@@ -69,6 +69,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
   subtitle files. Where a build has two engines and the open stream's can do less (Apple: AVPlayer
   has no audio delay, mpv has), `state().controls` names that stream's; absent, the build's hold
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
+- `licences`: the libraries this build's engine links into the app, each with its licence (Settings › Licences)
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop, Samsung)
 - `pip`: picture in picture: `'system'` (the system's own small window: a browser's, its buttons from the Media

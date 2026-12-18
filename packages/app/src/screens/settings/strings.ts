@@ -250,7 +250,7 @@ export interface SettingsStrings {
   /** The notice the catalog's terms ask for (Catalog.attribution). */
   attribution: Record<Catalog['attribution'], string>;
   licences: string;
-  /** Each third-party work the app ships and its licence, one per line. */
+  /** Each third-party work every build ships and its licence, one per line (the player adds its engine's). */
   licenceList: string;
   // Appearance
   appearanceValue: string;

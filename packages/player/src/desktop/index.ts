@@ -219,6 +219,18 @@ export function VideoSurface(p: VideoSurfaceProps) {
 /** No trailers: YouTube refuses an app page (file://), as on the TVs. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** The shell's Qt and the mpv and FFmpeg each desktop build bundles (apps/desktop/scripts/app.sh, desktop.yml):
+ *  Homebrew's on macOS, Ubuntu's on Linux (both GPL builds), shinchiro's mpv and BtbN's LGPL FFmpeg on Windows. */
+const os = /Windows/.test(navigator.userAgent) ? 'windows' : /Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
+export const licences: readonly string[] = [
+  'Qt: GNU LGPL 3.0',
+  'mpv: GNU GPL 2.0 or later',
+  os === 'windows'
+    ? 'FFmpeg: GNU LGPL 2.1 or later'
+    : os === 'mac'
+      ? 'FFmpeg: GNU GPL 3.0 or later'
+      : 'FFmpeg: GNU GPL 2.0 or later',
+];
 /** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
 export const youtube: YouTubeStream | undefined = undefined;
 /** Not a page in a browser: see browser.ts. */

@@ -51,3 +51,18 @@ const mpv = mpvVideo(Mpv);
 const AV_CONTROLS: Controls = { ...mpv.controls, audioDelay: false, secondText: 'one-own' };
 
 export const video = { ...mpv, Video: AppleVideo, pip: nativePip(module), system: nativeSystem(module) };
+
+/** MPVKit 1.0.0's LGPL build and the libraries the app links from it (MpvPlayer.podspec's list). */
+export const licences: readonly string[] = [
+  'MPVKit: GNU LGPL 3.0',
+  'mpv, FFmpeg, libplacebo, libbluray, FriBidi, GnuTLS: GNU LGPL 2.1 or later',
+  'GMP, Nettle: GNU LGPL 3.0 or later',
+  'uchardet: Mozilla Public License 1.1',
+  'libass: ISC License',
+  'FreeType: FreeType License',
+  'HarfBuzz, Little CMS, libdovi: MIT License',
+  'OpenSSL, shaderc, MoltenVK: Apache License 2.0',
+  'libunibreak: zlib License',
+  'dav1d: BSD 2-Clause License',
+  'uavs3d: BSD 3-Clause License',
+];

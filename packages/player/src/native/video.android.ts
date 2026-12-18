@@ -255,3 +255,10 @@ export const video: NativeVideo = {
     secondText: 'one-own', // Media3 reads one own track; files are read here
   },
 };
+
+/** Media3 and its FFmpeg extension (native/ffmpeg-audio): FFmpeg's licence ships in the APK, its source with each
+ *  release. */
+export const licences: readonly string[] = [
+  'Media3: Apache License 2.0',
+  'FFmpeg (audio decoders): GNU LGPL 2.1 or later',
+];
