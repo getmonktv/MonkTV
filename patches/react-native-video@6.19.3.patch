@@ -100,7 +100,7 @@ index 5e36ef25823a1a0ab4c37cfccb9799bb60297955..8842463a29b81864b750fb0543be1eda
          if (!isSupportPictureInPicture(context)) return
          try {
 diff --git a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8d2063fe50629c7f27b3075a25c57322d8326d56 100644
+index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..e1981b90f73f66397884f7d81cf3cca07112fe48 100644
 --- a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 +++ b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 @@ -216,6 +216,7 @@ public class ReactExoplayerView extends FrameLayout implements
@@ -111,7 +111,31 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8d2063fe50629c7f27b3075a25c57322
      private float rate = 1f;
      private AudioOutput audioOutput = AudioOutput.SPEAKER;
      private float audioVolume = 1f;
-@@ -820,7 +821,7 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -291,10 +292,11 @@ public class ReactExoplayerView extends FrameLayout implements
+             if (exoPlayerView != null && isPlayingAd() && controls) {
+                 exoPlayerView.hideController();
+             }
+-            long bufferedDuration = player.getBufferedPercentage() * player.getDuration() / 100;
+-            long duration = player.getDuration();
++            // MonkTV: a stream of unknown length (a live TS) has C.TIME_UNSET, below any position: 0, not a cap.
++            long duration = player.getDuration() == C.TIME_UNSET ? 0 : player.getDuration();
++            long bufferedDuration = player.getBufferedPercentage() * duration / 100;
+             long pos = player.getCurrentPosition();
+-            if (pos > duration) {
++            if (duration > 0 && pos > duration) {
+                 pos = duration;
+             }
+ 
+@@ -304,7 +306,7 @@ public class ReactExoplayerView extends FrameLayout implements
+                 lastPos = pos;
+                 lastBufferDuration = bufferedDuration;
+                 lastDuration = duration;
+-                eventEmitter.onVideoProgress.invoke(pos, bufferedDuration, player.getDuration(), getPositionInFirstPeriodMsForCurrentWindow(pos));
++                eventEmitter.onVideoProgress.invoke(pos, bufferedDuration, duration, getPositionInFirstPeriodMsForCurrentWindow(pos));
+             }
+         }
+     }
+@@ -820,7 +822,7 @@ public class ReactExoplayerView extends FrameLayout implements
          }
  
          DefaultRenderersFactory renderersFactory =
@@ -120,7 +144,7 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8d2063fe50629c7f27b3075a25c57322
                          .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
                          .setEnableDecoderFallback(true)
                          .forceEnableMediaCodecAsynchronousQueueing();
-@@ -2120,10 +2121,18 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2120,10 +2122,18 @@ public class ReactExoplayerView extends FrameLayout implements
      }
  
      public void onCues(CueGroup cueGroup) {
@@ -142,7 +166,7 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8d2063fe50629c7f27b3075a25c57322
      }
  
      public void setSrc(Source source) {
-@@ -2235,11 +2244,15 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2235,11 +2245,15 @@ public class ReactExoplayerView extends FrameLayout implements
                  if (textRendererIndex != C.INDEX_UNSET) {
                      TrackGroupArray groups = info.getTrackGroups(textRendererIndex);
                      boolean trackFound = false;
@@ -158,7 +182,7 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8d2063fe50629c7f27b3075a25c57322
                              
                              boolean isMatch = false;
                              if ("language".equals(type) && format.language != null && format.language.equals(value)) {
-@@ -2248,7 +2261,7 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2248,7 +2262,7 @@ public class ReactExoplayerView extends FrameLayout implements
                                  isMatch = true;
                              } else if ("index".equals(type)) {
                                  int targetIndex = ReactBridgeUtils.safeParseInt(value, -1);
@@ -167,7 +191,7 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..8d2063fe50629c7f27b3075a25c57322
                                      isMatch = true;
                                  }
                              }
-@@ -2678,6 +2691,16 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2678,6 +2692,16 @@ public class ReactExoplayerView extends FrameLayout implements
          }
      }
  

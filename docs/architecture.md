@@ -905,6 +905,9 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   more than 2 s; the made-up end (`withEnd`) also needs the catalog's runtime to agree within a quarter.
 - MPVKit reads the Metal layer size only once: a 1×1 layer gives sound on a black screen. mpv `sub-add` needs a loaded file.
 - Media3 logs nothing in release builds; never pass react-native-video's `debug` prop. mpv logs contain URLs: never expose them.
+- react-native-video capped the position at the length, and a stream of unknown length (a live TS) has
+  `C.TIME_UNSET`, below any position: every live TS reported −9.2·10¹⁵ s, so "behind live" read millions of hours.
+  The patch reports a length of 0 there and caps nothing.
 - Media3's FFmpeg extension cannot be added through react-native-video: AC-3, DTS and TrueHD depend on the device.
 - YouTube refuses an embed without a Referer (error 152/153): WebViews load with `baseUrl https://<app id>`. Nothing may
   be drawn over a YouTube player; its chrome is hidden only by geometry (`embedFrame`).
