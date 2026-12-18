@@ -101,6 +101,8 @@ export function FilterChip(p: {
   close?: boolean;
   dim?: boolean;
   onPress(): void;
+  /** Remote focus: a sideways row brings the chip into view. */
+  onFocus?(): void;
 }): ReactElement {
   const u = useUi();
   const on = !!p.on;
@@ -112,6 +114,7 @@ export function FilterChip(p: {
       label={p.a11y ?? p.label}
       selected={on}
       onPress={p.onPress}
+      onFocus={p.onFocus}
       ringRadius={r}
       style={{
         height: chipHeight(u),

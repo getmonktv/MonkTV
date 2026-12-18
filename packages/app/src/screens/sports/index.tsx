@@ -5,7 +5,7 @@
 // guide names opens too.
 // The rows show at once; the channels fill in as they are found, and the order (yours first) follows once all are.
 import { memo, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Sport, SportEvent } from '@monktv/catalog';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import { nav, useLatest, usePushed, type Params } from '../../nav';
@@ -25,11 +25,16 @@ import {
   MotionView,
   PageTitle,
   Ring,
+  SideArrows,
   Text,
   color,
   createListFocus,
+  focusScrolls,
   font,
+  glides,
+  offsetToShow,
   useLift,
+  useSideArrows,
 } from '../../ui';
 import { useHintToast } from '../../shell/hints';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
@@ -122,6 +127,19 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
   };
 
   const chips = sports.length > 1 ? [undefined, ...sports] : [];
+  const chipRow = useRef<ScrollViewInstance>(null);
+  const side = useSideArrows(chipRow);
+  const chipBox = useRef<Array<{ x: number; w: number }>>([]);
+  /** Scrolls the chips only as far as needed to show chip `i` whole. */
+  const showChip = (i: number): void => {
+    const b = chipBox.current[i],
+      v = side.view;
+    if (!b || !v.width || !focusScrolls()) return;
+    const to = offsetToShow(v.x, v.width, b.x, b.w, u.gutter);
+    if (Math.abs(to - v.x) < 1) return;
+    v.x = to;
+    chipRow.current?.scrollTo({ x: to, animated: glides() });
+  };
   return (
     <View
       style={{ flex: 1, paddingTop: frame.top + u.size(8, 48), paddingBottom: frame.bottom }}
@@ -134,16 +152,28 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
       {chips.length ? (
         <FocusGroup focusKey="sports-chips">
           <ScrollView
+            ref={chipRow}
             horizontal
             showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={64}
+            onLayout={side.onLayout}
+            onScroll={side.onScroll}
+            onContentSizeChange={side.onContentSizeChange}
             contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: u.size(10, 20) }}
           >
-            {chips.map((s) => (
-              <View key={s ?? 'all'} style={{ marginRight: u.size(8, 12) }}>
+            {chips.map((s, i) => (
+              <View
+                key={s ?? 'all'}
+                style={{ marginRight: u.size(8, 12) }}
+                onLayout={(e) => {
+                  chipBox.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width };
+                }}
+              >
                 <FilterChip
                   id={`sports-chip-${s ?? 'all'}`}
                   label={s ? t.sports[s] : t.all}
                   on={s === sport}
+                  onFocus={() => showChip(i)}
                   onPress={() => {
                     setSport(s);
                     focus.setState({ focused: -1 });
@@ -152,6 +182,7 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
               </View>
             ))}
           </ScrollView>
+          <SideArrows state={side} inset={u.gutter} />
         </FocusGroup>
       ) : null}
       {day.failed && !events.length ? (
