@@ -65,6 +65,8 @@ function ChoiceSheet({
     0,
     options.findIndex((o) => o.value === value),
   );
+  const line = lineStyles(useUi()).line;
+  const pitch = line.minHeight + line.marginBottom;
   return (
     <Sheet
       title={title}
@@ -73,7 +75,7 @@ function ChoiceSheet({
       onClose={onClose}
       testID="settings-choice"
     >
-      <ScrollPage fit>
+      <ScrollPage fit peek={pitch}>
         {options.map((o, i) => (
           <Line
             key={o.value}

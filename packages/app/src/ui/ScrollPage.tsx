@@ -58,6 +58,7 @@ export function ScrollPage({
   keep,
   keepTop,
   bleed,
+  peek,
   testID,
 }: {
   children: ReactNode;
@@ -74,6 +75,9 @@ export function ScrollPage({
   /** The content runs from edge to edge. Its blocks keep their own room for the ring at the sides (a row's inset, a
    *  block's gutter). Only the top and bottom are floored at the ring room. */
   bleed?: boolean;
+  /** A `fit` list of rows this tall (with their gap): when they do not all fit, it is cut through the middle of its last
+   *  row shown, so the remote's user sees there is more below before pressing Down. */
+  peek?: number;
   testID?: string;
 }): ReactElement {
   const u = useUi();
@@ -101,6 +105,13 @@ export function ScrollPage({
   /** A control focused before the page knew its height (the first focus of a page): revealed on the first layout. */
   const pending = useRef<Measurable | undefined>(undefined);
   const [locked, lock] = useState(false);
+  const [cut, setCut] = useState<number>();
+  /** Once both sizes are known: the room it was given, cut to whole rows and a half. */
+  const fitCut = (): void => {
+    if (!peek || cut !== undefined || !height.current || content.current <= height.current) return;
+    const rows = Math.floor((height.current - pad - peek / 2) / peek);
+    if (rows > 0) setCut(pad + rows * peek + peek / 2);
+  };
   const pageScroll = useMemo<PageScroll>(
     () => ({
       by(dy) {
@@ -138,7 +149,7 @@ export function ScrollPage({
   return (
     <ScrollView
       ref={scroll}
-      style={[fit ? { flexGrow: 0, flexShrink: 1, margin: -pad } : { flex: 1 }, style]}
+      style={[fit ? { flexGrow: 0, flexShrink: 1, margin: -pad } : { flex: 1 }, cut ? { maxHeight: cut } : null, style]}
       testID={testID}
       onScroll={note}
       onScrollEndDrag={note}
@@ -151,9 +162,11 @@ export function ScrollPage({
       scrollEnabled={!locked}
       onContentSizeChange={(_w, h) => {
         content.current = h;
+        fitCut();
       }}
       onLayout={(e) => {
         height.current = e.nativeEvent.layout.height;
+        fitCut();
         const node = pending.current;
         pending.current = undefined;
         if (node) reveal(node);
