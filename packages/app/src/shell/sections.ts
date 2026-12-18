@@ -1,5 +1,5 @@
 // The sections of the menu. Wide screens and TVs (the rail, the Cards layout's top bar), in the rail's focus order:
-// Search, Home, Movies, Series, TV, Library, Settings. Phones (the bottom bar): Home, Browse (Movies and Series on one
+// Search, Home, Movies, Series, TV, Sport, Library, Settings. Phones (the bottom bar): Home, Browse (Movies and Series on one
 // page, a Film | Series switch on top), TV and Library, and Search apart at the bar's end (the system's search tab on
 // an iPhone, a round button elsewhere); Settings is Home's gear. Each section is a stack of its own (nav): the system's
 // tab bar shows it as it was left, the app's menus start it again. There is one Search: its button (the rail's, the
@@ -9,7 +9,7 @@ import { nav, stackKey, type NavEntry, type Params, type ScreenId } from '../nav
 import type { IconName } from '../ui/Icon';
 import { ALL as EVERYTHING, scopeParams, unscopeSearch, type Scope } from './scope';
 
-export type SectionId = 'home' | 'browse' | 'movies' | 'series' | 'library' | 'tv' | 'search' | 'settings';
+export type SectionId = 'home' | 'browse' | 'movies' | 'series' | 'library' | 'tv' | 'sports' | 'search' | 'settings';
 
 export interface Section {
   id: SectionId;
@@ -31,6 +31,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'movies', icon: 'movies', symbol: 'film.fill', screen: 'browse', params: { type: 'movie' } },
   { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' } },
   { id: 'tv', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'tv' },
+  { id: 'sports', icon: 'sport', symbol: 'sportscourt.fill', screen: 'sports' },
   { id: 'library', icon: 'bookmark', symbol: 'bookmark.fill', screen: 'library' },
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];

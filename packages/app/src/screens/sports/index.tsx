@@ -6,7 +6,7 @@ import { memo, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import type { Sport, SportEvent } from '@monktv/catalog';
 import { formatTime, useLang, useStrings } from '../../i18n';
-import { nav, useLatest, type Params } from '../../nav';
+import { nav, useLatest, usePushed, type Params } from '../../nav';
 import { nowSec, playLive, useLive, useNow } from '../../live/data';
 import { LogoPlate, sizes } from '../../live/parts';
 import { strings as liveStrings } from '../../live/strings';
@@ -85,6 +85,8 @@ export default function SportsScreen({ saved, save }: ScreenProps<Params, Sports
   const { u } = frame;
   const t = useStrings(strings);
   const day = useSportsDay();
+  // The section's root (the menu) has no Back; opened from TV's categories it has.
+  const pushed = usePushed();
   const now = useNow();
   // The day's events, picked again each hour (the scores' answers re-render on their own).
   const hour = Math.floor(now / 3600);
@@ -136,8 +138,8 @@ export default function SportsScreen({ saved, save }: ScreenProps<Params, Sports
       testID="screen-sports"
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
-        {u.tv ? null : <BackButton testID="sports-back" />}
-        <PageTitle title={t.title} style={{ flex: 1, marginLeft: u.tv ? 0 : 8 }} />
+        {u.tv || !pushed ? null : <BackButton testID="sports-back" />}
+        <PageTitle title={t.title} style={{ flex: 1, marginLeft: u.tv || !pushed ? 0 : 8 }} />
       </View>
       {chips.length ? (
         <FocusGroup focusKey="sports-chips">
