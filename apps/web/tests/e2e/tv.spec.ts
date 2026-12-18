@@ -765,6 +765,7 @@ test.describe('TV', () => {
     const before = await timeshifts();
     await press(page, 'g', 1, 600);
     await expect.poll(() => focusedTestId(page)).toMatch(/^ov-prog-/);
+    await shot(page, 'L21-channels');
     await press(page, 'ArrowLeft', 1, 300);
     await press(page, 'ArrowUp', 1, 300);
     await press(page, 'Enter', 1, 600);

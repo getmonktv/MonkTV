@@ -80,7 +80,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
 
   // The guide column when it fits beside the categories and the channels (a tablet in portrait: ⓘ on a row instead).
   const paneW = u.px(700);
-  const withPane = u.width - frame.left - frame.right - u.px(24 + 320 + 680) >= paneW;
+  const withPane = u.width - frame.left - frame.right - u.px(48 + 24 + 320 + 680) >= paneW;
 
   // `pane`: the channel the guide column shows ('pane' zone: ChannelCell keeps the row it describes filled).
   const ui = useListUi(() => ({ cur: 0, pane: 0, zone: start }));
@@ -342,12 +342,21 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       <FocusGroup
         focusKey="channels"
         boundary
+        // A panel inside the screen's left edge, as the side sheets sit inside the right one.
         style={{
           flexDirection: 'row',
-          backgroundColor: color.ink,
-          paddingTop: frame.top + u.px(40),
-          paddingLeft: frame.left + u.px(24),
-          paddingBottom: frame.bottom + u.px(24),
+          overflow: 'hidden',
+          backgroundColor: color.stone,
+          borderWidth: 1,
+          borderColor: color.hairline,
+          borderRadius: u.radius.sheet,
+          margin: u.px(24),
+          marginTop: frame.top + u.px(24),
+          marginLeft: frame.left + u.px(24),
+          marginBottom: frame.bottom + u.px(24),
+          paddingTop: u.px(16),
+          paddingHorizontal: u.px(12),
+          paddingBottom: u.px(12),
         }}
       >
         <View style={{ width: u.px(320) }} testID="ov-rail">
