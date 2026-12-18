@@ -99,6 +99,73 @@ describe('readScoreboard', () => {
     expect(rows[2]!.end).toBeUndefined();
   });
 
+  it('reads a tournament or a fight card once, over its days (shapes as ESPN gave them in December 2026)', () => {
+    const player = (n: number) => ({ id: String(n), athlete: { displayName: `Player ${n}` } });
+    // Golf: one competition holding the whole field.
+    const golf = readScoreboard(league('golf/pga'), {
+      events: [
+        {
+          id: '401909147',
+          name: 'Q-School',
+          date: '2026-12-10T05:00Z',
+          endDate: '2026-12-13T05:00Z',
+          status: status('in', 'STATUS_IN_PROGRESS', 'Round 3'),
+          competitions: [
+            {
+              date: '2026-12-10T05:00Z',
+              status: status('in', 'STATUS_IN_PROGRESS', 'Round 3'),
+              competitors: [1, 2, 3].map(player),
+            },
+          ],
+        },
+      ],
+    });
+    expect(golf).toEqual([
+      expect.objectContaining({
+        id: 'golf/pga/401909147',
+        name: 'Q-School',
+        state: 'in',
+        start: Date.parse('2026-12-10T05:00Z'),
+        end: Date.parse('2026-12-13T05:00Z'),
+      }),
+    ]);
+    expect(golf[0]!.home).toBeUndefined();
+    // Tennis: the matches in groupings, the tournament one row.
+    const tennis = readScoreboard(league('tennis/atp'), {
+      events: [
+        {
+          id: '865-2026',
+          name: 'Next Gen ATP Finals',
+          date: '2026-12-09T05:00Z',
+          endDate: '2026-12-14T04:59Z',
+          status: status('pre', 'STATUS_SCHEDULED', 'Dec 9'),
+          groupings: [{ competitions: [{ competitors: [1, 2].map(player) }] }],
+        },
+      ],
+    });
+    expect(tennis).toEqual([
+      expect.objectContaining({ name: 'Next Gen ATP Finals', end: Date.parse('2026-12-14T04:59Z') }),
+    ]);
+    // A fight card: thirteen fights, one row.
+    const ufc = readScoreboard(league('mma/ufc'), {
+      events: [
+        {
+          id: '600062421',
+          name: 'UFC Fight Night: Rodriguez vs. Garcia',
+          date: '2027-01-16T22:00Z',
+          status: status('pre', 'STATUS_SCHEDULED', 'Sat, January 16th'),
+          competitions: Array.from({ length: 13 }, (_, i) => ({
+            date: '2027-01-16T22:00Z',
+            competitors: [2 * i, 2 * i + 1].map(player),
+          })),
+        },
+      ],
+    });
+    expect(ufc.map((r) => [r.id, r.name, r.home])).toEqual([
+      ['mma/ufc/600062421', 'UFC Fight Night: Rodriguez vs. Garcia', undefined],
+    ]);
+  });
+
   it('reads nothing from an answer with no events', () => {
     expect(readScoreboard(league('mma/ufc'), {})).toEqual([]);
     expect(readScoreboard(league('mma/ufc'), undefined)).toEqual([]);

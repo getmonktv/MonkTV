@@ -191,8 +191,8 @@ export function readScoreboard(league: League, json: unknown): SportEvent[] {
     if (!STATES.has(state)) return;
     const start = Date.parse(c?.date ?? e.date ?? '');
     if (!(start > 0)) return;
-    // A tournament's days; a session ends with its own.
-    const end = !c && e.endDate ? Date.parse(e.endDate) : NaN;
+    // A tournament's days (golf's one competition holds the whole field), never a game's or a session's.
+    const end = !pair && !part && e.endDate ? Date.parse(e.endDate) : NaN;
     const clock = state === 'in' ? clockOf(league.sport, status) : undefined;
     const off = offOf(status?.type?.name ?? '');
     out.push({
