@@ -182,22 +182,23 @@ export interface ProgrammeResult {
   onAir: boolean;
 }
 
-/** Every source's guide.search in parallel, [now, now + 24 h). Each hit maps to the first visible row of its channels
- *  (`all`: adult and hidden-group channels do not show), read from the list; `also` counts the other visible ones. The
- *  same programme on the same channel in two sources shows once. Best rank first, then on air, then start; split at
- *  now. */
-export async function searchProgrammes(
+/** Every source's guide.search in parallel over [from, to), the hits `keep` accepts. Each maps to the first visible row
+ *  of its channels (`all`: adult and hidden-group channels do not show), read from the list; `also` counts the other
+ *  visible ones. The same programme on the same channel in two sources shows once. Best rank first, then on air at
+ *  `now`, then start. [] when `signal` aborted. */
+export async function programmeHits(
   data: readonly SourceLive[],
   all: LiveIndex,
   query: string,
   now: number,
+  window: { from: number; to: number; limit: number; keep?: (p: Programme) => boolean },
   signal: AbortSignal,
-): Promise<{ onNow: ProgrammeResult[]; later: ProgrammeResult[] }> {
-  if (!programmeQuery(query)) return { onNow: [], later: [] };
+): Promise<ProgrammeResult[]> {
   const per = await Promise.all(
     data.map(async (d) => {
       if (!d.guide) return { d, hits: [], at: [] as number[][], chans: new Map<number, Channel | undefined>() };
-      const hits = await d.guide.search(query, now, now + PROGRAMME_AHEAD, PROGRAMME_LIST * 3, signal);
+      const got = await d.guide.search(query, window.from, window.to, window.limit, signal);
+      const hits = window.keep ? got.filter((h) => window.keep!(h.programme)) : got;
       // Where each hit's channels are, those that show.
       const sid = d.source.entry.id;
       const ids = ([] as string[]).concat(...hits.map((h) => h.channelIds));
@@ -219,7 +220,7 @@ export async function searchProgrammes(
     }),
   );
   // A newer query took over: what this one found is not shown.
-  if (signal.aborted) return { onNow: [], later: [] };
+  if (signal.aborted) return [];
   const seen = new Set<string>();
   const out: ProgrammeResult[] = [];
   for (const { d, hits, at, chans } of per) {
@@ -238,6 +239,20 @@ export async function searchProgrammes(
     }
   }
   out.sort((a, b) => a.rank - b.rank || (a.onAir ? 0 : 1) - (b.onAir ? 0 : 1) || a.programme.start - b.programme.start);
+  return out;
+}
+
+/** The programmes whose title has every word of `query`, [now, now + 24 h), split at now. */
+export async function searchProgrammes(
+  data: readonly SourceLive[],
+  all: LiveIndex,
+  query: string,
+  now: number,
+  signal: AbortSignal,
+): Promise<{ onNow: ProgrammeResult[]; later: ProgrammeResult[] }> {
+  if (!programmeQuery(query)) return { onNow: [], later: [] };
+  const window = { from: now, to: now + PROGRAMME_AHEAD, limit: PROGRAMME_LIST * 3 };
+  const out = await programmeHits(data, all, query, now, window, signal);
   return {
     onNow: out.filter((x) => x.onAir).slice(0, PROGRAMME_LIST),
     later: out.filter((x) => x.programme.start > now).slice(0, PROGRAMME_LIST),

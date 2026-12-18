@@ -18,6 +18,7 @@ import type {
 
 export * from './types';
 export { findSegments } from './segments';
+export * from './sports';
 
 const TMDB_PAGE =
   /^(?:https?:\/\/)?(?:[\w-]+\.)*themoviedb\.org\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(list|collection|company|network|person|keyword|genre)\/(\d+)(?:-[^/?#]*)?(?:\/(movie|tv))?\/?(?:[?#].*)?$/i;

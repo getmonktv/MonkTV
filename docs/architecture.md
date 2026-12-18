@@ -547,6 +547,19 @@ versions.
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
   the same `search/multi` answer (`Catalog.searchPeople`); one TMDB names no titles for is asked for by `person` (2 s at
   most) and added when it answers.
+- **Sport** (`screens/sports`, data in `@monktv/catalog`'s `sports.ts`): each competition's ESPN scoreboard
+  (`site.api.espn.com/apis/site/v2/sports/<sport>/<league>/scoreboard`, no key, CORS open even to `Origin: null`, so
+  every build asks it from the device; never cached). `readScoreboard` makes a row of a game (two sides) or of an
+  event of many parts (a race weekend at its session on or next, a card, a tournament). `useSportsDay` asks every
+  competition every 5 minutes and, every 30 s, only those with a game on or starting within 10 minutes (tennis and
+  golf, MBs a tournament, wait for the 5 minutes), only while the page is mounted and the app in view. The day: what
+  plays, what starts from midnight to 6 the next morning, what ended today. Channels: `channelsFor` searches the
+  guides (`programmeHits`, Search's programme search over a window fixed for the hour, so every search of the hour
+  reads the stored guides once) with a side's names (`sideNames`: ESPN's, its short one, Italian names) and keeps the
+  titles that also name the other side, around the start, no replay; a race or a tournament by its competition's
+  words. One event after another, for the events playing or starting within 12 hours, once per hour and per guide.
+  The page shows after the first search, so its order never moves under the remote. The mock serves
+  `/espn/<sport>/<league>/scoreboard` around the real clock.
 - **Movies and Series** (`screens/browse`): the filter chips, and while none is set
   (`filtersSet`) a featured title of the type (Home's billboard; none in the Cards layout; the hero and the windowed
   rows are Home's hooks, `home/page.ts`), then a finite set of rows, one page each (TMDB: Trending, Popular, New

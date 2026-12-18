@@ -35,10 +35,10 @@ export interface LiveRow {
   pos: number;
 }
 
-type RailKind = 'fav' | 'recent' | 'all' | 'group';
+type RailKind = 'fav' | 'recent' | 'all' | 'group' | 'sport';
 
 export interface RailEntry {
-  /** 'fav', 'recent', 'all:<source>', 'g:<source>:<group>'. Stable across reloads. */
+  /** 'fav', 'recent', 'all:<source>', 'g:<source>:<group>'; 'sport' (TV's link to Sport). Stable across reloads. */
   id: string;
   kind: RailKind;
   label: string;

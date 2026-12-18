@@ -66,6 +66,16 @@ async function showPreviewControls(page: Page): Promise<void> {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test('T20b. @phone Sport is a tile of TV: a tap opens the day', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-tv').click();
+    await page.getByTestId('tv-tile-sport').click();
+    await expect(page.getByTestId('screen-sports')).toBeVisible();
+    await expect(page.getByTestId('sports-name-1')).toHaveText('Granito – Ebano');
+    await shot(page, 'T20b-sports-phone');
+  });
+
   test('T1b. @phone a held category opens its menu; a tap outside closes it', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
@@ -323,6 +333,41 @@ async function toButton(page: Page, id: string, key: 'ArrowLeft' | 'ArrowRight')
 
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test('T20. Sport heads the categories: the day by the remote, live first; OK on a game no guide names opens Search on it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openTv(page);
+    await expect(page.getByTestId('live-rail-sport')).toBeVisible();
+    // At the top of the drawer.
+    await press(page, 'ArrowUp', 6, 150);
+    await expect.poll(() => focusedTestId(page)).toBe('live-rail-sport');
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('screen-sports')).toBeVisible();
+    // Playing first, the earliest start first (the NBA's game, then the Serie A one), then to come, then ended.
+    await expect(page.getByTestId('sports-name-0')).toHaveText('Owls – Foxes');
+    await expect(page.getByTestId('sports-name-1')).toHaveText('Granito – Ebano');
+    await expect(page.getByTestId('sports-big-1')).toHaveText('1–0');
+    await expect(page.getByTestId('sports-row-1')).toContainText("67'");
+    await expect(page.getByTestId('sports-row-1')).toContainText('Live');
+    await expect(page.getByTestId('sports-list')).toContainText('Granito Grand Prix');
+    await expect(page.getByTestId('sports-list')).toContainText('Mirto – Quarzo');
+    await expect.poll(() => focusedTestId(page)).toBe('sports-row-0');
+    await shot(page, 'T20-sports');
+    // A sport's chip leaves its events only.
+    await page.getByTestId('sports-chip-basketball').click();
+    await expect(page.getByTestId('sports-name-0')).toHaveText('Owls – Foxes');
+    await expect(page.getByTestId('sports-name-1')).toHaveCount(0);
+    await page.getByTestId('sports-chip-all').click();
+    // The mock guides name no game: OK searches the channels for it, nothing plays.
+    await resetStats();
+    await page.getByTestId('sports-row-1').click();
+    await expect(page.getByTestId('screen-search')).toBeVisible();
+    await expect(page.getByTestId('search-input')).toHaveValue('Granito');
+    expect((await stats()).streamOpens).toBe(0);
+  });
 
   test('T9. a one-time tip stays until a key, which still does its own job; seen only then', async ({ page }) => {
     await openApp(page);

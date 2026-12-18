@@ -87,6 +87,12 @@ too (apps/desktop/src/Links.h): macOS from its Info.plist, handing the link to t
 app with the link, and a second copy passes it to the first and quits (one app, one player). Those two claim the
 scheme at start only while no other app has it: a choice the user made stays.
 
+**Sport's results** are the same on every build: ESPN's public scoreboards answer with `Access-Control-Allow-Origin: *`
+to any origin, `null` too (the TV builds' `file://` pages), with no key (checked 18 Dec 2026). Their terms do not
+allow automated use, and the API is undocumented: it may change or stop. Not shown anywhere: MotoGP, whose only
+source (pulselive) has no CORS, so only a native build could ask it; other free APIs were refused (football-data.org's
+CORS names localhost only, TheSportsDB's free key stops after a few calls, Sofascore and FotMob answer 403).
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS

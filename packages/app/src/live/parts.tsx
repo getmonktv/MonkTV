@@ -418,9 +418,14 @@ const RailCell = memo(function RailCell({
           <Icon name="lock" size={u.size(16, 24)} color={focused ? color.ink : color.ash} />
         </View>
       ) : null}
-      <Text variant="caption" tone={focused ? 'ink' : 'ash'} style={{ marginLeft: u.px(12) }}>
-        {formatNumber(entry.count, lang)}
-      </Text>
+      {entry.kind === 'sport' ? (
+        // A link to its own page, not a list of channels: no count.
+        <Icon name="sport" size={u.size(18, 28)} color={focused ? color.ink : color.ash} />
+      ) : (
+        <Text variant="caption" tone={focused ? 'ink' : 'ash'} style={{ marginLeft: u.px(12) }}>
+          {formatNumber(entry.count, lang)}
+        </Text>
+      )}
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
   );

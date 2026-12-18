@@ -12,6 +12,7 @@ export type ScreenId =
   | 'person'
   | 'service'
   | 'tv'
+  | 'sports'
   | 'search'
   | 'player'
   | 'settings';

@@ -178,6 +178,9 @@ export async function offline(page: Page): Promise<void> {
   await ctx.route(/^https:\/\/api\.themoviedb\.org\/3\//, (r) =>
     forward(r, r.request().url().replace('https://api.themoviedb.org/3/', `${mock()}/tmdb/3/`)),
   );
+  await ctx.route(/^https:\/\/site\.api\.espn\.com\/apis\/site\/v2\/sports\//, (r) =>
+    forward(r, r.request().url().replace('https://site.api.espn.com/apis/site/v2/sports/', `${mock()}/espn/`)),
+  );
   await ctx.route(/^https:\/\/v3-cinemeta\.strem\.io\//, (r) =>
     forward(r, r.request().url().replace('https://v3-cinemeta.strem.io/', `${mock()}/cinemeta/`)),
   );
@@ -190,7 +193,7 @@ export async function offline(page: Page): Promise<void> {
   await ctx.route(
     (u) =>
       !/^(https?:\/\/(localhost|127\.0\.0\.1)[:/]|data:|blob:)/.test(u.href) &&
-      !/^https:\/\/(api\.themoviedb\.org|image\.tmdb\.org|v3-cinemeta\.strem\.io|images\.metahub\.space)\//.test(
+      !/^https:\/\/(api\.themoviedb\.org|image\.tmdb\.org|v3-cinemeta\.strem\.io|images\.metahub\.space|site\.api\.espn\.com)\//.test(
         u.href,
       ),
     (r) => r.abort('blockedbyclient'),

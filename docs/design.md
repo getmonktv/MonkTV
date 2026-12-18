@@ -575,6 +575,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.
+- **Sport row** (dense, as a channel's): the score ("1–0", bold tabular) or the start, and under it the minute, "Final"
+  or "Postponed"; the sides "Granito – Ebano" (or the event) over the competition (· the session) in text2; Live as
+  the live chip while it plays; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
+  now, Later, Ended; a chip per sport. Focus inverts the row. The credit "Results: ESPN" under the list.
 - **List cover** (Library › Lists): the art of its newest title with the list's name and how many titles it holds in the
   scrim band; one or two flat plates (raised, line2 edge) peek above it as a stack, never shadows or turns.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.

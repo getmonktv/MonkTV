@@ -63,6 +63,7 @@ export type IconName =
   | 'addon'
   | 'phone'
   | 'profile'
+  | 'sport'
   | 'upload'
   | 'pip'
   /** Speed: a dial. */
@@ -408,6 +409,14 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Circle cx={12} cy={8} r={4} />
           <Path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5" />
+        </>
+      );
+    case 'sport':
+      // A ball: its centre panel and the seams to the edge.
+      return (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 8.3l3.5 2.6-1.3 4.1H9.8l-1.3-4.1zM12 8.3V3.4M15.5 10.9l4.7-1.5M14.2 15l2.9 4M9.8 15l-2.9 4M8.5 10.9l-4.7-1.5" />
         </>
       );
   }

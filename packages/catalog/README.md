@@ -18,6 +18,8 @@ From `@monktv/catalog`:
 - `listLink(def)`: the link `parseListLink` reads back as that row
 - `cardArt(url)`: a TMDB backdrop at card size
 - `findSegments(query, signal)`: intro, recap and credits of an episode or a film; never rejects
+- `createSports()`: today's results per competition (`scoreboard(league, signal)`, ESPN's public scoreboards, never
+  cached); `LEAGUES` the competitions asked, `readScoreboard(league, json)` an answer read into `SportEvent`s
 - `CatalogError`: what a request rejects with (an abort is an `AbortError`); `status` is the HTTP status, 404 for an
   unknown id or page, 501 for what the provider or build cannot do
 

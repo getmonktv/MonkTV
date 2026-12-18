@@ -154,6 +154,7 @@ import {
   type RowCtx,
 } from './Epg';
 import { strings, type TvStrings } from './strings';
+import { strings as sportStrings } from '../sports/strings';
 
 /** `cat`: open on this category's channels (Search). */
 type TvParams = Params & { cat?: string };
@@ -193,6 +194,12 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // A category opened from Search shows its channels.
   const asked = saved ? undefined : params.cat;
   const { data, all, rail, entry, rows, recent, choose } = useLive(saved?.cat ?? asked, true);
+  const sportT = useStrings(sportStrings);
+  // Sport heads the categories: today's games, each opening the channel that airs it (its own page).
+  const cats = useMemo<RailEntry[]>(
+    () => (rail.length ? [{ id: 'sport', kind: 'sport', label: sportT.title, count: 0 }, ...rail] : rail),
+    [rail, sportT],
+  );
   const catId = entry?.id;
   const { guides, epg } = useGuides(data.sources);
   const sz = sizes(u);
@@ -228,7 +235,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     const x = store.getState();
     if (win !== x.win) store.setState({ win, ...spanOf(x.start, win) });
   }, [store, win]);
-  const latest = useLatest({ rows, guides, rail, catId, all });
+  const latest = useLatest({ rows, guides, rail: cats, catId, all });
   const list = useRef<RowListRef>(null);
   const placed = useRef(false);
   const reveal = useCallback((pos: number) => {
@@ -466,6 +473,10 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   }, [target, focusRow]);
   const pick = useCallback(
     (e: RailEntry) => {
+      if (e.kind === 'sport') {
+        nav.push('sports');
+        return;
+      }
       if (e.lock === 'shut') {
         askLock('open', e);
         return;
@@ -604,7 +615,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         return true;
       }
       if (cur.startsWith(`${DRAWER}-`)) {
-        const item = rail[Number(cur.slice(DRAWER.length + 1))];
+        const item = cats[Number(cur.slice(DRAWER.length + 1))];
         if (item?.kind === 'group') setMenu({ kind: 'cat', entry: item });
         return true;
       }
@@ -926,7 +937,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         rows={rows}
         listFocus={listFocus}
         pos={store.getState().pos}
-        rail={rail}
+        rail={cats}
         recentKey={!preview.item ? recent[0] : undefined}
         all={all}
         catId={catId}
@@ -964,7 +975,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           }}
         >
           <Drawer
-            items={rail}
+            items={cats}
             chosen={catId}
             focus={drawerFocus}
             onPress={pick}
@@ -1442,7 +1453,15 @@ function PhoneTv(p: {
                         testID={`tv-tile-${e.kind}`}
                       >
                         <Icon
-                          name={e.kind === 'fav' ? 'star-on' : e.kind === 'recent' ? 'recall' : 'live'}
+                          name={
+                            e.kind === 'fav'
+                              ? 'star-on'
+                              : e.kind === 'recent'
+                                ? 'recall'
+                                : e.kind === 'sport'
+                                  ? 'sport'
+                                  : 'live'
+                          }
                           size={20}
                           color={color.bone}
                         />
@@ -1450,9 +1469,11 @@ function PhoneTv(p: {
                           <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('600') }}>
                             {e.kind === 'all' ? p.lt.allChannels : e.label}
                           </Text>
-                          <Text variant="caption" tone="ash">
-                            {formatNumber(e.count, lang)}
-                          </Text>
+                          {e.kind === 'sport' ? null : (
+                            <Text variant="caption" tone="ash">
+                              {formatNumber(e.count, lang)}
+                            </Text>
+                          )}
                         </View>
                       </Pressable>
                     </View>

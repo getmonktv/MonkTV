@@ -17,7 +17,7 @@
 //   expires after n requests to the edge: 401)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
-// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /mdblist/lists/*/json, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
+// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /espn/<sport>/<league>/scoreboard, /mdblist/lists/*/json, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
 // /youtube/iframe_api (a stand-in for YouTube's IFrame API: window.__ytMode = ok | error150-first | error153 |
 // never-ready) and /youtube/log?e=… (its beacons, logged as {cls: 'youtube', action}).
 // startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.ts --scale user
@@ -934,6 +934,11 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       const r = fx.tmdb(path.slice(8), q);
       return send(req, res, t, { status: r.status, json: r.json });
     }
+    if (path.startsWith('/espn/')) {
+      log({ cls: 'espn', action: path.slice(6) });
+      bump('espn');
+      return send(req, res, t, { json: espnScoreboard(path.slice(6)) });
+    }
     if (path.startsWith('/mdblist/')) {
       log({ cls: 'mdblist' });
       bump('mdblist');
@@ -1407,6 +1412,101 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
  *  moving picture and the video id, and YouTube's chrome where the real one draws it: a title bar along the frame's top
  *  edge and a logo at its bottom right (data-yt-chrome; the app must keep both outside its box); it acts like the real one per window.__ytMode and beacons play, mute, unmute and
  *  destroy to `base`/youtube/log, so the mock's request log orders them against stream requests. */
+/** ESPN's scoreboard of a competition, around the real clock: Serie A has a game on (Granito FC 1–0 Ebano United,
+ *  67'), one later and one ended; the NBA a game on; Formula 1 a race later; every other competition none. */
+function espnScoreboard(path: string): unknown {
+  const now = Date.now();
+  const midnight = new Date(new Date(now).setHours(0, 0, 0, 0)).getTime();
+  const at = (ms: number): string => new Date(ms).toISOString().replace(/:\d\d\.\d+Z$/, 'Z');
+  const side = (homeAway: string, name: string, short: string, score: string) => ({
+    homeAway,
+    score,
+    team: { displayName: name, shortDisplayName: short, abbreviation: short.slice(0, 3).toUpperCase() },
+  });
+  const game = (
+    id: string,
+    start: number,
+    state: string,
+    detail: string,
+    clock: string,
+    home: unknown,
+    away: unknown,
+  ) => ({
+    id,
+    date: at(start),
+    name: 'game',
+    competitions: [
+      {
+        date: at(start),
+        status: {
+          displayClock: clock,
+          type: { state, name: state === 'in' ? 'STATUS_IN_PROGRESS' : 'STATUS_SCHEDULED', shortDetail: detail },
+        },
+        competitors: [home, away],
+      },
+    ],
+  });
+  const later = Math.ceil((now + 2 * 3600_000) / 900_000) * 900_000;
+  const events: Record<string, unknown[]> = {
+    'soccer/ita.1/scoreboard': [
+      game(
+        '1',
+        now - 67 * 60_000,
+        'in',
+        "67'",
+        "67'",
+        side('home', 'Granito FC', 'Granito', '1'),
+        side('away', 'Ebano United', 'Ebano', '0'),
+      ),
+      game(
+        '2',
+        later,
+        'pre',
+        'Scheduled',
+        "0'",
+        side('home', 'Lavanda', 'Lavanda', '0'),
+        side('away', 'Felce', 'Felce', '0'),
+      ),
+      game(
+        '3',
+        Math.max(now - 150 * 60_000, midnight + 60_000),
+        'post',
+        'FT',
+        "90'",
+        side('home', 'Mirto', 'Mirto', '2'),
+        side('away', 'Quarzo', 'Quarzo', '2'),
+      ),
+    ],
+    'basketball/nba/scoreboard': [
+      game(
+        '4',
+        now - 80 * 60_000,
+        'in',
+        'Q3 - 4:12',
+        '4:12',
+        side('home', 'Aurora Owls', 'Owls', '88'),
+        side('away', 'Duna Foxes', 'Foxes', '80'),
+      ),
+    ],
+    'racing/f1/scoreboard': [
+      {
+        id: '5',
+        date: at(later),
+        name: 'Granito Grand Prix',
+        competitions: [
+          {
+            date: at(later + 3600_000),
+            type: { abbreviation: 'Race' },
+            status: { type: { state: 'pre', name: 'STATUS_SCHEDULED', shortDetail: '' } },
+            competitors: [],
+          },
+        ],
+      },
+    ],
+  };
+  return { events: events[path] ?? [] };
+}
+
 function youtubeStub(base: string): string {
   return `(function () {
   var beacon = function (e, id) { new Image().src = ${JSON.stringify(base)} + '/youtube/log?e=' + e + '&id=' + id + '&n=' + Math.random(); };
