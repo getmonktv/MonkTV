@@ -1,4 +1,4 @@
-// A choice between a few pages told by their names (Browse's Film | Series), docs/design.md › Word switch: big words
+// A choice between a few pages told by their names (Browse's Film | Series, a phone's TV | Sport), docs/design.md › Word switch: big words
 // side by side on the page's top band, the chosen one in the text colour with a brush stroke under it, the others
 // text2. On a change the stroke lifts from the old word and draws under the new one, both from left to right
 // (docs/motion.md › Word switch): a clip (a view with `overflow: hidden`) slides across a still stroke, so only

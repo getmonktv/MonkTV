@@ -535,7 +535,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   and the guide's channel cells. A name's trailing quality marks (FHD, UHD, HEVC…) leave the name for an outline chip,
   as its country prefix does, wherever the name shows (lists, the guide grid; plain text drops them).
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
-- **Word switch** (`WordSwitch`, Browse's Movies | Series):
+- **Word switch** (`WordSwitch`, Browse's Movies | Series, a phone's TV | Sport):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
   it (its width, 8 pt / 10 px, text colour), the others text2; each a tab, 44 pt tall to touch · ring on TV. They sit
   on a band of page colour from the screen's edge to under the stroke, then the page's own fade, so text and text2
@@ -742,7 +742,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   (iOS 26's search tab: the system's own bar on an iPhone; Material 3 on Android; the dock elsewhere). Settings is
   Home's gear. Browse is Movies and Series on one page: the words Movies | Series at its top (Word switch) are the only
   way between them (a sideways swipe scrolls a row or turns the billboard's page, never the side), each side kept where
-  it was left (its filters too).
+  it was left (its filters too). TV is TV | Sport the same way: the categories under TV, the day's games under Sport;
+  a category's page opens under its own bar (Back and its name), without the words.
 - **Browse and Search follow one rule**: with no filter set, rows (Browse: the billboard, then its rows; Search: its
   Discover rows); once any filter or sort is chosen (Popular picked by hand too), one endless grid of what matches, no
   billboard. Clear filters × (the first chip once one is set) brings the rows back. The filter chips are the only

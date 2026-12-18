@@ -11,9 +11,11 @@
 // category's. Digits pick a channel by number, FF and RW move the time, Info shows the schedule.
 // Searching is Search's: its button searches everything; a phone's page pulled down searches Channels, from a
 // category's page that category, its channels first (shell/scope.ts, shell/pull.tsx).
-// Phones: the categories page (the last channel, All, Favourites, Recent, then every category), and a category's
-// page under the preview (its channels, or their guide: a finger drags the time). Focus, scrolling, the drawer, the
-// menus and typing never open a stream: only OK or a tap on a channel.
+// Phones: the words TV | Sport on top (ui/WordSwitch, as Browse's Film | Series): TV is the categories page (the last
+// channel, All, Favourites, Recent, then every category), Sport the day's games (screens/sports), each page kept as it
+// was left; a category's page (its channels, or their guide: a finger drags the time) opens under the preview, without
+// the words. Sport shows no video: switching to it stops the preview, as any page without video does. Focus,
+// scrolling, the drawer, the menus and typing never open a stream: only OK or a tap on a channel.
 import {
   useCallback,
   useEffect,
@@ -86,6 +88,10 @@ import {
   useTo,
   pe,
   linePitch,
+  WordPage,
+  WordSwitch,
+  wordSwitchHeight,
+  type WordOption,
 } from '../../ui';
 import {
   nowSec,
@@ -164,6 +170,7 @@ import {
 } from './Epg';
 import { strings, type TvStrings } from './strings';
 import { strings as sportStrings } from '../sports/strings';
+import SportsScreen, { type SportsSaved } from '../sports';
 
 /** `cat`: open on this category's channels (Search). */
 type TvParams = Params & { cat?: string };
@@ -178,7 +185,11 @@ interface TvSaved {
   /** Phones: a category's page (else the categories), as its guide (else its channel list). */
   page?: boolean;
   guide?: boolean;
+  /** Phones: the side shown (TV or Sport) and Sport's own place. */
+  side?: Side;
+  sport?: SportsSaved;
 }
+type Side = 'tv' | 'sport';
 
 const DRAWER = 'tv-cat';
 /** Where the remote looks for the programme before or after the focused one, around the window. */
@@ -193,7 +204,77 @@ type Menu = { kind: 'channel'; row: LiveRow } | { kind: 'cat'; entry: RailEntry 
  *  the profile has none to ask. */
 type LockAsk = { kind: 'open' | 'lock' | 'unlock'; entry: RailEntry } | { kind: 'nopin' } | undefined;
 
-export default function TvScreen({ params, saved, save, top }: ScreenProps<TvParams, TvSaved>): ReactElement {
+/** TV; on a phone, TV | Sport: both sides in one place, each mounted once shown and kept. */
+export default function TvScreen(props: ScreenProps<TvParams, TvSaved>): ReactElement {
+  const frame = useFrame();
+  const shell = useStrings(shellStrings);
+  const phone = frame.u.stacked;
+  const [side, setSide] = useState<Side>(props.saved?.side ?? 'tv');
+  const sport = phone && side === 'sport';
+  const [opened, setOpened] = useState(sport);
+  if (sport && !opened) setOpened(true);
+  // The words show over the categories, not over a category's page.
+  const [inPage, setInPage] = useState(false);
+  // A page without video stops what plays (shell/App.tsx), in the same commit.
+  useLayoutEffect(() => {
+    if (!sport) return;
+    const p = player.getState();
+    if (p.playing || p.working || p.zapping || p.failure) void player.stop();
+  }, [sport]);
+  // Each side saves into one entry, keeping the other's place.
+  const kept = useRef<TvSaved>(props.saved ?? {});
+  const { save } = props;
+  const saveTv = useCallback(
+    (s: TvSaved) => {
+      kept.current = { ...kept.current, ...s, side: 'tv' };
+      save(kept.current);
+    },
+    [save],
+  );
+  const saveSport = useCallback(
+    (s: SportsSaved) => {
+      kept.current = { ...kept.current, sport: s, side: 'sport' };
+      save(kept.current);
+    },
+    [save],
+  );
+  const options = useMemo(
+    (): WordOption<Side>[] => [
+      { id: 'tv', label: shell.sections.tv, testID: 'tv-to-tv' },
+      { id: 'sport', label: shell.sections.sports, testID: 'tv-to-sport' },
+    ],
+    [shell],
+  );
+  const room = phone ? wordSwitchHeight(frame.u, frame.top) : undefined;
+  return (
+    <View style={{ flex: 1 }}>
+      <WordPage shown={!sport} testID="tv-side-tv">
+        <Channels {...props} save={saveTv} top={props.top && !sport} room={room} onPage={setInPage} />
+      </WordPage>
+      {phone && opened ? (
+        <WordPage shown={sport} testID="tv-side-sport">
+          <SportsScreen params={{}} saved={props.saved?.sport} save={saveSport} top={props.top && sport} room={room} />
+        </WordPage>
+      ) : null}
+      {phone && !(inPage && !sport) ? (
+        <WordSwitch<Side> options={options} value={side} onChange={setSide} top={frame.top} testID="tv-switch" />
+      ) : null}
+    </View>
+  );
+}
+
+function Channels({
+  params,
+  saved,
+  save,
+  top,
+  room,
+  onPage,
+}: ScreenProps<TvParams, TvSaved> & {
+  /** Phones: the words' band over the categories page (its height from the screen's top). */
+  room: number | undefined;
+  onPage(open: boolean): void;
+}): ReactElement {
   useState(startLive);
   const frame = useFrame();
   const { u } = frame;
@@ -218,6 +299,9 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // Wide: open on a fresh visit that asked no category; closed when coming back (from full screen).
   const [drawer, setDrawer] = useState(() => wide && !saved && !params.cat);
   const [page, setPage] = useState(() => !!saved?.page || !!asked);
+  useEffect(() => onPage(page), [page, onPage]);
+  /** A phone's band under the status bar: the words' over the categories, else the bar with Back and the name. */
+  const bar = room !== undefined && !page ? room - frame.top : BAR_H;
   // A phone's page pulled down: Search in Channels, from a category's page in that category ("Channels · Sport").
   useSearchScope(entry && page ? { kind: 'channels', cat: entry.id, catName: entry.label } : undefined);
   const pull = usePullSearch({ top });
@@ -701,7 +785,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   }, [overlay, wide, store]);
 
   // ── The preview: the band's video card on wide screens, at the top of a phone's page ──
-  const miniBox = useMiniBox(!wide && (page || !!player.getState().playing), BAR_H);
+  const miniBox = useMiniBox(!wide && (page || !!player.getState().playing), bar);
   const bandTop = frame.top + u.px(40);
   const videoBox = {
     left: u.width - u.px(28) - sz.video.width,
@@ -841,15 +925,15 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     if (!wide)
       return (
         <View style={{ flex: 1, backgroundColor: color.ink, paddingTop: frame.top }} testID="screen-tv">
-          <View style={{ height: BAR_H }} />
+          <View style={{ height: bar }} />
           {page ? (
             <>
               <Ruler store={store} width={timeline} />
-              <GridSkeleton rows={fill(u.height - frame.top - BAR_H, sz.row).length} />
+              <GridSkeleton rows={fill(u.height - frame.top - bar, sz.row).length} />
             </>
           ) : (
             <View style={{ flex: 1, paddingHorizontal: 12 }}>
-              {lines(u.height - frame.top - BAR_H, 64, 'tv-loading', u.width - 24, u.radius.poster)}
+              {lines(u.height - frame.top - bar, 64, 'tv-loading', u.width - 24, u.radius.poster)}
             </View>
           )}
           {syncNote}
@@ -940,6 +1024,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     return (
       <PhoneTv
         page={page}
+        bar={bar}
         asGuide={asGuide}
         setAsGuide={setAsGuide}
         label={label}
@@ -1343,6 +1428,8 @@ function useRested(store: GridStore, pick: (s: GridState) => string): string {
 /** Phones: the categories page, or a category's page under the preview. */
 function PhoneTv(p: {
   page: boolean;
+  /** The band under the status bar: Back and the page's name, or the room the words take over the categories. */
+  bar: number;
   asGuide: boolean;
   setAsGuide(v: boolean): void;
   label: string;
@@ -1405,10 +1492,12 @@ function PhoneTv(p: {
     },
     [rows, onRowLong],
   );
-  const head = (
+  const head = !p.page ? (
+    <View style={{ height: top + p.bar, backgroundColor: color.ink }} />
+  ) : (
     <View
       style={{
-        height: top + BAR_H,
+        height: top + p.bar,
         paddingTop: top,
         flexDirection: 'row',
         alignItems: 'center',
@@ -1416,18 +1505,15 @@ function PhoneTv(p: {
         backgroundColor: color.ink,
       }}
     >
-      {p.page ? (
-        <IconButton icon="arrow-back" label={st.back} onPress={p.onBack} testID="tv-back" />
-      ) : (
-        <View style={{ width: 8 }} />
-      )}
-      <PageTitle title={p.page ? p.label : p.t.title} style={{ flex: 1, marginLeft: 8, marginRight: 8 }} />
+      <IconButton icon="arrow-back" label={st.back} onPress={p.onBack} testID="tv-back" />
+      <PageTitle title={p.label} style={{ flex: 1, marginLeft: 8, marginRight: 8 }} />
     </View>
   );
   const mini = <MiniPlayer preview={p.preview} onFull={p.onFull} testID="tv-mini" />;
   if (!p.page) {
     const alls = p.rail.filter((x) => x.kind === 'all');
-    const tiles = p.rail.filter((e) => e.kind !== 'group' && (e.kind !== 'all' || e === alls[0]));
+    // Sport is the words' other side, not a tile.
+    const tiles = p.rail.filter((e) => e.kind !== 'group' && e.kind !== 'sport' && (e.kind !== 'all' || e === alls[0]));
     const cats = p.rail.filter((e) => e.kind === 'group' || (e.kind === 'all' && alls.length > 1));
     return (
       <View style={{ flex: 1 }} testID="screen-tv">
@@ -1462,15 +1548,7 @@ function PhoneTv(p: {
                         testID={`tv-tile-${e.kind}`}
                       >
                         <Icon
-                          name={
-                            e.kind === 'fav'
-                              ? 'star-on'
-                              : e.kind === 'recent'
-                                ? 'recall'
-                                : e.kind === 'sport'
-                                  ? 'sport'
-                                  : 'live'
-                          }
+                          name={e.kind === 'fav' ? 'star-on' : e.kind === 'recent' ? 'recall' : 'live'}
                           size={20}
                           color={color.bone}
                         />
@@ -1478,11 +1556,9 @@ function PhoneTv(p: {
                           <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('600') }}>
                             {e.kind === 'all' ? p.lt.allChannels : e.label}
                           </Text>
-                          {e.kind === 'sport' ? null : (
-                            <Text variant="caption" tone="ash">
-                              {formatNumber(e.count, lang)}
-                            </Text>
-                          )}
+                          <Text variant="caption" tone="ash">
+                            {formatNumber(e.count, lang)}
+                          </Text>
                         </View>
                       </Pressable>
                     </View>

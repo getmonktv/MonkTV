@@ -5,7 +5,7 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 ## Navigation
 
 - **Menu** on wide screens and TVs: Search, Home, Movies, Series, TV, Sport, Library, Settings. On phones: Home, Browse (Movies
-  and Series on one page, switched only by tapping the words, never by a sideways swipe), TV, Library, and Search as a
+  and Series on one page, switched only by tapping the words, never by a sideways swipe), TV (TV | Sport, the same way), Library, and Search as a
   round button at the bar's end. Settings is Home's gear on phones.
 - **One search**, started where it was opened: a removable chip (Movies, Series, Channels, My library) scopes it, "Also
   in" shows the rest. No page keeps its own search; on phones pulling a page down from its top opens it. The empty
@@ -27,7 +27,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   lists are also channels in TV, a category per list. A title only an
   add-on knows opens a page made from what the add-on says (its videos as episodes) and plays from that add-on.
   Search shows such titles too, "From add-ons", from the add-ons that can search.
-- **Sport** is a section of the menu on wide screens and TVs, and heads TV's categories (a tile on phones): today's games and events of about fifty competitions (football's
+- **Sport** is a section of the menu on wide screens and TVs and heads TV's categories there; on phones, where the bar
+  has no room for a fifth tab, TV opens with the words TV | Sport on top, so it is one tap from the bar: today's games and events of about fifty competitions (football's
   leagues and cups, NBA, NFL, NHL, MLB, Formula 1, IndyCar, NASCAR, UFC, tennis, golf, rugby), playing first, then to
   come, then ended, with a chip per sport. Every game shows, the ones the user's channels air first in each part: the
   channel is found in the user's own guides (a programme that names both sides, or the competition, at that time), and

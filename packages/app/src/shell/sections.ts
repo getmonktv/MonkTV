@@ -1,6 +1,6 @@
 // The sections of the menu. Wide screens and TVs (the rail, the Cards layout's top bar), in the rail's focus order:
 // Search, Home, Movies, Series, TV, Sport, Library, Settings. Phones (the bottom bar): Home, Browse (Movies and Series on one
-// page, a Film | Series switch on top), TV and Library, and Search apart at the bar's end (the system's search tab on
+// page, a Film | Series switch on top), TV (TV | Sport on top) and Library, and Search apart at the bar's end (the system's search tab on
 // an iPhone, a round button elsewhere); Settings is Home's gear. Each section is a stack of its own (nav): the system's
 // tab bar shows it as it was left, the app's menus start it again. There is one Search: its button (the rail's, the
 // bar's, the system's search tab) always starts it on everything; a page pulled down starts it scoped to that page

@@ -67,22 +67,43 @@ async function showPreviewControls(page: Page): Promise<void> {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('T20b. @phone Sport is a tile of TV: a tap opens the day', async ({ page }) => {
+  test('T20b. @phone Sport is the other side of TV: its word shows the day, TV comes back as it was', async ({
+    page,
+  }) => {
     await openApp(page);
     await addPanel(page);
     await page.getByTestId('menu-tv').click();
-    await page.getByTestId('tv-tile-sport').click();
+    await expect(page.getByTestId('tv-switch')).toBeVisible();
+    await shot(page, 'T20b-tv-phone');
+    await page.getByTestId('tv-to-sport').click();
     await expect(page.getByTestId('screen-sports')).toBeVisible();
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('sports-name-0')).toHaveText('Granito – Ebano');
+    await expect(page.getByTestId('sports-back')).toHaveCount(0);
     await shot(page, 'T20b-sports-phone');
+    await page.getByTestId('tv-to-tv').click();
+    await expect(page.getByTestId('tv-tile-all')).toBeVisible();
+    // Sport shows no video: the preview playing when the word is tapped closes, nothing plays behind it.
+    await page.getByTestId('tv-tile-all').click();
+    await page.getByTestId('tv-list-0').click();
+    await expectVideoPlays(page);
+    await page.getByTestId('tv-back').click();
+    await page.getByTestId('tv-to-sport').click();
+    await expect(page.getByTestId('screen-sports')).toBeVisible();
+    await expect.poll(async () => (await stats()).inFlight.streams).toBe(0);
+    await page.getByTestId('tv-to-tv').click();
+    await expect(page.getByTestId('tv-mini-video')).toHaveCount(0);
+    // A category's page has its own bar (Back and its name), not the words.
+    await page.locator('[data-testid^="tv-cat-g:"]').first().click();
+    await expect(page.getByTestId('tv-back')).toBeVisible();
+    await expect(page.getByTestId('tv-switch')).toHaveCount(0);
   });
 
   test('T21b. @phone Sport: a game held opens its page, the pitch upright', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
     await page.getByTestId('menu-tv').click();
-    await page.getByTestId('tv-tile-sport').click();
+    await page.getByTestId('tv-to-sport').click();
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
     // A finger held: the page opens while it is still down (the row is gone when it lifts).
     const row = page.getByTestId('sports-row-0');

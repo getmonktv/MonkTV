@@ -163,7 +163,7 @@ Change the `AnimationKit` JSDoc in `packages/platform/src/types.ts` in the same 
   the logo keeps its pulse); a source that did not play: One eye open while the arc keeps turning, its eye re-opening
   per source; first frame: the Play stamps, he wakes and the opening card fades into the picture (fade 180). Refused,
   busy or offline: the arc stops, the card shows One eye open with the Stone Play (static).
-- **Word switch** (Browse's Movies | Series, `ui/WordSwitch`): the stroke lifts from the old word and draws under the
+- **Word switch** (Browse's Movies | Series, a phone's TV | Sport, `ui/WordSwitch`): the stroke lifts from the old word and draws under the
   new one, both from left to right at once, `open` 280 WIPE_OUT: a clip of the word's width (`overflow: hidden`) slides
   right by its width over the static `word.svg`, which slides back as far, so only translates move. The page under it
   changes in place: the old one fades out drifting up 8 pt (220 MOVE), the new one fades in from 8 pt below (220

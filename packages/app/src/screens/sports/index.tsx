@@ -1,4 +1,4 @@
-// Sport (from TV's categories): today's games and events of many competitions, playing first, then to come, then
+// Sport (the menu's section on wide screens and TVs, the other side of a phone's TV): today's games and events of many competitions, playing first, then to come, then
 // ended; in each, those the user's channels air first. A row shows the score or the start, the sides (or the event),
 // the competition and the channel that airs it, found in the user's own guides. OK plays that channel as TV does (one
 // stream, nothing asked before); held, the game's page (its channels, line-ups, numbers and moments), where a game no
@@ -45,13 +45,22 @@ import { dayOrder, localClock, sportsOf, startParts, today } from './model';
 import { useChannels } from './channels';
 import { strings } from './strings';
 
-interface SportsSaved {
+export interface SportsSaved {
   sport?: Sport;
   /** The event focused when the page was left. */
   id?: string;
 }
 
-export default function SportsScreen({ params, saved, save, top }: ScreenProps<Params, SportsSaved>): ReactElement {
+export default function SportsScreen({
+  params,
+  saved,
+  save,
+  top,
+  room,
+}: ScreenProps<Params, SportsSaved> & {
+  /** A phone's TV | Sport: the words' band above it (its height from the screen's top), which names the page. */
+  room?: number | undefined;
+}): ReactElement {
   const frame = useFrame();
   const { u } = frame;
   const t = useStrings(strings);
@@ -143,13 +152,15 @@ export default function SportsScreen({ params, saved, save, top }: ScreenProps<P
   };
   return (
     <View
-      style={{ flex: 1, paddingTop: frame.top + u.size(8, 48), paddingBottom: frame.bottom }}
+      style={{ flex: 1, paddingTop: room ?? frame.top + u.size(8, 48), paddingBottom: frame.bottom }}
       testID="screen-sports"
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
-        {u.tv || !pushed ? null : <BackButton testID="sports-back" />}
-        <PageTitle title={t.title} style={{ flex: 1, marginLeft: u.tv || !pushed ? 0 : 8 }} />
-      </View>
+      {room === undefined ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
+          {u.tv || !pushed ? null : <BackButton testID="sports-back" />}
+          <PageTitle title={t.title} style={{ flex: 1, marginLeft: u.tv || !pushed ? 0 : 8 }} />
+        </View>
+      ) : null}
       {chips.length ? (
         <FocusGroup focusKey="sports-chips">
           <ScrollView
