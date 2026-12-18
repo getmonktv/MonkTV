@@ -592,6 +592,17 @@ What each component adds to that model (rest · focus · selected; pressed and d
   filled bone, away outlined) and the surname under it, each side's name and formation at its goal. Numbers: the two
   values at the ends, the name centred in text2, a track split bone/line2. What happened: a line per goal (the ball
   icon), card or change, the minute as its value; focusable, so the remote walks the page.
+- **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
+  on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
+  and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and
+  "aged 80", a date never broken inside) and the place of birth. Wide: that column on the left of the biography; phones:
+  stacked and centred. The biography's first sentence in text colour, the rest text2. Then Known for and every title,
+  newest first, as wide card rows.
+- **Saga row**: the title page's collection row's title is its name, then its size and years once its films are known
+  ("The Lord of the Rings · 3 films · 2001–2003"); sentence case, never spaced capitals.
+- **Type on your phone** (TV dialog, `PhoneInput`): the QR code on white left; on its right three numbered steps (Seal
+  numbers at rest: scan, fill in, tap Send), a caption that the phone must be on the TV's network (not a guest network
+  or a VPN), and the TV's address as an outline chip to compare with the page's.
 - **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start
   big (bold tabular, a quarter of the art's height) and under it the minute, the "PM" or the session; Live as the
   live chip; the caption is the sides over the competition · the channel that airs it.
