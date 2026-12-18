@@ -82,6 +82,8 @@ const backdropOf = (e: ContinueEntry): string | undefined => cardArt(e.title?.ba
 interface Cover {
   list: ListInfo;
   art?: string;
+  /** How many titles it holds. */
+  size: number;
 }
 
 export default function Library({ saved, save, top }: ScreenProps<Params, LibrarySaved>): ReactElement {
@@ -100,7 +102,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         .map((l) => {
           const x = l.items.find((i) => i.title.backdrop) ?? l.items[0];
           const art = x?.title.backdrop ?? x?.title.poster;
-          return { list: { id: l.id, name: l.name, fixed: false }, art };
+          return { list: { id: l.id, name: l.name, fixed: false }, art, size: l.items.length };
         }),
     [stored],
   );
@@ -385,9 +387,16 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const renderCover = useCallback(
     ({ item, focused }: GridCellArgs<Cover>) => (
-      <CoverCard cover={item} focused={focused} width={boxes.cell} height={coverH} u={u} />
+      <CoverCard
+        cover={item}
+        focused={focused}
+        width={boxes.cell}
+        height={coverH}
+        u={u}
+        count={plural(item.size, lang, t.titles)}
+      />
     ),
-    [boxes.cell, coverH, u],
+    [boxes.cell, coverH, u, lang, t],
   );
   const count = covers
     ? plural(mine.length, lang, t.listCount)
@@ -757,36 +766,65 @@ function CoverCard({
   width,
   height,
   u,
+  count,
 }: {
   cover: Cover;
   focused: boolean;
   width: number;
   height: number;
   u: Ui;
+  /** "12 titles", in the band. */
+  count: string;
 }): ReactElement {
+  // A stack: two flat plates peek above the cover (raised, line edge), so a list reads as a group of titles.
+  const step = u.size(6, 12);
+  const plate = (n: number): ReactElement => (
+    <View
+      style={{
+        position: 'absolute',
+        top: (2 - n) * step,
+        left: n * step * 2,
+        right: n * step * 2,
+        height: height - 2 * step,
+        borderRadius: u.radius.poster,
+        backgroundColor: color.card,
+        borderWidth: 1,
+        borderColor: color.line2,
+      }}
+    />
+  );
   return (
-    <Poster name="" image={cover.art} width={width} height={height} focused={focused}>
-      <OnMedia.Provider value={true}>
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            flexDirection: 'row',
-            alignItems: 'center',
-            padding: u.size(12, 20),
-            borderBottomLeftRadius: u.radius.poster,
-            borderBottomRightRadius: u.radius.poster,
-            backgroundColor: media.scrim,
-          }}
-        >
-          <Icon name="list" size={u.size(18, 28)} color={color.bone} />
-          <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.size(8, 14) }}>
-            {cover.list.name}
-          </Text>
-        </View>
-      </OnMedia.Provider>
-    </Poster>
+    <View style={{ width, height }}>
+      {cover.size > 1 ? plate(2) : null}
+      {cover.size > 0 ? plate(1) : null}
+      <View style={{ position: 'absolute', top: 2 * step }}>
+        <Poster name="" image={cover.art} width={width} height={height - 2 * step} focused={focused}>
+          <OnMedia.Provider value={true}>
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                flexDirection: 'row',
+                alignItems: 'center',
+                padding: u.size(12, 20),
+                borderBottomLeftRadius: u.radius.poster,
+                borderBottomRightRadius: u.radius.poster,
+                backgroundColor: media.scrim,
+              }}
+            >
+              <Icon name="list" size={u.size(18, 28)} color={media.bone} />
+              <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.size(8, 14) }}>
+                {cover.list.name}
+              </Text>
+              <Text variant="caption" numberOfLines={1} style={{ marginLeft: u.size(8, 14) }}>
+                {count}
+              </Text>
+            </View>
+          </OnMedia.Provider>
+        </Poster>
+      </View>
+    </View>
   );
 }

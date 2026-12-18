@@ -574,6 +574,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.
+- **List cover** (Library › Lists): the art of its newest title with the list's name and how many titles it holds in the
+  scrim band; one or two flat plates (raised, line2 edge) peek above it as a stack, never shadows or turns.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
 - **Reorder row**: a band of its list's block (Group), its number a Seal number (28 pt / 48 px) · held: sealed, the row
   washHi with all four corners rounded, over the others (×1.02 and a Seal edge under a finger): it lifts out of the
