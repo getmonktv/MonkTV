@@ -38,7 +38,7 @@ import { useUser } from '../../state';
 import { useNow, useProgrammes, useRow } from '../../live/data';
 import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snapTime } from '../../live/grid';
 import { progressOf, type Rows } from '../../live/model';
-import { LogoPlate, Star, usePlayingKey } from '../../live/parts';
+import { ChannelName, LogoPlate, Star, usePlayingKey } from '../../live/parts';
 import { dayName } from '../../live/Schedule';
 import { strings as liveStrings } from '../../live/strings';
 import { strings } from './strings';
@@ -258,14 +258,16 @@ export const GuideRow = memo(function GuideRow({
             </View>
           )}
           <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
-          <Text
-            variant={u.stacked ? 'caption' : 'body'}
-            tone={tone}
-            numberOfLines={1}
-            style={{ flexShrink: 1, marginLeft: u.size(6, 12), ...font('600') }}
-          >
-            {row?.channel.name ?? ''}
-          </Text>
+          {/* "Rai 1 FHD": the name, its country and quality as chips (ChannelName). */}
+          <View style={{ flexShrink: 1, marginLeft: u.size(6, 12) }}>
+            <ChannelName name={row?.channel.name ?? ''} variant={u.stacked ? 'caption' : 'body'} tone={tone} bold />
+          </View>
+          {/* It keeps past programmes: the catch-up mark before its star, as in the list. */}
+          {(row?.channel.catchupDays ?? 0) > 0 ? (
+            <Text variant={u.stacked ? 'caption' : 'body'} tone="ash" style={{ marginLeft: u.size(3, 8) }}>
+              ↺
+            </Text>
+          ) : null}
           {fav ? (
             <View style={{ marginLeft: u.size(3, 8) }}>
               <Star size={u.size(11, 22)} on />

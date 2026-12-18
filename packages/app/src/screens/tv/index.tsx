@@ -28,7 +28,14 @@ import { View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import { createStore } from 'zustand/vanilla';
 import type { DragX, DragXOptions } from '@monktv/platform/types';
-import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
+import {
+  channelLabel,
+  nameAndQuality,
+  type Guide,
+  type GuideStatus,
+  type Programme,
+  type Source,
+} from '@monktv/sources';
 import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
 import { cannotPlay, player, playStrings } from '../../play';
@@ -1279,11 +1286,11 @@ function Band({
           <View style={{ flexDirection: 'row', alignItems: 'center', height: u.px(60) }}>
             <LogoPlate uri={row.channel.logo} name={row.channel.name} width={u.px(120)} height={u.px(48)} />
             <Text variant="body" tone="ash" numberOfLines={1} style={{ flex: 1, marginLeft: u.px(18) }}>
-              {`${row.num}  ${channelLabel(row.channel).name}`}
+              {`${row.num}  ${nameAndQuality(channelLabel(row.channel).name).name}`}
             </Text>
           </View>
           <Text variant="title" numberOfLines={2} style={{ marginTop: u.px(8) }} testID="tv-title">
-            {on ? on.title : channelLabel(row.channel).name}
+            {on ? on.title : nameAndQuality(channelLabel(row.channel).name).name}
           </Text>
           <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.px(8) }}>
             {on
