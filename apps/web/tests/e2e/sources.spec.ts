@@ -1127,6 +1127,34 @@ async function showHud(page: Page): Promise<void> {
     await press(page, 'i', 1, 400);
 }
 
+test.describe('a touch tablet', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  test('S20c. A touch tablet, which focuses no button to show its label, says what plays under the bar as a phone does', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const one = { id: '1', label: '', language: 'en', kind: 'main', enabled: true };
+      const list = Object.assign(new EventTarget(), { length: 1, 0: one });
+      Object.defineProperty(HTMLMediaElement.prototype, 'audioTracks', { get: () => list, configurable: true });
+    });
+    await openApp(page);
+    await addSource(page, `${stremio()}/subtitles/manifest.json`);
+    await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+    await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+    await playFromSources(page);
+    await expectVideoPlays(page, 1);
+    await page.evaluate(() => document.querySelector('video')!.pause());
+    await showHud(page);
+    // The wide controls' buttons, and under the bar what they play.
+    await expect(page.getByTestId('player-audio')).toBeVisible();
+    await expect(page.getByTestId('player-audio-value')).toHaveText('English');
+    await expect(page.getByTestId('player-subtitles-value')).toBeVisible();
+    await shot(page, 'S20c-tablet', false);
+    await page.getByTestId('player-audio-value').tap();
+    await expect(page.getByTestId('player-audio-sheet')).toBeVisible();
+  });
+});
+
 for (const device of ['phone', 'tv'] as const) {
   test(`S20. ${device}: Audio, Subtitles and Speed each open their own panel, a list stays still while tracks arrive, the gear holds the rest`, async ({
     page,

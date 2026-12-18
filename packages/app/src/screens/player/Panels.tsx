@@ -133,16 +133,18 @@ export function useTrackValues(): { audio?: string; subtitles?: string; speed?: 
 
 // ── Phones: the chips under the bar ──
 
-/** Phones, under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Subtitles off") and the speed that
- *  play, each opening its own panel. */
+/** Phones (and touch tablets), under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Subtitles off")
+ *  and the speed that play, each opening its own panel. `idSuffix` tells them from a tablet's buttons. */
 export const TrackChips = memo(function TrackChips({
   onAudio,
   onSubtitles,
   onSpeed,
+  idSuffix = '',
 }: {
   onAudio(): void;
   onSubtitles(): void;
   onSpeed(): void;
+  idSuffix?: string;
 }): ReactElement | null {
   const t = useStrings(strings);
   const lang = useLang();
@@ -167,7 +169,7 @@ export const TrackChips = memo(function TrackChips({
             onPress={c.onPress}
             accessibilityRole="button"
             accessibilityLabel={c.text}
-            testID={c.key}
+            testID={c.key + idSuffix}
             focusable={false}
             style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, flexShrink: 1 }}
           >

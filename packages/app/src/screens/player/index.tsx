@@ -1806,6 +1806,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     {programme}
                     {buttons}
                     {bar}
+                    {/* A touch tablet focuses no icon, so no label says what plays: the phone's line does. */}
+                    {touch && gestures ? (
+                      <TrackChips
+                        onAudio={open.audio}
+                        onSubtitles={open.subtitles}
+                        onSpeed={open.speed}
+                        idSuffix="-value"
+                      />
+                    ) : null}
                   </>
                 )}
               </View>

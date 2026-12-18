@@ -670,7 +670,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   On phones, under the bar, three text chips with an icon: the audio ("Italiano 5.1": its language and channels, shown
   once any track is known, one too), the subtitles (the language that plays, else "Subtitles off"; once there are
   some) and the speed ("1×", files of known length where the engine has it). On wide screens and TVs, three buttons in
-  the controls' row (Audio, Subtitles, Speed) open the same panels on the right. A panel's title says what it is and
+  the controls' row (Audio, Subtitles, Speed) open the same panels on the right; a touch tablet, which focuses no button
+  to show its label, also has the phone's chips under the bar. A panel's title says what it is and
   stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
   rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
   pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. It stays where the finger leaves it: only a key or a TV scrolls it. The focus and the check
