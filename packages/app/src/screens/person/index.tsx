@@ -28,8 +28,8 @@ import { strings } from './strings';
 // The last people opened, per catalog: Back to a person shows them at once.
 const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
 
-/** "12 May 1970" from an ISO date (noon: the same day in every time zone). */
-const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, lang);
+/** "12 May 1970" from an ISO date (noon: the same day in every time zone), kept on one line. */
+const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, lang).replace(/ /g, '\u00a0');
 
 /** Whole years from one ISO date to another (today when `to` is missing). */
 function years(from: string, to?: string): number {
@@ -110,9 +110,11 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
 
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
-  // "12 March 1960 · 66 years old"; for someone who died, both dates and the age they reached.
+  // "12 March 1960 · 66 years old"; for someone who died, both dates and the age they reached ("aged 80").
   const life = person?.birthday
-    ? `${person.deathday ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)}` : day(person.birthday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.age)}`
+    ? person.deathday
+      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath[person.female ? 1 : 0])}`
+      : `${day(person.birthday, lang)} · ${plural(years(person.birthday), lang, t.age)}`
     : undefined;
   const job = person?.department ? t.departments[person.department]?.[person.female ? 1 : 0] : undefined;
   const stacked = u.stacked;

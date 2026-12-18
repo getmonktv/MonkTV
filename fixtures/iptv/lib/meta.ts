@@ -531,7 +531,7 @@ function peopleNamed(cat: Catalog, query: Param) {
 }
 
 /** A person's page as TMDB answers it. Every other person has no Italian biography (TMDB often has none): its
- *  translations carry the English one. */
+ *  translations carry the English one. Every third one died. */
 function personRecord(cat: Catalog, id: number, language: Param, append: Param) {
   const set = new Set(String(append ?? '').split(','));
   const it = lang(language) === 'it';
@@ -542,7 +542,8 @@ function personRecord(cat: Catalog, id: number, language: Param, append: Param) 
     name: personName(id),
     biography: it ? (id % 2 ? plot(id, 40) : '') : en,
     birthday: `${1950 + (id % 40)}-0${1 + (id % 9)}-1${id % 10}`,
-    deathday: null,
+    // Every third person died: the page gives both dates and the age reached.
+    deathday: id % 3 ? null : `20${10 + (id % 15)}-05-04`,
     place_of_birth: 'Roma, Lazio, Italia',
     profile_path: img(id),
     known_for_department: director ? 'Directing' : 'Acting',

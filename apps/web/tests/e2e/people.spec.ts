@@ -23,6 +23,9 @@ test.describe('TV', () => {
     await expect(page.getByTestId('screen-person')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('card-person-known-0');
     await expect(page.getByTestId('person-bio')).toBeVisible();
+    // Alive: the birthday and the age; died (every third mock person): both dates and the age reached.
+    const born = await page.getByTestId('person-born').innerText();
+    expect(born).toMatch(born.indexOf('–') >= 0 ? /· aged \d+$/ : /· \d+ years? old$/);
     await shot(page, 'P2-person-tv');
     await press(page, 'ArrowRight');
     await press(page, 'ArrowDown');

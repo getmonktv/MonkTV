@@ -10,6 +10,8 @@ export const strings: Dict<{
   /** What a person known for TMDB's department is called: [as a rule, for a woman]. */
   departments: Record<string, [string, string]>;
   age: { one: string; other: string };
+  /** The age a person who died reached: [a man's, a woman's]. */
+  agedAtDeath: [{ one: string; other: string }, { one: string; other: string }];
 }> = {
   en: {
     biography: 'Biography',
@@ -28,6 +30,10 @@ export const strings: Dict<{
       Editing: ['Editor', 'Editor'],
     },
     age: { one: '{n} year old', other: '{n} years old' },
+    agedAtDeath: [
+      { one: 'aged {n}', other: 'aged {n}' },
+      { one: 'aged {n}', other: 'aged {n}' },
+    ],
   },
   it: {
     biography: 'Biografia',
@@ -46,5 +52,9 @@ export const strings: Dict<{
       Editing: ['Montatore', 'Montatrice'],
     },
     age: { one: '{n} anno', other: '{n} anni' },
+    agedAtDeath: [
+      { one: 'morto a {n} anno', other: 'morto a {n} anni' },
+      { one: 'morta a {n} anno', other: 'morta a {n} anni' },
+    ],
   },
 };
