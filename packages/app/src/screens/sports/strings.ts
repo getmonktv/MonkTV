@@ -1,4 +1,4 @@
-import type { Sport } from '@monktv/catalog';
+import type { Sport, SportEvent } from '@monktv/catalog';
 import type { Dict } from '../../i18n';
 
 export const strings: Dict<{
@@ -9,9 +9,12 @@ export const strings: Dict<{
   later: string;
   ended: string;
   final: string;
-  off: string;
+  off: Record<NonNullable<SportEvent['off']>, string>;
+  /** A race weekend's sessions, by ESPN's abbreviation (another shows as ESPN writes it). */
+  parts: Readonly<Record<string, string>>;
+  /** Competitions' names where the language has its own, by id. */
+  leagues: Readonly<Record<string, string>>;
   more: string;
-  finding: string;
   empty: string;
   failed: string;
   retry: string;
@@ -37,9 +40,10 @@ export const strings: Dict<{
     later: 'Later',
     ended: 'Ended',
     final: 'Final',
-    off: 'Postponed',
+    off: { postponed: 'Postponed', canceled: 'Canceled', suspended: 'Suspended', delayed: 'Delayed' },
+    parts: { FP1: 'Practice 1', FP2: 'Practice 2', FP3: 'Practice 3', Qual: 'Qualifying', Race: 'Race' },
+    leagues: {},
     more: '+{n}',
-    finding: 'Looking for the games in your guides…',
     empty: 'No games today.',
     failed: 'The results did not load: ESPN, which gives them, does not answer. Check the connection and try again.',
     retry: 'Try again',
@@ -65,9 +69,27 @@ export const strings: Dict<{
     later: 'Più tardi',
     ended: 'Finite',
     final: 'Finita',
-    off: 'Rinviata',
+    off: { postponed: 'Rinviata', canceled: 'Annullata', suspended: 'Sospesa', delayed: 'In ritardo' },
+    parts: { FP1: 'Libere 1', FP2: 'Libere 2', FP3: 'Libere 3', Qual: 'Qualifiche', Race: 'Gara' },
+    leagues: {
+      'soccer/uefa.super_cup': 'Supercoppa UEFA',
+      'soccer/uefa.euro': 'Europei',
+      'soccer/fifa.world': 'Mondiali',
+      'soccer/fifa.worldq.uefa': 'Qualificazioni Mondiali',
+      'soccer/fifa.cwc': 'Mondiale per club',
+      'soccer/fifa.friendly': 'Amichevoli',
+      'soccer/uefa.wchampions': 'Champions League femminile',
+      'soccer/eng.fa': 'FA Cup',
+      'soccer/esp.copa_del_rey': 'Coppa del Re',
+      'soccer/ger.dfb_pokal': 'Coppa di Germania',
+      'soccer/bel.1': 'Pro League belga',
+      'soccer/sco.1': 'Premiership scozzese',
+      'soccer/ksa.1': 'Saudi Pro League',
+      'racing/f1': 'Formula 1',
+      'rugby/180659': 'Sei Nazioni',
+      'rugby/164205': 'Coppa del Mondo di rugby',
+    },
     more: '+{n}',
-    finding: 'Cerco le partite nelle tue guide…',
     empty: 'Nessuna partita oggi.',
     failed:
       'I risultati non si sono caricati: ESPN, che li fornisce, non risponde. Controlla la connessione e riprova.',

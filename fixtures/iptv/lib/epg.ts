@@ -42,11 +42,26 @@ export function channelTable(cat: Catalog) {
   };
 }
 
+/** The channel that airs the mock's live Serie A game (tests/iptv-mock's ESPN scoreboard: Granito FC - Ebano United,
+ *  started 67 minutes ago), from an hour before the anchor to two after, in place of what it had. */
+const MATCH_CHANNEL = 2;
+const MATCH_TITLE = 'Serie A: Granito - Ebano';
+
 /**
  * Programmes of XMLTV channel x in [from, to) (epoch seconds), sorted by start, defects included when
  * `defects` is true. Walks from a fixed origin (anchor - 8 days) so any window is reproducible.
  */
 function programmes(cat: Catalog, x: number, from: number, to: number, defects = true) {
+  const out = schedule(cat, x, from, to, defects);
+  if (x !== MATCH_CHANNEL) return out;
+  const start = cat.anchor - 3600,
+    stop = cat.anchor + 2 * 3600;
+  const kept = out.filter((p) => p.stop <= start || p.start >= stop);
+  if (stop > from && start < to) kept.push({ start, stop, title: MATCH_TITLE, desc: '', k: -1 });
+  return kept.sort((a, b) => a.start - b.start);
+}
+
+function schedule(cat: Catalog, x: number, from: number, to: number, defects: boolean) {
   const out: Programme[] = [];
   const origin = cat.anchor - 8 * 86400;
   let t = origin + (mix(cat.seed, SALT.prog, x) % 1800);

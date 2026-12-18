@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEAGUES, type SportEvent } from '@monktv/catalog';
 import type { Programme } from '@monktv/sources';
-import { airs, dayOrder, eventQueries, sideNames, today } from './model';
+import { airs, dayOrder, eventQueries, localClock, sideNames, today } from './model';
 
 const league = (id: string) => LEAGUES.find((l) => l.id === id)!;
 const START = Date.parse('2026-12-18T19:45:00Z');
@@ -66,5 +66,19 @@ describe('sports: the day', () => {
     ];
     const yours = new Set(['g', 'b']);
     expect(dayOrder(list, (x) => yours.has(x.id)).map((x) => x.id)).toEqual(['g', 'c', 'b', 'd', 'f', 'a']);
+  });
+});
+
+describe('localClock', () => {
+  it('words the clock in Italian, and leaves minutes and English alone', () => {
+    expect(localClock('HT', 'it')).toBe('Intervallo');
+    expect(localClock('Halftime', 'it')).toBe('Intervallo');
+    expect(localClock('End of 3rd', 'it')).toBe('Fine 3°');
+    expect(localClock('Top 5th', 'it')).toBe('Alto 5°');
+    expect(localClock('1st - 12:34', 'it')).toBe('1° - 12:34');
+    expect(localClock('Lap 31/58', 'it')).toBe('Giro 31/58');
+    expect(localClock("67'", 'it')).toBe("67'");
+    expect(localClock('Q3 - 4:12', 'it')).toBe('Q3 - 4:12');
+    expect(localClock('Halftime', 'en')).toBe('Halftime');
   });
 });

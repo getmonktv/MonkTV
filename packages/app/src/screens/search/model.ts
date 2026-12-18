@@ -197,8 +197,7 @@ export async function programmeHits(
   const per = await Promise.all(
     data.map(async (d) => {
       if (!d.guide) return { d, hits: [], at: [] as number[][], chans: new Map<number, Channel | undefined>() };
-      const got = await d.guide.search(query, window.from, window.to, window.limit, signal);
-      const hits = window.keep ? got.filter((h) => window.keep!(h.programme)) : got;
+      const hits = await d.guide.search(query, window.from, window.to, window.limit, signal, window.keep);
       // Where each hit's channels are, those that show.
       const sid = d.source.entry.id;
       const ids = ([] as string[]).concat(...hits.map((h) => h.channelIds));

@@ -31,9 +31,10 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   leagues and cups, NBA, NFL, NHL, MLB, Formula 1, IndyCar, NASCAR, UFC, tennis, golf, rugby), playing first, then to
   come, then ended, with a chip per sport. Every game shows, the ones the user's channels air first in each part: the
   channel is found in the user's own guides (a programme that names both sides, or the competition, at that time), and
-  OK plays it as TV does; held, the other channels that air it. A game no guide names opens Search on it, so the user
-  finds it without a guessed channel. Results come from ESPN's public scoreboards, asked from the device only while the
-  page shows (a game on: every 30 seconds).
+  OK plays it as TV does; held, the other channels that air it. A game no guide names opens Search on it (Back comes
+  back), so the user finds it without a guessed channel. A race weekend shows each session at its time. The games show
+  at once; their channels fill in as the guides answer. Results come from ESPN's public scoreboards, asked from the
+  device only while the page shows (a game on: every 30 seconds).
 
 ## Playing
 

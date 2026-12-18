@@ -53,9 +53,12 @@ export const SEARCH: Section = sectionOf('search');
 export const phoneTab = (id: SectionId | undefined): SectionId | undefined =>
   id === 'movies' || id === 'series' ? 'browse' : id;
 
-/** Search, starting from `scope` (everything, by default) and a query or none: its own section, from its top. */
-export function openSearch(params: Params = {}, scope: Scope = EVERYTHING): void {
-  nav.reset(SEARCH.screen, { ...scopeParams(scope), ...params });
+/** Search, starting from `scope` (everything, by default) and a query or none: its own section, from its top; or, with
+ *  `push`, a page over the one shown, so Back comes back to it. */
+export function openSearch(params: Params = {}, scope: Scope = EVERYTHING, push = false): void {
+  const p = { ...scopeParams(scope), ...params };
+  if (push) nav.push(SEARCH.screen, p);
+  else nav.reset(SEARCH.screen, p);
 }
 
 const byKey = new Map(ALL.map((s) => [stackKey(s.screen, s.params), s]));

@@ -124,6 +124,21 @@ export async function channelsFor(
   return out.slice(0, 5);
 }
 
+/** ESPN's clock in Italian: "Halftime" and "HT" are "Intervallo", "End of 3rd" "Fine 3°", "Top 5th" "Alto 5°",
+ *  "Lap 31/58" "Giro 31/58"; a minute or a time stays. English as ESPN writes it. */
+export function localClock(clock: string, lang: string): string {
+  if (lang !== 'it') return clock;
+  if (/^(HT|Halftime)$/i.test(clock)) return 'Intervallo';
+  return clock
+    .replace(/^Top\b/, 'Alto')
+    .replace(/^Bot(tom)?\b/, 'Basso')
+    .replace(/^Mid\b/, 'Metà')
+    .replace(/^End( of)?\b/, 'Fine')
+    .replace(/^Lap\b/, 'Giro')
+    .replace(/^OT\b/, 'Suppl.')
+    .replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1°');
+}
+
 /** Whether `e` belongs to the day shown at `now` (ms): it plays, or it starts from today's midnight to 6 the next
  *  morning (a night game abroad), or it ended today. */
 export function today(e: SportEvent, now: number): boolean {

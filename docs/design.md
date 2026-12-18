@@ -575,8 +575,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.
-- **Sport row** (dense, as a channel's): the score ("1–0", bold tabular) or the start, and under it the minute, "Final"
-  or "Postponed"; the sides "Granito – Ebano" (or the event) over the competition (· the session) in text2; Live as
+- **Sport row** (dense, as a channel's): the score ("1–0", bold tabular; a long one, "112–108", a size down) or the
+  start ("5:15", its "PM" under it), and under it the minute (in the app's language: "Intervallo"), "Final" or why it
+  is not played (Postponed, Canceled, Suspended, Delayed); the sides "Granito – Ebano" (or the event) over the competition (in the app's language where it has a name of its own: "Mondiali") · the session ("Gara") in text2; Live as
   the live chip while it plays; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
   now, Later, Ended; a chip per sport. Focus inverts the row. The credit "Results: ESPN" under the list.
 - **List cover** (Library › Lists): the art of its newest title with the list's name and how many titles it holds in the

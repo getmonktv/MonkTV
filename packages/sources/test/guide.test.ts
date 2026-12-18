@@ -122,6 +122,12 @@ describe('Guide.search', () => {
     expect(await guide().search('notiziario', NOW, NOW + 86_400, 2, signal())).toHaveLength(2);
   });
 
+  it('keep drops a programme before the limit counts it', async () => {
+    const late = (p: { start: number }): boolean => p.start >= 12_000;
+    const hits = await guide().search('notiziario', NOW, NOW + 86_400, 1, signal(), late);
+    expect(hits.map((h) => h.programme.title)).toEqual(['Il notiziario']);
+  });
+
   it('folds the query the same way: accents, hyphens, other scripts', async () => {
     expect((await guide().search('telé-giornale', NOW, NOW + 86_400, 10, signal()))[0]?.programme.title).toBe(
       'Telegiornale',

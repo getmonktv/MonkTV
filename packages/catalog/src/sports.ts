@@ -44,8 +44,8 @@ export interface SportEvent {
   /** A multi-day event's end (a tournament), epoch ms. */
   end?: number;
   state: 'pre' | 'in' | 'post';
-  /** Postponed or cancelled: it will not be played at `start`. */
-  off?: boolean;
+  /** Why it is not played as planned: put off to another day, called off, stopped while it played, or late. */
+  off?: 'postponed' | 'canceled' | 'suspended' | 'delayed';
   /** While it plays: the clock as the sport words it ("67'", "Q3 4:12", "HT", "Lap 31/58"). */
   clock?: string;
   /** "Lazio at Frosinone", "Abu Dhabi Grand Prix". */
@@ -53,7 +53,7 @@ export interface SportEvent {
   /** A game's two sides; none for a race, a card or a tournament. */
   home?: Side;
   away?: Side;
-  /** The part of an event this row is about: "Race", "FP1", a fight card's "Main Card". */
+  /** The session of a race weekend this row is about, as ESPN abbreviates it: "Race", "Qual", "FP1", "Sprint". */
   part?: string;
 }
 
@@ -146,7 +146,13 @@ interface EspnEvent {
 }
 
 const STATES = new Set(['pre', 'in', 'post']);
-const OFF = /POSTPONED|CANCELED|CANCELLED|SUSPENDED|ABANDONED|DELAYED/;
+const OFF: readonly [RegExp, NonNullable<SportEvent['off']>][] = [
+  [/POSTPONED/, 'postponed'],
+  [/CANCELL?ED/, 'canceled'],
+  [/SUSPENDED|ABANDONED/, 'suspended'],
+  [/DELAYED/, 'delayed'],
+];
+const offOf = (name: string): SportEvent['off'] => OFF.find(([re]) => re.test(name))?.[1];
 
 function side(c: EspnCompetitor): Side | undefined {
   const t = c.team;
@@ -170,48 +176,46 @@ function clockOf(sport: Sport, s: EspnStatus | undefined): string | undefined {
   return d || undefined;
 }
 
-/** A race weekend or a card: the part playing, else the next to come, else the last. */
-function partOf(cs: EspnCompetition[]): EspnCompetition | undefined {
-  return (
-    cs.find((c) => c.status?.type?.state === 'in') ??
-    cs.find((c) => c.status?.type?.state === 'pre') ??
-    cs[cs.length - 1]
-  );
-}
-
-/** A scoreboard's events as rows: a game with two sides; an event of many parts once, at its current part. */
+/** A scoreboard's events as rows: a game with two sides; a race weekend one row per session (each at its own time);
+ *  any other event of many parts (a fight card, a tournament) once. */
 export function readScoreboard(league: League, json: unknown): SportEvent[] {
   const events = (json as { events?: EspnEvent[] } | undefined)?.events;
   if (!Array.isArray(events)) return [];
   const out: SportEvent[] = [];
-  for (const e of events) {
-    if (!e?.id || !e.date) continue;
-    const cs = e.competitions ?? [];
-    // Racing: each session is a competition; a fight card: each fight. Tennis and golf: the tournament.
-    const part = league.sport === 'motor' ? partOf(cs) : undefined;
-    const game = !part && cs.length === 1 && !e.groupings?.length ? cs[0] : undefined;
-    const pair = game?.competitors?.length === 2 ? game.competitors : undefined;
-    const home = pair && side(pair.find((c) => c.homeAway === 'home') ?? pair[0]!);
-    const away = pair && side(pair.find((c) => c.homeAway === 'away') ?? pair[1]!);
-    const status = (part ?? game)?.status ?? e.status;
+  const add = (e: EspnEvent, id: string, c: EspnCompetition | undefined, part?: string): void => {
+    const pair = !part && c?.competitors?.length === 2 ? c.competitors : undefined;
+    const home = pair && side(pair.find((x) => x.homeAway === 'home') ?? pair[0]!);
+    const away = pair && side(pair.find((x) => x.homeAway === 'away') ?? pair[1]!);
+    const status = c?.status ?? e.status;
     const state = status?.type?.state ?? '';
-    if (!STATES.has(state)) continue;
-    const start = Date.parse((part ?? game)?.date ?? e.date);
-    if (!(start > 0)) continue;
-    const end = e.endDate ? Date.parse(e.endDate) : NaN;
+    if (!STATES.has(state)) return;
+    const start = Date.parse(c?.date ?? e.date ?? '');
+    if (!(start > 0)) return;
+    // A tournament's days; a session ends with its own.
+    const end = !c && e.endDate ? Date.parse(e.endDate) : NaN;
     const clock = state === 'in' ? clockOf(league.sport, status) : undefined;
+    const off = offOf(status?.type?.name ?? '');
     out.push({
-      id: `${league.id}/${e.id}`,
+      id,
       league,
       start,
       ...(end > start ? { end } : {}),
       state: state as SportEvent['state'],
-      ...(OFF.test(status?.type?.name ?? '') ? { off: true } : {}),
+      ...(off ? { off } : {}),
       ...(clock ? { clock } : {}),
       name: e.name ?? e.shortName ?? league.name,
       ...(home && away ? { home, away } : {}),
-      ...(part?.type?.abbreviation || part?.type?.text ? { part: part.type.abbreviation ?? part.type.text } : {}),
+      ...(part ? { part } : {}),
     });
+  };
+  for (const e of events) {
+    if (!e?.id || !e.date) continue;
+    const id = `${league.id}/${e.id}`;
+    const cs = e.competitions ?? [];
+    // Racing: each session is a competition; a fight card: each fight. Tennis and golf: the tournament.
+    if (league.sport === 'motor' && cs.length)
+      cs.forEach((c, i) => add(e, `${id}/${i}`, c, c.type?.abbreviation ?? c.type?.text ?? String(i + 1)));
+    else add(e, id, cs.length === 1 && !e.groupings?.length ? cs[0] : undefined);
   }
   return out;
 }

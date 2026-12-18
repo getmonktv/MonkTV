@@ -264,11 +264,18 @@ export interface Guide {
   /**
    * Programmes overlapping [from, to) whose title has every word of `text` (foldText: no case, accents or punctuation;
    * every script kept). Best rank first, then on air at `from`, then start; at most `limit`. Text under 2 folded
-   * characters: []. The first call reads the stored guide once, yielding as it goes, and keeps the programmes of the
+   * characters: []. `keep`, if given, drops a programme before the limit counts it. The first call reads the stored guide once, yielding as it goes, and keeps the programmes of the
    * window with their folded titles until a minute after the last search; at most 300 000 programmes are kept (the
    * rest is left out). Throws AbortError when `signal` aborts.
    */
-  search(text: string, from: number, to: number, limit: number, signal: AbortSignal): Promise<GuideHit[]>;
+  search(
+    text: string,
+    from: number,
+    to: number,
+    limit: number,
+    signal: AbortSignal,
+    keep?: (p: Programme) => boolean,
+  ): Promise<GuideHit[]>;
   /** The description of the channel's programme that starts at `start` (as nowNext and window give it), read from
    *  storage: the guide keeps none in memory. Undefined when it has none. */
   description(channelId: string, start: number): Promise<string | undefined>;

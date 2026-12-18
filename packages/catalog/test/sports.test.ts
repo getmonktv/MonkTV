@@ -58,10 +58,10 @@ describe('readScoreboard', () => {
       home: { name: 'Granito FC', short: 'Granito', abbr: 'GRA', logo: 'g.png', score: '1' },
       away: { name: 'Ebano United', short: 'Ebano', score: '0' },
     });
-    expect(off).toMatchObject({ state: 'post', off: true, home: { name: 'Lavanda' }, away: { name: 'Felce' } });
+    expect(off).toMatchObject({ state: 'post', off: 'postponed', home: { name: 'Lavanda' }, away: { name: 'Felce' } });
   });
 
-  it('reads a race weekend once, at the session that plays, else the next', () => {
+  it('reads a race weekend as one row per session, each at its own time', () => {
     const session = (abbreviation: string, date: string, state: string) => ({
       date,
       type: { abbreviation },
@@ -88,16 +88,15 @@ describe('readScoreboard', () => {
       ],
     });
     const f1 = league('racing/f1');
-    expect(readScoreboard(f1, weekend(['post', 'pre', 'pre']))[0]).toMatchObject({
-      name: 'Granito Grand Prix',
-      part: 'Qual',
-      state: 'pre',
-      start: Date.parse('2026-12-05T14:00Z'),
-      end: Date.parse('2026-12-06T15:00Z'),
-    });
-    const racing = readScoreboard(f1, weekend(['post', 'post', 'in']))[0]!;
-    expect(racing).toMatchObject({ part: 'Race', state: 'in', clock: 'Lap 12/58' });
-    expect(racing.home).toBeUndefined();
+    const rows = readScoreboard(f1, weekend(['post', 'post', 'in']));
+    expect(rows.map((r) => [r.id, r.part, r.state, r.start])).toEqual([
+      ['racing/f1/9/0', 'FP1', 'post', Date.parse('2026-12-04T09:30Z')],
+      ['racing/f1/9/1', 'Qual', 'post', Date.parse('2026-12-05T14:00Z')],
+      ['racing/f1/9/2', 'Race', 'in', Date.parse('2026-12-06T13:00Z')],
+    ]);
+    expect(rows[2]).toMatchObject({ name: 'Granito Grand Prix', clock: 'Lap 12/58' });
+    expect(rows[2]!.home).toBeUndefined();
+    expect(rows[2]!.end).toBeUndefined();
   });
 
   it('reads nothing from an answer with no events', () => {

@@ -323,7 +323,14 @@ export class PagedGuide implements Guide {
     return out;
   }
 
-  async search(text: string, from: number, to: number, limit: number, signal: AbortSignal): Promise<GuideHit[]> {
+  async search(
+    text: string,
+    from: number,
+    to: number,
+    limit: number,
+    signal: AbortSignal,
+    keep?: (p: Programme) => boolean,
+  ): Promise<GuideHit[]> {
     const q = foldText(text);
     if (q.replace(/ /g, '').length < 2 || limit <= 0) return [];
     const words = q.split(' ');
@@ -376,6 +383,7 @@ export class PagedGuide implements Guide {
           rank: r as GuideHit['rank'],
         };
         if (kept.length === limit && order(h, kept[limit - 1]!) >= 0) continue;
+        if (keep && !keep(h.programme)) continue;
         kept.splice(
           bisect(kept.length, (k) => order(kept[k]!, h) <= 0),
           0,
