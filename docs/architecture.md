@@ -77,6 +77,20 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   that is neither stays a refusal (Media3 2003). Measured on a public free list's first answers (17 Dec): 42 HLS, 17
   DASH, 106 TS and 6 FLV links told apart; with ExoPlayer under Robolectric, HLS, DASH, TS and FLV behind such links
   made the requests of the same link played as its known format, one at a time.
+- **Android's audio decoders**: Media3 decodes with the device's own (MediaCodec, passthrough to an amplifier), then
+  with FFmpeg's for what the device cannot (`native/ffmpeg-audio`: Media3's FFmpeg extension, which Google does not
+  publish; androidx/media's sources at react-native-video's Media3 version, FFmpeg 6.1 built by `ffmpeg.sh`, LGPL,
+  audio only: MPEG audio of every layer, AC-3, E-AC-3, DTS, TrueHD). Above all broadcast TV's MP2, which no Android
+  decoder reads: 37 of a public Romanian list's 203 live channels (Dec 2026). Extensions are ON, not PREFER, so the
+  device's decoders stay first. FFmpeg is built once per checkout, the four ABIs in about 2.5 min; its licence ships
+  in the APK (`licenses/FFmpeg-LGPL-2.1.txt`) and its source with each release. Its renderer is a second audio renderer holding those tracks, so the
+  patched react-native-video lists the stream's audio tracks (`Tracks`), not the first renderer's, and selects one by
+  its place there, in the period's order (Tracks lists them renderer by renderer, and a track changes renderer when an
+  amplifier's passthrough comes or goes). A track no renderer plays is `playable: false`: neither the preferences nor
+  a pick select it (Media3 plays an override as given: a forced undecodable track failed the stream as 4001), and the
+  Audio panel says so. A decoder that fails (Media3 4001–4005) names its format: the patch adds the renderer's MIME type
+  to the error (`mimeType`), carried as `PlayFailure.codec`, and the screen says "This device cannot play MPEG-2
+  video".
 - **Samsung** (`src/tizen/index.ts`): the set's own player, AVPlay, for every format; the build has no hls.js or
   mpegts.js. Its one player object opens only after the gate's close confirmed `getState() === 'NONE'` (`stop()` then
   `close()`, valid in every state but not while a `seekTo` runs: a close during a seek waits for its answer, at most
@@ -908,7 +922,9 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
 - react-native-video capped the position at the length, and a stream of unknown length (a live TS) has
   `C.TIME_UNSET`, below any position: every live TS reported −9.2·10¹⁵ s, so "behind live" read millions of hours.
   The patch reports a length of 0 there and caps nothing.
-- Media3's FFmpeg extension cannot be added through react-native-video: AC-3, DTS and TrueHD depend on the device.
+- Media3's FFmpeg extension uses Media3's unstable API: copy `native/ffmpeg-audio`'s Java and JNI files again from
+  androidx/media's tag whenever react-native-video's Media3 changes. An FFmpeg release tarball's `VERSION` file is
+  libc++'s `<version>` on a case-insensitive disk once FFmpeg's root is on the include path: `ffmpeg.sh` removes it.
 - YouTube refuses an embed without a Referer (error 152/153): WebViews load with `baseUrl https://<app id>`. Nothing may
   be drawn over a YouTube player; its chrome is hidden only by geometry (`embedFrame`).
 - InnerTube answers change: a client that worked stops returning a stream. Test with `curl` before blaming the player.

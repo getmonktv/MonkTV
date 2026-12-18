@@ -88,6 +88,9 @@ export interface PlayFailure {
   browser?: BrowserLimit;
   /** English, specific. Never contains a URL or a credential. */
   detail: string;
+  /** 'unsupported': the format the device could not decode, as its MIME type ('video/mpeg2', 'audio/ac4'), when the
+   *  engine says. */
+  codec?: string;
 }
 
 /** Thrown by a `resolve` function (or a source) to end an open with a specific reason. Anything else that is thrown
@@ -97,13 +100,15 @@ export class StreamError extends Error implements PlayFailure {
   readonly status?: number;
   readonly detail: string;
   readonly browser?: BrowserLimit;
-  constructor(reason: FailReason, detail: string, status?: number, browser?: BrowserLimit) {
+  readonly codec?: string;
+  constructor(reason: FailReason, detail: string, status?: number, browser?: BrowserLimit, codec?: string) {
     super(detail);
     this.name = 'StreamError';
     this.reason = reason;
     this.detail = detail;
     if (status !== undefined) this.status = status;
     if (browser) this.browser = browser;
+    if (codec) this.codec = codec;
   }
 }
 
@@ -127,6 +132,9 @@ export interface Track {
   channels?: number;
   /** Audio: the codec as the engine names it ('eac3', 'mp4a.40.2', 'truehd'). */
   codec?: string;
+  /** Audio: false when the engine says the device cannot decode it (Media3: no decoder, FFmpeg's included); absent when
+   *  it does not say. Never chosen, by the preferences or a pick. */
+  playable?: false;
   /** Text: a file next to the video (Stream.subtitles), and who gives it (Subtitle.from, '' when unknown). Absent on the
    *  video's own tracks. */
   from?: string;

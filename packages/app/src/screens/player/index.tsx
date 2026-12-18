@@ -30,6 +30,7 @@ import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, useLatest, type Params } from '../../nav';
 import {
+  cannotPlay,
   pip,
   player,
   usePlay,
@@ -216,10 +217,13 @@ function failureText(
   message: string,
   title: boolean,
   browser?: BrowserLimit,
+  codec?: string,
 ): Failure {
   if (browser) return t.browser[browser];
   const m = message as PlayMessage;
-  return (!title && pt.channelFailures[m]) || pt.failures[m] || pt.failures.network;
+  const text = (!title && pt.channelFailures[m]) || pt.failures[m] || pt.failures.network;
+  const named = m === 'unsupported' ? cannotPlay(pt, codec) : undefined;
+  return named ? { title: named, body: text.body } : text;
 }
 
 /** The MonkTV app for this device, where the browser cannot play what it can (web builds only). */
@@ -253,10 +257,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const small = floating && typeof pip === 'object' ? pip : undefined;
   const full = useFull();
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
-  const failure: { message: string; browser?: BrowserLimit } | undefined =
+  const failure: { message: string; browser?: BrowserLimit; codec?: string } | undefined =
     playFailure ??
     (!working && playing && dropped
-      ? { message: player.message(dropped.reason), browser: dropped.browser }
+      ? { message: player.message(dropped.reason), browser: dropped.browser, codec: dropped.codec }
       : undefined);
   const panels = usePanels();
   const isTitle = shown?.kind === 'title';
@@ -1598,7 +1602,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     ) : null;
 
   const failText = failure
-    ? failureText(t, pt, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser)
+    ? failureText(t, pt, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser, failure.codec)
     : undefined;
 
   if (small)

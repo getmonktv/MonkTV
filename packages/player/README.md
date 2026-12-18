@@ -156,7 +156,7 @@ under the page with the ink of `src/under.ts`, as desktop's; tested against a fa
 WebChannel), `vega` → `src/vega/`, `react-native` → `src/native/` (`.ios.ts` / `.android.ts` files by Metro; the native
 modules in [native/](native): `mpv-player` on iOS and Apple TV (AVPlayer for MP4 files, libmpv for HLS and the rest, and
 AVKit's picture in picture on iPhone and iPad),
-`stream-connections` on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default`
+`stream-connections` and `ffmpeg-audio` (Media3's FFmpeg audio decoders) on Android, `system-volume` and `picture-in-picture` (Android) on phones and tablets), `default`
 → `src/node.ts` (Node: every open fails as `'unsupported'`). All share `src/gate.ts`, which keeps the rules. The
 react-native, vega and desktop entries also share `src/native/engine.ts` (one view per source, mounted only after the
 one before confirmed its close): a change there reaches Vega and desktop too.

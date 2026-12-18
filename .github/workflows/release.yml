@@ -2,7 +2,8 @@
 # version and the changelog, commits and tags (scripts/release.ts), builds every file from the tag and publishes the GitHub
 # Release with the notes and who contributed. Without a version it builds the same files and keeps them as the run's
 # artifacts, without a release.
-#   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh).
+#   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh), and the FFmpeg source they
+#   hold (LGPL).
 #   iPhone/iPad and Apple TV: unsigned IPAs (ipa.sh, tvos.sh): sign them before installing.
 #   macOS, Windows, Linux: the desktop app (app.sh, desktop.yml).
 #   LG webOS: the IPK (ipk.sh). Samsung Tizen and VIDAA: their web bundles (a Tizen package is signed with the publisher's
@@ -110,6 +111,8 @@ jobs:
           mkdir -p out
           TV=1 bash apps/native/scripts/apk.sh out/MonkTV-android-tv.apk
           TV=0 bash apps/native/scripts/apk.sh out/MonkTV-android.apk
+          # FFmpeg (LGPL) is linked into the APKs: its source goes with them.
+          cp packages/player/native/ffmpeg-audio/android/src/main/jni/ffmpeg/ffmpeg-*.tar.xz out/
       - uses: actions/upload-artifact@v4
         with: { name: MonkTV-android, path: out }
       - uses: actions/upload-artifact@v4

@@ -38,8 +38,10 @@ GoogleService-Info.plist
 *.dmg
 !packages/player/native/mpv-player/ios/resources/cacert.pem
 
-# Gradle output of the native modules
+# Gradle output of the native modules, and the FFmpeg they build (packages/player/native/ffmpeg-audio)
 **/android/build/
+**/android/.cxx/
+packages/player/native/ffmpeg-audio/android/src/main/jni/ffmpeg/
 
 # Desktop shell build
 apps/desktop/build/

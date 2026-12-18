@@ -31,7 +31,7 @@ import type { DragX, DragXOptions } from '@monktv/platform/types';
 import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
 import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
-import { player, playStrings } from '../../play';
+import { cannotPlay, player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
@@ -1235,7 +1235,7 @@ function Band({
                 style={{ textAlign: 'center' }}
                 testID="live-failure"
               >
-                {pt.failures[preview.stopped].toast}
+                {cannotPlay(pt, preview.codec) ?? pt.failures[preview.stopped].toast}
               </Text>
             ) : plated ? (
               <LogoPlate uri={plated.logo} name={plated.name} width={u.px(200)} height={u.px(120)} />

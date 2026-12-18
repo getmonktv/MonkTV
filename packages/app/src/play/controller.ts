@@ -10,6 +10,7 @@ import type {
   Format,
   OpenResult,
   Playback,
+  PlayFailure,
   Stream,
   Subtitle,
   Support,
@@ -114,6 +115,8 @@ interface PlayStop {
   detail?: string;
   /** In a browser: what the browser cannot do, which the apps can (the screen offers the app). */
   browser?: BrowserLimit;
+  /** 'unsupported': the format the device could not decode (PlayFailure.codec), named on the screen. */
+  codec?: string;
   item?: Playing;
   /** The title (and episode) the user asked for, also when no candidate was found: "Other sources" opens its page. */
   request?: TitleRequest;
@@ -560,7 +563,13 @@ export function createPlayController(d: PlayDeps): PlayController {
     store.setState({ ...patch, failure: undefined, zapping: undefined, asked: req, retry: undefined });
     return ++gen;
   };
-  const fail = (g: number, reason: PlayMessage, detail?: string, browser?: BrowserLimit): PlayOutcome => {
+  const fail = (
+    g: number,
+    reason: PlayMessage,
+    detail?: string,
+    browser?: BrowserLimit,
+    codec?: string,
+  ): PlayOutcome => {
     const message = messageOf(reason);
     if (g === gen) {
       const what = store.getState().playing;
@@ -568,7 +577,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         working: false,
         playing: undefined,
         retry: undefined,
-        failure: { message, detail, browser, item: what, request },
+        failure: { message, detail, browser, ...(codec ? { codec } : {}), item: what, request },
       });
     }
     return { ok: false, message };
@@ -677,7 +686,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     const unchecked = new Set<string>();
     /** The candidate that did not play just before the next one opens. */
     let failed: Playing | undefined;
-    let lastFailure: { reason: FailReason; detail: string; browser?: BrowserLimit } | undefined;
+    let lastFailure: PlayFailure | undefined;
     /** Why nothing opened when no open failed: never "nothing found" for a source that did not search, or found
      *  something it did not play by itself. */
     const prefs = d.pick?.() ?? NO_PICK;
@@ -734,7 +743,7 @@ export function createPlayController(d: PlayDeps): PlayController {
           if (reason === 'not-found' || reason === 'unsupported' || reason === 'no-peers') continue;
           if (reason === 'network') break;
           // refused, unknown (maybe refused), busy, offline: never worked around.
-          return fail(g, reason, res.failure.detail, res.failure.browser);
+          return fail(g, reason, res.failure.detail, res.failure.browser, res.failure.codec);
         }
       }
     } finally {
@@ -742,7 +751,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       ctl.abort();
       if (walk === ctl) walk = undefined;
     }
-    if (lastFailure) return fail(g, lastFailure.reason, lastFailure.detail, lastFailure.browser);
+    if (lastFailure) return fail(g, lastFailure.reason, lastFailure.detail, lastFailure.browser, lastFailure.codec);
     const why = limited
       ? 'limits'
       : unsure
@@ -774,7 +783,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
     if ('superseded' in res) return superseded(g);
     if ('cancelled' in res) return fail(g, 'in-use');
-    return fail(g, res.failure.reason, res.failure.detail, res.failure.browser);
+    return fail(g, res.failure.reason, res.failure.detail, res.failure.browser, res.failure.codec);
   }
 
   /** A live channel opened: it becomes the current one, and the one before it the previous. */

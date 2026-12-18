@@ -43,12 +43,12 @@ function fakeEngine(log: string[], name = '') {
       return e.openResult();
     },
     /** As the native engine does when 'ready' and an error come in one native batch: resolves, then fails at once. */
-    openThenFail(failure: { reason: 'network'; detail: string }) {
+    openThenFail(failure: StreamError) {
       e.open = (s: Stream, _signal: AbortSignal, em: (ev: EngineEvent) => void) => {
         e.opens.push(s);
         emit = em;
         const p = Promise.resolve();
-        void p.then(() => em({ type: 'failed', error: new StreamError(failure.reason, failure.detail) }));
+        void p.then(() => em({ type: 'failed', error: failure }));
         return p;
       };
     },
@@ -212,6 +212,14 @@ describe('gate', () => {
       throw new Error('GET http://user:secret@panel/live/1.ts failed');
     });
     expect(r).toEqual({ ok: false, failure: { reason: 'network', detail: 'The stream could not be opened' } });
+    // The format the device could not decode goes with the failure, for the screen to name.
+    const codec = await pb.open(async () => {
+      throw new StreamError('unsupported', 'No decoder', undefined, undefined, 'video/mpeg2');
+    });
+    expect(codec).toEqual({
+      ok: false,
+      failure: { reason: 'unsupported', detail: 'No decoder', codec: 'video/mpeg2' },
+    });
   });
 
   it('fails as offline without calling resolve', async () => {
@@ -561,11 +569,14 @@ describe('gate', () => {
   it('a failure the engine reports right after it resolved ends the open and closes the engine', async () => {
     const log: string[] = [];
     const eng = fakeEngine(log);
-    eng.openThenFail({ reason: 'network', detail: 'The live stream ended' });
+    eng.openThenFail(new StreamError('network', 'The live stream ended'));
     const pb = createPlayback(eng, fakePlatform());
     expect(await pb.open(resolveTo(live))).toMatchObject({ ok: false, failure: { reason: 'network' } });
     expect(pb.state().status).toBe('failed');
     expect(log.slice(-2)).toEqual(['close', 'closed']);
+    // All it says goes on: the format a decoder could not play too.
+    eng.openThenFail(new StreamError('unsupported', 'No decoder', undefined, undefined, 'video/avc'));
+    expect(await pb.open(resolveTo(live))).toMatchObject({ ok: false, failure: { codec: 'video/avc' } });
   });
 
   it('a live drop reported before the offline event still reopens once back online', async () => {
@@ -770,6 +781,41 @@ describe('gate', () => {
       },
     });
     expect(log.filter((l) => l === 'audio:1').length).toBe(1);
+  });
+
+  it('never picks an audio track the device cannot decode: the next language, else the engine keeps its own', async () => {
+    const at = async (audio: Track[]) => {
+      const log: string[] = [];
+      const eng = fakeEngine(log);
+      const pb = createPlayback(eng, fakePlatform());
+      pb.setPreferences({ audio: ['ro', 'en'], text: 'off' });
+      await pb.open(resolveTo(vod));
+      eng.emit({ type: 'state', patch: { audio, audioId: '0' } });
+      return log.filter((l) => l.startsWith('audio:'));
+    };
+    const ac4 = { id: '0', label: '', language: 'ron', codec: 'ac4', playable: false as const };
+    expect(await at([ac4, { id: '1', label: '', language: 'eng', codec: 'mp4a-latm' }])).toEqual(['audio:1']);
+    expect(
+      await at([
+        { id: '0', label: '', language: 'deu' },
+        { ...ac4, id: '1' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('refuses a pick of an audio track the device cannot decode', async () => {
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(vod));
+    const audio: Track[] = [
+      { id: '0', label: '' },
+      { id: '1', label: '', codec: 'ac4', playable: false },
+    ];
+    eng.emit({ type: 'state', patch: { audio, audioId: '0' } });
+    pb.selectAudio('1');
+    pb.selectAudio('0');
+    expect(log.filter((l) => l.startsWith('audio:'))).toEqual(['audio:0']);
   });
 
   it("picks the subtitle language's first track as listed (the best timed file), a forced one only when alone", async () => {

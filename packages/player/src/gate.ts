@@ -169,6 +169,7 @@ function toFailure(e: unknown): PlayFailure {
       detail: e.detail,
       ...(e.status === undefined ? {} : { status: e.status }),
       ...(e.browser ? { browser: e.browser } : {}),
+      ...(e.codec ? { codec: e.codec } : {}),
     };
   // Anything else may carry a URL in its message: never copied.
   return { reason: 'network', detail: 'The stream could not be opened' };
@@ -474,7 +475,9 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const applyPreferences = () => {
     if (!applied.audio && state.audio.length) {
       applied.audio = true;
-      const a = manual.audio ? undefined : pick(state.audio, prefs.audio);
+      // A track the device cannot decode would fail the stream: the next language, or the engine's own choice.
+      const decodable = state.audio.filter((t) => t.playable !== false);
+      const a = manual.audio ? undefined : pick(decodable, prefs.audio);
       if (a && a.id !== state.audioId) engine.selectAudio(a.id);
     }
     if (!applied.text && state.text.length) {
@@ -603,7 +606,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       // An engine may report a failure right after it resolved, before this continuation runs: it ends the open.
       await until(
         new Promise<void>((ok, ko) => {
-          early = (f) => ko(new StreamError(f.reason, f.detail, f.status));
+          early = (f) => ko(new StreamError(f.reason, f.detail, f.status, f.browser, f.codec));
           engine.open(stream, ac.signal, (e) => onEvent(my, e)).then(ok, ko);
         }),
         ac.signal,
@@ -770,7 +773,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     },
     volume: engine.volume && clamped(engine.volume),
     selectAudio(id) {
-      if (!active) return;
+      // A track the device cannot decode would fail the stream: never handed to the engine.
+      if (!active || state.audio.find((t) => t.id === id)?.playable === false) return;
       manual.audio = true;
       engine.selectAudio(id);
     },

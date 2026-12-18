@@ -51,15 +51,23 @@ function headers(h: Record<string, string> = {}): Record<string, string> {
   return out;
 }
 
-/** Media3 gives a track's title, language and MIME type (audio/eac3: its codec). */
+/** Media3 gives a track's title, language and MIME type (audio/eac3: its codec), and an audio track no renderer
+ *  plays (MonkTV's patch). */
 const tracks = (
-  list: ReadonlyArray<{ index: number; title?: string; language?: string; type?: string | null }> = [],
+  list: ReadonlyArray<{
+    index: number;
+    title?: string;
+    language?: string;
+    type?: string | null;
+    supported?: boolean;
+  }> = [],
 ): Track[] =>
   list.map((t) => ({
     id: String(t.index),
     label: t.title || '',
     ...(t.language ? { language: t.language } : {}),
     ...(t.type?.startsWith('audio/') ? { codec: t.type.slice(6) } : {}),
+    ...(t.supported === false ? { playable: false as const } : {}),
   }));
 
 const RESIZE: Record<Fit, 'contain' | 'cover' | 'stretch'> = { contain: 'contain', cover: 'cover', fill: 'stretch' };
@@ -88,8 +96,11 @@ export function subtitleStyle(s: SubtitleStyle, box: Size, fit: Fit, natural?: S
 }
 
 /** Media3's PlaybackException code ('2' + code in the library's errorCode). The HTTP status is only in the stack trace
- *  (InvalidResponseCodeException), whose text may hold the URL: only the number is read. */
-export function failure(e: { errorCode?: string; errorStackTrace?: string } | undefined): StreamError {
+ *  (InvalidResponseCodeException), whose text may hold the URL: only the number is read. A renderer's error carries the
+ *  format it could not play (MonkTV's patch: mimeType). */
+export function failure(
+  e: { errorCode?: string; errorStackTrace?: string; mimeType?: string } | undefined,
+): StreamError {
   const code = Number(/^2(\d{4})$/.exec(String(e?.errorCode ?? ''))?.[1]);
   const status = Number(/InvalidResponseCodeException: Response code: (\d{3})\b/.exec(e?.errorStackTrace ?? '')?.[1]);
   if (code >= 2000 && code < 3000 && status) return httpError(status);
@@ -100,6 +111,14 @@ export function failure(e: { errorCode?: string; errorStackTrace?: string } | un
   if (code > 3000 && code < 3004)
     return new StreamError('unknown', `The answer could not be read as a stream (Media3 ${code})`);
   if (code === 2005) return new StreamError('not-found', 'The file does not exist');
+  if (code > 4000 && code < 5000 && e?.mimeType)
+    return new StreamError(
+      'unsupported',
+      `This device cannot play ${e.mimeType} (Media3 ${code})`,
+      undefined,
+      undefined,
+      e.mimeType,
+    );
   if (code === 2007 || code === 3004 || (code > 4000 && code < 5000))
     return new StreamError('unsupported', `This device cannot play the stream (Media3 ${code})`);
   return new StreamError('network', `The connection failed (Media3 ${code || 'error'})`);

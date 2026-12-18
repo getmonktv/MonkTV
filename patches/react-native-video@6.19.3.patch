@@ -1,3 +1,40 @@
+diff --git a/android/src/main/java/com/brentvatne/common/api/Track.kt b/android/src/main/java/com/brentvatne/common/api/Track.kt
+index bf5f30202559a57997a2f41c41cad4ad2e0b6c60..0f5aa5440f8d0f1e2bd132c080660320a432ae4f 100644
+--- a/android/src/main/java/com/brentvatne/common/api/Track.kt
++++ b/android/src/main/java/com/brentvatne/common/api/Track.kt
+@@ -9,6 +9,9 @@ class Track {
+     var language: String? = null
+     var isSelected = false
+ 
++    // MonkTV: whether a renderer can play it (a decoder for its format, FFmpeg's included)
++    var isSupported = true
++
+     // in bps available only on audio tracks
+     var bitrate = 0
+     var index = 0
+diff --git a/android/src/main/java/com/brentvatne/common/react/VideoEventEmitter.kt b/android/src/main/java/com/brentvatne/common/react/VideoEventEmitter.kt
+index 60129329b2e120a2032c7d3f4454d45ff26d1d18..8789bfb8e10feb1292a6ab9451240f414d1382c5 100644
+--- a/android/src/main/java/com/brentvatne/common/react/VideoEventEmitter.kt
++++ b/android/src/main/java/com/brentvatne/common/react/VideoEventEmitter.kt
+@@ -140,6 +140,10 @@ class VideoEventEmitter {
+                             putString("errorException", exception.toString())
+                             putString("errorCode", errorCode)
+                             putString("errorStackTrace", stackTrace)
++                            // MonkTV: the format a renderer could not play (its MIME type, no URL): the app names it.
++                            (exception as? androidx.media3.exoplayer.ExoPlaybackException)
++                                ?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }
++                                ?.rendererFormat?.sampleMimeType?.let { putString("mimeType", it) }
+ 
+                             // https://github.com/facebook/react-native/blob/v0.80.2/packages/react-native/ReactCommon/react/nativemodule/core/platform/android/ReactCommon/JavaTurboModule.cpp#L465
+                             putMap(
+@@ -336,6 +340,7 @@ class VideoEventEmitter {
+                         format.language?.let { putString("language", it) }
+                         if (format.bitrate > 0) putInt("bitrate", format.bitrate)
+                         putBoolean("selected", format.isSelected)
++                        if (!format.isSupported) putBoolean("supported", false)
+                     }
+                 )
+             }
 diff --git a/android/src/main/java/com/brentvatne/exoplayer/Delays.kt b/android/src/main/java/com/brentvatne/exoplayer/Delays.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..3912229cb6898d7e80618ce0e5bd34feb5e3d6f9
@@ -100,7 +137,7 @@ index 5e36ef25823a1a0ab4c37cfccb9799bb60297955..8842463a29b81864b750fb0543be1eda
          if (!isSupportPictureInPicture(context)) return
          try {
 diff --git a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
-index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..e1981b90f73f66397884f7d81cf3cca07112fe48 100644
+index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..c933b031493da4a31ee839ea18dbe9f4a3973787 100644
 --- a/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 +++ b/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java
 @@ -216,6 +216,7 @@ public class ReactExoplayerView extends FrameLayout implements
@@ -135,16 +172,85 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..e1981b90f73f66397884f7d81cf3cca0
              }
          }
      }
-@@ -820,7 +822,7 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -820,8 +822,10 @@ public class ReactExoplayerView extends FrameLayout implements
          }
  
          DefaultRenderersFactory renderersFactory =
 -                new DefaultRenderersFactory(getContext())
+-                        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
 +                new DelayRenderersFactory(getContext(), delays)
-                         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
++                        // MonkTV: extensions after the device's own decoders: FFmpeg's audio (MonkTV's ffmpeg-audio
++                        // module) plays what MediaCodec cannot, as MP2; passthrough and hardware decoders come first.
++                        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                          .setEnableDecoderFallback(true)
                          .forceEnableMediaCodecAsynchronousQueueing();
-@@ -2120,10 +2122,18 @@ public class ReactExoplayerView extends FrameLayout implements
+ 
+@@ -1627,38 +1631,37 @@ public class ReactExoplayerView extends FrameLayout implements
+                 && selection.indexOf( trackIndex ) != C.INDEX_UNSET;
+     }
+ 
+-    private ArrayList<Track> getAudioTrackInfo() {
+-        ArrayList<Track> audioTracks = new ArrayList<>();
+-        if (trackSelector == null) {
+-            return audioTracks;
+-        }
+-
+-        MappingTrackSelector.MappedTrackInfo info = trackSelector.getCurrentMappedTrackInfo();
+-        int index = getTrackRendererIndex(C.TRACK_TYPE_AUDIO);
+-        if (info == null || index == C.INDEX_UNSET) {
+-            return audioTracks;
++    /** MonkTV: the stream's audio tracks in its own order, whichever renderer plays each (MediaCodec's, or FFmpeg's for
++     *  what the device cannot decode): a track's "index" is its place here. Tracks lists them renderer by renderer, and
++     *  a track can change renderer while it plays (an amplifier's passthrough comes or goes): the period's order keeps
++     *  each index. */
++    private List<Tracks.Group> audioGroups() {
++        List<Tracks.Group> groups = new ArrayList<>();
++        if (player == null) return groups;
++        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
++            if (group.getType() == C.TRACK_TYPE_AUDIO) groups.add(group);
+         }
+-        TrackGroupArray groups = info.getTrackGroups(index);
+-        TrackSelectionArray selectionArray = player.getCurrentTrackSelections();
+-        TrackSelection selection = selectionArray.get(C.TRACK_TYPE_AUDIO);
+-
++        TrackGroupArray period = player.getCurrentTrackGroups();
++        groups.sort((a, b) -> Integer.compare(period.indexOf(a.getMediaTrackGroup()), period.indexOf(b.getMediaTrackGroup())));
++        return groups;
++    }
+ 
+-        for (int groupIndex = 0; groupIndex < groups.length; ++groupIndex) {
+-            TrackGroup group = groups.get(groupIndex);
+-            Format format = group.getFormat(0);
+-            
+-            // Check if this specific group is the currently selected one
+-            boolean isSelected = false;
+-            if (selection != null && selection.getTrackGroup() == group) {
+-                isSelected = true;
+-            }
+-            
+-            Track audioTrack = exoplayerTrackToGenericTrack(format, groupIndex, selection, group);
++    private ArrayList<Track> getAudioTrackInfo() {
++        ArrayList<Track> audioTracks = new ArrayList<>();
++        List<Tracks.Group> groups = audioGroups();
++        for (int i = 0; i < groups.size(); i++) {
++            Tracks.Group group = groups.get(i);
++            Format format = group.getTrackFormat(0);
++            Track audioTrack = new Track();
++            audioTrack.setIndex(i);
++            if (format.sampleMimeType != null) audioTrack.setMimeType(format.sampleMimeType);
++            if (format.language != null) audioTrack.setLanguage(format.language);
++            if (format.label != null) audioTrack.setTitle(format.label);
+             audioTrack.setBitrate(format.bitrate == Format.NO_VALUE ? 0 : format.bitrate);
+-            audioTrack.setSelected(isSelected);
++            audioTrack.setSelected(group.isSelected());
++            audioTrack.setSupported(group.isSupported(true));
+             audioTracks.add(audioTrack);
+         }
+-        
+         return audioTracks;
+     }
+ 
+@@ -2120,10 +2123,18 @@ public class ReactExoplayerView extends FrameLayout implements
      }
  
      public void onCues(CueGroup cueGroup) {
@@ -166,7 +272,7 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..e1981b90f73f66397884f7d81cf3cca0
      }
  
      public void setSrc(Source source) {
-@@ -2235,11 +2245,15 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2235,11 +2246,15 @@ public class ReactExoplayerView extends FrameLayout implements
                  if (textRendererIndex != C.INDEX_UNSET) {
                      TrackGroupArray groups = info.getTrackGroups(textRendererIndex);
                      boolean trackFound = false;
@@ -182,7 +288,7 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..e1981b90f73f66397884f7d81cf3cca0
                              
                              boolean isMatch = false;
                              if ("language".equals(type) && format.language != null && format.language.equals(value)) {
-@@ -2248,7 +2262,7 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2248,7 +2263,7 @@ public class ReactExoplayerView extends FrameLayout implements
                                  isMatch = true;
                              } else if ("index".equals(type)) {
                                  int targetIndex = ReactBridgeUtils.safeParseInt(value, -1);
@@ -191,7 +297,29 @@ index 623d90c8b3ea080edd16a14fa0a494b1547d9dd7..e1981b90f73f66397884f7d81cf3cca0
                                      isMatch = true;
                                  }
                              }
-@@ -2678,6 +2692,16 @@ public class ReactExoplayerView extends FrameLayout implements
+@@ -2292,7 +2307,20 @@ public class ReactExoplayerView extends FrameLayout implements
+         if (controls) {
+             return;
+         }
+-        
++
++        // MonkTV: an audio track by its place in getAudioTrackInfo's list. The override names the track's group, so
++        // Media3 plays it on the renderer that holds it and turns the other audio renderers off.
++        if (trackType == C.TRACK_TYPE_AUDIO && "index".equals(type)) {
++            List<Tracks.Group> groups = audioGroups();
++            int i = ReactBridgeUtils.safeParseInt(value, -1);
++            if (i < 0 || i >= groups.size()) return;
++            trackSelector.setParameters(trackSelector.buildUponParameters()
++                    .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
++                    .addOverride(new TrackSelectionOverride(groups.get(i).getMediaTrackGroup(), 0))
++                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false));
++            return;
++        }
++
+         int rendererIndex = getTrackRendererIndex(trackType);
+         if (rendererIndex == C.INDEX_UNSET) {
+             return;
+@@ -2678,6 +2706,16 @@ public class ReactExoplayerView extends FrameLayout implements
          }
      }
  
@@ -229,6 +357,28 @@ index b9e065646b857894c2381e6efe364deca45f90d2..c5d0f735ef9613e0e386e83c9378257c
      @ReactProp(name = PROP_SUBTITLE_STYLE)
      fun setSubtitleStyle(videoView: ReactExoplayerView, src: ReadableMap?) {
          videoView.setSubtitleStyle(SubtitleStyle.parse(src))
+diff --git a/lib/specs/VideoNativeComponent.d.ts b/lib/specs/VideoNativeComponent.d.ts
+index 1ea4edf19a8450856948d9a7f56a114c0fc2956a..20fa8a0632418713229e7fb3d492ebabeff91feb 100644
+--- a/lib/specs/VideoNativeComponent.d.ts
++++ b/lib/specs/VideoNativeComponent.d.ts
+@@ -191,6 +191,8 @@ export type OnAudioTracksData = Readonly<{
+         bitrate?: Float;
+         type?: string;
+         selected?: boolean;
++        /** MonkTV: false when no renderer can play it. */
++        supported?: boolean;
+     }[];
+ }>;
+ type OnTextTracksData = Readonly<{
+@@ -247,6 +249,8 @@ export type OnVideoErrorData = Readonly<{
+         errorException?: string;
+         errorStackTrace?: string;
+         errorCode?: string;
++        /** MonkTV, Android: the format a renderer could not play. */
++        mimeType?: string;
+         error?: string;
+         code?: Int32;
+         localizedDescription?: string;
 diff --git a/lib/types/video.d.ts b/lib/types/video.d.ts
 index 9796b236bb4465687aea18a6abf31e4a77f249da..1ab18b8b342ccb593513d58084d644615f22cd72 100644
 --- a/lib/types/video.d.ts
@@ -243,10 +393,27 @@ index 9796b236bb4465687aea18a6abf31e4a77f249da..1ab18b8b342ccb593513d58084d64461
      /** @deprecated Use source.textTracks */
      textTracks?: TextTracks;
 diff --git a/src/specs/VideoNativeComponent.ts b/src/specs/VideoNativeComponent.ts
-index 705d86dbcdf7f7100bbf6d0499b9dab0d77a19c2..2526380877711b53d79af63ba535c85d63313e8d 100644
+index 705d86dbcdf7f7100bbf6d0499b9dab0d77a19c2..a76d7a16dfc106aa13854bfd792fb87120a87f3e 100644
 --- a/src/specs/VideoNativeComponent.ts
 +++ b/src/specs/VideoNativeComponent.ts
-@@ -376,6 +376,8 @@ export interface VideoNativeProps extends ViewProps {
+@@ -233,6 +233,8 @@ export type OnAudioTracksData = Readonly<{
+     bitrate?: Float;
+     type?: string;
+     selected?: boolean;
++    /** MonkTV: false when no renderer can play it. */
++    supported?: boolean;
+   }[];
+ }>;
+ 
+@@ -299,6 +301,7 @@ export type OnVideoErrorData = Readonly<{
+     errorException?: string; // android
+     errorStackTrace?: string; // android
+     errorCode?: string; // android
++    mimeType?: string; // android (MonkTV): the format a renderer could not play
+     error?: string; // ios
+     code?: Int32; // ios | web
+     localizedDescription?: string; // ios
+@@ -376,6 +379,8 @@ export interface VideoNativeProps extends ViewProps {
    hideShutterView?: boolean; //	Android
    reportBandwidth?: boolean; //Android
    subtitleStyle?: SubtitleStyle; // android

@@ -11,7 +11,7 @@ import { getCatalog, settings, sources, user } from '../state/app';
 import { createPlayController, orderSubtitles, type PlayMessage, type PlayState } from './controller';
 
 export * from './controller';
-export { playStrings } from './strings';
+export { cannotPlay, playStrings } from './strings';
 
 /** The profile's subtitle languages in order of preference: the subtitle ones chosen, the audio ones, the device's,
  *  then English. */

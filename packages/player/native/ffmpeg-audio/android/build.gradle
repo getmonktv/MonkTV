@@ -1,0 +1,47 @@
+// Media3's FFmpeg audio extension, for the audio Android does not decode (MPEG Layer II above all: broadcast TV's MP2).
+// The Java and JNI sources are androidx/media 1.8.0's libraries/decoder_ffmpeg, unchanged (Apache 2.0; its video
+// renderer, which decodes nothing at 1.8.0, is left out); ffmpeg.sh builds FFmpeg (LGPL) under them. Media3's
+// DefaultRenderersFactory finds FfmpegAudioRenderer by name, after the device's own decoders (react-native-video's
+// patch: EXTENSION_RENDERER_MODE_ON). Copy those files again when react-native-video's Media3 changes.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tv.monk'
+version = '0.1.0'
+
+def media3 = rootProject.findProperty('RNVideo_media3Version') ?: '1.8.0'
+def ffmpeg = file('src/main/jni/ffmpeg')
+
+android {
+  // JNI's symbols and FindClass name these classes: they keep Media3's package.
+  namespace 'androidx.media3.decoder.ffmpeg'
+  defaultConfig {
+    consumerProguardFiles 'proguard-rules.txt'
+    // A library builds every ABI the NDK has unless told: only the app's (apk.sh's ABIS).
+    ndk { abiFilters(*(findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').split(',')) }
+  }
+  externalNativeBuild { cmake { path 'src/main/jni/CMakeLists.txt'; version '3.21.0+' } }
+  sourceSets { main { assets.srcDir "$ffmpeg/assets" } } // FFmpeg's licence, in the APK beside it
+}
+
+dependencies {
+  implementation "androidx.media3:media3-exoplayer:$media3"
+  implementation "androidx.media3:media3-decoder:$media3"
+  implementation 'androidx.annotation:annotation:1.9.1'
+  compileOnly 'org.checkerframework:checker-qual:3.13.0'
+}
+
+// Before CMake configures (it reads FFmpeg's headers and libraries), not only before the build.
+def buildFfmpeg = tasks.register('buildFfmpeg', Exec) {
+  def ndk = androidComponents.sdkComponents.ndkDirectory
+  executable 'bash'
+  argumentProviders.add({
+    [file('ffmpeg.sh').path, ndk.get().asFile.path, String.valueOf(android.defaultConfig.minSdk)]
+  } as CommandLineArgumentProvider)
+}
+tasks.named('preBuild') { dependsOn buildFfmpeg }
+tasks.matching { it.name.startsWith('configureCMake') || it.name.startsWith('buildCMake') }.configureEach {
+  dependsOn buildFfmpeg
+}

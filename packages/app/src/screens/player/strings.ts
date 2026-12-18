@@ -70,6 +70,8 @@ export interface PlayerStrings {
   forced: string;
   sdh: string;
   commentary: string;
+  /** An audio track's note: the device has no decoder for it, so it cannot be picked. */
+  cannotDecode: string;
   mono: string;
   stereo: string;
   file: string;
@@ -176,6 +178,7 @@ export const strings: Dict<PlayerStrings> = {
     forced: 'Forced',
     sdh: 'SDH',
     commentary: 'Commentary',
+    cannotDecode: 'Not playable on this device',
     mono: 'Mono',
     stereo: 'Stereo',
     file: 'File {n}',
@@ -295,6 +298,7 @@ export const strings: Dict<PlayerStrings> = {
     forced: 'Forzati',
     sdh: 'Per non udenti',
     commentary: 'Commento',
+    cannotDecode: 'Non riproducibile su questo dispositivo',
     mono: 'Mono',
     stereo: 'Stereo',
     file: 'File {n}',

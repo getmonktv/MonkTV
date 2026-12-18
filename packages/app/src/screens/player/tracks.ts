@@ -42,7 +42,7 @@ export function detailOf(t: Track, lang: Lang): string {
     .replace(COMMENTARY, ' ')
     .replace(PLAIN, ' ')
     .replace(/\b\d(\.\d)?\b/g, ' ')
-    .replace(/\b(e-?ac-?3|ac-?3|aac|dts(-hd)?|truehd|atmos|opus|flac|mp3|dd\+?)\b/gi, ' ');
+    .replace(/\b(e-?ac-?3|ac-?3|aac|dts(-hd)?|true-?hd|atmos|opus|flac|mp[23]|dd\+?)\b/gi, ' ');
   // Its name here, in English, without its region or script, in its own language ("Italiano"), its code.
   const own = languageKey(t.language);
   for (const name of [
@@ -64,16 +64,20 @@ export function detailOf(t: Track, lang: Lang): string {
  *  AC3, mp4a.40.34 is MP3 inside the AAC family's prefix) must be tried before it. */
 const AUDIO_FORMATS: readonly (readonly [RegExp, string])[] = [
   [/dts[:\s-]?x/, 'DTS:X'],
-  [/dts[\s-]?hd|dca-ma|dca-hd/, 'DTS-HD'],
-  [/truehd/, 'TrueHD'],
+  [/dts[.\s-]?hd|dca-ma|dca-hd/, 'DTS-HD'],
+  [/true-?hd/, 'TrueHD'],
   [/eac3|e-ac3|eac-3|e-ac-3|ec-3|dd\+/, 'E-AC3'],
   // Only as a word of its own: 'a_ac3' and the like are not plain AC3.
   [/(^|\W)ac-?3(\W|$)/, 'AC3'],
   [/dts|dca/, 'DTS'],
-  [/mp4a\.40\.34|mp3|mpga/, 'MP3'],
+  // Media3 names MPEG audio by its layer: 'mpeg-L2' is broadcast TV's MP2, 'mpeg' MP3.
+  [/mpeg-l2|mp2/, 'MP2'],
+  [/mp4a\.40\.34|mp3|mpga|^mpeg(\s|$)/, 'MP3'],
   [/aac|mp4a/, 'AAC'],
   [/opus/, 'Opus'],
   [/flac/, 'FLAC'],
+  [/(^|\W)ac-?4(\W|$)/, 'AC-4'],
+  [/mpegh|mh[am]1/, 'MPEG-H'],
 ];
 
 /** A short name for an audio track's format. The engine spells codecs many ways ('eac3', 'ec-3', 'mp4a.40.2',
@@ -107,7 +111,8 @@ export interface Row {
   selected: boolean;
   /** A language's versions: more than one opens its page. */
   count: number;
-  /** What a press selects when it is one track: its id; null: subtitles off. */
+  /** What a press selects when it is one track: its id; null: subtitles off, or audio this device cannot decode
+   *  (nothing to select). */
   id: string | null;
   /** A heading drawn above the row (a section's first). */
   head?: string;
@@ -129,10 +134,11 @@ export function audioRows(s: TrackLists, lang: Lang, w: PlayerStrings): Row[] {
     const k = kindOf(t);
     return {
       key: t.id,
-      id: t.id,
+      id: t.playable === false ? null : t.id,
       count: 1,
       title: trackTitle(s.audio, i, lang, w),
       note: dot([
+        t.playable === false && w.cannotDecode,
         k.commentary && w.commentary,
         channelsName(t.channels, w),
         codecName(t.codec, t.label),

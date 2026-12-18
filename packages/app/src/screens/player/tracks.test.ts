@@ -68,8 +68,12 @@ describe('a track', () => {
     expect(codecName('ac-3')).toBe('AC3');
     expect(codecName('mp4a.40.2')).toBe('AAC');
     expect(codecName('truehd', 'Atmos')).toBe('TrueHD Atmos');
-    expect(codecName('dts', 'DTS-HD MA')).toBe('DTS-HD');
-    expect(codecName(undefined)).toBeUndefined();
+    // Media3's MIME types (audio/…): MPEG audio by its layer, TrueHD with a hyphen.
+    expect(codecName('mpeg-L2')).toBe('MP2');
+    expect(codecName('mpeg')).toBe('MP3');
+    expect(codecName('mpeg-L1')).toBeUndefined();
+    expect(codecName('true-hd')).toBe('TrueHD');
+    expect(codecName('ac4')).toBe('AC-4');
   });
 });
 
@@ -93,6 +97,16 @@ describe('the Audio panel', () => {
       ['', 'Track 2', '', 1, false],
     ]);
     expect(audioLabel({ audio, text: [], audioId: '5' }, 'en', en)).toBe('Track 2');
+  });
+
+  it('says which track this device cannot decode, and a press on it selects nothing', () => {
+    const ac4: Track = { id: '1', label: '', language: 'ron', codec: 'ac-4', playable: false };
+    const list = audioRows({ audio: [audio[0]!, ac4], text: [] }, 'en', en);
+    expect(rows(list)).toEqual([
+      ['', 'Italian', '5.1 · E-AC3', 1, true],
+      ['', 'Romanian', 'Not playable on this device · AC-4', 1, false],
+    ]);
+    expect(list[1]!.id).toBeNull();
   });
 
   it('lists a single track too, checked, and its chip says its language and channels', () => {

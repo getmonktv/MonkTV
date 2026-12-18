@@ -566,6 +566,18 @@ describe('native failures', () => {
     expect(JSON.stringify(androidFailure(rnv(2001, 'http://user:secret@panel')))).not.toMatch(/secret/);
   });
 
+  it('Android: a decoder that fails says which format (MonkTV patch: mimeType)', () => {
+    expect(androidFailure({ ...rnv(4001), mimeType: 'video/mpeg2' })).toMatchObject({
+      reason: 'unsupported',
+      codec: 'video/mpeg2',
+    });
+    expect(androidFailure({ ...rnv(4003), mimeType: 'audio/ac4' })).toMatchObject({ codec: 'audio/ac4' });
+    expect(androidFailure(rnv(4001))).toMatchObject({ reason: 'unsupported' });
+    expect(androidFailure(rnv(4001)).codec).toBeUndefined();
+    // Not a decoder's: a format no extractor reads names nothing.
+    expect(androidFailure({ ...rnv(3003), mimeType: 'video/avc' }).codec).toBeUndefined();
+  });
+
   it('iOS: an unreachable server is a network failure, not a refusal', () => {
     expect(iosFailure('network')).toMatchObject({ reason: 'network' });
     expect(iosFailure('http', 458)).toMatchObject({ reason: 'refused', status: 458 });

@@ -8,7 +8,16 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
 import { nav } from '../nav';
-import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../play';
+import {
+  cannotPlay,
+  player,
+  playStrings,
+  usePlay,
+  usePlayback,
+  useWaiting,
+  type PlayMessage,
+  type Playing,
+} from '../play';
 import { sources, user, useKids, useSources, useUser } from '../state';
 import { channelSnapshot } from '../state/user';
 import {
@@ -633,6 +642,8 @@ export interface Preview {
   waiting: boolean;
   /** Why it stopped: the controller's failure, or a drop while it played. */
   stopped?: PlayMessage;
+  /** 'unsupported': the format the device could not decode (PlayFailure.codec). */
+  codec?: string;
   /** The system closed it (hidden, background): it opens again only on a tap. */
   closed: boolean;
 }
@@ -644,14 +655,16 @@ export function usePreview(box: VideoBox | undefined): Preview {
   const failure = usePlay((s) => s.failure);
   const status = usePlayback((s) => s.status);
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure?.reason : undefined));
+  const droppedCodec = usePlayback((s) => (s.status === 'failed' ? s.failure?.codec : undefined));
   const p = playing ?? failure?.item;
   const item = p && p.kind === 'channel' && !p.catchup ? p : undefined;
   const live = !!playing && playing === item;
   const broken = live && !working && !!dropped;
   const closed = live && !working && !failure && status === 'idle';
   const video = live && !failure && !broken && !closed;
-  const stopped =
-    failure && failure.item === item && item ? failure.message : broken ? player.message(dropped!) : undefined;
+  const own = !!failure && failure.item === item && !!item;
+  const stopped = own ? failure.message : broken ? player.message(dropped!) : undefined;
+  const codec = own ? failure.codec : broken ? droppedCodec : undefined;
   const waiting = useWaiting(video && !working && status === 'buffering');
   useVideoBox(video ? box : undefined);
   return {
@@ -660,6 +673,7 @@ export function usePreview(box: VideoBox | undefined): Preview {
     working: working && !!item,
     waiting,
     ...(stopped ? { stopped } : {}),
+    ...(stopped && codec ? { codec } : {}),
     closed,
   };
 }
@@ -745,7 +759,7 @@ export function MiniPlayer({
                   style={{ textAlign: 'center' }}
                   testID="live-failure"
                 >
-                  {pt.failures[preview.stopped].toast}
+                  {cannotPlay(pt, preview.codec) ?? pt.failures[preview.stopped].toast}
                 </Text>
                 <View style={{ flexDirection: 'row', marginTop: 14 }}>
                   <View style={{ marginRight: 16 }}>

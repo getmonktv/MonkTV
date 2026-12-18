@@ -713,3 +713,7 @@ A control is hidden only where the device truly cannot; these are the ones, and 
   their data, not text, and draws nothing.
 - **AVPlayer: no audio delay** (AVFoundation has no offset for the sound alone); mpv plays the streams that need one.
 - **Media3: a live TS cannot be rewound** (it would open again from the start); a live HLS playlist's window can.
+- **Media3: MPEG-2 and other video only where the device decodes it.** Media3 has no software video decoder (its FFmpeg
+  extension decodes audio): a broadcast SD channel in MPEG-2 plays its sound over black on a phone without the
+  decoder; TV boxes usually have one. MP2, AC-3, E-AC-3, DTS and TrueHD the device cannot decode go to FFmpeg's
+  decoders instead; other audio it lacks (AC-4) stays unplayable, and its track says so.

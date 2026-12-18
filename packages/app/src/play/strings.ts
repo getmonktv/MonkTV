@@ -13,6 +13,8 @@ export interface PlayStrings {
   failures: Record<PlayMessage, Failure & { toast: string }>;
   /** A channel cannot pick another source: on the player these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
+  /** 'unsupported' when the format that failed is known: the player's title, {name} its short name ('MPEG-2'). */
+  cannotPlay: Record<'video' | 'audio', string>;
 }
 
 export const playStrings: Dict<PlayStrings> = {
@@ -132,6 +134,7 @@ export const playStrings: Dict<PlayStrings> = {
         body: 'This device may not play its format, or your provider refused it: your account may be in use on another device, or still count the last stream. Wait a few seconds and try again, or pick another channel.',
       },
     },
+    cannotPlay: { video: 'This device cannot play {name} video', audio: 'This device cannot play {name} audio' },
   },
   it: {
     failures: {
@@ -250,5 +253,49 @@ export const playStrings: Dict<PlayStrings> = {
         body: 'Questo dispositivo potrebbe non riprodurre il suo formato, o il provider lo ha rifiutato: il tuo account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Attendi qualche secondo e riprova, o scegli un altro canale.',
       },
     },
+    cannotPlay: {
+      video: 'Questo dispositivo non può riprodurre il video {name}',
+      audio: 'Questo dispositivo non può riprodurre l’audio {name}',
+    },
   },
 };
+
+/** Formats by the MIME type an engine names (PlayFailure.codec), spelled as the Audio panel spells them. */
+const FORMATS: Readonly<Record<string, { kind: 'video' | 'audio'; name: string }>> = {
+  'video/mpeg2': { kind: 'video', name: 'MPEG-2' },
+  'video/mpeg': { kind: 'video', name: 'MPEG-1' },
+  'video/avc': { kind: 'video', name: 'H.264' },
+  'video/hevc': { kind: 'video', name: 'HEVC' },
+  'video/dolby-vision': { kind: 'video', name: 'Dolby Vision' },
+  'video/av01': { kind: 'video', name: 'AV1' },
+  'video/x-vnd.on2.vp9': { kind: 'video', name: 'VP9' },
+  'video/x-vnd.on2.vp8': { kind: 'video', name: 'VP8' },
+  'video/wvc1': { kind: 'video', name: 'VC-1' },
+  'video/mp4v-es': { kind: 'video', name: 'MPEG-4' },
+  'video/3gpp': { kind: 'video', name: 'H.263' },
+  'audio/mpeg': { kind: 'audio', name: 'MP3' },
+  'audio/mpeg-l1': { kind: 'audio', name: 'MP1' },
+  'audio/mpeg-l2': { kind: 'audio', name: 'MP2' },
+  'audio/mp4a-latm': { kind: 'audio', name: 'AAC' },
+  'audio/ac3': { kind: 'audio', name: 'AC3' },
+  'audio/eac3': { kind: 'audio', name: 'E-AC3' },
+  'audio/eac3-joc': { kind: 'audio', name: 'E-AC3' },
+  'audio/ac4': { kind: 'audio', name: 'AC-4' },
+  'audio/true-hd': { kind: 'audio', name: 'TrueHD' },
+  'audio/vnd.dts': { kind: 'audio', name: 'DTS' },
+  'audio/vnd.dts.hd': { kind: 'audio', name: 'DTS-HD' },
+  'audio/vnd.dts.uhd': { kind: 'audio', name: 'DTS:X' },
+  'audio/mhm1': { kind: 'audio', name: 'MPEG-H' },
+  'audio/mha1': { kind: 'audio', name: 'MPEG-H' },
+  'audio/opus': { kind: 'audio', name: 'Opus' },
+  'audio/vorbis': { kind: 'audio', name: 'Vorbis' },
+  'audio/flac': { kind: 'audio', name: 'FLAC' },
+  'audio/alac': { kind: 'audio', name: 'ALAC' },
+};
+
+/** "This device cannot play MPEG-2 video": the format the device could not decode, by name; undefined for one without
+ *  a name here (the message's own wording stays). */
+export function cannotPlay(pt: PlayStrings, codec: string | undefined): string | undefined {
+  const f = codec ? FORMATS[codec.toLowerCase()] : undefined;
+  return f && pt.cannotPlay[f.kind].replace('{name}', f.name);
+}
