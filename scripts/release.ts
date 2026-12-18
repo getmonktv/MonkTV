@@ -3,7 +3,7 @@
 // on a clone. Run by .github/workflows/release.yml, with GITHUB_TOKEN (the authors' @handles) and NOTES (the file that
 // takes the section alone, the GitHub Release's text).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -43,6 +43,8 @@ const cliff = (...args: string[]): void => {
 };
 if (process.env.NOTES) cliff('--strip', 'all', '--output', process.env.NOTES);
 cliff('--prepend', 'CHANGELOG.md');
+const oxfmt = resolve(root, 'node_modules/.bin/oxfmt');
+if (existsSync(oxfmt)) execFileSync(oxfmt, ['CHANGELOG.md'], { cwd: root, stdio: 'inherit' });
 
 git('commit', '--quiet', '-m', `Release ${tag}`, '--', 'CHANGELOG.md', ...PLACES.map(([file]) => file));
 git('tag', '-a', tag, '-m', `MonkTV ${version}`);
