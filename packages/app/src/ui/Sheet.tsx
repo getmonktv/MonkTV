@@ -24,6 +24,7 @@ import { animation, Surface } from '../platform';
 import { useStrings } from '../i18n';
 import { LeavingContext, useKey, useLatest } from '../nav/keys';
 import { shellStrings } from '../shell/strings';
+import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
 import { Mark, type Mood } from './Mark';
 import { Portal } from './Layer';
@@ -101,6 +102,8 @@ interface SheetProps extends OverlayProps {
   /** Over the playing video: on wide screens and TVs, where the panel is opaque, the cover stays clear so the picture
    *  shows what a choice does (its fit, the subtitles' look). It still closes the sheet when pressed. */
   overVideo?: boolean;
+  /** The icon of the button that opens it, before the title. */
+  icon?: IconName;
 }
 
 /** Where a closing overlay is giving the focus back, until the next frame. */
@@ -260,11 +263,20 @@ function SheetBody(p: SheetProps): ReactElement {
         c.glass ? { borderTopWidth: 0 } : null,
         { borderTopLeftRadius: r, borderTopRightRadius: r },
       ];
+  const mark =
+    p.icon && !p.onBack ? (
+      <View style={{ marginRight: u.size(12, 20) }}>
+        <Icon name={p.icon} size={u.size(24, 40)} color={color.bone} />
+      </View>
+    ) : null;
   const head = u.tv ? (
     p.title ? (
-      <Text variant="title" style={st.title}>
-        {p.title}
-      </Text>
+      <View style={[st.head, st.title]}>
+        {mark}
+        <Text variant="title" style={{ flex: 1 }}>
+          {p.title}
+        </Text>
+      </View>
     ) : null
   ) : (
     <View style={st.head}>
@@ -280,6 +292,7 @@ function SheetBody(p: SheetProps): ReactElement {
           />
         </View>
       ) : null}
+      {mark}
       <Text variant="title" numberOfLines={2} style={{ flex: 1 }}>
         {p.title ?? ''}
       </Text>

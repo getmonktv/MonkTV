@@ -579,6 +579,7 @@ export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
     <Sheet
       overVideo
       title={t.audio}
+      icon="sound"
       focusKey="player-audio-sheet"
       initialFocus={initial}
       onClose={onClose}
@@ -709,6 +710,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
     <Sheet
       overVideo
       title={page === 'look' ? t.look : page ? page.title : t.subtitles}
+      icon="tracks"
       focusKey="player-subtitles-sheet"
       initialFocus={initial}
       onClose={onClose}
@@ -748,6 +750,7 @@ export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
     <Sheet
       overVideo
       title={t.speed}
+      icon="speed"
       focusKey="player-speed-sheet"
       initialFocus={`player-speed-set-${speed}`}
       onClose={onClose}
@@ -780,6 +783,7 @@ export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElemen
     <Sheet
       overVideo
       title={t.playback}
+      icon="settings"
       focusKey="player-playback-sheet"
       initialFocus="player-fit"
       onClose={onClose}

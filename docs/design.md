@@ -556,7 +556,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **SkipPill**: scrim pill, Paper label · solid; countdown fill: the label colour at 24 %.
 - **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Tap to unlock"): scrim pills,
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
-- **Sheet / dialog**: surface + line edge, radius panel (sheets 24, iOS 26 glass 34), cover behind; the player's side
+- **Sheet / dialog**: surface + line edge, its title after the icon of the button that opens it (text colour; not on a page inside it), radius panel (sheets 24, iOS 26 glass 34), cover behind; the player's side
   sheets on wide screens and TVs have none, so the picture shows what a choice does (iOS 26's glass keeps it); its channel list is the same panel inside the left edge. On phones
   (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
   inside the safe area (the home indicator; the Dynamic Island on either side in landscape); never floating, iOS 26's glass

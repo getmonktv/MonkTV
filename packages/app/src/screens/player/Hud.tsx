@@ -525,6 +525,7 @@ export function EpisodesSheet({
     <Sheet
       overVideo
       title={t.episodes}
+      icon="episodes"
       focusKey="player-episodes-sheet"
       // Back from the list of seasons goes back to the episodes.
       onClose={

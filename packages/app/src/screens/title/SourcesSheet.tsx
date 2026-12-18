@@ -282,7 +282,7 @@ export function SourcesSheet({
   });
 
   return (
-    <Sheet title={t.sources} focusKey={SHEET} onClose={onClose} testID="title-sources-sheet">
+    <Sheet title={t.sources} icon="sources" focusKey={SHEET} onClose={onClose} testID="title-sources-sheet">
       {subtitle ? (
         <Text
           variant="body"
