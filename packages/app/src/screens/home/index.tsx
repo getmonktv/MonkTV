@@ -14,15 +14,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { trailers } from '@monktv/player';
 import { ScrollView, View } from 'react-native';
-import type { Catalog, Row as CatalogRow, Option, Title } from '@monktv/catalog';
-import type { Channel } from '@monktv/sources';
-import { useLang, useStrings } from '../../i18n';
+import type { Catalog, Row as CatalogRow, Option, SportEvent, Title } from '@monktv/catalog';
+import { nameAndQuality, type Channel } from '@monktv/sources';
+import { formatTime, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useKey, useLatest, type Params } from '../../nav';
 import { player, usePlay, type Zap } from '../../play';
 import { platform } from '../../platform';
 import {
+  canPlay,
   recentHeroes,
   shownList,
   sources,
@@ -30,6 +31,7 @@ import {
   useCatalog,
   user,
   useSettings,
+  useSources,
   useUser,
   type ContinueEntry,
 } from '../../state';
@@ -58,6 +60,11 @@ import { useAddonRows } from './addons';
 import { watchedIds } from '../browse/model';
 import { openSettings } from '../../shell/sections';
 import { usePullSearch } from '../../shell/pull';
+import { playLive, useNow } from '../../live/data';
+import { useSportsDay } from '../sports/data';
+import { comingUp, useChannels } from '../sports/channels';
+import { localClock, startParts, today } from '../sports/model';
+import { strings as sportsStrings } from '../sports/strings';
 import { shellStrings } from '../../shell/strings';
 import { About, Billboard, BillboardArt } from './Billboard';
 import {
@@ -92,7 +99,7 @@ interface HomeSaved {
 
 interface Block {
   id: string;
-  kind: 'continue' | 'favs' | 'list' | 'services' | 'catalog';
+  kind: 'continue' | 'favs' | 'sports' | 'list' | 'services' | 'catalog';
   title: string;
   shape: CardShape;
   /** Undefined while loading. */
@@ -100,8 +107,11 @@ interface Block {
   row?: CatalogRow;
 }
 
-/** Rows whose cards are not titles (channels, services): they never open, nor tell what a title is. */
-const notTitles = (b: Block | undefined): boolean => !!b && (b.kind === 'favs' || b.kind === 'services');
+/** Rows whose cards are not titles (channels, games, services): they never open, nor tell what a title is. */
+const notTitles = (b: Block | undefined): boolean =>
+  !!b && (b.kind === 'favs' || b.kind === 'sports' || b.kind === 'services');
+/** At most this many games in the Sport row. */
+const SPORTS_MAX = 15;
 
 /** The streaming services of each catalog, once asked: Back to Home shows them at once. */
 const servicesOf = new WeakMap<Catalog, Option[]>();
@@ -196,6 +206,52 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       })),
     [serviceList],
   );
+
+  // ── Sport: today's games while the row shows (asked again as on Sport's page), their channels once Home rests ──
+  // Only with a source of channels: without one no game can be watched here.
+  const withChannels = useSources((s) => s.entries.some((e) => canPlay(e) && !!e.offers?.channels));
+  const wantSports = withChannels && order.some((e) => e.id === 'sports');
+  const day = useSportsDay(wantSports && top);
+  const [restedOnce, setRestedOnce] = useState(false);
+  useEffect(
+    () => (wantSports && !restedOnce ? atRest(() => setRestedOnce(true)) : undefined),
+    [wantSports, restedOnce],
+  );
+  const sportsNow = useNow();
+  const sportsHour = Math.floor(sportsNow / 3600);
+  const dayEvents = useMemo(() => {
+    const out: SportEvent[] = [];
+    for (const list of day.byLeague.values()) for (const e of list) if (today(e, sportsHour * 3600_000)) out.push(e);
+    return out;
+  }, [day.byLeague, sportsHour]);
+  const { found: sportsFound, settled: sportsSettled } = useChannels(dayEvents, wantSports && top && restedOnce);
+  const games = useMemo(
+    () => comingUp(dayEvents, sportsSettled, sportsNow * 1000).slice(0, SPORTS_MAX),
+    // The hour, not the clock: the list is picked again as games start and end (the scores re-render it).
+    [dayEvents, sportsSettled, sportsHour],
+  );
+  const sportsT = useStrings(sportsStrings);
+  const sportsItems = useMemo(() => {
+    // Before it starts: the time, and under it the session (a race weekend's) or the "PM".
+    const startOf = (e: SportEvent): { big: string; small?: string } => {
+      const s = startParts(formatTime(Math.round(e.start / 1000), lang));
+      return e.part ? { big: s.big, small: sportsT.parts[e.part] ?? e.part } : s;
+    };
+    return games.map((e): CardItem => {
+      const ch = sportsFound.get(e.id)?.[0];
+      const scored = e.state === 'in' && e.home?.score !== undefined && e.away?.score !== undefined;
+      const league = sportsT.leagues[e.league.id] ?? e.league.name;
+      return {
+        id: e.id,
+        title: e.home && e.away ? `${e.home.short} – ${e.away.short}` : e.name,
+        sub: ch ? `${league} · ${nameAndQuality(ch.row.channel.name).name}` : league,
+        face: scored
+          ? { big: `${e.home!.score}–${e.away!.score}`, small: localClock(e.clock ?? '', lang) }
+          : startOf(e),
+        badge: e.state === 'in' ? t.live : undefined,
+      };
+    });
+  }, [games, sportsFound, sportsT, lang, t]);
 
   // ── Catalog rows: loaded when first mounted, more pages near their end ──
   const [state, setState] = useState(() => ({ catalog, rows: cachedRows(catalog, extra) }));
@@ -310,6 +366,12 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       list: { kind: 'list', title: t.myList, shape: large ? 'card' : 'poster', items: mineItems },
       [SERVICES_ROW]: { kind: 'services', title: t.services, shape: large ? 'card' : 'wide', items: serviceItems },
       favs: { kind: 'favs', title: t.favouriteChannels, shape: large ? 'card' : 'wide', items: favItems },
+      sports: {
+        kind: 'sports',
+        title: sportsT.title,
+        shape: large ? 'card' : 'wide',
+        items: wantSports ? sportsItems : [],
+      },
     };
     const out: Block[] = [];
     const ids: string[] = [];
@@ -363,6 +425,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     order,
     contItems,
     favItems,
+    sportsItems,
+    sportsT,
+    wantSports,
     mineItems,
     serviceItems,
     builtIn,
@@ -474,7 +539,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   }, [large, trailerOn, top, overlay, busy, heroId, heroTrailers, focusedRow, blocks, cont]);
 
   // ── Actions ──
-  const latest = useLatest({ blocks, data: view, cont, favs, mine, services: serviceList });
+  const latest = useLatest({ blocks, data: view, cont, favs, mine, services: serviceList, games, sportsFound });
   const place = useRef<{ row?: string; pos?: number }>({});
   // Left from a held card's menu (Start over, More info): Back comes to that card, not to the menu's line.
   const leave = useCallback(() => {
@@ -526,6 +591,17 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         if (!o) return;
         leave();
         nav.push('service', { id: o.id, name: o.name, logo: o.logo });
+        return;
+      }
+      if (b.kind === 'sports') {
+        const e = latest.current.games[pos];
+        if (!e) return;
+        // A channel airs it: played as Sport plays it; else Sport's page opens on it.
+        const hits = latest.current.sportsFound.get(e.id);
+        leave();
+        if (!hits?.length) return nav.push('sports', { event: e.id });
+        nav.push('player');
+        playLive(hits[0]!.row.source, hits[0]!.row.channel, { zap: hits.map((h) => h.row) }, 'home');
         return;
       }
       if (b.kind === 'favs') {

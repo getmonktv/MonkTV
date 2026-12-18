@@ -35,13 +35,14 @@ describe('homeOrder', () => {
       'continue',
       'list',
       'favs',
+      'sports',
       'trending',
       'top10-movie',
       'popular-movie',
       'c-1',
       'c-2',
     ]);
-    expect(homeOrder(built, [own('c-1')], undefined)[6]!.custom?.id).toBe('c-1');
+    expect(homeOrder(built, [own('c-1')], undefined)[7]!.custom?.id).toBe('c-1');
   });
   it('the saved order first; a new built-in follows; an unknown saved id is dropped', () => {
     const order = ['top10-movie', 'gone', 'continue', 'c-1', 'favs', 'trending'];
@@ -52,20 +53,32 @@ describe('homeOrder', () => {
       'favs',
       'trending',
       'list',
+      'sports',
       'popular-movie',
     ]);
   });
   it('a new custom row goes right after the own rows; an edit keeps its place', () => {
     const now = ids(homeOrder(built, [own('c-1')], ['trending', 'continue', 'top10-movie', 'favs']));
     const added = orderWith(now, 'c-2');
-    expect(added).toEqual(['trending', 'continue', 'top10-movie', 'favs', 'list', 'c-2', 'popular-movie', 'c-1']);
+    expect(added).toEqual([
+      'trending',
+      'continue',
+      'top10-movie',
+      'favs',
+      'list',
+      'sports',
+      'c-2',
+      'popular-movie',
+      'c-1',
+    ]);
     const edited = added.map((x) => (x === 'c-2' ? 'c-3' : x));
     expect(ids(homeOrder(built, [own('c-1'), own('c-3')], edited))).toEqual(edited);
     // Without a saved order the own rows are first, so the new row comes third.
-    expect(orderWith(ids(homeOrder(built, [], undefined)), 'c-9').slice(0, 4)).toEqual([
+    expect(orderWith(ids(homeOrder(built, [], undefined)), 'c-9').slice(0, 5)).toEqual([
       'continue',
       'list',
       'favs',
+      'sports',
       'c-9',
     ]);
   });

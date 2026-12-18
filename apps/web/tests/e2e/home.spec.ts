@@ -7,7 +7,11 @@
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
+  addPanel,
   aSeriesWithSeason2,
+  expectVideoPlays,
+  resetStats,
+  stats,
   focusedTestId,
   getKv,
   holdOk,
@@ -166,9 +170,9 @@ test.describe('phone', () => {
     await shot(page, 'H2-row-form');
     await page.getByTestId('row-go').click();
     await expect(page.getByTestId('settings-home')).toBeVisible();
-    // After the own rows: Continue watching, Watchlist, Favourite channels.
-    await expect(page.getByTestId('home-row-3')).toContainText('Commedia');
-    await expect(page.getByTestId('home-row-3')).toContainText('Yours');
+    // After the own rows: Continue watching, Watchlist, Favourite channels, Sport.
+    await expect(page.getByTestId('home-row-4')).toContainText('Commedia');
+    await expect(page.getByTestId('home-row-4')).toContainText('Yours');
     await page.getByTestId('menu-home').click();
     const rows = await homeRows(page);
     expect(rows[0]).toBe('continue');
@@ -180,15 +184,15 @@ test.describe('phone', () => {
     await shot(page, 'H2-home-custom');
     // Edit: the form comes back with its choices; a new name.
     await openHomeRows(page);
-    await page.getByTestId('home-row-3').click();
+    await page.getByTestId('home-row-4').click();
     await page.getByTestId('home-edit').click();
     await expect(page.getByTestId('row-genre')).toContainText('Commedia');
     await expect(page.getByTestId('row-preview')).toBeVisible();
     await page.getByTestId('row-name').fill('Comedies I like');
     await page.getByTestId('row-go').click();
-    await expect(page.getByTestId('home-row-3')).toContainText('Comedies I like');
+    await expect(page.getByTestId('home-row-4')).toContainText('Comedies I like');
     // Remove asks first.
-    await page.getByTestId('home-row-3').click();
+    await page.getByTestId('home-row-4').click();
     await page.getByTestId('home-remove').click();
     await expect(page.getByTestId('home-remove-dialog')).toContainText('Remove “Comedies I like” from Home?');
     await page.getByTestId('home-remove-confirm').click();
@@ -386,6 +390,34 @@ test.describe('TV size', () => {
     await shot(page, 'H11-tv-title');
     await press(page, 'Escape', 1, 600);
     await expect.poll(() => focusedTestId(page)).toBe('card-home-continue-1');
+  });
+
+  test("H15. Sport's row: the games on now and to come, the one the user's guide airs first with its channel; OK plays it, a game no guide names opens Sport on it", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-home').click();
+    const row = page.getByTestId('row-sports');
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    // The mock guide airs the Serie A game: once its channel is found it comes first, its channel named.
+    await expect(page.getByTestId('card-home-sports-0')).toContainText('Granito – Ebano', { timeout: 30_000 });
+    await expect(page.getByTestId('card-home-sports-0')).toContainText(/Urano Uno/i);
+    await expect(page.getByTestId('card-home-sports-0')).toContainText('1–0');
+    await expect(page.getByTestId('card-home-sports-1')).toContainText('Owls – Foxes');
+    await row.scrollIntoViewIfNeeded();
+    await shot(page, 'H15-home-sports');
+    // No guide names the NBA game: Sport opens, on it.
+    await page.getByTestId('card-home-sports-1').click();
+    await expect(page.getByTestId('screen-sports')).toBeVisible();
+    await expect(page.getByTestId('sports-name-1')).toHaveText('Owls – Foxes');
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await resetStats();
+    await page.getByTestId('card-home-sports-0').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    expect((await stats()).streamOpens).toBe(1);
   });
 
   test('H14. TV keys: OK held on a Top 10 card seals its numeral until it is released; nothing moves', async ({

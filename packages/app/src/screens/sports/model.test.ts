@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEAGUES, type SportEvent } from '@monktv/catalog';
 import type { Programme } from '@monktv/sources';
-import { airs, dayOrder, eventQueries, localClock, sideNames, today } from './model';
+import { airs, dayOrder, eventQueries, localClock, sideNames, startParts, today } from './model';
 
 const league = (id: string) => LEAGUES.find((l) => l.id === id)!;
 const START = Date.parse('2026-12-18T19:45:00Z');
@@ -80,5 +80,13 @@ describe('localClock', () => {
     expect(localClock("67'", 'it')).toBe("67'");
     expect(localClock('Q3 - 4:12', 'it')).toBe('Q3 - 4:12');
     expect(localClock('Halftime', 'en')).toBe('Halftime');
+  });
+});
+
+describe('startParts', () => {
+  it("puts a 12-hour clock's AM or PM under the time", () => {
+    expect(startParts('10:30 PM')).toEqual({ big: '10:30', small: 'PM' });
+    expect(startParts('10:30\u202fPM')).toEqual({ big: '10:30', small: 'PM' });
+    expect(startParts('21:00')).toEqual({ big: '21:00' });
   });
 });

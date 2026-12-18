@@ -43,6 +43,8 @@ export interface CardItem {
   progress?: number;
   /** A logo on stone instead of art (channels). */
   logo?: boolean;
+  /** Big text on stone instead of art, a small line under it (a game: its score and minute, or its start). */
+  face?: { big: string; small?: string };
   /** An ember pill on the art, e.g. the localized "Live". */
   badge?: string;
   /** A wide card's title logo, drawn bottom-left over the art instead of the caption's title line. Not in Light: most
@@ -214,8 +216,30 @@ export const Card = memo(function Card({
   const markOn = !!mark && marked === mark;
   const art = (
     // A channel logo sits on the media palette's stone: logos are mostly white.
-    <View style={[st.art, size, item.logo ? { backgroundColor: media.stone } : null]}>
-      {item.logo ? null : (
+    <View style={[st.art, size, item.logo || item.face ? { backgroundColor: media.stone } : null]}>
+      {item.face ? (
+        <>
+          <Text
+            numberOfLines={1}
+            style={[
+              font('700'),
+              {
+                fontSize: size.height * 0.26,
+                lineHeight: size.height * 0.34,
+                color: media.bone,
+                fontVariant: ['tabular-nums'],
+              },
+            ]}
+          >
+            {item.face.big}
+          </Text>
+          {item.face.small ? (
+            <Text variant="caption" numberOfLines={1} style={{ color: media.ash }}>
+              {item.face.small}
+            </Text>
+          ) : null}
+        </>
+      ) : item.logo ? null : (
         <Text variant="caption" tone="ash" numberOfLines={4} style={st.fallback}>
           {item.title}
         </Text>

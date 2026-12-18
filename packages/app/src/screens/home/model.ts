@@ -4,8 +4,9 @@
 import type { Catalog, Row, Title } from '@monktv/catalog';
 import { orderNames, type CustomRow } from '../../state/settings';
 
-/** The user's own rows, first in the default order; the catalog's follow. */
-export const OWN_ROWS = ['continue', 'list', 'favs'] as const;
+/** The user's own rows (Sport: today's games, those on the user's channels first), first in the default order; the
+ *  catalog's follow. */
+export const OWN_ROWS = ['continue', 'list', 'favs', 'sports'] as const;
 /** The streaming services row, where the catalog has services. */
 export const SERVICES_ROW = 'services';
 

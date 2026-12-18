@@ -25,8 +25,6 @@ export interface SportsDay {
 
 export const sportsDay = createStore<SportsDay>(() => ({ byLeague: new Map(), at: 0, heavyAt: 0, failed: false }));
 let espn: Sports | undefined;
-/** The mounted screen's: a round now. */
-let restart: (() => void) | undefined;
 
 const busy = (e: SportEvent, now: number): boolean =>
   e.state === 'in' || (e.state === 'pre' && e.start - now < SOON_MS && (!e.off || e.off === 'delayed'));
@@ -68,42 +66,50 @@ async function round(signal: AbortSignal): Promise<void> {
     sportsDay.setState({ at: ok ? now : s.at, failed: !ok && !sportsDay.getState().byLeague.size });
 }
 
+// One loop however many screens show the day (Sport and Home's row): it runs while one does and the app is in view.
+let users = 0;
+let ctl = new AbortController();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let offVisibility: (() => void) | undefined;
+
+function tick(): void {
+  const signal = ctl.signal;
+  void round(signal)
+    .catch(() => undefined)
+    .then(() => {
+      if (!signal.aborted) timer = setTimeout(tick, LIVE_MS);
+    });
+}
+function stop(): void {
+  ctl.abort();
+  clearTimeout(timer);
+}
+function start(): void {
+  stop();
+  ctl = new AbortController();
+  tick();
+}
+
 /** Asks for a full round at once (Try again). */
 export function refreshSports(): void {
   sportsDay.setState({ at: 0, heavyAt: 0, failed: false });
-  restart?.();
+  if (users) start();
 }
 
-/** The day, asked again while the calling screen is mounted and the app is in view. */
-export function useSportsDay(): SportsDay {
+/** The day, asked again while a screen that calls this with `on` is mounted and the app is in view. */
+export function useSportsDay(on = true): SportsDay {
   useEffect(() => {
-    let ctl = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = (): void => {
-      const signal = ctl.signal;
-      void round(signal)
-        .catch(() => undefined)
-        .then(() => {
-          if (!signal.aborted) timer = setTimeout(tick, LIVE_MS);
-        });
-    };
-    const stop = (): void => {
-      ctl.abort();
-      clearTimeout(timer);
-    };
-    const start = (): void => {
-      stop();
-      ctl = new AbortController();
-      tick();
-    };
-    start();
-    restart = start;
-    const off = platform.onVisibility((v) => (v ? start() : stop()));
+    if (!on) return undefined;
+    if (users++ === 0) {
+      start();
+      offVisibility = platform.onVisibility((v) => (v ? start() : stop()));
+    }
     return () => {
+      if (--users) return;
       stop();
-      off();
-      if (restart === start) restart = undefined;
+      offVisibility?.();
+      offVisibility = undefined;
     };
-  }, []);
+  }, [on]);
   return useStore(sportsDay);
 }

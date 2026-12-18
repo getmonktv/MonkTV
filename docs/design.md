@@ -580,6 +580,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   is not played (Postponed, Canceled, Suspended, Delayed); the sides "Granito – Ebano" (or the event) over the competition (in the app's language where it has a name of its own: "Mondiali") · the session ("Gara") in text2; Live as
   the live chip while it plays; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
   now, Later, Ended; a chip per sport. Focus inverts the row. The credit "Results: ESPN" under the list.
+- **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start
+  big (bold tabular, a quarter of the art's height) and under it the minute, the "PM" or the session; Live as the
+  live chip; the caption is the sides over the competition · the channel that airs it.
 - **List cover** (Library › Lists): the art of its newest title with the list's name and how many titles it holds in the
   scrim band; one or two flat plates (raised, line2 edge) peek above it as a stack, never shadows or turns.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.

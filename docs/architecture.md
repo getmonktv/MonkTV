@@ -560,7 +560,11 @@ versions.
   limit, so a crowded name such as "Inter" still finds the game); a race or a tournament by its competition's words.
   One event after another, for the events playing or starting within 12 hours, once per hour and per guide (a sync
   gives a new guide). The rows show at once and the channels fill in; the order (yours first) follows only a whole
-  search, and the focus follows its event, not its place. The mock guide airs the live mock game on one channel. The mock serves
+  search, and the focus follows its event, not its place. The mock guide airs the live mock game on one channel.
+  `sports/channels.ts` (`useChannels`, `comingUp`) is shared with Home's Sport row (an own row, `OWN_ROWS`), which
+  shows only with a source of channels, asks the day while Home is on top and searches the channels once its keys
+  rest; one polling loop serves every screen that shows the day. Both start the live data (`startLive`) themselves:
+  the guides are not loaded until something needs them. The mock serves
   `/espn/<sport>/<league>/scoreboard` around the real clock.
 - **Movies and Series** (`screens/browse`): the filter chips, and while none is set
   (`filtersSet`) a featured title of the type (Home's billboard; none in the Cards layout; the hero and the windowed

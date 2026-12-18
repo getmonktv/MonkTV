@@ -2,6 +2,7 @@
 // removed), and the page that makes a row: TMDB filters, or a pasted link whose kind comes from the link itself (a TMDB
 // page or an MDBList list, read with the app's own TMDB key: never a key of the user's), checked by a preview that must
 // show a title before the row is saved. Previews and choices are catalog (metadata) requests, never a stream.
+import { strings as sportsStrings } from '../sports/strings';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import {
@@ -71,6 +72,7 @@ export function useHomeRows(): HomeRow[] {
       ['continue', h.continueWatching],
       ['list', h.myList],
       ['favs', h.favouriteChannels],
+      ['sports', sportsStrings[lang].title],
       [SERVICES_ROW, h.services],
     ]);
     for (const r of rows.concat(addons)) names.set(r.id, rowTitle(r, lang));

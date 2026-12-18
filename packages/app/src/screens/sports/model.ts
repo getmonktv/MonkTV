@@ -124,6 +124,12 @@ export async function channelsFor(
   return out.slice(0, 5);
 }
 
+/** A start as the row shows it: "10:30 PM" is "10:30" big and "PM" under it; "21:00" has nothing under it. */
+export function startParts(time: string): { big: string; small?: string } {
+  const m = /^(.*\d)\s*(\D+)$/.exec(time);
+  return m ? { big: m[1]!, small: m[2]! } : { big: time };
+}
+
 /** ESPN's clock in Italian: "Halftime" and "HT" are "Intervallo", "End of 3rd" "Fine 3°", "Top 5th" "Alto 5°",
  *  "Lap 31/58" "Giro 31/58"; a minute or a time stays. English as ESPN writes it. */
 export function localClock(clock: string, lang: string): string {
