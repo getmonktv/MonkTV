@@ -14,7 +14,8 @@ header = """
 <!-- releases -->
 """
 header_marker = "<!-- releases -->"
-# Each commit by its first sentence, up to a semicolon: the rest of a message is for whoever reads the code.
+# Each commit by its first sentence, up to a semicolon (git.commit_preprocessors cuts it): the rest of a message is for
+# whoever reads the code.
 body = """
 {%- set url = "https://github.com/" ~ remote.github.owner ~ "/" ~ remote.github.repo -%}
 {% raw %}\n{% endraw %}\
@@ -25,7 +26,7 @@ body = """
 ## Unreleased
 {% endif %}
 {%- for commit in commits %}
-- {{ commit.message | split(pat="\n") | first | split(pat=". ") | first | split(pat="; ") | first | trim | trim_end_matches(pat=".") | replace(from="<", to="&lt;") }}\
+- {{ commit.message | trim | trim_end_matches(pat=".") | replace(from="<", to="&lt;") }}\
 {% if commit.remote.username %} by @{{ commit.remote.username }}{% else %} by {{ commit.author.name }}{% endif %}\
 {% if commit.remote.pr_number %} in [#{{ commit.remote.pr_number }}]({{ url }}/pull/{{ commit.remote.pr_number }})\
 {% else %} ([{{ commit.id | truncate(length=7, end="") }}]({{ url }}/commit/{{ commit.id }})){% endif %}
@@ -52,7 +53,12 @@ footer = ""
 conventional_commits = false
 filter_unconventional = false
 # A squash merge's "(#12)": the pull request's link comes from GitHub.
-commit_preprocessors = [{ pattern = '(?m)\s*\(#[0-9]+\)$', replace = "" }]
+# Then the first sentence: up to the first ". " or "; " outside parentheses ("(a; b)", "(e.g. this)" and "(f() here)"
+# stay whole).
+commit_preprocessors = [
+  { pattern = '(?m)\s*\(#[0-9]+\)$', replace = "" },
+  { pattern = '(?s)^((?:[^().;\n]|\((?:[^()\n]|\([^()\n]*\))*\)|[.;][^ \n])*).*$', replace = "$1" },
+]
 # Left out: what changes nothing in the app.
 commit_parsers = [
   { message = "^Merge (pull request|branch|remote)", skip = true },
