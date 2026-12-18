@@ -1097,6 +1097,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         ? shown.title.name
         : shown.channel.name
       : '';
+  // The channel's logo, of the one a zap moves to (not the one that still plays) as its name and number.
+  const channelLogo = zapping
+    ? zapping.channel.logo
+    : shown && shown.kind === 'channel'
+      ? shown.channel.logo
+      : undefined;
   const number = zapping
     ? zapping.channel.number
     : shown && shown.kind === 'channel'
@@ -1155,9 +1161,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     shown && shown.kind === 'channel' ? (
       <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="player-name">
         {/* The channel's logo, known from its list: recognised from the sofa before its name is read. */}
-        {shown.channel.logo ? (
+        {channelLogo ? (
           <View style={{ marginRight: u.size(12, 24) }}>
-            <LogoPlate uri={shown.channel.logo} name={name} width={u.size(56, 112)} height={u.size(34, 68)} />
+            <LogoPlate uri={channelLogo} name={name} width={u.size(56, 112)} height={u.size(34, 68)} />
           </View>
         ) : null}
         {number !== undefined ? (

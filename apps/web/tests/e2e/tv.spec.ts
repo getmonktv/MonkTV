@@ -757,11 +757,18 @@ test.describe('TV', () => {
     await expect(page.getByTestId('screen-player')).toBeVisible();
     const first = (await page.getByTestId('player-name').innerText()).trim();
     await resetStats();
+    // The new channel's stream answers late: while it opens, the name line is already the new channel's, its logo too.
+    await page.route(/\/live\/.*\.(ts|m3u8)/, async (r) => {
+      await new Promise((go) => setTimeout(go, 2500));
+      await r.fallback();
+    });
     await press(page, '1', 1, 100);
     await press(page, '2', 1, 100);
     await expect(page.getByTestId('live-number')).toContainText('12');
-    await expect.poll(async () => (await stats()).streamOpens, { timeout: 10_000 }).toBe(1);
     await expect(page.getByTestId('player-name')).toContainText('12');
+    await shot(page, 'L16-zapping', false);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await expect.poll(async () => (await stats()).streamOpens, { timeout: 10_000 }).toBe(1);
     await expectVideoPlays(page, 1);
     await press(page, '0', 1, 100);
     await expect.poll(async () => (await stats()).streamOpens, { timeout: 10_000 }).toBe(2);
