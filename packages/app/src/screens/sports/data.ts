@@ -45,7 +45,8 @@ async function ask(sb: Sports, leagues: readonly League[], signal: AbortSignal):
   return ok;
 }
 
-async function round(signal: AbortSignal): Promise<void> {
+/** One round of asking (exported for its test): what is due, as the header says. */
+export async function round(signal: AbortSignal): Promise<void> {
   const sb = (espn ??= createSports());
   const s = sportsDay.getState();
   const now = Date.now();
