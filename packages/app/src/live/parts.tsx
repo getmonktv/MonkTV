@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElem
 import { View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { channelLabel } from '@monktv/sources';
+import { channelLabel, nameAndQuality } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
 import { nav } from '../nav';
 import {
@@ -163,6 +163,8 @@ export const ChannelName = memo(function ChannelName({
 }): ReactElement {
   const u = useUi();
   const l = channelLabel(name);
+  // "Rai 1 FHD": the name, its quality as a chip beside the country's.
+  const shown = nameAndQuality(l.name);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
       <Text
@@ -171,9 +173,12 @@ export const ChannelName = memo(function ChannelName({
         numberOfLines={1}
         style={[{ flexShrink: 1 }, bold ? font('600') : null, style]}
       >
-        {l.name}
+        {shown.name}
       </Text>
       {tag && l.tag ? <Chip label={l.tag} tone="outline" style={{ marginLeft: u.size(6, 12) }} /> : null}
+      {tag && shown.quality ? (
+        <Chip label={shown.quality} tone="outline" style={{ marginLeft: u.size(6, 12) }} />
+      ) : null}
     </View>
   );
 });

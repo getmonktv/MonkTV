@@ -1,6 +1,6 @@
 // Guide.search on the compact guide, foldText and channelLabel: pure, no network.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { channelLabel } from '../src/core/match';
+import { channelLabel, nameAndQuality } from '../src/core/match';
 import { foldText } from '../src/core/util';
 import { pageEnds } from '../src/core/store';
 import { guideRows, PagedGuide, SEARCH_CAP } from '../src/xmltv/guide';
@@ -43,6 +43,16 @@ describe('channelLabel', () => {
     const c = { id: '1', name: 'IT| Aurora' };
     expect(channelLabel(c)).toBe(channelLabel(c));
     expect(channelLabel(c)).toEqual({ tag: 'IT', name: 'Aurora' });
+  });
+});
+
+describe('nameAndQuality', () => {
+  it('takes the trailing quality marks apart, keeping the best known one', () => {
+    expect(nameAndQuality('Aurora 1 FHD')).toEqual({ name: 'Aurora 1', quality: '1080p' });
+    expect(nameAndQuality('Orsa Uno | UHD')).toEqual({ name: 'Orsa Uno', quality: '4K' });
+    expect(nameAndQuality('Quarzo 5 HD HEVC')).toEqual({ name: 'Quarzo 5', quality: 'HD' });
+    expect(nameAndQuality('Aurora (4K)')).toEqual({ name: 'Aurora', quality: '4K' });
+    for (const n of ['HD', 'Aurora', 'Aurora HDTV']) expect(nameAndQuality(n)).toEqual({ name: n });
   });
 });
 

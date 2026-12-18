@@ -311,6 +311,24 @@ export function isSeparator(name: string): boolean {
 // ── Channel names ──
 
 /** A channel name as shown: the provider's prefix apart, as a tag. */
+/** Quality marks at the end of a channel's name: "FHD", "| UHD", "HEVC", "(4K)". */
+const NAME_QUALITY_RE = /\s*(?:[|([-]\s*)?\b(4K|UHD|FHD|HD|SD|HEVC|H\.?265|HDR|[56]0 ?FPS)\b\s*[)\]]?\s*$/i;
+
+/** A channel's name for display only, its trailing quality marks taken out as one chip ("Rai 1 FHD" → "Rai 1", "1080p"):
+ *  keys, order and search keep the name as the list gives it, so "Rai 1 HD" and "Rai 1 SD" stay two channels. */
+export function nameAndQuality(name: string): { name: string; quality?: string } {
+  let rest = name;
+  const marks: string[] = [];
+  for (let m = NAME_QUALITY_RE.exec(rest); m && m.index > 0; m = NAME_QUALITY_RE.exec(rest)) {
+    marks.unshift(tagName(m[1]!.replace(/\s+/g, '')));
+    rest = rest.slice(0, m.index);
+  }
+  rest = rest.replace(/[\s|-]+$/, '');
+  // The picture's size says most ("HD HEVC" is HD); a codec or frame rate only when nothing else is said.
+  const quality = marks.find((q) => /^(4K|1080p|HD|SD)$/.test(q)) ?? marks[0];
+  return rest && quality ? { name: rest, quality } : { name };
+}
+
 export interface ChannelLabel {
   name: string;
   /** 'IT', 'ITA', 'EX YU'. */

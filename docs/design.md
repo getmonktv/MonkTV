@@ -527,7 +527,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   no room for it and shows none), sealed on the channel on air, which keeps its playing bars.
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge; also before the
-  channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star.
+  channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star. A name's
+  trailing quality marks (FHD, UHD, HEVC…) leave the name for an outline chip, as its country prefix does.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
 - **Word switch** (`WordSwitch`, Browse's Movies | Series):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
