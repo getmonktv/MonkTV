@@ -10,6 +10,7 @@ import {
   withPodfile,
   withSettingsGradle,
 } from 'expo/config-plugins';
+import { execFileSync } from 'node:child_process';
 import { version } from './package.json';
 
 /** Expo's config, with plugins as Expo applies them (withPlugins): its ExpoConfig type leaves function plugins out. */
@@ -18,6 +19,13 @@ const tv = process.env.EXPO_TV === '1';
 // Night: the root view's and the launch screen's colour (docs/design.md › App icon and assets). Every image is written
 // by scripts/icons.ts from the mark's masters.
 const NIGHT = '#0F0D0B';
+
+// The build number (Android's versionCode, iOS's CFBundleVersion): the stores take a new upload only with a higher one,
+// and an alpha keeps the version (0.1.0-alpha builds 0.1.0). The count of commits on main grows with every build; a
+// shallow clone would count 1, so it is refused (CI checks out with fetch-depth 0).
+const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8' }).trim();
+if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('a shallow clone: fetch the history first');
+const build = Number(git('rev-list', '--count', 'HEAD'));
 
 // expo-video plays trailers on iPhone, iPad and Apple TV (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
@@ -138,6 +146,7 @@ export default (): AppConfig => ({
     },
     // Placeholder id, to be confirmed by the owner before the first store release.
     package: 'tv.monk.app',
+    versionCode: build,
     // Off: React Native listens to the OnBackInvoked path only from Android 16, so on Android 13–15 an opted-in app
     // leaves on Back. Off, Back reaches the app as a key everywhere; the app takes every Back, so nothing is lost.
     predictiveBackGestureEnabled: false,
@@ -155,6 +164,7 @@ export default (): AppConfig => ({
     // one-colour mark (docs/design.md › App icon and assets).
     icon: { dark: './assets/icon.png', light: './assets/icon.png', tinted: './assets/icon-tinted.png' },
     bundleIdentifier: 'tv.monk.app',
+    buildNumber: String(build),
     supportsTablet: true,
     infoPlist: {
       // Most IPTV panels are http only.

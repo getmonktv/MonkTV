@@ -27,6 +27,8 @@ Prebuild again after pulling native changes, or the app crashes at launch.
 
 Each script's header lists what it needs (Xcode and CocoaPods, or the Android SDK and a JDK 17) and checks that the
 bundle holds only its own engine. `MONKTV_TRAILER_EMBED=1` makes a store build (YouTube's player, no extraction).
+The build number (versionCode, CFBundleVersion) is the count of commits on main, so each build's is higher; a shallow
+clone is refused.
 
 ## Environment
 

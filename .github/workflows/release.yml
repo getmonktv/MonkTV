@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ needs.prepare.outputs.ref }}' }
+        with: { ref: '${{ needs.prepare.outputs.ref }}', fetch-depth: 0 } # the build number counts the commits
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: pnpm }
@@ -124,7 +124,7 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ needs.prepare.outputs.ref }}' }
+        with: { ref: '${{ needs.prepare.outputs.ref }}', fetch-depth: 0 } # the build number counts the commits
       # The newest Xcode on the runner (the app is built with Xcode 27: older ones cannot resolve its packages).
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: pnpm/action-setup@v4
