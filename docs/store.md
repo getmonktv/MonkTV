@@ -101,8 +101,8 @@ The app collects no data and has no account, ads or in-app purchases.
   (`docs/store/lg-icon-400.png`, written by `scripts/icons.ts`), since LG rejects an icon whose background differs from
   the tile; the splash is the mark lit on Night, not a black screen (`docs/design.md` › App icon and assets); the UX
   scenario on LG's template; the account's e-mail, which the store's API shows: getmonktv@gmail.com, not a personal
-  one. Seller Lounge refuses a package under 1.0.0, and the app is 0.1.0: how the webOS version is numbered is the
-  owners' decision, still open (the submission waits for it).
+  one. Seller Lounge refuses a package under 1.0.0 and the app is 0.1.0: the LG submission waits for the end of the
+  alpha.
 - **Google Play**: the 512×512 icon (full square), the 1024×500 feature graphic, phone screenshots at an accepted
   ratio, the 12-tester closed test.
 - **Amazon**: the 1280×720 Fire TV icon and the 1920×1080 background with the logo inside Amazon's safe areas
