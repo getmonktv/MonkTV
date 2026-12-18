@@ -889,7 +889,7 @@ for (const mode of ['light', 'dark'] as const) {
 }
 
 for (const device of ['phone', 'tv'] as const) {
-  test(`S21. ${device}: inside a language, each version says the release it was made for; the one timed to the source comes first, noted, and plays by itself`, async ({
+  test(`S21. ${device}: inside a language, each version says the release it was made for; the one found by the stream's hash comes first, noted, and plays by itself`, async ({
     page,
   }) => {
     // A phone held sideways, as when watching; a TV at 1920×1080.
@@ -908,40 +908,44 @@ for (const device of ['phone', 'tv'] as const) {
     await expectVideoPlays(page, 1);
     await page.evaluate(() => document.querySelector('video')!.pause());
     await showHud(page);
-    // The profile's language plays by itself: the version made for this release.
+    // The profile's language plays by itself: the file OpenSubtitles found by the stream's hash (the add-on gave it),
+    // exact, so first; it has no name of its own.
     if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('English');
     await page.getByTestId('player-subtitles').click();
     await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
-    await expect(page.getByTestId('player-sub-lang-1')).toContainText(
-      'OpenSubtitles v3 · Matches this source · BluRay · MOCKRG',
-    );
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('OpenSubtitles v3 · Matches this source');
+    await expect(page.getByTestId('player-sub-lang-1')).not.toContainText('File');
     if (device === 'tv') {
       // The focus starts on what plays: a key moves it from there, even while the panel slides in. Only my
-      // languages: Off and English, then the switch right under them (not the farther Delay).
+      // languages: Off and English, then the line right under them, Second language (not the farther Delay).
       await press(page, 'ArrowDown');
-      await expect.poll(() => focusedTestId(page)).toBe('player-sub-filter');
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-second');
       await press(page, 'ArrowUp');
       await expect.poll(() => focusedTestId(page)).toBe('player-sub-lang-1');
       await press(page, 'Enter', 1, 400);
       await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-0');
     } else await page.getByTestId('player-sub-lang-1').click();
-    // Its page: the two made for this release first (the plain one, then SDH), then the add-on's order.
+    // Its page: the file found by the hash first (the one that matches), then the two made for this release (the
+    // plain one, then SDH), then the add-on's order.
     const version = (i: number) => page.getByTestId(`player-sub-version-${i}`);
-    await expect(version(0)).toContainText('Matches this source · BluRay · MOCKRG');
-    await expect(version(0)).not.toContainText('SDH');
-    await expect(version(1)).toContainText('Matches this source · SDH · BluRay · MOCKRG');
-    await expect(version(2)).toContainText('OpenSubtitles v3');
-    await expect(version(2)).not.toContainText('·');
-    await expect(version(3)).toContainText('WEB-DL · OTHER');
-    await expect(version(4)).toContainText('HDTV · TVGRP');
+    await expect(version(0)).toContainText('Matches this source');
+    await expect(version(0)).not.toContainText('BluRay');
+    await expect(version(1)).toContainText('BluRay · MOCKRG');
+    await expect(version(1)).not.toContainText('SDH');
+    await expect(version(1)).not.toContainText('Matches');
+    await expect(version(2)).toContainText('SDH · BluRay · MOCKRG');
+    await expect(version(3)).toContainText('OpenSubtitles v3');
+    await expect(version(3)).not.toContainText('·');
+    await expect(version(4)).toContainText('WEB-DL · OTHER');
+    await expect(version(5)).toContainText('HDTV · TVGRP');
     await expect(page.getByTestId('player-subtitles-sheet')).not.toContainText('File');
     await shot(page, `S21-subtitle-versions-${device}`);
     // Another version plays when picked; the language's row says which.
     if (device === 'tv') {
-      await press(page, 'ArrowDown', 3);
-      await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-3');
+      await press(page, 'ArrowDown', 4);
+      await expect.poll(() => focusedTestId(page)).toBe('player-sub-version-4');
       await press(page, 'Enter', 1, 400);
-    } else await version(3).click();
+    } else await version(4).click();
     await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
     await showHud(page);
     await page.getByTestId('player-subtitles').click();

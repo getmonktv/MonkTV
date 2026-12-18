@@ -188,7 +188,8 @@ function byLanguage(text: readonly Track[]): { groups: Map<string, number[]>; nt
     const untitled = new Map<string, number[]>();
     for (const i of idx) {
       const t = text[i]!;
-      if (t.from !== undefined && !t.label.trim() && !releaseOfTrack(t))
+      // One that matches the source is told apart by that, and numbers none.
+      if (t.from !== undefined && !t.matches && !t.label.trim() && !releaseOfTrack(t))
         untitled.set(t.from, (untitled.get(t.from) ?? []).concat(i));
     }
     for (const list of untitled.values()) if (list.length > 1) list.forEach((i, n) => (nth[i] = n + 1));
@@ -260,8 +261,8 @@ export function mySubtitles(
 }
 
 /** A language's page: its versions, the file's first, then the add-ons' (best timed to the source first). Each is
- *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else
- *  "File 2". */
+ *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else (one
+ *  that does not match) "File 2". */
 export function versionRows(s: TrackLists, key: string, lang: Lang, w: PlayerStrings): Row[] {
   const { groups, nth } = byLanguage(s.text);
   return (groups.get(key) ?? []).map((i) => {

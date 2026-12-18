@@ -193,6 +193,17 @@ describe('the Subtitles panel', () => {
     ]);
   });
 
+  it('a file found by the hash has no name: it says it matches, and the unnamed ones after it number without it', () => {
+    const text = [os('h', 'eng'), os('x1', 'eng'), os('x2', 'eng')];
+    text[0] = { ...text[0]!, matches: true };
+    const s = { audio: [], text, textId: 'h' };
+    expect(rows(versionRows(s, 'en', 'en', en))).toEqual([
+      ['', 'OpenSubtitles v3', 'Matches this source', 1, true],
+      ['', 'OpenSubtitles v3', 'File 1', 1, false],
+      ['', 'OpenSubtitles v3', 'File 2', 1, false],
+    ]);
+  });
+
   it('puts the profile languages first, then the tracks with no language, then every other language by name', () => {
     const text: Track[] = [
       os('x0', 'eng'),
