@@ -25,7 +25,7 @@ export { setTorrServer } from './stremio/torrent';
 export { setYouTube } from './stremio/index';
 export { communityAddons } from './stremio/community';
 export { channelLabel } from './core/match';
-export { releaseFit, releaseOf, releaseWords } from './core/media';
+export { releaseFit, releaseOf, releaseWords, setAudioLanguages } from './core/media';
 export type { Release } from './core/media';
 export { onChannelsChanged, syncPlace } from './core/library';
 

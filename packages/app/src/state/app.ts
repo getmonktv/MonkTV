@@ -10,6 +10,7 @@ import {
   offersOf,
   openSource,
   removeSource,
+  setAudioLanguages,
   setTorrServer,
   setYouTube,
   syncPlace,
@@ -33,7 +34,15 @@ import { withAddonTitles } from './addon-titles';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
 
-export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
+// The audio languages start the player's tracks and put the releases that state them first (sources' best).
+export const settings = createSettings(
+  platform.kv,
+  (p) => {
+    playback.setPreferences(p);
+    setAudioLanguages(p.audio);
+  },
+  platform.locale,
+);
 export const profiles = createProfiles(platform.kv);
 export const user = createUser(platform.kv);
 export const lists = createLists(platform.kv, user);

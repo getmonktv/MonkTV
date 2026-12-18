@@ -396,7 +396,9 @@ versions.
   since its size caches keep every key). The content is count × height tall (as LegendList's was): Chromium caps an
   element near 33.5M px, about 520k rows of the guide and 300k of the player's list at 1080p.
 - **Candidate order and info** (`sources/src/core/media.ts`): each kind's `find` returns its candidates `best` first
-  (sure, resolution, release, size, provider order, inside an add-on too; an aggregator add-on keeps its own) and
+  (sure, not a download first, not a torrent no one seeds, the user's audio language: `setAudioLanguages`, from the
+  player's preferences; then resolution, release, ready, seeders, size, provider order, inside an add-on too; an
+  aggregator add-on keeps its own) and
   `described` with `MediaInfo` read from the name and the source's metadata, its `tags` the chips in one fixed
   order. Xtream asks `get_vod_info` for the films `find` matched (at most 6, 4 s each, `memoRecent` per title) before
   ordering them: the only kind whose order needs a request, made only for the title asked (Play or the Sources sheet),

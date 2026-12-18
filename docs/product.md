@@ -59,6 +59,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   (searchable; adult ones left out): picking one fills the form, Add stays the user's.
 - **A stream from a download service** (debrid) says Cached when it plays at once, Downloads first when the service
   must fetch it (listed last, never played on its own); a torrent says its seeders.
+- **In each source, the releases in the user's audio language come first** (Settings › Audio language, else the
+  device's), then the best picture; a torrent no one seeds comes last, and among the same quality the most seeded.
 - **Sources update by themselves** once a day while nothing plays. In a browser and on TVs they also update beside a
   video that has played for 30 seconds, and Refresh works while watching; the video always comes first (a stall stops
   the update for an hour), and a TV that closed twice during such an update keeps them for when nothing plays.

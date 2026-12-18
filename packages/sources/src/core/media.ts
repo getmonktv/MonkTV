@@ -306,9 +306,28 @@ export function described<C extends Candidate>(c: C, ...infos: Array<MediaInfo |
 
 const RELEASE_RANK: Record<string, number> = { REMUX: 6, BluRay: 5, 'WEB-DL': 4, WEBRip: 3, HDTV: 2, CAM: 0 };
 
-/** Within one source, best first: sure ones, those that start no download on the user's service, then resolution
- *  (unknown last), release (REMUX, BluRay, WEB-DL, WEBRip, HDTV, unknown, CAM), ready on that service, size, and the
- *  provider's order (an add-on's own ordering). */
+/** The audio languages the user plays in (Settings, else the device's), as the codes candidates state ('ITA'). */
+let audio: string[] = [];
+/** Sets the user's audio languages ('it', 'en'…): `best` puts what states one of them first. */
+export function setAudioLanguages(codes: readonly string[]): void {
+  audio = codes.map((c) => lang(c)).filter((c): c is string => !!c);
+}
+/** 2 states one of the user's languages, 1 says nothing (or MULTI, which may hold one), 0 states only others. */
+const heard = (c: Candidate): number =>
+  !audio.length || !c.languages?.length
+    ? 1
+    : c.languages.some((l) => audio.indexOf(l) >= 0)
+      ? 2
+      : c.languages.indexOf('MULTI') >= 0
+        ? 1
+        : 0;
+/** A torrent's seeders; anything else, or a torrent whose add-on did not count them, as if it had the most. */
+const seeds = (c: Candidate): number => c.seeders ?? Number.MAX_SAFE_INTEGER;
+
+/** Within one source, best first: sure ones, those that start no download on the user's service, torrents someone
+ *  seeds, the user's audio language (stated, unknown, another), then resolution (unknown last), release (REMUX,
+ *  BluRay, WEB-DL, WEBRip, HDTV, unknown, CAM), ready on that service, seeders, size, and the provider's order (an
+ *  add-on's own ordering). */
 export function best<C extends Candidate>(list: readonly C[]): C[] {
   return list
     .map((c, k) => ({ c, k }))
@@ -316,10 +335,15 @@ export function best<C extends Candidate>(list: readonly C[]): C[] {
       (a, b) =>
         Number(b.c.sure) - Number(a.c.sure) ||
         Number(!!a.c.waits) - Number(!!b.c.waits) ||
+        // No one seeds it: it would never start.
+        Number(a.c.seeders === 0) - Number(b.c.seeders === 0) ||
+        heard(b.c) - heard(a.c) ||
         (b.c.resolution ?? 0) - (a.c.resolution ?? 0) ||
         (RELEASE_RANK[b.c.release ?? ''] ?? 1) - (RELEASE_RANK[a.c.release ?? ''] ?? 1) ||
         // Of the same quality, one ready on the user's download service plays at once.
         Number(!!b.c.ready) - Number(!!a.c.ready) ||
+        // A torrent's swarm decides how soon it starts and whether it keeps up.
+        seeds(b.c) - seeds(a.c) ||
         (b.c.sizeBytes ?? 0) - (a.c.sizeBytes ?? 0) ||
         // Chromium 68's sort is not stable: the index breaks ties.
         a.k - b.k,

@@ -10,6 +10,7 @@ import {
   releaseFit,
   releaseOf,
   releaseWords,
+  setAudioLanguages,
 } from '../src/core/media';
 import type { Candidate } from '../src/types';
 
@@ -140,6 +141,38 @@ describe('chips and order', () => {
       'unknown',
       'possible-4k',
     ]);
+  });
+  it("puts torrents no one seeds last, then the user's audio language first, then the most seeders", () => {
+    const c = (key: string, more: Partial<Candidate> = {}): Candidate => ({ key, label: key, sure: true, ...more });
+    const list = [
+      c('4k-eng', { resolution: 2160, languages: ['ENG'] }),
+      c('4k-unknown', { resolution: 2160 }),
+      c('1080-ita-dead', { resolution: 1080, languages: ['ITA'], seeders: 0 }),
+      c('1080-ita-few', { resolution: 1080, languages: ['ITA', 'ENG'], seeders: 3, sizeBytes: 9e9 }),
+      c('1080-ita-many', { resolution: 1080, languages: ['ITA'], seeders: 300, sizeBytes: 2e9 }),
+      c('720-multi', { resolution: 720, languages: ['MULTI'] }),
+      c('720-ita-link', { resolution: 720, languages: ['ITA'] }),
+    ];
+    setAudioLanguages(['it']);
+    try {
+      expect(best(list).map((x) => x.key)).toEqual([
+        '1080-ita-many',
+        '1080-ita-few',
+        '720-ita-link',
+        '4k-unknown',
+        '720-multi',
+        '4k-eng',
+        '1080-ita-dead',
+      ]);
+    } finally {
+      setAudioLanguages([]);
+    }
+    // No language set: quality alone, as before.
+    expect(
+      best(list)
+        .map((x) => x.key)
+        .slice(0, 2),
+    ).toEqual(['4k-eng', '4k-unknown']);
   });
 });
 
