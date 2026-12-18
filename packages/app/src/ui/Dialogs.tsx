@@ -7,10 +7,10 @@ import { shellStrings } from '../shell/strings';
 import { Button } from './Button';
 import { Line, lineStyles } from './Line';
 import { ScrollPage } from './ScrollPage';
-import { Dialog, Sheet } from './Sheet';
+import { Dialog, Sheet, type OverlayProps } from './Sheet';
 import { Text } from './Text';
 import { TextField } from './TextField';
-import { useUi } from './theme';
+import { useUi, type Ui } from './theme';
 
 export interface ChoiceOption {
   value: string;
@@ -65,8 +65,7 @@ function ChoiceSheet({
     0,
     options.findIndex((o) => o.value === value),
   );
-  const line = lineStyles(useUi()).line;
-  const pitch = line.minHeight + line.marginBottom;
+  const pitch = linePitch(useUi());
   return (
     <Sheet
       title={title}
@@ -213,5 +212,27 @@ export function NameDialog({
         <Button label={t.cancel} focusKey={`${id}-cancel`} testID={`${id}-cancel`} onPress={onClose} />
       </Actions>
     </Dialog>
+  );
+}
+
+/** A Line's height with its gap: a list of them steps by this. */
+export const linePitch = (u: Ui): number => {
+  const line = lineStyles(u).line;
+  return line.minHeight + line.marginBottom;
+};
+
+/** A menu of Lines (a card's, a list's): a sheet on phones, a dialog elsewhere. Rows too many to fit scroll, cut through
+ *  the middle of the last one shown, so a remote's user sees there is more before pressing Down. */
+export function MenuOverlay(p: OverlayProps): ReactElement {
+  const u = useUi();
+  const pitch = linePitch(u);
+  return u.stacked ? (
+    <Sheet {...p}>
+      <ScrollPage fit peek={pitch}>
+        {p.children}
+      </ScrollPage>
+    </Sheet>
+  ) : (
+    <Dialog {...p} peek={pitch} />
   );
 }

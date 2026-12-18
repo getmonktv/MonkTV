@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
-import { Confirm, Line, MenuOverlay, NameDialog, Text, toast, useUi } from '../ui';
+import { Confirm, Line, MenuOverlay, NameDialog, toast } from '../ui';
 
 const strings = {
   en: {
@@ -45,7 +45,6 @@ const strings = {
 /** "Add to list" for one title. `id`: the overlay is `<id>-lists`, its lines `<id>-list-<n>` (n: the list's place) and
  *  `<id>-list-new`. */
 export function ListPicker({ id, title, onClose }: { id: string; title: Title; onClose(): void }): ReactElement {
-  const u = useUi();
   const t = useStrings(strings);
   // Every list, re-rendering when one changes (the Watchlist with the user data).
   useLists((s) => s.lists);
@@ -54,15 +53,13 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
   const [making, setMaking] = useState(false);
   return (
     <>
-      <MenuOverlay title={t.addTo} focusKey={`${id}-lists`} onClose={onClose} testID={`${id}-lists`}>
-        <Text
-          variant="body"
-          tone="ash"
-          numberOfLines={1}
-          style={{ marginTop: u.size(-8, -16), marginBottom: u.size(12, 24) }}
-        >
-          {title.name}
-        </Text>
+      <MenuOverlay
+        title={t.addTo}
+        subtitle={title.name}
+        focusKey={`${id}-lists`}
+        onClose={onClose}
+        testID={`${id}-lists`}
+      >
         {all.map((l, n) => {
           const on = lists.has(l.id, title.id);
           // The fixed lists' names are the app's words.

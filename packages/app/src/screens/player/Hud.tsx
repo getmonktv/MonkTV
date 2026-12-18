@@ -49,6 +49,7 @@ import {
   pe,
   type IconName,
   type Ui,
+  linePitch,
 } from '../../ui';
 import { LIVE_GAP_S, UP_NEXT_S, createCountdown, endsAt, untilNextMinute } from './model';
 import { strings } from './strings';
@@ -523,6 +524,7 @@ export function EpisodesSheet({
       overVideo
       title={t.episodes}
       icon="episodes"
+      subtitle={title.name}
       focusKey="player-episodes-sheet"
       // Back from the list of seasons goes back to the episodes.
       onClose={
@@ -538,7 +540,7 @@ export function EpisodesSheet({
       {/* A phone: as tall as the rows, up to most of the screen, less where the sheet has no room (on its side). */}
       <View style={u.stacked ? { height: phoneH, flexShrink: 1 } : { flex: 1 }}>
         {choosing ? (
-          <ScrollPage fit>
+          <ScrollPage fit peek={linePitch(u)}>
             {seasons.map((x) => (
               <Line
                 key={x.number}

@@ -65,6 +65,7 @@ export async function lookupTitle(
 
 const near = lru<string, { has: Has }>(4000);
 const far = lru<string, { has: Has }>(200, { ttl: 30 * 60_000 });
+const counts = lru<string, { n: number | undefined }>(200, { ttl: 30 * 60_000 });
 const asking = new Map<string, Promise<Has>>();
 const told = new Map<string, Set<() => void>>();
 let enabled: Promise<Source[]> | undefined;
@@ -80,6 +81,7 @@ function watch(): void {
   const forget = (): void => {
     near.clear();
     far.clear();
+    counts.clear();
     asking.clear();
     waited.clear();
     enabled = undefined;
@@ -161,21 +163,46 @@ export function askHas(t: Title): Promise<Has> {
   return p;
 }
 
+/** The title with its IMDb id, which a list title may lack (the catalog's detail). */
+const withImdb = async (t: Title, signal: AbortSignal): Promise<Title> => {
+  if (t.imdb) return t;
+  const c = getCatalog();
+  return c.knownTitle(t.id) ?? c.title(t.id, signal);
+};
+
 /** The title the user rests on: from the device, then the sources that must be asked. Never twice in 30 minutes. */
 export async function lookupHas(t: Title, signal: AbortSignal): Promise<Has> {
   watch();
   const kept = far.get(t.id);
   if (kept) return kept.has;
   const gen = availability.getState().gen;
-  const a = await lookupTitle(await list(), t, signal, async () => {
-    if (t.imdb) return t;
-    const c = getCatalog();
-    return c.knownTitle(t.id) ?? c.title(t.id, signal);
-  });
+  const a = await lookupTitle(await list(), t, signal, () => withImdb(t, signal));
   if (signal.aborted || gen !== availability.getState().gen) return a;
   far.set(t.id, { has: a });
   told.get(t.id)?.forEach((f) => f());
   return a;
+}
+
+/** The title page: how many of the sources have it ("Sources · 3"), every one asked (the device's index, else
+ *  `lookup`; never a stream); undefined while one cannot tell. Its answer is the title's too. Never twice in 30
+ *  minutes. */
+export async function countHas(t: Title, signal: AbortSignal): Promise<number | undefined> {
+  watch();
+  const kept = counts.get(t.id);
+  if (kept) return kept.n;
+  const gen = availability.getState().gen;
+  const give = giving(await list(), t);
+  const q = queryOf(await withImdb(t, signal).catch(() => t));
+  const answers = await Promise.all(
+    give.map((s): Promise<Has> => (s.has || !s.lookup ? local(s, q) : s.lookup(q, signal).catch(() => undefined))),
+  );
+  if (signal.aborted) throw new Error('aborted');
+  const n = !answers.length || answers.includes(undefined) ? undefined : answers.filter(Boolean).length;
+  if (gen !== availability.getState().gen) return n;
+  counts.set(t.id, { n });
+  far.set(t.id, { has: anyHas(answers) });
+  told.get(t.id)?.forEach((f) => f());
+  return n;
 }
 
 // ── Lists without the titles none of the sources has (Settings › Sources › Hide unavailable) ──

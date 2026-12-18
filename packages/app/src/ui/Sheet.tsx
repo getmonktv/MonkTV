@@ -68,8 +68,10 @@ const styles = themed((u) => ({
   head: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.size(12, 24) },
 }));
 
-interface OverlayProps {
+export interface OverlayProps {
   title?: string;
+  /** Under the title, what it acts on when that is one thing ("For S2 E5 · Pilot", the title a list adds). */
+  subtitle?: string;
   children: ReactNode;
   onClose(): void;
   /** Focus key of the overlay. */
@@ -90,6 +92,9 @@ interface DialogProps extends OverlayProps {
   /** The dialog's buttons, under its content and outside its scroll: the main one stays in view above the keyboard
    *  however long the content is. */
   actions?: ReactNode;
+  /** Its content is rows this tall (with their gap): too many to fit are cut through the middle of the last one shown
+   *  (ScrollPage's `peek`). */
+  peek?: number;
 }
 
 interface SheetProps extends OverlayProps {
@@ -104,6 +109,22 @@ interface SheetProps extends OverlayProps {
   overVideo?: boolean;
   /** The icon of the button that opens it, before the title. */
   icon?: IconName;
+}
+
+/** The line under an overlay's title. */
+function Subtitle({ text, testID }: { text: string; testID?: string }): ReactElement {
+  const u = useUi();
+  return (
+    <Text
+      variant="body"
+      tone="ash"
+      numberOfLines={2}
+      style={{ marginTop: u.size(-6, -12), marginBottom: u.size(12, 24) }}
+      testID={testID ? `${testID}-subtitle` : undefined}
+    >
+      {text}
+    </Text>
+  );
 }
 
 /** Where a closing overlay is giving the focus back, until the next frame. */
@@ -299,6 +320,7 @@ function SheetBody(p: SheetProps): ReactElement {
       <IconButton icon="close" label={t.close} onPress={p.onClose} testID="sheet-close" size={44} focusable={false} />
     </View>
   );
+  const sub = p.subtitle ? <Subtitle text={p.subtitle} testID={p.testID} /> : null;
   const g = c.grabber;
   const grow = [{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null];
   const content = (
@@ -324,9 +346,13 @@ function SheetBody(p: SheetProps): ReactElement {
             />
           </Pressable>
           {head}
+          {sub}
         </View>
       ) : (
-        head
+        <>
+          {head}
+          {sub}
+        </>
       )}
       {p.children}
     </>
@@ -420,7 +446,10 @@ function DialogBody(p: DialogProps): ReactElement {
                 {p.title}
               </Text>
             ) : null}
-            <ScrollPage fit>{p.children}</ScrollPage>
+            {p.subtitle ? <Subtitle text={p.subtitle} testID={p.testID} /> : null}
+            <ScrollPage fit peek={p.peek}>
+              {p.children}
+            </ScrollPage>
             {p.actions ? <View style={st.actions}>{p.actions}</View> : null}
           </Surface>
         </MotionView>
@@ -441,4 +470,3 @@ export const Dialog = (p: DialogProps): ReactElement => (
   </Portal>
 );
 /** A menu or a choice: a sheet on phones (stacked), a centred dialog elsewhere (docs/design.md › Card menus). */
-export const MenuOverlay = (p: OverlayProps): ReactElement => (useUi().stacked ? <Sheet {...p} /> : <Dialog {...p} />);

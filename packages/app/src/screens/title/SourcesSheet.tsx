@@ -213,6 +213,8 @@ interface SourcesSheetProps {
   onAddSource(): void;
   /** In the player: what plays, pinned on top; the search that found it is shown, not run again. */
   playing?: { sourceId: string; key: string };
+  /** In the player: no cover on wide screens, as its other panels. */
+  overVideo?: boolean;
 }
 
 const NO_RESULTS = {};
@@ -225,6 +227,7 @@ export function SourcesSheet({
   onPick,
   onAddSource,
   playing,
+  overVideo,
 }: SourcesSheetProps): ReactElement {
   const u = useUi();
   const lang = useLang();
@@ -282,17 +285,15 @@ export function SourcesSheet({
   });
 
   return (
-    <Sheet title={t.sources} icon="sources" focusKey={SHEET} onClose={onClose} testID="title-sources-sheet">
-      {subtitle ? (
-        <Text
-          variant="body"
-          tone="ash"
-          numberOfLines={2}
-          style={{ marginTop: u.size(-6, -12), marginBottom: u.size(12, 24) }}
-        >
-          {t.sourcesFor.replace('{ep}', subtitle)}
-        </Text>
-      ) : null}
+    <Sheet
+      title={t.sources}
+      icon="sources"
+      subtitle={subtitle && t.sourcesFor.replace('{ep}', subtitle)}
+      overVideo={overVideo}
+      focusKey={SHEET}
+      onClose={onClose}
+      testID="title-sources-sheet"
+    >
       {pending ? (
         <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
           <Busy size={u.size(40, 64)} />

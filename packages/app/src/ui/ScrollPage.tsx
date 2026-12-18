@@ -106,6 +106,13 @@ export function ScrollPage({
   const pending = useRef<Measurable | undefined>(undefined);
   const [locked, lock] = useState(false);
   const [cut, setCut] = useState<number>();
+  // A new screen size (a rotation, a resized window) gives it another room: measured again uncut.
+  const room = `${u.width}x${u.height}`;
+  const [cutFor, setCutFor] = useState(room);
+  if (cutFor !== room) {
+    setCutFor(room);
+    setCut(undefined);
+  }
   /** Once both sizes are known: the room it was given, cut to whole rows and a half. */
   const fitCut = (): void => {
     if (!peek || cut !== undefined || !height.current || content.current <= height.current) return;

@@ -36,8 +36,11 @@ import {
   type GridCellArgs,
   type ListFocus,
   MotionView,
+  scheme,
+  useChrome,
   useFrom,
 } from '../../ui';
+import { Surface } from '../../platform';
 import { dayStart, programmeAt } from '../../live/grid';
 import { playsAlready, useGuides, useLive, useNow, useRow } from '../../live/data';
 import type { LiveRow, RailEntry, Rows, SourceLive } from '../../live/model';
@@ -275,8 +278,13 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       onClose={() => setSchedule(undefined)}
     />
   ) : null;
-  // It comes in from the left on a TV, from below on a phone.
-  const enter = useFrom(u.stacked ? { y: 24, opacity: 0 } : { x: -u.px(80), opacity: 0 }, 220);
+  // It comes in from the left on a TV, from below on a phone. Glass (iPad on iOS 26) never fades: UIKit draws no glass
+  // laid out inside a transparent view, so the panel slides in from fully off, as a sheet does.
+  const c = useChrome();
+  const enter = useFrom(
+    u.stacked ? { y: 24, opacity: 0 } : c.glass ? { x: -u.width } : { x: -u.px(80), opacity: 0 },
+    220,
+  );
   if (u.stacked) {
     return (
       <MotionView
@@ -346,10 +354,9 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
         style={{
           flexDirection: 'row',
           overflow: 'hidden',
-          backgroundColor: color.stone,
-          borderWidth: 1,
+          borderWidth: c.glass ? 0 : 1,
           borderColor: color.hairline,
-          borderRadius: u.radius.sheet,
+          borderRadius: c.sheetRadius,
           margin: u.px(24),
           marginTop: frame.top + u.px(24),
           marginLeft: frame.left + u.px(24),
@@ -359,6 +366,14 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
           paddingBottom: u.px(12),
         }}
       >
+        {/* The side sheets' material: stone, or glass where the device has it. */}
+        <Surface
+          fill={color.stone}
+          scheme={scheme()}
+          tint={c.sheetTint}
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { borderRadius: c.sheetRadius }]}
+        />
         <View style={{ width: u.px(320) }} testID="ov-rail">
           <View style={[head, { flexDirection: 'row', alignItems: 'flex-start' }]}>
             {u.tv ? null : (

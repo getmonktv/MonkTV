@@ -85,6 +85,7 @@ import {
   useFrom,
   useTo,
   pe,
+  linePitch,
 } from '../../ui';
 import {
   nowSec,
@@ -1630,6 +1631,7 @@ function ChannelMenu({
   onRestart(p: Programme): void;
   onNext(p: Programme): void;
 }): ReactElement {
+  const u = useUi();
   const now = nowSec();
   const fav = useUser((s) => !!s.entries[row.key]?.fav);
   useGuideFor(guide, row.channel.id);
@@ -1637,7 +1639,13 @@ function ChannelMenu({
   const next = after && after.start < now + 12 * 3600 ? after : undefined;
   const restart = onAir && (row.channel.catchupDays ?? 0) > 0 ? onAir : undefined;
   return (
-    <Dialog title={channelLabel(row.channel).name} focusKey="tv-menu" onClose={onClose} testID="tv-menu">
+    <Dialog
+      title={channelLabel(row.channel).name}
+      focusKey="tv-menu"
+      onClose={onClose}
+      testID="tv-menu"
+      peek={linePitch(u)}
+    >
       {restart ? (
         <Line icon="restart" label={t.menu.restart} onPress={() => onRestart(restart)} testID="tv-menu-restart" />
       ) : null}
@@ -1705,6 +1713,7 @@ function CategoryMenu({
   onClose(): void;
   onLock(how: 'lock' | 'unlock'): void;
 }): ReactElement {
+  const u = useUi();
   const sid = entry.sourceId ?? '';
   const move = (to: 'top' | 1 | -1): void => {
     const order = rail.filter((e) => e.kind === 'group' && e.sourceId === sid).map((e) => e.group!);
@@ -1712,7 +1721,7 @@ function CategoryMenu({
     onClose();
   };
   return (
-    <Dialog title={entry.label} focusKey="tv-cat-menu" onClose={onClose} testID="tv-cat-menu">
+    <Dialog title={entry.label} focusKey="tv-cat-menu" onClose={onClose} testID="tv-cat-menu" peek={linePitch(u)}>
       <Line
         icon="eye-off"
         label={t.menu.hideGroup}

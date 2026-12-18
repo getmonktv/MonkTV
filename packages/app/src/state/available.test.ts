@@ -8,6 +8,7 @@ import {
   ALL_TITLES,
   anyHas,
   availability,
+  countHas,
   hasTitle,
   hiding,
   lookupHas,
@@ -223,6 +224,22 @@ describe('lists without the titles none of the sources has', () => {
     await answered();
     expect(ids(shownTitles(list))).toEqual([1]);
     expect(asked).toEqual([1, 2, 1, 2]);
+  });
+
+  it("the title page counts the sources that have it, asking each, and keeps that as the title's answer", async () => {
+    const addon = (id: string, has: boolean | undefined): Source =>
+      ({
+        entry: { id, kind: 'stremio', name: id, enabled: true, offers: { video: true } },
+        lookup: async () => has,
+      }) as unknown as Source;
+    const t = { ...film(11), imdb: 'tt11' };
+    // A panel's index says yes, and the add-ons are asked anyway: two of three have it.
+    use([panel(() => true), addon('a', true), addon('b', false)]);
+    expect(await countHas(t, new AbortController().signal)).toBe(2);
+    expect(await lookupHas(t, new AbortController().signal)).toBe(true);
+    // One that cannot tell: no count.
+    use([panel(() => true), addon('c', undefined)]);
+    expect(await countHas(t, new AbortController().signal)).toBeUndefined();
   });
 
   it('off: every list as it is, the same object, nothing asked', () => {

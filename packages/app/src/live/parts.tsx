@@ -53,6 +53,7 @@ import {
   type Tone,
   type Ui,
   SyncNote,
+  tabular,
 } from '../ui';
 import { useFrame, useInitialFocus } from '../shell/screen';
 import { openSettings } from '../shell/sections';
@@ -236,7 +237,8 @@ function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactE
   const next = onAir ? nn && nn.next : undefined;
   return (
     <>
-      <Text variant="caption" numberOfLines={1}>
+      {/* Tabular: the times line up from row to row (the next programme's start after the bar, a column). */}
+      <Text variant="caption" numberOfLines={1} style={tabular}>
         {onAir ? p.title : `${formatTime(p.start, lang)}  ${p.title}`}
       </Text>
       {onAir ? (
@@ -249,7 +251,7 @@ function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactE
               variant="caption"
               tone="ash"
               numberOfLines={1}
-              style={{ flex: 1, marginLeft: u.size(8, 14) }}
+              style={[tabular, { flex: 1, marginLeft: u.size(8, 14) }]}
             >{`${formatTime(next.start, lang)} ${next.title}`}</Text>
           ) : null}
         </View>

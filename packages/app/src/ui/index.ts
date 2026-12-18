@@ -19,6 +19,7 @@ export {
   useUi,
   themed,
   useChrome,
+  scheme,
   type Ui,
 } from './theme';
 export { MotionView, useTo, useFrom, useLift, useAfter, moves, Pulse, Skel, Appear } from './motion';
@@ -60,7 +61,7 @@ export { TextField, type TextFieldHandle } from './TextField';
 export { PhoneInput } from './PhoneInput';
 export { QrCode } from './QrCode';
 export { SideArrows, useSideArrows } from './SideArrows';
-export { Sheet, Dialog, MenuOverlay } from './Sheet';
+export { Sheet, Dialog } from './Sheet';
 export { Portal, useLayerOpen, KeyboardRoom } from './Layer';
 export { Header, BackButton, BackPage, ChromeButton, PageTitle, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
@@ -80,5 +81,5 @@ export { ReorderList, carried } from './ReorderList';
 export { SealNumber } from './SealNumber';
 export { Line, LineLook, SettingSwitch, Switch, lineStyles } from './Line';
 export { Group, Rule, Section, useRowFrame } from './Group';
-export { Actions, ChoiceLine, Confirm, NameDialog, type ChoiceOption } from './Dialogs';
+export { Actions, ChoiceLine, Confirm, MenuOverlay, NameDialog, linePitch, type ChoiceOption } from './Dialogs';
 export { EmptyState, Notice } from './EmptyState';

@@ -17,7 +17,7 @@ import {
   getCatalog,
   minutesLeft,
   lists,
-  lookupHas,
+  countHas,
   openedTitle,
   perCatalog,
   canPlay,
@@ -174,13 +174,17 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     // Only the first paint needs it: not recomputed when the user data changes.
   }, [id]);
   const base: Title | TitleDetail | undefined = detail ?? snapshot;
-  // Whether a source has it, asking the sources that must be asked too (the cards that show it say "No source").
+  // How many sources have it, every one asked (Sources says it; the cards that show it say "No source").
   const known = !!base;
+  const [count, setCount] = useState<{ id: string; n: number | undefined }>();
   useEffect(() => {
     const b = latest.current.base;
     if (!known || !b) return undefined;
     const ctl = new AbortController();
-    lookupHas(b, ctl.signal).catch(() => undefined);
+    countHas(b, ctl.signal).then(
+      (n) => setCount({ id, n }),
+      () => undefined,
+    );
     return () => ctl.abort();
   }, [id, known]);
   const series = (base?.type ?? (id.indexOf('tmdb:tv:') === 0 ? 'series' : 'movie')) === 'series';
@@ -690,6 +694,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   frame={frame}
                   box={box}
                   playLabel={playLabel}
+                  sources={count?.id === id ? count.n : undefined}
                   resume={resumeShown}
                   watched={watched}
                   onWatched={series ? undefined : onWatched}

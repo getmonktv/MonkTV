@@ -72,6 +72,8 @@ export interface HeaderProps {
   box: HeroBox;
   /** Play's label, with what it plays ("Resume 46:55", "Play S1 E1"). */
   playLabel: string;
+  /** How many of the user's sources have it, once every one answered ("Sources · 3"). */
+  sources?: number;
   /** 0..1 and "12 min left", when Play continues. */
   resume?: { fraction: number; text: string };
   /** Movies only: series mark their episodes. */
@@ -114,7 +116,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   };
   const sources: ActionProps = {
     icon: 'sources',
-    label: t.sources,
+    // The count once every source answered: it changes once, never counting up under the focus.
+    label: p.sources === undefined ? t.sources : `${t.sources} · ${p.sources}`,
     onPress: p.onSources,
     focusKey: 'title-sources',
     testID: 'title-sources',

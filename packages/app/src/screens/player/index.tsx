@@ -1470,10 +1470,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       : null;
   // Each panel once; a remote's OK already plays and pauses, so a TV has no play button.
   const panelIcons = [
-    episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes) : null,
-    isTitle ? icon(SOURCES, 'sources', t.sources, open.sources) : null,
+    episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes, sheet === 'episodes') : null,
+    isTitle ? icon(SOURCES, 'sources', t.sources, open.sources, sheet === 'sources') : null,
     nextEp && !card ? icon(NEXT, 'next', t.next, playNextNow) : null,
-    live ? icon(CHANNELS, 'list', t.channels, listChannels) : null,
+    live ? icon(CHANNELS, 'list', t.channels, listChannels, channels === 'list') : null,
   ];
   const buttons = (
     <FocusGroup
@@ -1489,6 +1489,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     >
       {seekable && !u.tv && !channelItem ? playPauseIcon() : null}
       {liveTransport}
+      {/* What moves in time, a wider gap, then what opens something (live: the flex already parts them). */}
+      {!live && ((seekable && !u.tv && !channelItem) || catchupItem) ? <View style={{ width: gapX }} /> : null}
       {panelIcons}
       {/* What plays, each its own panel; the gear has the rest. */}
       {/* Each label says what plays ("Audio · Italiano 5.1"); the button of the open panel stays marked. */}
@@ -1878,6 +1880,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               targetEp && (targetKey === shown?.userKey && sub ? sub : episodeCode(targetEp.season, targetEp.episode))
             }
             playing={pinned}
+            overVideo
             onClose={closePanel}
             onPick={pickSource}
             onAddSource={addSource}

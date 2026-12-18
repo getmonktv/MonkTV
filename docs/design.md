@@ -486,7 +486,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   washHi (the player's button whose panel is open). A player button's label says what plays: "Audio · Italiano 5.1".
 - **Header Back and buttons over art**: iOS glass disc, Material a scrim disc; text-coloured glyph.
 - **Title page action** (`ActionButton`, keys): the icon alone, text colour · a filled rounded rectangle with the
-  name: Seal for what plays, solid for the rest; ring; ×1.05. **Action tile** (touch): wash disc + caption · on:
+  name: Seal for what plays, solid for the rest; ring; ×1.05. Sources says how many of the user's sources have the
+  title once every one answered ("Sources · 3"; nothing while one cannot tell). **Action tile** (touch): wash disc + caption · on:
   solid disc, onSolid icon.
 - **Chip / filter**: wash, TV raised · solid, ring · selected: 1.5 px text edge + washHi, its value as label ("Top
   rated"). **Quality / certification chip**: line2 edge, caption, text2; the player's title shows what the chosen
@@ -526,7 +527,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Dense row** (guide, channel and category lists): flat, no edge · inverted: solid fill, onSolid text, playing bars
   accentOnSolid; snaps while a key is held · current category: washHi. Pressed: none, OK acts at once. A channel's
   number is a Seal number (24 pt / 44 px in the channel lists, 36 px in the guide's channel cell; a phone's guide has
-  no room for it and shows none), sealed on the channel on air, which keeps its playing bars.
+  no room for it and shows none), sealed on the channel on air, which keeps its playing bars. Its programme lines
+  have tabular times: the next programme's start, after the progress bar, reads as a column down the list.
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge; also before the
   channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star, in the lists
@@ -559,9 +561,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **SkipPill**: scrim pill, Paper label · solid; countdown fill: the label colour at 24 %.
 - **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Tap to unlock"): scrim pills,
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
-- **Sheet / dialog**: surface + line edge, its title after the icon of the button that opens it (text colour; not on a page inside it), radius panel (sheets 24, iOS 26 glass 34), cover behind; the player's side
-  sheets on wide screens and TVs have none, so the picture shows what a choice does (iOS 26's glass keeps it); its channel list is the same panel inside the left edge. A list of choices too long for it is cut through the middle of its last row
-  shown (no fade), so a remote's user sees there is more before pressing Down. On phones
+- **Sheet / dialog**: surface + line edge, its title after the icon of the button that opens it (text colour; not on a page inside it), radius panel (sheets 24, iOS 26 glass 34), cover behind; under the title, in text2, what it acts on when that is one thing (Sources "For S2 E5 · Pilot", Episodes the series, Add to the title); the player's side
+  sheets on wide screens and TVs have none (Sources included), so the picture shows what a choice does (iOS 26's glass keeps it); its channel list is the same panel inside the left edge, glass on iOS 26 too. A list of choices or a menu too long for it is cut through the middle of its last row
+  shown (no fade), so a remote's user sees there is more before pressing Down; measured again when the screen's size changes. On phones
   (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
   inside the safe area (the home indicator; the Dynamic Island on either side in landscape); never floating, iOS 26's glass
   too. On wide screens (tablets
@@ -672,7 +674,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   On phones, under the bar, three text chips with an icon: the audio ("Italiano 5.1": its language and channels, shown
   once any track is known, one too), the subtitles (the language that plays, else "Subtitles off"; once there are
   some) and the speed ("1×", files of known length where the engine has it). On wide screens and TVs, three buttons in
-  the controls' row (Audio, Subtitles, Speed) open the same panels on the right; a touch tablet, which focuses no button
+  the controls' row (Audio, Subtitles, Speed) open the same panels on the right, after a wider gap that parts what moves
+  in time (play/pause) from what opens something; a touch tablet, which focuses no button
   to show its label, also has the phone's chips under the bar. A panel's title says what it is and
   stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
   rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
