@@ -99,7 +99,8 @@ export function CardMenu({
   return (
     <>
       <MenuOverlay
-        title={title.name}
+        // With its year: two titles of one name are told apart before marking or moving one.
+        title={title.year ? `${title.name} · ${title.year}` : title.name}
         focusKey={`${id}-actions`}
         {...(onDismiss ? { initialFocus: `${id}-dismiss` } : {})}
         onClose={onClose}

@@ -352,6 +352,12 @@ const ChannelCell = memo(function ChannelCell({
             <EpgLines nn={nn} now={now} />
           </View>
         </View>
+        {/* It keeps past programmes: the guide's catch-up mark, read from its list (no stream asked). */}
+        {(row.channel.catchupDays ?? 0) > 0 ? (
+          <Text variant="body" tone="ash" style={{ marginRight: u.size(6, 12) }} testID={`live-catchup-${pos}`}>
+            ↺
+          </Text>
+        ) : null}
         {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
         {playing ? <LiveBars size={u.size(16, 28)} /> : null}
       </Inverted.Provider>

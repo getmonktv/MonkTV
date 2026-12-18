@@ -36,6 +36,8 @@ export interface TitleStrings {
   loadFailed: string;
   missing: string;
   cast: string;
+  /** The saga's row: "3 films · 2001–2003". */
+  sagaNote: string;
   director: string;
   similar: string;
   /** {date} */
@@ -88,6 +90,7 @@ export const strings: Dict<TitleStrings> = {
     loadFailed: 'Could not load this title. Check the connection and try again.',
     missing: 'This title is not available.',
     cast: 'Cast',
+    sagaNote: '{n} films · {years}',
     director: 'Director',
     similar: 'More like this',
     airs: 'Coming {date}',
@@ -144,6 +147,7 @@ export const strings: Dict<TitleStrings> = {
     loadFailed: 'Impossibile caricare questo titolo. Controlla la connessione e riprova.',
     missing: 'Questo titolo non è disponibile.',
     cast: 'Cast',
+    sagaNote: '{n} film · {years}',
     director: 'Regia',
     similar: 'Altri titoli simili',
     airs: 'Esce il {date}',

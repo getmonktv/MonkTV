@@ -115,6 +115,22 @@ const all = (list: readonly Track[]): readonly Track[] => list;
 const speedText = (v: number, lang: Lang): string =>
   `${formatNumber(v, lang, Number.isInteger(v) ? 0 : Math.round(v * 100) % 10 ? 2 : 1)}×`;
 
+/** What the audio, subtitles and speed buttons play now ("Italiano 5.1", "English", "1×"), for their labels. */
+export function useTrackValues(): { audio?: string; subtitles?: string; speed?: string } {
+  const t = useStrings(strings);
+  const lang = useLang();
+  const s = usePlayback(trackState, sameTracks);
+  const speed = usePlayback(speedOf);
+  return useMemo(
+    () => ({
+      audio: audioLabel(s, lang, t),
+      subtitles: s.text.length ? subtitleLabel(s, lang, t) : undefined,
+      speed: speed !== undefined ? speedText(speed, lang) : undefined,
+    }),
+    [s, speed, lang, t],
+  );
+}
+
 // ── Phones: the chips under the bar ──
 
 /** Phones, under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Subtitles off") and the speed that
@@ -561,6 +577,7 @@ export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
     ) : null;
   return (
     <Sheet
+      overVideo
       title={t.audio}
       focusKey="player-audio-sheet"
       initialFocus={initial}
@@ -690,6 +707,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
   );
   return (
     <Sheet
+      overVideo
       title={page === 'look' ? t.look : page ? page.title : t.subtitles}
       focusKey="player-subtitles-sheet"
       initialFocus={initial}
@@ -728,6 +746,7 @@ export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   const speed = usePlayback((s) => s.adjustments.speed);
   return (
     <Sheet
+      overVideo
       title={t.speed}
       focusKey="player-speed-sheet"
       initialFocus={`player-speed-set-${speed}`}
@@ -759,6 +778,7 @@ export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElemen
   const fit = useStore(videoBox, (s) => s.fit);
   return (
     <Sheet
+      overVideo
       title={t.playback}
       focusKey="player-playback-sheet"
       initialFocus="player-fit"

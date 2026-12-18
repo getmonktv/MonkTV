@@ -272,11 +272,12 @@ function Dots({ id, count, at, label }: { id: string; count: number; at: number;
         <View
           key={i}
           style={{
-            width: DOT,
+            // The page shown is a capsule (read without telling colours apart), the others line2 (docs/design.md).
+            width: i === at ? DOT * 3 : DOT,
             height: DOT,
             borderRadius: DOT / 2,
             marginHorizontal: 4,
-            backgroundColor: i === at ? color.bone : color.ash,
+            backgroundColor: i === at ? color.bone : color.line2,
           }}
         />
       ))}

@@ -115,6 +115,18 @@ describe('themes', () => {
     expect(low).toEqual([]);
   });
 
+  it('a switch in a focused (inverted) row keeps its track: on and off read against the row (3:1)', () => {
+    for (const g of GROUNDS)
+      for (const dark of [true, false]) {
+        const p = paletteOf({ ground: g, dark, oled: false, pigment: 'vermilion' });
+        const i = invert(p);
+        const row = hex(p.solid);
+        expect(on(i.solid, row), `${g} ${dark} on`).toBeGreaterThanOrEqual(3);
+        expect(on(i.onSolid, hex(i.solid)), `${g} ${dark} knob`).toBeGreaterThanOrEqual(3);
+        expect(on(i.line2, row), `${g} ${dark} off edge`).toBeGreaterThan(1.3);
+      }
+  });
+
   it('the doc measures Warm and Vermilion as it says', () => {
     const night = paletteOf(START);
     const day = paletteOf({ ...START, dark: false });

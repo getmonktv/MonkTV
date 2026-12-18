@@ -272,6 +272,7 @@ export const HudIcon = memo(function HudIcon({
   focusKey,
   testID,
   big,
+  on,
 }: {
   icon: IconName;
   label: string;
@@ -280,6 +281,8 @@ export const HudIcon = memo(function HudIcon({
   testID?: string;
   /** Play/pause in the middle of a touch screen. */
   big?: boolean;
+  /** Its panel is open: marked, so the bar shows where Back returns. */
+  on?: boolean;
 }): ReactElement {
   const u = useUi();
   const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
@@ -308,7 +311,7 @@ export const HudIcon = memo(function HudIcon({
           borderRadius: d / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: lit ? media.solid : big ? media.scrim : 'transparent',
+          backgroundColor: lit ? media.solid : on ? media.cardFocus : big ? media.scrim : 'transparent',
           borderWidth: 1,
           borderColor: lit ? media.solid : big ? media.hairline : 'transparent',
         },
@@ -520,6 +523,7 @@ export function EpisodesSheet({
   const phoneH = Math.min(Math.round(u.height * 0.6), rows * (rowH + gap) + gap);
   return (
     <Sheet
+      overVideo
       title={t.episodes}
       focusKey="player-episodes-sheet"
       // Back from the list of seasons goes back to the episodes.

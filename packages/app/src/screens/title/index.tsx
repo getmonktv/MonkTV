@@ -503,6 +503,16 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     return () => ctl.abort();
   }, [catalog, sagaId]);
   const sagaTitles = saga && saga.id === sagaId ? saga.titles : undefined;
+  // How big the saga is and when it ran, from its films already asked: "3 films · 2001–2003".
+  const sagaNote = useMemo(() => {
+    const years = (sagaTitles ?? []).map((x) => x.year).filter((y): y is number => !!y);
+    if (!sagaTitles || sagaTitles.length < 2 || !years.length) return undefined;
+    const from = Math.min(...years),
+      to = Math.max(...years);
+    return t.sagaNote
+      .replace('{n}', String(sagaTitles.length))
+      .replace('{years}', from === to ? String(from) : `${from}–${to}`);
+  }, [sagaTitles, t]);
   // Without the titles none of the sources has (Hide unavailable): a row shows once its answers are known.
   const avail = useAvailable();
   const sagaShown = sagaTitles && avail.shown(sagaTitles);
@@ -767,7 +777,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   <Row
                     id="collection"
                     focusPrefix="title-collection"
-                    title={detail.collection.name}
+                    title={sagaNote ? `${detail.collection.name} · ${sagaNote}` : detail.collection.name}
                     shape="poster"
                     items={sagaItems}
                     inset={u.gutter}

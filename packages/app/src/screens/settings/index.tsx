@@ -33,6 +33,8 @@ import { PinDialog } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import {
   groundOf,
+  Icon,
+  usePalette,
   Inverted,
   PageTitle,
   Lockup,
@@ -370,6 +372,25 @@ function TabColumn({ section, children }: { section: CategoryId; children: React
   );
 }
 
+/** A category's icon and name, as on the phone's list: the shape is found before the word is read. */
+function TabLabel({ icon, label, lit }: { icon: IconName; label: string; lit: boolean }): ReactElement {
+  const u = useUi();
+  const p = usePalette();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Icon name={icon} size={u.px(36)} color={lit ? p.bone : p.ash} />
+      <Text
+        variant="heading"
+        tone={lit ? 'bone' : 'ash'}
+        numberOfLines={1}
+        style={{ marginLeft: u.px(20), flexShrink: 1 }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 function Tab({
   id,
   label,
@@ -407,9 +428,7 @@ function Tab({
       {(focused) => (
         // A remote's focus inverts it: solid with the onSolid label.
         <Inverted.Provider value={u.tv && focused}>
-          <Text variant="heading" tone={selected || focused ? 'bone' : 'ash'} numberOfLines={1}>
-            {label}
-          </Text>
+          <TabLabel icon={ICONS[id]} label={label} lit={selected || focused} />
         </Inverted.Provider>
       )}
     </Focusable>

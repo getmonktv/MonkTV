@@ -218,6 +218,15 @@ export function invert(p: Palette): Palette {
       accent: p.accentOnSolid,
       onAccent: p.dark ? p.onPressed : p.onAccent,
       lineRgb: rgbOf(on),
+      // Fills, tracks and edges of the row's own colour: a switch, a segment or a chip inside a focused row keeps its
+      // shape on the solid ground instead of vanishing into it.
+      solid: on,
+      onSolid: p.solid,
+      ring: on,
+      hairline: alpha(on, p.dark ? 0.14 : 0.12),
+      line2: alpha(on, p.dark ? 0.26 : 0.24),
+      wash: alpha(on, p.dark ? 0.045 : 0.06),
+      cardFocus: alpha(on, p.dark ? 0.09 : 0.12),
     };
     inverted.set(k, out);
   }

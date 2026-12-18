@@ -481,13 +481,14 @@ What each component adds to that model (rest · focus · selected; pressed and d
   ring, ×1.03 · selected (the title page's season pills): as a selected chip.
 - **Danger** (`Confirm`): its action is a primary, never red; its words say what is lost.
 - **Icon button**: touch surface disc + line edge; over video a scrim disc · solid disc, ring · on: text glyph on
-  washHi.
+  washHi (the player's button whose panel is open). A player button's label says what plays: "Audio · Italiano 5.1".
 - **Header Back and buttons over art**: iOS glass disc, Material a scrim disc; text-coloured glyph.
 - **Title page action** (`ActionButton`, keys): the icon alone, text colour · a filled rounded rectangle with the
   name: Seal for what plays, solid for the rest; ring; ×1.05. **Action tile** (touch): wash disc + caption · on:
   solid disc, onSolid icon.
 - **Chip / filter**: wash, TV raised · solid, ring · selected: 1.5 px text edge + washHi, its value as label ("Top
-  rated"). **Quality / certification chip**: line2 edge, caption, text2. **Schedule day chip**: as a chip.
+  rated"). **Quality / certification chip**: line2 edge, caption, text2; the player's title shows what the chosen
+  release says (1080p, H264, AAC 2.0, ENG) as these chips. **Schedule day chip**: as a chip.
 - **LIVE and NOW stamps**: label variant at 700, tracking 8 %, padding 0.32 em 0.45 em, radius 2, −2°. LIVE at the
   live edge: Seal, Night "LIVE". Behind live: an opaque Night fill, a 0.12 em Seal frame (4.62), Paper label, beside
   "−0:42". NOW: Seal, Night numerals; the now-line 2 px Seal; off-window, the Ruler's chevron in text colour.
@@ -507,7 +508,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   colour; Switch. Its note: caption, text2, under the name, wrapping (the value keeps at most half the row). Inside a
   Group it is a band of the block (below). **Section** (`Section`, settings): the caption in label type, text2; its
   note, when the whole group shares one, a caption in text2 right under it; then its rows as one Group.
-  **Wide Settings category list**: selected washHi + text.
+  **Wide Settings category list**: each category's icon before its name (the phone list's), text2 at rest; selected
+  washHi + text.
 - **Group** (`Group`, Settings' sections): one block, surface + line edge, radius panel, the rows' gap under it; its rows draw no
   fill, edge, corners or gap of their own, the same size as alone. Between them a hairline (line, 1 px) from the row's
   own padding (its text's start, or a leading icon's or number's) to the block's right edge; none at its edges. A
@@ -524,7 +526,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   number is a Seal number (24 pt / 44 px in the channel lists, 36 px in the guide's channel cell; a phone's guide has
   no room for it and shows none), sealed on the channel on air, which keeps its playing bars.
 - **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
-  inverted, as dense rows. **Channel logo plate**: raised + line edge.
+  inverted, as dense rows. **Channel logo plate**: raised + line edge; also before the
+  channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
 - **Word switch** (`WordSwitch`, Browse's Movies | Series):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
@@ -533,7 +536,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   keep their contrast over the billboard's art and over rows scrolled under them. The pages under it change in place,
   never by a sideways slide (`docs/motion.md` › Word switch).
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
-  system switch tinted Ink / Paper; Android: M3 in the same colours · ring.
+  system switch tinted Ink / Paper; Android: M3 in the same colours · ring. In an inverted row the same roles are taken
+  in the row's colour (onSolid track, solid knob), so on and off still read (`invert`).
 - **Stepper and Choice** (the player's panels, Settings' subtitle appearance): as Segmented.
 - **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge. A link field wraps a
   long link over up to four lines (the box grows; one line on tvOS and Vega, which cannot) and drops every space and
@@ -551,7 +555,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **SkipPill**: scrim pill, Paper label · solid; countdown fill: the label colour at 24 %.
 - **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Tap to unlock"): scrim pills,
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
-- **Sheet / dialog**: surface + line edge, radius panel (sheets 24, iOS 26 glass 34), cover behind. On phones
+- **Sheet / dialog**: surface + line edge, radius panel (sheets 24, iOS 26 glass 34), cover behind; the player's side
+  sheets on wide screens and TVs have none, so the picture shows what a choice does (iOS 26's glass keeps it). On phones
   (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
   inside the safe area (the home indicator; the Dynamic Island on either side in landscape); never floating, iOS 26's glass
   too. On wide screens (tablets
@@ -567,7 +572,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   tab): native glass, never replaced by the dock; the system draws the selection, tinted with the text colour (Ink by
   day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
-- **Billboard dots**: text current, line2 others.
+- **Billboard dots**: text current as a capsule three dots wide, line2 others.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
 - **Reorder row**: a band of its list's block (Group), its number a Seal number (28 pt / 48 px) · held: sealed, the row
   washHi with all four corners rounded, over the others (×1.02 and a Seal edge under a finger): it lifts out of the
@@ -612,7 +617,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   sends a request. Once a phone's or a mouse's view rests, the catalog alone is asked about the cards in view (their
   logos: TMDB's images, at most 8 a row), never a source.
 - **Card menus** (a held card, a held OK or the Menu key): a sheet on phones, a centred dialog elsewhere, titled with
-  the title's name; what the card's tap does is not repeated. A Continue watching card (Home's row, the Library's
+  the title's name and year ("Dune · 2021"); what the card's tap does is not repeated. A Continue watching card (Home's row, the Library's
   section), whose tap plays: Start over (when it resumes), More info (the info icon and the billboard's words; second in
   the menu; the title page complete, a series' on that episode's season), Watchlist, watched (films), Add to list…,
   Remove from Continue watching (focused first on a remote). Every other title card, whose tap opens the title page:

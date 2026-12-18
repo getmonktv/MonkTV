@@ -98,6 +98,9 @@ interface SheetProps extends OverlayProps {
   /** A page inside the sheet (a language's subtitles): Back, and on touch an arrow before its title, do this; ✕, the
    *  cover and a drag still close the sheet. */
   onBack?(): void;
+  /** Over the playing video: on wide screens and TVs, where the panel is opaque, the cover stays clear so the picture
+   *  shows what a choice does (its fit, the subtitles' look). It still closes the sheet when pressed. */
+  overVideo?: boolean;
 }
 
 /** Where a closing overlay is giving the focus back, until the next frame. */
@@ -174,6 +177,7 @@ function Cover({
   edges,
   room,
   fades,
+  clear,
   onPress,
 }: {
   children: ReactNode;
@@ -181,6 +185,7 @@ function Cover({
   edges: Edges;
   room: object;
   fades?: boolean;
+  clear?: boolean;
   onPress(): void;
 }): ReactElement {
   const enter = useFrom({ opacity: 0 }, motion.fadeMs);
@@ -190,7 +195,9 @@ function Cover({
   return (
     <View style={StyleSheet.absoluteFill} testID={testID}>
       <MotionView style={[StyleSheet.absoluteFill, NO_HIT, leave as object]}>
-        <MotionView style={[StyleSheet.absoluteFill, { backgroundColor: color.cover }, enter as object]} />
+        {clear ? null : (
+          <MotionView style={[StyleSheet.absoluteFill, { backgroundColor: color.cover }, enter as object]} />
+        )}
       </MotionView>
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -312,7 +319,14 @@ function SheetBody(p: SheetProps): ReactElement {
     </>
   );
   return (
-    <Cover testID={p.testID} edges={u.stacked ? TOP : ALL} room={room} onPress={p.onClose} fades>
+    <Cover
+      testID={p.testID}
+      edges={u.stacked ? TOP : ALL}
+      room={room}
+      onPress={p.onClose}
+      fades
+      clear={p.overVideo && !u.stacked && !c.glass}
+    >
       <FocusContext.Provider value={focusKey}>
         <MotionView
           ref={ref}

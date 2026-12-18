@@ -51,7 +51,7 @@ import { useFrame, useMinute, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../../live/data';
 import { createNumberEntry, findByNumber, readRow } from '../../live/model';
-import { ChannelName, NumberOverlay } from '../../live/parts';
+import { ChannelName, LogoPlate, NumberOverlay } from '../../live/parts';
 import {
   font,
   Backdrop,
@@ -98,7 +98,7 @@ import {
   UpNext,
   seekTarget,
 } from './Hud';
-import { AudioSheet, PlaybackSheet, SpeedSheet, SubtitlesSheet, TrackChips, usePanels } from './Panels';
+import { AudioSheet, PlaybackSheet, SpeedSheet, SubtitlesSheet, TrackChips, usePanels, useTrackValues } from './Panels';
 import {
   actionsFor,
   createSeeker,
@@ -125,6 +125,8 @@ const UNLOCK_MS = 2500;
 const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
 const PLAYPAUSE = 'player-playpause';
+/** A button's label with what it plays now: "Audio · Italiano 5.1". */
+const said = (name: string, value: string | undefined): string => (value ? `${name} · ${value}` : name);
 const AUDIO = 'player-audio';
 const SUBTITLES = 'player-subtitles';
 const SPEED = 'player-speed';
@@ -263,6 +265,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ? { message: player.message(dropped.reason), browser: dropped.browser, codec: dropped.codec }
       : undefined);
   const panels = usePanels();
+  const values = useTrackValues();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
   /** A channel, live or one of its past programmes: it pauses whether or not it has a length. */
@@ -1151,6 +1154,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const nameLine =
     shown && shown.kind === 'channel' ? (
       <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="player-name">
+        {/* The channel's logo, known from its list: recognised from the sofa before its name is read. */}
+        {shown.channel.logo ? (
+          <View style={{ marginRight: u.size(12, 24) }}>
+            <LogoPlate uri={shown.channel.logo} name={name} width={u.size(56, 112)} height={u.size(34, 68)} />
+          </View>
+        ) : null}
         {number !== undefined ? (
           <Text variant="title" style={{ marginRight: u.size(10, 24), color: media.bone }}>
             {String(number)}
@@ -1165,9 +1174,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     );
   const info =
     tags.length && !failure ? (
-      <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(4, 12) }} testID="player-tags">
-        {tags.join('   |   ')}
-      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: u.size(4, 12) }} testID="player-tags">
+        {tags.map((t) => (
+          <Chip key={t} label={t} tone="outline" style={{ marginRight: u.size(6, 12) }} />
+        ))}
+      </View>
     ) : null;
 
   // Wide: the title block, Paper on the scrim (red only for Play, pressed and live).
@@ -1372,9 +1383,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     <SkipPill seg={seg} label={toNext ? t.next : t.skip[seg.kind]} focusKey={SKIP} onPress={() => pressSkip(seg)} />
   ) : null;
   const gapX = u.size(14, 18);
-  const icon = (key: string, name: IconName, label: string, onPress: () => void): ReactElement => (
+  const icon = (key: string, name: IconName, label: string, onPress: () => void, on?: boolean): ReactElement => (
     <View key={key} style={{ marginRight: gapX }}>
-      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} />
+      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} on={on} />
     </View>
   );
   // ── Live controls: Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
@@ -1473,12 +1484,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {liveTransport}
       {panelIcons}
       {/* What plays, each its own panel; the gear has the rest. */}
-      {panels.audio ? icon(AUDIO, 'sound', t.audio, open.audio) : null}
-      {panels.subtitles ? icon(SUBTITLES, 'tracks', t.subtitles, open.subtitles) : null}
-      {panels.speed ? icon(SPEED, 'speed', t.speed, open.speed) : null}
+      {/* Each label says what plays ("Audio · Italiano 5.1"); the button of the open panel stays marked. */}
+      {panels.audio ? icon(AUDIO, 'sound', said(t.audio, values.audio), open.audio, sheet === 'audio') : null}
+      {panels.subtitles
+        ? icon(SUBTITLES, 'tracks', said(t.subtitles, values.subtitles), open.subtitles, sheet === 'subtitles')
+        : null}
+      {panels.speed ? icon(SPEED, 'speed', said(t.speed, values.speed), open.speed, sheet === 'speed') : null}
       {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
       {fullButton ? icon(FULL, fullButton.icon, fullButton.label, toggleFull) : null}
-      {icon(PLAYBACK, 'settings', t.playback, open.playback)}
+      {icon(PLAYBACK, 'settings', t.playback, open.playback, sheet === 'playback')}
       {skipInRow ? (
         <>
           <View style={{ flex: 1 }} />

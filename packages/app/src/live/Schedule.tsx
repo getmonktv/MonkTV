@@ -402,7 +402,7 @@ export function ProgrammeRow({
             </Text>
           </>
         ) : null}
-        <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time }}>
+        <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time, fontVariant: ['tabular-nums'] }}>
           {formatTime(p.start, lang)}
         </Text>
         <Text variant="body" tone={past ? 'ash' : 'bone'} numberOfLines={1} style={{ flex: 1, ...font('400') }}>
