@@ -541,7 +541,9 @@ versions.
   asked only on Play, its HLS or MP4 marked `unlimited` (YouTube counts no connections: AVPlayer plays it on Apple). Elsewhere the rows are not listed (docs/platforms.md ›
   YouTube). No stream from YouTube is `not-found`: Play tries the next candidate.
 - **People**: the cast row starts with the director; a person TMDB knows opens `person` (one request:
-  `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
+  `person/{id}` with `combined_credits,translations`): a portrait 2:3 on wide screens (square on phones), what they
+  are known for (`known_for_department`, the word by gender), born and age, the biography's first sentence in text
+  colour; its titles open their page. Cinemeta knows names only: not
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
   the same `search/multi` answer (`Catalog.searchPeople`); one TMDB names no titles for is asked for by `person` (2 s at
   most) and added when it answers.

@@ -7,6 +7,9 @@ export const strings: Dict<{
   director: string;
   failed: string;
   retry: string;
+  /** What a person known for TMDB's department is called: [as a rule, for a woman]. */
+  departments: Record<string, [string, string]>;
+  age: { one: string; other: string };
 }> = {
   en: {
     biography: 'Biography',
@@ -15,6 +18,16 @@ export const strings: Dict<{
     director: 'Director',
     failed: 'This page did not load. Check the connection and try again.',
     retry: 'Try again',
+    departments: {
+      Acting: ['Actor', 'Actor'],
+      Directing: ['Director', 'Director'],
+      Writing: ['Writer', 'Writer'],
+      Production: ['Producer', 'Producer'],
+      Sound: ['Composer', 'Composer'],
+      Camera: ['Cinematographer', 'Cinematographer'],
+      Editing: ['Editor', 'Editor'],
+    },
+    age: { one: '{n} year old', other: '{n} years old' },
   },
   it: {
     biography: 'Biografia',
@@ -23,5 +36,15 @@ export const strings: Dict<{
     director: 'Regia',
     failed: 'Questa pagina non si è caricata. Controlla la connessione e riprova.',
     retry: 'Riprova',
+    departments: {
+      Acting: ['Attore', 'Attrice'],
+      Directing: ['Regista', 'Regista'],
+      Writing: ['Sceneggiatore', 'Sceneggiatrice'],
+      Production: ['Produttore', 'Produttrice'],
+      Sound: ['Compositore', 'Compositrice'],
+      Camera: ['Direttore della fotografia', 'Direttrice della fotografia'],
+      Editing: ['Montatore', 'Montatrice'],
+    },
+    age: { one: '{n} anno', other: '{n} anni' },
   },
 };

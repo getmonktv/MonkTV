@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';
-import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
+import { formatDate, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { useLatest, type Params } from '../../nav';
 import { lru } from '../../platform';
 import { perCatalog, useAvailable, useCatalog } from '../../state';
@@ -30,6 +30,20 @@ const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
 
 /** "12 May 1970" from an ISO date (noon: the same day in every time zone). */
 const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, lang);
+
+/** Whole years from one ISO date to another (today when `to` is missing). */
+function years(from: string, to?: string): number {
+  const a = new Date(`${from}T12:00:00`);
+  const b = to ? new Date(`${to}T12:00:00`) : new Date();
+  const n = b.getFullYear() - a.getFullYear();
+  return b.getMonth() < a.getMonth() || (b.getMonth() === a.getMonth() && b.getDate() < a.getDate()) ? n - 1 : n;
+}
+
+/** The biography's first sentence (the lead, in text colour) and the rest. */
+function lead(bio: string): [string, string] {
+  const m = /^[\s\S]{20,}?[.!?](?=\s+\p{Lu})/u.exec(bio);
+  return m ? [m[0], bio.slice(m[0].length)] : [bio, ''];
+}
 
 /** A credit's card: the 16:9 art (a poster when it has none), the year and the role under the title. */
 function cards(list: readonly Credit[], director: string): CardItem[] {
@@ -96,13 +110,15 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
 
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
+  // "12 March 1960 · 66 years old"; for someone who died, both dates and the age they reached.
   const life = person?.birthday
-    ? person.deathday
-      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)}`
-      : day(person.birthday, lang)
+    ? `${person.deathday ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)}` : day(person.birthday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.age)}`
     : undefined;
+  const job = person?.department ? t.departments[person.department]?.[person.female ? 1 : 0] : undefined;
   const stacked = u.stacked;
   const side = stacked ? Math.round(u.width * 0.36) : u.px(240);
+  // A wide screen has the room for the whole portrait (2:3); a phone keeps the square.
+  const tall = stacked ? side : Math.round(side * 1.5);
   const gap = u.size(16, 40);
 
   const facts = (
@@ -110,7 +126,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
       <View
         style={{
           width: side,
-          height: side,
+          height: tall,
           borderRadius: u.radius.poster,
           overflow: 'hidden',
           backgroundColor: color.stone,
@@ -126,7 +142,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
             {name.slice(0, 1)}
           </Text>
         )}
-        <Img uri={photo} width={side} height={side} />
+        <Img uri={photo} width={side} height={tall} />
       </View>
       <Text
         variant={stacked ? 'title' : 'heading'}
@@ -136,6 +152,11 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
       >
         {name}
       </Text>
+      {job ? (
+        <Text variant="body" style={{ marginTop: u.size(2, 4) }} testID="person-job">
+          {job}
+        </Text>
+      ) : null}
       {life ? (
         <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="person-born">
           {life}
@@ -154,6 +175,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     </View>
   );
 
+  const bio = useMemo(() => lead(person?.biography ?? ''), [person?.biography]);
   const about = person ? (
     person.biography ? (
       <View style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }}>
@@ -161,7 +183,8 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
           {t.biography}
         </Text>
         <Text variant="body" tone="ash" numberOfLines={stacked ? undefined : 8} testID="person-bio">
-          {person.biography}
+          <Text variant="body">{bio[0]}</Text>
+          {bio[1]}
         </Text>
       </View>
     ) : null

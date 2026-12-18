@@ -90,6 +90,10 @@ export interface PersonDetail {
   birthday?: string;
   deathday?: string;
   placeOfBirth?: string;
+  /** What they are known for, as TMDB names it: 'Acting', 'Directing', 'Writing', 'Production'… */
+  department?: string;
+  /** For the words that change with it ('Attrice'). */
+  female?: boolean;
   /** Their best known titles (at most 20, most voted first), as an actor, or behind the camera for someone
    *  known for that. */
   knownFor: Credit[];

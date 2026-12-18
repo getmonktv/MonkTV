@@ -178,6 +178,8 @@ interface TmdbPerson {
   place_of_birth?: string | null;
   profile_path?: Path;
   known_for_department?: string;
+  /** 1 female, 2 male, 0 and 3 otherwise. */
+  gender?: number;
   combined_credits?: { cast?: Item[]; crew?: Item[] };
   translations?: { translations?: { iso_639_1?: string; iso_3166_1?: string; data?: { biography?: string } }[] };
 }
@@ -569,6 +571,8 @@ export function createTmdb(key: string, language: string): Provider {
       ...(r.birthday ? { birthday: r.birthday } : {}),
       ...(r.deathday ? { deathday: r.deathday } : {}),
       ...(r.place_of_birth ? { placeOfBirth: r.place_of_birth } : {}),
+      ...(r.known_for_department ? { department: r.known_for_department } : {}),
+      ...(r.gender === 1 ? { female: true } : {}),
       knownFor: once(main.filter((x) => x.poster_path).sort((a, b) => votes(b) - votes(a))).slice(0, KNOWN_FOR_MAX),
       // Undated titles (announced) last.
       credits: once(all).sort((a, b) => (when.get(b.id) || '0').localeCompare(when.get(a.id) || '0')),
