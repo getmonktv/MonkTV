@@ -259,16 +259,20 @@ export function createCountdown(d: CountdownDeps): { stop(): void } {
 // Intro, recap and credits times from public databases (`findSegments`). The Skip button shows from a segment's start
 // to 1 s before its end (a skip then would gain nothing); a segment that does not fit in the file is someone else's cut.
 
+/** Whether a segment fits in a file of `duration` seconds: one ending later is another cut's. */
+const fits = (s: Segment, duration: number): boolean => s.end <= duration + 5;
+
 /** The segment that plays at `position` (seconds) in a file of `duration` seconds (0: not known yet). */
 export function segmentAt(list: readonly Segment[], position: number, duration: number): Segment | undefined {
   if (!(duration > 0)) return undefined;
-  for (const s of list) if (s.end <= duration + 5 && position >= s.start && position < s.end - 1) return s;
+  for (const s of list) if (fits(s, duration) && position >= s.start && position < s.end - 1) return s;
   return undefined;
 }
 
-/** An episode whose next one is known and that has no credits segment ends with one NEAR_END_S long (for the Next
- *  episode button), when it lasts NEAR_END_MIN_S or more (`length`: whole seconds, 0 while not known) and about as long
- *  as the catalog says (`runtime`: minutes): an engine's guess at a length is never taken for the episode's end. */
+/** An episode whose next one is known and that has no credits segment fitting in its file ends with one NEAR_END_S
+ *  long (for the Next episode button), when it lasts NEAR_END_MIN_S or more (`length`: whole seconds, 0 while not
+ *  known) and about as long as the catalog says (`runtime`: minutes): an engine's guess at a length is never taken for
+ *  the episode's end. */
 export const NEAR_END_S = 15;
 const NEAR_END_MIN_S = 300;
 export function withEnd(
@@ -277,7 +281,7 @@ export function withEnd(
   next: boolean,
   runtime: number | undefined,
 ): readonly Segment[] {
-  if (!next || length < NEAR_END_MIN_S || list.some((x) => x.kind === 'credits')) return list;
+  if (!next || length < NEAR_END_MIN_S || list.some((x) => x.kind === 'credits' && fits(x, length))) return list;
   // A quarter either way: a catalog's runtime is rounded, and some give the show's usual one.
   if (!runtime || Math.abs(length - runtime * 60) > (runtime * 60) / 4) return list;
   return [...list, { kind: 'credits', start: length - NEAR_END_S, end: length }];

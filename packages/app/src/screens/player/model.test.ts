@@ -215,6 +215,12 @@ describe('skip segments', () => {
     expect(withEnd([intro], 299, true, 5)).toEqual([intro]);
     expect(withEnd([], 0, true, 30)).toEqual([]);
   });
+  it("credits of another cut, ending past the file, are as none: the file's end stands for them", () => {
+    const theirs = { kind: 'credits' as const, start: 2549, end: 2587 };
+    const list = withEnd([intro, theirs], 2500, true, 43);
+    expect(list).toEqual([intro, theirs, { kind: 'credits', start: 2485, end: 2500 }]);
+    expect(segmentAt(list, 2490, 2500.2)).toEqual({ kind: 'credits', start: 2485, end: 2500 });
+  });
   it("the end is the length only where the catalog agrees with it: an engine's guess never is", () => {
     // A rounded runtime, or the show's usual one, is near enough.
     expect(withEnd([], 2580, true, 45)).toHaveLength(1);
