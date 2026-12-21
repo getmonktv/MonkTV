@@ -140,6 +140,7 @@ export const platform = {
     }
   })(),
   webSecurity: false,
+  cors: false,
   ...(RN.isTV && RN.OS === 'ios' ? { fieldsOneLine: true } : {}),
   ...(phoneInput ? { phoneInput } : {}),
   listScroll: { keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' },

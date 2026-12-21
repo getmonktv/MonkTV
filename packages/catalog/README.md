@@ -89,7 +89,8 @@ All of them, with their imports: [examples/usage.ts](examples/usage.ts).
 ## Platforms
 
 One entry for every build. What differs is in [@monktv/platform](../platform/README.md): `fetch`, and
-`webSecurity`, under which MDBList rows are unsupported (MDBList sends no CORS headers).
+`cors`, under which MDBList rows are unsupported (MDBList sends no CORS headers) and IntroDB is not asked (it
+allows no other origin).
 
 ## Tests
 

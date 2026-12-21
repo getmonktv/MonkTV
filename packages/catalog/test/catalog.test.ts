@@ -15,7 +15,7 @@ import { discoverQuery, pickTrailers } from '../src/tmdb';
 // platform.fetch goes to the mock; `local` answers the routes the mock does not have, `patch` edits a mock answer.
 const h = vi.hoisted(() => ({
   lowEnd: false,
-  webSecurity: false,
+  cors: false,
   fetch: (_u: string, _i?: RequestInit): Promise<Response> => Promise.reject(new Error('unset')),
 }));
 vi.mock('@monktv/platform', async () => ({
@@ -24,8 +24,8 @@ vi.mock('@monktv/platform', async () => ({
     get lowEnd() {
       return h.lowEnd;
     },
-    get webSecurity() {
-      return h.webSecurity;
+    get cors() {
+      return h.cors;
     },
     fetch: (u: RequestInfo | URL, i?: RequestInit) => h.fetch(String(u), i),
   },
@@ -59,7 +59,7 @@ beforeEach(() => {
   local = {};
   patch = undefined;
   h.lowEnd = false;
-  h.webSecurity = false;
+  h.cors = false;
   h.fetch = async (u, i) => {
     urls.push(u);
     const p = pathOf(u);
@@ -913,7 +913,7 @@ describe('custom rows and typed search (items 6, 8)', () => {
     ]);
     expect((await c.preview({ kind: 'mdblist', path: 'mock/top-mock-titles' }, signal())).titles.length).toBe(18);
     expect((await c.preview({ kind: 'mdblist', path: 'mock/nope' }, signal()).catch((e) => e)).status).toBe(404);
-    h.webSecurity = true;
+    h.cors = true;
     const web = tmdb();
     expect(web.supports('mdblist')).toBe(false);
     expect(web.supports('tmdb')).toBe(true);

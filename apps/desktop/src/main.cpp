@@ -105,6 +105,11 @@ int main(int argc, char *argv[]) {
   format.setProfile(QSurfaceFormat::CoreProfile);
   QSurfaceFormat::setDefaultFormat(format);
 #endif
+  // The page is the app's own (main.qml keeps navigation on it), so its requests are the app's, as a native app's are:
+  // Chromium would otherwise apply CORS to a file: page (localContentCanAccessRemoteUrls does not lift it), and
+  // IntroDB, MDBList and panels that send no CORS headers would not answer it.
+  const QByteArray flags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+  qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags + (flags.isEmpty() ? "" : " ") + "--disable-web-security");
   QtWebEngineQuick::initialize();
   QGuiApplication app(argc, argv);
   // One app, one player: a second copy would open a second stream, so it does not start.

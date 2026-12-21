@@ -44,6 +44,7 @@ export const platform = {
     }
   })(),
   webSecurity: false,
+  cors: false,
   listScroll: {},
   keyboardOverlay: true,
   fieldsOneLine: true,

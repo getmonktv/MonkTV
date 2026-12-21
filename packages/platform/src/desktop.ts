@@ -58,6 +58,8 @@ const dom = domPlatform({
     window.close(); // the shell quits on the page's close request
   },
   window: appWindow,
+  // apps/desktop/src/main.cpp: Chromium's web security is off (navigation never leaves the app's page).
+  anyOrigin: true,
   clearPage: true,
   pickPhoto,
   onAddonLink(handler) {

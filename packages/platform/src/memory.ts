@@ -20,6 +20,7 @@ export const platform = {
   look: PLAIN,
   locale: 'en-US',
   webSecurity: false,
+  cors: false,
   listScroll: {},
   fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
   kv: memoryKv(),

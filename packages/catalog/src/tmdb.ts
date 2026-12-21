@@ -675,7 +675,7 @@ export function createTmdb(key: string, language: string): Provider {
   }
 
   function supports(kind: RowDef['kind']): boolean {
-    return kind !== 'mdblist' || !platform.webSecurity;
+    return kind !== 'mdblist' || !platform.cors;
   }
 
   return {

@@ -93,6 +93,13 @@ allow automated use, and the API is undocumented: it may change or stop. Not sho
 source (pulselive) has no CORS, so only a native build could ask it; other free APIs were refused (football-data.org's
 CORS names localhost only, TheSportsDB's free key stops after a few calls, Sofascore and FotMob answer 403).
 
+**Skip times** (intro, recap, credits) come from IntroDB, whose CORS allows only `https://introdb.app` (checked 21 Dec
+2026), and from AniSkip through ARM, open to any origin. A build whose requests are its own (`platform.cors` false:
+iPhone, iPad, Apple TV, Android, Fire TV and the desktop app) asks both. The web and VIDAA, pages under browser rules,
+can ask only AniSkip, which covers the first season of anime: elsewhere they have no Skip, and Next episode shows
+only over an episode's last 15 s. Samsung and LG run from `file://`; whether their engines apply CORS there was not
+tried on a set, so they count as pages until it is. MDBList's lists (no CORS headers) follow the same split.
+
 The sections below give each ecosystem's rules and what MonkTV must do there.
 
 ## Apple: iOS / iPadOS and tvOS
@@ -705,9 +712,10 @@ leave the desktop under the LGPL, as Android and iOS are.
    - Not verified:
      - libmpv bypasses the OS media controls, so the shell must feed MPNowPlayingInfoCenter on macOS and SMTC on Windows itself;
      - whether Qt WebEngine passes the mouse back button through is untested;
-     - whether the sync worker, started from `file://`, gets the page's leave to reach other origins: if none of its
-       requests is answered (`blocked-here`), that sync is tried again once nothing plays, in the worker and then
-       in the page, and syncs move to the page only when the page gets further than the worker just did.
+   - Other servers: Qt WebEngine (6.14) applies CORS to its `file:` page even with `localContentCanAccessRemoteUrls`
+     (21 Dec 2026, offscreen: AniSkip, open to any origin, answered; IntroDB and a server sending no CORS headers were
+     refused). The shell passes Chromium `--disable-web-security` (`main.cpp`), safe because navigation never leaves the
+     app's page; then the page and a worker it starts read both.
 9. **Web**: Media Session metadata and handlers; PiP and full screen only from a user gesture.
    Done: PiP (the player's button) and the play, pause and ±10 s handlers (`player/src/web/browser.ts`); no metadata
    yet.

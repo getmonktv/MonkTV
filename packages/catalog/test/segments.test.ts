@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findSegments } from '../src/index';
 
 // Every request is answered here: the URL decides, nothing leaves the machine.
-const h = vi.hoisted(() => ({ webSecurity: false, answers: {} as Record<string, unknown>, urls: [] as string[] }));
+const h = vi.hoisted(() => ({ cors: false, answers: {} as Record<string, unknown>, urls: [] as string[] }));
 vi.mock('@monktv/platform', async () => ({
   lru: (await import('../../platform/src/lru')).lru,
   platform: {
-    get webSecurity() {
-      return h.webSecurity;
+    get cors() {
+      return h.cors;
     },
     fetch: (u: RequestInfo | URL) => {
       const url = String(u);
@@ -44,7 +44,7 @@ const aniskipEp = {
 
 let n = 0;
 beforeEach(() => {
-  h.webSecurity = false;
+  h.cors = false;
   h.answers = {};
   h.urls = [];
 });
@@ -83,8 +83,8 @@ describe('findSegments', () => {
     expect(h.urls[2]).toBe(`${ANISKIP}21/${e}?types=op&types=recap&types=ed&episodeLength=0`);
   });
 
-  it('where browser rules apply (IntroDB sends CORS for its own site only) only ARM and AniSkip are asked; by TMDB id without IMDb', async () => {
-    h.webSecurity = true;
+  it('where CORS applies (IntroDB allows its own site only) only ARM and AniSkip are asked; by TMDB id without IMDb', async () => {
+    h.cors = true;
     const e = ep();
     h.answers[`${ARM}themoviedb?id=37854&include=myanimelist`] = [{ myanimelist: 21 }, { myanimelist: null }];
     h.answers[`${ANISKIP}21/${e}?`] = aniskipEp;
@@ -94,13 +94,13 @@ describe('findSegments', () => {
   });
 
   it('a lazy IMDb id is fetched only when a database will use it', async () => {
-    h.webSecurity = true;
+    h.cors = true;
     const imdb = vi.fn(() => Promise.resolve('tt0388629'));
     expect(await findSegments({ type: 'movie', imdb }, signal())).toEqual([]);
     expect(await findSegments({ type: 'series', imdb, tmdb: 37854, season: 2, episode: 1 }, signal())).toEqual([]);
     expect(imdb).not.toHaveBeenCalled();
     expect(h.urls).toEqual([]);
-    h.webSecurity = false;
+    h.cors = false;
     const e = ep();
     h.answers[`${INTRODB}imdb_id=tt0388629&season=2&episode=${e}`] = introdbEp;
     expect(await findSegments({ type: 'series', imdb, season: 2, episode: e }, signal())).toHaveLength(2);
@@ -108,7 +108,7 @@ describe('findSegments', () => {
   });
 
   it('never guesses an anime season: several MyAnimeList entries, or a season after the first, ask no AniSkip', async () => {
-    h.webSecurity = true;
+    h.cors = true;
     const e = ep();
     h.answers[`${ARM}imdb?id=tt2560140&include=myanimelist`] = [{ myanimelist: 16498 }, { myanimelist: 25777 }];
     expect(await findSegments({ type: 'series', imdb: 'tt2560140', season: 1, episode: e }, signal())).toEqual([]);

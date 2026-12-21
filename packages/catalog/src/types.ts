@@ -193,7 +193,7 @@ export interface Catalog {
    *  apply). Synchronous; loads lazily, a page at a time; its first page is kept like the built-in rows, under `id`. */
   customRow(id: string, def: RowDef): Row | undefined;
   /** Whether rows of this kind work in this build: false for every kind on Cinemeta (TMDB pages and MDBList lists
-   *  are TMDB titles); 'mdblist' false where `platform.webSecurity` (MDBList sends no CORS headers). */
+   *  are TMDB titles); 'mdblist' false where `platform.cors` (MDBList sends no CORS headers). */
   supports(kind: RowDef['kind']): boolean;
   /** The row form's check and preview (also a film's saga on its page): the page's own name in the catalog's language (a TMDB page: the list, the
    *  collection, the person, the company…) and its first page. Throws CatalogError (404: no such page, or a private

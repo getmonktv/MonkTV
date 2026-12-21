@@ -39,7 +39,7 @@ Window {
         backgroundColor: "transparent"
         webChannel: channel
         profile: store
-        // A file: page reads the panels, playlists and catalogs without CORS, as the TV apps do.
+        // A file: page loads remote pictures and streams; reading any server's answer comes from main.cpp's flag.
         settings.localContentCanAccessRemoteUrls: true
         settings.localContentCanAccessFileUrls: true
         settings.playbackRequiresUserGesture: false

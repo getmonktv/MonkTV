@@ -14,7 +14,7 @@ The contract is [src/types.ts](src/types.ts); each ecosystem's conventions are i
 
 From `@monktv/platform`:
 
-- `platform`: the device: `isTV`, `lowEnd`, `look`, `locale`, `webSecurity`, `fetch`, `kv`, `secrets`, `onKey`
+- `platform`: the device: `isTV`, `lowEnd`, `look`, `locale`, `webSecurity`, `cors`, `fetch`, `kv`, `secrets`, `onKey`
   (newest first; `onKey(h, { layer: true })`: an overlay's, before every other handler), `watchKeys`, visibility and
   network, `keepAwake`, `immersive`, `rootBack`, images, `setAppearance`, `ready`, and the optional features below
 - `platform.look`: how the device draws: `idiom`, `material`, `edgeSwipe`, `systemTabs`, and where the system asks
@@ -35,7 +35,7 @@ Optional features are `undefined` where a build has none, so the app shows no co
 `AnimationKit`, `Lru`, the components' props and each feature's options. `@monktv/platform/types` has the same types
 and no implementation, for code that must not pull one in (other packages' contracts, tests).
 
-`@monktv/platform/worker` is the part a web worker can have: `platform` with `name`, `webSecurity`, `fetch`, `kv` and
+`@monktv/platform/worker` is the part a web worker can have: `platform` with `name`, `webSecurity`, `cors`, `fetch`, `kv` and
 `secrets` (the page's own IndexedDB, so both read what the other wrote), and `lru`. No window, React or player. The
 web and TV builds resolve `@monktv/platform` to it inside the sources' sync worker.
 

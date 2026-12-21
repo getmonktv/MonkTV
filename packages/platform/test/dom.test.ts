@@ -354,3 +354,17 @@ it('memory platform: in-memory stores, no keys, always visible and online', asyn
   expect(platform.online).toBe(true);
   expect(platform.onKey(() => true)).toBeTypeOf('function');
 });
+
+describe('cors', () => {
+  it("applies on the web and the TVs; the desktop shell's page reads any server, as native does", async () => {
+    for (const load of [
+      () => import('../src/web'),
+      () => import('../src/tizen'),
+      () => import('../src/webos'),
+      () => import('../src/vidaa'),
+    ])
+      expect((await load()).platform.cors).toBe(true);
+    expect((await import('../src/desktop')).platform.cors).toBe(false);
+    expect((await import('../src/memory')).platform.cors).toBe(false);
+  });
+});

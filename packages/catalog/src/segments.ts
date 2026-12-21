@@ -1,8 +1,8 @@
 // Skip segments (intro, recap, credits) from public databases that need no key, looked up by catalog ids only: IntroDB
 // (api.introdb.app) by IMDb id, for series and films; then, for anime, AniSkip (api.aniskip.com) by the MyAnimeList id
-// that ARM (arm.haglund.dev) maps from the IMDb or TMDB id. IntroDB's API sends no CORS headers for other origins, so
-// only the native apps call it. The catalog does not say which shows are anime, so every first-season episode without
-// IntroDB times is looked up on ARM (ids only).
+// that ARM (arm.haglund.dev) maps from the IMDb or TMDB id. IntroDB's API allows no other origin (CORS), so only
+// the builds whose requests are their own call it (`platform.cors` false: native, desktop). The catalog does not say
+// which shows are anime, so every first-season episode without IntroDB times is looked up on ARM (ids only).
 import { platform } from '@monktv/platform';
 import { createGet } from './http';
 import type { Segment, SegmentQuery } from './types';
@@ -85,7 +85,7 @@ export async function findSegments(q: SegmentQuery, signal: AbortSignal): Promis
     !(Number.isInteger(season) && Number.isInteger(episode) && (season as number) >= 0 && (episode as number) > 0)
   )
     return [];
-  const introDb = !platform.webSecurity;
+  const introDb = !platform.cors;
   const anime = series && season === 1;
   if (!introDb && !anime) return [];
   // A lazy IMDb id is fetched only when IntroDB or ARM (no TMDB id) will use it.

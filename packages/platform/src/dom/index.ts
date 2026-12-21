@@ -31,6 +31,8 @@ interface DomTarget {
   /** The browser's Back (a phone's gesture or button) is the remote's Back: one history entry is kept in front, and
    *  Back leaves the page only while the app would leave (the exit prompt shows). */
   historyBack?: boolean;
+  /** The engine reads any server's answer, CORS or not: the desktop shell turns it off for its own page. */
+  anyOrigin?: boolean;
   /** Default: the app's own chrome. */
   look?: Look;
   /** Speech to text (the web's `dom/speech`); TVs have none. */
@@ -240,6 +242,7 @@ export function domPlatform(t: DomTarget) {
     look: t.look ?? PLAIN,
     locale: (hasDom && navigator.language) || 'en',
     webSecurity: true,
+    cors: !t.anyOrigin,
     ...(t.phoneInput ? { phoneInput: t.phoneInput } : {}),
     ...(t.keyboardOverlay ? { keyboardOverlay: true } : {}),
     listScroll: {},
