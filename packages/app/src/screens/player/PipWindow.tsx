@@ -2,9 +2,9 @@
 // PipWindow). Only the picture, and while the pointer is over it what plays (top left: the name, a series' season,
 // episode and its name), a few controls: the previous episode, 10 s back,
 // play/pause, 10 s forward, the next episode, a title's bar (as the full window's), back to the full window and stop
-// (top right). The next episode is also offered without the pointer, as in the full window: over the credits a Next
-// episode button at the bottom right while they play on, and once the episode ended in the middle, counting down; the
-// window stays small. A press on the picture moves the window, the bottom-right corner sizes it.
+// (top right). Skipping and the next episode are also offered without the pointer, as in the full window: over an
+// intro, a recap or the credits a Skip button at the bottom right (Next episode over credits with a next one), and once
+// the episode ended Next episode in the middle, counting down; the window stays small. A press on the picture moves the window, the bottom-right corner sizes it.
 import { useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useStore } from 'zustand';
@@ -33,9 +33,10 @@ export interface PipWindowProps {
   previous?(): void;
   /** A title: its bar seeks there. */
   seek?(seconds: number): void;
-  /** The next episode without the pointer: over the credits (`seg`: its line runs out with them), or once the episode
-   *  `ended`, counting down when `countdown`. */
-  offer?: { play(): void; seg?: Segment; ended?: boolean; countdown?: boolean };
+  /** Without the pointer, as the full window's Skip: over a segment (`seg`: its line runs out with it), its label. */
+  skip?: { seg: Segment; label: string; press(): void };
+  /** The episode ended: its next one, counting down when `countdown`. */
+  end?: { play(): void; countdown: boolean };
   expand(): void;
   stop(): void;
 }
@@ -43,8 +44,8 @@ export interface PipWindowProps {
 const fill = StyleSheet.absoluteFill;
 /** Between the middle buttons: all five (4 × 36 + 44 + 4 gaps) fit the smallest window, 240 wide (Frame.cpp). */
 const GAP = 12;
-/** Narrower than this, Next episode over the credits takes the bar's place under the pointer: beside it the bar would
- *  have no room left (its two times and the pill take about 300 of it). */
+/** Narrower than this, Skip takes the bar's place under the pointer: beside it the bar would have no room left (its two
+ *  times and the pill take about 300 of it). */
 const BAR_BESIDE = 400;
 /** Where the mouse holds the bar. */
 const drag = (scrub: number | undefined): void => seekTarget.setState({ scrub });
@@ -53,13 +54,13 @@ export function PipWindow(p: PipWindowProps): ReactElement {
   const u = useUi();
   const [over, setOver] = useState(false);
   const dragging = useStore(seekTarget, (s) => s.scrub !== undefined);
-  const ended = !!p.offer?.ended && !p.failure;
+  const ended = !!p.end && !p.failure;
   const shown = over || p.paused || !!p.failure || dragging || ended;
-  const credits =
-    p.offer && !ended && !p.failure ? (
-      <SkipPill compact seg={p.offer.seg} label={p.t.next} focusKey="pip-upnext" onPress={p.offer.play} />
+  const skip =
+    p.skip && !ended && !p.failure ? (
+      <SkipPill compact seg={p.skip.seg} label={p.skip.label} focusKey="pip-skip" onPress={p.skip.press} />
     ) : null;
-  const bar = shown && !!p.seek && !p.failure && !ended && (!credits || u.width >= BAR_BESIDE);
+  const bar = shown && !!p.seek && !p.failure && !ended && (!skip || u.width >= BAR_BESIDE);
   return (
     // The hover is the whole window's, its buttons included (pointer enter and leave: a Pressable's hover would end over
     // a button inside it); the press only the picture's.
@@ -107,8 +108,8 @@ export function PipWindow(p: PipWindowProps): ReactElement {
               <Text variant="caption" numberOfLines={2} style={{ textAlign: 'center', paddingHorizontal: 48 }}>
                 {p.failure}
               </Text>
-            ) : ended && p.offer ? (
-              <Ended offer={p.offer} t={p.t} />
+            ) : ended && p.end ? (
+              <Ended end={p.end} t={p.t} />
             ) : (
               <>
                 {p.previous ? (
@@ -150,16 +151,16 @@ export function PipWindow(p: PipWindowProps): ReactElement {
           <Pressable style={styles.grip} focusable={false} onPressIn={p.frame.resize} />
         </View>
       ) : null}
-      {/* The bar under the pointer, and Next episode over the credits with or without it: one row, so the pointer
-          coming or going never mounts the button again. */}
-      {bar || credits ? (
+      {/* The bar under the pointer, and Skip with or without it: one row, so the pointer coming or going never mounts
+          the button again. */}
+      {bar || skip ? (
         <View style={styles.bar} pointerEvents="box-none">
           <View style={{ flex: 1 }} pointerEvents="box-none">
             {bar && p.seek ? (
               <Position focusKey="pip-bar" onPress={() => p.togglePause?.()} onScrub={drag} onSeek={p.seek} />
             ) : null}
           </View>
-          {credits}
+          {skip ? <View style={{ marginLeft: GAP }}>{skip}</View> : null}
         </View>
       ) : null}
     </View>
@@ -167,12 +168,12 @@ export function PipWindow(p: PipWindowProps): ReactElement {
 }
 
 /** The end: Next episode, and while it counts down the seconds left. */
-function Ended({ offer, t }: { offer: NonNullable<PipWindowProps['offer']>; t: PlayerStrings }): ReactElement {
-  const left = useNextCountdown(!!offer.countdown, offer.play);
+function Ended({ end, t }: { end: NonNullable<PipWindowProps['end']>; t: PlayerStrings }): ReactElement {
+  const left = useNextCountdown(end.countdown, end.play);
   return (
     <View style={{ alignItems: 'center' }}>
-      <SkipPill compact label={t.next} focusKey="pip-upnext" onPress={offer.play} />
-      {offer.countdown ? (
+      <SkipPill compact label={t.next} focusKey="pip-upnext" onPress={end.play} />
+      {end.countdown ? (
         <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: 6 }} testID="pip-upnext-countdown">
           {t.startsIn.replace('{n}', String(left))}
         </Text>

@@ -816,9 +816,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   desktop the window turns small, above other apps, at the bottom right: only the picture, and under the pointer what
   plays at the top left (the name; a series' season, episode and its name), those buttons, a title's bar (as the full
   window's), back to the full window (also Esc) and stop at the top right; a press on the picture moves it, its
-  bottom-right corner sizes it. The next episode comes there too, without the pointer: over the credits a compact Next
-  episode pill at the bottom right (beside the bar under the pointer), and at the end the same pill in the middle with
-  "Starts in 10 s"; the window stays small and the next episode plays in it. The browser's window has no room for
+  bottom-right corner sizes it. Skipping and the next episode come there too, without the pointer: over an intro, a
+  recap or the credits a compact Skip pill at the bottom right (beside the bar under the pointer; Next episode over
+  credits with a next one), and at the end Next episode in the middle with "Starts in 10 s"; the window stays small
+  and the next episode plays in it. The browser's window has no room for
   it: the end brings the page back for the card.
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
   buttons, and never our mark. If a platform cannot, show the still image instead. Every line of HUD text sits on the

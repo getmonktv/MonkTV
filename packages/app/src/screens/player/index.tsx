@@ -648,7 +648,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     [seekTo],
   );
   const skippable = !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && !nextKnown);
-  // Never in the small window (desktop): it shows its own Next episode button (PipWindow), for the pointer.
+  // Never in the small window (desktop): it shows its own Skip (PipWindow), for the pointer.
   const skipAlone = skippable && !hud && !isLocked && seg !== quiet && !small;
   useEffect(() => {
     if (skipAlone) focusSoon(SKIP);
@@ -1650,9 +1650,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {...(hasPrevious && !card ? { previous: playPrevious } : {})}
           {...(seekable ? { seek: seekTo } : {})}
           {...(card
-            ? { offer: { play: playUpNext, ended: true, countdown: autoplay } }
-            : toNext && seg
-              ? { offer: { play: playNextNow, seg } }
+            ? { end: { play: playUpNext, countdown: autoplay } }
+            : skippable && seg
+              ? { skip: { seg, label: toNext ? t.next : t.skip[seg.kind], press: () => pressSkip(seg) } }
               : {})}
           expand={() => void playback.pip(false)}
           stop={() => quit(true)}
