@@ -68,8 +68,8 @@ function rebuild(f: Failure): Error {
   return 'abort' in f ? abortError() : new Error('The sync failed in its worker.');
 }
 
-/** Where a failed request of the worker may not be the server's: a page that is not http(s) (desktop, webOS, Tizen:
- *  file://) may reach other origins where its worker may not, and a browser says the same of that and of a server
+/** Where a failed request of the worker may not be the server's: a page that is not http(s) (webOS, Tizen: file://)
+ *  may reach other origins where its worker may not, and a browser says the same of that and of a server
  *  that is down (`blocked-here`). */
 const pageNotHttp = (): boolean => !/^https?:$/.test((globalThis as { location?: Location }).location?.protocol ?? '');
 

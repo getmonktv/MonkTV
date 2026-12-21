@@ -261,7 +261,7 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     if (timedOut) throw timeoutError('The server did not answer in time.');
     if (e instanceof SourceError) throw e;
     // Browsers report CORS refusals and unreachable servers alike.
-    throw web
+    throw platform.cors
       ? new SourceError('blocked-here', 'The server could not be reached, or it does not allow this app (CORS).')
       : new SourceError('unreachable', 'The server could not be reached.');
   } finally {

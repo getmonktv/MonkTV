@@ -61,11 +61,12 @@ describe('findAll', () => {
 });
 
 describe('browser rules', () => {
-  const p = platform as { webSecurity: boolean; fetch: typeof fetch };
+  const p = platform as { webSecurity: boolean; cors: boolean; fetch: typeof fetch };
   const g = globalThis as { location?: unknown };
-  const saved = { web: p.webSecurity, fetch: p.fetch, location: g.location };
+  const saved = { web: p.webSecurity, cors: p.cors, fetch: p.fetch, location: g.location };
   afterEach(() => {
     p.webSecurity = saved.web;
+    p.cors = saved.cors;
     p.fetch = saved.fetch;
     g.location = saved.location;
   });
@@ -86,15 +87,15 @@ describe('browser rules', () => {
     expect(calls).toEqual([]);
   });
 
-  it('a request the browser refuses (CORS) is blocked-here; elsewhere unreachable', async () => {
+  it('a request the engine refuses (CORS) is blocked-here; where CORS does not apply (native, desktop) unreachable', async () => {
     p.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
     const add = () =>
       addSource({ url: 'http://panel.invalid:8080', user: 'u', pass: 'p' }, new AbortController().signal).catch(
         (x: SourceError) => x.reason,
       );
-    p.webSecurity = true;
+    p.cors = true;
     expect(await add()).toBe('blocked-here');
-    p.webSecurity = false;
+    p.cors = false;
     expect(await add()).toBe('unreachable');
   });
 

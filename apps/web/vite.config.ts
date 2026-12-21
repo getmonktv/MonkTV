@@ -365,6 +365,8 @@ export default defineConfig(({ mode, command }) => {
       // `?look=apple|apple-glass|material` draws a phone's chrome and `?phone=1` stands in for Android TV's phone input:
       // under the dev server and in the e2e tests' build (MONKTV_E2E_BUILD=1), never in a shipped build.
       __MONKTV_DEV_LOOK__: JSON.stringify(command === 'serve' || env.MONKTV_E2E_BUILD === '1'),
+      // The sync worker's platform.cors (the page's comes from its target): apps/desktop turns Chromium's CORS off.
+      __MONKTV_CORS__: JSON.stringify(target !== 'desktop'),
     },
     resolve: {
       conditions: [target, ...defaultClientConditions],
