@@ -56,6 +56,15 @@ describe('title page logic', () => {
     expect(targetOf(show, orderedSeasons(seasons), done, resumeOf(done))).toEqual({ ep: { season: 2, episode: 1 } });
     const mid = { [`${show.id}:2:4`]: entry(`${show.id}:2:4`, { at: 9, season: 2, episode: 4, watched: true }) };
     expect(targetOf(show, orderedSeasons(seasons), mid, resumeOf(mid))).toEqual({ ep: { season: 2, episode: 5 } });
+    // The next one was already half watched when this one was marked.
+    const both = {
+      ...mid,
+      [`${show.id}:2:5`]: entry(`${show.id}:2:5`, { at: 8, season: 2, episode: 5, position: 600, duration: 2400 }),
+    };
+    expect(targetOf(show, orderedSeasons(seasons), both, resumeOf(both))).toEqual({
+      ep: { season: 2, episode: 5 },
+      resume: { position: 600, duration: 2400 },
+    });
   });
 
   it('resumes a movie only past the threshold', () => {

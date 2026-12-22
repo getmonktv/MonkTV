@@ -91,7 +91,7 @@ export function orderedSeasons(seasons: readonly Season[] | undefined): Season[]
 
 /**
  * Movie: resume where the user stopped. Series: the episode watched last, resumed when it is half done, else the one
- * after it; the first episode when nothing was watched. `resumeAt` is user.resumeAt (the same thresholds Play uses).
+ * after it (resumed too, when it was started and the one before marked as watched later); the first episode when nothing was watched. `resumeAt` is user.resumeAt (the same thresholds Play uses).
  */
 export function targetOf(
   title: Pick<Title, 'id' | 'type'>,
@@ -118,12 +118,20 @@ export function targetOf(
   const at = resumeAt(latest.key);
   if (at !== undefined) return { ep, resume: { position: at, duration: latest.duration } };
   if (!latest.watched) return { ep };
+  const next = (season: number, episode: number): Target => {
+    const key = `${prefix}${season}:${episode}`;
+    const from = resumeAt(key);
+    return {
+      ep: { season, episode },
+      ...(from !== undefined ? { resume: { position: from, duration: entries[key]?.duration } } : {}),
+    };
+  };
   const cur = seasons.find((s) => s.number === ep.season);
-  if (cur && ep.episode < cur.episodeCount) return { ep: { season: ep.season, episode: ep.episode + 1 } };
+  if (cur && ep.episode < cur.episodeCount) return next(ep.season, ep.episode + 1);
   const later = regular.find((s) => s.number > ep.season);
-  if (later) return { ep: { season: later.number, episode: 1 } };
+  if (later) return next(later.number, 1);
   // Season unknown to the catalog: the next number; the last episode of the show: from the start again.
-  return cur ? { ep: first } : { ep: { season: ep.season, episode: ep.episode + 1 } };
+  return cur ? { ep: first } : next(ep.season, ep.episode + 1);
 }
 
 export interface Shown {

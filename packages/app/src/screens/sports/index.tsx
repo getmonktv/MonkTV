@@ -211,11 +211,14 @@ export default function SportsScreen({
       {room === undefined ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
           {u.tv || !pushed ? null : <BackButton testID="sports-back" />}
-          <PageTitle
-            title={t.title}
-            right={u.stacked ? undefined : dayRow}
-            style={{ flex: 1, marginLeft: u.tv || !pushed ? 0 : 8 }}
-          />
+          {u.stacked ? (
+            // A phone's page with Back: a plain heading level with the button.
+            <Text variant="heading" accessibilityRole="header" style={{ flex: 1, marginLeft: pushed ? 8 : 0 }}>
+              {t.title}
+            </Text>
+          ) : (
+            <PageTitle title={t.title} right={dayRow} style={{ flex: 1, marginLeft: u.tv || !pushed ? 0 : 8 }} />
+          )}
         </View>
       ) : null}
       {room === undefined && !u.stacked ? null : dayRow}
