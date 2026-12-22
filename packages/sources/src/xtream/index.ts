@@ -10,7 +10,7 @@ import { formatOfExt, isSeparator } from '../core/match';
 import { described, fromProbe } from '../core/media';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
-import { kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
+import { forget, kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
 import { brand } from '../core/url';
 import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
@@ -314,6 +314,7 @@ export function open(entry: SourceEntry): Source {
         if (
           cached &&
           cached.v === 2 &&
+          cached.eps.length &&
           cached.stamp === row.stamp &&
           (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)
         )
@@ -321,7 +322,8 @@ export function open(entry: SourceEntry): Source {
         const l = await login();
         const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
         const eps: EpisodeRow[] = [];
-        const groups = obj(j.episodes);
+        // Seasons 0, 1, 2… come as a list of lists: PHP writes an array numbered from 0 so.
+        const groups: J = Array.isArray(j.episodes) ? { ...j.episodes } : obj(j.episodes);
         for (const season of Object.keys(groups)) {
           const g = groups[season];
           if (!Array.isArray(g)) continue;
@@ -343,6 +345,11 @@ export function open(entry: SourceEntry): Source {
             if (Object.keys(info).length) ep.info = info;
             eps.push(ep);
           }
+        }
+        // None is asked again at the next Play, not kept until the provider changes the series.
+        if (!eps.length) {
+          forget(id, `si:${sid}`);
+          return eps;
         }
         const value: { stamp?: string; at: number; eps: EpisodeRow[]; v: number } = { at: Date.now(), eps, v: 2 };
         if (row.stamp) value.stamp = row.stamp;

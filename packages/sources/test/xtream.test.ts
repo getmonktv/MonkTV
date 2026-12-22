@@ -199,6 +199,32 @@ describe('a synced panel', () => {
     expect(m.stats().apiByAction.get_series_info).toBe(1);
   });
 
+  it('reads seasons numbered from 0, which come as a list of lists, and asks again a series that came empty', async () => {
+    const cat = m.fixture().catalog;
+    // Not the series of the other test: its episodes are kept.
+    let s = 0;
+    while (!(Number(cat.seriesRow!(s).tmdb) > 0)) s++;
+    while (!(Number(cat.seriesRow!(++s).tmdb) > 0));
+    const q = {
+      type: 'series' as const,
+      tmdb: Number(cat.seriesRow!(s).tmdb),
+      titles: [String(cat.seriesName!(s).title)],
+    };
+    const ep = (id: number, n: number) => ({ id, episode_num: n, title: `Ep ${id}`, container_extension: 'mkv' });
+    const orig = platform.fetch;
+    let episodes: unknown = [];
+    (platform as { fetch: typeof fetch }).fetch = async (u, i) =>
+      /get_series_info/.test(String(u)) ? Response.json({ episodes }) : orig(u, i);
+    try {
+      expect(await src.find({ ...q, season: 1, episode: 2 }, signal())).toEqual([]);
+      episodes = [[ep(901, 1)], [ep(911, 1), ep(912, 2)]];
+      expect((await src.find({ ...q, season: 1, episode: 2 }, signal())).map((c) => c.key)).toEqual(['e:912.mkv']);
+      expect(await src.find({ ...q, season: 2, episode: 1 }, signal())).toEqual([]);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+
   it('builds the stream without asking the panel anything', async () => {
     const id = (await allChannels(src))[3]!.id;
     const a = await src.stream(id, signal(), { ts: true });
