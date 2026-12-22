@@ -39,7 +39,7 @@ export function CommunityPage(): ReactElement {
   }, [list, query]);
   const gap = u.size(12, 24);
   return (
-    <Page header={{ title: t.community, close: true }} narrow testID="settings-community">
+    <Page header={{ title: t.community, close: true }} testID="settings-community">
       <TextField
         label={t.communitySearch}
         value={query}

@@ -87,7 +87,7 @@ export function KindPage({
 }): ReactElement {
   const t = useStrings(strings);
   return (
-    <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
+    <Page header={{ title: t.addTitle, close: true }} form testID="settings-chooser">
       <KindList focus={focus} onPick={onPick} />
     </Page>
   );

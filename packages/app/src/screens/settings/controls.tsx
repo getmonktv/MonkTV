@@ -1,11 +1,11 @@
 // Settings pieces: a pushed page (header and its scrolling column), a full-screen form, a phone form's key bar and the
 // button to the app. The dialogs and section captions every screen uses are the kit's (ui/Dialogs, ui/Group).
 import { type ReactElement, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { config } from '../../config';
 import { useStrings } from '../../i18n';
-import { Button, Header, KeyboardRoom, ScrollPage, color, useUi, type HeaderProps } from '../../ui';
+import { Button, Header, KeyboardRoom, ScrollPage, color, useUi, type HeaderProps, type Ui } from '../../ui';
 import { strings as playerStrings } from '../player/strings';
 import { useFrame } from '../../shell/screen';
 
@@ -14,28 +14,33 @@ export const after = (f: () => void): void => {
   requestAnimationFrame(() => requestAnimationFrame(f));
 };
 
+/** A form's column: 1000 wide in the middle of a wide screen, whose menu is away. */
+const formColumn = (u: Ui): ViewStyle => ({
+  paddingHorizontal: u.gutter,
+  ...(u.stacked ? {} : { width: '100%', maxWidth: u.px(1000) + 2 * u.gutter, alignSelf: 'center' }),
+});
+
 /** A pushed settings page: the header (Back on touch), then its column. `list`: the children scroll themselves (a long
  *  virtualized list) and fill the rest. */
 export function Page({
   header,
   children,
   list,
-  narrow,
+  form,
   testID,
 }: {
   header: HeaderProps;
   children: ReactNode;
   list?: boolean;
-  /** A form's column (1000 instead of 1240 on wide screens). */
-  narrow?: boolean;
+  /** A form's column: a page without the menu (the chooser of what to add). */
+  form?: boolean;
   testID: string;
 }): ReactElement {
   const frame = useFrame();
   const u = frame.u;
-  const column = {
-    paddingHorizontal: u.gutter,
-    maxWidth: u.stacked ? undefined : u.px(narrow ? 1000 : 1240) + 2 * u.gutter,
-  };
+  const column = form
+    ? formColumn(u)
+    : { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1240) + 2 * u.gutter };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
       <View style={{ flex: 1 }} testID={testID}>
@@ -72,7 +77,7 @@ export function FormPage({
 }): ReactElement {
   const u = useUi();
   const gap = u.size(12, 24);
-  const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
+  const column = formColumn(u);
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
       <KeyboardRoom style={{ flex: 1 }} testID={testID}>
