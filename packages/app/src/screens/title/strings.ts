@@ -15,9 +15,8 @@ export interface TitleStrings {
   play: string;
   /** {ep}: the episode code. */
   playEpisode: string;
-  /** {t}: where it stopped, "46:55". */
   continue: string;
-  /** {ep}: the episode code; {t}: where it stopped. */
+  /** {ep}: the episode code. */
   continueEpisode: string;
   /** {t}: a duration. */
   left: string;
@@ -28,6 +27,8 @@ export interface TitleStrings {
   addWatchlist: string;
   inWatchlist: string;
   addToList: string;
+  /** The same on a touch tile, whose words fit one line. */
+  lists: string;
   streamsOn: string;
   justWatch: string;
   /** {n}: the season number. */
@@ -75,8 +76,8 @@ export const strings: Dict<TitleStrings> = {
   en: {
     play: 'Play',
     playEpisode: 'Play {ep}',
-    continue: 'Resume {t}',
-    continueEpisode: 'Resume {ep} at {t}',
+    continue: 'Resume',
+    continueEpisode: 'Resume {ep}',
     left: '{t} left',
     sources: 'Sources',
     markWatched: 'Mark as watched',
@@ -85,6 +86,7 @@ export const strings: Dict<TitleStrings> = {
     addWatchlist: 'Watchlist',
     inWatchlist: 'In Watchlist',
     addToList: 'Add to list',
+    lists: 'Lists',
     streamsOn: 'Streams on {names}',
     justWatch: 'Source: JustWatch',
     season: 'Season {n}',
@@ -133,8 +135,8 @@ export const strings: Dict<TitleStrings> = {
   it: {
     play: 'Riproduci',
     playEpisode: 'Riproduci {ep}',
-    continue: 'Riprendi {t}',
-    continueEpisode: 'Riprendi {ep} da {t}',
+    continue: 'Riprendi',
+    continueEpisode: 'Riprendi {ep}',
     left: 'Mancano {t}',
     sources: 'Fonti',
     markWatched: 'Segna come visto',
@@ -143,6 +145,7 @@ export const strings: Dict<TitleStrings> = {
     addWatchlist: 'Da guardare',
     inWatchlist: 'Nella lista',
     addToList: 'Aggiungi a una lista',
+    lists: 'Liste',
     streamsOn: 'In streaming su {names}',
     justWatch: 'Fonte: JustWatch',
     season: 'Stagione {n}',

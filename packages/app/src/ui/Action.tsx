@@ -2,7 +2,7 @@
 // alone at rest (what plays: a raised fill with its name and the Play glyph) that fills and shows its name beside the
 // icon while it has the focus or the mouse, Seal for what plays and solid for the rest, with the ring and ×1.05. With
 // touch: ActionPill (the two main actions side by side: Play solid with the Play glyph, the other the surface with a
-// line2 edge) and ActionTile (a wash disc over a two-line caption, solid when on).
+// line2 edge) and ActionTile (a wash disc over a caption, solid when on).
 import { Fragment, memo, useCallback, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { platform } from '../platform';
@@ -61,7 +61,7 @@ const styles = themed((u) => ({
   },
   disc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const },
   tileIcon: 22,
-  tileLabel: { marginTop: 6, minHeight: 32, fontSize: 12, lineHeight: 16, textAlign: 'center' as const },
+  tileLabel: { marginTop: 6, fontSize: 12, lineHeight: 16, textAlign: 'center' as const },
   // The block: at most 560 wide and centred (tablets); the pills 10 apart, the tiles 10 below and 4 apart, what
   // follows 18 below.
   rows: { width: '100%' as const, maxWidth: 560, alignSelf: 'center' as const, marginBottom: 18 },
@@ -74,6 +74,8 @@ const styles = themed((u) => ({
 export interface ActionProps {
   icon: IconName;
   label: string;
+  /** What a screen reader says, where a tile's label is cut short ("Lists"). */
+  a11y?: string;
   onPress(): void;
   focusKey: string;
   testID: string;
@@ -223,6 +225,7 @@ export const ActionPill = memo(function ActionPill({
 export const ActionTile = memo(function ActionTile({
   icon,
   label,
+  a11y,
   onPress,
   focusKey,
   testID,
@@ -250,7 +253,7 @@ export const ActionTile = memo(function ActionTile({
       onPressOut={onPressOut}
       ripple="bounded"
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={a11y ?? label}
       aria-pressed={on}
       aria-disabled={off}
       testID={testID}
@@ -259,7 +262,6 @@ export const ActionTile = memo(function ActionTile({
       <View style={[st.disc, { backgroundColor: off ? p.card : on ? p.solid : p.wash }]}>
         <Icon name={icon} size={st.tileIcon} color={off ? p.ash : on ? p.onSolid : p.bone} />
       </View>
-      {/* Two lines always: the row keeps its height however the labels wrap. */}
       <Text variant="caption" tone={on && !off ? 'bone' : 'ash'} numberOfLines={2} style={st.tileLabel}>
         {label}
       </Text>

@@ -70,7 +70,7 @@ export interface HeaderProps {
   frame: Frame;
   /** The media box: the header keeps its place free. */
   box: HeroBox;
-  /** Play's label, with what it plays ("Resume 46:55", "Play S1 E1"). */
+  /** Play's label, with what it plays ("Resume S2 E5", "Play S1 E1"). */
   playLabel: string;
   /** How many of the user's sources have it, once every one answered ("Sources · 3"). */
   sources?: number;
@@ -106,7 +106,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const catalog = useCatalog();
   const logo = detail ? detail.logo : catalog.knownLogo(title.id);
   const overview = detail?.overview || title.overview;
-  // Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state.
+  // Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state. A tile's words fit
+  // one line: its icon and fill say whether it is on.
   const play: ActionProps = {
     icon: 'play',
     label: playLabel,
@@ -135,7 +136,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       ? [
           {
             icon: watched ? 'check' : 'eye',
-            label: watched ? t.watched : t.markWatched,
+            label: watched || touch ? t.watched : t.markWatched,
+            a11y: watched ? t.watched : t.markWatched,
             on: !!watched,
             onPress: p.onWatched,
             focusKey: 'title-watched',
@@ -151,7 +153,14 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       focusKey: 'title-fav',
       testID: 'title-fav',
     },
-    { icon: 'list-add', label: t.addToList, onPress: p.onLists, focusKey: 'title-lists', testID: 'title-lists' },
+    {
+      icon: 'list-add',
+      label: touch ? t.lists : t.addToList,
+      a11y: t.addToList,
+      onPress: p.onLists,
+      focusKey: 'title-lists',
+      testID: 'title-lists',
+    },
   ];
   const actions = touch ? (
     <FocusGroup focusKey="title-actions" onInside={p.onActions}>

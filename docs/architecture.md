@@ -633,7 +633,7 @@ versions.
   hero art); on a phone it runs under the status bar with Back over it, a TV has no Back button. The actions are
   `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills solid (Seal for what plays) and
   shows its name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
-  label says where it starts ("Resume 46:55", "Play S1 E3").
+  label says what it plays ("Resume S2 E5", "Play S1 E3").
 - **Opening a title** (drawn from what is in memory, then merged): `state/app.ts` `warmTitle` is
   called for the title the user rests on (`ui/Poster.tsx` `TitleNote`: a card focused at rest, or held by a finger
   80 ms, `HeldCell` in grids; a fling never) and by `openTitle` at the press, which every screen reaches through

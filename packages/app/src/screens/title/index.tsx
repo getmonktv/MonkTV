@@ -9,7 +9,7 @@ import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type Scrol
 import type { Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
-import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
+import { episodeCode, formatRuntime, useLang } from '../../i18n';
 import { nav, useKey, useLatest, type Params } from '../../nav';
 import { lru, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
@@ -622,16 +622,13 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     );
   }
 
-  // What Play plays, and from where ("Resume 46:55", "Resume S1 E2 at 12:30", "Play S1 E3").
+  // What Play plays ("Resume", "Resume S1 E2", "Play S1 E3"); the line above it says how much is left.
   const resume = target.resume;
-  const at = resume ? clock(resume.position) : '';
   const playLabel =
     series && target.ep
-      ? (resume ? t.continueEpisode : t.playEpisode)
-          .replace('{ep}', episodeCode(target.ep.season, target.ep.episode))
-          .replace('{t}', at)
+      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', episodeCode(target.ep.season, target.ep.episode))
       : resume
-        ? t.continue.replace('{t}', at)
+        ? t.continue
         : t.play;
   const castLoading = !detail && !failed;
   // The art: the card's backdrop until the detail answers (the same URL, warmed when the card was rested on or opened).
