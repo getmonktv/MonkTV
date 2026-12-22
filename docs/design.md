@@ -685,7 +685,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   (`WideCell`, card rules) with the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a
   held card has Home's menu; no Filters (its order is the point); empty: its own quiet line ("Nothing to continue").
   Home keeps its row.
-- **Hide unavailable** (Settings › Sources, a switch under the Play order, "Hide unavailable titles"; per
+- **Hide unavailable** (Settings › Sources, a switch under the Play order, parted from it, once there is a source, "Hide unavailable titles"; per
   profile, off by default, on every device): catalog lists leave out the titles the device knows none of the sources
   has, wherever titles show (Home's rows and billboard, Movies and Series with View all and the filtered grid, Search
   and Discover, a person, a service, the title page's saga and More like this), never the Library, My list or Continue

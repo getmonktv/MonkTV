@@ -282,7 +282,11 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
           {t.playEmpty}
         </Text>
       )}
-      <SettingSwitch name="hideMissing" label={t.hideMissing} id="src-hide-missing" />
+      {plays.length ? (
+        <View style={{ marginTop: u.size(12, 24) }}>
+          <SettingSwitch name="hideMissing" label={t.hideMissing} id="src-hide-missing" />
+        </View>
+      ) : null}
       <Section label={t.extras} testID="src-extras" />
       <Group>
         {extras.map((e, i) => (
@@ -301,8 +305,6 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
             onSetUp={setSetting}
           />
         ))}
-      </Group>
-      <Group>
         <Line
           label={t.torrServer}
           value={torrServer || t.torrServerOff}
