@@ -6,12 +6,13 @@ import { StyleSheet, View, type GestureResponderEvent, type HostInstance } from 
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
-import { clock, episodeCode, formatTime, useLang, useStrings } from '../../i18n';
+import { clock, episodeCode, formatRuntime, formatTime, useLang, useStrings } from '../../i18n';
 import { usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
 import { getCatalog } from '../../state';
 import type { EpisodeRef } from '../../play';
 import { orderedSeasons } from '../title/logic';
+import { strings as liveStrings } from '../../live/strings';
 import { strings as titleStrings } from '../title/strings';
 import {
   tabular,
@@ -753,7 +754,7 @@ export const LiveBadge = memo(function LiveBadge(): ReactElement {
   );
 });
 
-/** The programme on air where the picture is (behind live counted): its line and "12:04 / 45:00". Ticks each second
+/** The programme on air where the picture is (behind live counted): its line and "33 min left". Moves every 10 s
  *  while `on`. */
 export const LiveLine = memo(function LiveLine({
   start,
@@ -765,12 +766,13 @@ export const LiveLine = memo(function LiveLine({
   on: boolean;
 }): ReactElement {
   const u = useUi();
+  const t = useStrings(liveStrings);
   const behind = usePlayback((s) => Math.floor(s.behind));
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
     if (!on) return undefined;
     setNow(Date.now() / 1000);
-    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
+    const id = setInterval(() => setNow(Date.now() / 1000), 10_000);
     return () => clearInterval(id);
   }, [on]);
   const total = Math.max(1, end - start);
@@ -786,7 +788,7 @@ export const LiveLine = memo(function LiveLine({
         style={{ marginLeft: u.size(10, 20), ...tabular }}
         testID="player-programme-time"
       >
-        {`${clock(Math.floor(at))} / ${clock(total)}`}
+        {t.left.replace('{t}', formatRuntime(Math.max(1, Math.ceil((total - at) / 60))))}
       </Text>
     </View>
   );
