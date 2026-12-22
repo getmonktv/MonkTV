@@ -181,6 +181,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
       onLongPress={ctx.onLongPress && (() => ctx.onLongPress?.(item, pos))}
       onPressIn={held.onPressIn}
       onPressOut={held.onPressOut}
+      wash={false}
       style={{ width: ctx.width, marginRight: ctx.gap }}
       accessibilityRole="button"
       testID={`${ctx.focus.prefix}-${pos}`}

@@ -412,9 +412,6 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
             <Text variant="heading" numberOfLines={1} accessibilityRole="header">
               {label}
             </Text>
-            <Text variant="caption" tone="ash">
-              {plural(rows.length, lang, t.channels)}
-            </Text>
           </View>
           <View style={{ flex: 1 }}>{list}</View>
         </View>

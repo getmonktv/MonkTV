@@ -183,7 +183,7 @@ export interface PlayDeps {
   /** Runs right before every open (stops a sync): the open asks its source nothing until it resolves. */
   beforeOpen?(): void | Promise<void>;
   catalog?(): Catalog;
-  /** Settings › Playback "Warn if the account is busy". Read at every open. Default: true. */
+  /** Settings › Playback "Warn if the account is in use". Read at every open. Default: true. */
   checkInUse?(): boolean;
   /** Settings › Playback's limits of the automatic pick and its quality filters. Read at every walk. Default: none. */
   pick?(): PickPrefs;

@@ -285,7 +285,7 @@ function LineBody({
         </View>
       ) : null}
       {checked !== undefined ? <Switch on={checked} /> : null}
-      {selected !== undefined ? (
+      {selected || (selected !== undefined && !chevron) ? (
         <View style={st.check}>{selected ? <Icon name="check" size={u.size(22, 32)} color={p.bone} /> : null}</View>
       ) : null}
     </>

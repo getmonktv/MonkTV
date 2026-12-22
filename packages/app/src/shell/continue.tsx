@@ -3,14 +3,14 @@
 // page, a series' on that episode's season), the Watchlist, watched, lists, and taking it off Continue watching. A tap
 // plays it (the screen's `useStartTitle`).
 import { useMemo, type ReactElement } from 'react';
-import { episodeCode, useStrings } from '../i18n';
+import { episodeCode, formatRuntime, useStrings } from '../i18n';
 import { minutesLeft, user, type ContinueEntry, type UserEntry } from '../state';
 import type { CardItem } from '../ui';
 import { CardMenu } from './CardMenu';
 
 const strings = {
-  en: { nextEpisode: 'Next episode', minLeft: '{n} min left' },
-  it: { nextEpisode: 'Prossimo episodio', minLeft: 'ancora {n} min' },
+  en: { nextEpisode: 'Next episode', left: '{t} left' },
+  it: { nextEpisode: 'Prossimo episodio', left: 'Mancano {t}' },
 };
 
 /** "S2 E5" for an episode. */
@@ -33,7 +33,7 @@ export function useContinueCards(cont: readonly ContinueEntry[], large = false):
           backdrop: large ? x.backdrop : undefined,
           mark: x.logo,
           sub:
-            [episodeLabel(e), e.upNext ? t.nextEpisode : left ? t.minLeft.replace('{n}', String(left)) : undefined]
+            [episodeLabel(e), e.upNext ? t.nextEpisode : left ? t.left.replace('{t}', formatRuntime(left)) : undefined]
               .filter(Boolean)
               .join(' · ') || undefined,
           progress: e.duration && e.position ? e.position / e.duration : undefined,

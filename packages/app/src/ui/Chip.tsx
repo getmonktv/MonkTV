@@ -4,7 +4,7 @@
 // `note` says something over a picture (a scrim pill, Paper caption: a card's date, the preview's "Waiting"). Only the
 // stamps are red.
 import { memo, type ReactElement } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { Bleed, Focusable } from './press';
 import { color, font, media, usePalette, useUi, type Ui } from './theme';
@@ -87,8 +87,8 @@ export const Chip = memo(function Chip({
   );
 });
 
-/** A chip row's chip (docs/design.md › Chip / filter): filters, recent searches, a search's scope. Rest: a wash (a
- *  TV: raised with its line edge); focused: the ring (a remote's focus also fills it solid); set (`on`): its value as the label, a 1.5 px text edge
+/** A chip row's chip (docs/design.md › Chip / filter): filters, recent searches, a search's scope. Rest: a wash (wide
+ *  screens and TVs, where it may lie over art: raised with its line edge); focused: the ring (a remote's focus also fills it solid); set (`on`): its value as the label, a 1.5 px text edge
  *  on washHi. A chevron when it opens choices, a × when pressing it takes it away; faded (`dim`) when it does nothing
  *  here. */
 export function FilterChip(p: {
@@ -125,28 +125,32 @@ export function FilterChip(p: {
         marginBottom: u.size(0, 10),
         borderRadius: r,
         borderWidth: on ? 1.5 : 1,
-        borderColor: on ? color.bone : u.tv ? color.hairline : 'transparent',
-        backgroundColor: on ? color.cardFocus : u.tv ? color.card : color.wash,
-        opacity: p.dim ? 0.45 : 1,
+        borderColor: on ? color.bone : u.stacked ? 'transparent' : color.hairline,
+        backgroundColor: on && u.stacked ? color.cardFocus : u.stacked ? color.wash : color.card,
       }}
     >
       {(focused) => {
         // A remote's focus flips the fill; a keyboard's is the ring alone.
         const flip = focused && u.tv;
         const fg = flip ? color.onSolid : color.bone;
+        // The words alone fade: the fill still covers what is under it.
+        const opacity = p.dim ? 0.45 : 1;
         return (
           <>
+            {on && !u.stacked ? (
+              <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundColor: color.cardFocus }]} />
+            ) : null}
             {flip ? <Bleed color={color.solid} radius={r} /> : null}
             {p.icon ? (
-              <View style={{ marginRight: u.size(6, 8) }}>
+              <View style={{ marginRight: u.size(6, 8), opacity }}>
                 <Icon name={p.icon} size={u.size(16, 22)} color={fg} />
               </View>
             ) : null}
-            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.size(180, 320), color: fg }}>
+            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.size(180, 320), color: fg, opacity }}>
               {p.label}
             </Text>
             {p.chevron || p.close ? (
-              <View style={{ marginLeft: u.size(4, 6) }}>
+              <View style={{ marginLeft: u.size(4, 6), opacity }}>
                 <Icon name={p.close ? 'close' : 'chevron-down'} size={u.size(14, 20)} color={fg} />
               </View>
             ) : null}

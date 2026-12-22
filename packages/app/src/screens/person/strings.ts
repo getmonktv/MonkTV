@@ -37,7 +37,7 @@ export const strings: Dict<{
   },
   it: {
     biography: 'Biografia',
-    knownFor: 'Noto per',
+    knownFor: 'Titoli più noti',
     filmography: 'Filmografia',
     director: 'Regia',
     failed: 'Questa pagina non si è caricata. Controlla la connessione e riprova.',

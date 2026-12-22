@@ -253,11 +253,10 @@ test.describe('phone', () => {
         await page.getByTestId(`tv-list-${i}`).click({ delay: 0 });
         await page.waitForTimeout(20);
       }
-      await expect(page.getByTestId('live-row-2')).toContainText('Live', { timeout: 15_000 });
+      await expect(page.getByTestId('live-num-2-seal')).toBeVisible({ timeout: 15_000 });
       await expectVideoPlays(page, 1);
       await oneStream();
       // The channel on air has its number sealed; the others keep a plain square.
-      await expect(page.getByTestId('live-num-2-seal')).toBeVisible();
       await expect(page.getByTestId('live-num-1')).toBeVisible();
       await expect(page.locator('[data-testid^="live-num-"][data-testid$="-seal"]')).toHaveCount(1);
       await shot(page, 'T1-sealed');
@@ -271,7 +270,7 @@ test.describe('phone', () => {
       await page.getByTestId('player-back').click();
       await expect(page.getByTestId('screen-tv')).toBeVisible();
       await expect(page.getByTestId('tv-mini')).toBeVisible();
-      await expect(page.getByTestId('live-row-2')).toContainText('Live');
+      await expect(page.getByTestId('live-num-2-seal')).toBeVisible();
       await expectVideoPlays(page, 1);
       expect((await stats()).streamOpens).toBe(opens);
       await shot(page, 'T1-back');
@@ -397,7 +396,6 @@ test.describe('TV', () => {
     await expect.poll(() => focusedTestId(page)).toMatch(/^sports-row-[01]$/);
     await expect(page.getByTestId('sports-big-0')).toHaveText('1–0');
     await expect(page.getByTestId('sports-row-0')).toContainText("67'");
-    await expect(page.getByTestId('sports-row-0')).toContainText('Live');
     await expect(page.getByTestId('sports-list')).toContainText('Granito Grand Prix');
     await expect(page.getByTestId('sports-list')).toContainText('Mirto – Quarzo');
     await shot(page, 'T20-sports');
@@ -449,7 +447,7 @@ test.describe('TV', () => {
     await expect(page.getByTestId('match-pitch')).toContainText('Granito · 4-3-3');
     await expect(page.getByTestId('match-stat').first()).toContainText('Possession');
     await expect(page.getByTestId('match-moment-0')).toContainText('Mario Granito');
-    await expect(page.getByTestId('match-moment-2')).toContainText('on for Ivo Salice');
+    await expect(page.getByTestId('match-moment-2')).toContainText('On for Ivo Salice');
     await expect.poll(() => focusedTestId(page)).toBe('match-watch-0');
     await shot(page, 'T21-match');
     // Down walks what happened; the page follows.

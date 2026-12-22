@@ -124,7 +124,10 @@ export function WordSwitch<T extends string>({
                         fill={p.bone}
                       />
                     ) : on ? (
-                      <Brush kind="word" width="100%" height={s.h} color={p.bone} />
+                      // Out of the layout: the word alone sets the width.
+                      <View style={StyleSheet.absoluteFill}>
+                        <Brush kind="word" width="100%" height={s.h} color={p.bone} />
+                      </View>
                     ) : null}
                   </View>
                 </View>

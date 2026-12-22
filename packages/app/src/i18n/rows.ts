@@ -41,8 +41,8 @@ const NAMES: Dict<Record<string, string>> = {
     upcoming: 'In arrivo',
     'featured-movie': 'Film molto apprezzati',
     'featured-series': 'Serie molto apprezzate',
-    'new-movie': 'Film nuovi',
-    'new-series': 'Serie nuove',
+    'new-movie': 'Nuovi film',
+    'new-series': 'Nuove serie',
   },
 };
 

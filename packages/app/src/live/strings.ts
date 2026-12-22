@@ -14,7 +14,7 @@ export interface LiveStrings {
   noGuide: string;
   noGuideShort: string;
   guideLoading: string;
-  minLeft: string;
+  left: string;
   full: string;
   stop: string;
   resume: string;
@@ -47,7 +47,6 @@ export interface LiveStrings {
     noCatchup: string;
     dayEmpty: string;
     now: string;
-    nowAt: string;
   };
 }
 
@@ -61,11 +60,11 @@ export const strings: Dict<LiveStrings> = {
     addSource: 'Add a source',
     loading: 'Loading channels',
     emptyGroup: 'No channels here.',
-    allHidden: 'Every group of {source} is hidden.',
+    allHidden: 'Every category of {source} is hidden.',
     noGuide: 'No guide for this channel',
     noGuideShort: 'No guide',
     guideLoading: 'Loading the guide',
-    minLeft: '{n} min left',
+    left: '{t} left',
     full: 'Full screen',
     stop: 'Stop',
     resume: 'Play again',
@@ -82,7 +81,7 @@ export const strings: Dict<LiveStrings> = {
     categories: 'Categories',
     filterCategories: 'Filter categories',
     noCategoryMatch: 'No category matches “{q}”.',
-    manageGroups: 'Hide or reorder groups',
+    manageGroups: 'Hide or reorder categories',
     programmes: 'Schedule',
     today: 'Today',
     tomorrow: 'Tomorrow',
@@ -98,7 +97,6 @@ export const strings: Dict<LiveStrings> = {
       noCatchup: 'This channel does not keep past programmes.',
       dayEmpty: 'Nothing listed for this day.',
       now: 'Now',
-      nowAt: 'now {time}',
     },
     categoryA11y: '{category}, {count}',
   },
@@ -111,11 +109,11 @@ export const strings: Dict<LiveStrings> = {
     addSource: 'Aggiungi una fonte',
     loading: 'Caricamento dei canali',
     emptyGroup: 'Nessun canale qui.',
-    allHidden: 'Tutti i gruppi di {source} sono nascosti.',
+    allHidden: 'Tutte le categorie di {source} sono nascoste.',
     noGuide: 'Nessuna guida per questo canale',
     noGuideShort: 'Nessuna guida',
     guideLoading: 'Guida in caricamento',
-    minLeft: 'Mancano {n} min',
+    left: 'Mancano {t}',
     full: 'Schermo intero',
     stop: 'Interrompi',
     resume: 'Riprendi',
@@ -132,7 +130,7 @@ export const strings: Dict<LiveStrings> = {
     categories: 'Categorie',
     filterCategories: 'Filtra le categorie',
     noCategoryMatch: 'Nessuna categoria corrisponde a «{q}».',
-    manageGroups: 'Nascondi o riordina i gruppi',
+    manageGroups: 'Nascondi o riordina le categorie',
     programmes: 'Programmi',
     today: 'Oggi',
     tomorrow: 'Domani',
@@ -148,7 +146,6 @@ export const strings: Dict<LiveStrings> = {
       noCatchup: 'Questo canale non conserva i programmi passati.',
       dayEmpty: 'Nessun programma in guida per questo giorno.',
       now: 'Adesso',
-      nowAt: 'ora {time}',
     },
     categoryA11y: '{category}, {count}',
   },

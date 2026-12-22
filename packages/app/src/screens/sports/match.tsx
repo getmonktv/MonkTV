@@ -173,7 +173,6 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
                   label={m.who}
                   note={`${m.kind === 'sub' && m.also ? t.inFor.replace('{name}', m.also) : t.kinds[m.kind]} · ${sideName(m.side)}`}
                   value={m.clock}
-                  icon={m.kind === 'goal' || m.kind === 'penalty' || m.kind === 'own-goal' ? 'sport' : undefined}
                   onPress={() => undefined}
                   focusKey={`match-moment-${i}`}
                   testID={`match-moment-${i}`}

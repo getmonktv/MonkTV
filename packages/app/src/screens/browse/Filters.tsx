@@ -8,17 +8,7 @@ import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { useCatalog } from '../../state';
-import {
-  Button,
-  FocusGroup,
-  MenuOverlay,
-  setFocus,
-  useUi,
-  FilterChip,
-  Segmented,
-  type IconName,
-  Section,
-} from '../../ui';
+import { Button, FocusGroup, MenuOverlay, setFocus, useUi, FilterChip, Segmented, Section } from '../../ui';
 import { useGenres } from './data';
 import {
   CERTS,
@@ -106,7 +96,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   // A chip opens its filter's dialog (a chevron; nothing when dimmed), unless it does `press` itself.
   const chip = (
     id: string,
-    icon: IconName,
     label: string,
     value: string | undefined,
     on: boolean,
@@ -116,7 +105,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     <FilterChip
       key={id}
       id={`${prefix}-f-${id}`}
-      icon={icon}
       label={on && value ? value : label}
       a11y={on && value ? `${label}: ${value}` : label}
       on={on}
@@ -132,7 +120,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const chips: ReactElement[] = [
     chip(
       'genre',
-      'movies',
       t.genre,
       f.genres
         .map((id) => genres.find((g) => g.id === id)?.name)
@@ -140,18 +127,17 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
         .join(', '),
       f.genres.length > 0,
     ),
-    chip('sort', 'list', t.sort, f.sort && t.sorts[f.sort], !!f.sort),
-    chip('rating', 'star', t.rating, ratingValue, !!rating),
+    chip('sort', t.sort, f.sort && t.sorts[f.sort], !!f.sort),
+    chip('rating', t.rating, ratingValue, !!rating),
     chip(
       'year',
-      'guide',
       t.year,
       f.year ? String(f.year) : f.decade ? decadeName(t, f.decade, year) : undefined,
       !!(f.year || f.decade),
     ),
-    chip('cert', 'lock', t.age, f.cert, !!f.cert && certs.length > 0, undefined, !certs.length),
-    chip('lang', 'language', t.language, f.lang ? (t.languages[f.lang] ?? f.lang) : undefined, !!f.lang),
-    chip('hide', 'eye-off', t.hideWatched, undefined, !!f.hide, () =>
+    chip('cert', t.age, f.cert, !!f.cert && certs.length > 0, undefined, !certs.length),
+    chip('lang', t.languageChip, f.lang ? (t.languages[f.lang] ?? f.lang) : undefined, !!f.lang),
+    chip('hide', t.hideWatched, undefined, !!f.hide, () =>
       onChange(f.hide ? without(f, 'hide') : { ...f, hide: true }),
     ),
   ];
@@ -263,8 +249,6 @@ export function FilterDialog({
   if (id === 'genre') {
     title = t.genre;
     body = [
-      wrap([choice('all', t.all, !f.any, without(f, 'any')), choice('some', t.some, !!f.any, { ...f, any: true })]),
-      <Section key="s" label={t.genre} />,
       wrap(
         genres.map((g) => {
           const on = f.genres.indexOf(g.id) >= 0;
@@ -275,6 +259,10 @@ export function FilterDialog({
         }),
       ),
     ];
+    if (f.genres.length > 1)
+      body.push(
+        wrap([choice('all', t.all, !f.any, without(f, 'any')), choice('some', t.some, !!f.any, { ...f, any: true })]),
+      );
   } else if (id === 'sort') {
     title = t.sort;
     body = [wrap(SORTS.map((s) => choice(s, t.sorts[s], f.sort === s, { ...f, sort: s })))];

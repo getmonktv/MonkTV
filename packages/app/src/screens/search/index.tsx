@@ -691,7 +691,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     }
     const titleRow = (id: string, label: string, list: readonly Title[]): Block => ({
       id,
-      title: label.replace('{n}', String(list.length)),
+      title: label,
       shape: 'wide',
       items: resultCards(list, watched, t),
       press: (pos) => {
@@ -701,7 +701,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     });
     const waiting = (id: string, label: string): Block => ({
       id,
-      title: label.replace(' ({n})', ''),
+      title: label,
       shape: 'wide',
       items: undefined,
       press: noop,
@@ -718,8 +718,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     if (loading) titles.push(waiting('search-top', t.top));
     else if (ranked.length) {
       titles.push(titleRow('search-top', t.top, ranked));
-      if (byType.movies.length) titles.push(titleRow('search-movies', t.movies, byType.movies));
-      if (byType.series.length) titles.push(titleRow('search-series', t.series, byType.series));
+      // With one kind only, its row would be the top results again.
+      if (byType.movies.length && byType.series.length)
+        titles.push(
+          titleRow('search-movies', t.movies, byType.movies),
+          titleRow('search-series', t.series, byType.series),
+        );
     }
     for (const p of people) {
       const list = known(p);
@@ -739,7 +743,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
             const p = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
             return {
               id: m.row.key,
-              title: `${m.row.num} ${ch.name}`,
+              title: `${m.row.num} ${channelLabel(ch).name}`,
               logo: true,
               image: ch.logo,
               sub: p && t.nowLine.replace('{title}', p.title),

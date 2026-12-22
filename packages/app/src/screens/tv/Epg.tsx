@@ -38,7 +38,7 @@ import {
 import { useUser } from '../../state';
 import { useNow, useProgrammes, useRow } from '../../live/data';
 import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snapTime } from '../../live/grid';
-import { progressOf, type Rows } from '../../live/model';
+import { type Rows } from '../../live/model';
 import { ChannelName, LogoPlate, Star, usePlayingKey } from '../../live/parts';
 import { dayName } from '../../live/Schedule';
 import { strings as liveStrings } from '../../live/strings';
@@ -200,7 +200,6 @@ export const GuideRow = memo(function GuideRow({
           on={on && zone === 'epg' && j === at}
           when={p.end <= now ? 'past' : p.start <= now ? 'now' : 'next'}
           keep={!!row && kept(row.channel, p, now)}
-          progress={p.start <= now && p.end > now ? progressOf(p, now) : 0}
         />,
       );
       // A hole of 5 minutes or more before the next programme: a muted filler (never focused).
@@ -214,14 +213,13 @@ export const GuideRow = memo(function GuideRow({
             on={false}
             when="next"
             keep={false}
-            progress={0}
             filler
           />,
         );
     }
   }
   const chOn = on && zone === 'ch';
-  const tone = chOn ? 'ink' : playing ? 'bone' : 'ash';
+  const tone = chOn || playing ? 'bone' : 'ash';
   return (
     <View ref={ref} style={{ height: sz.row, flexDirection: 'row' }} testID={rowKey(pos)}>
       <Pressable
@@ -246,40 +244,38 @@ export const GuideRow = memo(function GuideRow({
             backgroundColor: chOn ? color.solid : undefined,
           }}
         >
-          {u.stacked ? (
-            <View style={{ width: 10 }} />
-          ) : (
-            // The number in a square; the channel on air has it sealed (live: docs/design.md › One red).
-            <View style={{ width: sz.num, paddingLeft: u.px(12), alignItems: 'flex-start' }}>
-              {row ? (
-                <Inverted.Provider value={chOn}>
-                  <SealNumber n={row.num} size={sz.badge} sealed={playing} testID={`tv-num-${pos}`} />
-                </Inverted.Provider>
-              ) : null}
+          <Inverted.Provider value={chOn}>
+            {u.stacked ? (
+              <View style={{ width: 10 }} />
+            ) : (
+              // The number in a square; the channel on air has it sealed (live: docs/design.md › One red).
+              <View style={{ width: sz.num, paddingLeft: u.px(12), alignItems: 'flex-start' }}>
+                {row ? <SealNumber n={row.num} size={sz.badge} sealed={playing} testID={`tv-num-${pos}`} /> : null}
+              </View>
+            )}
+            <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
+            {/* "Rai 1 FHD": the name, its country and quality as chips (ChannelName). */}
+            <View style={{ flexShrink: 1, marginLeft: u.size(6, 12) }}>
+              <ChannelName name={row?.channel.name ?? ''} variant={u.stacked ? 'caption' : 'body'} tone={tone} bold />
             </View>
-          )}
-          <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
-          {/* "Rai 1 FHD": the name, its country and quality as chips (ChannelName). */}
-          <View style={{ flexShrink: 1, marginLeft: u.size(6, 12) }}>
-            <ChannelName name={row?.channel.name ?? ''} variant={u.stacked ? 'caption' : 'body'} tone={tone} bold />
-          </View>
-          {/* It keeps past programmes: the catch-up mark before its star, as in the list. */}
-          {(row?.channel.catchupDays ?? 0) > 0 ? (
-            <Text variant={u.stacked ? 'caption' : 'body'} tone="ash" style={{ marginLeft: u.size(3, 8) }}>
-              ↺
-            </Text>
-          ) : null}
-          {fav ? (
-            <View style={{ marginLeft: u.size(3, 8) }}>
-              <Star size={u.size(11, 22)} on />
-            </View>
-          ) : null}
-          <View style={{ flex: 1 }} />
-          {playing ? (
-            <View style={{ marginLeft: u.size(4, 8) }} testID="tv-playing">
-              <Icon name="playing" size={u.size(14, 28)} color={chOn ? color.accentOnSolid : color.accent} />
-            </View>
-          ) : null}
+            {/* It keeps past programmes: the catch-up mark before its star, as in the list. */}
+            {(row?.channel.catchupDays ?? 0) > 0 ? (
+              <Text variant={u.stacked ? 'caption' : 'body'} tone="ash" style={{ marginLeft: u.size(3, 8) }}>
+                ↺
+              </Text>
+            ) : null}
+            {fav ? (
+              <View style={{ marginLeft: u.size(3, 8) }}>
+                <Star size={u.size(11, 22)} on />
+              </View>
+            ) : null}
+            <View style={{ flex: 1 }} />
+            {playing ? (
+              <View style={{ marginLeft: u.size(4, 8) }} testID="tv-playing">
+                <Icon name="playing" size={u.size(14, 28)} color={chOn ? color.accentOnSolid : color.accent} />
+              </View>
+            ) : null}
+          </Inverted.Provider>
           <Ring u={u} radius={sz.radius} on={chOn} />
         </View>
       </Pressable>
@@ -305,7 +301,7 @@ export const GuideRow = memo(function GuideRow({
           <View style={[cellBox(u), { left: 0, right: 0 }]}>
             <View style={[cellFill(u), { backgroundColor: color.wash, borderWidth: 1, borderColor: color.hairline }]}>
               {progs ? (
-                <Text variant="caption" tone="ash" numberOfLines={1} style={{ opacity: 0.7 }}>
+                <Text variant="caption" numberOfLines={1}>
                   {lt.noGuideShort}
                 </Text>
               ) : (
@@ -355,7 +351,7 @@ const cellFill = themed((u) => ({
 const GAP_S = 5 * 60;
 
 /** One programme, cut to the window: its title at the top, its times at the bottom when there is room, the one on air
- *  on a lighter fill with how much has played along its bottom, past ones that are not kept faded, kept ones with an
+ *  on a lighter fill, past ones that are not kept faded, kept ones with an
  *  archive badge. A sliver too narrow for a word shows no title. */
 const Cell = memo(function Cell({
   p,
@@ -365,7 +361,6 @@ const Cell = memo(function Cell({
   on,
   when,
   keep,
-  progress,
   pos,
   lang,
   archive,
@@ -381,7 +376,6 @@ const Cell = memo(function Cell({
   on: boolean;
   when: 'past' | 'now' | 'next';
   keep: boolean;
-  progress: number;
   pos: number;
   lang: Lang;
   archive: string;
@@ -461,28 +455,6 @@ const Cell = memo(function Cell({
           >
             {`${formatTime(p.start, lang)} - ${formatTime(p.end, lang)}`}
           </Text>
-        ) : null}
-        {progress > 0 ? (
-          <View
-            style={{
-              position: 'absolute',
-              left: sz.inset * 4,
-              right: sz.inset * 4,
-              bottom: sz.inset * 2,
-              height: Math.max(2, u.px(4)),
-              borderRadius: 2,
-              backgroundColor: on ? color.cardFocus : color.line2,
-            }}
-          >
-            <View
-              style={{
-                width: `${progress * 100}%`,
-                height: '100%',
-                borderRadius: 2,
-                backgroundColor: on ? color.onSolid : color.bone,
-              }}
-            />
-          </View>
         ) : null}
         <Ring u={u} radius={sz.radius} on={on} />
       </View>

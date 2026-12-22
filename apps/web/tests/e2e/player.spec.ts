@@ -576,8 +576,11 @@ test('With a mouse the player stays in the window: F, the full screen button and
   await page.keyboard.press('f');
   await expect.poll(() => fullScreen(page)).toBe(false);
   // The button, in the HUD's row; Esc then leaves full screen and the player stays.
-  await showHud(page);
-  await page.getByTestId('player-fullscreen').click();
+  // On a busy machine the controls may leave between the two: shown again.
+  await expect(async () => {
+    await showHud(page);
+    await page.getByTestId('player-fullscreen').click({ timeout: 1000 });
+  }).toPass();
   await expect.poll(() => fullScreen(page)).toBe(true);
   await page.keyboard.press('Escape');
   await expect.poll(() => fullScreen(page)).toBe(false);

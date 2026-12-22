@@ -229,7 +229,7 @@ function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactE
   const p = nn && nn.now && nn.now.end > now ? nn.now : undefined;
   if (!p)
     return (
-      <Text variant="caption" tone="ash" numberOfLines={1} style={{ opacity: 0.6 }}>
+      <Text variant="caption" tone="ash" numberOfLines={1}>
         {t.noGuideShort}
       </Text>
     );
@@ -310,7 +310,6 @@ const ChannelCell = memo(function ChannelCell({
 }: ChannelCellProps): ReactElement {
   const u = useUi();
   const sz = sizes(u);
-  const t = useStrings(strings);
   const playing = usePlay(
     (s) => !!s.playing && s.playing.kind === 'channel' && !s.playing.catchup && s.playing.userKey === row.key,
   );
@@ -353,7 +352,6 @@ const ChannelCell = memo(function ChannelCell({
         <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.size(4, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
-            {playing ? <Chip label={t.live} tone="live" style={{ marginLeft: u.size(6, 12) }} /> : null}
           </View>
           <View style={{ marginTop: u.size(2, 2) }} testID={`live-epg-${pos}`}>
             <EpgLines nn={nn} now={now} />
@@ -777,7 +775,7 @@ export function MiniPlayer({
                   style={{ textAlign: 'center' }}
                   testID="live-failure"
                 >
-                  {cannotPlay(pt, preview.codec) ?? pt.failures[preview.stopped].toast}
+                  {cannotPlay(pt, preview.codec) ?? pt.toasts[preview.stopped] ?? pt.toasts.unknown}
                 </Text>
                 <View style={{ flexDirection: 'row', marginTop: 14 }}>
                   <View style={{ marginRight: 16 }}>

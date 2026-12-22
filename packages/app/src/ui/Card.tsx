@@ -312,6 +312,7 @@ export const Card = memo(function Card({
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"
+      wash={false}
       onHoverIn={() => {
         onHoverIn();
         onHoverCard?.(pos);

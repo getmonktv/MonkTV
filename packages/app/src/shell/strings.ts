@@ -3,7 +3,7 @@ import type { Dict } from '../i18n';
 /** `sections`: the menus' names (the phone tabs' and Search's too). `back` and `close`: the header buttons (a11y).
  *  `sheetHint`: a sheet's grabber (a11y hint). `crash`: the screen when a part of the app failed. `tip`: a one-time
  *  hint's label. `save` and `cancel`: the kit's dialogs (ui/Dialogs). `voice`: the search field's microphone. `inUse`:
- *  the account-in-use dialog (`recent` and `other` take {active} and {max}). `profiles`: the profile picker (`enter`
+ *  the account-in-use dialog (`recent` and `other` take {source}, `other` {active} and {max} too). `profiles`: the profile picker (`enter`
  *  takes {name}). `pin`: the PIN dialog. `rowBack` and `rowOn`: a row's arrows for a TV's pointer (a11y). */
 const en = {
   sections: {
@@ -27,7 +27,7 @@ const en = {
   close: 'Close',
   rowBack: 'Previous',
   rowOn: 'Next',
-  crash: { title: 'Something went wrong', body: 'What was playing has stopped.', restart: 'Start again' },
+  crash: { title: 'Something went wrong', body: 'What was playing has stopped.', restart: 'Back to Home' },
   tip: 'Tip',
   tipOnce: 'Shown only this once',
   pullSearch: 'Pull a page down from its top to search.',
@@ -42,15 +42,13 @@ const en = {
     failed: 'Voice search is not available now.',
   },
   inUse: {
-    title: 'Your account looks busy',
-    recent:
-      'Your provider still counts the stream you just left ({active} of {max}). It opens by itself as soon as that one frees up.',
+    title: 'Your account seems to be in use',
+    recent: '{source} still counts your last stream. This one starts by itself as soon as it can.',
     other:
-      'Your provider counts {active} of {max} streams in use: someone may be watching on another device. Opening anyway may stop their stream.',
+      'Someone may be watching on another device: {source} has {active} of {max} streams in use. Opening anyway may stop them.',
     retry: 'Try again',
     open: 'Open anyway',
     cancel: 'Cancel',
-    hint: 'You can turn this check off in Settings › Playback.',
   },
   profiles: {
     title: 'Who’s watching?',
@@ -87,7 +85,7 @@ const en = {
     yours: 'Yours',
     initial: 'Initial',
     photo: 'Photo',
-    noPicker: 'This device has no photo picker. Choose an avatar instead.',
+    noPicker: 'Photos cannot be picked on this device. Choose an avatar.',
     photoFailed: 'No photo could be opened. Choose an avatar instead.',
   },
   pin: { label: 'PIN', ok: 'OK', cancel: 'Cancel', wrong: 'That PIN is not right.', shape: 'Use 4 to 8 digits.' },
@@ -105,7 +103,7 @@ export const shellStrings: Dict<typeof en> = {
       tv: 'TV',
       sports: 'Sport',
       search: 'Cerca',
-      settings: 'Opzioni',
+      settings: 'Impostazioni',
     },
     exitTitle: 'Uscire da MonkTV?',
     exitLeave: 'Esci',
@@ -120,7 +118,7 @@ export const shellStrings: Dict<typeof en> = {
     crash: {
       title: 'Qualcosa è andato storto',
       body: 'Quello che stavi guardando si è fermato.',
-      restart: 'Ricomincia',
+      restart: 'Torna alla Home',
     },
     tip: 'Suggerimento',
     tipOnce: 'Lo vedi solo questa volta',
@@ -136,15 +134,13 @@ export const shellStrings: Dict<typeof en> = {
       failed: 'La ricerca vocale non è disponibile ora.',
     },
     inUse: {
-      title: 'L’account sembra occupato',
-      recent:
-        'Il provider conta ancora lo stream che hai appena lasciato ({active} su {max}). Si apre da solo appena si libera.',
+      title: 'L’account sembra già in uso',
+      recent: '{source} conta ancora lo stream precedente. Questo parte da solo appena possibile.',
       other:
-        'Il provider conta {active} stream su {max} in uso: forse qualcuno guarda da un altro dispositivo. Aprendo comunque potresti interromperlo.',
+        'Forse qualcuno sta guardando da un altro dispositivo: {source} ha {active} stream su {max} in uso. Se apri comunque, potresti interromperlo.',
       retry: 'Riprova',
       open: 'Apri comunque',
       cancel: 'Annulla',
-      hint: 'Puoi disattivare questo controllo in Opzioni › Riproduzione.',
     },
     profiles: {
       title: 'Chi guarda?',
@@ -180,9 +176,9 @@ export const shellStrings: Dict<typeof en> = {
       yours: 'Le tue',
       initial: 'Iniziale',
       photo: 'Foto',
-      noPicker: 'Questo dispositivo non ha un selettore di foto. Scegli un avatar.',
+      noPicker: 'Su questo dispositivo non si possono scegliere foto. Scegli un avatar.',
       photoFailed: 'Non è stato possibile aprire una foto. Scegli un avatar.',
     },
-    pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'Il PIN non è corretto.', shape: 'Usa da 4 a 8 cifre.' },
+    pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'PIN errato.', shape: 'Usa da 4 a 8 cifre.' },
   },
 };

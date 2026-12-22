@@ -457,12 +457,13 @@ test.describe('TV', () => {
     await press(page, 'ArrowUp', 1, 300);
     for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'browse-f-genre'; i++) await press(page, 'ArrowLeft');
     expect(await focusedTestId(page)).toBe('browse-f-genre');
-    // Genre: the dialog on AND, Down to the genres, Right to Action (the mock's 28, "Azione"); it applies at once and
+    // Genre: the dialog on its first genre, Right to Action (the mock's 28, "Azione"); it applies at once and
     // the page turns into the grid behind the dialog.
     await press(page, 'Enter', 1, 500);
     await expect(page.getByTestId('browse-dialog')).toBeVisible();
-    await expect.poll(() => focusedTestId(page)).toBe('browse-genre-all');
-    await press(page, 'ArrowDown', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^browse-genre-\d+$/);
+    // All or any of them: asked from the second genre on.
+    await expect(page.getByTestId('browse-genre-all')).toHaveCount(0);
     for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'browse-genre-28'; i++) await press(page, 'ArrowRight');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('browse-genre-28')).toHaveAttribute('aria-selected', 'true');

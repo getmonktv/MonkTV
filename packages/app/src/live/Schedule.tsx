@@ -385,19 +385,8 @@ export function ProgrammeRow({
     >
       <Inverted.Provider value={focused}>
         {onAir ? (
-          <>
-            {/* The now-line: 2 px of the accent over the programme on air. */}
-            <View
-              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: color.accent }}
-            />
-            <Text
-              variant="caption"
-              tone="ash"
-              style={[tabular, { position: 'absolute', right: u.size(10, 16), top: u.size(2, 4) }]}
-            >
-              {t.schedule.nowAt.replace('{time}', formatTime(now, lang))}
-            </Text>
-          </>
+          // The now-line: 2 px of the accent over the programme on air.
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: color.accent }} />
         ) : null}
         <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time, ...tabular }}>
           {formatTime(p.start, lang)}
@@ -406,9 +395,11 @@ export function ProgrammeRow({
           {p.title}
         </Text>
         {onAir ? (
-          <Chip label={t.schedule.onNow} tone="live" style={{ marginLeft: s.gap / 2 }} />
+          <Chip label={t.schedule.onNow} tone="live" style={{ alignSelf: 'center', marginLeft: s.gap / 2 }} />
         ) : keep ? (
-          <Text variant="caption" tone="ash" style={{ marginLeft: s.gap / 2 }}>{`↺ ${t.schedule.catchup}`}</Text>
+          <Text variant="caption" tone="ash" style={{ marginLeft: s.gap / 2 }}>
+            ↺
+          </Text>
         ) : null}
       </Inverted.Provider>
     </View>

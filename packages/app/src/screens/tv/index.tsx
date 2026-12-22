@@ -38,7 +38,7 @@ import {
   type Programme,
   type Source,
 } from '@monktv/sources';
-import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
+import { formatNumber, formatRuntime, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
 import { cannotPlay, player, playStrings } from '../../play';
 import { platform } from '../../platform';
@@ -53,6 +53,7 @@ import { moveName, toggleHidden } from '../../state/settings';
 import {
   tabular,
   Appear,
+  BackButton,
   PageTitle,
   font,
   Button,
@@ -994,6 +995,8 @@ function Channels({
       <Ruler store={store} width={timeline} onNow={toNow} onDay={wide ? undefined : () => setSheet(true)} />
       <View style={{ height: 1, backgroundColor: color.hairline }} />
       <View style={{ flex: 1 }} testID="tv-rows">
+        {/* Under the rows: their texts are drawn over it. */}
+        <NowLine store={store} />
         <Appear after={skeleton.current} style={{ flex: 1 }}>
           {rows.length ? (
             <RowList
@@ -1015,7 +1018,6 @@ function Channels({
             </Text>
           )}
         </Appear>
-        <NowLine store={store} />
       </View>
     </View>
   );
@@ -1297,6 +1299,7 @@ function Band({
   const p = progs && progs.length ? progs[programmeAt(progs, time)] : undefined;
   const on = !!p && p.start <= time && p.end > time ? p : timeStr ? p : undefined;
   const live = !!on && on.start <= now && on.end > now;
+  const name = row ? nameAndQuality(channelLabel(row.channel).name).name : '';
   const description = useDescription(g, row?.channel.id, on);
   const plate = !preview.video || preview.working;
   const pvLeft = box.left - x0;
@@ -1340,7 +1343,7 @@ function Band({
                 style={{ textAlign: 'center' }}
                 testID="live-failure"
               >
-                {cannotPlay(pt, preview.codec) ?? pt.failures[preview.stopped].toast}
+                {cannotPlay(pt, preview.codec) ?? pt.toasts[preview.stopped] ?? pt.toasts.unknown}
               </Text>
             ) : plated ? (
               <LogoPlate uri={plated.logo} name={plated.name} width={u.px(200)} height={u.px(120)} />
@@ -1373,17 +1376,17 @@ function Band({
           <View style={{ flexDirection: 'row', alignItems: 'center', height: u.px(60) }}>
             <LogoPlate uri={row.channel.logo} name={row.channel.name} width={u.px(120)} height={u.px(48)} />
             <Text variant="body" tone="ash" numberOfLines={1} style={{ flex: 1, marginLeft: u.px(18) }}>
-              {`${row.num}  ${nameAndQuality(channelLabel(row.channel).name).name}`}
+              {on ? `${row.num}  ${name}` : String(row.num)}
             </Text>
           </View>
           <Text variant="title" numberOfLines={2} style={{ marginTop: u.px(8) }} testID="tv-title">
-            {on ? on.title : nameAndQuality(channelLabel(row.channel).name).name}
+            {on ? on.title : name}
           </Text>
           <Text variant="body" tone="ash" numberOfLines={1} style={[tabular, { marginTop: u.px(8) }]}>
             {on
               ? [
                   `${formatTime(on.start, lang)} – ${formatTime(on.end, lang)}`,
-                  live ? lt.minLeft.replace('{n}', String(programmeMinutesLeft(on, now))) : '',
+                  live ? lt.left.replace('{t}', formatRuntime(programmeMinutesLeft(on, now))) : '',
                 ]
                   .filter(Boolean)
                   .join('  ·  ')
@@ -1461,7 +1464,6 @@ function PhoneTv(p: {
 }): ReactElement {
   const { u, top, bottom } = useFrame();
   const lang = useLang();
-  const st = useStrings(shellStrings);
   const tag = !p.rows.tag;
   const rows = p.rows;
   const recentRow = useKeptRow(p.recentKey, p.all);
@@ -1473,7 +1475,11 @@ function PhoneTv(p: {
     [rows, p.epg, tag],
   );
   const renderStar = useCallback(
-    (_x: number, pos: number) => <FavButton rows={rows} pos={pos} lt={p.lt} />,
+    (_x: number, pos: number) => (
+      <View style={{ marginRight: 8 }}>
+        <FavButton rows={rows} pos={pos} lt={p.lt} />
+      </View>
+    ),
     [rows, p.lt],
   );
   const onRow = p.onRow,
@@ -1501,11 +1507,11 @@ function PhoneTv(p: {
         paddingTop: top,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 8,
+        paddingHorizontal: u.gutter,
         backgroundColor: color.ink,
       }}
     >
-      <IconButton icon="arrow-back" label={st.back} onPress={p.onBack} testID="tv-back" />
+      <BackButton onPress={p.onBack} testID="tv-back" />
       <PageTitle title={p.label} style={{ flex: 1, marginLeft: 8, marginRight: 8 }} />
     </View>
   );

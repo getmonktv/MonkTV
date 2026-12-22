@@ -57,12 +57,15 @@ export function Gestures({
   active,
   seekable,
   live,
+  onLevel,
   onSeek,
   onScrub,
   onPlayPause,
   onZap,
 }: {
   onTap(): void;
+  /** A brightness or volume slide began: the controls leave, for its level. */
+  onLevel(): void;
   /** Double taps, the hold and the slides (not locked, no card, no error). */
   active: boolean;
   seekable: boolean;
@@ -208,6 +211,7 @@ export function Gestures({
       if (base === undefined) return false;
       slide.current = { side, base };
       if (timers.current.level !== undefined) clearTimeout(timers.current.level);
+      onLevel();
       setLevel({ side, value: base });
       return true;
     },

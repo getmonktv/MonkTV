@@ -1,8 +1,8 @@
 // Library: Continue watching (first: every title in progress, newest first, as Home's row:
 // a tap plays, a held card has Home's menu), the Watchlist, Favourites and My lists (the lists the user makes, as
 // covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
-// and the count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
-// grid under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote
+// on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
+// grid under it; phones: the title, the sections and the grid. The remote
 // starts on the first card; Up from the grid goes to the sections (or the open list's way back). Back closes an open
 // list, then leaves; the section, the list and the poster come back with the nav entry. A held cover (or Menu) renames
 // or deletes its list. Searching is Search's: a phone's page pulled down from its top (any section, empty or not, the
@@ -21,7 +21,7 @@ import {
   FocusGroup,
   HeroArt,
   Icon,
-  Img,
+  IconButton,
   Line,
   Logo,
   MenuOverlay,
@@ -29,7 +29,6 @@ import {
   asTitle,
   posterOf,
   PosterGrid,
-  Pressable,
   Segmented,
   Text,
   WideCell,
@@ -193,20 +192,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [startTitle],
   );
 
-  // The phone's spotlight: the title page.
-  const pressSpot = useCallback(
-    (x: Title) => {
-      const at = cont.findIndex((e) => e.title === x);
-      if (!resuming || at < 0) {
-        press(x, 0);
-        return;
-      }
-      place.current = at;
-      leave();
-      showTitle(cont[at]!.title!, cont[at]!.season);
-    },
-    [cont, resuming, press, leave],
-  );
   // A list opened: its first poster takes the focus, else its way back.
   const toGrid = useRef(false);
   const pressCover = useCallback(
@@ -398,11 +383,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     ),
     [boxes.cell, coverH, u, lang, t],
   );
-  const count = covers
-    ? plural(mine.length, lang, t.listCount)
-    : shownTitles
-      ? plural(shownTitles.length, lang, t.titles)
-      : '';
   // Nothing left by the search or the filters.
   const noMatch = (
     <EmptyState
@@ -440,11 +420,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           titleOf={titleOfEntry}
           inset={u.gutter}
           scroll={pull.handlers}
-          header={
-            u.stacked && shown ? (
-              <Spotlight title={shown} width={u.width} height={spotH} u={u} onPress={pressSpot} />
-            ) : undefined
-          }
           testID="library-continue-grid"
         />
       </FocusGroup>
@@ -517,11 +492,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           titleOf={asTitle}
           inset={u.gutter}
           scroll={pull.handlers}
-          header={
-            u.stacked && shown ? (
-              <Spotlight title={shown} width={u.width} height={spotH} u={u} onPress={press} />
-            ) : undefined
-          }
           testID="library-grid"
         />
       </FocusGroup>
@@ -551,7 +521,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   ) : null;
   const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />;
   const filtersButton =
-    covers || resuming ? null : (
+    covers || resuming || !raw?.length ? null : (
       <Button
         icon="list"
         label={t.filters}
@@ -617,7 +587,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         marginBottom: u.size(8, 12),
       }}
     >
-      <Button icon="chevron-left" label={t.lists} focusKey={BACK} testID={BACK} onPress={closeList} />
+      <IconButton icon="chevron-left" label={t.lists} focusKey={BACK} testID={BACK} onPress={closeList} />
       <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.size(12, 24) }}>
         {opened.list.name}
       </Text>
@@ -631,21 +601,11 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           <PageTitle title={t.title} />
         </View>
         <View style={{ marginBottom: 12, paddingHorizontal: u.gutter }}>{sections}</View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: u.gutter,
-            marginBottom: 8,
-            minHeight: u.button,
-          }}
-        >
-          {covers ? newButton : filtersButton}
-          <View style={{ flex: 1 }} />
-          <Text variant="caption" tone="ash" testID="library-count">
-            {count}
-          </Text>
-        </View>
+        {(newButton ?? filtersButton) ? (
+          <View style={{ flexDirection: 'row', paddingHorizontal: u.gutter, marginBottom: 8 }}>
+            {newButton ?? filtersButton}
+          </View>
+        ) : null}
         {back}
         {body}
         {pull.cue}
@@ -665,13 +625,12 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           alignItems: 'center',
           paddingHorizontal: u.gutter,
           marginBottom: u.px(12),
+          // The same with and without a button beside the sections.
+          minHeight: u.button,
         }}
       >
         {sections}
         <View style={{ flex: 1 }} />
-        <Text variant="body" tone="ash" testID="library-count">
-          {count}
-        </Text>
         {filtersButton ? <View style={{ marginLeft: u.px(24) }}>{filtersButton}</View> : null}
         {newButton ? <View style={{ marginLeft: u.px(24) }}>{newButton}</View> : null}
       </View>
@@ -686,59 +645,19 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
 
 // ── The focused title's spotlight: its logo (else its name), year and genres, its synopsis ──
 
-function Spotlight({
-  title,
-  width,
-  height,
-  u,
-  onPress,
-}: {
-  title: Title;
-  width: number;
-  height: number;
-  u: Ui;
-  /** Phones: a tap opens it. */
-  onPress?(x: Title, pos: number): void;
-}): ReactElement {
+function Spotlight({ title, width, height, u }: { title: Title; width: number; height: number; u: Ui }): ReactElement {
   const lang = useLang();
   const facts = [
     title.year ? String(title.year) : '',
     ...(title.genres ?? []).slice(0, 2).map((g) => genreName(g, lang)),
   ]
     .filter((x) => !!x)
-    .join('   ');
-  if (u.stacked) {
-    const h = Math.round(((width - u.gutter * 2) * 9) / 16);
-    return (
-      <Pressable
-        onPress={() => onPress?.(title, 0)}
-        accessibilityRole="button"
-        accessibilityLabel={title.name}
-        testID="library-spotlight"
-        style={{ marginHorizontal: u.gutter, marginBottom: 12 }}
-      >
-        <View style={{ height: h, borderRadius: u.radius.panel, overflow: 'hidden', backgroundColor: color.stone }}>
-          <Img uri={title.backdrop ?? title.poster} width={width - u.gutter * 2} height={h} />
-          <OnMedia.Provider value={true}>
-            <View
-              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, backgroundColor: media.scrim }}
-            >
-              <Text variant="heading" numberOfLines={1}>
-                {title.name}
-              </Text>
-              {facts ? (
-                <Text variant="caption" tone="ash" numberOfLines={1}>
-                  {facts}
-                </Text>
-              ) : null}
-            </View>
-          </OnMedia.Provider>
-        </View>
-      </Pressable>
-    );
-  }
+    .join(' · ');
   return (
-    <View style={{ height, paddingHorizontal: u.gutter, justifyContent: 'flex-end' }} testID="library-spotlight">
+    <View
+      style={{ height, paddingHorizontal: u.gutter, paddingBottom: u.px(24), justifyContent: 'flex-end' }}
+      testID="library-spotlight"
+    >
       <View style={{ width: Math.min(u.px(900), width * 0.5) }}>
         <Logo uri={title.logo} width={u.px(700)} height={u.px(130)} logoWidth={u.px(480)}>
           <Text variant="title" numberOfLines={2}>

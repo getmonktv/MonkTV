@@ -19,7 +19,6 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform, Root, Tabs } from '../platform';
 import { underPage, VideoSurface } from '@monktv/player';
-import { channelLabel } from '@monktv/sources';
 import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
@@ -455,8 +454,8 @@ function InUseDialog(): ReactElement | null {
   const t = useStrings(shellStrings).inUse;
   const u = useUi();
   if (!ask) return null;
-  const name = ask.item.kind === 'channel' ? channelLabel(ask.item.channel).name : ask.item.title.name;
   const body = (ask.recent ? t.recent : t.other)
+    .replace('{source}', ask.item.sourceName)
     .replace('{active}', String(ask.active))
     .replace('{max}', String(ask.max));
   const gap = u.size(12, 24);
@@ -472,13 +471,12 @@ function InUseDialog(): ReactElement | null {
       onClose={() => player.answer('cancel')}
       testID="inuse-dialog"
     >
-      <Text variant="body" tone="ash">
+      <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
         {body}
       </Text>
-      <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: gap }}>
-        {`${name} · ${ask.item.sourceName}`}
-      </Text>
-      <View style={u.stacked ? { marginTop: 20 } : { flexDirection: 'row', marginTop: u.px(40) }}>
+      <View
+        style={u.stacked ? { marginTop: 20 } : { flexDirection: 'row', justifyContent: 'center', marginTop: u.px(40) }}
+      >
         {/* Likely our own stream: the controller checks again each second by itself. */}
         {ask.recent ? null : (
           <View style={step}>
@@ -507,9 +505,6 @@ function InUseDialog(): ReactElement | null {
           onPress={() => player.answer('cancel')}
         />
       </View>
-      <Text variant="caption" tone="ash" style={{ marginTop: u.size(16, 32) }}>
-        {t.hint}
-      </Text>
     </Dialog>
   );
 }

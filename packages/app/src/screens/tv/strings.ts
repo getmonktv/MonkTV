@@ -54,7 +54,7 @@ export const strings: Dict<TvStrings> = {
     showGuide: 'Channel guide',
     showList: 'All channels',
     menu: {
-      restart: 'Watch from the start',
+      restart: 'Start over',
       next: 'Next show',
       hideGroup: 'Hide category',
       lock: 'Lock with PIN',
@@ -71,14 +71,14 @@ export const strings: Dict<TvStrings> = {
       noPin: 'Set a PIN for this profile to lock categories.',
       setPin: 'Set a PIN',
     },
-    holdHint: 'Hold a channel to add it to your favourites, or a category to hide, lock or move it',
-    holdHintTv: 'Hold OK on a channel to add it to your favourites, or on a category to hide, lock or move it',
+    holdHint: 'Hold a channel or a category for more options',
+    holdHintTv: 'Hold OK on a channel or a category for more options',
   },
   it: {
     title: 'TV',
     noGuideAny: 'Le tue fonti non hanno una guida.',
     noGuideOne: '{name} non ha una guida dei programmi.',
-    noGuideFailed: 'La guida dei programmi di {name} non è arrivata.',
+    noGuideFailed: 'La guida dei programmi di {name} non si è caricata.',
     guideAdd: 'Aggiungi un link della guida',
     guideWhy: 'Vedi perché',
     openSources: 'Apri le fonti',
@@ -88,7 +88,7 @@ export const strings: Dict<TvStrings> = {
     showGuide: 'Guida canali',
     showList: 'Tutti i canali',
     menu: {
-      restart: 'Guarda dall’inizio',
+      restart: 'Dall’inizio',
       next: 'Prossimo programma',
       hideGroup: 'Nascondi categoria',
       lock: 'Blocca con PIN',
@@ -105,9 +105,7 @@ export const strings: Dict<TvStrings> = {
       noPin: 'Imposta un PIN per questo profilo per bloccare le categorie.',
       setPin: 'Imposta un PIN',
     },
-    holdHint:
-      'Tieni premuto un canale per aggiungerlo ai preferiti, o una categoria per nasconderla, bloccarla o spostarla',
-    holdHintTv:
-      'Tieni premuto OK su un canale per aggiungerlo ai preferiti, o su una categoria per nasconderla, bloccarla o spostarla',
+    holdHint: 'Tieni premuto un canale o una categoria per altre opzioni',
+    holdHintTv: 'Tieni premuto OK su un canale o una categoria per altre opzioni',
   },
 };

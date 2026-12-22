@@ -29,6 +29,8 @@ export const strings: Dict<{
   exactYear: string;
   age: string;
   language: string;
+  /** Its chip. */
+  languageChip: string;
   languages: Record<string, string>;
   hideWatched: string;
   clear: string;
@@ -53,8 +55,8 @@ export const strings: Dict<{
     sort: 'Sort',
     sorts: { popular: 'Popular', rated: 'Top rated', newest: 'Newest' },
     genre: 'Genre',
-    all: 'All of them',
-    some: 'Any of them',
+    all: 'With all of these',
+    some: 'With any of these',
     rating: 'Rating',
     from: 'From',
     to: 'Up to',
@@ -66,6 +68,7 @@ export const strings: Dict<{
     exactYear: 'Exact year',
     age: 'Age rating',
     language: 'Original language',
+    languageChip: 'Language',
     languages: {
       ja: 'Japanese',
       ko: 'Korean',
@@ -97,8 +100,8 @@ export const strings: Dict<{
     sort: 'Ordina',
     sorts: { popular: 'Popolari', rated: 'Più votati', newest: 'Più recenti' },
     genre: 'Genere',
-    all: 'Tutti',
-    some: 'Almeno uno',
+    all: 'Con tutti questi',
+    some: 'Con almeno uno',
     rating: 'Voto',
     from: 'Da',
     to: 'Fino a',
@@ -108,8 +111,9 @@ export const strings: Dict<{
     decade: 'Anni {n}',
     decadeLabel: 'Decennio',
     exactYear: 'Anno esatto',
-    age: 'Età',
+    age: 'Fascia d’età',
     language: 'Lingua originale',
+    languageChip: 'Lingua',
     languages: {
       ja: 'Giapponese',
       ko: 'Coreano',

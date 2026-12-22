@@ -326,7 +326,8 @@ export function playLive(
 ): void {
   void player.playChannel(source, channel, opt).then((out) => {
     if (out.ok || !('message' in out) || (on !== undefined && nav.top().screen !== on)) return;
-    toast((playStrings[currentLang()] ?? playStrings.en).failures[out.message].toast, messageTone(out.message));
+    const { toasts } = playStrings[currentLang()] ?? playStrings.en;
+    toast(toasts[out.message] ?? toasts.unknown, messageTone(out.message));
   });
 }
 

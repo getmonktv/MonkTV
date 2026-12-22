@@ -429,7 +429,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   Only with two profiles or more: a new device has none (its first run opens at once)
 - **Exit dialog** (Samsung, LG to webOS 22, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
   focused, [Exit]
-- **About** (Settings › About): the lockup 30/44, Still
+- **About** (Settings › About): the lockup 40/44, Still
 - **Crash** (`Crash` boundary): One eye open 88/176, Stone Play (brush on TV)
 - **No mark** (tips, PIN, the player lock, skeletons, NoGuide, a list's own empty state (Library), cards, rows, the
   guide, the HUD): a list's empty state keeps its icon disc: raised fill, line edge, text-coloured icon
@@ -489,7 +489,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   name: Seal for what plays, solid for the rest; ring; ×1.05. Sources says how many of the user's sources have the
   title once every one answered ("Sources · 3"; nothing while one cannot tell). **Action tile** (touch): wash disc + caption · on:
   solid disc, onSolid icon.
-- **Chip / filter**: wash, TV raised · solid, ring · selected: 1.5 px text edge + washHi, its value as label ("Top
+- **Chip / filter**: wash, raised on wide screens and TVs (it may lie over art) · solid, ring · selected: 1.5 px text edge + washHi, its value as label ("Top
   rated"). **Quality / certification chip**: line2 edge, caption, text2; the player's title shows what the chosen
   release says (1080p, H264, AAC 2.0, ENG) as these chips. **Schedule day chip**: as a chip.
 - **LIVE and NOW stamps**: label variant at 700, tracking 8 %, padding 0.32 em 0.45 em, radius 2, −2°. LIVE at the
@@ -529,7 +529,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   number is a Seal number (24 pt / 44 px in the channel lists, 36 px in the guide's channel cell; a phone's guide has
   no room for it and shows none), sealed on the channel on air, which keeps its playing bars. Its programme lines
   have tabular times: the next programme's start, after the progress bar, reads as a column down the list.
-- **Guide cell**: past and next wash + line edge; on air washHi, text-coloured progress and times (text, not text2) ·
+- **Guide cell**: past and next wash + line edge; on air washHi, its times in text; the now line runs under the cells ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge; also before the
   channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star, in the lists
   and the guide's channel cells. A name's trailing quality marks (FHD, UHD, HEVC…) leave the name for an outline chip,
@@ -567,7 +567,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
   inside the safe area (the home indicator; the Dynamic Island on either side in landscape); never floating, iOS 26's glass
   too. On wide screens (tablets
-  included) and TVs it is a panel inside the right edge. **Rail opened to
+  included) and TVs it is a panel inside the right edge
+  (the player's panels, a title's sources); a menu or a setting's choices, a centred dialog. **Rail opened to
   labels**: a surface panel over cover.
 - **Toast**: surface pill + line edge; success and error carry the small mark; it goes by itself and takes no touch.
   **Tip** (Told once): a card at the bottom, surface, line2 edge, radius panel (92 % wide on phones): the
@@ -582,20 +583,19 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.
 - **Sport row** (dense, as a channel's): the score ("1–0", bold tabular; a long one, "112–108", a size down) or the
   start ("5:15", its "PM" under it), and under it the minute (in the app's language: "Intervallo"), "Final" or why it
-  is not played (Postponed, Canceled, Suspended, Delayed); the sides "Granito – Ebano" (or the event) over the competition (in the app's language where it has a name of its own: "Mondiali") · the session ("Gara") in text2; Live as
-  the live chip while it plays; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
+  is not played (Postponed, Cancelled, Suspended, Delayed); the sides "Granito – Ebano" (or the event) over the competition (in the app's language where it has a name of its own: "Mondiali") · the session ("Gara") in text2; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
   now, Later, Ended; a chip per sport. Focus inverts the row. The credit "Results: ESPN" under the list.
 - **Game page** (a pushed page, as a person's): centred, the competition in text2, the sides around the score
   (display, bold tabular), Live and the minute; the channels as buttons (the first primary, with Play's glyph), else
   "Find a channel". Then Line-ups: a pitch drawn in line2 on the surface (lengthways in 55% of the height on wide
   screens, home on the left; upright on phones, home at the bottom), each starter a disc with the shirt number (home
-  filled bone, away outlined) and the surname under it, each side's name and formation at its goal. Numbers: the two
-  values at the ends, the name centred in text2, a track split bone/line2. What happened: a line per goal (the ball
-  icon), card or change, the minute as its value; focusable, so the remote walks the page.
+  filled bone, away outlined) and the surname under it, each side's name and formation at its goal. Stats: the two
+  values at the ends, the name centred in text2, a track split bone/line2. Timeline: a line per goal, card or change, the minute as its value; focusable, so the remote walks the page.
 - **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
   on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
   and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and
-  "aged 80", a date never broken inside) and the place of birth. Wide: that column on the left of the biography; phones:
+  "aged 80", a date never broken inside; on wide
+  screens the age has its own line) and the place of birth. Wide: that column on the left of the biography; phones:
   stacked and centred. The biography's first sentence in text colour, the rest text2. Then Known for and every title,
   newest first, as wide card rows.
 - **Saga row**: the title page's collection row's title is its name, then its size and years once its films are known
@@ -698,8 +698,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   code with no name is itself in capitals ("ISV"). A track with no language: its title, else "Track 2", its number
   among such tracks only. Every device shows the same names (CLDR's, not the engine's).
   - **Audio**: every track in the stream's order; the note says Commentary, channels (Mono, Stereo, 5.1, 7.1), codec
-    (E-AC3, AAC, TrueHD…) and the track's own title when it says more. One track: that row, checked, and
-    "This file has one audio track". Under a hairline, Delay (−, value, +) where the engine has it.
+    (E-AC3, AAC, TrueHD…) and the track's own title when it says more. One track: that row, checked. Under a hairline, Delay (−, value, +) where the engine has it.
   - **Subtitles**: Off; then each language once: the profile's languages in order of preference, the tracks with no
     language, then "Other languages", every other language, by name. A region or script that reads differently is a
     language of its own (Brazilian and European Portuguese, Latin American Spanish, Traditional Chinese

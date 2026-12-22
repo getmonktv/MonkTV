@@ -150,7 +150,7 @@ function GroupView({
       : g.state === 'error'
         ? t.errors[g.error ?? 'unreachable']
         : g.total
-          ? plural(g.total, lang, t.found)
+          ? undefined
           : t.notHere;
   const items = open ? g.items : g.items.slice(0, PAGE);
   return (

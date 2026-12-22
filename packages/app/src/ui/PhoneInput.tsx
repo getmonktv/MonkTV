@@ -37,7 +37,7 @@ const strings: Dict<{
     title: 'Type on your phone',
     steps: ['Scan the code with your phone’s camera.', 'Fill in the page.', 'Tap Send: the fields fill in here.'],
     network:
-      'Your phone must be on the same network as this TV: on a guest network or a VPN it cannot reach it. The page’s address must match this one:',
+      'Your phone must be on the same network as this TV, not on a guest network or a VPN. The page’s address must be:',
     starting: 'Starting…',
     failed: 'This TV is not on a local network. Connect it to Wi-Fi or Ethernet, or type here.',
     received: 'Filled in from your phone',
@@ -59,7 +59,7 @@ const strings: Dict<{
       'Tocca Invia: i campi si riempiono qui.',
     ],
     network:
-      'Il telefono deve essere sulla stessa rete di questa TV: su una rete ospiti o con una VPN non la raggiunge. L’indirizzo della pagina deve essere questo:',
+      'Il telefono deve essere sulla stessa rete di questa TV, non su una rete ospiti o una VPN. L’indirizzo della pagina deve essere:',
     starting: 'Avvio…',
     failed: 'Questa TV non è su una rete locale. Collegala al Wi-Fi o via cavo, oppure scrivi qui.',
     received: 'Compilato dal telefono',

@@ -215,7 +215,8 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
         style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: open ? u.railOpen : u.rail, zIndex: 10 }}
         testID="menu"
       >
-        {open ? null : <Fade edge="left" size={u.rail * 1.5} />}
+        {/* It softens what scrolls under the rail; TV's and Sport's rows start right after it. */}
+        {open ? null : <Fade edge="left" size={active === 'tv' || active === 'sports' ? u.rail : u.rail * 1.5} />}
         {/* The focus box keeps the collapsed width while the labels open past it: norigin compares boxes, and an open
             rail over the screen would never let the remote go back right. */}
         <View

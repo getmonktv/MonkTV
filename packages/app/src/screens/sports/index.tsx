@@ -11,12 +11,10 @@ import { formatTime, useLang, useStrings } from '../../i18n';
 import { nav, useLatest, usePushed, type Params } from '../../nav';
 import { playLive, useNow } from '../../live/data';
 import { LogoPlate, sizes } from '../../live/parts';
-import { strings as liveStrings } from '../../live/strings';
 import { ChannelName } from '../../live/parts';
 import {
   BackButton,
   Busy,
-  Chip,
   EmptyState,
   FilterChip,
   FocusGroup,
@@ -152,7 +150,7 @@ export default function SportsScreen({
   };
   return (
     <View
-      style={{ flex: 1, paddingTop: room ?? frame.top + u.size(8, 48), paddingBottom: frame.bottom }}
+      style={{ flex: 1, paddingTop: room ?? frame.top + u.size(8, 48), paddingBottom: frame.bottom + u.size(0, 40) }}
       testID="screen-sports"
     >
       {room === undefined ? (
@@ -259,7 +257,6 @@ const EventCell = memo(function EventCell({
   const { u } = frame;
   const sz = sizes(u);
   const t = useStrings(strings);
-  const lt = useStrings(liveStrings);
   const lang = useLang();
   const moved = useLift(u, focused, false) as object;
   const league = t.leagues[e.league.id] ?? e.league.name;
@@ -320,9 +317,6 @@ const EventCell = memo(function EventCell({
             {e.part ? `${league} · ${t.parts[e.part] ?? e.part}` : league}
           </Text>
         </View>
-        {e.state === 'in' && e.off !== 'suspended' ? (
-          <Chip label={lt.live} tone="live" style={{ marginRight: sz.pad }} />
-        ) : null}
         {ch ? (
           <View style={{ flexDirection: 'row', alignItems: 'center' }} testID={`sports-channel-of-${pos}`}>
             <LogoPlate uri={ch.row.channel.logo} name={ch.row.channel.name} {...sz.logo} />

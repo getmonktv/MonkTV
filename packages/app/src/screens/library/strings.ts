@@ -9,7 +9,6 @@ export const strings: Dict<{
   favourites: string;
   lists: string;
   titles: { one: string; other: string };
-  listCount: { one: string; other: string };
   newList: string;
   emptyWatch: string;
   emptyWatchBody: string;
@@ -37,7 +36,6 @@ export const strings: Dict<{
     favourites: 'Favourites',
     lists: 'Lists',
     titles: { one: '{n} title', other: '{n} titles' },
-    listCount: { one: '{n} list', other: '{n} lists' },
     newList: 'New list',
     emptyWatch: 'Your Watchlist is empty',
     emptyWatchBody: 'Use the bookmark on a title’s page.',
@@ -71,7 +69,6 @@ export const strings: Dict<{
     favourites: 'Preferiti',
     lists: 'Liste',
     titles: { one: '{n} titolo', other: '{n} titoli' },
-    listCount: { one: '{n} lista', other: '{n} liste' },
     newList: 'Nuova lista',
     emptyWatch: 'La lista Da guardare è vuota',
     emptyWatchBody: 'Usa il segnalibro nella pagina di un titolo.',

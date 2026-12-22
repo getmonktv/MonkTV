@@ -138,6 +138,8 @@ interface AppPressableProps extends PressableProps {
   ripple?: 'bounded' | 'borderless';
   /** False: the caller draws a held press itself, on this same view (Focusable). */
   sink?: boolean;
+  /** False: a mouse shows no wash (a card, which grows and has its caption outside its art). */
+  wash?: boolean;
 }
 
 type PressEvent = Parameters<NonNullable<PressableProps['onPress']>>[0];
@@ -146,7 +148,7 @@ type PressEvent = Parameters<NonNullable<PressableProps['onPress']>>[0];
  *  tabindex 0 unless told otherwise). A long press (a finger held `motion.longPressMs`) is what the device's own apps
  *  do: the system's haptic tap as it fires (iOS's context menu, Android's long press), on iOS after the held view sank
  *  (`sink`), on Android under the ripple. A mouse's right click is the long press too (a browser). */
-export function Pressable({ ripple, sink = true, ...props }: AppPressableProps): ReactElement {
+export function Pressable({ ripple, sink = true, wash = true, ...props }: AppPressableProps): ReactElement {
   const long = props.onLongPress;
   const rippled = ripple ?? (long ? 'bounded' : undefined);
   const own = {
@@ -171,7 +173,7 @@ export function Pressable({ ripple, sink = true, ...props }: AppPressableProps):
     focusable: false,
     tabIndex: -1 as const,
     onFocus: dropFocus,
-    ...(HOVERS && !props.disabled ? { children: hovered(props) } : {}),
+    ...(HOVERS && wash && !props.disabled ? { children: hovered(props) } : {}),
   };
   if (long && sink && SINKS && typeof props.style !== 'function') return <Sinking {...props} {...own} />;
   return <RNPressable {...(props as PressableProps)} {...own} />;

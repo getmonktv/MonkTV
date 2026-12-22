@@ -89,7 +89,7 @@ export function Segmented<T extends string>({
                     flex: 1,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    paddingHorizontal: u.size(14, 28),
+                    paddingHorizontal: hug ? u.size(14, 28) : u.size(4, 8),
                     borderRadius: u.radius.control,
                   }}
                 >

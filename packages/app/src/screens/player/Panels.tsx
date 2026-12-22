@@ -541,9 +541,8 @@ const startKey = (prefix: string, rows: readonly Row[]): string =>
     rows.findIndex((r) => r.selected),
   )}`;
 
-/** Audio: every track in the stream's order, the one playing checked (one alone says so); then its delay. */
+/** Audio: every track in the stream's order, the one playing checked; then its delay. */
 export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
-  const u = useUi();
   const t = useStrings(strings);
   const lang = useLang();
   const { s, fresh, show } = useFrozen('audio');
@@ -551,32 +550,22 @@ export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   const delay = usePlayback((x) => x.adjustments.audioDelay);
   const canDelay = usePlayback((x) => (x.controls ?? controls).audioDelay); // Apple: mpv has it, AVPlayer not
   const initial = useRef(startKey('player-audio-track', rows)).current;
-  const footer =
-    rows.length === 1 || canDelay ? (
-      <>
-        {rows.length === 1 ? (
-          <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="player-one-audio">
-            {t.oneAudio}
-          </Text>
-        ) : null}
-        {canDelay ? (
-          <>
-            <Divider />
-            <Stepper
-              id="player-audio-delay"
-              label={t.delay}
-              value={delay}
-              steps={AUDIO_DELAY}
-              text={delayText(delay)}
-              onChange={(v) => {
-                playback.adjust({ audioDelay: v });
-                onUse();
-              }}
-            />
-          </>
-        ) : null}
-      </>
-    ) : null;
+  const footer = canDelay ? (
+    <>
+      <Divider />
+      <Stepper
+        id="player-audio-delay"
+        label={t.delay}
+        value={delay}
+        steps={AUDIO_DELAY}
+        text={delayText(delay)}
+        onChange={(v) => {
+          playback.adjust({ audioDelay: v });
+          onUse();
+        }}
+      />
+    </>
+  ) : null;
   return (
     <Sheet
       overVideo
@@ -671,7 +660,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
       {both ? (
         <Line
           label={t.secondLine}
-          value={subtitleLabel(s2, lang, t)}
+          value={s2.text.some((x) => x.id === text2Id) ? subtitleLabel(s2, lang, t) : st.secondNone}
           chevron
           focusKey="player-sub-second"
           testID="player-sub-second"

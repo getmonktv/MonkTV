@@ -47,7 +47,6 @@ export interface TitleStrings {
   /** {done}, {total} */
   searching: string;
   searchingOne: string;
-  found: Plural;
   notHere: string;
   lastUsed: string;
   /** The player's Sources panel: the candidate that plays. */
@@ -97,7 +96,6 @@ export const strings: Dict<TitleStrings> = {
     sourcesFor: 'For {ep}',
     searching: 'Searching your sources: {done} of {total} done',
     searchingOne: 'Searching',
-    found: { one: '{n} found', other: '{n} found' },
     notHere: 'Not found here',
     lastUsed: 'Last used',
     playingNow: 'Playing',
@@ -119,8 +117,8 @@ export const strings: Dict<TitleStrings> = {
       unreachable: 'Did not answer. Try again later.',
       'not-a-source': 'This source does not work. Check it in Settings.',
       'blocked-here': 'This device cannot reach this source.',
-      'app-only': 'This version of the app cannot send what this source requires.',
-      'not-ready': 'Its list has not loaded yet. It is searched again once it has.',
+      'app-only': 'This source does not work in this version of the app.',
+      'not-ready': 'Its list has not loaded yet.',
     },
     specials: 'Specials',
     trailer: 'Trailer',
@@ -154,7 +152,6 @@ export const strings: Dict<TitleStrings> = {
     sourcesFor: 'Per {ep}',
     searching: 'Ricerca nelle tue fonti: {done} di {total} completate',
     searchingOne: 'Ricerca in corso',
-    found: { one: '{n} trovato', other: '{n} trovati' },
     notHere: 'Non trovato qui',
     lastUsed: 'Usato di recente',
     playingNow: 'In riproduzione',
@@ -171,13 +168,13 @@ export const strings: Dict<TitleStrings> = {
     addSource: 'Aggiungi una fonte',
     addTitle: 'Ancora nessuna fonte',
     errors: {
-      auth: 'Accesso non riuscito. Controlla questa fonte in Opzioni.',
+      auth: 'Accesso non riuscito. Controlla questa fonte nelle Impostazioni.',
       expired: 'L’abbonamento è scaduto.',
       unreachable: 'Non ha risposto. Riprova più tardi.',
-      'not-a-source': 'Questa fonte non funziona. Controllala in Opzioni.',
+      'not-a-source': 'Questa fonte non funziona. Controllala nelle Impostazioni.',
       'blocked-here': 'Questo dispositivo non raggiunge questa fonte.',
-      'app-only': 'Questa versione dell’app non può inviare ciò che questa fonte richiede.',
-      'not-ready': 'Il suo elenco non è ancora caricato. Verrà cercato di nuovo appena lo sarà.',
+      'app-only': 'Questa fonte non funziona in questa versione dell’app.',
+      'not-ready': 'Il suo elenco non è ancora pronto.',
     },
     specials: 'Speciali',
     trailer: 'Trailer',

@@ -552,7 +552,8 @@ function Rows({
         >
           {title}
         </Text>
-        <View style={{ flex: 1 }}>{chips}</View>
+        {/* Without the last line's gap: level with the name. */}
+        <View style={{ flex: 1, marginBottom: -u.px(10) }}>{chips}</View>
       </View>
     );
   const phoneChips = u.stacked && chips ? <View style={{ paddingVertical: 4 }}>{chips}</View> : null;

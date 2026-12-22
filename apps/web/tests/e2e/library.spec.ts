@@ -158,7 +158,7 @@ test.describe('TV size', () => {
     await press(page, 'Enter', 1, 400);
     await press(page, 'ArrowDown', 1, 400);
     await expect.poll(() => focusedTestId(page)).toBe('library-cell-0');
-    await expect(page.getByTestId('library-count')).toHaveText('9 titles');
+    await expect(page.getByTestId('library-cell-8')).toBeAttached();
     await expect(page.getByTestId('library-spotlight')).toContainText(names[0]!);
     await press(page, 'ArrowRight', 1, 500);
     expect(await focusedTestId(page)).toBe('library-cell-1');
@@ -236,7 +236,7 @@ test.describe('TV size', () => {
     await openSection(page, 'library');
     await page.getByTestId('library-lists').click();
     await page.getByTestId('library-list-0').click();
-    await expect(page.getByTestId('library-count')).toHaveText('1 title');
+    await expect(page.getByTestId('library-cell-1')).toHaveCount(0);
     await expect(page.getByTestId('library-grid')).toContainText(name.replace(/^\[\w+\] /, '').slice(0, 8));
     await shot(page, 'L5-tv-list-open');
   });
@@ -253,12 +253,12 @@ test.describe('TV size', () => {
     await openSection(page, 'library');
     await expect.poll(() => focusedTestId(page)).toBe('library-cell-0');
     await expect(page.getByTestId('library-continue')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('library-count')).toHaveText('2 titles');
+    await expect(page.getByTestId('library-cell-2')).toHaveCount(0);
     const grid = page.getByTestId('library-continue-grid');
     await expect(page.getByTestId('library-cell-0')).toContainText(names.series);
     await expect(page.getByTestId('library-cell-0')).toContainText('S2 E5 · 23 min left');
     await expect(page.getByTestId('library-cell-1')).toContainText(names.film);
-    await expect(page.getByTestId('library-cell-1')).toContainText('80 min left');
+    await expect(page.getByTestId('library-cell-1')).toContainText('1 h 20 min left');
     await expect(page.getByTestId('library-spotlight')).toContainText(names.series);
     await shot(page, 'L6-tv-continue');
     // OK plays, as on Home (here: no source yet, so it says so).
@@ -296,7 +296,7 @@ test.describe('TV size', () => {
     expect(await focusedTestId(page)).toBe('library-card-dismiss');
     await press(page, 'Enter', 1, 400);
     await expect(grid).not.toContainText(names.series);
-    await expect(page.getByTestId('library-count')).toHaveText('1 title');
+    await expect(page.getByTestId('library-cell-1')).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toBe('library-cell-0');
     await expect(page.getByTestId('library-cell-0')).toContainText(names.film);
     // The last one: its empty line, the focus on the sections.
@@ -323,7 +323,7 @@ test.describe('phone', () => {
     await page.getByTestId('menu-library').click();
     await expect(page.getByTestId('library-continue')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('library-cell-0')).toContainText('S2 E5 · 23 min left');
-    await expect(page.getByTestId('library-cell-1')).toContainText('80 min left');
+    await expect(page.getByTestId('library-cell-1')).toContainText('1 h 20 min left');
     await shot(page, 'L7-phone-continue');
     // A tap plays (no source yet: it says so).
     await page.getByTestId('library-cell-1').click();

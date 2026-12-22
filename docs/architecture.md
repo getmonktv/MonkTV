@@ -56,7 +56,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
 - Every open stops a running sync first (`beforeOpen`: `sources.stopSync()`), and `resolve` asks the source nothing
   until that sync has stopped with its requests ended (in a worker: its `end`, or terminated after 1 s), so the account
   check and the stream never go out beside a sync's request.
-- Xtream's `inUse()` runs inside `resolve`, after the close. With _Warn if the account is busy_ on (default) a full
+- Xtream's `inUse()` runs inside `resolve`, after the close. With _Warn if the account is in use_ on (default) a full
   account asks: Retry, Open anyway or Cancel. Within `RECENT_MS` (30 s) of our own stream from that source the full
   count is likely that stream: `inUse()` is asked again every `CHECK_MS` (1 s), `SETTLE_CHECKS` (3) times inside the
   same `resolve` (a newer open aborts it), then the dialog asks (no Retry) and the controller keeps asking each second while it
@@ -599,7 +599,7 @@ versions.
   submit or when a result opens: `createRecentRule`), the filter chips and five Discover rows of the chosen type, which
   give way to the filtered grid once a filter or sort is set (as Browse). A query hides the chips and keeps
   them for when the field is empty again. A query (260 ms of rest, one letter on) shows rows: Top results
-  (eight tiers, Italian articles too: `rankTitles`), Movies, Series, people, and the sources' channels,
+  (eight tiers, Italian articles too: `rankTitles`), Movies and Series (only when it finds both), people, and the sources' channels,
   programmes on now and later, categories (channels first when one is a sure hit). Add-on catalog search is not
   merged: `sources/stremio` keeps only catalogs that need no extra. It is the app's only search: no page has its own.
 - **Search's scope** (`shell/scope.ts`): a phone's pull-down starts Search scoped to the page pulled, as a chip under

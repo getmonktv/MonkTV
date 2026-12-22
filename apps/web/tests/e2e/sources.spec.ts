@@ -370,7 +370,6 @@ test('S8. before its first sync a panel is never "not found": the title page say
   release();
   const candidate = page.locator('[data-testid^="title-src-0-"]').first();
   await expect(candidate).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('title-src-group-0')).toContainText('found');
   await shot(page, 'S8-sources-after-sync');
   expect((await stats()).streamOpens).toBe(0);
 });
@@ -557,7 +556,7 @@ test('S13. TV: OK held lifts a Play order row, Down carries it, Back drops it th
   expect(await names(page)).toEqual([expect.stringContaining('Mock simple'), expect.stringContaining('Mock object')]);
   // A short OK still opens the row's page.
   await press(page, 'Enter', 1, 300);
-  await expect(page.getByTestId('src-page')).toContainText('Gives: Movies · Series');
+  await expect(page.getByTestId('src-page')).toContainText('Movies · Series');
 });
 
 test('S15. an add-on to set up first: Set up instead of its switch, its page opens, the new link turns it on; Update reads it again', async ({
@@ -628,10 +627,6 @@ test('S25. a source updates in the background beside a video that plays on; a za
   await openApp(page);
   // Every answer of the panel comes 2 s late: an update that lasts.
   await addPanel(page, 'click', 'ttfb=2000');
-  await openSettings(page);
-  await page.getByTestId('settings-tab-about').click();
-  await expect(page.getByTestId('settings-sync')).toHaveText('Source updates: in the background');
-  await shot(page, 'S25-about');
   // Never updated on this device: it updates at start, until a stream opens; then beside the video after 30 s.
   await restartWith(page, () => putKv(page, 'app:sync', {}));
   await page.getByTestId('menu-tv').click();
@@ -1177,14 +1172,14 @@ for (const device of ['phone', 'tv'] as const) {
     await page.evaluate(() => document.querySelector('video')!.pause());
     const name = (part: string): string => `S20-${device}-${part}`;
 
-    // Audio: its one track, checked, and a word that there is no other.
+    // Audio: its one track, checked.
     await showHud(page);
     if (device === 'phone') await expect(page.getByTestId('player-audio')).toHaveText('English');
     await page.getByTestId('player-audio').click();
     const audio = page.getByTestId('player-audio-sheet');
     await expect(audio).toContainText('Audio');
     await expect(page.getByTestId('player-audio-track-0')).toContainText('English');
-    await expect(page.getByTestId('player-one-audio')).toHaveText('This file has one audio track');
+    await expect(page.getByTestId('player-audio-track-1')).toHaveCount(0);
     await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
     await shot(page, name('audio'));
     await press(page, 'Escape', 1, 400);

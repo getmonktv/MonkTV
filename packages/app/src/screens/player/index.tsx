@@ -1674,6 +1674,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         {gestures && touch ? (
           <Gestures
             onTap={tap}
+            onLevel={() => setHud(false)}
             active={!isLocked && !card && !failure && !working}
             seekable={seekable}
             live={live}

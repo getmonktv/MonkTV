@@ -197,7 +197,6 @@ test('4. the title page lists the mock candidates; Play and a picked candidate b
   await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
   const candidate = page.locator('[data-testid^="title-src-0-"]').first();
   await expect(candidate).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('title-src-group-0')).toContainText('found');
   await shot(page, '04-sources');
   await candidate.click();
   await expect(page.getByTestId('screen-player')).toBeVisible();
@@ -317,8 +316,7 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await page.waitForTimeout(2000);
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('inuse-dialog')).toContainText('1 of 1');
-    await expect(page.getByTestId('inuse-dialog')).toContainText('still counts the stream you just left');
+    await expect(page.getByTestId('inuse-dialog')).toContainText('Xtream still counts your last stream');
     await expect.poll(() => focusedTestId(page)).toBe('inuse-open');
     expect((await stats()).streamOpens).toBe(1);
     await shot(page, '11a-inuse-dialog');
@@ -348,7 +346,7 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
     await press(page, 'Escape', 1, 300);
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
-    await expect(page.getByTestId('live-failure')).toContainText('Nothing was opened');
+    await expect(page.getByTestId('live-failure')).toContainText('Account in use');
     expect((await stats()).streamOpens).toBe(opens);
     expect((await checks()) - before).toBeGreaterThanOrEqual(1);
   });
@@ -439,7 +437,7 @@ test('11i. zapping on a one-stream account: our own stream still counted, the ne
   const before = await stats();
   await press(page, 'PageUp', 1, 100);
   await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('inuse-dialog')).toContainText('opens by itself');
+  await expect(page.getByTestId('inuse-dialog')).toContainText('starts by itself');
   await shot(page, '11i-inuse-waiting');
   await expect(page.getByTestId('inuse-dialog')).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(async () => (await stats()).streamOpens, { timeout: 15_000 }).toBe(before.streamOpens + 1);
@@ -493,7 +491,7 @@ test('11g. a title on an account someone else uses: the dialog says so; Cancel s
     await expect.poll(() => focusedTestId(page)).toBe('title-play');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('inuse-dialog')).toContainText('someone may be watching on another device');
+    await expect(page.getByTestId('inuse-dialog')).toContainText('Someone may be watching on another device');
     await expect.poll(() => focusedTestId(page)).toBe('inuse-retry');
     expect((await stats()).streamOpens).toBe(1);
     await shot(page, '11g-inuse-title');

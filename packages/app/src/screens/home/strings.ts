@@ -40,7 +40,7 @@ export const strings: Dict<{
     services: 'Servizi di streaming',
     live: 'Diretta',
     catalogFailed: 'Il catalogo non si è caricato. Controlla la connessione, poi riapri la Home.',
-    sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo in Opzioni.',
+    sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo nelle Impostazioni.',
     resumeEp: 'Riprendi · {ep}',
     playEp: 'Riproduci · {ep}',
     heroPage: 'Titolo {n} di {total}',

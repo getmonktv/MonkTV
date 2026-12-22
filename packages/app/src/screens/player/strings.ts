@@ -14,7 +14,6 @@ export interface PlayerStrings {
   /** The subtitles chip when none plays. */
   subtitlesOff: string;
   /** The Audio panel of a file with one track. */
-  oneAudio: string;
   /** A panel's list is still while it is open: the tracks found since ({n}), and a press shows them. */
   fresh: string;
   /** The gear's panel (its button and title; its switches take Settings' names and notes); the subtitles' look (a page
@@ -136,7 +135,6 @@ export const strings: Dict<PlayerStrings> = {
     subtitles: 'Subtitles',
     off: 'Off',
     subtitlesOff: 'Subtitles off',
-    oneAudio: 'This file has one audio track',
     fresh: '{n} new · Show',
     playback: 'Playback',
     look: 'Appearance',
@@ -187,11 +185,11 @@ export const strings: Dict<PlayerStrings> = {
     controls: 'Show or hide the controls',
     retry: 'Try again',
     useApp: 'Use the MonkTV app',
-    liveKeysHint: 'Left opens the channel list, Right goes back to the channel before',
-    restart: 'Restart',
+    liveKeysHint: 'Left opens the channel list, Right goes back to the last channel',
+    restart: 'Start over',
     toLive: 'Back to live',
     behind: '{t} behind live',
-    full: 'Buffer full: your provider may close the paused channel',
+    full: 'Your provider may close the paused channel',
     browser: {
       insecure: {
         title: 'This stream is not secure (HTTP)',
@@ -203,7 +201,7 @@ export const strings: Dict<PlayerStrings> = {
       },
       format: {
         title: 'The browser cannot read this video or audio format',
-        body: 'Such as MKV, HEVC or AC-3. The MonkTV app plays it.',
+        body: 'The MonkTV app plays it.',
       },
       headers: { title: 'This provider needs the app', body: 'A browser cannot connect to it.' },
     },
@@ -256,7 +254,6 @@ export const strings: Dict<PlayerStrings> = {
     subtitles: 'Sottotitoli',
     off: 'Disattivati',
     subtitlesOff: 'Sottotitoli disattivati',
-    oneAudio: 'Questo file ha una sola traccia audio',
     fresh: '{n} nuove · Mostra',
     playback: 'Riproduzione',
     look: 'Aspetto',
@@ -290,7 +287,7 @@ export const strings: Dict<PlayerStrings> = {
     nextAt: 'Dopo, alle {t}',
     endsAt: 'Finisce alle {t}',
     noGuide: 'Nessuna informazione sul programma',
-    sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo in Opzioni.',
+    sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo nelle Impostazioni.',
     rewind: 'Indietro di 10 secondi',
     forward: 'Avanti di 10 secondi',
     track: 'Traccia {n}',
@@ -307,28 +304,28 @@ export const strings: Dict<PlayerStrings> = {
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
     useApp: 'Usa l’app MonkTV',
-    liveKeysHint: 'Sinistra apre la lista dei canali, Destra torna al canale di prima',
-    restart: 'Ricomincia',
+    liveKeysHint: 'Sinistra apre l’elenco dei canali, Destra torna all’ultimo canale',
+    restart: 'Dall’inizio',
     toLive: 'Torna in diretta',
     behind: '{t} dietro la diretta',
-    full: 'Buffer pieno: il provider potrebbe chiudere il canale in pausa',
+    full: 'Il provider potrebbe chiudere il canale in pausa',
     browser: {
       insecure: {
         title: 'Questo stream non è protetto (HTTP)',
         body: 'I browser lo bloccano. L’app MonkTV lo riproduce.',
       },
       cors: {
-        title: 'Il server del tuo provider non permette la riproduzione nei browser',
+        title: 'Il provider non permette la visione dal browser',
         body: 'Oppure non risponde. L’app MonkTV si collega direttamente.',
       },
       format: {
         title: 'Il browser non legge questo formato video o audio',
-        body: 'Come MKV, HEVC o AC-3. L’app MonkTV lo riproduce.',
+        body: 'L’app MonkTV lo riproduce.',
       },
       headers: { title: 'Questo provider richiede l’app', body: 'Il browser non può collegarsi.' },
     },
     other: 'Altre fonti',
-    settings: 'Apri le opzioni',
+    settings: 'Apri le impostazioni',
     waiting: 'In attesa dello stream…',
     chUp: 'Canale successivo',
     chDown: 'Canale precedente',
@@ -336,7 +333,7 @@ export const strings: Dict<PlayerStrings> = {
     seconds: '{n} s',
     fast: 'Velocità 2×',
     fastHint: 'Scorri su per mantenerla',
-    fastKept: '2× fissa · tocca per tornare',
+    fastKept: '2× fissa · tocca per disattivarla',
     brightness: 'Luminosità',
     volume: 'Volume',
     guide: {

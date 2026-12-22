@@ -111,10 +111,12 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
   // "12 March 1960 · 66 years old"; for someone who died, both dates and the age they reached ("aged 80").
+  // On its own line in a wide screen's narrow column, which would break it anywhere.
+  const sep = u.stacked ? ' · ' : '\n';
   const life = person?.birthday
     ? person.deathday
-      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath[person.female ? 1 : 0])}`
-      : `${day(person.birthday, lang)} · ${plural(years(person.birthday), lang, t.age)}`
+      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)}${sep}${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath[person.female ? 1 : 0])}`
+      : `${day(person.birthday, lang)}${sep}${plural(years(person.birthday), lang, t.age)}`
     : undefined;
   const job = person?.department ? t.departments[person.department]?.[person.female ? 1 : 0] : undefined;
   const stacked = u.stacked;
