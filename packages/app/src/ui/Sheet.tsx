@@ -418,7 +418,7 @@ function DialogBody(p: DialogProps): ReactElement {
           ref={ref}
           style={[
             st.dialog,
-            p.wide && !u.stacked ? { width: u.px(1400) } : null,
+            p.wide && !u.stacked ? { width: u.px(1250) } : null,
             { flexShrink: 1, maxHeight: '100%' },
             enter as object,
           ]}

@@ -165,14 +165,15 @@ export async function askPhoto(t: ShellStrings['profiles']): Promise<string | 'f
 
 /** The widest row: six tiles. */
 const MOST = Math.max(...Object.values(AVATAR_GROUPS).map((g) => g.length));
-/** A row's tile, the space between tiles and the room kept round them (a TV's ring and lift). On phones six tiles take
- *  the `room` the rows have, 48 pt down to 40 (the edit dialog's card is narrower than a page); below that they
- *  scroll sideways. */
+/** A row's tile, the space between tiles, the room kept round them (a TV's ring and lift) and six tiles' width. On
+ *  phones six tiles take the `room` the rows have, 48 pt down to 40 (the edit dialog's card is narrower than a page);
+ *  below that they scroll sideways. */
 const rowSizes = (u: ReturnType<typeof useUi>, room?: number) => {
   const gap = u.size(8, 16);
   const pad = u.stacked ? 2 : u.focusRoom + u.px(4);
   const fit = room ? Math.floor((room - 2 * pad - (MOST - 1) * gap) / MOST) : 48;
-  return { cell: u.stacked ? Math.max(40, Math.min(48, fit)) : u.px(104), gap, pad };
+  const cell = u.stacked ? Math.max(40, Math.min(48, fit)) : u.px(104);
+  return { cell, gap, pad, width: MOST * cell + (MOST - 1) * gap };
 };
 
 /** One labelled row of tiles that scrolls sideways where it does not fit. */
@@ -208,7 +209,7 @@ function AvatarRow({
   };
   return (
     <View>
-      <Text variant="caption" tone="ash" style={{ marginLeft: u.size(2, 8) }}>
+      <Text variant="caption" tone="ash" style={{ marginLeft: pad }}>
         {label}
       </Text>
       <View>
@@ -311,14 +312,14 @@ export function AvatarRows({
   // On phones the rows are as wide as the widest at 48 pt, at most the room there is, and centred, under a centred
   // picture and title; the tiles then fit six in the width they got (48 until it is known).
   const [room, setRoom] = useState<number>();
-  const { cell, gap, pad } = rowSizes(u);
-  const width = u.stacked ? { width: MOST * cell + (MOST - 1) * gap + 2 * pad, maxWidth: '100%' as const } : null;
+  const { pad, width } = rowSizes(u);
   return (
     <FocusGroup
       focusKey="profile-avatars"
       preferred={avatarKey(value)}
       testID="profile-avatars"
-      style={width ? { ...width, alignSelf: 'center' } : undefined}
+      // Wide: the room round the tiles hangs outside, so captions and tiles start on the column's edge.
+      style={u.stacked ? { width: width + 2 * pad, maxWidth: '100%', alignSelf: 'center' } : { marginHorizontal: -pad }}
     >
       <View
         onLayout={
@@ -430,11 +431,11 @@ export function ProfileDialog({
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-          <View style={{ width: u.px(400), marginRight: u.px(48), alignItems: 'stretch' }}>
+          <View style={{ flex: 1, marginRight: u.px(48) }}>
             <View style={{ alignItems: 'center', marginBottom: gap }}>{preview}</View>
             {buttons}
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>{rows}</View>
+          <View style={{ width: rowSizes(u).width }}>{rows}</View>
         </View>
       )}
     </Dialog>
