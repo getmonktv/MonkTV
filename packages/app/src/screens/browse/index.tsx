@@ -522,7 +522,8 @@ function Rows({
   const header =
     both && u.stacked ? (
       showHero ? null : (
-        <View style={{ height: room }} />
+        // The chips start under the words' band and its fade.
+        <View style={{ height: room + 12 }} />
       )
     ) : u.stacked ? (
       <View
