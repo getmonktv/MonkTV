@@ -130,9 +130,9 @@ describe('the Subtitles panel', () => {
     ]);
     // Inside Italiano: the file's versions first, then the add-on's.
     expect(rows(versionRows(s, 'it', 'it', it_))).toEqual([
-      ['', 'Nel file', 'Forzati', 1, false],
+      ['', 'Forzati', 'Nel file', 1, false],
       ['', 'Nel file', '', 1, true],
-      ['', 'Nel file', 'Per non udenti', 1, false],
+      ['', 'Per non udenti', 'Nel file', 1, false],
       ['', 'OpenSubtitles v3', '', 1, false],
     ]);
     // A language with one version is that track: a press selects it.
@@ -142,12 +142,12 @@ describe('the Subtitles panel', () => {
     expect(subtitleLabel({ ...s, textId: null }, 'it', it_)).toBe('Sottotitoli disattivati');
   });
 
-  it("numbers an add-on's untitled files of a language", () => {
+  it("numbers an add-on's untitled files of a language; its name is not repeated when it is the only one", () => {
     const text = [os('x1', 'eng'), os('x2', 'eng'), os('x3', 'eng', 'Dune.Part.Two.2024.WEB')];
     expect(rows(versionRows({ audio: [], text, textId: 'x2' }, 'en', 'en', en))).toEqual([
-      ['', 'OpenSubtitles v3', 'File 1', 1, false],
-      ['', 'OpenSubtitles v3', 'File 2', 1, true],
-      ['', 'OpenSubtitles v3', 'Dune.Part.Two.2024.WEB', 1, false],
+      ['', 'File 1', '', 1, false],
+      ['', 'File 2', '', 1, true],
+      ['', 'Dune.Part.Two.2024.WEB', '', 1, false],
     ]);
   });
 
@@ -168,26 +168,20 @@ describe('the Subtitles panel', () => {
     ];
     const s = { audio: [], text, textId: 'x4' };
     expect(rows(versionRows(s, 'en', 'it', it_))).toEqual([
-      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · BluRay · GROUPA', 1, true],
-      ['', 'OpenSubtitles v3', 'Adatto a questa fonte · Per non udenti · BluRay · GROUPA', 1, false],
-      ['', 'OpenSubtitles v3', 'BluRay · GROUPB', 1, false],
-      ['', 'OpenSubtitles v3', 'Per non udenti · WEB-DL · 1080p', 1, false],
+      ['', 'Adatto a questa fonte · BluRay · GROUPA', '', 1, true],
+      ['', 'Adatto a questa fonte · Per non udenti · BluRay · GROUPA', '', 1, false],
+      ['', 'BluRay · GROUPB', '', 1, false],
+      ['', 'Per non udenti · WEB-DL · 1080p', '', 1, false],
       // A name that says no cut nor group, and none: numbered among those.
-      ['', 'OpenSubtitles v3', 'File 1', 1, false],
-      ['', 'OpenSubtitles v3', 'File 2', 1, false],
+      ['', 'File 1', '', 1, false],
+      ['', 'File 2', '', 1, false],
     ]);
-    expect(rows(versionRows(s, 'en', 'en', en))[0]).toEqual([
-      '',
-      'OpenSubtitles v3',
-      'Matches this source · BluRay · GROUPA',
-      1,
-      true,
-    ]);
+    expect(rows(versionRows(s, 'en', 'en', en))[0]).toEqual(['', 'Matches this source · BluRay · GROUPA', '', 1, true]);
     // The language's row says which plays.
     expect(rows(subtitleRows(s, ['en'], 'en', en))[1]).toEqual([
       '',
       'English',
-      'OpenSubtitles v3 · Matches this source · BluRay · GROUPA',
+      'Matches this source · BluRay · GROUPA',
       6,
       true,
     ]);
@@ -198,9 +192,9 @@ describe('the Subtitles panel', () => {
     text[0] = { ...text[0]!, matches: true };
     const s = { audio: [], text, textId: 'h' };
     expect(rows(versionRows(s, 'en', 'en', en))).toEqual([
-      ['', 'OpenSubtitles v3', 'Matches this source', 1, true],
-      ['', 'OpenSubtitles v3', 'File 1', 1, false],
-      ['', 'OpenSubtitles v3', 'File 2', 1, false],
+      ['', 'Matches this source', '', 1, true],
+      ['', 'File 1', '', 1, false],
+      ['', 'File 2', '', 1, false],
     ]);
   });
 
@@ -268,15 +262,15 @@ describe('the Subtitles panel, every language named', () => {
     const text = [os('p0', 'pob'), os('p1', 'por'), os('p2', 'pob'), os('e0', 'eng'), os('z0', 'zht'), os('z1', 'chi')];
     expect(rows(subtitleRows({ audio: [], text }, ['pt'], 'it', it_))).toEqual([
       ['', 'Disattivati', '', 1, true],
-      ['', 'Portoghese', 'OpenSubtitles v3', 1, false],
+      ['', 'Portoghese', '', 1, false],
       ['', 'Portoghese (Brasile)', '', 2, false],
-      ['Altre lingue', 'Cinese', 'OpenSubtitles v3', 1, false],
-      ['', 'Cinese (tradizionale)', 'OpenSubtitles v3', 1, false],
-      ['', 'Inglese', 'OpenSubtitles v3', 1, false],
+      ['Altre lingue', 'Cinese', '', 1, false],
+      ['', 'Cinese (tradizionale)', '', 1, false],
+      ['', 'Inglese', '', 1, false],
     ]);
     expect(rows(versionRows({ audio: [], text, textId: 'p2' }, 'pt-BR', 'it', it_))).toEqual([
-      ['', 'OpenSubtitles v3', 'File 1', 1, false],
-      ['', 'OpenSubtitles v3', 'File 2', 1, true],
+      ['', 'File 1', '', 1, false],
+      ['', 'File 2', '', 1, true],
     ]);
   });
 

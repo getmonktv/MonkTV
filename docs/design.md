@@ -725,16 +725,18 @@ What each component adds to that model (rest · focus · selected; pressed and d
     and `spn` one Spanish). **Only my languages** (on by default, per profile): the list keeps the
     profile's subtitle languages (the first and the second), the file's own tracks and what plays; when none of them is
     there, or subtitles are off in Settings, it shows them all. A language with one version is that track (its
-    note says where it comes from: "In the file", else the add-on's or server's name, then Forced, SDH, its title or
-    release when it says more). A language with several shows their count and a chevron, and when one plays, the check
+    note says where it comes from when the list has more than one origin: "In the file", else the add-on's or server's
+    name; then Forced, SDH, its title or release when it says more). A language with several shows their count and a
+    chevron, and when one plays, the check
     and that version's note; a press opens its page ("‹ English"): its versions, the file's first, then the add-ons'
     best timed to the source that plays first (the same release group, then the same cut,
     a disc's or a service's, then resolution and frame rate, read from the source's release row and the add-on's own
-    fields; the plain before SDH among equals), else in the add-ons' order. Each is named by where it comes from; its
-    note says "Matches this source" ("Adatto a questa fonte") on its language's best fit, Forced, SDH ("Per non
+    fields; the plain before SDH among equals), else in the add-ons' order. Each is named by what it is:
+    "Matches this source" ("Adatto a questa fonte") on its language's best fit, Forced, SDH ("Per non
     udenti"), then the title when it says more (a file's "FORCED", "REGOLARI", "NON UDENTI" say only the kind), else
     the release it was made for in a few words ("BluRay · EXAMPLE", "WEB-DL · 1080p": never the raw file name or a
-    percentage), else "File 2" among the same add-on's unnamed files. The profile's language starts on its first:
+    percentage), else "File 2" among the same add-on's unnamed files, else where it comes from,
+    which is its note when the list has more than one origin. The profile's language starts on its first:
     the file's own, else the best fit (a forced track only when its language has no other).
     Under a hairline, Second language (a page of the same list, once a first line shows, where the engine can: the
     tracks it can show beside the first; the second line sits just above the first), Only my languages (its switch, the same setting as Settings', only when the profile has subtitle

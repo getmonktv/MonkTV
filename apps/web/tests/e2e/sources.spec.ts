@@ -99,7 +99,7 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   await page.getByTestId('player-subtitles').click();
   // Its own file of the stream, named by its language, from the add-on, for the deaf and hard of hearing ("[CC]").
   await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
-  await expect(page.getByTestId('player-sub-lang-1')).toContainText('Mock subtitles · SDH');
+  await expect(page.getByTestId('player-sub-lang-1')).toContainText('SDH');
   await shot(page, 'S4-stremio-subtitle-sheet');
   // Picked: it plays and the panel closes.
   await page.getByTestId('player-sub-lang-1').click();
@@ -224,10 +224,9 @@ test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSub
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
   await page.getByTestId('player-subtitles').click();
-  // The device's language (English) first, from the add-on that gave it; the others follow (S19).
+  // The device's language (English) first; the others follow (S19).
   const sheet = page.getByTestId('player-subtitles-sheet');
   await expect(sheet).toContainText('English');
-  await expect(sheet).toContainText('OpenSubtitles v3');
   await shot(page, 'S9-builtin-subtitles');
   for (let i = 0; i < 4 && (await page.getByTestId('screen-player').count()); i++) await press(page, 'Escape', 1, 400);
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
@@ -908,7 +907,7 @@ for (const device of ['phone', 'tv'] as const) {
     if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('English');
     await page.getByTestId('player-subtitles').click();
     await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
-    await expect(page.getByTestId('player-sub-lang-1')).toContainText('OpenSubtitles v3 · Matches this source');
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('Matches this source');
     await expect(page.getByTestId('player-sub-lang-1')).not.toContainText('File');
     if (device === 'tv') {
       // The focus starts on what plays: a key moves it from there, even while the panel slides in. Only my
@@ -944,7 +943,7 @@ for (const device of ['phone', 'tv'] as const) {
     await expect(page.getByTestId('player-subtitles-sheet')).toHaveCount(0);
     await showHud(page);
     await page.getByTestId('player-subtitles').click();
-    await expect(page.getByTestId('player-sub-lang-1')).toContainText('OpenSubtitles v3 · WEB-DL · OTHER');
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('WEB-DL · OTHER');
   });
 }
 
@@ -1192,7 +1191,7 @@ for (const device of ['phone', 'tv'] as const) {
     await page.getByTestId('player-subtitles').click();
     const subs = page.getByTestId('player-subtitles-sheet');
     await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
-    await expect(page.getByTestId('player-sub-lang-1')).toContainText('Mock subtitles · SDH');
+    await expect(page.getByTestId('player-sub-lang-1')).toContainText('SDH');
     const rows = (): Promise<string[]> =>
       page.evaluate(() =>
         Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="player-sub-lang-"]'))

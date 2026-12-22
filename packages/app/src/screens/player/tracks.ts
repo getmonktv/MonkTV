@@ -197,6 +197,9 @@ function byLanguage(text: readonly Track[]): { groups: Map<string, number[]>; nt
   return { groups, nth };
 }
 
+/** The tracks come from more than one place (the file, each add-on), so where each comes from tells them apart. */
+const severalOrigins = (text: readonly Track[]): boolean => new Set(text.map((t) => t.from)).size > 1;
+
 /** The language a profile asks for first comes first. */
 const keysOf = (langs: readonly string[]): string[] =>
   langs.map(languageKey).filter((k, i, a) => !!k && a.indexOf(k) === i);
@@ -207,6 +210,7 @@ const keysOf = (langs: readonly string[]): string[] =>
 export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang, w: PlayerStrings): Row[] {
   const out: Row[] = [{ key: 'off', id: null, count: 1, title: w.off, note: '', selected: !s.textId }];
   const { groups, nth } = byLanguage(s.text);
+  const named = severalOrigins(s.text);
   const byName = (a: string, b: string): number => languageName(a, lang)!.localeCompare(languageName(b, lang)!, lang);
   const tags = [...groups.keys()].filter(Boolean).sort(byName);
   const wanted = keysOf(langs).flatMap((k) => tags.filter((t) => languageKey(t) === k));
@@ -222,7 +226,7 @@ export function subtitleRows(s: TrackLists, langs: readonly string[], lang: Lang
       id: one === undefined ? null : s.text[one]!.id,
       count: idx.length,
       title: languageName(key, lang)!,
-      note: v ? dot([v.from, v.rest]) : '',
+      note: v ? dot([named && v.from, v.rest]) : '',
       selected: playing !== undefined,
       ...(head ? { head } : {}),
     });
@@ -261,14 +265,22 @@ export function mySubtitles(
 }
 
 /** A language's page: its versions, the file's first, then the add-ons' (best timed to the source first). Each is
- *  named by where it comes from; its note says Matches this source, its kind, its own title or release, else (one
- *  that does not match) "File 2". */
+ *  named by what it is: Matches this source, its kind, its own title or release, else (one that does not match)
+ *  "File 2", else where it comes from; that is its note when there is more than one place. */
 export function versionRows(s: TrackLists, key: string, lang: Lang, w: PlayerStrings): Row[] {
   const { groups, nth } = byLanguage(s.text);
+  const named = severalOrigins(s.text);
   return (groups.get(key) ?? []).map((i) => {
     const t = s.text[i]!;
     const v = versionNote(t, nth[i]!, lang, w);
-    return { key: t.id, id: t.id, count: 1, title: v.from, note: v.rest, selected: t.id === s.textId };
+    return {
+      key: t.id,
+      id: t.id,
+      count: 1,
+      title: v.rest || v.from,
+      note: v.rest && named ? v.from : '',
+      selected: t.id === s.textId,
+    };
   });
 }
 
