@@ -389,6 +389,30 @@ describe('titles of its own', () => {
     expect(await (await openSource(await add({ url: m.manifest('simple') }))).channels!(signal())).toBeUndefined();
   });
 
+  it('reads a live list sent whole once, whether the add-on ignores the page asked or has none', async () => {
+    const metas = Array.from({ length: 150 }, (_, i) => ({ id: `c${i}`, type: 'tv', name: `Channel ${i}` }));
+    const orig = platform.fetch;
+    for (const second of [
+      () => Response.json({ metas }),
+      () => new Response('', { status: 404 }),
+      () => Response.json({ metas: metas.slice(0, 1) }),
+    ]) {
+      const own = await openSource(await add({ url: m.manifest('own') }));
+      const pages: string[] = [];
+      (platform as { fetch: typeof fetch }).fetch = async (u) => {
+        pages.push(String(u).split('/catalog/')[1]!);
+        if (pages.length > 5) throw new Error('asked without end');
+        return pages.length === 1 ? Response.json({ metas }) : second();
+      };
+      try {
+        expect((await own.channels!(signal()))!.count).toBe(150);
+      } finally {
+        (platform as { fetch: typeof fetch }).fetch = orig;
+      }
+      expect(pages).toEqual(['tv/live.json', 'tv/live/skip=150.json']);
+    }
+  });
+
   it('searches the lists that take a search, each title once', async () => {
     const own = await openSource(await add({ url: m.manifest('own') }));
     const found = await own.search!('mock', signal());

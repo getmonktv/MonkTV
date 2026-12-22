@@ -15,7 +15,7 @@ import type { Claim, Probed } from '../core/registry';
 import { kitsuOf } from './anime';
 import { forget, memo, memoRecent, saved, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
-import { abortError, obj } from '../core/util';
+import { abortError, isAbort, obj } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
 import { playTorrent, type Torrent, torrentOf, torrentsOn } from './torrent';
@@ -684,8 +684,14 @@ export function open(entry: SourceEntry): Source {
             for (let skip = 0; byId.size < MAX_CHANNELS;) {
               const page = skip > 0 ? `/skip=${skip}` : '';
               const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
-              const metas = obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).metas;
+              const answer = await getJson(url, { signal, scope: id, timeout: 15_000 }).catch((e: unknown) => {
+                // An add-on made of files has no second page: what the first ones gave stays.
+                if (!skip || isAbort(e)) throw e;
+                return undefined;
+              });
+              const metas = obj(answer).metas;
               const items = Array.isArray(metas) ? metas.map(obj) : [];
+              const before = byId.size;
               for (const o of items) {
                 const own = text(o.id),
                   name = text(o.name);
@@ -694,8 +700,9 @@ export function open(entry: SourceEntry): Source {
                 if (!key || !name || own.length > 200 || byId.has(key)) continue;
                 byId.set(key, { id: key, name: name.slice(0, 200), group: c.name, ...(logo ? { logo } : {}) });
               }
-              // Lists come in pages of 100 at most: a shorter one is the last.
-              if (items.length < 100) break;
+              // Lists come in pages of 100 at most: a shorter one is the last, and so is one with nothing new (an add-on
+              // that gives its whole list whatever the page).
+              if (items.length < 100 || byId.size === before) break;
               skip += items.length;
             }
           }
