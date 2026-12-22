@@ -11,6 +11,8 @@ export type Found = ReadonlyMap<string, readonly ProgrammeResult[]>;
 const NONE: Found = new Map();
 /** Home's row looks this far ahead. */
 const AHEAD_MS = 12 * 3600_000;
+/** How long after its start a game's replay may still be about to come. */
+const REPLAY_MS = 6 * 3600_000;
 
 /** Each guide's identity: a sync gives a new one, so the channels are found again. */
 const guideIds = new WeakMap<object, number>();
@@ -46,8 +48,10 @@ export function useChannels(events: readonly SportEvent[], day: number, on = tru
     .filter((d) => d.guide)
     .map((d) => `${d.source.entry.id}:${guideId(d.guide!)}`)
     .join();
-  // A tournament's channel is the one that shows it now.
-  const stamp = (e: SportEvent): string => `${guides}|${e.state === 'post'}|${e.end ? hour : ''}`;
+  // Again every hour: a tournament's channel is the one that shows it now, and a game that has just ended is kept only
+  // once its programme ends too.
+  const hourly = (e: SportEvent): boolean => !!e.end || (e.state === 'post' && hour * 3600_000 - e.start < REPLAY_MS);
+  const stamp = (e: SportEvent): string => `${guides}|${e.state === 'post'}|${hourly(e) ? hour : ''}`;
   const key = on ? want.map((e) => `${e.id}|${stamp(e)}`).join() : '';
   const latest = useLatest({ want, data, all });
   // The channels and guides load the first time something needs them (TV need not have opened).

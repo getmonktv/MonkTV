@@ -184,7 +184,9 @@ export function Timeline({ moments }: { moments: readonly Moment[] }): ReactElem
 export function Periods({ e }: { e: SportEvent }): ReactElement {
   const u = useUi();
   const lang = useLang();
-  const cell = u.size(30, 56);
+  // At baseball's half inning, or when the home side needs no last one, one side has a period less.
+  const n = Math.max(e.home!.periods!.length, e.away!.periods!.length);
+  const cell = u.size(n > 6 ? 20 : 30, 56);
   return (
     <Stop id="match-periods">
       {[e.home!, e.away!].map((s, i) => (
@@ -193,9 +195,9 @@ export function Periods({ e }: { e: SportEvent }): ReactElement {
           <Text variant="body" numberOfLines={1} style={[font('600'), { flex: 1, marginLeft: u.size(8, 12) }]}>
             {teamName(s, lang)}
           </Text>
-          {(s.periods ?? []).map((p, j) => (
+          {Array.from({ length: n }, (_, j) => (
             <Text key={j} variant="body" tone="ash" style={{ width: cell, textAlign: 'right', ...tabular }}>
-              {p}
+              {s.periods?.[j] ?? ''}
             </Text>
           ))}
           <Text variant="body" style={[font('700'), { width: cell + u.size(14, 28), textAlign: 'right', ...tabular }]}>
@@ -282,13 +284,17 @@ export function Table({ table, e }: { table: readonly TableRow[]; e: SportEvent 
 export function Result({ order }: { order: NonNullable<SportEvent['order']> }): ReactElement {
   const u = useUi();
   const row = u.size(34, 44);
-  const placed = order.map((o, i) => ({ ...o, place: i + 1 }));
+  // Golf: the same score is the same place.
+  const placed = order.map((o, i) => ({
+    ...o,
+    place: o.score ? order.findIndex((x) => x.score === o.score) + 1 : i + 1,
+  }));
   return (
     <View>
       {pieces(placed, row, u.height).map((rows, i) => (
         <Stop key={i} id={`match-result-${i}`}>
-          {rows.map((o) => (
-            <View key={o.place} style={{ height: row, flexDirection: 'row', alignItems: 'center' }}>
+          {rows.map((o, j) => (
+            <View key={j} style={{ height: row, flexDirection: 'row', alignItems: 'center' }}>
               <Text variant="body" tone="ash" style={{ width: u.size(28, 52), ...tabular }}>
                 {o.place}
               </Text>

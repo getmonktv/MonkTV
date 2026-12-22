@@ -24,11 +24,14 @@ function timeOf(
   lang: Lang,
 ): { big: string; small?: string | undefined; quiet?: boolean } {
   const start = Math.round(e.start / 1000);
-  const hour = startParts(formatTime(start, lang));
+  const full = formatTime(start, lang);
+  const hour = startParts(full);
   const round = e.round && (t.rounds[e.round] ?? e.round);
   const legs = e.home?.agg !== undefined && e.away?.agg !== undefined && pair(t.aggRow, e.home.agg, e.away.agg);
   if (e.state === 'in') {
-    const { big, small } = clockParts(e.clock ?? '');
+    // A fight card has no clock.
+    if (!e.clock) return { big: hour.big, small: e.off ? t.off[e.off] : hour.small };
+    const { big, small } = clockParts(e.clock);
     const half = /^(HT|Half ?time)$/i.test(big);
     return {
       big: half ? t.halftime : localClock(big, lang),
@@ -37,26 +40,36 @@ function timeOf(
   }
   if (e.state === 'post') {
     const how = e.off ? t.off[e.off] : e.how === 'pens' ? t.how.pens : legs || (e.how ? t.how[e.how] : round);
-    return { big: when === 'today' || e.end ? t.final : hour.big, small: how, quiet: true };
+    return { big: when === 'today' || e.end ? t.final : full, small: how, quiet: true };
   }
-  if (e.off) return { big: hour.big, small: t.off[e.off] };
+  if (e.off) return { big: full, small: t.off[e.off], quiet: true };
   if (e.end) return { big: formatDay(start, lang, 'day'), quiet: true };
   if (e.tbd) return { big: t.tbd, quiet: true };
+  if (when === 'next') return { big: formatDay(start, lang, 'day'), small: full };
   const night = new Date(e.start).getHours() < 6 ? t.night : '';
-  return { big: hour.big, small: when === 'next' ? formatDay(start, lang, 'day') : hour.small || night || round };
+  return { big: hour.big, small: hour.small || night || round };
 }
 
 /** The event's name where its sides do not say it: a race's session, a golf tournament. */
 const titleOf = (e: SportEvent, t: T): string => (e.part ? (t.parts[e.part] ?? e.part) : e.name);
 
+/** The width of a period's points. */
+const PERIOD = 46;
+/** Whether a game's periods fit beside its score: all of them or none, as some would not add up to it. The room is
+ *  what the time, the crest, the name, the score, the channel and their margins (1126 design px) leave of the row. */
+function periodsFit(e: SportEvent, u: Ui): boolean {
+  const n = Math.max(e.home?.periods?.length ?? 0, e.away?.periods?.length ?? 0);
+  return n * u.px(PERIOD) <= u.width - u.rail - 2 * u.gutter - 2 * sizes(u).pad - u.px(1126);
+}
+
 /** What a side did, in the room a wide screen has. */
-function Detail({ s, u }: { s: Side; u: Ui }): ReactElement | null {
+function Detail({ s, u, periods }: { s: Side; u: Ui; periods: boolean }): ReactElement | null {
   const t = useStrings(strings);
   if (s.periods)
-    return (
+    return !periods ? null : (
       <View style={{ flexDirection: 'row' }}>
-        {s.periods.slice(0, 10).map((p, i) => (
-          <Text key={i} variant="caption" tone="ash" style={{ width: u.px(46), textAlign: 'right', ...tabular }}>
+        {s.periods.map((p, i) => (
+          <Text key={i} variant="caption" tone="ash" style={{ width: u.px(PERIOD), textAlign: 'right', ...tabular }}>
             {p}
           </Text>
         ))}
@@ -97,6 +110,7 @@ export const SportRow = memo(function SportRow({
   const time = timeOf(e, when, t, lang);
   const variant = u.stacked ? 'body' : 'heading';
   const lost = loser(e);
+  const fit = periodsFit(e, u);
   const side = (s: Side, which: 'home' | 'away'): ReactElement => {
     const tone = lost === which ? 'ash' : 'bone';
     return (
@@ -129,7 +143,7 @@ export const SportRow = memo(function SportRow({
         </View>
         {u.stacked ? null : (
           <View style={{ flex: 1, marginLeft: u.px(32) }}>
-            <Detail s={s} u={u} />
+            <Detail s={s} u={u} periods={fit} />
           </View>
         )}
       </View>
@@ -156,7 +170,7 @@ export const SportRow = memo(function SportRow({
       testID={`sports-row-${pos}`}
     >
       <Inverted.Provider value={focused}>
-        <View style={{ width: u.size(62, 150) }}>
+        <View style={{ width: u.size(72, 150) }}>
           <Text
             // A word, or a long clock ("Lap 31/58"), a size down.
             variant={time.quiet || time.big.length > 6 ? 'caption' : variant}

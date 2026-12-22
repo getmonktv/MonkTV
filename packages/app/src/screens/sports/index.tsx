@@ -36,8 +36,8 @@ import {
 import { useSettings } from '../../state';
 import { useHintToast } from '../../shell/hints';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { refreshSports, useNext, useSportsDay } from './data';
-import { dayAt, inDay, onIt, sections, sportDay, sportsOf, type SportSection } from './model';
+import { eventsOf, refreshSports, useNext, useSportsDay } from './data';
+import { dayAt, onIt, sections, sportDay, sportsOf, type SportSection } from './model';
 import { meetingName } from './names';
 import { useChannels } from './channels';
 import { SportRow } from './Row';
@@ -78,12 +78,8 @@ export default function SportsScreen({
   const [picked, setPicked] = useState(saved?.day);
   const day = picked !== undefined && days.includes(picked) ? picked : today;
   const isToday = day === today;
-  const data = useSportsDay(day, top);
-  const events = useMemo(() => {
-    const out: SportEvent[] = [];
-    for (const list of data.byLeague.values()) for (const e of list) if (inDay(e, day, isToday)) out.push(e);
-    return out;
-  }, [data.byLeague, day, isToday]);
+  const data = useSportsDay(day, isToday, top);
+  const events = useMemo(() => eventsOf(data.byLeague, day, isToday), [data.byLeague, day, isToday]);
   const { found, settled } = useChannels(events, day, top);
   const [sport, setSport] = useState<Sport | undefined>(saved?.sport);
   // The sport chosen keeps its chip on a day without it.
@@ -130,12 +126,22 @@ export default function SportsScreen({
 
   const sz = sizes(u);
   const heading = u.size(36, 64);
+  // Another day or sport starts from its top.
+  const [back, setBack] = useState(saved?.id);
   const first = Math.max(
     0,
-    shown.findIndex((e) => e.id === saved?.id),
+    shown.findIndex((e) => e.id === back),
   );
+  const anew = (): void => {
+    setBack(undefined);
+    focusedId.current = undefined;
+    focus.setState({ focused: -1 });
+  };
   const dayKey = (d: number): string => `sports-day-${days.indexOf(d) - BACK}`;
-  useInitialFocus(shown.length ? `sports-${first}` : data.failed ? 'sports-retry' : dayKey(day), data.loaded);
+  useInitialFocus(
+    shown.length ? `sports-${first}` : data.failed || data.noFootball ? 'sports-retry' : dayKey(day),
+    data.loaded,
+  );
 
   const leave = (e: SportEvent): void => save({ ...(sport ? { sport } : {}), ...(isToday ? {} : { day }), id: e.id });
   const open = (e: SportEvent): void => {
@@ -183,8 +189,7 @@ export default function SportsScreen({
             onPress={() => {
               if (d === day) return;
               setPicked(d === today ? undefined : d);
-              focusedId.current = undefined;
-              focus.setState({ focused: -1 });
+              anew();
             }}
             style={{ height: u.size(44, 56), justifyContent: 'center', paddingHorizontal: dayPad }}
           >
@@ -230,17 +235,17 @@ export default function SportsScreen({
                 onFocus={onFocus}
                 onPress={() => {
                   setSport(s);
-                  focus.setState({ focused: -1 });
+                  anew();
                 }}
               />
             ),
           }))}
         />
       ) : null}
-      {data.failed ? (
+      {data.failed || (data.noFootball && !shown.length) ? (
         <EmptyState
           mood="one-eye-open"
-          title={t.failed}
+          title={data.failed ? t.failed : t.noFootball}
           action={{
             label: t.retry,
             focusKey: 'sports-retry',
@@ -254,11 +259,10 @@ export default function SportsScreen({
           <Busy size={u.size(88, 176)} />
         </View>
       ) : !shown.length ? (
-        <EmptyState mood="still" title={data.noFootball ? t.noFootball : t.empty} testID="sports-empty" />
+        <EmptyState mood="still" title={t.empty} testID="sports-empty" />
       ) : (
         <FocusList
-          // Another day, another list: from its top.
-          key={day}
+          key={`${day}|${sport ?? ''}`}
           items={shown}
           itemHeight={(e) => sz.row + u.focusRoom + (heads.has(e.id) ? heading : 0)}
           focus={focus}
@@ -323,7 +327,11 @@ export default function SportsScreen({
                     label={t.retry}
                     focusKey="sports-retry"
                     testID="sports-retry"
-                    onPress={() => refreshSports(day)}
+                    onPress={() => {
+                      refreshSports(day);
+                      // The button goes: the remote is back on the last game.
+                      if (focusScrolls()) focus.want(shown.length - 1);
+                    }}
                   />
                 </View>
               ) : null}

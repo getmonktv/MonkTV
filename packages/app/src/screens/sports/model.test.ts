@@ -42,6 +42,7 @@ describe('sports: a game in the guides', () => {
   it('names a side as guides do: the Italian name, the short one', () => {
     expect(sideNames({ name: 'Internazionale', short: 'Internazionale' })).toEqual(['internazionale', 'inter']);
     expect(sideNames({ name: 'Bayern Munich', short: 'Bayern' })).toContain('bayern monaco');
+    expect(sideNames({ name: 'Slovakia', short: 'Slovakia' })).toContain('slovacchia');
   });
 
   it('takes a programme naming both sides around the kick-off; not a replay, not another time', () => {
@@ -89,6 +90,21 @@ describe('sports: the days', () => {
       true,
       false,
     ]);
+    // Being played, still on each of its days.
+    const on = { ...golf, state: 'in' as const };
+    expect([16, 18, 20, 22].map((d) => inDay(on, new Date(2026, 11, d).getTime(), false))).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('holds every hour of the year, the two when the clocks change included', () => {
+    for (let ms = new Date(2026, 0, 1).getTime(); ms < new Date(2027, 0, 1).getTime(); ms += 30 * 60_000) {
+      const { from, to } = dayWindow(sportDay(ms));
+      if (ms < from || ms >= to) throw new Error(new Date(ms).toString());
+    }
   });
 
   it("asks ESPN for New York's days that hold it", () => {
@@ -146,6 +162,8 @@ describe('sports: how a result reads', () => {
     expect(loser(ended(side('1'), side('1')))).toBeUndefined();
     expect(loser(ended(side('3', { agg: 5 }), side('2', { agg: 7, winner: true })))).toBeUndefined();
     expect(loser(ended(side('1', { pens: 4 }), side('1', { pens: 5, winner: true }), { how: 'pens' }))).toBe('home');
+    // Tennis: who retired had won as many sets.
+    expect(loser(ended(side('2'), side('2', { winner: true }), { how: 'ret' }))).toBe('home');
   });
 
   it("puts a scorer's goals together", () => {

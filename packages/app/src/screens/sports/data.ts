@@ -44,6 +44,11 @@ const sports = (): Sports => (espn ??= createSports());
 
 const heavy = (l: League): boolean => l.sport === 'tennis' || l.sport === 'golf';
 
+/** The day is asked for afresh. */
+const forget = (day: number): void => {
+  for (const key of [...asked.keys()]) if (key.startsWith(`${day}|`)) asked.delete(key);
+};
+
 function patch(day: number, p: Partial<SportsDay>): void {
   const days = new Map(sportsDays.getState().days);
   const old = days.get(day) ?? EMPTY;
@@ -52,7 +57,10 @@ function patch(day: number, p: Partial<SportsDay>): void {
   days.set(day, { ...old, ...p });
   const today = sportDay(Date.now());
   const others = [...days.keys()].filter((d) => d !== today);
-  for (const d of others.slice(0, Math.max(0, others.length - OTHERS))) days.delete(d);
+  for (const d of others.slice(0, Math.max(0, others.length - OTHERS))) {
+    days.delete(d);
+    forget(d);
+  }
   sportsDays.setState({ days });
 }
 
@@ -126,8 +134,11 @@ export async function round(day: number, signal: AbortSignal): Promise<void> {
       asked.set(`${day}|${FOOTBALL}`, now);
       return true;
     } catch {
-      // One by one, then.
-      return !signal.aborted && (await Promise.all(soccer.map(ask))).some(Boolean);
+      if (signal.aborted) return false;
+      // One by one, then, and those with a game after that; the one answer is tried again in half an hour.
+      const some = (await Promise.all(soccer.map(ask))).some(Boolean);
+      if (some) asked.set(`${day}|${FOOTBALL}`, now);
+      return some;
     }
   };
   const others = sb.leagues.filter((l) => l.sport !== 'soccer' && !heavy(l) && isDue(l));
@@ -147,6 +158,10 @@ const once = (list: readonly SportEvent[]): SportEvent[] => {
   const seen = new Set<string>();
   return list.filter((e) => !seen.has(e.id) && !!seen.add(e.id));
 };
+
+/** A day's events, each once: the men's and the women's answers both hold a combined tennis tournament. */
+export const eventsOf = (byLeague: SportsDay['byLeague'], day: number, current: boolean): SportEvent[] =>
+  once([...byLeague.values()].flat().filter((e) => inDay(e, day, current)));
 
 // One loop however many screens show today (Sport, a game's page, Home's row): it runs while one does and the app is
 // in view.
@@ -175,19 +190,19 @@ function start(): void {
 
 /** Asks for everything of `day` at once (Try again). */
 export function refreshSports(day: number): void {
-  for (const key of [...asked.keys()]) if (key.startsWith(`${day}|`)) asked.delete(key);
-  patch(day, { failed: false, noFootball: false, loaded: !!sportsDays.getState().days.get(day)?.byLeague.size });
+  forget(day);
+  patch(day, { failed: false, noFootball: false, loaded: false });
   if (day === sportDay(Date.now())) {
     if (users) start();
   } else void round(day, new AbortController().signal);
 }
 
 /** A day (its local midnight), asked for while a screen that calls this with `on` is mounted: today's again and again
- *  while the app is in view, another's once. */
-export function useSportsDay(day: number, on = true): SportsDay {
+ *  while the app is in view, another's once. `current`: it is today (a day picked ahead becomes it at 6). */
+export function useSportsDay(day: number, current: boolean, on = true): SportsDay {
   useEffect(() => {
     if (!on) return undefined;
-    if (day !== sportDay(Date.now())) {
+    if (!current) {
       const one = new AbortController();
       void round(day, one.signal);
       return () => one.abort();
@@ -202,7 +217,7 @@ export function useSportsDay(day: number, on = true): SportsDay {
       offVisibility?.();
       offVisibility = undefined;
     };
-  }, [day, on]);
+  }, [day, current, on]);
   return useStore(sportsDays, (s) => s.days.get(day)) ?? EMPTY;
 }
 
@@ -258,7 +273,7 @@ export function useNext(teams: readonly string[], day: number, on: boolean): rea
 }
 
 /** A football game's line-ups, moments, numbers and table (ESPN's summary): asked when the page opens, then every
- *  minute while it plays and the page is on top. `failed`: the first ask failed. */
+ *  minute while it plays, the page is on top and the app in view. `failed`: the first ask failed. */
 export function useMatch(e: SportEvent | undefined, on: boolean): { match?: Match; failed: boolean } {
   const [state, setState] = useState<{ id?: string; match?: Match; failed: boolean }>({ failed: false });
   const id = e?.id;
@@ -267,6 +282,11 @@ export function useMatch(e: SportEvent | undefined, on: boolean): { match?: Matc
     if (!e || !on) return undefined;
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let inView = true;
+    const again = (): void => {
+      clearTimeout(timer);
+      if (live && inView) timer = setTimeout(ask, 60_000);
+    };
     const ask = (): void => {
       void sports()
         .match(e, ctl.signal)
@@ -274,17 +294,23 @@ export function useMatch(e: SportEvent | undefined, on: boolean): { match?: Matc
           (match) => {
             if (ctl.signal.aborted) return;
             setState({ id: e.id, match, failed: false });
-            if (live) timer = setTimeout(ask, 60_000);
+            again();
           },
           () => {
             if (ctl.signal.aborted) return;
             setState((s) => (s.id === e.id && s.match ? s : { id: e.id, failed: true }));
-            if (live) timer = setTimeout(ask, 60_000);
+            again();
           },
         );
     };
     ask();
+    const unwatch = platform.onVisibility((v) => {
+      inView = v;
+      if (v && live) ask();
+      else clearTimeout(timer);
+    });
     return () => {
+      unwatch();
       ctl.abort();
       clearTimeout(timer);
     };

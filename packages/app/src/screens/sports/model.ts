@@ -16,6 +16,7 @@ import {
 import { kept } from '../../live/grid';
 import type { LiveIndex, SourceLive } from '../../live/model';
 import { programmeHits, type ProgrammeResult } from '../search/model';
+import { TEAMS_IT } from './names';
 
 const HOUR = 3600;
 const HOUR_MS = 3600_000;
@@ -32,7 +33,7 @@ export function dayAt(day: number, offset: number): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime();
 }
 /** The sport day of `now` (ms), as its local midnight. */
-export const sportDay = (now: number): number => dayAt(now - DAY_STARTS * HOUR_MS, 0);
+export const sportDay = (now: number): number => dayAt(now, new Date(now).getHours() < DAY_STARTS ? -1 : 0);
 
 /** From when to when (ms) a sport day goes. */
 export function dayWindow(day: number): { from: number; to: number } {
@@ -40,11 +41,12 @@ export function dayWindow(day: number): { from: number; to: number } {
   return { from: at(day), to: at(dayAt(day, 1)) };
 }
 
-/** Whether `e` belongs to `day`. What plays shows on the current day, whenever it started. */
+/** Whether `e` belongs to `day`: a tournament to each of its days. What plays shows on the current day, whenever it
+ *  started. */
 export function inDay(e: SportEvent, day: number, current: boolean): boolean {
-  if (e.state === 'in') return current;
   const { from, to } = dayWindow(day);
-  if (e.end) return e.start < to && e.end + 24 * HOUR_MS > from;
+  if (e.end) return (current && e.state === 'in') || (e.start < to && e.end + 24 * HOUR_MS > from);
+  if (e.state === 'in') return current;
   return e.start >= from && e.start < to;
 }
 
@@ -67,59 +69,27 @@ export function espnDays(from: number, to: number): string[] {
 /** "G. Di Lorenzo" is "Di Lorenzo". */
 export const surname = (name: string): string => name.replace(/^\S{1,3}\.\s+/, '');
 
-/** The names a guide calls a side by that the results do not use: Italian names, short names. Folded. */
+/** The names a guide calls a side by, besides ESPN's and TEAMS_IT's: short ones, mostly. Folded. */
 const ALIASES: Readonly<Record<string, readonly string[]>> = {
   internazionale: ['inter'],
   'ac milan': ['milan'],
   juventus: ['juve'],
   'as roma': ['roma'],
   'paris saint germain': ['psg', 'paris'],
-  'bayern munich': ['bayern', 'bayern monaco'],
+  'bayern munich': ['bayern'],
   'borussia dortmund': ['dortmund', 'borussia'],
   'bayer leverkusen': ['leverkusen'],
-  'rb leipzig': ['lipsia', 'leipzig'],
-  barcelona: ['barcellona'],
-  sevilla: ['siviglia'],
+  'rb leipzig': ['leipzig'],
   'atletico madrid': ['atletico'],
   'manchester united': ['man utd', 'manchester utd'],
   'manchester city': ['man city'],
   'tottenham hotspur': ['tottenham'],
   'olympique lyonnais': ['lione', 'lyon'],
-  lyon: ['lione'],
   'olympique de marseille': ['marsiglia', 'marseille'],
-  marseille: ['marsiglia'],
   'as monaco': ['monaco'],
   'sporting cp': ['sporting'],
-  italy: ['italia'],
-  germany: ['germania'],
-  france: ['francia'],
-  spain: ['spagna'],
-  england: ['inghilterra'],
-  netherlands: ['olanda', 'paesi bassi'],
-  portugal: ['portogallo'],
-  belgium: ['belgio'],
-  croatia: ['croazia'],
-  switzerland: ['svizzera'],
-  brazil: ['brasile'],
-  scotland: ['scozia'],
-  wales: ['galles'],
-  ireland: ['irlanda'],
-  denmark: ['danimarca'],
-  norway: ['norvegia'],
-  sweden: ['svezia'],
-  poland: ['polonia'],
-  turkey: ['turchia'],
-  turkiye: ['turchia'],
-  greece: ['grecia'],
-  ukraine: ['ucraina'],
-  czechia: ['repubblica ceca'],
-  hungary: ['ungheria'],
-  mexico: ['messico'],
-  'united states': ['usa', 'stati uniti'],
-  japan: ['giappone'],
-  morocco: ['marocco'],
-  'south africa': ['sudafrica'],
-  'new zealand': ['nuova zelanda'],
+  netherlands: ['paesi bassi'],
+  'united states': ['usa'],
 };
 
 /** A guide's title for something that is not the game itself as it plays. */
@@ -128,7 +98,8 @@ const NOT_LIVE = /\b(replica|differita|highlights?|sintesi|rewind|repeat|replay|
 /** Every name a guide may use for a side, folded, longest first (the most telling word wins the search). */
 export function sideNames(s: Side): string[] {
   const base = [s.name, s.short].map(foldText);
-  const all = base.concat(...base.map((n) => ALIASES[n] ?? []));
+  const it = TEAMS_IT[s.name];
+  const all = base.concat(it ? foldText(it) : [], ...base.map((n) => ALIASES[n] ?? []));
   return all.filter((n, i) => n.length >= 3 && all.indexOf(n) === i).sort((a, b) => b.length - a.length);
 }
 
@@ -288,8 +259,9 @@ export function loser(e: SportEvent): 'home' | 'away' | undefined {
   if (e.state !== 'post' || !home || !away || !home.winner === !away.winner) return undefined;
   const [w, l] = home.winner ? [home, away] : [away, home];
   if (home.agg !== undefined && e.how !== 'pens') return undefined;
-  // A fight has a winner and no score.
-  if (e.how !== 'pens' && w.score !== undefined && !(Number(w.score) > Number(l.score))) return undefined;
+  // A fight has a winner and no score; who retires may be ahead.
+  if (e.how !== 'pens' && e.how !== 'ret' && w.score !== undefined && !(Number(w.score) > Number(l.score)))
+    return undefined;
   return home.winner ? 'away' : 'home';
 }
 

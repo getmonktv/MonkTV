@@ -86,8 +86,8 @@ export interface SportEvent {
   off?: 'postponed' | 'canceled' | 'suspended' | 'delayed';
   /** While it plays: the clock as the sport words it ("67'", "Q3 4:12", "HT", "Lap 31/58"). */
   clock?: string;
-  /** How it was won, when not in the normal time. */
-  how?: 'aet' | 'pens' | 'ot' | 'so';
+  /** How it was won, when not in the normal time: tennis, by a retirement or a walkover. */
+  how?: 'aet' | 'pens' | 'ot' | 'so' | 'ret' | 'wo';
   /** "Lazio at Frosinone", "Abu Dhabi Grand Prix". */
   name: string;
   /** A game's two sides, a fight card's main event; none for a race or a golf tournament. */
@@ -130,6 +130,7 @@ export const LEAGUES: readonly League[] = [
   soccer('uefa.super_cup', 5462, 'UEFA Super Cup'),
   soccer('uefa.nations', 2395, 'Nations League'),
   soccer('uefa.euro', 781, 'UEFA Euro'),
+  soccer('uefa.euroq', 3947, 'Euro Qualifying'),
   soccer('fifa.world', 606, 'FIFA World Cup'),
   soccer('fifa.worldq.uefa', 786, 'World Cup Qualifying'),
   soccer('fifa.cwc', 5501, 'Club World Cup'),
@@ -251,11 +252,13 @@ const OFF: readonly [RegExp, NonNullable<SportEvent['off']>][] = [
 ];
 const offOf = (name: string): SportEvent['off'] => OFF.find(([re]) => re.test(name))?.[1];
 
-/** Won after the normal time: football names it in the status, the American leagues in its short text ("Final/OT"). */
+/** Won otherwise than in the normal time: football and tennis name it in the status, the American leagues in its short text ("Final/OT"). */
 function howOf(s: EspnStatus | undefined): SportEvent['how'] {
   const name = s?.type?.name ?? '';
   if (/_AET$/.test(name)) return 'aet';
   if (/_PEN$/.test(name)) return 'pens';
+  if (/_RETIRED$/.test(name)) return 'ret';
+  if (/_WALKOVER$/.test(name)) return 'wo';
   const word = /\/\d*(OT|SO)$/.exec(s?.type?.shortDetail ?? '')?.[1] ?? /_\d?(OT)$/.exec(name)?.[1];
   return word === 'SO' ? 'so' : word ? 'ot' : undefined;
 }
@@ -354,7 +357,7 @@ function fieldOf(sport: Sport, c: EspnCompetition): SportEvent['order'] {
   return list.length ? list : undefined;
 }
 
-/** The singles worth a row: semi-finals and finals; in a big tournament (a Slam, or one that seeds more than eight)
+/** The singles worth a row: semi-finals, finals and the season finals' groups; in a big tournament (a Slam, or one that seeds more than eight)
  *  also from the fourth round, and any match of one of the first eight. The others are dozens a day. */
 function tennisMatches(e: EspnEvent): { women: boolean; c: EspnCompetition }[] {
   return (e.groupings ?? []).flatMap((g) => {
@@ -367,7 +370,7 @@ function tennisMatches(e: EspnEvent): { women: boolean; c: EspnCompetition }[] {
     return main
       .filter(
         (c) =>
-          /^(Semifinal|Final)$/.test(c.round?.displayName ?? '') ||
+          /^(Group Stage|Semifinal|Final)$/.test(c.round?.displayName ?? '') ||
           (big && (/^(Round 4|Quarterfinal)$/.test(c.round?.displayName ?? '') || seeds(c).some((n) => n <= 8))),
       )
       .map((c) => ({ women: slug === 'womens-singles', c }));
@@ -442,9 +445,11 @@ export function readScoreboard(league: League, json: unknown): SportEvent[] {
       });
     else if (sport === 'golf') {
       const end = Date.parse(e.endDate ?? '');
-      add(id, e, main ?? {}, {
+      // A team cup comes as its matches: none of them is the tournament.
+      const one = cs.length === 1 ? main : undefined;
+      add(id, e, one ?? {}, {
         ...(end > Date.parse(e.date) ? { end } : {}),
-        ...(main && main.status?.type?.state !== 'pre' ? has('order', fieldOf(sport, main)) : {}),
+        ...(one && one.status?.type?.state !== 'pre' ? has('order', fieldOf(sport, one)) : {}),
       });
     } else add(id, e, main ?? {});
   }

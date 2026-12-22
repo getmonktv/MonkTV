@@ -554,10 +554,11 @@ versions.
   - **Days** (`model.ts` `sportDay`, `dayWindow`, `inDay`): a sport day is a local midnight and goes from 6 to 6; ESPN's
     are New York's, so `espnDays` names the one or two that hold it (one in central Europe, two in the UK and the US).
   - **What is asked** (`data.ts` `round`): all of football in one answer (`soccer/all`) when a day opens and every 30
-    minutes while it is today; between two, by its own path, a competition with a game on or starting within 10
-    minutes every 30 s, one with games to finish every 5 minutes, any other every 30. Tennis and golf (MBs a
-    tournament) apart, never waited for; a Slam's men's answer holds the women's matches. Football's one answer failing,
-    its competitions are asked one by one; those failing too, the list ends with why and Try again. Another day is
+    minutes while it is today; between two, by its own path, a competition with a game on or starting within 10 minutes
+    every 30 s, one with games to finish every 5 minutes, any other every 30. Tennis and golf (MBs a tournament) apart,
+    never waited for; a Slam's men's answer holds the women's matches, and both answers hold any other combined
+    tournament (`eventsOf` keeps each match once). Football's one answer failing, its competitions are asked one by one
+    (the one answer again after 30 minutes); those failing too, the list ends with why and Try again. Another day is
     asked when opened, again after 30 minutes. One loop serves every screen that shows today, while one is on top and
     the app in view; what an interrupted round had received is kept (it will not be asked again soon).
   - **Channels** (`channels.ts` `useChannels`): `channelsFor` searches the guides (`programmeHits`, Search's programme
@@ -565,9 +566,10 @@ versions.
     ESPN's, its short one, Italian names) and keeps the titles that also name the other side, around the start, no
     replay (`Guide.search`'s `keep`, applied before its limit, so a crowded name such as "Inter" still finds the game);
     a race or a tournament by its competition's words. One event after another, what plays first; what was found is kept
-    per event until its guide syncs or it ends (then only the channels whose archive has it). `onIt` says whether a
-    channel shows the game already: OK plays only then. The rows show at once and the channels fill in; the order
-    follows only a whole search, and the focus follows its event, not its place.
+    per event until its guide syncs or it ends (then only the channels whose archive has it, again every hour for a few
+    hours: a game's programme ends after it). `onIt` says whether a channel shows the game already: OK plays only then.
+    The rows show at once and the channels fill in; the order follows only a whole search, and the focus follows its
+    event, not its place.
   - **Teams**: `settings.teams` holds team keys (`soccer/110`: football's ids are the same in every competition; else
     `basketball/nba/13`); `useNext` asks a followed football team's calendar once a day.
   - **The game's page** (`match.tsx`, its parts in `Blocks.tsx`) reads `Sports.match` for football only (ESPN's summary,

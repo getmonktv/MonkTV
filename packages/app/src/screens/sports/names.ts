@@ -19,7 +19,7 @@ const TEAMS: Readonly<Record<string, string>> = {
   'Republic of Ireland': 'Ireland',
   'Bosnia-Herzegovina': 'Bosnia',
 };
-const TEAMS_IT: Readonly<Record<string, string>> = {
+export const TEAMS_IT: Readonly<Record<string, string>> = {
   'Bayern Munich': 'Bayern Monaco',
   Barcelona: 'Barcellona',
   Sevilla: 'Siviglia',
@@ -67,6 +67,28 @@ const TEAMS_IT: Readonly<Record<string, string>> = {
   Morocco: 'Marocco',
   'South Africa': 'Sudafrica',
   'New Zealand': 'Nuova Zelanda',
+  Azerbaijan: 'Azerbaigian',
+  Belarus: 'Bielorussia',
+  Cyprus: 'Cipro',
+  'Faroe Islands': 'Isole Faroe',
+  Finland: 'Finlandia',
+  Iceland: 'Islanda',
+  Kazakhstan: 'Kazakistan',
+  Latvia: 'Lettonia',
+  Lithuania: 'Lituania',
+  Luxembourg: 'Lussemburgo',
+  Moldova: 'Moldavia',
+  'North Macedonia': 'Macedonia del Nord',
+  Slovakia: 'Slovacchia',
+  'South Korea': 'Corea del Sud',
+  'Saudi Arabia': 'Arabia Saudita',
+  'Ivory Coast': 'Costa d’Avorio',
+  Egypt: 'Egitto',
+  Cameroon: 'Camerun',
+  'Cape Verde': 'Capo Verde',
+  'Congo DR': 'RD Congo',
+  China: 'Cina',
+  Jordan: 'Giordania',
 };
 
 /** A side as people call it: "Inter", "Bayern Monaco", "Porto", "Lakers". */

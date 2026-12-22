@@ -37,7 +37,7 @@ const fake = {
   },
 } as unknown as Sports;
 vi.mock('@monktv/catalog', async (real) => ({ ...(await real<object>()), createSports: () => fake }));
-const { round, sportsDays } = await import('./data');
+const { eventsOf, round, sportsDays } = await import('./data');
 
 const MIN = 60_000;
 const at = async (ms: number, day = sportDay(ms)): Promise<string[]> => {
@@ -87,6 +87,8 @@ describe('what is asked and when', () => {
     const day = sportDay(noon(22));
     expect(await at(noon(22))).toEqual(['ATP', 'LaLiga', 'NBA', 'Serie A', 'WTA', 'football']);
     expect(sportsDays.getState().days.get(day)?.noFootball).toBe(false);
+    // Then only those with a game, until the one answer's next try.
+    expect(await at(noon(22) + MIN / 2)).toEqual(['Serie A']);
     down = ['football', 'Serie A', 'LaLiga'];
     await at(noon(24));
     expect(sportsDays.getState().days.get(sportDay(noon(24)))).toMatchObject({ noFootball: true, failed: false });
@@ -94,5 +96,35 @@ describe('what is asked and when', () => {
     await at(noon(26));
     expect(sportsDays.getState().days.get(sportDay(noon(26)))).toMatchObject({ noFootball: true, failed: true });
     down = [];
+  });
+
+  it('a day dropped is asked whole again when it is opened again', async () => {
+    const t0 = noon(28);
+    const day = (n: number): number => dayAt(sportDay(t0), n);
+    await at(t0);
+    for (const n of [1, 2, 3]) await at(t0, day(n));
+    expect(sportsDays.getState().days.has(day(1))).toBe(false);
+    // Left halfway: what did not come is due the next time.
+    const left = new AbortController();
+    left.abort();
+    down = ['football', 'Serie A', 'LaLiga'];
+    await round(day(1), left.signal);
+    down = [];
+    expect(await at(t0 + MIN, day(1))).toContain('football');
+  });
+
+  it('a match in both the ATP and the WTA answer is one', () => {
+    const e = game(atp, 'pre');
+    const day = sportDay(e.start);
+    expect(
+      eventsOf(
+        new Map([
+          [atp.id, [e]],
+          [wta.id, [{ ...e }]],
+        ]),
+        day,
+        true,
+      ),
+    ).toEqual([e]);
   });
 });

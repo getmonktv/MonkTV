@@ -236,10 +236,17 @@ describe('readScoreboard', () => {
       match('3', 'Qualifying Final', [1]),
       match('4', 'Quarterfinal'),
       match('5', 'Final'),
+      match('6', 'Group Stage'),
     ];
     const ids = (major: boolean) => readScoreboard(league('tennis/wta'), tournament(major, rounds)).map((e) => e.id);
-    expect(ids(true)).toEqual(['2', '4', '5'].map((n) => `tennis/188-2026/${n}`));
-    expect(ids(false)).toEqual(['tennis/188-2026/5']);
+    expect(ids(true)).toEqual(['2', '4', '5', '6'].map((n) => `tennis/188-2026/${n}`));
+    expect(ids(false)).toEqual(['tennis/188-2026/5', 'tennis/188-2026/6']);
+    const how = (name: string) =>
+      readScoreboard(
+        league('tennis/atp'),
+        tournament(true, [{ ...match('5', 'Final'), status: status('post', name, 'Final') }]),
+      )[0]!.how;
+    expect(['STATUS_RETIRED', 'STATUS_WALKOVER', 'STATUS_FINAL'].map(how)).toEqual(['ret', 'wo', undefined]);
     const final = readScoreboard(league('tennis/wta'), tournament(true, rounds))[2]!;
     // Whoever holds it, the men's match is the ATP's. The set being played does not count yet.
     expect(final).toMatchObject({
@@ -277,6 +284,28 @@ describe('readScoreboard', () => {
     expect(golf[0]).toMatchObject({ id: 'golf/pga/401909147', state: 'in', end: Date.parse('2026-12-13T05:00Z') });
     expect(golf[0]!.order).toHaveLength(10);
     expect(golf[0]!.order![0]).toEqual({ who: 'Player 1', score: '-12' });
+  });
+
+  it('a team golf cup is the tournament, not one of its matches', () => {
+    const match = (state: string) => ({
+      date: '2026-09-27T16:00Z',
+      status: status(state, '', ''),
+      competitors: [1, 2].map((order) => ({ order, score: '2 & 1', athlete: { displayName: `P${order}` } })),
+    });
+    const [cup] = readScoreboard(league('golf/pga'), {
+      events: [
+        {
+          id: '1',
+          name: 'Granito Cup',
+          date: '2026-09-24T16:00Z',
+          endDate: '2026-09-27T16:00Z',
+          status: status('in', 'STATUS_IN_PROGRESS', ''),
+          competitions: [match('post'), match('pre')],
+        },
+      ],
+    });
+    expect(cup).toMatchObject({ state: 'in', start: Date.parse('2026-09-24T16:00Z') });
+    expect(cup!.order).toBeUndefined();
   });
 
   it('reads a fight card as its main event, at its hour', () => {

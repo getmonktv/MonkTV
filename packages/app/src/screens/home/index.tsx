@@ -61,9 +61,9 @@ import { watchedIds } from '../browse/model';
 import { openSettings } from '../../shell/sections';
 import { usePullSearch } from '../../shell/pull';
 import { nowSec, playLive, useNow } from '../../live/data';
-import { useSportsDay } from '../sports/data';
+import { eventsOf, useSportsDay } from '../sports/data';
 import { comingUp, gamesOrder, useChannels } from '../sports/channels';
-import { clockParts, inDay, localClock, onIt, sportDay, startParts, surname } from '../sports/model';
+import { clockParts, localClock, onIt, sportDay, startParts, surname } from '../sports/model';
 import { meetingName, teamName } from '../sports/names';
 import { strings as sportsStrings } from '../sports/strings';
 import { shellStrings } from '../../shell/strings';
@@ -214,18 +214,17 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const wantSports = withChannels && order.some((e) => e.id === 'sports');
   const sportsNow = useNow();
   const sportsToday = sportDay(sportsNow * 1000);
-  const day = useSportsDay(sportsToday, wantSports && top);
+  const day = useSportsDay(sportsToday, true, wantSports && top);
   const [restedOnce, setRestedOnce] = useState(false);
   useEffect(
     () => (wantSports && !restedOnce ? atRest(() => setRestedOnce(true)) : undefined),
     [wantSports, restedOnce],
   );
   const sportsHour = Math.floor(sportsNow / 3600);
-  const dayEvents = useMemo(() => {
-    const out: SportEvent[] = [];
-    for (const list of day.byLeague.values()) for (const e of list) if (inDay(e, sportsToday, true)) out.push(e);
-    return comingUp(out, sportsHour * 3600_000);
-  }, [day.byLeague, sportsToday, sportsHour]);
+  const dayEvents = useMemo(
+    () => comingUp(eventsOf(day.byLeague, sportsToday, true), sportsHour * 3600_000),
+    [day.byLeague, sportsToday, sportsHour],
+  );
   const { found: sportsFound, settled: sportsSettled } = useChannels(
     dayEvents,
     sportsToday,

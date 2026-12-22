@@ -582,22 +582,24 @@ What each component adds to that model (rest · focus · selected; pressed and d
   title on wide screens, their own row above the chips on phones. Yesterday, Today, Tomorrow by name, the others "Sat 26".
 - **Sport row** (dense, as a channel's), three columns. When: the start (bold tabular, "PM" or "night" under it), the
   minute, or in text2 "Final" and how it was won. The two sides one under the other, each crest (20 pt / 32 px, on the
-  page, no plate; its version for dark grounds at night and on an inverted row) · name · score, all scores in one column;
-  who lost in text2; on wide screens then what each did, in caption text2 (scorers and red cards, or the points per period). The
-  channel as its logo plate and name, "+2" for the others. A race shows its session over the first three. Headings: Your
-  teams, each competition (in the app's language where it has a name of its own) with one LIVE stamp while a game of it
-  is on, Next. Focus inverts the row. The credit "Results: ESPN" under the list.
-- **Game page** (a pushed page, as a person's): centred, the competition and the ground in text2, the sides around the score
-  (display, bold tabular; the hour before the start), mirrored: crest (48 pt / 88 px) by the score, then the name, its star outside; on phones the
-  name under the crest. A side is one control: OK or a tap follows it. Under it LIVE and the minute, or Final and its
-  date, how it was won, each side's scorers in two columns. The channels as buttons (the first primary, with Play's
-  glyph), else "Find a channel". Then the sections, their titles on the column's left edge, each one stop with the ring
-  off its text. Line-ups: a pitch drawn in line2 on the surface (lengthways in 55% of the height on wide
-  screens, home on the left; upright on phones, home at the bottom), each starter a disc with the shirt number (home
-  filled bone, away outlined) and the surname under it, each side's name and formation at its goal. Stats: the two
-  values at the ends, the name centred in text2, a track split bone/line2; none for what neither side did. Timeline: the
-  minutes down the middle, each side's moments on its half, a goal bold with the score it makes, a hairline between
-  periods; no boxes. Table: the two sides in text 700, the others text2.
+  page, no plate; its version for dark grounds at night and on an inverted row) · name · score, all scores in one
+  column; who lost in text2; on wide screens then what each did, in caption text2 (scorers and red cards, or the points
+  per period, all of them or, where they do not fit, none). The channel as its logo plate and name, "+2" for the others.
+  A race shows its session over the first three. Headings: Your teams, each competition (in the app's language where it
+  has a name of its own) with one LIVE stamp while a game of it is on, Next. Focus inverts the row. The credit "Results:
+  ESPN" under the list.
+- **Game page** (a pushed page, as a person's): centred, the competition and the ground in text2, the sides around the
+  score (display, bold tabular; the hour before the start), mirrored: crest (48 pt / 88 px) by the score, then the name,
+  its star outside; on phones the name under the crest, each side half the width, the score between the two crests. A
+  side is one control: OK or a tap follows it. Under it LIVE and the minute, or Final and its date, how it was won, each
+  side's scorers in two columns. The channels as buttons (the first primary, with Play's glyph), else "Find a channel".
+  Then the sections, their titles on the column's left edge, each one stop with the ring off its text. Line-ups: a pitch
+  drawn in line2 on the surface (lengthways in 55% of the height on wide screens, home on the left; upright on phones,
+  home at the bottom), each starter a disc with the shirt number (home filled bone, away outlined) and the surname under
+  it, each side's name and formation at its goal. Stats: the two values at the ends, the name centred in text2, a track
+  split bone/line2; none for what neither side did. Timeline: the minutes down the middle, each side's moments on its
+  half, a goal bold with the score it makes, a hairline between periods; no boxes. Table: the two sides in text 700, the
+  others text2.
 - **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
   on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
   and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and

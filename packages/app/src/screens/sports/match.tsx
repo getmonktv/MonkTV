@@ -36,7 +36,7 @@ import type { ProgrammeResult } from '../search/model';
 import { BestPlayers, Fights, Periods, Result, Stats, Stop, Table, Timeline } from './Blocks';
 import { useChannels } from './channels';
 import { eventOf, sportsDays, useMatch, useSportsDay } from './data';
-import { inDay, localClock, loser, onIt, scorers, sportDay, surname, teamKey } from './model';
+import { inDay, localClock, loser, onIt, scorers, sportDay, startParts, surname, teamKey } from './model';
 import { meetingName, teamName } from './names';
 import { PITCH_RATIO, Pitch } from './Pitch';
 import { strings } from './strings';
@@ -57,7 +57,7 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
   const last = useRef(known);
   if (known) last.current = known;
   const e = last.current;
-  const day = useSportsDay(today, top && (!e || inDay(e, today, true)));
+  const day = useSportsDay(today, true, top && (!e || inDay(e, today, true)));
   const soccer = e?.league.sport === 'soccer';
   const { match, failed } = useMatch(e, top && soccer);
   const mine = useMemo(() => (e ? [e] : []), [e]);
@@ -118,6 +118,9 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
   ];
   const isToday = inDay(e, today, true);
   const hour = e.tbd ? t.tbd : e.end ? '' : formatTime(start, lang);
+  // On phones the score lies between the two crests, so each name has half the width; an hour's "PM" is small.
+  const laid = u.stacked && !!(home?.logo || away?.logo);
+  const parted = startParts(hour);
   const status =
     e.off && e.off !== 'delayed'
       ? t.off[e.off]
@@ -128,6 +131,27 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
           : [e.off ? t.off[e.off] : '', isToday && !e.end ? '' : date, home && !e.tbd ? '' : hour]
               .filter(Boolean)
               .join(' · ');
+  const score = (
+    <Text
+      variant="display"
+      numberOfLines={1}
+      style={[font('700'), { marginHorizontal: u.size(12, 40), textAlign: 'center', ...tabular }]}
+      testID="match-score"
+    >
+      {e.state !== 'pre'
+        ? home?.score && away?.score
+          ? `${home.score}–${away.score}`
+          : '–'
+        : off || e.tbd
+          ? '–'
+          : laid
+            ? parted.big
+            : hour}
+      {laid && e.state === 'pre' && !off && !e.tbd && parted.small ? (
+        <Text variant="caption" tone="ash">{` ${parted.small}`}</Text>
+      ) : null}
+    </Text>
+  );
   return (
     <BackPage top={frame.top} bottom={frame.bottom} testID="screen-match">
       <View style={{ paddingHorizontal: u.gutter }}>
@@ -146,21 +170,16 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
               }}
             >
               <Team e={e} side="home" />
-              <Text
-                variant="display"
-                numberOfLines={1}
-                style={[font('700'), { marginHorizontal: u.size(12, 40), marginTop: u.size(6, 0), ...tabular }]}
-                testID="match-score"
-              >
-                {e.state !== 'pre'
-                  ? home.score && away.score
-                    ? `${home.score}–${away.score}`
-                    : '–'
-                  : off || e.tbd
-                    ? '–'
-                    : hour}
-              </Text>
+              {laid ? null : score}
               <Team e={e} side="away" />
+              {laid ? (
+                <View
+                  pointerEvents="none"
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 56, justifyContent: 'center' }}
+                >
+                  {score}
+                </View>
+              ) : null}
             </FocusGroup>
           ) : (
             <Text variant="title" style={{ marginTop: u.size(8, 16), textAlign: 'center' }} testID="match-home">
@@ -380,7 +399,8 @@ function Team({ e, side }: { e: SportEvent; side: 'home' | 'away' }): ReactEleme
       }}
     >
       <Text
-        variant={u.stacked ? 'heading' : 'title'}
+        // A phone's half fits a word of 13 letters.
+        variant={!u.stacked ? 'title' : /\S{14}/.test(name) ? 'body' : 'heading'}
         tone={loser(e) === side ? 'ash' : 'bone'}
         numberOfLines={2}
         style={{ flexShrink: 1, textAlign: u.stacked ? 'center' : first ? 'right' : 'left' }}
