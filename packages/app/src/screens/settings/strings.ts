@@ -2,7 +2,7 @@ import type { Dict } from '../../i18n';
 import type { Catalog, MediaType } from '@monktv/catalog';
 import type { GuideError, SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
-import type { AddErrorKey, AddGroup, AddKind } from './model';
+import type { AddErrorKey, AddKind } from './model';
 import type { GroundId, PigmentId } from '../../ui/theme';
 
 export type CategoryId = 'sources' | 'home' | 'playback' | 'tracks' | 'appearance' | 'adult' | 'profiles' | 'about';
@@ -58,7 +58,6 @@ export interface SettingsStrings {
   orderBefore: string;
   orderAfter: string;
   orderHere: string;
-  gives: string;
   setUp: string;
   setUpTitle: string;
   setUpBody: string;
@@ -115,7 +114,6 @@ export interface SettingsStrings {
   guideBad: string;
   shift: string;
   shiftNone: string;
-  channelsSection: string;
   groups: string;
   groupsOne: string;
   groupsOther: string;
@@ -162,7 +160,6 @@ export interface SettingsStrings {
     avatarTitle: string;
     listTitle: string;
     listTitleMore: string;
-    listBody: string;
     listShared: string;
     later: string;
     next: string;
@@ -200,7 +197,6 @@ export interface SettingsStrings {
   // Audio and subtitles: the languages a video starts with, the subtitles' look; Appearance: the app's language
   languagesSection: string;
   lookSection: string;
-  languageSection: string;
   appLanguage: string;
   audioLanguage: string;
   subtitleLanguage: string;
@@ -228,9 +224,6 @@ export interface SettingsStrings {
   // About
   version: string;
   /** Where sources update, in a build that can sync in a worker: `{where}` is one of the two below. */
-  syncWhere: string;
-  syncInBackground: string;
-  syncInPage: string;
   privacy: string;
   privacyPolicy: string;
   /** On a TV, over the privacy page's QR code. */
@@ -263,7 +256,6 @@ export interface SettingsStrings {
   accents: Record<PigmentId, string>;
   /** The pigment swatches' label. */
   play: string;
-  motionSection: string;
   layoutSection: string;
   layouts: Record<'monktv' | 'cards', string>;
   animations: string;
@@ -345,8 +337,7 @@ export interface SettingsStrings {
   langNames: Record<RowLang, string>;
   // Add a source: the kind first
   kindName: Record<AddKind, string>;
-  kindNote: Record<AddKind, string>;
-  addGroups: Record<AddGroup, string>;
+  kindNote: Partial<Record<AddKind, string>>;
   appOnly: string;
   server: string;
   portal: string;
@@ -378,8 +369,7 @@ export const strings: Dict<SettingsStrings> = {
     hideMissing: 'Hide unavailable titles',
     torrServer: 'TorrServer',
     torrServerOff: 'Off',
-    torrServerNote:
-      'Plays the torrents of your add-ons. The address of your TorrServer, on this device or at home (192.168.1.10:8090). Empty turns torrents off.',
+    torrServerNote: 'Plays the torrents of your add-ons. Leave it empty to turn torrents off.',
     extras: 'Extras',
     tags: {
       channels: 'Channels',
@@ -403,8 +393,7 @@ export const strings: Dict<SettingsStrings> = {
     orderOf: '{i} of {n}',
     orderBefore: '{nth} · before {name}',
     orderAfter: '{nth} · after {name}',
-    orderHere: '{nth} · now',
-    gives: 'Gives: {list}',
+    orderHere: '{nth}',
     setUp: 'Set up',
     setUpTitle: 'Set up {name}',
     setUpBody: 'Choose its options on its page, then paste the new link.',
@@ -440,7 +429,7 @@ export const strings: Dict<SettingsStrings> = {
       unreachable: 'the server did not answer.',
       'not-a-source': 'the link no longer works. Fix it in “Link and sign-in”.',
       'blocked-here': 'this device cannot reach the server.',
-      'app-only': 'this version of the app cannot send what this kind of source requires.',
+      'app-only': 'this kind of source does not work in this version of the app.',
       other: 'something went wrong.',
     },
     expires: 'Expires on {date}',
@@ -482,11 +471,10 @@ export const strings: Dict<SettingsStrings> = {
     guideRemove: 'Remove link',
     guideBad: 'Type a link that starts with http:// or https://.',
     shift: 'Guide time',
-    shiftNone: 'None',
-    channelsSection: 'Channels',
-    groups: 'Groups',
-    groupsOne: '1 group',
-    groupsOther: '{n} groups',
+    shiftNone: '0 h',
+    groups: 'Channel categories',
+    groupsOne: '1 category',
+    groupsOther: '{n} categories',
     groupsHidden: ' · {h} hidden',
     moveUp: 'Move up',
     moveDown: 'Move down',
@@ -527,7 +515,6 @@ export const strings: Dict<SettingsStrings> = {
       avatarTitle: 'Pick your picture',
       listTitle: 'Add your first source',
       listTitleMore: 'Add one of your own',
-      listBody: 'Playlists, panels, servers or add-ons',
       listShared: 'Already here: {names}',
       later: 'Later',
       next: 'Continue',
@@ -550,7 +537,7 @@ export const strings: Dict<SettingsStrings> = {
       unreachable: 'The server did not answer. Check the link and your connection.',
       'not-a-source': 'This is not a link to a playlist, panel, portal, server or add-on.',
       'blocked-here': 'This server does not answer browsers. The MonkTV app connects to it directly.',
-      'app-only': 'Portals (Stalker) cannot be added here: this version of the app cannot send what portals require.',
+      'app-only': 'Stalker portals do not work in this version of the app.',
       other: 'Something went wrong. Try again.',
       notKind: {
         xtream: 'No Xtream panel answers at this address.',
@@ -560,24 +547,23 @@ export const strings: Dict<SettingsStrings> = {
         stremio: 'This is not a Stremio add-on link.',
       },
     },
-    groupsFilter: 'Find a group',
+    groupsFilter: 'Find a category',
     channelsOne: '1 channel',
     channelsOther: '{n} channels',
     tagHidden: 'hidden',
     hide: 'Hide',
     show: 'Show',
     resetAll: 'Reset',
-    resetAllTitle: 'Reset the groups of {name}?',
-    resetAllBody: 'Their order and the hidden groups go back to the provider’s.',
-    groupsEmpty: 'This source has no channel groups.',
-    groupsNone: 'No group matches “{q}”.',
+    resetAllTitle: 'Reset the categories of {name}?',
+    resetAllBody: 'Their order and the hidden ones go back to the provider’s.',
+    groupsEmpty: 'This source has no channel categories.',
+    groupsNone: 'No category matches “{q}”.',
     groupsError: 'The channels of this source could not be read. Update it and try again.',
     autoplay: 'Next episode automatically',
     autoSkip: 'Skip intros automatically',
-    checkInUse: 'Warn if the account is busy',
+    checkInUse: 'Warn if the account is in use',
     languagesSection: 'Languages',
     lookSection: 'Subtitle appearance',
-    languageSection: 'Language',
     appLanguage: 'App language',
     audioLanguage: 'Audio language',
     subtitleLanguage: 'Subtitle language',
@@ -611,9 +597,6 @@ export const strings: Dict<SettingsStrings> = {
       removeBody: 'Its history and Watchlist are deleted from this device.',
     },
     version: 'Version {v}',
-    syncWhere: 'Source updates: {where}',
-    syncInBackground: 'in the background',
-    syncInPage: 'in the page',
     privacy: 'Your sources, sign-ins and links stay on this device.',
     privacyPolicy: 'Privacy policy',
     privacyScan: 'Scan it with your phone to read it there.',
@@ -644,7 +627,6 @@ export const strings: Dict<SettingsStrings> = {
     accentSection: 'Colour',
     accents: { vermilion: 'Vermilion', ochre: 'Ochre', pine: 'Pine', cobalt: 'Cobalt' },
     play: 'Play',
-    motionSection: 'Motion',
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Cards' },
     animations: 'Animations',
@@ -667,7 +649,7 @@ export const strings: Dict<SettingsStrings> = {
     turnOn: 'Turn on',
     turnOff: 'Turn off',
     deleteFilter: 'Delete',
-    presets: ['1080p and up', '1080p only', '720p and up'],
+    presets: ['Below 1080p', 'All but 1080p', 'Below 720p'],
     homeValue: '{n} rows',
     homeValueOwn: '{n} rows · {k} yours',
     addRow: 'Add row',
@@ -724,8 +706,7 @@ export const strings: Dict<SettingsStrings> = {
     listNote: 'TMDB or MDBList link',
     listNoteWeb: 'TMDB link (MDBList in the apps)',
     linkBad: 'This is not a TMDB or MDBList link.',
-    linkMdbHere:
-      'MDBList lists work in the Android, Android TV, iPhone and iPad apps: mdblist.com does not let browsers or Samsung and LG TVs read them.',
+    linkMdbHere: 'MDBList lists do not work here. Paste a TMDB link instead.',
     linkNotList: 'This {site} page is not a list.',
     linkSite: 'MonkTV cannot read {site} lists. Paste a TMDB or MDBList link instead.',
     linkGone: 'Nothing was found at this link, or the list is private.',
@@ -754,13 +735,10 @@ export const strings: Dict<SettingsStrings> = {
     },
     kindNote: {
       xtream: 'Server, username and password',
-      m3u: '.m3u link',
       stalker: 'Portal and MAC address',
       jellyfin: 'Server and account',
       stremio: 'manifest.json link',
-      link: 'Detects the kind',
     },
-    addGroups: { iptv: 'IPTV', server: 'Media server', addons: 'Add-ons' },
     appOnly: 'Not available here',
     server: 'Server address',
     portal: 'Portal address',
@@ -769,7 +747,7 @@ export const strings: Dict<SettingsStrings> = {
     optional: '{label} (optional)',
   },
   it: {
-    title: 'Opzioni',
+    title: 'Impostazioni',
     sections: {
       sources: 'Fonti',
       home: 'Home',
@@ -789,9 +767,8 @@ export const strings: Dict<SettingsStrings> = {
     playEmpty: 'Ancora nessuna fonte',
     hideMissing: 'Nascondi titoli non disponibili',
     torrServer: 'TorrServer',
-    torrServerOff: 'Spento',
-    torrServerNote:
-      'Riproduce i torrent dei tuoi add-on. L’indirizzo del tuo TorrServer, su questo dispositivo o in casa (192.168.1.10:8090). Vuoto spegne i torrent.',
+    torrServerOff: 'Disattivato',
+    torrServerNote: 'Riproduce i torrent dei tuoi add-on. Lascialo vuoto per disattivarli.',
     extras: 'Extra',
     tags: {
       channels: 'Canali',
@@ -801,19 +778,18 @@ export const strings: Dict<SettingsStrings> = {
       builtin: 'Integrato',
       setup: 'Da configurare',
     },
-    rowsOne: '1 riga Home',
-    rowsOther: '{n} righe Home',
+    rowsOne: '1 riga nella Home',
+    rowsOther: '{n} righe nella Home',
     moving: 'In spostamento',
     holdHint: 'Tieni premuta una riga per spostarla',
     holdHintTv: 'Tieni premuto OK per spostare',
     addedPlay: 'Aggiunta · {nth} nell’ordine',
     addedExtras: 'Aggiunta agli Extra',
-    nth: (n) => `${n}°`,
+    nth: (n) => `${n}ª`,
     orderOf: '{i} di {n}',
     orderBefore: '{nth} · prima di {name}',
     orderAfter: '{nth} · dopo {name}',
-    orderHere: '{nth} · ora',
-    gives: 'Offre: {list}',
+    orderHere: '{nth}',
     setUp: 'Configura',
     setUpTitle: 'Configura {name}',
     setUpBody: 'Scegli le opzioni nella sua pagina, poi incolla il nuovo link.',
@@ -822,7 +798,7 @@ export const strings: Dict<SettingsStrings> = {
     setUpLink: 'Nuovo link',
     update: 'Aggiorna',
     updated: 'Aggiornata: {name}',
-    homeRows: 'Righe Home',
+    homeRows: 'Righe della Home',
     kinds: {
       xtream: 'Pannello Xtream',
       m3u: 'Playlist',
@@ -844,12 +820,12 @@ export const strings: Dict<SettingsStrings> = {
     synced: 'Aggiornata il {date}',
     syncFailed: 'Aggiornamento non riuscito: {why}',
     syncErrors: {
-      auth: 'l’accesso non è stato accettato. Correggilo in «Link e accesso».',
+      auth: 'dati di accesso errati. Correggili in «Link e accesso».',
       expired: 'l’abbonamento è scaduto.',
       unreachable: 'il server non ha risposto.',
       'not-a-source': 'il link non funziona più. Correggilo in «Link e accesso».',
       'blocked-here': 'questo dispositivo non raggiunge il server.',
-      'app-only': 'questa versione dell’app non può inviare ciò che questo tipo di fonte richiede.',
+      'app-only': 'questo tipo di fonte non funziona in questa versione dell’app.',
       other: 'qualcosa è andato storto.',
     },
     expires: 'Scade il {date}',
@@ -862,7 +838,7 @@ export const strings: Dict<SettingsStrings> = {
     renameTitle: 'Rinomina',
     editLink: 'Link e accesso',
     guideSection: 'Guida TV',
-    guideFrom: { user: 'Dal tuo link', panel: 'Presa dal pannello', playlist: 'Presa dalla playlist' },
+    guideFrom: { user: 'Dal tuo link', panel: 'Dal provider', playlist: 'Dalla playlist' },
     guideCoverOne: '{n} canale su {total}',
     guideCoverOther: '{n} canali su {total}',
     guideCoverAll: 'tutti i {total} canali',
@@ -871,7 +847,7 @@ export const strings: Dict<SettingsStrings> = {
       playlist: 'Questa playlist non ha la guida',
       other: 'Questa fonte non ha la guida',
     },
-    guideWho: { user: 'Il tuo link della guida', panel: 'La guida del pannello', playlist: 'La guida della playlist' },
+    guideWho: { user: 'Il tuo link della guida', panel: 'La guida del provider', playlist: 'La guida della playlist' },
     guideWhy: {
       'not-found': 'a quell’indirizzo non c’è niente',
       refused: 'il server nega l’accesso',
@@ -891,12 +867,11 @@ export const strings: Dict<SettingsStrings> = {
     guideRemove: 'Rimuovi link',
     guideBad: 'Il link deve iniziare con http:// o https://',
     shift: 'Orario guida',
-    shiftNone: 'Nessuno',
-    channelsSection: 'Canali',
-    groups: 'Gruppi',
-    groupsOne: '1 gruppo',
-    groupsOther: '{n} gruppi',
-    groupsHidden: ' · {h} nascosti',
+    shiftNone: '0 h',
+    groups: 'Categorie dei canali',
+    groupsOne: '1 categoria',
+    groupsOther: '{n} categorie',
+    groupsHidden: ' · {h} nascoste',
     moveUp: 'Sposta su',
     moveDown: 'Sposta giù',
     moveTop: 'Sposta in cima',
@@ -929,14 +904,13 @@ export const strings: Dict<SettingsStrings> = {
     scopeAll: 'Tutti i profili',
     scopeMe: 'Solo io',
     setup: {
-      nameTitle: 'Come ti chiamo?',
+      nameTitle: 'Come ti chiami?',
       nameTitleAdded: 'Chi si aggiunge?',
       namePlaceholder: 'Il tuo nome',
       nameNeeded: 'Scrivi un nome.',
       avatarTitle: 'Scegli la tua immagine',
       listTitle: 'Aggiungi la prima fonte',
       listTitleMore: 'Aggiungine una tua',
-      listBody: 'Playlist, pannelli, server o add-on',
       listShared: 'Già qui: {names}',
       later: 'Più tardi',
       next: 'Continua',
@@ -954,13 +928,12 @@ export const strings: Dict<SettingsStrings> = {
     errors: {
       empty: 'Scrivi o incolla prima un link.',
       missing: 'Compila tutti i campi per accedere.',
-      auth: 'L’accesso non è stato accettato. Controlla i dati e riprova.',
+      auth: 'Accesso non riuscito. Controlla i dati e riprova.',
       expired: 'Questo abbonamento è scaduto. Rinnovalo con il tuo provider.',
       unreachable: 'Il server non ha risposto. Controlla il link e la connessione.',
       'not-a-source': 'Questo non è il link di una playlist, un pannello, un portale, un server o un add-on.',
       'blocked-here': 'Questo server non risponde ai browser. L’app MonkTV si collega direttamente.',
-      'app-only':
-        'Qui non si possono aggiungere portali (Stalker): questa versione dell’app non può inviare ciò che i portali richiedono.',
+      'app-only': 'I portali Stalker non funzionano in questa versione dell’app.',
       other: 'Qualcosa è andato storto. Riprova.',
       notKind: {
         xtream: 'A questo indirizzo non risponde nessun pannello Xtream.',
@@ -970,24 +943,23 @@ export const strings: Dict<SettingsStrings> = {
         stremio: 'Questo non è il link di un add-on Stremio.',
       },
     },
-    groupsFilter: 'Cerca un gruppo',
+    groupsFilter: 'Cerca una categoria',
     channelsOne: '1 canale',
     channelsOther: '{n} canali',
-    tagHidden: 'nascosto',
+    tagHidden: 'nascosta',
     hide: 'Nascondi',
     show: 'Mostra',
     resetAll: 'Ripristina',
-    resetAllTitle: 'Ripristinare i gruppi di {name}?',
-    resetAllBody: 'Ordine e gruppi nascosti tornano come li dà il provider.',
-    groupsEmpty: 'Questa fonte non ha gruppi di canali.',
-    groupsNone: 'Nessun gruppo corrisponde a «{q}».',
+    resetAllTitle: 'Ripristinare le categorie di {name}?',
+    resetAllBody: 'Ordine e categorie nascoste tornano come li dà il provider.',
+    groupsEmpty: 'Questa fonte non ha categorie di canali.',
+    groupsNone: 'Nessuna categoria corrisponde a «{q}».',
     groupsError: 'Impossibile leggere i canali di questa fonte. Aggiornala e riprova.',
     autoplay: 'Prossimo episodio in automatico',
-    autoSkip: 'Salta sigle in automatico',
-    checkInUse: 'Avvisa se l’account è occupato',
+    autoSkip: 'Salta le sigle in automatico',
+    checkInUse: 'Avvisa se l’account è già in uso',
     languagesSection: 'Lingue',
     lookSection: 'Aspetto dei sottotitoli',
-    languageSection: 'Lingua',
     appLanguage: 'Lingua dell’app',
     audioLanguage: 'Lingua audio',
     subtitleLanguage: 'Lingua sottotitoli',
@@ -999,7 +971,7 @@ export const strings: Dict<SettingsStrings> = {
     subtitlesOff: 'Disattivati',
     deviceLanguage: 'Lingua del dispositivo',
     showAdult: 'Mostra contenuti per adulti',
-    showAdultPinNote: 'Si rispegne a ogni avvio.',
+    showAdultPinNote: 'Si disattiva a ogni avvio.',
     pinSet: 'Imposta PIN',
     pinChange: 'Cambia PIN',
     pinRemove: 'Rimuovi PIN',
@@ -1014,16 +986,13 @@ export const strings: Dict<SettingsStrings> = {
       name: 'Nome',
       avatar: 'Avatar',
       kids: 'Profilo bambini',
-      kidsNote: 'Niente contenuti per adulti e niente Opzioni.',
+      kidsNote: 'Senza contenuti per adulti e senza impostazioni.',
       kidsInUse: 'Si cambia da un altro profilo',
       remove: 'Rimuovi profilo',
       removeTitle: 'Rimuovere {name}?',
       removeBody: 'Cronologia e lista Da guardare vengono cancellate da questo dispositivo.',
     },
     version: 'Versione {v}',
-    syncWhere: 'Aggiornamento sorgenti: {where}',
-    syncInBackground: 'in background',
-    syncInPage: 'nella pagina',
     privacy: 'Fonti, dati di accesso e link restano su questo dispositivo.',
     privacyPolicy: 'Informativa sulla privacy',
     privacyScan: 'Inquadralo con il telefono per leggerla lì.',
@@ -1054,13 +1023,12 @@ export const strings: Dict<SettingsStrings> = {
     accentSection: 'Colore',
     accents: { vermilion: 'Vermiglio', ochre: 'Ocra', pine: 'Pino', cobalt: 'Cobalto' },
     play: 'Riproduci',
-    motionSection: 'Movimento',
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Schede' },
     animations: 'Animazioni',
     trailers: 'Trailer automatici',
     autoPick: 'Quando premi Riproduci',
-    autoPickNote: 'Una fonte che scegli tu a mano ignora questi limiti.',
+    autoPickNote: 'Una fonte scelta da te ignora questi limiti.',
     minQuality: 'Qualità minima',
     maxQuality: 'Qualità massima',
     maxSize: 'Dimensione massima',
@@ -1077,7 +1045,7 @@ export const strings: Dict<SettingsStrings> = {
     turnOn: 'Attiva',
     turnOff: 'Disattiva',
     deleteFilter: 'Elimina',
-    presets: ['1080p e oltre', 'Solo 1080p', '720p e oltre'],
+    presets: ['Sotto 1080p', 'Tutto tranne 1080p', 'Sotto 720p'],
     homeValue: '{n} righe',
     homeValueOwn: '{n} righe · {k} tue',
     addRow: 'Aggiungi riga',
@@ -1134,25 +1102,24 @@ export const strings: Dict<SettingsStrings> = {
     listNote: 'Link TMDB o MDBList',
     listNoteWeb: 'Link TMDB (MDBList nelle app)',
     linkBad: 'Questo non è un link di TMDB o MDBList.',
-    linkMdbHere:
-      'Le liste MDBList funzionano nelle app Android, Android TV, iPhone e iPad: mdblist.com non le fa leggere ai browser né ai TV Samsung e LG.',
+    linkMdbHere: 'Le liste MDBList qui non funzionano. Incolla un link TMDB.',
     linkNotList: 'Questa pagina di {site} non è una lista.',
     linkSite: 'MonkTV non può leggere le liste di {site}. Incolla invece un link di TMDB o MDBList.',
     linkGone: 'Non c’è niente a questo link, oppure la lista è privata.',
     addRowGo: 'Aggiungi riga',
     rowAdded: 'Riga aggiunta: {name}',
     langNames: {
-      it: 'italiano',
-      en: 'inglese',
-      es: 'spagnolo',
-      fr: 'francese',
-      de: 'tedesco',
-      ja: 'giapponese',
-      ko: 'coreano',
-      hi: 'hindi',
-      zh: 'cinese',
-      pt: 'portoghese',
-      tr: 'turco',
+      it: 'Italiano',
+      en: 'Inglese',
+      es: 'Spagnolo',
+      fr: 'Francese',
+      de: 'Tedesco',
+      ja: 'Giapponese',
+      ko: 'Coreano',
+      hi: 'Hindi',
+      zh: 'Cinese',
+      pt: 'Portoghese',
+      tr: 'Turco',
     },
     kindName: {
       xtream: 'Pannello Xtream',
@@ -1164,13 +1131,10 @@ export const strings: Dict<SettingsStrings> = {
     },
     kindNote: {
       xtream: 'Server, nome utente e password',
-      m3u: 'Link .m3u',
       stalker: 'Portale e indirizzo MAC',
       jellyfin: 'Server e account',
       stremio: 'Link manifest.json',
-      link: 'Riconosce il tipo da solo',
     },
-    addGroups: { iptv: 'IPTV', server: 'Server multimediale', addons: 'Add-on' },
     appOnly: 'Non disponibile qui',
     server: 'Indirizzo del server',
     portal: 'Indirizzo del portale',

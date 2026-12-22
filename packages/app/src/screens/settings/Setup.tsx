@@ -171,10 +171,8 @@ export function SetupPage({
           ? s.listTitleMore
           : s.listTitle;
   const help =
-    step === 'list'
-      ? shared.length
-        ? s.listShared.replace('{names}', shared.map((e) => e.name).join(' · '))
-        : s.listBody
+    step === 'list' && shared.length
+      ? s.listShared.replace('{names}', shared.map((e) => e.name).join(' · '))
       : undefined;
   // The Avatar step's subject: the picture as saved, stamped as it changes, and the name under it.
   const subject =

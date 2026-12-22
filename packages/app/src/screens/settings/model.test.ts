@@ -23,7 +23,6 @@ import {
   sourcesFocus,
   sourcesValue,
   secondChoice,
-  syncLine,
   secondPatch,
   textChoice,
   textPatch,
@@ -32,7 +31,6 @@ import {
   yearChoices,
   yearsLabel,
 } from './model';
-import { strings } from './strings';
 
 describe('settings model', () => {
   it("says a source's guide: in use, none, or why its link failed with the guide kept", () => {
@@ -65,14 +63,9 @@ describe('settings model', () => {
     ).toEqual([false, true, false]);
   });
 
-  it('offers any link first, then the kinds under IPTV, Media server and Add-ons', () => {
-    expect(ADD_BLOCKS.map((b) => [b.group, b.kinds])).toEqual([
-      [undefined, ['link']],
-      ['iptv', ['xtream', 'm3u', 'stalker']],
-      ['server', ['jellyfin']],
-      ['addons', ['stremio']],
-    ]);
-    expect(ADD_BLOCKS.flatMap((b) => b.kinds).sort()).toEqual(Object.keys(KIND_FORM).sort());
+  it('offers any link first, then every kind', () => {
+    expect(ADD_BLOCKS[0]).toEqual(['link']);
+    expect(ADD_BLOCKS.flat().sort()).toEqual(Object.keys(KIND_FORM).sort());
     expect([isAddKind('m3u'), isAddKind('constructor'), isAddKind(undefined)]).toEqual([true, false, false]);
   });
 
@@ -276,13 +269,6 @@ describe('settings model', () => {
     expect(withCurrent(['', 'en'], 'ja')).toEqual(['', 'en', 'ja']);
     expect(withCurrent(['', 'en'], 'en')).toEqual(['', 'en']);
   });
-
-  it("About's sync line: where sources update, none in a build without a sync worker", () => {
-    expect(syncLine('worker', strings.en)).toBe('Source updates: in the background');
-    expect(syncLine('page', strings.en)).toBe('Source updates: in the page');
-    expect(syncLine('worker', strings.it)).toBe('Aggiornamento sorgenti: in background');
-    expect(syncLine(undefined, strings.en)).toBeUndefined();
-  });
 });
 
 describe('the custom row form', () => {
@@ -294,8 +280,8 @@ describe('the custom row form', () => {
       '2020s',
       '2010s',
       '2000s',
-      '1990s',
-      '1980s',
+      '90s',
+      '80s',
       'Before 1980',
     ]);
     expect(yearsLabel({ from: 2010, to: 2019 }, 'it')).toBe('Anni 2010');
@@ -313,7 +299,7 @@ describe('the custom row form', () => {
     };
     expect(defaultRowName(d, { provider: 'Netflix', genre: 'Comedy' }, 'en')).toBe('Netflix · Comedy · 2020s · Korean');
     expect(defaultRowName(d, { provider: 'Netflix', genre: 'Commedia' }, 'it')).toBe(
-      'Netflix · Commedia · Anni 2020 · coreano',
+      'Netflix · Commedia · Anni 2020 · Coreano',
     );
     const bare: RowDef = { kind: 'discover', type: 'series', sort: 'popular' };
     expect(defaultRowName(bare, {}, 'en')).toBe('Most popular series');

@@ -128,7 +128,8 @@ test.describe('first run', () => {
     await keysTo(page, 'add-kind-link', 'ArrowUp');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('settings-form')).toBeVisible();
-    await page.getByTestId('add-scope-me').click();
+    // One profile: nobody else to keep it from.
+    await expect(page.getByTestId('add-scope')).toHaveCount(0);
     await page.getByTestId('add-url').fill(panelLink());
     const handoff = await watchFor(page, 'setup-handoff');
     await page.getByTestId('add-go').click();
@@ -146,7 +147,7 @@ test.describe('first run', () => {
     expect(saved.list[0]).toMatchObject({ id: 'main', name: 'Marco', avatar: 'rabbit' });
     expect(saved.list[0]!.setup).toBeUndefined();
     const sources = (await getKv<{ owner?: string }[]>(page, 'app:sources'))!;
-    expect(sources.map((e) => e.owner)).toEqual(['main']);
+    expect(sources.map((e) => e.owner)).toEqual([undefined]);
   });
 
   test('G3. a first run cut short resumes at its step; a kids profile left at List goes to Home', async ({ page }) => {

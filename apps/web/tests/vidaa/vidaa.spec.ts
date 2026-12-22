@@ -145,7 +145,7 @@ test('V3. a VIDAA remote: Xtream typed on a phone through the computer serving t
   await ctx.close();
 
   await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0')).toContainText('Xtream', { timeout: 30_000 });
 });
 
 test('V4. closing the phone dialog closes the code on the computer', async ({ page }) => {

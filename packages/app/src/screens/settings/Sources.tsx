@@ -20,6 +20,7 @@ import { platform } from '../../platform';
 import {
   playable,
   profiles,
+  useProfiles,
   settings,
   sources,
   useAdultShown,
@@ -197,26 +198,35 @@ function rowLine(
   entry: SourceItem,
   t: SettingsStrings,
   lang: Lang,
-  s: { syncing: boolean; failed: boolean; account: Account | undefined; builtin?: boolean; noGuide?: boolean },
+  s: {
+    syncing: boolean;
+    failed: boolean;
+    account: Account | undefined;
+    builtin?: boolean;
+    noGuide?: boolean;
+    phone?: boolean;
+  },
 ): RowLine {
   const state = rowState(entry, s, Date.now());
   const kind = s.builtin ? t.tags.builtin : (t.kindsShort[entry.kind] ?? entry.kind);
-  const head = entry.owner ? `${kind} · ${t.scopeMe}` : kind;
-  if (entry.offers?.setup && !entry.enabled) return { text: `${head} · ${t.tags.setup}`, tone: 'bone' };
+  // A source still named after its kind says it once.
+  const head = [kind === entry.name ? '' : kind, entry.owner ? t.scopeMe : ''];
+  const join = (...more: string[]): string => head.concat(more).filter(Boolean).join(' · ') || kind;
+  if (entry.offers?.setup && !entry.enabled) return { text: join(t.tags.setup), tone: 'bone' };
   const urgent: Partial<Record<typeof state.key, string>> = {
     syncing: t.rowSyncing,
     failed: t.rowFailed,
     expired: t.rowExpired,
   };
   const now = urgent[state.key];
-  if (now) return { text: `${head} · ${now}`, tone: state.tone, sync: state.key === 'syncing' };
-  // The end date and a missing guide before what it gives: a phone's line cuts its end.
-  const parts = [head];
+  if (now) return { text: join(now), tone: state.tone, sync: state.key === 'syncing' };
+  // The end date and a missing guide before what it gives, which a phone's line has no room for after them.
+  const parts: string[] = [];
   if (state.key === 'expires' && state.date)
     parts.push(t.rowExpires.replace('{date}', formatShortDate(state.date, lang)));
   if (s.noGuide) parts.push(t.rowNoGuide);
-  parts.push(givesText(entry.offers, t, lang));
-  return { text: parts.filter(Boolean).join(' · '), tone: 'ash' };
+  if (!s.phone || !parts.length) parts.push(givesText(entry.offers, t, lang));
+  return { text: join(...parts), tone: 'ash' };
 }
 
 // ── The list ──
@@ -241,13 +251,14 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   const [setting, setSetting] = useState<SourceEntry | undefined>();
   const [editing, setEditing] = useState(false);
   const torrServer = useSettings((s) => s.torrServer);
-  const note = { marginTop: u.size(-2, -6), marginBottom: u.size(10, 16) };
+  const note = { marginTop: u.size(-2, -6), marginBottom: u.size(10, 16), marginHorizontal: u.size(4, 8) };
   const playLine = (e: SourceEntry): RowLine =>
     rowLine(e, t, lang, {
       syncing: syncing === e.id,
       failed: !!failed[e.id],
       account: accounts[e.id],
       noGuide: noGuide(guides[e.id]),
+      phone: u.stacked,
     });
   return (
     <View testID="settings-sources">
@@ -318,8 +329,11 @@ function TorrServerDialog({ t, onClose }: { t: SettingsStrings; onClose(): void 
     <Dialog title={t.torrServer} focusKey="torrserver-dialog" onClose={onClose} testID="torrserver-dialog">
       <TextField
         label={t.torrServer}
+        hideLabel
         value={draft}
         onChangeText={setDraft}
+        keyboard="url"
+        placeholder="http://192.168.1.10:8090"
         autoFocus
         focusKey="torrserver-input"
         testID="torrserver-input"
@@ -476,6 +490,7 @@ const ExtraRow = memo(function ExtraRow({
         testID={key}
         label={`${entry.name}, ${line.text}`}
         ringRadius={frame.corners}
+        lift={false}
         style={{ flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: pad, paddingRight: st.gap }}
         onPress={() => go({ page: 'source', id: entry.id }, key)}
       >
@@ -496,6 +511,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const lang = useLang();
   const entries = useSources((s) => s.entries);
   const builtin = useSources((s) => s.builtins.find((b) => b.id === id));
+  const several = useProfiles((s) => s.list.length > 1);
   const entry: SourceItem | undefined = entries.find((e) => e.id === id) ?? builtin;
   const plays = useMemo(() => entries.filter(playable), [entries]);
   const pos = plays.findIndex((e) => e.id === id);
@@ -563,13 +579,8 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
     <Page header={{ title: entry.name }} testID="src-page">
       <View style={{ marginBottom: u.size(16, 32) }}>
         <Text variant="caption" tone="ash" testID="src-page-kind">
-          {builtin ? t.tags.builtin : (t.kinds[entry.kind] ?? entry.kind)}
+          {[builtin ? t.tags.builtin : (t.kinds[entry.kind] ?? entry.kind), gives].filter(Boolean).join(' · ')}
         </Text>
-        {gives ? (
-          <Text variant="body" style={{ marginTop: gap }} testID="src-page-gives">
-            {t.gives.replace('{list}', gives)}
-          </Text>
-        ) : null}
         {syncing && entry.enabled ? (
           <View style={{ marginTop: gap, maxWidth: u.stacked ? undefined : u.px(720) }}>
             <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
@@ -607,13 +618,17 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           testID="src-use"
           onPress={() => sources.setEnabled(id, !entry.enabled)}
         />
-        {own ? (
-          <Line
+        {own && (several || entry.owner) ? (
+          <ChoiceLine
             label={t.scopeLabel}
-            value={entry.owner ? t.scopeMe : t.scopeAll}
-            focusKey="src-scope"
-            testID="src-scope"
-            onPress={() => sources.setOwner(id, entry.owner ? undefined : profiles.now().id)}
+            shown={entry.owner ? t.scopeMe : t.scopeAll}
+            id="src-scope"
+            options={[
+              { value: 'all', label: t.scopeAll },
+              { value: 'me', label: t.scopeMe },
+            ]}
+            value={entry.owner ? 'me' : 'all'}
+            onPick={(v) => sources.setOwner(id, v === 'me' ? profiles.now().id : undefined)}
           />
         ) : null}
         {own && source?.sync ? (
@@ -680,7 +695,12 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         <>
           {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
           {source?.setGuide && said ? (
-            <Text variant="body" tone="bone" style={{ marginBottom: u.size(6, 10) }} testID="src-guide-status">
+            <Text
+              variant="body"
+              tone="bone"
+              style={{ marginBottom: u.size(6, 10), marginHorizontal: u.size(4, 8) }}
+              testID="src-guide-status"
+            >
               {said}
             </Text>
           ) : null}
@@ -710,8 +730,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             ) : null}
           </Group>
           {source?.channels ? (
-            <>
-              <Section label={t.channelsSection} />
+            <View style={{ marginTop: u.size(16, 32) }}>
               <Line
                 label={t.groups}
                 value={groupsValue}
@@ -720,11 +739,10 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
                 testID="src-groups"
                 onPress={() => go({ page: 'groups', id }, 'src-groups')}
               />
-            </>
+            </View>
           ) : null}
           <View style={{ marginTop: u.size(24, 48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
             <Button
-              primary
               label={t.removeSource}
               focusKey="src-remove"
               testID="src-remove"
@@ -940,6 +958,7 @@ function GuideDialog({
     <Dialog title={t.guideDialog} focusKey="guide-dialog" onClose={onClose} testID="guide-dialog">
       <TextField
         label={t.guideLink}
+        hideLabel
         value={url}
         onChangeText={(v) => {
           setUrl(v);

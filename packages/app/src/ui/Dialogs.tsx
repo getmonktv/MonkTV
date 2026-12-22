@@ -65,31 +65,28 @@ function ChoiceSheet({
     0,
     options.findIndex((o) => o.value === value),
   );
-  const pitch = linePitch(useUi());
   return (
-    <Sheet
+    <MenuOverlay
       title={title}
       focusKey="settings-choice"
       initialFocus={`choice-${at}`}
       onClose={onClose}
       testID="settings-choice"
     >
-      <ScrollPage fit peek={pitch}>
-        {options.map((o, i) => (
-          <Line
-            key={o.value}
-            label={o.label}
-            selected={o.value === value}
-            focusKey={`choice-${i}`}
-            testID={`choice-${o.value || 'device'}`}
-            onPress={() => {
-              onPick(o.value);
-              onClose();
-            }}
-          />
-        ))}
-      </ScrollPage>
-    </Sheet>
+      {options.map((o, i) => (
+        <Line
+          key={o.value}
+          label={o.label}
+          selected={o.value === value}
+          focusKey={`choice-${i}`}
+          testID={`choice-${o.value || 'device'}`}
+          onPress={() => {
+            onPick(o.value);
+            onClose();
+          }}
+        />
+      ))}
+    </MenuOverlay>
   );
 }
 
@@ -200,6 +197,7 @@ export function NameDialog({
     <Dialog title={title} focusKey={`${id}-dialog`} onClose={onClose} testID={`${id}-dialog`}>
       <TextField
         label={label}
+        hideLabel
         value={value}
         onChangeText={setValue}
         autoFocus

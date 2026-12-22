@@ -422,12 +422,11 @@ async function addSource(page: Page, base: string, mockUrl: string, toggles = ''
 }
 
 const videoTime = `(function(){var v=document.querySelector('video');return v?Math.round(v.currentTime*10)/10:-1})()`;
-const aboutLine = `(function(){var e=document.querySelector('[data-testid=settings-sync]');return e?e.textContent:'no line'})()`;
 /** A source's update in the sync worker beside a film (the panel's films are WebM: the snapshots have no H.264; each
  *  answer comes 1.5 s late, so the update lasts). Home's Play, again after a restart while the billboard's film is one
  *  the app cannot play here (an AVI); the film plays and pauses (a paused video is steady too, and it lasts 20 s); the
  *  source's last update is forgotten, so it is due; the update starts 30 s later, only off the page, and the film plays
- *  on beside it. Then About says where updates ran. Prints the film's time and the mock's counters. */
+ *  on beside it (only an update in the worker starts beside a video: 'started' is the proof). Prints the film's time and the mock's counters. */
 async function syncTour(page: Page, base: string) {
   let n = 0;
   const shot = () => page.shot(join(OUT, `${version}-sync-${++n}.png`));
@@ -471,16 +470,6 @@ async function syncTour(page: Page, base: string) {
   await shot();
   console.log(`  update ${(await asked('xmltv.php', guides, 120)) ? 'ended' : 'NOT ended in 120 s'}`);
   await sleep(3000);
-  // The film has ended: Back (webOS's 461, VIDAA's 27; each build ignores the other's) until the menu shows.
-  await shot();
-  const menu = `!!document.querySelector('[data-testid=menu-settings]')`;
-  for (let i = 0; i < 3 && !(await page.eval(menu)); i++) {
-    await page.key(461, 1, 0);
-    await page.key(27, 1, 800);
-  }
-  await page.tap('menu-settings');
-  await page.tap('settings-tab-about');
-  console.log('  about:', await page.text(aboutLine));
   await shot();
   const s = mock.stats();
   console.log(`  at most ${s.max.streams} stream(s) at once, ${s.max.streamsPlusApi} with the update's requests`);

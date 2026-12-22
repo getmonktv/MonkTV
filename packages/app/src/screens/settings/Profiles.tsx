@@ -29,7 +29,6 @@ import {
   useUi,
   Confirm,
   NameDialog,
-  Section,
 } from '../../ui';
 import { Avatar, ProfileDialog, chooseAvatar, profileName } from '../../shell/Avatar';
 import { PinDialog } from '../../shell/Profiles';
@@ -67,7 +66,6 @@ export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep
       ) : null}
       {me.kids ? null : (
         <>
-          <Section label={t.sections.profiles} />
           <Group>
             {list.map((x) => (
               <ProfileRow

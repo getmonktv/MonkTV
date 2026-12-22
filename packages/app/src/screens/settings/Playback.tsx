@@ -171,7 +171,6 @@ export function QualityFilters({ t }: { t: SettingsStrings }): ReactElement {
           <Line
             key={f.id}
             label={f.name}
-            note={f.pattern}
             value={f.on ? t.filterOn : t.filterOff}
             chevron
             focusKey={`settings-filter-${i}`}

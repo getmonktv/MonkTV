@@ -10,7 +10,7 @@ import { kindAvailable } from '@monktv/sources';
 import { platform } from '../../platform';
 import { plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
-import { playable, profiles, sources, useSources, type SourceItem } from '../../state';
+import { playable, profiles, sources, useProfiles, useSources, type SourceItem } from '../../state';
 import {
   Button,
   Group,
@@ -24,7 +24,6 @@ import {
   toast,
   useUi,
   Actions,
-  Section,
 } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
@@ -94,7 +93,7 @@ export function KindPage({
   );
 }
 
-/** The kinds a source can be: any link first, then the kinds under their groups (IPTV, media server, add-ons); the
+/** The kinds a source can be: any link first, then each kind; the
  *  ones this build cannot add are dimmed and say why. The chooser's page and the first run's List step. `focus`: the
  *  line the remote starts on (the one a form was opened from). */
 export function KindList({
@@ -128,11 +127,8 @@ export function KindList({
   };
   return (
     <View>
-      {ADD_BLOCKS.map((b) => (
-        <View key={b.kinds[0]}>
-          {b.group ? <Section label={t.addGroups[b.group]} /> : null}
-          <Group>{b.kinds.map(line)}</Group>
-        </View>
+      {ADD_BLOCKS.map((kinds) => (
+        <Group key={kinds[0]}>{kinds.map(line)}</Group>
       ))}
     </View>
   );
@@ -145,6 +141,8 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   const t = useStrings(strings);
   const lang = useLang();
   const entry = useSources((s) => (id === undefined ? undefined : s.entries.find((e) => e.id === id)));
+  /** Whose source it is matters only with more than one profile. */
+  const several = useProfiles((s) => s.list.length > 1);
   const k: AddKind = entry?.kind ?? kind ?? 'link';
   const spec = KIND_FORM[k];
   const [form, setForm] = useState<AddForm>(() => ({ ...EMPTY, url: url ?? '' }));
@@ -379,7 +377,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   return (
     <FormPage header={{ close: true, title, onBack: close }} bar={question ? undefined : go} testID="settings-form">
       {/* Above the link: the remote starts on the link, Up reaches it; Down from the link is still the button. */}
-      {entry ? null : (
+      {entry || !several ? null : (
         <View testID="add-scope" style={{ marginBottom: gap }}>
           <Text variant="label" tone="ash" style={{ marginBottom: 8 }}>
             {t.scopeLabel}

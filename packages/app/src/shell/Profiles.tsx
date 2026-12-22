@@ -214,6 +214,7 @@ export function PinDialog({
     <Dialog title={title} focusKey="pin-dialog" onClose={cancel} testID="pin-dialog">
       <TextField
         label={t.label}
+        hideLabel
         value={value}
         onChangeText={(v) => {
           setValue(v.replace(/\D/g, '').slice(0, 8));

@@ -94,5 +94,5 @@ test('P1. TV keys: Xtream typed on the phone fills the form, Add adds it; the co
   await p.ctx.close();
 
   await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0')).toContainText('Xtream', { timeout: 30_000 });
 });

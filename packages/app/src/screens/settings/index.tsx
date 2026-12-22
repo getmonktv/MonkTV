@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Linking, View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { CatalogError, createCatalog } from '@monktv/catalog';
-import { syncPlace } from '@monktv/sources';
 import { licences, trailers } from '@monktv/player';
 import { languageName } from '@monktv/player/types';
 import { platform } from '../../platform';
@@ -72,7 +71,6 @@ import {
   sourcesFocus,
   secondChoice,
   secondPatch,
-  syncLine,
   textChoice,
   textPatch,
   withCurrent,
@@ -365,7 +363,7 @@ function TabColumn({ section, children }: { section: CategoryId; children: React
   return (
     <FocusContext.Provider value={focusKey}>
       {/* The first tab's name in line with the pane's first line (taller, below the ring's room the pane keeps). */}
-      <View ref={ref} style={{ width: u.px(420), paddingLeft: u.gutter, paddingTop: ringRoom(u) + u.px(8) }}>
+      <View ref={ref} style={{ width: u.px(490), paddingLeft: u.gutter, paddingTop: ringRoom(u) + u.px(8) }}>
         {children}
       </View>
     </FocusContext.Provider>
@@ -378,7 +376,9 @@ function TabLabel({ icon, label, lit }: { icon: IconName; label: string; lit: bo
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Icon name={icon} size={u.px(36)} color={lit ? p.bone : p.ash} />
+      <View style={{ flexShrink: 0 }}>
+        <Icon name={icon} size={u.px(36)} color={lit ? p.bone : p.ash} />
+      </View>
       <Text
         variant="heading"
         tone={lit ? 'bone' : 'ash'}
@@ -505,6 +505,7 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
 /** The theme, the accent and the layout, drawn (the whole app turns at once; the focus stays on the chosen tile), and the
  *  Animations switch (not on slow devices, which have none). */
 function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
+  const u = useUi();
   return (
     <View testID="settings-appearance">
       <Section label={t.themeSection} />
@@ -516,14 +517,12 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       {/* Every device: each adapts it (a phone keeps its bar at the bottom). */}
       <Section label={t.layoutSection} />
       <LayoutTiles t={t} keep={keep} />
-      <Section label={t.languageSection} />
-      <AppLanguage t={t} />
-      {platform.lowEnd ? null : (
-        <>
-          <Section label={t.motionSection} />
-          <SettingSwitch name="motion" label={t.animations} id="settings-motion" />
-        </>
-      )}
+      <View style={{ marginTop: u.size(16, 32) }}>
+        <Group>
+          <AppLanguage t={t} />
+          {platform.lowEnd ? null : <SettingSwitch name="motion" label={t.animations} id="settings-motion" />}
+        </Group>
+      </View>
     </View>
   );
 }
@@ -700,21 +699,14 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const [open, setOpen] = useState(false);
   const [qr, setQr] = useState(false);
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
-  // Read as About opens: a worker that failed moved syncs to the page for this run.
-  const sync = syncLine(syncPlace(), t);
   return (
     <View testID="settings-about">
       <View style={{ marginBottom: u.size(12, 24) }}>
-        <Lockup height={u.size(30, 44)} />
+        <Lockup height={u.size(40, 44)} />
       </View>
       <Text variant="heading" style={{ marginBottom: u.size(4, 8) }}>
-        {`MonkTV · ${t.version.replace('{v}', VERSION)}`}
+        {t.version.replace('{v}', VERSION)}
       </Text>
-      {sync ? (
-        <Text variant="body" tone="ash" style={{ marginBottom: u.size(4, 8) }} testID="settings-sync">
-          {sync}
-        </Text>
-      ) : null}
       <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
         {t.privacy}
       </Text>
@@ -736,11 +728,11 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
         onPress={() => setOpen(true)}
       />
       <Section label={t.credits} />
-      <Text variant="body" tone="ash" testID="settings-attribution">
+      <Text variant="body" tone="ash" style={{ marginHorizontal: u.size(4, 8) }} testID="settings-attribution">
         {t.attribution[catalog.attribution]}
       </Text>
       <Section label={t.licences} />
-      <Text variant="body" tone="ash" testID="settings-licences">
+      <Text variant="body" tone="ash" style={{ marginHorizontal: u.size(4, 8) }} testID="settings-licences">
         {[t.licenceList, ...licences].join('\n')}
       </Text>
       {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
@@ -808,6 +800,7 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
     <Dialog title={t.tmdbKey} focusKey="tmdb-dialog" onClose={onClose} testID="tmdb-dialog">
       <TextField
         label={t.tmdbKey}
+        hideLabel
         value={draft}
         onChangeText={(v) => {
           setDraft(v);

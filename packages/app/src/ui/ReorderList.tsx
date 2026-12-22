@@ -265,6 +265,7 @@ function ReorderRowImpl<T>({
         testID={key}
         label={`${pos + 1}. ${p.label(item, pos)}`}
         ringRadius={lifted ? u.radius.panel : frame.corners}
+        lift={false}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', paddingLeft: pad }}
         onPress={() => (ctl.carry ? ctl.drop() : p.onPress(item, pos))}
         onLongPress={count > 1 ? () => ctl.lift(pos) : undefined}

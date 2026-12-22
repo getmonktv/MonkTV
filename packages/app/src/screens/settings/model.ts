@@ -1,6 +1,6 @@
 // Settings logic without React: the add-source form (each kind's fields, what to send, which sign-in fields to show,
 // error keys), a source row's state, the guide's status and time shift, the Sources value on the root, a source's
-// channel groups, the language choices, the custom row form's year choices and default name, and About's sync line.
+// channel groups, the language choices, the custom row form's year choices and default name.
 import {
   foldText,
   type Account,
@@ -17,7 +17,7 @@ import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../s
 import type { SyncFailure } from '../../state/sources';
 import { groupMatch } from '../../live/model';
 import { formatRuntime, type Lang } from '../../i18n';
-import { strings, type SettingsStrings } from './strings';
+import { strings } from './strings';
 
 export type AddErrorKey = SyncFailure | 'empty' | 'missing';
 /** Sign-in fields; 'playlist' is a question, not a field. */
@@ -44,14 +44,10 @@ export function visibleNeeds(asked: Asked | undefined, url: string): readonly Ne
 
 /** A kind of source the Add page offers, or any link (detected). */
 export type AddKind = SourceKind | 'link';
-/** The chooser's section of each kind (any link has none). */
-export type AddGroup = 'iptv' | 'server' | 'addons';
-/** The chooser: any link first, alone (MonkTV works out what it is), then each group's kinds under its name. */
-export const ADD_BLOCKS: readonly { group?: AddGroup; kinds: readonly AddKind[] }[] = [
-  { kinds: ['link'] },
-  { group: 'iptv', kinds: ['xtream', 'm3u', 'stalker'] },
-  { group: 'server', kinds: ['jellyfin'] },
-  { group: 'addons', kinds: ['stremio'] },
+/** The chooser: any link first, alone (MonkTV works out what it is), then each kind. */
+export const ADD_BLOCKS: readonly (readonly AddKind[])[] = [
+  ['link'],
+  ['xtream', 'm3u', 'stalker', 'jellyfin', 'stremio'],
 ];
 
 interface KindForm {
@@ -156,13 +152,6 @@ export function guideLine(s: GuideStatus | undefined): GuideLine | undefined {
   const { matched, channels, until } = s.guide;
   return { key: 'ok', from: s.from, matched, channels, until };
 }
-
-/** About's line on where sources update; none in a build whose syncs have no worker (native, the dev server). */
-export const syncLine = (
-  place: 'worker' | 'page' | undefined,
-  t: Pick<SettingsStrings, 'syncWhere' | 'syncInBackground' | 'syncInPage'>,
-): string | undefined =>
-  place && t.syncWhere.replace('{where}', place === 'worker' ? t.syncInBackground : t.syncInPage);
 
 /** Whose guide link a source uses: the user's, the source's own, or none (unknown before a sync said). */
 export function guideLink(s: GuideStatus | undefined): 'user' | 'own' | 'none' | undefined {
@@ -304,11 +293,12 @@ export function yearChoices(thisYear: number): Years[] {
   return out;
 }
 
-/** "2026", "2020s", "Before 1980", else the span. */
+/** "2026", "2020s", "90s", "Before 1980", else the span. */
 export function yearsLabel(y: Years, lang: Lang): string {
   const t = strings[lang];
   if (y.from !== undefined && y.from === y.to) return String(y.from);
-  if (y.from !== undefined && y.from % 10 === 0 && y.to === y.from + 9) return t.decade.replace('{d}', String(y.from));
+  if (y.from !== undefined && y.from % 10 === 0 && y.to === y.from + 9)
+    return t.decade.replace('{d}', String(y.from >= 2000 ? y.from : y.from % 100));
   if (y.from === undefined && y.to === 1979) return t.before1980;
   return `${y.from ?? ''}–${y.to ?? ''}`;
 }

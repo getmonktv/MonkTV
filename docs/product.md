@@ -11,7 +11,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   in" shows the rest. No page keeps its own search; on phones pulling a page down from its top opens it. The empty
   search offers Movies | Series | Anime | Channels (Channels only when a source has live channels). A typed query sets
   the filters aside, because the catalog's text search cannot filter.
-- **Sheets** on phones touch the screen's edges and slide up from below; wide screens and TVs use a side panel.
+- **Sheets** on phones touch the screen's edges and slide up from below; wide screens and TVs use a centred dialog, and a side panel only in
+  the player and for a title's sources.
 - **One-time tips**: a card with a ✕ that also leaves after 8 seconds on screen; on a TV it leaves at the first key,
   which still does its job. One at a time, never under a sheet or a dialog.
 
@@ -34,7 +35,7 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   channel is found in the user's own guides (a programme that names both sides, or the competition, at that time), and
   OK plays it as TV does. Held (a one-time tip says so), or OK on a game no guide names, opens the **game's page**:
   the score, a button per channel that airs it (none: one that searches the channels for it), and for football the
-  line-ups drawn on a pitch, the numbers (possession, shots, corners…) and what happened (goals, cards, changes),
+  line-ups drawn on a pitch, the stats (possession, shots, corners…) and a timeline (goals, cards, changes),
   asked again every minute while it plays. A race weekend shows each session at its time. The games show
   at once; their channels fill in as the guides answer. Results come from ESPN's public scoreboards, asked from the
   device only while the page shows (a game on: every 30 seconds). Home has a **Sport row** too (after Favourite
@@ -57,7 +58,7 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   player leaves it. Phones and touch screens go full screen by themselves.
 - **The system's own controls** (lock screen, notification shade, Control Center, media keys, headphones) show what
   plays and control it.
-- **A busy account**: right after our own stream the provider may still count it for a few seconds, so the app checks
+- **An account in use**: right after our own stream the provider may still count it for a few seconds, so the app checks
   the count again quietly for 3 seconds before asking; it never opens a stream while the count is full unless the user
   says so.
 - **Torrents** from add-ons play once the user gives the address of their own TorrServer (Settings › Sources): on
@@ -77,7 +78,6 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Sources update by themselves** once a day while nothing plays. In a browser and on TVs they also update beside a
   video that has played for 30 seconds, and Refresh works while watching; the video always comes first (a stall stops
   the update for an hour), and a TV that closed twice during such an update keeps them for when nothing plays.
-  Settings › About says where they update there: in the background, or in the page when this device cannot.
 - **The browser says why** it cannot play a stream or load a list (an http stream on an https page, a provider without
   CORS, a format it cannot decode, headers it cannot send) and points to the app for that device.
 
