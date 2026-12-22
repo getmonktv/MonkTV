@@ -659,7 +659,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
   phones. A dialog's buttons (`DialogActions`): on wide screens a row at the right, the main one last, under the
   field's right corner, where the remote's Down goes (centred when the monk speaks: the account in use, leaving); on
-  phones one under the other, full width, the main one on top. The title page puts Play first, then the other actions; on touch Play and Sources share a row.
+  phones one under the other, full width, the main one on top. The title page puts Play first, then the other actions; on touch Play and Sources
+  share a row, half each unless Play's words need more ("Riproduci S1 E1" stays on one line).
 - **The title page opens complete**. Its first frame draws, in their final places, all that is known: the card's
   backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the actions; what comes
   later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the logo), so nothing

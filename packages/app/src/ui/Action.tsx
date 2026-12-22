@@ -40,7 +40,6 @@ const styles = themed((u) => ({
   },
   // Touch (pt): MobileDetailsActions.
   pill: {
-    flex: 1,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -49,6 +48,9 @@ const styles = themed((u) => ({
     paddingHorizontal: 12,
     borderWidth: 1,
   },
+  // Half the row, more when its words need it ("Riproduci S1 E1" on one line); the other takes the rest.
+  pillMain: { minWidth: '48.6%' as const, maxWidth: '60%' as const },
+  pillOther: { flex: 1 },
   pillIcon: 22,
   pillLabel: { flexShrink: 1, marginHorizontal: 8, fontSize: 16, lineHeight: 20, textAlign: 'center' as const },
   tile: {
@@ -177,7 +179,7 @@ export const ActionButton = memo(function ActionButton({
   );
 });
 
-/** Touch: one of the two main actions, half the row each. `primary` is Play (solid with the Play glyph); the other is
+/** Touch: one of the two main actions, half the row each unless Play needs more. `primary` is Play (solid with the Play glyph); the other is
  *  the surface with a line2 edge and a chevron (Sources, which opens a list). Held: the pressed fill. */
 export const ActionPill = memo(function ActionPill({
   icon,
@@ -209,7 +211,12 @@ export const ActionPill = memo(function ActionPill({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      style={[st.pill, { backgroundColor: look.bg, borderColor: look.edge }, moved as object]}
+      style={[
+        st.pill,
+        primary ? st.pillMain : st.pillOther,
+        { backgroundColor: look.bg, borderColor: look.edge },
+        moved as object,
+      ]}
     >
       <Icon name={primary ? 'seal' : icon} size={st.pillIcon} color={look.glyph} />
       <Text variant="button" numberOfLines={2} style={[st.pillLabel, { color: look.fg }]}>
