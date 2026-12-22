@@ -236,6 +236,7 @@ export const GuideRow = memo(function GuideRow({
         testID={`tv-ch-${pos}`}
       >
         <View
+          collapsable={false}
           style={{
             flex: 1,
             flexDirection: 'row',

@@ -287,6 +287,7 @@ export function RowCell(p: Omit<ChannelCellProps, 'row'> & { rows: Rows; pos: nu
     );
   return (
     <View
+      collapsable={false}
       style={{
         height: sizes(u).row,
         borderRadius: sizes(u).radius,

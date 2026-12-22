@@ -57,6 +57,7 @@ import {
   media,
   moves,
   Fade,
+  StatusFade,
   ringRoom,
   toast,
   useLayerOpen,
@@ -716,9 +717,9 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                       onState={onPreviewState}
                     />
                   ) : null}
-                  {/* Into the page with no edge, as Home's hero art; on a phone a shade under the status bar too. */}
+                  {/* Into the page with no edge, as Home's hero art; on a phone from its top too, under the status bar. */}
                   <HeroFades width={box.width} height={box.height} left={!u.stacked} />
-                  {u.stacked ? <Fade edge="top" size={frame.top + 56} to="scrim" /> : null}
+                  {u.stacked ? <Fade edge="top" size={90} /> : null}
                 </MotionView>
               </>,
             )}
@@ -807,6 +808,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
           </View>
         </RevealContext.Provider>
       </ScrollView>
+      <StatusFade />
       {back}
       {sheet?.kind === 'sources' ? (
         <SourcesSheet

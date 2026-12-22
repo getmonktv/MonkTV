@@ -799,7 +799,10 @@ later: some screens still import another screen's module (`home/page`, `browse/m
   again (Fabric re-renders an animated view each time a native animation ends). Focus-driven scrolls glide (the
   scroll view's own animation, `ui/reveal.ts` `glides()`): rows by 3 cards or fewer, Home by 4 rows or fewer; they snap
   while a key is held (`keyRest.held`), on `lowEnd` and with Animations off. Focus moves never wait for a glide: lists
-  move focus by position, and pages scroll as a whole.
+  move focus by position, and pages scroll as a whole. Trap: Android leaves out a View that draws nothing (no colour,
+  border, clip or `testID`) and makes it when it first gets a colour, with only the props of that update: a rounded
+  shape whose background goes from transparent to a colour (a tab's pill, a focused row) comes out square without
+  `collapsable={false}`.
 - **Images** draw through `platform`'s `Picture` (expo-image on native, `<img>` on the DOM). iOS draws images as they
   are: expo-image's downscaling runs on the main thread at every load.
 - **Ordered lists** (Play order, Home rows) are a `ReorderList`, numbered and moved in place: OK held carries a row,

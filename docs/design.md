@@ -183,9 +183,11 @@ except icons and labels of 19 px bold and up.
 - **Grain**: one pre-rendered tile under the content, never an overlay above scrolling content and never a live
   filter. Paper ground on phones, tablets, web and desktop; off when `platform.lowEnd`, on every TV (Vega included),
   in Night and Pure black, and in the player. What fades into the page ends in the page's colour with the grain's mean
-  (`fade(a, useGrained())`), so no edge shows where a fade covers the tile. `Grain` (`ui/Image.tsx`): an absolutely filled
-  `<Image source={grain} resizeMode="repeat" />` (react-native-web draws it as a repeated background image) as the
-  first child of the page wrapper in `shell/Stack.tsx` (where `backgroundColor: color.ink` is set) and of `App.tsx`'s
+  (`fade(a, useGrained())`), so no edge shows where a fade covers the tile. `Grain` (`ui/Image.tsx`): on the web an
+  absolutely filled `<Image source={grain} resizeMode="repeat" />` (react-native-web draws it as a repeated background
+  image), on phones and tablets 240 pt tiles side by side that share one bitmap (a bundled image keeps its own size
+  there, so one alone covers only the page's corner). It is the first child of the page wrapper in `shell/Stack.tsx`
+  (where `backgroundColor: color.ink` is set) and of `App.tsx`'s
   root; never inside a scroll view. Tiles `ui/grain.png`, `@2x`, `@3x` (240 / 480 / 720 px, so the noise stays 1
   device px; one colour in 11 alphas, palette PNGs of 20 / 80 / 180 KB written by `scripts/icons.ts`), rendered from:
   `feTurbulence` fractalNoise, baseFrequency .85, numOctaves 2, seed 7; `feColorMatrix` `0 0 0 0 .35 / 0 0 0 0 .29 /
@@ -544,9 +546,12 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Word switch** (`WordSwitch`, Browse's Movies | Series, a phone's TV | Sport):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
   it (its width, 8 pt / 10 px, text colour), the others text2; each a tab, 44 pt tall to touch · ring on TV. They sit
-  on a band of page colour from the screen's edge to under the stroke, then the page's own fade, so text and text2
-  keep their contrast over the billboard's art and over rows scrolled under them. The pages under it change in place,
-  never by a sideways slide (`docs/motion.md` › Word switch).
+  on a band of page colour from the screen's edge to under the stroke, then the page's own fade (none over a video,
+  which starts right under the band), so text and text2 keep their contrast over the billboard's art and over rows
+  scrolled under them. The pages under it change in place, never by a sideways slide (`docs/motion.md` › Word switch).
+- **Status bar** (phones): its icons are the theme's, so under them there is always the page's colour: a page that
+  scrolls to the screen's top (Home, a title, Settings) has a fixed fade there (`StatusFade`), and art that starts at
+  the top fades into the page from its top edge too, never into Night.
 - **Switch**: on: solid track, onSolid knob; off: washHi track + line2 edge, text2 knob (4.69 / 3.93 / 4.57). iOS:
   system switch tinted Ink / Paper; Android: M3 in the same colours · ring. In an inverted row the same roles are taken
   in the row's colour (onSolid track, solid knob), so on and off still read (`invert`).

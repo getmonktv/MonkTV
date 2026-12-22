@@ -373,6 +373,7 @@ export function ProgrammeRow({
   const keep = kept(row.channel, p, now);
   return (
     <View
+      collapsable={false}
       style={{
         height: s.row,
         flexDirection: 'row',

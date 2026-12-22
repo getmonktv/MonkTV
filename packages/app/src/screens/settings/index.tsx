@@ -44,6 +44,7 @@ import {
   Group,
   Line,
   ScrollPage,
+  StatusFade,
   Text,
   TextField,
   useRailRest,
@@ -267,6 +268,7 @@ function PhoneRoot({
         <PageTitle title={t.title} style={{ marginBottom: 20 }} />
         <Group>{lines}</Group>
       </ScrollPage>
+      <StatusFade />
     </View>
   );
 }

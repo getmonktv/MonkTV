@@ -440,6 +440,8 @@ function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
             style={{ flex: 1, height: c.tabHeight, alignItems: 'center', justifyContent: 'center' }}
           >
             <View
+              // Android would drop it while transparent, then draw it without its round corners.
+              collapsable={false}
               style={{
                 width: 56,
                 height: 32,

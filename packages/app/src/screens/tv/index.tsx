@@ -40,7 +40,7 @@ import {
 } from '@monktv/sources';
 import { formatNumber, formatRuntime, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
-import { cannotPlay, player, playStrings } from '../../play';
+import { cannotPlay, player, playStrings, usePlay } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
@@ -215,6 +215,7 @@ export default function TvScreen(props: ScreenProps<TvParams, TvSaved>): ReactEl
   if (sport && !opened) setOpened(true);
   // The words show over the categories, not over a category's page.
   const [inPage, setInPage] = useState(false);
+  const video = usePlay((s) => !!s.playing) && !sport;
   // A page without video stops what plays (shell/App.tsx), in the same commit.
   useLayoutEffect(() => {
     if (!sport) return;
@@ -257,7 +258,14 @@ export default function TvScreen(props: ScreenProps<TvParams, TvSaved>): ReactEl
         </WordPage>
       ) : null}
       {phone && !(inPage && !sport) ? (
-        <WordSwitch<Side> options={options} value={side} onChange={setSide} top={frame.top} testID="tv-switch" />
+        <WordSwitch<Side>
+          options={options}
+          value={side}
+          onChange={setSide}
+          top={frame.top}
+          hard={video}
+          testID="tv-switch"
+        />
       ) : null}
     </View>
   );

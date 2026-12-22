@@ -56,6 +56,7 @@ export function WordSwitch<T extends string>({
   value,
   onChange,
   top,
+  hard,
   focusKey,
   testID,
 }: {
@@ -64,6 +65,8 @@ export function WordSwitch<T extends string>({
   onChange(id: T): void;
   /** The screen's top inset: the band starts at the screen's edge. */
   top: number;
+  /** The band ends without its fade: a video starts right under it, and nothing lies over a video's picture. */
+  hard?: boolean;
   focusKey?: string;
   testID?: string;
 }): ReactElement {
@@ -136,7 +139,7 @@ export function WordSwitch<T extends string>({
           })}
         </FocusGroup>
       </View>
-      <Fade edge="top" flat size={b.fade} style={{ top: height }} />
+      {hard ? null : <Fade edge="top" flat size={b.fade} style={{ top: height }} />}
     </View>
   );
 }

@@ -40,6 +40,7 @@ import {
   ChromeButton,
   FocusGroup,
   Row,
+  StatusFade,
   atRest,
   cardSize,
   doesFocusableExist,
@@ -863,6 +864,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         ) : null}
         {rows}
       </ScrollView>
+      <StatusFade />
       {pull.cue}
       {actions?.entry ? (
         <ContinueMenu

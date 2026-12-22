@@ -85,15 +85,36 @@ export function useGrained(): boolean {
   return !u.tv && !u.low && !color.dark;
 }
 
+/** grain.png's side. */
+const GRAIN_TILE = 240;
+
 /** The grain under a page (the first child of a page's wrapper, never inside a scroll view): on the Paper ground of
  *  phones, tablets, web and desktop; none on a TV, on a slow device or by night. */
 export function Grain(): ReactElement | null {
+  const u = useUi();
   if (!useGrained()) return null;
+  // The web repeats it as a background. Natively each tile is an image: they share one small bitmap, where Android's
+  // resizeMode="repeat" would paint one as large as the page, for every page kept.
+  const source = grain;
+  if (typeof source !== 'number')
+    return <Image source={{ uri: source }} resizeMode="repeat" style={[StyleSheet.absoluteFill, pe.none]} />;
+  const cols = Math.ceil(u.width / GRAIN_TILE);
+  const tiles = cols * Math.ceil(u.height / GRAIN_TILE);
   return (
-    <Image
-      source={typeof grain === 'number' ? grain : { uri: grain }}
-      resizeMode="repeat"
-      style={[StyleSheet.absoluteFill, pe.none]}
-    />
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, pe.none]}>
+      {Array.from({ length: tiles }, (_, i) => (
+        <Image
+          key={i}
+          source={source}
+          style={{
+            position: 'absolute',
+            left: (i % cols) * GRAIN_TILE,
+            top: Math.floor(i / cols) * GRAIN_TILE,
+            width: GRAIN_TILE,
+            height: GRAIN_TILE,
+          }}
+        />
+      ))}
+    </View>
   );
 }

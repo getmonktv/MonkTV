@@ -76,7 +76,7 @@ export { SyncLine, SyncNote } from './SyncProgress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
 export { Poster, asTitle, noteScroll, posterOf } from './Poster';
-export { Fade, HeroArt, HeroFades } from './HeroArt';
+export { Fade, HeroArt, HeroFades, StatusFade } from './HeroArt';
 export { FocusList } from './FocusList';
 export { ReorderList, carried } from './ReorderList';
 export { SealNumber } from './SealNumber';
