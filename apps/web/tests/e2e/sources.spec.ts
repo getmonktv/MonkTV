@@ -1139,12 +1139,11 @@ test.describe('a touch tablet', () => {
     await expectVideoPlays(page, 1);
     await page.evaluate(() => document.querySelector('video')!.pause());
     await showHud(page);
-    // The wide controls' buttons, and under the bar what they play.
-    await expect(page.getByTestId('player-audio')).toBeVisible();
-    await expect(page.getByTestId('player-audio-value')).toHaveText('English');
-    await expect(page.getByTestId('player-subtitles-value')).toBeVisible();
+    // Under the bar what plays, in place of the wide controls' buttons.
+    await expect(page.getByTestId('player-audio')).toHaveText('English');
+    await expect(page.getByTestId('player-subtitles')).toBeVisible();
     await shot(page, 'S20c-tablet', false);
-    await page.getByTestId('player-audio-value').tap();
+    await page.getByTestId('player-audio').tap();
     await expect(page.getByTestId('player-audio-sheet')).toBeVisible();
   });
 });

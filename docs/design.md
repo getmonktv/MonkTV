@@ -707,7 +707,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   some) and the speed ("1×", files of known length where the engine has it). On wide screens and TVs, three buttons in
   the controls' row (Audio, Subtitles, Speed) open the same panels on the right, after a wider gap that parts what moves
   in time (play/pause) from what opens something; a touch tablet, which focuses no button
-  to show its label, also has the phone's chips under the bar. A panel's title says what it is and
+  to show its label, has the phone's chips under the bar instead. A panel's title says what it is and
   stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
   rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
   pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. It stays where the finger leaves it: only a key or a TV scrolls it. The focus and the check

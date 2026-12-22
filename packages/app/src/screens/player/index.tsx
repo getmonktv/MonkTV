@@ -1469,6 +1469,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     : catchupItem
       ? [seekable ? null : playPauseIcon(), toLiveButton]
       : null;
+  // A touch tablet focuses no icon, so no label would say what plays: it has the phone's chips under the bar instead.
+  const chipsUnder = touch && gestures;
   // Each panel once; a remote's OK already plays and pauses, so a TV has no play button.
   const panelIcons = [
     episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes, sheet === 'episodes') : null,
@@ -1495,11 +1497,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {panelIcons}
       {/* What plays, each its own panel; the gear has the rest. */}
       {/* Each label says what plays ("Audio · Italiano 5.1"); the button of the open panel stays marked. */}
-      {panels.audio ? icon(AUDIO, 'sound', said(t.audio, values.audio), open.audio, sheet === 'audio') : null}
-      {panels.subtitles
+      {!chipsUnder && panels.audio
+        ? icon(AUDIO, 'sound', said(t.audio, values.audio), open.audio, sheet === 'audio')
+        : null}
+      {!chipsUnder && panels.subtitles
         ? icon(SUBTITLES, 'tracks', said(t.subtitles, values.subtitles), open.subtitles, sheet === 'subtitles')
         : null}
-      {panels.speed ? icon(SPEED, 'speed', said(t.speed, values.speed), open.speed, sheet === 'speed') : null}
+      {!chipsUnder && panels.speed
+        ? icon(SPEED, 'speed', said(t.speed, values.speed), open.speed, sheet === 'speed')
+        : null}
       {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
       {fullButton ? icon(FULL, fullButton.icon, fullButton.label, toggleFull) : null}
       {icon(PLAYBACK, 'settings', t.playback, open.playback, sheet === 'playback')}
@@ -1817,14 +1823,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     {programme}
                     {buttons}
                     {bar}
-                    {/* A touch tablet focuses no icon, so no label says what plays: the phone's line does. */}
-                    {touch && gestures ? (
-                      <TrackChips
-                        onAudio={open.audio}
-                        onSubtitles={open.subtitles}
-                        onSpeed={open.speed}
-                        idSuffix="-value"
-                      />
+                    {chipsUnder ? (
+                      <TrackChips onAudio={open.audio} onSubtitles={open.subtitles} onSpeed={open.speed} />
                     ) : null}
                   </>
                 )}
