@@ -674,7 +674,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await waitSynced(page, 0);
   await openSourcePage(page, 0);
   await expect(status).toHaveText(/^From the provider · [\d,]+ of [\d,]+ channels · until \w{3} \d+ \w{3}$/);
-  await expect(page.getByTestId('src-guide')).toContainText('Source’s');
+  await expect(page.getByTestId('src-guide')).toContainText('Automatic');
   await shot(page, 'S17-guide-panel');
   // A playlist with url-tvg in its header.
   await addSource(page, `${mock()}/lists/bom-crlf.m3u`);
@@ -696,7 +696,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await page.getByTestId('guide-input').fill(`${mock()}/lists/missing.xml`);
   await page.getByTestId('guide-save').click();
   await expect(status).toHaveText('Your guide link: nothing at that address', { timeout: 60_000 });
-  await expect(page.getByTestId('src-guide')).toContainText('Yours');
+  await expect(page.getByTestId('src-guide')).toContainText('Custom');
   await shot(page, 'S17-guide-broken');
   // With only that playlist on, TV says its guide did not load and takes the remote to its guide link.
   for (const pos of [0, 1]) {
