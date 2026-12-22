@@ -520,10 +520,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
   const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />;
+  // Not over a single title: there is nothing to sort or leave out.
   const filtersButton =
-    covers || resuming || !raw?.length ? null : (
+    covers || resuming || !raw || (raw.length < 2 && isDefault(view)) ? null : (
       <Button
-        icon="list"
         label={t.filters}
         selected={!isDefault(view)}
         focusKey="library-filters"
