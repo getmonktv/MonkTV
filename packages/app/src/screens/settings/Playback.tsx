@@ -1,7 +1,18 @@
 // Settings › Playback: the automatic pick's lowest and highest quality and largest file, and the quality
 // filters that hide matching sources on this device (play/pick.ts). A source picked by hand ignores the limits.
 import { useRef, useState, type ReactElement } from 'react';
-import { Button, Dialog, Group, Line, TextField, type TextFieldHandle, Actions, ChoiceLine, Section } from '../../ui';
+import {
+  Button,
+  Dialog,
+  Group,
+  Line,
+  TextField,
+  type TextFieldHandle,
+  Actions,
+  ChoiceLine,
+  DialogActions,
+  Section,
+} from '../../ui';
 import { settings, useSettings } from '../../state';
 import { FILTER_PRESETS, QUALITY_STEPS, SIZE_STEPS_GB, patternOf, type QualityFilter } from '../../play/pick';
 import type { SettingsStrings } from './strings';
@@ -130,7 +141,7 @@ function FilterDialog({
         focusKey="settings-filter-pattern"
         testID="settings-filter-pattern"
       />
-      <Actions top>
+      <DialogActions>
         <Button primary label={t.save} focusKey="settings-filter-save" testID="settings-filter-save" onPress={save} />
         {filter ? (
           <Button
@@ -155,7 +166,7 @@ function FilterDialog({
           />
         ) : null}
         <Button label={t.cancel} focusKey="settings-filter-cancel" testID="settings-filter-cancel" onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }

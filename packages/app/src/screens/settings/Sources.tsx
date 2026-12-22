@@ -62,7 +62,7 @@ import {
   SyncLine,
   Pulse,
   Skel,
-  Actions,
+  DialogActions,
   ChoiceLine,
   Confirm,
   NameDialog,
@@ -342,10 +342,10 @@ function TorrServerDialog({ t, onClose }: { t: SettingsStrings; onClose(): void 
         then="torrserver-save"
         note={t.torrServerNote}
       />
-      <Actions>
+      <DialogActions>
         <Button primary label={t.save} focusKey="torrserver-save" testID="torrserver-save" onPress={save} />
         <Button label={t.cancel} focusKey="torrserver-cancel" testID="torrserver-cancel" onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -895,7 +895,7 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
         then="setup-save"
         error={error}
       />
-      <Actions stack={u.stacked}>
+      <DialogActions>
         <Button
           primary
           label={busy ? t.checking : t.save}
@@ -904,19 +904,21 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
           testID="setup-save"
           onPress={() => save()}
         />
-        <PhoneInput
-          title={t.setUpTitle.replace('{name}', entry.name)}
-          fields={[{ id: 'url', label: t.setUpLink, url: true }]}
-          onValues={(v) => {
-            if (v.url) {
-              setLink(v.url);
-              save(v.url);
-            }
-          }}
-          focusKey="setup-phone"
-        />
+        {platform.phoneInput ? (
+          <PhoneInput
+            title={t.setUpTitle.replace('{name}', entry.name)}
+            fields={[{ id: 'url', label: t.setUpLink, url: true }]}
+            onValues={(v) => {
+              if (v.url) {
+                setLink(v.url);
+                save(v.url);
+              }
+            }}
+            focusKey="setup-phone"
+          />
+        ) : null}
         <Button label={t.cancel} focusKey="setup-cancel" testID="setup-cancel" onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -935,7 +937,6 @@ function GuideDialog({
   status: GuideStatus | undefined;
   onClose(): void;
 }): ReactElement {
-  const u = useUi();
   const [url, setUrl] = useState('');
   const [bad, setBad] = useState(false);
   const apply = (link: string): void => {
@@ -974,7 +975,7 @@ function GuideDialog({
         then="guide-save"
         error={bad ? t.guideBad : undefined}
       />
-      <Actions stack={u.stacked}>
+      <DialogActions>
         <Button primary label={t.save} focusKey="guide-save" testID="guide-save" onPress={save} />
         {!status || status.from === 'user' ? (
           <Button
@@ -985,7 +986,7 @@ function GuideDialog({
           />
         ) : null}
         <Button label={t.cancel} focusKey="guide-cancel" testID="guide-cancel" onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }

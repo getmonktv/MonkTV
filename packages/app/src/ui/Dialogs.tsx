@@ -91,29 +91,40 @@ function ChoiceSheet({
 }
 
 /** Children in a row with the controls' spacing (no flex gap: Chromium 68 lacks it). `stack`: one under the other, full
- *  width (a phone's dialog). */
-export function Actions({
-  children,
-  top,
-  stack,
-}: {
-  children: ReactNode;
-  top?: boolean;
-  stack?: boolean;
-}): ReactElement {
+ *  width (a phone's form). */
+export function Actions({ children, stack }: { children: ReactNode; stack?: boolean }): ReactElement {
   const u = useUi();
   const gap = lineStyles(u).gap;
   return (
-    <View
-      style={
-        stack
-          ? { marginTop: top ? gap * 2 : 0 }
-          : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: top ? gap : 0 }
-      }
-    >
+    <View style={stack ? undefined : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
       {Children.map(children, (c) =>
         c ? <View style={stack ? { marginBottom: gap } : { marginRight: gap, marginBottom: gap }}>{c}</View> : null,
       )}
+    </View>
+  );
+}
+
+/** The buttons a dialog ends with, written main one first: on phones one under the other, full width, the main one on top;
+ *  on wide screens in a row at the right, the main one last, under a field's right corner, where the remote's Down goes.
+ *  `center`: under a centred title (a dialog with the monk). */
+export function DialogActions({ children, center }: { children: ReactNode; center?: boolean }): ReactElement {
+  const u = useUi();
+  const gap = lineStyles(u).gap;
+  const buttons = Children.toArray(children);
+  return (
+    <View
+      style={[
+        { marginTop: u.size(6, 8) },
+        u.stacked
+          ? null
+          : { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: center ? 'center' : 'flex-start' },
+      ]}
+    >
+      {buttons.map((b, i) => (
+        <View key={i} style={{ marginTop: gap, marginLeft: u.stacked || i === buttons.length - 1 ? 0 : gap }}>
+          {b}
+        </View>
+      ))}
     </View>
   );
 }
@@ -149,7 +160,7 @@ export function Confirm({
           {body}
         </Text>
       ) : null}
-      <Actions top>
+      <DialogActions>
         <Button
           primary
           label={confirm}
@@ -161,7 +172,7 @@ export function Confirm({
           }}
         />
         <Button label={t.cancel} focusKey={`${id}-cancel`} testID={`${id}-cancel`} onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -205,10 +216,10 @@ export function NameDialog({
         testID={`${id}-input`}
         then={`${id}-save`}
       />
-      <Actions>
+      <DialogActions>
         <Button primary label={saveLabel ?? t.save} focusKey={`${id}-save`} testID={`${id}-save`} onPress={save} />
         <Button label={t.cancel} focusKey={`${id}-cancel`} testID={`${id}-cancel`} onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }

@@ -27,6 +27,7 @@ import { openTitle, settings, startApp, user, useProfiles, type Settings as Sett
 import { openFromLauncher } from '../state/launcher';
 import { Grain } from '../ui/Image';
 import { Button } from '../ui/Button';
+import { DialogActions } from '../ui/Dialogs';
 import { okGoesToFocus, startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Mark } from '../ui/Mark';
@@ -458,9 +459,6 @@ function InUseDialog(): ReactElement | null {
     .replace('{source}', ask.item.sourceName)
     .replace('{active}', String(ask.active))
     .replace('{max}', String(ask.max));
-  const gap = u.size(12, 24);
-  // Margins, not flex gap: Chromium 68 (the TVs) lacks it.
-  const step = u.stacked ? { marginBottom: gap } : { marginRight: gap };
   return (
     <Dialog
       title={t.title}
@@ -474,37 +472,31 @@ function InUseDialog(): ReactElement | null {
       <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
         {body}
       </Text>
-      <View
-        style={u.stacked ? { marginTop: 20 } : { flexDirection: 'row', justifyContent: 'center', marginTop: u.px(40) }}
-      >
+      <DialogActions center>
         {/* Likely our own stream: the controller checks again each second by itself. */}
         {ask.recent ? null : (
-          <View style={step}>
-            <Button
-              primary
-              label={t.retry}
-              focusKey="inuse-retry"
-              testID="inuse-retry"
-              onPress={() => player.answer('retry')}
-            />
-          </View>
-        )}
-        <View style={step}>
           <Button
-            primary={ask.recent}
-            label={t.open}
-            focusKey="inuse-open"
-            testID="inuse-open"
-            onPress={() => player.answer('open')}
+            primary
+            label={t.retry}
+            focusKey="inuse-retry"
+            testID="inuse-retry"
+            onPress={() => player.answer('retry')}
           />
-        </View>
+        )}
+        <Button
+          primary={ask.recent}
+          label={t.open}
+          focusKey="inuse-open"
+          testID="inuse-open"
+          onPress={() => player.answer('open')}
+        />
         <Button
           label={t.cancel}
           focusKey="inuse-cancel"
           testID="inuse-cancel"
           onPress={() => player.answer('cancel')}
         />
-      </View>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -528,18 +520,10 @@ function ExitDialog(): ReactElement {
       onClose={() => nav.dismissExit()}
       testID="exit-dialog"
     >
-      <View
-        style={{
-          flexDirection: u.stacked ? 'column' : 'row',
-          justifyContent: 'center',
-          marginTop: u.size(8, 16),
-        }}
-      >
-        <View style={u.stacked ? { marginBottom: 12 } : { marginRight: u.px(24) }}>
-          <Button label={t.exitCancel} focusKey="exit-cancel" testID="exit-cancel" onPress={() => nav.dismissExit()} />
-        </View>
+      <DialogActions center>
         <Button label={t.exitLeave} focusKey="exit-leave" testID="exit-leave" onPress={() => platform.exit?.()} />
-      </View>
+        <Button label={t.exitCancel} focusKey="exit-cancel" testID="exit-cancel" onPress={() => nav.dismissExit()} />
+      </DialogActions>
     </Dialog>
   );
 }

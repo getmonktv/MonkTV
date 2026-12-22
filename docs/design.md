@@ -427,7 +427,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 - **Profile pick** (`Profiles.tsx`): lockup 48/72 tall (font 26/39) above "Who's watching?"; it wakes on a pick; the ring 24/40 under the avatar after 400 ms.
   Only with two profiles or more: a new device has none (its first run opens at once)
 - **Exit dialog** (Samsung, LG to webOS 22, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
-  focused, [Exit]
+  focused, [Exit] on its right
 - **About** (Settings › About): the lockup 40/44, Still
 - **Crash** (`Crash` boundary): One eye open 88/176, Stone Play (brush on TV)
 - **No mark** (tips, PIN, the player lock, skeletons, NoGuide, a list's own empty state (Library), cards, rows, the
@@ -657,7 +657,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Choices and confirmations are centred dialogs**. A side panel only where what is behind it must stay visible:
   over a playing video (tracks, episodes, sources, the live channel list), or the title page's source list.
 - **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
-  phones. The title page puts Play first, then the other actions; on touch Play and Sources share a row.
+  phones. A dialog's buttons (`DialogActions`): on wide screens a row at the right, the main one last, under the
+  field's right corner, where the remote's Down goes (centred when the monk speaks: the account in use, leaving); on
+  phones one under the other, full width, the main one on top. The title page puts Play first, then the other actions; on touch Play and Sources share a row.
 - **The title page opens complete**. Its first frame draws, in their final places, all that is known: the card's
   backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the actions; what comes
   later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the logo), so nothing

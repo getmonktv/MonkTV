@@ -52,7 +52,7 @@ import {
   toast,
   useUi,
   type IconName,
-  Actions,
+  DialogActions,
   ChoiceLine,
   QrCode,
   Section,
@@ -813,13 +813,13 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
         note={config.tmdbKey ? undefined : t.tmdbNoteNoBundled}
         error={error}
       />
-      <Actions>
+      <DialogActions>
         <Button primary label={t.save} disabled={busy} focusKey="tmdb-save" testID="tmdb-save" onPress={submit} />
         {saved && config.tmdbKey ? (
           <Button label={t.clearKey} focusKey="tmdb-clear" testID="tmdb-clear" onPress={drop} />
         ) : null}
         <Button label={t.cancel} focusKey="tmdb-cancel" testID="tmdb-cancel" onPress={onClose} />
-      </Actions>
+      </DialogActions>
     </Dialog>
   );
 }

@@ -64,7 +64,7 @@ per input. Screens only compose them.
   `MenuOverlay` (a menu or a choice: a sheet on phones, a centred dialog elsewhere), in `Portal` (the layer; `exitMs`: the overlay plays its own exit; `KeyboardRoom`: the room the keyboard leaves, above
   the home-indicator strip), the dialogs on them (`ChoiceLine`: a setting's line,
   its value as `shown`, that opens a sheet of one option among several; `Confirm`: before what cannot be undone, the focus on Cancel; `NameDialog`: a name, trimmed, `saveLabel`;
-  `Actions`: the row of buttons they end with), `FocusList` (`footer`: controls after the rows, brought into view by the remote), `AvatarArt` (a profile
+  `DialogActions`: the buttons they end with, written main one first; `Actions`: a row of buttons), `FocusList` (`footer`: controls after the rows, brought into view by the remote), `AvatarArt` (a profile
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,
   `error`, `still`; a one-time tip, `wantTip`, goes when closed or after `TIP_S` on screen: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over

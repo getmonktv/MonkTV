@@ -58,6 +58,7 @@ import {
   Button,
   Chip,
   Dialog,
+  DialogActions,
   FocusList,
   Icon,
   Line,
@@ -1819,20 +1820,16 @@ function CategoryMenu({
 
 /** Locking a group asks the profile's PIN, and this profile has none: Settings › Profiles opens on it. */
 function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void; onSettings(): void }): ReactElement {
-  const u = useUi();
   const st = useStrings(shellStrings);
-  const gap = u.size(10, 16);
   return (
     <Dialog title={t.lock.noPinTitle} focusKey="tv-nopin" onClose={onClose} testID="tv-nopin">
       <Text variant="body" tone="ash">
         {t.lock.noPin}
       </Text>
-      <View style={{ flexDirection: 'row', marginTop: u.size(20, 32) }}>
-        <View style={{ marginRight: gap }}>
-          <Button primary label={t.lock.setPin} focusKey="tv-nopin-set" testID="tv-nopin-set" onPress={onSettings} />
-        </View>
+      <DialogActions>
+        <Button primary label={t.lock.setPin} focusKey="tv-nopin-set" testID="tv-nopin-set" onPress={onSettings} />
         <Button label={st.cancel} focusKey="tv-nopin-cancel" testID="tv-nopin-cancel" onPress={onClose} />
-      </View>
+      </DialogActions>
     </Dialog>
   );
 }

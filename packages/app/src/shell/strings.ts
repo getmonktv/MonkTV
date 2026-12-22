@@ -55,7 +55,7 @@ const en = {
     main: 'Me',
     kids: 'Kids',
     locked: 'Locked with a PIN',
-    enter: 'PIN of {name}',
+    enter: '{name}’s PIN',
     add: 'Add profile',
     name: 'Name',
     cancel: 'Cancel',

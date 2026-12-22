@@ -82,5 +82,14 @@ export { ReorderList, carried } from './ReorderList';
 export { SealNumber } from './SealNumber';
 export { Line, LineLook, SettingSwitch, Switch, lineStyles } from './Line';
 export { Group, Rule, Section, useRowFrame } from './Group';
-export { Actions, ChoiceLine, Confirm, MenuOverlay, NameDialog, linePitch, type ChoiceOption } from './Dialogs';
+export {
+  Actions,
+  ChoiceLine,
+  Confirm,
+  DialogActions,
+  MenuOverlay,
+  NameDialog,
+  linePitch,
+  type ChoiceOption,
+} from './Dialogs';
 export { EmptyState, Notice } from './EmptyState';

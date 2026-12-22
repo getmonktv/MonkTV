@@ -298,7 +298,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('profile-picker')).toBeVisible();
     await shot(page, 'P2-picker-phone');
     await page.getByTestId('profile-p-luca').click();
-    await expect(page.getByTestId('pin-dialog')).toContainText('PIN of Luca');
+    await expect(page.getByTestId('pin-dialog')).toContainText('Luca’s PIN');
     await page.getByTestId('pin-input').fill('1111');
     await page.getByTestId('pin-ok').click();
     await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
@@ -315,7 +315,7 @@ test.describe('phone', () => {
     await page.reload();
     await expect(page.getByTestId('profile-picker')).toBeVisible();
     await page.getByTestId('profile-p-luca').click();
-    await expect(page.getByTestId('pin-dialog')).toContainText('PIN of Luca');
+    await expect(page.getByTestId('pin-dialog')).toContainText('Luca’s PIN');
     await page.getByTestId('pin-input').fill('2468');
     await page.getByTestId('pin-ok').click();
     await expect(page.getByTestId('home-play')).toBeVisible();
@@ -349,7 +349,7 @@ test.describe('phone', () => {
     await openSettings(page);
     await page.getByTestId('settings-go-profiles').click();
     await page.getByTestId('settings-profile-p-luca').click();
-    await expect(page.getByTestId('pin-dialog')).toContainText('PIN of Luca');
+    await expect(page.getByTestId('pin-dialog')).toContainText('Luca’s PIN');
     await page.getByTestId('pin-cancel').click();
     await expect(page.getByTestId('settings-profile-p-luca')).toBeVisible();
     await expect(page.getByTestId('settings-profile-page')).toHaveCount(0);

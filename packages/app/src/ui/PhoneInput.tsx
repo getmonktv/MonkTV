@@ -11,6 +11,7 @@ import { useStrings, type Dict } from '../i18n';
 import { shellStrings } from '../shell/strings';
 import { Button } from './Button';
 import { Chip } from './Chip';
+import { DialogActions } from './Dialogs';
 import { QrCode } from './QrCode';
 import { SealNumber } from './SealNumber';
 import { Dialog } from './Sheet';
@@ -144,7 +145,7 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
   return (
     <Dialog title={t.title} focusKey="phone-dialog" onClose={p.onClose} testID="phone-dialog">
       {session ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: gap }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.px(16) }}>
           <View style={{ marginRight: gap }}>
             <QrCode text={session.url} side={side} testID="phone-qr" />
           </View>
@@ -170,15 +171,15 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
         <Text
           variant="body"
           tone={session === null ? 'ash' : 'bone'}
-          style={{ marginBottom: gap }}
+          style={{ marginBottom: u.px(16) }}
           testID="phone-status"
         >
           {session === null ? t.starting : t.failed}
         </Text>
       )}
-      <View style={{ flexDirection: 'row' }}>
+      <DialogActions>
         <Button label={shell.close} focusKey="phone-close" testID="phone-close" onPress={p.onClose} />
-      </View>
+      </DialogActions>
     </Dialog>
   );
 }

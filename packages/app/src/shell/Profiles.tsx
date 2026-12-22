@@ -12,12 +12,13 @@ import {
   Busy,
   Button,
   Dialog,
+  DialogActions,
   FocusGroup,
   Focusable,
   Icon,
   Lockup,
-  Text,
   Ring,
+  Text,
   TextField,
   color,
   useUi,
@@ -210,8 +211,6 @@ export function PinDialog({
 }): ReactElement {
   const cancel = onCancel ?? onClose;
   const t = useStrings(shellStrings).pin;
-  const u = useUi();
-  const gap = u.size(10, 16);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
   const submit = (): void => {
@@ -241,12 +240,10 @@ export function PinDialog({
         then="pin-ok"
         {...(error ? { error } : {})}
       />
-      <View style={{ flexDirection: 'row', marginTop: gap }}>
-        <View style={{ marginRight: gap }}>
-          <Button primary label={t.ok} focusKey="pin-ok" testID="pin-ok" onPress={submit} />
-        </View>
+      <DialogActions>
+        <Button primary label={t.ok} focusKey="pin-ok" testID="pin-ok" onPress={submit} />
         <Button label={t.cancel} focusKey="pin-cancel" testID="pin-cancel" onPress={cancel} />
-      </View>
+      </DialogActions>
     </Dialog>
   );
 }
