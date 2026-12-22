@@ -110,21 +110,18 @@ export function Actions({ children, stack }: { children: ReactNode; stack?: bool
 export function DialogActions({ children, center }: { children: ReactNode; center?: boolean }): ReactElement {
   const u = useUi();
   const gap = lineStyles(u).gap;
-  const buttons = Children.toArray(children);
+  // On wide screens each button has the gap on its left, and the row starts one gap further left.
+  const left = u.stacked ? 0 : gap;
   return (
     <View
       style={[
-        { marginTop: u.size(6, 8) },
+        { marginTop: u.size(6, 8), marginLeft: -left },
         u.stacked
           ? null
           : { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: center ? 'center' : 'flex-start' },
       ]}
     >
-      {buttons.map((b, i) => (
-        <View key={i} style={{ marginTop: gap, marginLeft: u.stacked || i === buttons.length - 1 ? 0 : gap }}>
-          {b}
-        </View>
-      ))}
+      {Children.map(children, (c) => (c ? <View style={{ marginTop: gap, marginLeft: left }}>{c}</View> : null))}
     </View>
   );
 }
