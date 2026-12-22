@@ -45,7 +45,7 @@ export interface CardItem {
   logo?: boolean;
   /** Big text on stone instead of art, a small line under it (a game: its score and minute, or its start). */
   face?: { big: string; small?: string };
-  /** An ember pill on the art, e.g. the localized "Live". */
+  /** A stamp on the art, e.g. the localized "Live". */
   badge?: string;
   /** A wide card's title logo, drawn bottom-left over the art instead of the caption's title line. Not in Light: most
    *  title logos are white. */

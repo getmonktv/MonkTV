@@ -60,7 +60,7 @@ Brand colours:
 | Seal       | `#E0432A` | the accent: Play, live, focus on what plays, the mark's Play and the wordmark's TV box |
 | Seal-deep  | `#B5321B` | pressed fills                                                                          |
 
-Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
+Roles (the `ui/theme.ts` field in brackets):
 
 | Role                  | Night         | Paper       | Used for                                                                                           |
 | --------------------- | ------------- | ----------- | -------------------------------------------------------------------------------------------------- |
@@ -69,34 +69,32 @@ Roles (the `ui/theme.ts` field in brackets; new fields are marked new):
 | raised (`card`)       | Raised        | Well        | TV controls at rest, disabled fills, text fields, chips at rest on TV, skeletons                   |
 | text (`bone`)         | Paper         | Ink         | all text, icons in buttons                                                                         |
 | text2 (`ash`)         | Ash           | Stone-deep  | secondary text, never inside a wash or washHi fill                                                 |
-| glyph (new)           | Stone         | Stone       | icons at rest only (the rail), the Stone Play                                                      |
-| solid / onSolid (new) | Paper / Night | Ink / Paper | Play at rest on touch, focus fills on TV, inverted rows                                            |
-| accentOnSolid (new)   | Seal-deep     | Seal        | red marks on a solid fill (playing bars on an inverted row): 5.15 / 4.25                           |
-| ring (new)            | Paper         | Ink         | focus rings                                                                                        |
+| glyph                 | Stone         | Stone       | icons at rest only (the rail), the Stone Play                                                      |
+| solid / onSolid       | Paper / Night | Ink / Paper | Play at rest on touch, focus fills on TV, inverted rows                                            |
+| accentOnSolid         | Seal-deep     | Seal        | red marks on a solid fill (playing bars on an inverted row): 5.15 / 4.25                           |
+| ring                  | Paper         | Ink         | focus rings                                                                                        |
 | line (`hairline`)     | Paper 12 %    | Ink 14 %    | hairlines, card and sheet edges                                                                    |
-| line2 (new)           | Paper 24 %    | Ink 26 %    | secondary button and quality chip edges; every progress, sync and seek track                       |
-| wash (new)            | Paper 6 %     | Ink 4.5 %   | mouse hover, secondary button fill (touch), past guide cells                                       |
+| line2                 | Paper 24 %    | Ink 26 %    | secondary button and quality chip edges; every progress, sync and seek track                       |
+| wash                  | Paper 6 %     | Ink 4.5 %   | mouse hover, secondary button fill (touch), past guide cells                                       |
 | washHi (`cardFocus`)  | Paper 12 %    | Ink 9 %     | selected chip or segment, the on-air guide cell, ripples, buffered on media                        |
-| numeral (new)         | text 50 %     | text 50 %   | Top 10 numerals at rest (large text: 4.67 / 3.26)                                                  |
-| scrim (new)           | Night 80 %    | Night 80 %  | HUD lines, discs over video (icon buttons, buffering), the title note pill, skip and gesture pills |
+| numeral               | text 50 %     | text 50 %   | Top 10 numerals at rest (large text: 4.67 / 3.26)                                                  |
+| scrim                 | Night 80 %    | Night 80 %  | HUD lines, discs over video (icon buttons, buffering), the title note pill, skip and gesture pills |
 | accent (`accent`)     | Seal          | Seal        | see "One red"                                                                                      |
 | pressed (`accentHi`)  | Seal-deep     | Seal-deep   | every pressed fill                                                                                 |
 | onAccent (`onAccent`) | Night         | Night       | labels on Seal                                                                                     |
-| onPressed (new)       | Paper         | Paper       | labels and glyphs on a pressed (Seal-deep) fill: 5.15                                              |
+| onPressed             | Paper         | Paper       | labels and glyphs on a pressed (Seal-deep) fill: 5.15                                              |
 | cover (`cover`)       | Night 72 %    | Ink 38 %    | behind dialogs and sheets                                                                          |
 
 - **The player** (`media`) is always Night: Paper text on the scrim, letterbox Night. Buffered on the seek bar is
   Paper 35 % (fill against it 3.59).
 - **Link**: text colour with a 1 px underline at a 0.12 em offset, no colour. **Attention value** (a source row that
   needs checking): text colour, weight 600, after the `info` icon in text colour; no colour.
-- **`Text` tones**: `bone`, `ash`, `ink`, `onAccent`. `accent` and `ember` go.
-- **Retired**: `ember`, `emberFill` (live is Seal, errors are words), `glowRgb`, `glowK`, `cardHi`, `glass`,
-  `PageGlow`, `accentFill()`'s gradient (fills are flat) and every accent tint used for selection.
+- **`Text` tones**: `bone`, `ash`, `ink`, `onAccent`.
+- Fills are flat, live is Seal, errors are words, and no accent tint marks a selection.
 - **Brand colours kept outside the palette**: IMDb's badge (`#F5C518` on black), QR codes black on white, avatars
   (Avatars).
 - **Pure black** (Settings › Appearance, Night only): the page becomes `#000000`; every other token stays.
-- **Grounds and pigments**: the 7 families become 4 grounds and the accent picker becomes 4
-  pigments. Mode (Auto, Day, Night) and Pure black stay. Grounds (Night page / surface / raised; Paper page / surface /
+- **Grounds and pigments**: 4 grounds and 4 pigments. Mode (Auto, Day, Night) and Pure black stay. Grounds (Night page / surface / raised; Paper page / surface /
   raised; lowest text2 ratio): Warm `#0F0D0B` / `#1B1713` / `#2A241F`, `#F2EBDD` / `#FAF6EE` / `#E8E0D0`, 4.50; Indigo
   `#0C1018` / `#181C24` / `#272B32`, `#E9EDF1` / `#F6F8F9` / `#DFE3E7`, 4.58; Moss `#0D110E` / `#191D19` / `#272B28`,
   `#E6EBE4` / `#F5F7F4` / `#DEE3DD`, 4.54; Graphite `#0E0E0F` / `#1A1A1B` / `#292929`, `#EDEDEB` / `#F8F8F7` /
@@ -145,9 +143,8 @@ except icons and labels of 19 px bold and up.
   their 64 px row, and its archive badge at 18 px. **tvOS**: no text under 23 pt (label and caption 23, body 26), as
   `docs/platforms.md` asks. Wide screens other than TVs use the TV scale scaled to the viewport: `WIDE` in
   `ui/theme.ts` is shared by TVs, web and desktop, so the new sizes reach those builds too.
-- **Boxes keep their size**: row heights, card sizes, the guide's row height and the rail width stay as today; text
-  that does not fit is ellipsised, never grows its container.
-- **iOS** keeps its 15 pt body (today's density and size): a deliberate exception to the 17 pt advice, logged
+- **Boxes keep their size**: text that does not fit is ellipsised, never grows its container.
+- **iOS** has a 15 pt body: a deliberate exception to the 17 pt advice, logged
   in `docs/platforms.md`.
 - **Faces, not weights**: `ui/theme.ts` takes the face for a weight from `configure` (`font(weight)`), and every
   `fontWeight` in `packages/app` goes through it. Web builds answer `{ fontFamily: 'Allo', fontWeight }`; native
@@ -164,8 +161,8 @@ except icons and labels of 19 px bold and up.
   - Web, desktop, Tizen, webOS, VIDAA: one stylesheet for every web build, `Allo-<Weight>.woff2` for 400 to 700
     (72–84 KB each, 321 KB in all; an engine fetches only the faces it draws), `font-display: swap`. No WOFF, no
     variable font, no `#font` split by build: in the Chromium 38, 53 and 68 snapshots (`scripts/old-engines.ts`'s
-    engines) the release's WOFF2 and OTF draw all four weights, Italian accents and Cyrillic, where today's
-    fontsource WOFF2 fails in 38 and needs a WOFF. No subset or re-encoding: a changed file must pass the three
+    engines) the release's WOFF2 and OTF draw all four weights, Italian accents and Cyrillic, where
+    fontsource's WOFF2 fails in 38. No subset or re-encoding: a changed file must pass the three
     snapshots again. `fontsReady` waits for the four weights, within its 1 s.
   - iOS, Android, Apple TV: the four `Allo-<Weight>.otf` through the `expo-font` config plugin's plain `fonts` list,
     embedded at build (no wait at start). `expo-font` becomes a direct dependency of `apps/native`.
@@ -185,7 +182,8 @@ except icons and labels of 19 px bold and up.
 
 - **Grain**: one pre-rendered tile under the content, never an overlay above scrolling content and never a live
   filter. Paper ground on phones, tablets, web and desktop; off when `platform.lowEnd`, on every TV (Vega included),
-  in Night and Pure black, and in the player. `Grain` (`ui/Image.tsx`): an absolutely filled
+  in Night and Pure black, and in the player. What fades into the page ends in the page's colour with the grain's mean
+  (`fade(a, useGrained())`), so no edge shows where a fade covers the tile. `Grain` (`ui/Image.tsx`): an absolutely filled
   `<Image source={grain} resizeMode="repeat" />` (react-native-web draws it as a repeated background image) as the
   first child of the page wrapper in `shell/Stack.tsx` (where `backgroundColor: color.ink` is set) and of `App.tsx`'s
   root; never inside a scroll view. Tiles `ui/grain.png`, `@2x`, `@3x` (240 / 480 / 720 px, so the noise stays 1
@@ -217,7 +215,7 @@ except icons and labels of 19 px bold and up.
 - **The Play glyph** (`mark/seal-glyph.svg`): the mark's Play alone on the 24 grid, the first board's plain triangle
   with softly rounded corners, no square, no tilt. It is the icon of every action that starts watching (Play, Resume,
   Play now, an episode's play) in Seal; on a Seal fill it takes onAccent, on Seal-deep onPressed. The transport's
-  play/pause toggle keeps today's triangle and bars.
+  play/pause toggle keeps the triangle and bars.
 - **Live**: the playing bars (also the icon of Back to live) and the LIVE and NOW stamps are Seal; on a solid fill the
   bars take accentOnSolid. No live square.
 - No other coloured icon. Watched is a check in a solid disc (text colour), never red.
@@ -394,7 +392,7 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   at the top left on wide screens, none on TVs; none on a new device's Name. While the exit dialog shows over it, the
   step's monk hides (one monk per screen)
 - **No sources** (TV section, title page's add-a-source sheet, the player's `no-sources`): `EmptyState`'s tile becomes
-  Still 88/176 with the red Play (not an error: he just sleeps), today's words, [Add a source]
+  Still 88/176 with the red Play (not an error: he just sleeps), [Add a source]
 - **Syncing** (`SyncLine`, `SyncNote`): Drawing 16/24 beside the source's name; text-coloured bar on line2
 - **Opening** (player `working`): 0–400 ms: only the backdrop and scrim. Then the title's clear logo and its pulse;
   without one, Drawing 64/112, "Opening"
@@ -408,15 +406,15 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
 - **Searching sources** (title's Sources sheet): the ring 40/64 over "Searching your sources: 2 of 5 done"; a group's
   own Drawing 14/24
 - **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only. Sheet: Still 48/72 with the
-  red Play (not an error, as No sources) over today's line. Grid: the line and [Reset], no mark
-- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before today's line
+  red Play (not an error, as No sources) over the line. Grid: the line and [Reset], no mark
+- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before the line
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
   tap target kept; after 3 s "Waiting for the stream…" on the scrim
 - **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: the refused line, no mark
 - **Busy lists** (`EpisodesSheet`, the profile being opened and every other wait not named here): the ring (`Busy`:
   the same ensō and arc, no face, as over video) 24/40, after 400 ms
 - **Playback error** (player failure card): One eye open 64/112, Stone Play; no red; the focused action fills as
-  usual; `refused-shared` and `in-use`: today's words
+  usual
 - **Account in use** (`InUseDialog`): One eye open 48/72, Stone Play, in its head
 - **Playing** (first frame): the opening mark (if shown) wakes and the Play stamps as the card fades
 - **Up Next** (`UpNext` card): no mark; Play now is Seal-filled when focused, with the Play glyph
@@ -464,9 +462,8 @@ Focus by input:
 - **Shape**: one for every theme. Radii: print (posters, stills) 6 px TV / 4 pt phone; controls 22 % of their height;
   stamps 1–2; panels 16 px / 12 pt; chips 6; sheets 24. Spacing unchanged: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64
   (gutter 64 px TV / 16 pt phone). TV ring 3, `ringGap` 4; `ringRoom` = ring + gap + the growth of the largest
-  focusable in that list (cards ×1.05: ceil(0.025 × card height), 8 px on a 300 px poster) = 15 px at 1080p, which
-  today's `focusRoom + 2` (ring + ringGap + lift + 2) also gives (13.5 today); `lift` unchanged. Phones and keyboard: ring 2, gap 2,
-  `ringRoom` unchanged. Rows that need `ringRoom`: ScrollPage's
+  focusable in that list (cards ×1.05: ceil(0.025 × card height), 8 px on a 300 px poster) = 15 px at 1080p.
+  Phones and keyboard: ring 2, gap 2. Rows that need `ringRoom`: ScrollPage's
   `RingSpace`, `RowList`, `FocusList`, `PosterGrid`, and the title page's action row (ring + ×1.05).
 - **Surfaces without blur**: page, surface, raised, the cover and the scrims are flat fills that the app draws. The
   exception is iOS and iPadOS 26+ (Principles › iOS keeps Liquid Glass): the system tab bar and its search tab,
@@ -829,7 +826,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - Short, plain, in the user's language (English and Italian). Say what happened and what to do, never a code.
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
-- A visual rework keeps today's strings; a new state brings its line in both languages.
+- A new state brings its line in both languages.
 - **Settings say what they do in their name**: a row's title names what it does in a few words ("Skip intros automatically",
   "Max quality", "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice
   opens a dialog. No note repeats what the name says. A note stays only for what the name cannot say and the user would

@@ -79,11 +79,16 @@ export const Backdrop = memo(function Backdrop({
   );
 });
 
+/** The page has its grain: what fades into the page ends in the grained colour. */
+export function useGrained(): boolean {
+  const u = useUi();
+  return !u.tv && !u.low && !color.dark;
+}
+
 /** The grain under a page (the first child of a page's wrapper, never inside a scroll view): on the Paper ground of
  *  phones, tablets, web and desktop; none on a TV, on a slow device or by night. */
 export function Grain(): ReactElement | null {
-  const u = useUi();
-  if (u.tv || u.low || color.dark) return null;
+  if (!useGrained()) return null;
   return (
     <Image
       source={typeof grain === 'number' ? grain : { uri: grain }}

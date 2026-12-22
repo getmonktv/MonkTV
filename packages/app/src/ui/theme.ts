@@ -180,8 +180,16 @@ export const media: Palette = mediaOf(paletteOf(START));
 
 /** Night at `a`, over video or artwork, in every theme. */
 export const scrim = (a: number, p: Palette = color): string => `rgba(${p.scrimRgb},${a})`;
-/** The page colour at `a`: artwork fading into the page. */
-export const fade = (a: number): string => `rgba(${color.pageRgb},${a})`;
+/** The grain tile's mean (ui/grain.png: 1.8 % of this ink), so a flat fill beside the grain is the same colour. */
+const GRAIN = { rgb: [89, 74, 51], a: 0.018 };
+const withGrain = (rgb: string): string =>
+  rgb
+    .split(',')
+    .map((v, i) => Math.round(Number(v) * (1 - GRAIN.a) + GRAIN.rgb[i]! * GRAIN.a))
+    .join(',');
+/** The page colour at `a`: artwork fading into the page. `grained`: the page has its grain (useGrained). */
+export const fade = (a: number, grained = false): string =>
+  `rgba(${grained ? withGrain(color.pageRgb) : color.pageRgb},${a})`;
 /** The text colour at `a` (lines and washes have their own roles: hairline, line2, wash, cardFocus). */
 export const veil = (a: number, p: Palette = color): string => `rgba(${p.lineRgb},${a})`;
 /** The theme's appearance as the system draws it: glass, keyboards. */

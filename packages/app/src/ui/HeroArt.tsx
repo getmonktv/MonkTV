@@ -5,7 +5,7 @@
 import { memo, type ReactElement } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gradient } from '../platform';
-import { Backdrop } from './Image';
+import { Backdrop, useGrained } from './Image';
 import { fade, media, scrim } from './theme';
 
 const FROM = { top: 'down', bottom: 'up', left: 'right', right: 'left' } as const;
@@ -21,13 +21,17 @@ export const Fade = memo(function Fade({
   edge,
   size,
   to = 'page',
+  flat,
   style,
 }: {
   edge: Edge;
   size?: number;
   to?: keyof typeof STOPS;
+  /** Under a band filled with the plain page colour, which hides the grain. */
+  flat?: boolean;
   style?: StyleProp<ViewStyle>;
 }): ReactElement {
+  const grained = useGrained() && !flat;
   const across = edge === 'top' || edge === 'bottom';
   const place = {
     position: 'absolute' as const,
@@ -41,7 +45,7 @@ export const Fade = memo(function Fade({
   };
   return (
     <Gradient
-      colors={STOPS[to].map((a) => (to === 'page' ? fade(a) : scrim(a, media)))}
+      colors={STOPS[to].map((a) => (to === 'page' ? fade(a, grained) : scrim(a, media)))}
       direction={FROM[edge]}
       style={[place, style]}
     />
@@ -58,16 +62,18 @@ export const HeroFades = memo(function HeroFades({
   height: number;
   left?: boolean;
 }): ReactElement {
+  const grained = useGrained();
   return (
     <>
       {left ? (
         <Gradient
-          colors={[fade(1), fade(0.85), fade(0.4), fade(0)]}
+          colors={[1, 0.85, 0.4, 0].map((a) => fade(a, grained))}
           direction="right"
           style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: width * 0.6, pointerEvents: 'none' }}
         />
       ) : null}
-      <Fade edge="bottom" size={height * 0.5} />
+      {/* A pixel past the box: a fraction of one would leave the art's last row in sight. */}
+      <Fade edge="bottom" size={height * 0.5} style={{ bottom: -1 }} />
     </>
   );
 });
@@ -75,20 +81,28 @@ export const HeroFades = memo(function HeroFades({
 export const HeroArt = memo(function HeroArt({
   uri,
   width,
-  height,
+  height: h,
 }: {
   uri: string | undefined;
   width: number;
   height: number;
 }): ReactElement {
+  const grained = useGrained();
+  const height = Math.round(h);
   const w = Math.min(width, Math.round((height * 16) / 9));
   return (
     <View style={{ position: 'absolute', top: 0, right: 0, width, height, pointerEvents: 'none' }}>
-      {/* The page under the text is the art's own fade colour: the page's glow would show only left of the art, with
-          a seam where the art begins. */}
+      {/* The page under the text is the art's own fade colour, so no seam shows where the art begins. */}
       {width > w ? (
         <View
-          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: width - w, backgroundColor: fade(1) }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: width - w,
+            backgroundColor: fade(1, grained),
+          }}
         />
       ) : null}
       <View style={{ position: 'absolute', top: 0, right: 0, width: w, height }}>

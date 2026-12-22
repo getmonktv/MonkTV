@@ -136,7 +136,7 @@ export function WordSwitch<T extends string>({
           })}
         </FocusGroup>
       </View>
-      <Fade edge="top" size={b.fade} style={{ top: height }} />
+      <Fade edge="top" flat size={b.fade} style={{ top: height }} />
     </View>
   );
 }

@@ -687,7 +687,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
             {section(
               'header',
               <>
-                <Seams u={u} box={box} dim={dimBox} />
                 <Header
                   title={base}
                   detail={detail}
@@ -837,21 +836,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
         </Portal>
       ) : null}
     </View>
-  );
-}
-
-/** The page's glows (ui/Glow.tsx) are lighter than the flat page colour the box fades into, so its edges would show:
- *  under the text, bands from the box's edges hide the glows gradually toward it (left of it on wide screens, under it
- *  everywhere). They dim with the box. */
-function Seams({ u, box, dim }: { u: Ui; box: HeroBox; dim: unknown }): ReactElement {
-  const band = u.size(120, 240);
-  return (
-    <MotionView style={[{ position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' }, dim as object]}>
-      {u.stacked ? null : (
-        <Fade edge="right" size={band} style={{ top: 0, left: box.left - band, height: box.height }} />
-      )}
-      <Fade edge="top" size={band} style={{ top: box.height, left: box.left, width: box.width }} />
-    </MotionView>
   );
 }
 
