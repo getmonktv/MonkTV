@@ -689,8 +689,8 @@ versions.
   billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
   focus goes back to the card.
-- **Held presses** (every `onLongPress`: card actions, Library covers, channels and categories, a Play order row's
-  lift) go through `ui/press.tsx`'s `Pressable`, as each device's apps do them (docs/platforms.md). iOS: the held view
+- **Held presses** (every `onLongPress`: card actions, a phone's episodes, Library covers, channels and categories, a Play
+  order row's lift) go through `ui/press.tsx`'s `Pressable`, as each device's apps do them (docs/platforms.md). iOS: the held view
   sinks to 0.95 over the hold (`heldTo`; none with Animations off or reduced motion), then an impact haptic and the
   menu; released early it comes back. Android: the bounded ripple, the `LONG_PRESS` haptic, the sheet. A browser's
   right click (or menu key) is the long press. TVs: held OK or Menu, unchanged.

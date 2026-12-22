@@ -16,12 +16,12 @@ import {
   Appear,
   Button,
   FocusGroup,
+  Focusable,
   Icon,
   IconButton,
   Img,
   Line,
   MenuOverlay,
-  MotionPressable,
   Progress,
   Pulse,
   Ring,
@@ -30,8 +30,6 @@ import {
   Text,
   color,
   useRailRest,
-  useLift,
-  usePress,
   type Ui,
   glides,
   offsetToShow,
@@ -99,14 +97,6 @@ const EpisodeRow = memo(function EpisodeRow({
   const lang = useLang();
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
-  const onLongPress = u.stacked ? () => onMenu(pos) : undefined;
-  const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
-    focusKey: episodeKey(pos),
-    onPress: () => onPlay(pos),
-    onLongPress,
-    onFocus: focus,
-  });
-  const moved = useLift(u, focused, pressed) as object;
   const still = stillSize(u);
   const future = ep.airDate && new Date(ep.airDate).getTime() > Date.now();
   const facts = [
@@ -116,7 +106,7 @@ const EpisodeRow = memo(function EpisodeRow({
   // No overview: the air date fills its place.
   const about = ep.overview || (ep.airDate && !future ? formatDate(ep.airDate, lang) : '');
   const pad = u.size(6, 10);
-  const art = (
+  const art = (focused: boolean): ReactElement => (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
       <Img uri={ep.still} ready={images} width={still.width} height={still.height} />
       {/* Its number at the top left; sealed on the episode Play resumes (docs/design.md › One red). */}
@@ -191,40 +181,40 @@ const EpisodeRow = memo(function EpisodeRow({
   );
   // The still, its ring and the text beside it: what OK and a tap press.
   const row = (
-    <MotionPressable
-      ref={ref}
-      onPress={press}
-      onLongPress={onLongPress}
-      onHoverIn={onHoverIn}
-      onHoverOut={onHoverOut}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
-      accessibilityRole="button"
-      accessibilityLabel={`${ep.episode}. ${ep.name}`}
+    <Focusable
+      focusKey={episodeKey(pos)}
+      onPress={() => onPlay(pos)}
+      onLongPress={u.stacked ? () => onMenu(pos) : undefined}
+      onFocus={focus}
+      label={`${ep.episode}. ${ep.name}`}
       testID={`title-ep-${pos}`}
-      style={[u.stacked ? { flexDirection: 'row', alignItems: 'center' } : { flex: 1, flexDirection: 'row' }, moved]}
+      style={u.stacked ? { flexDirection: 'row', alignItems: 'center' } : { flex: 1, flexDirection: 'row' }}
     >
-      <View>
-        {art}
-        <Ring u={u} radius={u.radius.poster} on={focused} />
-      </View>
-      {u.stacked ? (
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          {name}
-          {meta}
-        </View>
-      ) : (
-        <View style={{ flex: 1, marginLeft: u.px(32), paddingTop: u.px(8), maxWidth: u.px(1100) }}>
-          {name}
-          {meta}
-          {about ? (
-            <Text variant="body" tone={focused ? 'bone' : 'ash'} numberOfLines={3} style={{ marginTop: u.px(10) }}>
-              {about}
-            </Text>
-          ) : null}
-        </View>
+      {(focused) => (
+        <>
+          <View>
+            {art(focused)}
+            <Ring u={u} radius={u.radius.poster} on={focused} />
+          </View>
+          {u.stacked ? (
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              {name}
+              {meta}
+            </View>
+          ) : (
+            <View style={{ flex: 1, marginLeft: u.px(32), paddingTop: u.px(8), maxWidth: u.px(1100) }}>
+              {name}
+              {meta}
+              {about ? (
+                <Text variant="body" tone={focused ? 'bone' : 'ash'} numberOfLines={3} style={{ marginTop: u.px(10) }}>
+                  {about}
+                </Text>
+              ) : null}
+            </View>
+          )}
+        </>
       )}
-    </MotionPressable>
+    </Focusable>
   );
   if (u.stacked) {
     return (
