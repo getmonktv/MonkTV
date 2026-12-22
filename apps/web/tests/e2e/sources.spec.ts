@@ -1124,7 +1124,7 @@ async function showHud(page: Page): Promise<void> {
 }
 
 test.describe('a touch tablet', () => {
-  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
   test('S20c. A touch tablet, which focuses no button to show its label, says what plays under the bar as a phone does', async ({
     page,
   }) => {

@@ -1470,7 +1470,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ? [seekable ? null : playPauseIcon(), toLiveButton]
       : null;
   // A touch tablet focuses no icon, so no label would say what plays: it has the phone's chips under the bar instead.
-  const chipsUnder = touch && gestures;
+  // A laptop with a touch screen has a mouse and keys, which the chips do not take: the icons.
+  const chipsUnder = touch && gestures && !platform.mouse;
   // Each panel once; a remote's OK already plays and pauses, so a TV has no play button.
   const panelIcons = [
     episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes, sheet === 'episodes') : null,
