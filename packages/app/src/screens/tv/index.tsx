@@ -1520,16 +1520,17 @@ function PhoneTv(p: {
           <LegendList
             data={cats}
             keyExtractor={(e) => e.id}
-            estimatedItemSize={64}
+            estimatedItemSize={52}
             recycleItems={false}
             style={{ flex: 1 }}
             {...pull.handlers}
             ListHeaderComponent={
-              <View>
+              // Below the words' band and its fade.
+              <View style={{ paddingTop: 16 }}>
                 {recentRow ? <ResumeCard row={recentRow} onPress={p.onRow} /> : null}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingTop: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 }}>
                   {tiles.map((e) => (
-                    <View key={e.id} style={{ width: '50%', padding: 4 }}>
+                    <View key={e.id} style={{ width: tiles.length === 1 ? '100%' : '50%', padding: 4 }}>
                       <Pressable
                         onPress={() => p.onPick(e)}
                         accessibilityRole="button"
@@ -1572,18 +1573,25 @@ function PhoneTv(p: {
                 onLongPress={() => p.onCatLong(item)}
                 accessibilityRole="button"
                 style={{
-                  height: 58,
-                  marginHorizontal: 12,
-                  marginBottom: 6,
-                  paddingLeft: item.indent ? 28 : 14,
-                  paddingRight: 14,
+                  height: 52,
+                  paddingLeft: u.gutter + (item.indent ? 14 : 0),
+                  paddingRight: u.gutter,
                   flexDirection: 'row',
                   alignItems: 'center',
-                  borderRadius: u.radius.poster,
-                  backgroundColor: item.id === p.catId ? color.cardFocus : color.wash,
+                  backgroundColor: item.id === p.catId ? color.cardFocus : 'transparent',
                 }}
                 testID={`tv-cat-${item.id}`}
               >
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: u.gutter + (item.indent ? 14 : 0),
+                    right: 0,
+                    bottom: 0,
+                    height: 1,
+                    backgroundColor: color.hairline,
+                  }}
+                />
                 <Text variant="body" numberOfLines={1} style={{ flex: 1, ...font('500') }}>
                   {item.label}
                 </Text>
