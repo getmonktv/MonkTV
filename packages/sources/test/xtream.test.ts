@@ -449,6 +449,22 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     expect(await reason((await openSource(e)).sync!(signal()))).toBe('ok');
   });
 
+  it('a panel that refuses its guide still gives the episodes of a series', async () => {
+    const src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = (u, i) =>
+      /xmltv\.php/.test(String(u)) ? Promise.resolve(new Response('no', { status: 403 })) : orig(u, i);
+    try {
+      await src.sync!(signal());
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+    expect(await src.guideStatus!()).toMatchObject({ error: 'refused' });
+    const s = m.fixture().catalog.seriesName!(0);
+    const q = { type: 'series' as const, titles: [String(s.title)], year: Number(s.year), season: 1, episode: 1 };
+    expect((await src.find(q, signal())).length).toBeGreaterThan(0);
+  });
+
   it('an expired account fails the sync and the account check, not the stream', async () => {
     const e = await add({ url: m.url, user: U, pass: P });
     const src = await openSource(e);

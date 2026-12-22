@@ -320,7 +320,10 @@ export function open(entry: SourceEntry): Source {
         )
           return cached.eps;
         const l = await login();
-        const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
+        // The user is waiting (Play, Sources): a panel that refused its guide a moment ago is asked all the same.
+        const j = obj(
+          await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id, force: true }),
+        );
         const eps: EpisodeRow[] = [];
         // Seasons 0, 1, 2… come as a list of lists: PHP writes an array numbered from 0 so.
         const groups: J = Array.isArray(j.episodes) ? { ...j.episodes } : obj(j.episodes);
