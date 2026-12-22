@@ -31,9 +31,9 @@ const railPad = (u: Ui, shape?: CardShape): number =>
 /** The Cards layout's room under a row's cards: a line of facts and two lines of synopsis, for the focused card (none
  *  on a phone, which has no focus: a tap opens the title). */
 const footerHeight = (u: Ui): number => (u.stacked ? 0 : (u.type.body.lineHeight as number) * 3 + u.px(48));
-/** Fixed height of a row, with or without its cards (large posters: and the footer). */
-export const rowHeight = (u: Ui, shape: CardShape): number =>
-  headH(u) +
+/** Fixed height of a row, with or without its cards (large posters: and the footer), and its heading if it has one. */
+export const rowHeight = (u: Ui, shape: CardShape, headed = true): number =>
+  (headed ? headH(u) : 0) +
   railPad(u, shape) * 2 +
   cardSize(u, shape).height +
   (shape === 'card' ? footerHeight(u) : 0) +
@@ -106,6 +106,7 @@ export interface RowProps {
   /** Stable id: the row's focus key is `row-<id>`, its cards' are `<focusPrefix>-<pos>`. */
   id: string;
   focusPrefix: string;
+  /** '': no heading (what is right above names the row). */
   title: string;
   shape: CardShape;
   /** Undefined while the row loads: skeletons in the same space. */
@@ -390,18 +391,20 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   ) : null;
   return (
     <FocusContext.Provider value={focusKey}>
-      <View ref={ref} style={{ height: rowHeight(u, shape) }} testID={`row-${id}`}>
-        <View style={[st.head, { paddingLeft: inset }]}>
-          <Text
-            variant="heading"
-            numberOfLines={1}
-            accessibilityRole="header"
-            tone={u.tv && p.active === false ? 'ash' : 'bone'}
-            style={shape === 'card' ? font('500') : undefined}
-          >
-            {title}
-          </Text>
-        </View>
+      <View ref={ref} style={{ height: rowHeight(u, shape, !!title) }} testID={`row-${id}`}>
+        {title ? (
+          <View style={[st.head, { paddingLeft: inset }]}>
+            <Text
+              variant="heading"
+              numberOfLines={1}
+              accessibilityRole="header"
+              tone={u.tv && p.active === false ? 'ash' : 'bone'}
+              style={shape === 'card' ? font('500') : undefined}
+            >
+              {title}
+            </Text>
+          </View>
+        ) : null}
         {cards ? (
           <Rise u={u} on={skeletal}>
             {cards}
@@ -413,7 +416,9 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           <SideArrows
             state={side}
             onTurn={page}
-            top={headH(u) + railPad(u, shape === 'card' ? shape : undefined) + artSize(u, shape).height / 2}
+            top={
+              (title ? headH(u) : 0) + railPad(u, shape === 'card' ? shape : undefined) + artSize(u, shape).height / 2
+            }
             inset={inset}
           />
         ) : null}

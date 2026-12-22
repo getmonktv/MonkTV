@@ -49,14 +49,8 @@ describe('search scope', () => {
 
   it('"Also in" lists the other scopes that found something, in a fixed order', () => {
     const counts = { movie: 4, series: 3, channels: 2, library: 0 };
-    expect(alsoIn('movie', counts)).toEqual([
-      { kind: 'series', n: 3 },
-      { kind: 'channels', n: 2 },
-    ]);
-    expect(alsoIn('channels', { library: 1, movie: 2 })).toEqual([
-      { kind: 'movie', n: 2 },
-      { kind: 'library', n: 1 },
-    ]);
+    expect(alsoIn('movie', counts)).toEqual(['series', 'channels']);
+    expect(alsoIn('channels', { library: 1, movie: 2 })).toEqual(['movie', 'library']);
     expect(alsoIn('all', counts)).toEqual([]);
   });
 

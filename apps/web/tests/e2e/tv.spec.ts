@@ -157,7 +157,8 @@ test.describe('phone', () => {
     await expect(page.getByTestId('tv-tile-all')).toBeVisible();
     await page.waitForTimeout(800);
     await pullDown(page, 400, 560);
-    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    await expect(page.getByTestId('search-type-channels')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await expect(page.getByTestId('search-input')).toHaveAttribute('placeholder', 'Channels, numbers, programmes');
     await shot(page, 'T1c-phone-search-channels');
     // A category's page pulled down: "Channels · Calcio Arena", a typed number's channel first.
@@ -191,7 +192,8 @@ test.describe('phone', () => {
     // Channels: the Channels scope, no filters and no Discover rows.
     await page.getByTestId('search-type-channels').click();
     await expect(page.getByTestId('search-type-channels')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    // The switch says it: no chip until something is typed.
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await expect(page.getByTestId('search-input')).toHaveAttribute('placeholder', 'Channels, numbers, programmes');
     await expect(page.getByTestId('search-f-sort')).toHaveCount(0);
     await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
@@ -206,6 +208,7 @@ test.describe('phone', () => {
     await page.getByTestId('search-input').fill('Aurora');
     await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora', { timeout: 20_000 });
     await expect(page.getByTestId('card-search-row-top-0')).toHaveCount(0);
+    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
     await expect(page.getByTestId('card-search-row-movies-0')).toHaveCount(0);
     await expect(page.getByTestId('card-search-row-series-0')).toHaveCount(0);
     await shot(page, 'T1d-phone-search-channels-typed');
@@ -852,7 +855,8 @@ test.describe('TV', () => {
     expect(await focusedTestId(page)).toBe('search-type-channels');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('search-type-channels')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    // The switch says it: no chip until something is typed.
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await expect(page.getByTestId('search-f-sort')).toHaveCount(0);
     await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
     expect(await focusedTestId(page)).toBe('search-type-channels');
@@ -865,6 +869,7 @@ test.describe('TV', () => {
     await press(page, 'Escape', 1, 300);
     await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora', { timeout: 20_000 });
     await expect(page.getByTestId('card-search-row-top-0')).toHaveCount(0);
+    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
     await expect(page.getByTestId('card-search-row-movies-0')).toHaveCount(0);
     for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'card-search-row-ch-0'; i++)
       await press(page, 'ArrowDown');

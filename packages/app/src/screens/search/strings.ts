@@ -11,7 +11,7 @@ export const strings: Dict<{
   placeholders: Record<Exclude<ScopeKind, 'all'>, string>;
   /** The chip's × (assistive technology): the scope goes, Search looks everywhere. */
   removeScope: string;
-  /** "Also in": the other scopes that found something, `{name} {n}`. */
+  /** "Also in": the other scopes that found something. */
   alsoIn: string;
   library: string;
   /** Nothing in the scope (`{q}`), maybe elsewhere. */

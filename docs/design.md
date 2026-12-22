@@ -766,10 +766,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   tab, desktop's and the web's) always searches everything, whatever page is shown, with everything's recent
   searches; pressed on a scoped Search it takes the scope away and keeps the query. A scope is a chip under the field
   that × takes away: Movies or Series (Browse's side), Channels (TV's categories; "Channels · Sport" from a category's
-  page, a typed number first), My library (Library: Continue watching and every list). The scope's results come first, then one row "Also in: Series 3 ·
-  Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
-- **Search's type switch** (the field empty): Movies | Series | Anime | Channels. Channels is the Channels scope (its chip, its recent searches, channels and
-  programmes only): the switch stays, the filters and Discover rows go. Movies, Series or Anime picked from Channels
+  page, a typed number first), My library (Library: Continue watching and every list). The scope's results come first, then one row "Also in: Series ·
+  Channels" switches the scope in one tap. Each scope keeps its own recent searches.
+- **Search's type switch** (the field empty): Movies | Series | Anime | Channels. Channels is the Channels scope (its recent searches, channels and programmes
+  only; its chip shows once something is typed): the switch stays, the filters and Discover rows go. Movies, Series or Anime picked from Channels
   search everything again.
 - **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
   scopes it): every page of a section's root, empty or not (an empty Library tab, My lists, a TV category's channels

@@ -91,9 +91,9 @@ export function scopeHere(): Scope {
 }
 
 /** "Also in": the other scopes that found something, in `ALSO` order. Nothing for everything. */
-export function alsoIn(kind: ScopeKind, counts: Partial<Record<ScopeKind, number>>): { kind: ScopeKind; n: number }[] {
+export function alsoIn(kind: ScopeKind, counts: Partial<Record<ScopeKind, number>>): ScopeKind[] {
   if (kind === 'all') return [];
-  return ALSO.filter((k) => k !== kind && (counts[k] ?? 0) > 0).map((k) => ({ kind: k, n: counts[k]! }));
+  return ALSO.filter((k) => k !== kind && (counts[k] ?? 0) > 0);
 }
 
 /** Whether a channel (its source, its group) is in a TV category; undefined where membership is the user's (Favourites,

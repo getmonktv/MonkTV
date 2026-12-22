@@ -11,7 +11,7 @@
 // The one search of the app (no page has its own): it starts scoped to where it was opened from (shell/scope.ts), a
 // chip under the field that × takes away: Movies or Series (Discover of that type, their results), Channels (a TV
 // category's own first, a typed number first of all; programmes, categories), My library (the user's lists). The
-// scope's results come first, then "Also in: Series 3 · Channels 2" switches the scope in one tap. Each scope keeps
+// scope's results come first, then "Also in: Series · Channels" switches the scope in one tap. Each scope keeps
 // its own recent searches. The type switch ends with Channels where a source has live channels: picked, it is the
 // Channels scope (no filters, no Discover rows); Movies, Series or Anime picked from it search everything again.
 // Remote: Down goes field → scope → recents → filters → results → Also in, Up back; Back goes to the field.
@@ -181,27 +181,26 @@ const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): Car
   return items;
 };
 
-/** A result row's cards: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it,
- *  so a typed query's hits are told apart at a glance. Made once per list, watched set and words, as Discover's. */
+/** What a title is, for the rows that mix films and series. */
+type Kinds = { movie: string; show: string };
+/** A result row's cards: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it, so a
+ *  typed query's hits are told apart at a glance; the year alone in a row of one kind, which its name says (`kinds`
+ *  undefined). Made once per list, watched set and words, as Discover's. */
 const resultsOf = new WeakMap<
   readonly Title[],
-  { watched: ReadonlySet<string>; kinds: { movie: string; show: string }; items: CardItem[] }
+  { watched: ReadonlySet<string>; kinds: Kinds | undefined; items: CardItem[] }
 >();
-const resultCards = (
-  titles: readonly Title[],
-  watched: ReadonlySet<string>,
-  kinds: { movie: string; show: string },
-): CardItem[] => {
+const resultCards = (titles: readonly Title[], watched: ReadonlySet<string>, kinds: Kinds | undefined): CardItem[] => {
   const kept = resultsOf.get(titles);
   if (kept && kept.watched === watched && kept.kinds === kinds) return kept.items;
   const items = titles.map((x): CardItem => {
-    const kind = x.type === 'series' ? kinds.show : kinds.movie;
+    const kind = kinds && (x.type === 'series' ? kinds.show : kinds.movie);
     return {
       id: x.id,
       title: x.name,
       of: x,
       image: x.backdrop ?? x.poster,
-      sub: x.year ? `${kind} · ${x.year}` : kind,
+      sub: [kind, x.year].filter(Boolean).join(' · ') || undefined,
       watched: watched.has(x.id),
     };
   });
@@ -655,11 +654,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       }
       return out;
     }
-    const titleRow = (id: string, label: string, list: readonly Title[]): Block => ({
+    const titleRow = (id: string, label: string, list: readonly Title[], kinds?: Kinds): Block => ({
       id,
       title: label,
       shape: 'wide',
-      items: resultCards(list, watched, t),
+      items: resultCards(list, watched, kinds),
       press: (pos) => {
         const x = list[pos];
         if (x) pressTitle(x);
@@ -673,17 +672,19 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       press: noop,
     });
     const sk = scope.kind;
+    // A phone's scope chip, right above, already says the name of the scope's own row.
+    const named = (label: string): string => (u.stacked ? '' : label);
     if (sk === 'movie' || sk === 'series') {
-      const label = sk === 'movie' ? t.movies : t.series;
+      const label = named(sk === 'movie' ? t.movies : t.series);
       const id = sk === 'movie' ? 'search-movies' : 'search-series';
       const list = typedList;
       return loading ? [waiting(id, label)] : list.length ? [titleRow(id, label, list)] : [];
     }
-    if (sk === 'library') return libraryHits.length ? [titleRow('search-lib', t.library, libraryHits)] : [];
+    if (sk === 'library') return libraryHits.length ? [titleRow('search-lib', named(t.library), libraryHits, t)] : [];
     const titles: Block[] = [];
     if (loading) titles.push(waiting('search-top', t.top));
     else if (ranked.length) {
-      titles.push(titleRow('search-top', t.top, ranked));
+      titles.push(titleRow('search-top', t.top, ranked, t));
       // With one kind only, its row would be the top results again.
       if (byType.movies.length && byType.series.length)
         titles.push(
@@ -693,14 +694,14 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     }
     for (const p of people) {
       const list = known(p);
-      if (list.length) titles.push(titleRow(`search-person-${p.id}`, p.name, list));
+      if (list.length) titles.push(titleRow(`search-person-${p.id}`, p.name, list, t));
     }
-    if (addonHits.length) titles.push(titleRow('search-addons', t.addons, addonHits));
+    if (addonHits.length) titles.push(titleRow('search-addons', t.addons, addonHits, t));
     const channelList = rowsOf(channels.map((m) => m.row));
     const channelRow: Block | undefined = channels.length
       ? {
           id: 'search-ch',
-          title: t.channels,
+          title: sk === 'channels' ? named(t.channels) : t.channels,
           shape: 'wide',
           items: channels.map((m): CardItem => {
             const ch = m.row.channel;
@@ -786,7 +787,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       : undefined;
     if (sk === 'channels')
       return [
-        channelRow ?? (searchingChannels ? waiting('search-ch', t.channels) : undefined),
+        channelRow ?? (searchingChannels ? waiting('search-ch', named(t.channels)) : undefined),
         nowRow,
         laterRow,
         categoryRow,
@@ -831,6 +832,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     later,
     categories,
     openCategory,
+    u.stacked,
   ]);
   const blocksNow = useLatest(blocks);
   const onPressItem = useCallback((rowId: string, pos: number) => {
@@ -906,7 +908,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       const from = bs.findIndex((b) => b.id === followed.current);
       followed.current = rowId;
       let y = u.stacked ? headH.current : 0;
-      for (let k = 0; k < i; k++) y += rowHeight(u, bs[k]!.shape);
+      for (let k = 0; k < i; k++) y += rowHeight(u, bs[k]!.shape, !!bs[k]!.title);
       scroll.current?.scrollTo({ y, animated: glides() && from >= 0 && Math.abs(i - from) <= 4 });
     },
     [u],
@@ -1057,32 +1059,35 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         : failed && scope.kind !== 'channels' && scope.kind !== 'library'
           ? t.catalogDown
           : undefined;
-  const scopeChip = scoped ? (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: u.stacked ? 'flex-start' : 'center',
-        paddingHorizontal: u.gutter,
-        marginBottom: u.size(8, 4),
-      }}
-    >
-      <FocusGroup focusKey={`${SCOPE}-row`}>
-        <FilterChip
-          id={SCOPE}
-          on
-          close
-          label={scopeName(scope)}
-          a11y={t.removeScope.replace('{scope}', scopeName(scope))}
-          onPress={() => changeScope(ALL)}
-        />
-      </FocusGroup>
-    </View>
-  ) : null;
+  // Channels is the type switch's choice while it shows: its chip only once something is typed.
+  const onSwitch = !!chips && scope.kind === 'channels' && !scope.cat;
+  const scopeChip =
+    scoped && !onSwitch ? (
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: u.stacked ? 'flex-start' : 'center',
+          paddingHorizontal: u.gutter,
+          marginBottom: u.size(8, 4),
+        }}
+      >
+        <FocusGroup focusKey={`${SCOPE}-row`}>
+          <FilterChip
+            id={SCOPE}
+            on
+            close
+            label={scopeName(scope)}
+            a11y={t.removeScope.replace('{scope}', scopeName(scope))}
+            onPress={() => changeScope(ALL)}
+          />
+        </FocusGroup>
+      </View>
+    ) : null;
   const alsoRow = also.length ? (
     <FocusGroup
       focusKey="search-also"
       testID="search-also"
-      next={rowNext(also.map((a) => `search-also-${a.kind}`))}
+      next={rowNext(also.map((k) => `search-also-${k}`))}
       onInside={(inside) => {
         if (inside && focusScrolls()) scroll.current?.scrollToEnd({ animated: glides() });
       }}
@@ -1095,13 +1100,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       }}
     >
       <RecentLabel label={t.alsoIn} />
-      {also.map((a) => (
-        <FilterChip
-          key={a.kind}
-          id={`search-also-${a.kind}`}
-          label={`${t.scopes[a.kind]} ${a.n}`}
-          onPress={() => changeScope({ kind: a.kind })}
-        />
+      {also.map((k) => (
+        <FilterChip key={k} id={`search-also-${k}`} label={t.scopes[k]} onPress={() => changeScope({ kind: k })} />
       ))}
     </FocusGroup>
   ) : null;
