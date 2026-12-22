@@ -547,30 +547,37 @@ versions.
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
   the same `search/multi` answer (`Catalog.searchPeople`); one TMDB names no titles for is asked for by `person` (2 s at
   most) and added when it answers.
-- **Sport** (`screens/sports`, data in `@monktv/catalog`'s `sports.ts`): each competition's ESPN scoreboard
-  (`site.api.espn.com/apis/site/v2/sports/<sport>/<league>/scoreboard`, no key, CORS open even to `Origin: null`, so
-  every build asks it from the device; never cached). `readScoreboard` makes a row of a game (two sides), of each
-  session of a race weekend, or of another event of many parts (a card, a tournament). `useSportsDay` asks every
-  competition every 5 minutes and, every 30 s, only those with a game on or starting within 10 minutes; tennis and golf
-  (MBs a tournament) apart every 15 minutes, never waited for; only while the page is mounted and the app in view. The day: what
-  plays, what starts from midnight to 6 the next morning, what ended today. Channels: `channelsFor` searches the
-  guides (`programmeHits`, Search's programme search over a window fixed for the hour, so every search of the hour
-  reads the stored guides once) with a side's names (`sideNames`: ESPN's, its short one, Italian names) and keeps the
-  titles that also name the other side, around the start, no replay (`Guide.search`'s `keep`, applied before its
-  limit, so a crowded name such as "Inter" still finds the game); a race or a tournament by its competition's words.
-  One event after another, for the events playing or starting within 12 hours, once per hour and per guide (a sync
-  gives a new guide). The rows show at once and the channels fill in; the order (yours first) follows only a whole
-  search, and the focus follows its event, not its place. The mock guide airs the live mock game on one channel.
-  The game's page (`sports/match.tsx`) reads `Sports.match` (ESPN's `<sport>/<league>/summary?event=<id>`, ~400 KB, asked
-  on open and every minute while the game plays; `readSummary` keeps the line-ups, key events and team stats) and the
-  channels any search found this hour (`channelsKnown`). `spots` places a line-up: the keeper at the goal, the others
-  in the formation's lines by how far up their position plays (ESPN's abbreviations), each line left to right; the
-  mock serves the live game's summary.
-  `sports/channels.ts` (`useChannels`, `comingUp`) is shared with Home's Sport row (an own row, `OWN_ROWS`), which
-  shows only with a source of channels, asks the day while Home is on top and searches the channels once its keys
-  rest; one polling loop serves every screen that shows the day. Both start the live data (`startLive`) themselves:
-  the guides are not loaded until something needs them. The mock serves
-  `/espn/<sport>/<league>/scoreboard` around the real clock.
+- **Sport** (`screens/sports`, data in `@monktv/catalog`'s `sports.ts`): ESPN's public API
+  (`site.api.espn.com/apis/site/v2/sports/…`, no key, CORS open even to `Origin: null`, so every build asks it from the
+  device; never cached; `docs/platforms.md` has its traps). `readScoreboard` makes a row of a game (two sides), of each
+  session of a race weekend, of a tennis match that matters, of a fight card or of a golf tournament.
+  - **Days** (`model.ts` `sportDay`, `dayWindow`, `inDay`): a sport day is a local midnight and goes from 6 to 6; ESPN's
+    are New York's, so `espnDays` names the one or two that hold it (one in central Europe, two in the UK and the US).
+  - **What is asked** (`data.ts` `round`): all of football in one answer (`soccer/all`) when a day opens and every 30
+    minutes while it is today; between two, by its own path, a competition with a game on or starting within 10
+    minutes every 30 s, one with games to finish every 5 minutes, any other every 30. Tennis and golf (MBs a
+    tournament) apart, never waited for; a Slam's men's answer holds the women's matches. Football's one answer failing,
+    its competitions are asked one by one; those failing too, the list ends with why and Try again. Another day is
+    asked when opened, again after 30 minutes. One loop serves every screen that shows today, while one is on top and
+    the app in view; what an interrupted round had received is kept (it will not be asked again soon).
+  - **Channels** (`channels.ts` `useChannels`): `channelsFor` searches the guides (`programmeHits`, Search's programme
+    search over the day's window, so every search reads the stored guides once) with a side's names (`sideNames`:
+    ESPN's, its short one, Italian names) and keeps the titles that also name the other side, around the start, no
+    replay (`Guide.search`'s `keep`, applied before its limit, so a crowded name such as "Inter" still finds the game);
+    a race or a tournament by its competition's words. One event after another, what plays first; what was found is kept
+    per event until its guide syncs or it ends (then only the channels whose archive has it). `onIt` says whether a
+    channel shows the game already: OK plays only then. The rows show at once and the channels fill in; the order
+    follows only a whole search, and the focus follows its event, not its place.
+  - **Teams**: `settings.teams` holds team keys (`soccer/110`: football's ids are the same in every competition; else
+    `basketball/nba/13`); `useNext` asks a followed football team's calendar once a day.
+  - **The game's page** (`match.tsx`, its parts in `Blocks.tsx`) reads `Sports.match` for football only (ESPN's summary,
+    ~400 KB, asked on open and every minute while the game plays); the others' numbers are in the day's answer. A part
+    is one stop of the remote (`Stop`: focus and no press), in pieces when taller than most of the screen. `spots`
+    places a line-up: the keeper at the goal, the others in the formation's lines by how far up their position plays.
+  - Home's Sport row (an own row, `OWN_ROWS`) uses the same day and channels, searched once its keys rest. Both start
+    the live data (`startLive`) themselves: the guides are not loaded until something needs them.
+  - The mock serves these answers around the real clock (`tests/iptv-mock`, `espnEvents`); its guide airs the live game,
+    and last evening's cup game on a channel with an archive.
 - **Movies and Series** (`screens/browse`): the filter chips, and while none is set
   (`filtersSet`) a featured title of the type (Home's billboard; none in the Cards layout; the hero and the windowed
   rows are Home's hooks, `home/page.ts`), then a finite set of rows, one page each (TMDB: Trending, Popular, New

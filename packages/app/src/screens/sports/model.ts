@@ -1,12 +1,71 @@
-// Sports, pure parts: which events the day shows and in what order, and the user's channels that air each one, found in
-// their own TV guides (a programme whose title names both sides, or the competition, at the event's time). Nothing
-// here opens a stream: OK on an event plays the channel found, as a tap in TV does.
-import { foldText, type Programme } from '@monktv/sources';
-import type { Lineup, Player, Side, Sport, SportEvent } from '@monktv/catalog';
+// Sports, pure parts: the days, which events each shows and in what sections, how a result reads, and the user's
+// channels that air each one, found in their own TV guides (a programme whose title names both sides, or the
+// competition, at the event's time). Nothing here opens a stream.
+import { foldText, type Channel, type Programme } from '@monktv/sources';
+import {
+  LEAGUES,
+  type Goal,
+  type Lineup,
+  type Moment,
+  type Player,
+  type Side,
+  type Sport,
+  type SportEvent,
+  type TableRow,
+} from '@monktv/catalog';
+import { kept } from '../../live/grid';
 import type { LiveIndex, SourceLive } from '../../live/model';
 import { programmeHits, type ProgrammeResult } from '../search/model';
 
 const HOUR = 3600;
+const HOUR_MS = 3600_000;
+
+// ── Days ──
+
+/** A sport day starts at 6: a night game abroad belongs to the evening before it. In central Europe it is also
+ *  exactly one of ESPN's days, so one request. */
+const DAY_STARTS = 6;
+
+/** Local midnight (ms) of the day `offset` days after `day`'s (DST-safe). */
+export function dayAt(day: number, offset: number): number {
+  const d = new Date(day);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime();
+}
+/** The sport day of `now` (ms), as its local midnight. */
+export const sportDay = (now: number): number => dayAt(now - DAY_STARTS * HOUR_MS, 0);
+
+/** From when to when (ms) a sport day goes. */
+export function dayWindow(day: number): { from: number; to: number } {
+  const at = (ms: number): number => new Date(ms).setHours(DAY_STARTS);
+  return { from: at(day), to: at(dayAt(day, 1)) };
+}
+
+/** Whether `e` belongs to `day`. What plays shows on the current day, whenever it started. */
+export function inDay(e: SportEvent, day: number, current: boolean): boolean {
+  if (e.state === 'in') return current;
+  const { from, to } = dayWindow(day);
+  if (e.end) return e.start < to && e.end + 24 * HOUR_MS > from;
+  return e.start >= from && e.start < to;
+}
+
+/** ESPN's days (New York's, "20261222") that hold what starts in [from, to) (ms). New York is 4 or 5 hours behind UTC:
+ *  the wider of the two at each end. */
+export function espnDays(from: number, to: number): string[] {
+  const name = (ms: number): string => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+  const out: string[] = [];
+  const last = name(to - 5 * HOUR_MS - 1);
+  for (let t = from - 4 * HOUR_MS; ; t += 24 * HOUR_MS) {
+    const d = name(t);
+    if (d > last) break;
+    out.push(d);
+  }
+  return out;
+}
+
+// ── Names ──
+
+/** "G. Di Lorenzo" is "Di Lorenzo". */
+export const surname = (name: string): string => name.replace(/^\S{1,3}\.\s+/, '');
 
 /** The names a guide calls a side by that the results do not use: Italian names, short names. Folded. */
 const ALIASES: Readonly<Record<string, readonly string[]>> = {
@@ -75,7 +134,14 @@ export function sideNames(s: Side): string[] {
 
 /** What to search the guides for, and what a title found must also name. */
 export function eventQueries(e: SportEvent): { query: string; also: string[] }[] {
-  if (e.home && e.away) {
+  const { sport } = e.league;
+  // A guide names the two players, or only the tournament.
+  if (sport === 'tennis' && e.home && e.away)
+    return [
+      { query: foldText(surname(e.home.short)), also: [foldText(surname(e.away.short))] },
+      ...(e.meeting ? [{ query: e.meeting, also: [] }] : []),
+    ];
+  if (e.home && e.away && sport !== 'mma') {
     const away = sideNames(e.away);
     return sideNames(e.home)
       .slice(0, 3)
@@ -84,28 +150,34 @@ export function eventQueries(e: SportEvent): { query: string; also: string[] }[]
   return (e.league.words ?? [e.league.name]).map((w) => ({ query: w, also: [] }));
 }
 
-/** Whether `p` is `e` as it airs: it covers the event's first minutes (a multi-day event: now), and is no replay. */
+/** Whether `p` is `e` as it airs: it covers the event's first minutes (a fight card's first fight or its main one; a
+ *  tournament's days: now), and is no replay. */
 export function airs(e: SportEvent, p: Programme, now: number, also: readonly string[]): boolean {
   const title = ` ${foldText(p.title)} `;
   if (NOT_LIVE.test(title)) return false;
   if (also.length && !also.some((n) => title.indexOf(` ${n}`) >= 0)) return false;
-  const start = Math.round(e.start / 1000);
   // A tournament on its days: what is on now; else the programme around its start (a pre-game show included).
-  if (e.end && e.state === 'in') return p.start <= now && p.end > now;
-  return p.start <= start + HOUR / 4 && p.end > start && p.start >= start - 2 * HOUR;
+  if (e.end) return e.state === 'in' && p.start <= now && p.end > now;
+  return [e.start, e.from ?? e.start].some((ms) => {
+    const start = Math.round(ms / 1000);
+    return p.start <= start + HOUR / 4 && p.end > start && p.start >= start - 2 * HOUR;
+  });
 }
 
-/** The guides' window searched: a whole hour, so every search of the hour reads the stored guides once. */
-export function searchWindow(now: number): { from: number; to: number } {
-  const from = Math.floor(now / HOUR) * HOUR - 6 * HOUR;
-  return { from, to: from + 30 * HOUR };
+/** The guides' window searched for a day's events: the same for all of them, so the stored guides are read once. */
+export function searchWindow(day: number): { from: number; to: number } {
+  const { from, to } = dayWindow(day);
+  return { from: from / 1000 - 6 * HOUR, to: to / 1000 + 6 * HOUR };
 }
 
-/** The visible channels that air `e` (first the best), at most 5. [] when no guide names it. */
+/** The visible channels that air `e` (first the best), at most 5, among the programmes of `day`; for one that ended,
+ *  those that still keep it (often one version of a channel has the archive, not the others). [] when no guide names
+ *  it. */
 export async function channelsFor(
   e: SportEvent,
   data: readonly SourceLive[],
   all: LiveIndex,
+  day: number,
   now: number,
   signal: AbortSignal,
 ): Promise<ProgrammeResult[]> {
@@ -113,7 +185,13 @@ export async function channelsFor(
   const seen = new Set<string>();
   for (const q of eventQueries(e)) {
     const keep = (p: Programme): boolean => airs(e, p, now, q.also);
-    const hits = await programmeHits(data, all, q.query, now, { ...searchWindow(now), limit: 20, keep }, signal);
+    const window = {
+      ...searchWindow(day),
+      limit: 20,
+      keep,
+      ...(e.state === 'post' ? { on: (c: Channel, p: Programme) => kept(c, p, now) } : {}),
+    };
+    const hits = await programmeHits(data, all, q.query, now, window, signal);
     for (const h of hits) {
       if (seen.has(h.row.key)) continue;
       seen.add(h.row.key);
@@ -123,6 +201,10 @@ export async function channelsFor(
   }
   return out.slice(0, 5);
 }
+
+/** Whether the channel shows `e` already: before that, playing it would open whatever else is on. */
+export const onIt = (e: SportEvent, r: ProgrammeResult, now: number): boolean =>
+  e.state === 'in' || (e.state === 'pre' && r.programme.start - HOUR / 4 <= now && r.programme.end > now);
 
 /** A start as the row shows it: "10:30 PM" is "10:30" big and "PM" under it; "21:00" has nothing under it. */
 export function startParts(time: string): { big: string; small?: string } {
@@ -134,7 +216,7 @@ export function startParts(time: string): { big: string; small?: string } {
  *  "Lap 31/58" "Giro 31/58"; a minute or a time stays. English as ESPN writes it. */
 export function localClock(clock: string, lang: string): string {
   if (lang !== 'it') return clock;
-  if (/^(HT|Halftime)$/i.test(clock)) return 'Intervallo';
+  if (/^(HT|Half ?time)$/i.test(clock)) return 'Intervallo';
   return clock
     .replace(/^Top\b/, 'Alto')
     .replace(/^Bot(tom)?\b/, 'Basso')
@@ -145,36 +227,122 @@ export function localClock(clock: string, lang: string): string {
     .replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1°');
 }
 
-/** Whether `e` belongs to the day shown at `now` (ms): it plays, or it starts from today's midnight to 6 the next
- *  morning (a night game abroad), or it ended today. */
-export function today(e: SportEvent, now: number): boolean {
-  if (e.state === 'in') return true;
-  const d = new Date(now);
-  const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  return e.start >= midnight && e.start < midnight + 30 * HOUR * 1000;
+const STATE = { in: 0, pre: 1, post: 2 } as const;
+/** Playing, to come, ended; in each by start. */
+const byTime = (a: SportEvent, b: SportEvent): number => STATE[a.state] - STATE[b.state] || a.start - b.start;
+
+/** A side as the user follows it: football's team ids are the same in every competition. */
+export const teamKey = (e: SportEvent, s: Side): string | undefined =>
+  s.id && (e.league.sport === 'soccer' ? `soccer/${s.id}` : `${e.league.id}/${s.id}`);
+export const isFollowed = (e: SportEvent, teams: ReadonlySet<string>): boolean =>
+  [e.home, e.away].some((s) => !!s && teams.has(teamKey(e, s) ?? ''));
+
+export interface SportSection {
+  id: string;
+  kind: 'yours' | 'league' | 'next';
+  events: SportEvent[];
 }
 
-const STATE = { in: 0, pre: 1, post: 2 } as const;
+/** The day's list: the followed teams' games; then each competition once (a race weekend, a tennis tournament), its
+ *  games playing, to come, ended. First the competitions with a game on, then the others; in each those with a game
+ *  on the user's channels, then in LEAGUES' order. Last, the next game of the followed teams with none that day. */
+export function sections(
+  events: readonly SportEvent[],
+  opt: { teams: ReadonlySet<string>; onYours(e: SportEvent): boolean; next?: readonly SportEvent[] },
+): SportSection[] {
+  const yours: SportEvent[] = [];
+  const by = new Map<string, SportEvent[]>();
+  for (const e of events) {
+    if (isFollowed(e, opt.teams)) {
+      yours.push(e);
+      continue;
+    }
+    // A combined tournament is one, men and women.
+    const id = e.league.sport === 'tennis' ? `tennis/${e.meeting}` : `${e.league.id}/${e.meeting ?? ''}`;
+    const list = by.get(id);
+    if (list) list.push(e);
+    else by.set(id, [e]);
+  }
+  const rank = (s: SportSection): number =>
+    (s.events.some((e) => e.state === 'in') ? 0 : 2) + (s.events.some(opt.onYours) ? 0 : 1);
+  const place = new Map(LEAGUES.map((l, i) => [l.id, i]));
+  const leagues = [...by]
+    .map(([id, list]): SportSection => ({ id, kind: 'league', events: list.sort(byTime) }))
+    .map((s) => ({ s, r: rank(s), at: place.get(s.events[0]!.league.id) ?? 0 }))
+    .sort((a, b) => a.r - b.r || a.at - b.at || a.s.events[0]!.start - b.s.events[0]!.start)
+    .map((x) => x.s);
+  const next = opt.next ?? [];
+  return [
+    ...(yours.length ? [{ id: 'yours', kind: 'yours' as const, events: yours.sort(byTime) }] : []),
+    ...leagues,
+    ...(next.length ? [{ id: 'next', kind: 'next' as const, events: [...next].sort(byTime) }] : []),
+  ];
+}
 
-/** The day's order: playing, to come, ended; in each, those on the user's channels first, then by start (ended: the
- *  latest first). */
-export function dayOrder(events: readonly SportEvent[], onYours: (e: SportEvent) => boolean): SportEvent[] {
-  const yours = new Map(events.map((e) => [e.id, onYours(e) ? 0 : 1]));
-  return events.slice().sort((a, b) => {
-    const s = STATE[a.state] - STATE[b.state];
-    if (s) return s;
-    const y = yours.get(a.id)! - yours.get(b.id)!;
-    if (y) return y;
-    return a.state === 'post' ? b.start - a.start : a.start - b.start;
-  });
+// ── How a result reads ──
+
+/** The side that lost, when the score shown (or its penalties) says so. In a second leg ESPN's winner is who goes
+ *  through, whoever won the game: then neither. */
+export function loser(e: SportEvent): 'home' | 'away' | undefined {
+  const { home, away } = e;
+  if (e.state !== 'post' || !home || !away || !home.winner === !away.winner) return undefined;
+  const [w, l] = home.winner ? [home, away] : [away, home];
+  if (home.agg !== undefined && e.how !== 'pens') return undefined;
+  // A fight has a winner and no score.
+  if (e.how !== 'pens' && w.score !== undefined && !(Number(w.score) > Number(l.score))) return undefined;
+  return home.winner ? 'away' : 'home';
+}
+
+/** A side's scorers, one player's goals together: "Højlund 15', 60'", "Kessié 40' (pen.)". */
+export function scorers(list: readonly Goal[], marks: Readonly<Record<'penalty' | 'own-goal', string>>): string[] {
+  const by = new Map<string, string[]>();
+  for (const g of list) {
+    const who = g.who ? surname(g.who) : '';
+    const at = g.kind ? `${g.clock} ${marks[g.kind]}` : g.clock;
+    by.set(who, [...(by.get(who) ?? []), at]);
+  }
+  return [...by].map(([who, at]) => [who, at.join(', ')].filter(Boolean).join(' '));
+}
+
+/** A table's rows for a game: up to twenty whole; a longer one, two either side of each team, undefined where rows are
+ *  left out. */
+export function tableRows(
+  table: readonly TableRow[],
+  teams: readonly (string | undefined)[],
+): (TableRow | undefined)[] {
+  if (table.length <= 20) return table.slice();
+  const near = table.map((_, i) => table.some((r, j) => teams.includes(r.id) && Math.abs(i - j) <= 2));
+  return table
+    .flatMap((r, i) => (near[i] ? [r] : i > 0 && near[i - 1] ? [undefined] : []))
+    .filter((r, i, all) => r || i < all.length - 1);
+}
+
+/** The moments by period, each goal with the score it makes. */
+export function timeline(moments: readonly Moment[]): { m: Moment; score?: string }[][] {
+  const out: { m: Moment; score?: string }[][] = [];
+  const goals = { home: 0, away: 0 };
+  let period: number | undefined;
+  for (const m of moments) {
+    const goal = m.kind === 'goal' || m.kind === 'penalty' || m.kind === 'own-goal';
+    if (goal) goals[m.side]++;
+    if (m.period !== period) out.push([]);
+    period = m.period;
+    out[out.length - 1]!.push({ m, ...(goal ? { score: `${goals.home}–${goals.away}` } : {}) });
+  }
+  return out;
+}
+
+/** ESPN's clock in two parts, as a row shows it: "Q3 - 4:12" is "Q3" and "4:12". */
+export function clockParts(clock: string): { big: string; small?: string } {
+  const [big = '', small] = clock.split(' - ');
+  return small ? { big, small } : { big };
 }
 
 /** The sports that have events, in the competitions' order. */
-export function sportsOf(events: readonly SportEvent[]): Sport[] {
-  const out: Sport[] = [];
-  for (const e of events) if (out.indexOf(e.league.sport) < 0) out.push(e.league.sport);
-  return out;
-}
+export const sportsOf = (events: readonly SportEvent[]): Sport[] => {
+  const some = new Set(events.map((e) => e.league.sport));
+  return LEAGUES.map((l) => l.sport).filter((s, i, a) => some.has(s) && a.indexOf(s) === i);
+};
 
 // ── The pitch ──
 
@@ -184,8 +352,10 @@ function depthOf(pos = ''): number {
   const p = pos.toUpperCase();
   if (p === 'G' || p === 'GK') return 0;
   if (/WB/.test(p)) return 1.5;
-  if (/^(CD|CB|SW|LB|RB|D)/.test(p)) return 1;
+  // A lone "SW" stands before the defence, never in it.
+  if (p === 'SW') return 1.75;
   if (/^DM/.test(p)) return 2;
+  if (/^(CD|CB|LB|RB|D)/.test(p)) return 1;
   if (/^AM/.test(p)) return 3;
   if (/^(LW|RW|W|LF|RF)/.test(p)) return 3.5;
   if (/^CF-/.test(p)) return 3.6;
@@ -236,7 +406,7 @@ export function spots(l: Lineup): Spot[] {
   }
   const out: Spot[] = keeper ? [{ player: keeper, depth: 0.06, across: 0.5 }] : [];
   lines.forEach((line, k) => {
-    const depth = lines.length === 1 ? 0.55 : 0.24 + (k / (lines.length - 1)) * (0.9 - 0.24);
+    const depth = lines.length === 1 ? 0.55 : 0.28 + (k / (lines.length - 1)) * (0.87 - 0.28);
     line
       .slice()
       .sort((a, b) => sideOf(a.p.pos) - sideOf(b.p.pos) || a.i - b.i)

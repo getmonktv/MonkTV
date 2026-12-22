@@ -17,7 +17,7 @@
 //   expires after n requests to the edge: 401)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
-// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /espn/<sport>/<league>/scoreboard, /mdblist/lists/*/json, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
+// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /espn/<sport>/<league>/{scoreboard,summary}, /espn/soccer/all/{scoreboard,teams/<id>/schedule}, /mdblist/lists/*/json, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
 // /youtube/iframe_api (a stand-in for YouTube's IFrame API: window.__ytMode = ok | error150-first | error153 |
 // never-ready) and /youtube/log?e=… (its beacons, logged as {cls: 'youtube', action}).
 // startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.ts --scale user
@@ -938,9 +938,7 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
       log({ cls: 'espn', action: path.slice(6) });
       bump('espn');
       const espn = path.slice(6);
-      return send(req, res, t, {
-        json: espn === 'soccer/ita.1/summary' && q.get('event') === '1' ? espnSummary() : espnScoreboard(espn),
-      });
+      return send(req, res, t, espnAnswer(espn, q));
     }
     if (path.startsWith('/mdblist/')) {
       log({ cls: 'mdblist' });
@@ -1411,107 +1409,248 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
   };
 }
 
-/** A stand-in for YouTube's IFrame Player API (the parts @monktv/player uses). Its player is an <iframe srcdoc> with a
- *  moving picture and the video id, and YouTube's chrome where the real one draws it: a title bar along the frame's top
- *  edge and a logo at its bottom right (data-yt-chrome; the app must keep both outside its box); it acts like the real one per window.__ytMode and beacons play, mute, unmute and
- *  destroy to `base`/youtube/log, so the mock's request log orders them against stream requests. */
-/** ESPN's scoreboard of a competition, around the real clock: Serie A has a game on (Granito FC 1–0 Ebano United,
- *  67'), one later and one ended; the NBA a game on; Formula 1 a race later; every other competition none. */
-function espnScoreboard(path: string): unknown {
+/** Football's clubs on ESPN's side of the mock: id, full name, short name. */
+const CLUBS: readonly [string, string, string][] = [
+  ['11', 'Granito FC', 'Granito'],
+  ['12', 'Ebano United', 'Ebano'],
+  ['13', 'Lavanda', 'Lavanda'],
+  ['14', 'Felce', 'Felce'],
+  ['15', 'Mirto', 'Mirto'],
+  ['16', 'Quarzo', 'Quarzo'],
+  ['17', 'Salvia', 'Salvia'],
+  ['18', 'Ambra', 'Ambra'],
+];
+
+/** Every event ESPN's mock knows, by competition, around the real clock (a sport day goes from 6 to 6). Today: Serie A
+ *  has a game on (Granito FC 1–0 Ebano United, 67'), one later and one ended; the NBA a game on, its score in three
+ *  figures; Formula 1 its qualifying over and its race later. Yesterday: a cup game won on penalties and one put off.
+ *  Tomorrow: a Serie A game. */
+function espnEvents(): Record<string, { start: number; json: unknown }[]> {
   const now = Date.now();
-  const midnight = new Date(new Date(now).setHours(0, 0, 0, 0)).getTime();
-  const at = (ms: number): string => new Date(ms).toISOString().replace(/:\d\d\.\d+Z$/, 'Z');
-  const side = (homeAway: string, name: string, short: string, score: string) => ({
-    homeAway,
-    score,
-    team: { displayName: name, shortDisplayName: short, abbreviation: short.slice(0, 3).toUpperCase() },
+  const six = new Date(now - 6 * 3600_000);
+  const at = (day: number, h: number, m = 0): number =>
+    new Date(six.getFullYear(), six.getMonth(), six.getDate() + day, h, m).getTime();
+  const iso = (ms: number): string => new Date(ms).toISOString().replace(/:\d\d\.\d+Z$/, 'Z');
+  /** A start kept within today. */
+  const today = (ms: number): number => Math.min(Math.max(ms, at(0, 6, 1)), at(1, 5, 59));
+  const later = today(Math.ceil((now + 2 * 3600_000) / 900_000) * 900_000);
+  const club = (id: string, homeAway: string, score: string, more: object = {}) => {
+    const [, displayName, shortDisplayName] = CLUBS.find((c) => c[0] === id)!;
+    const logo = `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
+    return { homeAway, score, team: { id, displayName, shortDisplayName, logo }, ...more };
+  };
+  const goal = (team: string, who: string, clock: string, more: object = {}) => ({
+    scoringPlay: true,
+    clock: { displayValue: clock },
+    team: { id: team },
+    athletesInvolved: [{ shortName: who }],
+    ...more,
   });
   const game = (
+    uid: string,
     id: string,
     start: number,
-    state: string,
-    detail: string,
-    clock: string,
-    home: unknown,
-    away: unknown,
+    [state, name, shortDetail]: [string, string, string],
+    competitors: unknown[],
+    more: object = {},
   ) => ({
-    id,
-    date: at(start),
-    name: 'game',
-    competitions: [
-      {
-        date: at(start),
-        status: {
-          displayClock: clock,
-          type: { state, name: state === 'in' ? 'STATUS_IN_PROGRESS' : 'STATUS_SCHEDULED', shortDetail: detail },
+    start,
+    json: {
+      id,
+      uid: `s:600~l:${uid}~e:${id}`,
+      date: iso(start),
+      name: 'game',
+      competitions: [
+        {
+          date: iso(start),
+          venue: { fullName: 'Stadio del Bosco' },
+          status: { displayClock: shortDetail, type: { state, name, shortDetail } },
+          competitors,
+          ...more,
         },
-        competitors: [home, away],
-      },
-    ],
+      ],
+    },
   });
-  const later = Math.ceil((now + 2 * 3600_000) / 900_000) * 900_000;
-  const events: Record<string, unknown[]> = {
-    'soccer/ita.1/scoreboard': [
+  const quarters = (...v: string[]) => ({ linescores: v.map((displayValue) => ({ displayValue })) });
+  const best = (points: [string, string], rebounds: [string, string], assists: [string, string]) => ({
+    leaders: Object.entries({ points, rebounds, assists }).map(([name, [shortName, displayValue]]) => ({
+      name,
+      leaders: [{ displayValue, athlete: { shortName } }],
+    })),
+  });
+  const nba = (id: string, homeAway: string, name: string, score: string, more: object) => ({
+    homeAway,
+    score,
+    team: {
+      id,
+      displayName: name,
+      shortDisplayName: name.split(' ')[1],
+      logo: `https://a.espncdn.com/i/teamlogos/nba/500/${id}.png`,
+    },
+    ...more,
+  });
+  const quali = today(now - 20 * 3600_000);
+  const drivers = [
+    'M. Rovere',
+    'L. Betulla',
+    'C. Ontano',
+    'G. Carpino',
+    'O. Leccio',
+    'K. Sorbo',
+    'F. Bosso',
+    'P. Tasso',
+  ];
+  return {
+    'soccer/ita.1': [
       game(
+        '730',
         '1',
         now - 67 * 60_000,
-        'in',
-        "67'",
-        "67'",
-        side('home', 'Granito FC', 'Granito', '1'),
-        side('away', 'Ebano United', 'Ebano', '0'),
+        ['in', 'STATUS_SECOND_HALF', "67'"],
+        [club('11', 'home', '1'), club('12', 'away', '0')],
+        { details: [goal('11', 'M. Granito', "23'")] },
       ),
       game(
+        '730',
         '2',
         later,
-        'pre',
-        'Scheduled',
-        "0'",
-        side('home', 'Lavanda', 'Lavanda', '0'),
-        side('away', 'Felce', 'Felce', '0'),
+        ['pre', 'STATUS_SCHEDULED', 'Scheduled'],
+        [club('13', 'home', '0', { form: 'WWLDL' }), club('14', 'away', '0', { form: 'LDWWW' })],
       ),
       game(
+        '730',
         '3',
-        Math.max(now - 150 * 60_000, midnight + 60_000),
-        'post',
-        'FT',
-        "90'",
-        side('home', 'Mirto', 'Mirto', '2'),
-        side('away', 'Quarzo', 'Quarzo', '2'),
+        today(now - 150 * 60_000),
+        ['post', 'STATUS_FULL_TIME', 'FT'],
+        [club('15', 'home', '2'), club('16', 'away', '2')],
+        {
+          details: [
+            goal('15', 'A. Noce', "12'"),
+            goal('16', 'B. Pioppo', "44'", { penaltyKick: true }),
+            goal('15', 'A. Noce', "58'"),
+            goal('16', 'C. Gelso', "90'+2'", { ownGoal: true }),
+          ],
+        },
+      ),
+      game(
+        '730',
+        '6',
+        at(1, 20, 45),
+        ['pre', 'STATUS_SCHEDULED', 'Scheduled'],
+        [club('17', 'home', '0'), club('18', 'away', '0')],
       ),
     ],
-    'basketball/nba/scoreboard': [
+    'soccer/ita.coppa_italia': [
       game(
+        '3956',
+        '7',
+        // The guide's anchor (its hour), a day before: always in yesterday's 6 to 6.
+        Math.floor(now / 3600_000) * 3600_000 - 24 * 3600_000,
+        ['post', 'STATUS_FINAL_PEN', 'FT-Pens'],
+        [club('15', 'home', '1', { shootoutScore: 4 }), club('17', 'away', '1', { shootoutScore: 5, winner: true })],
+        {
+          details: [
+            goal('15', 'A. Noce', "31'"),
+            goal('17', 'D. Alloro', "77'"),
+            {
+              redCard: true,
+              clock: { displayValue: "101'" },
+              team: { id: '15' },
+              athletesInvolved: [{ shortName: 'E. Cerro' }],
+            },
+          ],
+        },
+      ),
+      game(
+        '3956',
+        '8',
+        at(-1, 18),
+        ['post', 'STATUS_POSTPONED', 'Postponed'],
+        [club('16', 'home', '0'), club('18', 'away', '0')],
+      ),
+    ],
+    'basketball/nba': [
+      game(
+        '46',
         '4',
         now - 80 * 60_000,
-        'in',
-        'Q3 - 4:12',
-        '4:12',
-        side('home', 'Aurora Owls', 'Owls', '88'),
-        side('away', 'Duna Foxes', 'Foxes', '80'),
+        ['in', 'STATUS_IN_PROGRESS', 'Q4 - 4:12'],
+        [
+          nba('21', 'home', 'Aurora Owls', '104', {
+            ...quarters('28', '31', '27', '18'),
+            ...best(['J. Pioppi', '31'], ['T. Monti', '12'], ['J. Pioppi', '9']),
+          }),
+          nba('22', 'away', 'Duna Foxes', '98', {
+            ...quarters('25', '24', '33', '16'),
+            ...best(['R. Laghi', '27'], ['S. Valli', '10'], ['R. Laghi', '6']),
+          }),
+        ],
       ),
     ],
-    'racing/f1/scoreboard': [
+    'racing/f1': [
       {
-        id: '5',
-        date: at(later),
-        name: 'Granito Grand Prix',
-        competitions: [
-          {
-            date: at(later + 3600_000),
-            type: { abbreviation: 'Race' },
-            status: { type: { state: 'pre', name: 'STATUS_SCHEDULED', shortDetail: '' } },
-            competitors: [],
-          },
-        ],
+        start: later,
+        json: {
+          id: '5',
+          date: iso(quali),
+          name: 'Granito Grand Prix',
+          competitions: [
+            {
+              date: iso(quali),
+              type: { abbreviation: 'Qual' },
+              status: { type: { state: 'post', name: 'STATUS_FINAL', shortDetail: 'Final' } },
+              competitors: drivers.map((shortName, i) => ({ order: i + 1, athlete: { shortName } })),
+            },
+            {
+              date: iso(later),
+              type: { abbreviation: 'Race' },
+              status: { type: { state: 'pre', name: 'STATUS_SCHEDULED', shortDetail: '' } },
+              competitors: [],
+            },
+          ],
+        },
       },
     ],
   };
-  return { events: events[path] ?? [] };
+}
+
+/** ESPN's answers: a competition's scoreboard on one of its days (New York's; a range is refused, as it does), all of
+ *  football's, a team's calendar, a game's summary. Every other competition has none. */
+function espnAnswer(path: string, q: URLSearchParams): { json: unknown; status?: number } {
+  if (path === 'soccer/ita.1/summary' && q.get('event') === '1') return { json: espnSummary() };
+  if (/\/summary$/.test(path)) return { json: { header: {} } };
+  const all = espnEvents();
+  const team = /^soccer\/all\/teams\/(\d+)\/schedule$/.exec(path)?.[1];
+  if (team)
+    // Its own shape: no `uid`, the competition by its slug, the crests in a list.
+    return {
+      json: {
+        events: all['soccer/ita.1']!.map((e) => {
+          const { uid: _, ...event } = e.json as {
+            uid: string;
+            competitions: { competitors: { team: { id: string } }[] }[];
+          };
+          return { ...event, league: { slug: 'ita.1' } };
+        }).filter((e) => e.competitions[0]!.competitors.some((c) => c.team.id === team)),
+      },
+    };
+  const dates = q.get('dates') ?? '';
+  if (!/^\d{8}$/.test(dates)) return { status: 400, json: { code: 400, message: 'Failed to get events endpoint.' } };
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
+  const league = path.replace(/\/scoreboard$/, '');
+  const list = league === 'soccer/all' ? Object.keys(all).filter((k) => /^soccer/.test(k)) : [league];
+  return {
+    json: {
+      events: list
+        .flatMap((k) => all[k] ?? [])
+        .filter((e) => day.format(e.start).replace(/-/g, '') === dates)
+        .map((e) => e.json),
+    },
+  };
 }
 
 /** The live Serie A game's summary (Granito FC 1–0 Ebano United, 67'): both line-ups (4-3-3 and 3-5-2), a goal, a
- *  card and a change, a few numbers. */
+ *  card and a change, a few numbers, a table of twenty. */
 function espnSummary(): unknown {
   const team = (id: string, side: string) => ({ homeAway: side, team: { id } });
   const shape = (side: string, formation: string, names: [string, string][]) => ({
@@ -1520,22 +1659,46 @@ function espnSummary(): unknown {
     roster: names.map(([name, pos], i) => ({
       starter: i < 11,
       jersey: String(i + 1),
-      athlete: { displayName: name },
+      athlete: { id: name, displayName: name, shortName: name.replace(/^(\w)\w* /, '$1. ') },
       position: { abbreviation: i < 11 ? pos : 'SUB' },
       ...(name === 'Ivo Salice' ? { subbedOut: true } : name === 'Remo Tasso' ? { subbedIn: true } : {}),
     })),
   });
-  const moment = (type: string, text: string, clock: string, team: string, who: string[], scoring = false) => ({
+  const moment = (
+    type: string,
+    text: string,
+    clock: string,
+    period: number,
+    team: string,
+    who: string[],
+    scoring = false,
+  ) => ({
     type: { type, text },
     scoringPlay: scoring,
     clock: { displayValue: clock },
+    period: { number: period },
     team: { id: team },
-    participants: who.map((displayName) => ({ athlete: { displayName } })),
+    participants: who.map((displayName) => ({ athlete: { id: displayName, displayName } })),
   });
   const stats = (id: string, v: [string, string][]) => ({
     team: { id },
     statistics: v.map(([name, displayValue]) => ({ name, displayValue })),
   });
+  const others = [
+    'Acero',
+    'Betulla',
+    'Cipresso',
+    'Dalia',
+    'Edera',
+    'Frassino',
+    'Ginepro',
+    'Iris',
+    'Larice',
+    'Menta',
+    'Nespolo',
+    'Olmo',
+  ];
+  const table = [...CLUBS.map(([id, name]) => [id, name] as const), ...others.map((n, i) => [`${31 + i}`, n] as const)];
   return {
     header: { competitions: [{ competitors: [team('11', 'home'), team('12', 'away')] }] },
     rosters: [
@@ -1568,10 +1731,10 @@ function espnSummary(): unknown {
       ]),
     ],
     keyEvents: [
-      moment('kickoff', 'Kickoff', '', '', []),
-      moment('goal', 'Goal', "23'", '11', ['Mario Granito'], true),
-      moment('yellow-card', 'Yellow Card', "41'", '12', ['Rino Tek']),
-      moment('substitution', 'Substitution', "60'", '11', ['Remo Tasso', 'Ivo Salice']),
+      moment('kickoff', 'Kickoff', '', 1, '', []),
+      moment('goal', 'Goal', "23'", 1, '11', ['Mario Granito', 'Lino Abete'], true),
+      moment('yellow-card', 'Yellow Card', "41'", 1, '12', ['Rino Tek']),
+      moment('substitution', 'Substitution', "60'", 2, '11', ['Remo Tasso', 'Ivo Salice']),
     ],
     boxscore: {
       teams: [
@@ -1589,9 +1752,32 @@ function espnSummary(): unknown {
         ]),
       ],
     },
+    standings: {
+      groups: [
+        {
+          standings: {
+            entries: table.map(([id, name], i) => ({
+              id,
+              team: name,
+              logo: [{ href: `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png` }],
+              stats: [
+                { name: 'rank', value: i + 1 },
+                { name: 'gamesPlayed', value: 16 },
+                { name: 'points', value: 40 - 2 * i },
+                { name: 'pointDifferential', displayValue: i < 10 ? `+${20 - 2 * i}` : String(18 - 2 * i) },
+              ],
+            })),
+          },
+        },
+      ],
+    },
   };
 }
 
+/** A stand-in for YouTube's IFrame Player API (the parts @monktv/player uses). Its player is an <iframe srcdoc> with a
+ *  moving picture and the video id, and YouTube's chrome where the real one draws it: a title bar along the frame's top
+ *  edge and a logo at its bottom right (data-yt-chrome; the app must keep both outside its box); it acts like the real one per window.__ytMode and beacons play, mute, unmute and
+ *  destroy to `base`/youtube/log, so the mock's request log orders them against stream requests. */
 function youtubeStub(base: string): string {
   return `(function () {
   var beacon = function (e, id) { new Image().src = ${JSON.stringify(base)} + '/youtube/log?e=' + e + '&id=' + id + '&n=' + Math.random(); };

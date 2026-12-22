@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { LEAGUES, type SportEvent } from '@monktv/catalog';
 import type { Programme } from '@monktv/sources';
-import { airs, dayOrder, eventQueries, localClock, sideNames, spots, startParts, today } from './model';
+import {
+  airs,
+  clockParts,
+  dayAt,
+  dayWindow,
+  espnDays,
+  eventQueries,
+  inDay,
+  localClock,
+  loser,
+  onIt,
+  scorers,
+  sections,
+  sideNames,
+  sportDay,
+  spots,
+  startParts,
+  surname,
+  tableRows,
+  timeline,
+} from './model';
 
 const league = (id: string) => LEAGUES.find((l) => l.id === id)!;
 const START = Date.parse('2026-12-18T19:45:00Z');
@@ -43,29 +63,134 @@ describe('sports: a game in the guides', () => {
   });
 });
 
-describe('sports: the day', () => {
-  it('keeps what plays, what starts from midnight to 6 the next morning, and what ended today', () => {
-    const now = new Date(2026, 11, 18, 15).getTime();
-    const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
-    expect(today(game({ start: at(18, 21) }), now)).toBe(true);
-    expect(today(game({ start: at(19, 2) }), now)).toBe(true);
-    expect(today(game({ start: at(19, 9) }), now)).toBe(false);
-    expect(today(game({ start: at(17, 21), state: 'post' }), now)).toBe(false);
-    expect(today(game({ start: at(17, 21), state: 'in' }), now)).toBe(true);
+describe('sports: the days', () => {
+  const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+  const day = new Date(2026, 11, 18).getTime();
+
+  it('goes from 6 to 6: a night game belongs to the evening before', () => {
+    expect(sportDay(at(18, 15))).toBe(day);
+    expect(sportDay(at(19, 5))).toBe(day);
+    expect(sportDay(at(19, 6))).toBe(dayAt(day, 1));
+    expect(inDay(game({ start: at(18, 21) }), day, true)).toBe(true);
+    expect(inDay(game({ start: at(19, 2) }), day, true)).toBe(true);
+    expect(inDay(game({ start: at(19, 9) }), day, true)).toBe(false);
+    expect(inDay(game({ start: at(18, 2), state: 'post' }), day, true)).toBe(false);
   });
 
-  it('orders playing, to come, ended; the games on your channels first in each', () => {
-    const e = (id: string, state: SportEvent['state'], h: number) => game({ id, state, start: START + h * 3600_000 });
+  it('shows what plays on the current day only; a tournament on each of its days', () => {
+    const late = game({ start: at(18, 2), state: 'in' });
+    expect(inDay(late, day, true)).toBe(true);
+    expect(inDay(late, dayAt(day, -1), false)).toBe(false);
+    const golf = game({ start: at(17, 5), end: at(20, 5), state: 'pre' });
+    expect([16, 17, 18, 20, 22].map((d) => inDay(golf, new Date(2026, 11, d).getTime(), false))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("asks ESPN for New York's days that hold it", () => {
+    // Central Europe's day (05:00Z to 05:00Z in winter) is exactly one of theirs; London's touches two.
+    const z = (s: string) => Date.parse(s);
+    expect(espnDays(z('2026-12-18T05:00:00Z'), z('2026-12-19T05:00:00Z'))).toEqual(['20261218']);
+    expect(espnDays(z('2026-07-18T04:00:00Z'), z('2026-07-19T04:00:00Z'))).toEqual(['20260718']);
+    expect(espnDays(z('2026-12-18T06:00:00Z'), z('2026-12-19T06:00:00Z'))).toEqual(['20261218', '20261219']);
+    const { from, to } = dayWindow(day);
+    expect(to - from).toBe(24 * 3600_000);
+  });
+
+  it('lists the followed teams, then each competition once: with a game on, then on your channels, then the rest', () => {
+    const e = (id: string, state: SportEvent['state'], h: number, of = 'soccer/ita.1', over = {}) =>
+      game({ id, state, start: START + h * 3600_000, league: league(of), ...over });
+    const mine = { home: { id: '110', name: 'Internazionale', short: 'Inter Milan' } };
     const list = [
       e('a', 'post', -3),
       e('b', 'pre', 2),
-      e('c', 'in', 0),
-      e('d', 'pre', 1),
-      e('f', 'post', -1),
-      e('g', 'in', 0.5),
+      e('c', 'pre', 1),
+      e('d', 'in', 0, 'soccer/eng.1'),
+      e('e', 'post', -1, 'soccer/eng.1'),
+      e('f', 'pre', 1, 'basketball/nba'),
+      e('g', 'pre', 3, 'soccer/ita.coppa_italia', mine),
+      e('h', 'pre', 3, 'hockey/nhl'),
     ];
-    const yours = new Set(['g', 'b']);
-    expect(dayOrder(list, (x) => yours.has(x.id)).map((x) => x.id)).toEqual(['g', 'c', 'b', 'd', 'f', 'a']);
+    const next = [e('n', 'pre', 90, 'soccer/ita.1', mine)];
+    const got = sections(list, { teams: new Set(['soccer/110']), onYours: (x) => x.id === 'f', next });
+    expect(got.map((s) => [s.kind, s.events.map((x) => x.id).join('')])).toEqual([
+      ['yours', 'g'],
+      ['league', 'de'],
+      ['league', 'f'],
+      ['league', 'cba'],
+      ['league', 'h'],
+      ['next', 'n'],
+    ]);
+  });
+
+  it('plays a channel only once it shows the game: from a quarter of an hour before its programme', () => {
+    const r = { programme: prog('Inter - Milan', S - 1800, S + 7200) } as Parameters<typeof onIt>[1];
+    expect(onIt(game(), r, S - 1800 - 1200)).toBe(false);
+    expect(onIt(game(), r, S - 1800 - 600)).toBe(true);
+    expect(onIt(game({ state: 'in' }), r, S - 7200)).toBe(true);
+    expect(onIt(game({ state: 'post' }), r, S)).toBe(false);
+  });
+});
+
+describe('sports: how a result reads', () => {
+  const side = (score: string, over = {}) => ({ name: 'A', short: 'A', score, ...over });
+  const ended = (home: object, away: object, over: Partial<SportEvent> = {}) =>
+    game({ state: 'post', home: home as SportEvent['home'], away: away as SportEvent['away'], ...over });
+
+  it('greys who lost, never in a second leg, where the winner is who goes through', () => {
+    expect(loser(ended(side('2', { winner: true }), side('1')))).toBe('away');
+    expect(loser(ended(side('1'), side('1')))).toBeUndefined();
+    expect(loser(ended(side('3', { agg: 5 }), side('2', { agg: 7, winner: true })))).toBeUndefined();
+    expect(loser(ended(side('1', { pens: 4 }), side('1', { pens: 5, winner: true }), { how: 'pens' }))).toBe('home');
+  });
+
+  it("puts a scorer's goals together", () => {
+    const marks = { penalty: '(pen.)', 'own-goal': '(o.g.)' };
+    const list = [
+      { who: 'R. Højlund', clock: "15'" },
+      { who: 'G. Di Lorenzo', clock: "40'", kind: 'penalty' as const },
+      { who: 'R. Højlund', clock: "60'" },
+      { clock: "80'" },
+    ];
+    expect(scorers(list, marks)).toEqual(["Højlund 15', 60'", "Di Lorenzo 40' (pen.)", "80'"]);
+    expect(surname('Vinícius Júnior')).toBe('Vinícius Júnior');
+  });
+
+  it('splits the moments by period, each goal with the score it makes', () => {
+    const m = (kind: 'goal' | 'yellow', side: 'home' | 'away', period: number) => ({
+      kind,
+      side,
+      period,
+      clock: "1'",
+      who: 'A',
+    });
+    const got = timeline([m('goal', 'home', 1), m('yellow', 'away', 1), m('goal', 'away', 2), m('goal', 'away', 2)]);
+    expect(got.map((p) => p.map((x) => x.score))).toEqual([
+      ['1–0', undefined],
+      ['1–1', '1–2'],
+    ]);
+  });
+
+  it('shows a long table around the two sides', () => {
+    const table = Array.from({ length: 36 }, (_, i) => ({
+      id: `${i + 1}`,
+      rank: i + 1,
+      name: 'T',
+      played: 1,
+      diff: '0',
+      points: 1,
+    }));
+    expect(tableRows(table, ['1', '20']).map((r) => r?.rank)).toEqual([1, 2, 3, undefined, 18, 19, 20, 21, 22]);
+    expect(tableRows(table.slice(0, 20), ['1', '20'])).toHaveLength(20);
+  });
+
+  it("splits ESPN's clock for a row", () => {
+    expect(clockParts('Q3 - 4:12')).toEqual({ big: 'Q3', small: '4:12' });
+    expect(clockParts("67'")).toEqual({ big: "67'" });
   });
 });
 

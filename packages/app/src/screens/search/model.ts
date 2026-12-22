@@ -184,14 +184,20 @@ export interface ProgrammeResult {
 
 /** Every source's guide.search in parallel over [from, to), the hits `keep` accepts. Each maps to the first visible row
  *  of its channels (`all`: adult and hidden-group channels do not show), read from the list; `also` counts the other
- *  visible ones. The same programme on the same channel in two sources shows once. Best rank first, then on air at
+ *  visible ones; with `on`, the first it accepts. The same programme on the same channel in two sources shows once. Best rank first, then on air at
  *  `now`, then start. [] when `signal` aborted. */
 export async function programmeHits(
   data: readonly SourceLive[],
   all: LiveIndex,
   query: string,
   now: number,
-  window: { from: number; to: number; limit: number; keep?: (p: Programme) => boolean },
+  window: {
+    from: number;
+    to: number;
+    limit: number;
+    keep?: (p: Programme) => boolean;
+    on?: (c: Channel, p: Programme) => boolean;
+  },
   signal: AbortSignal,
 ): Promise<ProgrammeResult[]> {
   const per = await Promise.all(
@@ -204,11 +210,11 @@ export async function programmeHits(
       const found = await d.list.find(ids);
       let k = 0;
       const at = hits.map((h) => h.channelIds.map(() => found[k++]!).filter((pos) => shows(all, sid, pos)));
-      // Each hit's first channel read once, in list order: a page is read once, not once per hit.
+      // Each hit's first channel (with `on`, all of them) read once, in list order: a page is read once, not once per hit.
       const chans = new Map<number, Channel | undefined>();
       const firsts = at
         .filter((p) => p.length > 0)
-        .map((p) => p[0]!)
+        .flatMap((p) => (window.on ? p : p[0]!))
         .sort((x, y) => x - y);
       for (const pos of firsts) {
         if (chans.has(pos)) continue;
@@ -227,10 +233,12 @@ export async function programmeHits(
       const h = hits[i]!,
         places = at[i]!;
       if (!places.length) continue;
-      const c = chans.get(places[0]!);
+      const p = h.programme;
+      const c = window.on
+        ? places.map((pos) => chans.get(pos)).find((x) => x && window.on!(x, p))
+        : chans.get(places[0]!);
       if (!c) continue;
       const row: LiveRow = liveRow(d.source, c);
-      const p = h.programme;
       const key = `${p.start}|${foldText(p.title)}|${foldText(channelLabel(row.channel).name)}`;
       if (seen.has(key)) continue;
       seen.add(key);

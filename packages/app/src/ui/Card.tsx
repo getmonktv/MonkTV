@@ -22,6 +22,7 @@ import { Progress } from './Progress';
 import { CardFocus, Pressable, SINKS, usePress } from './press';
 import { font, tabular, OnMedia, color, media, motion, themed, useUi, type Ui } from './theme';
 import { SealNumber } from './SealNumber';
+import { Crest } from './Crest';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
@@ -43,8 +44,9 @@ export interface CardItem {
   progress?: number;
   /** A logo on stone instead of art (channels). */
   logo?: boolean;
-  /** Big text on stone instead of art, a small line under it (a game: its score and minute, or its start). */
-  face?: { big: string; small?: string };
+  /** Big text on stone instead of art, a small line under it (a game: its score and minute, or its start), its sides'
+   *  crests either side. */
+  face?: { big: string; small?: string; home?: string; away?: string };
   /** A stamp on the art, e.g. the localized "Live". */
   badge?: string;
   /** A wide card's title logo, drawn bottom-left over the art instead of the caption's title line. Not in Light: most
@@ -219,20 +221,26 @@ export const Card = memo(function Card({
     <View style={[st.art, size, item.logo || item.face ? { backgroundColor: media.stone } : null]}>
       {item.face ? (
         <>
-          <Text
-            numberOfLines={1}
-            style={[
-              font('700'),
-              {
-                fontSize: size.height * 0.26,
-                lineHeight: size.height * 0.34,
-                color: media.bone,
-                ...tabular,
-              },
-            ]}
-          >
-            {item.face.big}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {item.face.home ? <Crest uri={item.face.home} size={size.height * 0.24} dark /> : null}
+            <Text
+              numberOfLines={1}
+              style={[
+                font('700'),
+                {
+                  // "112–108" beside two crests.
+                  fontSize: size.height * (item.face.big.length > 5 ? 0.19 : 0.26),
+                  lineHeight: size.height * 0.34,
+                  marginHorizontal: u.size(8, 16),
+                  color: media.bone,
+                  ...tabular,
+                },
+              ]}
+            >
+              {item.face.big}
+            </Text>
+            {item.face.away ? <Crest uri={item.face.away} size={size.height * 0.24} dark /> : null}
+          </View>
           {item.face.small ? (
             <Text variant="caption" numberOfLines={1} style={{ color: media.ash }}>
               {item.face.small}

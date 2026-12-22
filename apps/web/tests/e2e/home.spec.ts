@@ -405,12 +405,13 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('card-home-sports-0')).toContainText(/Urano Uno/i);
     await expect(page.getByTestId('card-home-sports-0')).toContainText('1–0');
     await expect(page.getByTestId('card-home-sports-1')).toContainText('Owls – Foxes');
+    await expect(page.getByTestId('card-home-sports-1')).toContainText('104–98');
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'H15-home-sports');
     // No guide names the NBA game: its page opens.
     await page.getByTestId('card-home-sports-1').click();
     await expect(page.getByTestId('screen-match')).toBeVisible();
-    await expect(page.getByTestId('match-home')).toHaveText('Aurora Owls');
+    await expect(page.getByTestId('match-home')).toHaveText('Owls');
     await press(page, 'Escape', 1, 400);
     await expect(page.getByTestId('screen-home')).toBeVisible();
     await resetStats();

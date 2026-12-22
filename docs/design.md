@@ -578,16 +578,26 @@ What each component adds to that model (rest · focus · selected; pressed and d
   day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.
-- **Sport row** (dense, as a channel's): the score ("1–0", bold tabular; a long one, "112–108", a size down) or the
-  start ("5:15", its "PM" under it), and under it the minute (in the app's language: "Intervallo"), "Final" or why it
-  is not played (Postponed, Cancelled, Suspended, Delayed); the sides "Granito – Ebano" (or the event) over the competition (in the app's language where it has a name of its own: "Mondiali") · the session ("Gara") in text2; the channel that airs it as its logo plate and name, "+2" for the others. Headings Live
-  now, Later, Ended; a chip per sport. Focus inverts the row. The credit "Results: ESPN" under the list.
-- **Game page** (a pushed page, as a person's): centred, the competition in text2, the sides around the score
-  (display, bold tabular), Live and the minute; the channels as buttons (the first primary, with Play's glyph), else
-  "Find a channel". Then Line-ups: a pitch drawn in line2 on the surface (lengthways in 55% of the height on wide
+- **Days** (Sport): words at heading size with no stroke, the chosen one text 700, the others text2: beside the page's
+  title on wide screens, their own row above the chips on phones. Yesterday, Today, Tomorrow by name, the others "Sat 26".
+- **Sport row** (dense, as a channel's), three columns. When: the start (bold tabular, "PM" or "night" under it), the
+  minute, or in text2 "Final" and how it was won. The two sides one under the other, each crest (20 pt / 32 px, on the
+  page, no plate; its version for dark grounds at night and on an inverted row) · name · score, all scores in one column;
+  who lost in text2; on wide screens then what each did, in caption text2 (scorers and red cards, or the points per period). The
+  channel as its logo plate and name, "+2" for the others. A race shows its session over the first three. Headings: Your
+  teams, each competition (in the app's language where it has a name of its own) with one LIVE stamp while a game of it
+  is on, Next. Focus inverts the row. The credit "Results: ESPN" under the list.
+- **Game page** (a pushed page, as a person's): centred, the competition and the ground in text2, the sides around the score
+  (display, bold tabular; the hour before the start), mirrored: crest (48 pt / 88 px) by the score, then the name, its star outside; on phones the
+  name under the crest. A side is one control: OK or a tap follows it. Under it LIVE and the minute, or Final and its
+  date, how it was won, each side's scorers in two columns. The channels as buttons (the first primary, with Play's
+  glyph), else "Find a channel". Then the sections, their titles on the column's left edge, each one stop with the ring
+  off its text. Line-ups: a pitch drawn in line2 on the surface (lengthways in 55% of the height on wide
   screens, home on the left; upright on phones, home at the bottom), each starter a disc with the shirt number (home
   filled bone, away outlined) and the surname under it, each side's name and formation at its goal. Stats: the two
-  values at the ends, the name centred in text2, a track split bone/line2. Timeline: a line per goal, card or change, the minute as its value; focusable, so the remote walks the page.
+  values at the ends, the name centred in text2, a track split bone/line2; none for what neither side did. Timeline: the
+  minutes down the middle, each side's moments on its half, a goal bold with the score it makes, a hairline between
+  periods; no boxes. Table: the two sides in text 700, the others text2.
 - **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
   on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
   and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and
@@ -601,8 +611,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   numbers at rest: scan, fill in, tap Send), a caption that the phone must be on the TV's network (not a guest network
   or a VPN), and the TV's address as an outline chip to compare with the page's.
 - **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start
-  big (bold tabular, a quarter of the art's height) and under it the minute, the "PM" or the session; Live as the
-  live chip; the caption is the sides over the competition · the channel that airs it.
+  big (bold tabular, a quarter of the art's height; "112–108" a size down) between the two crests, and under it the
+  minute, the "PM" or the session; Live as the live chip; the caption is the sides over the competition · the channel
+  that airs it.
 - **List cover** (Library › Lists): the art of its newest title with the list's name and how many titles it holds in the
   scrim band; one or two flat plates (raised, line2 edge) peek above it as a stack, never shadows or turns.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.

@@ -29,18 +29,31 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   add-on knows opens a page made from what the add-on says (its videos as episodes) and plays from that add-on.
   Search shows such titles too, "From add-ons", from the add-ons that can search.
 - **Sport** is a section of the menu on wide screens and TVs and heads TV's categories there; on phones, where the bar
-  has no room for a fifth tab, TV opens with the words TV | Sport on top, so it is one tap from the bar: today's games and events of about fifty competitions (football's
-  leagues and cups, NBA, NFL, NHL, MLB, Formula 1, IndyCar, NASCAR, UFC, tennis, golf, rugby), playing first, then to
-  come, then ended, with a chip per sport. Every game shows, the ones the user's channels air first in each part: the
-  channel is found in the user's own guides (a programme that names both sides, or the competition, at that time), and
-  OK plays it as TV does. Held (a one-time tip says so), or OK on a game no guide names, opens the **game's page**:
-  the score, a button per channel that airs it (none: one that searches the channels for it), and for football the
-  line-ups drawn on a pitch, the stats (possession, shots, corners…) and a timeline (goals, cards, changes),
-  asked again every minute while it plays. A race weekend shows each session at its time. The games show
-  at once; their channels fill in as the guides answer. Results come from ESPN's public scoreboards, asked from the
-  device only while the page shows (a game on: every 30 seconds). Home has a **Sport row** too (after Favourite
-  channels, moved or hidden in Settings like any row), for users with a source of channels: what plays and what
-  starts within 12 hours, those their channels air first; a card plays its channel, or opens Sport on its game.
+  has no room for a fifth tab, TV opens with the words TV | Sport on top, so it is one tap from the bar. It is what a
+  fan opens to know what is on, who scored and where to watch it: the games and events of about sixty competitions
+  (football's leagues and cups, NBA, NFL, NHL, MLB, Formula 1, IndyCar, NASCAR, UFC, tennis, golf, rugby).
+  - **A day at a time**, from two days ago to six ahead, today first. A day goes from 6 to 6: a night game abroad
+    belongs to the evening before it.
+  - **The teams you follow come first**, then each competition once: those with a game on, then those the user's channels
+    show, then the most watched; in each, what plays, what is to come, what ended. A chip per sport. Today ends with
+    the next game of the followed football teams that have one within two weeks.
+  - **A row says how it went**: the score and the minute, the scorers and red cards (wide screens), the points per
+    period, penalties, extra time, the two legs' total; who lost is grey.
+  - **OK plays the channel that shows the game now** (found in the user's own guides: a programme that names both sides,
+    or the competition, at that time). Before that a channel shows something else, so OK opens the **game's page**, as
+    for any game no channel shows and any game held (a one-time tip says so).
+  - **The game's page**: the score with both crests, a star on each team to follow it (a one-time tip), the scorers, how
+    it was won, before it starts each side's last five results; a button per channel that shows it, the channel that
+    will, or one that searches the channels for it; a game that ended plays again from the archive of the channel that
+    aired it. Then, for football, the line-ups drawn on a pitch, the stats, a timeline and the league's table, asked
+    again every minute while it plays; for the others the points per period or set, basketball's best players, a race's
+    order, a card's fights.
+  - Results come from ESPN's public scoreboards, asked from the device only while the page shows (a game on: every 30
+    seconds). The games show at once; their channels fill in as the guides answer. Guides reach four days ahead, so the
+    last days of the row have no channels yet.
+  - Home has a **Sport row** too (after Favourite channels, moved or hidden in Settings like any row), for users with a
+    source of channels: what plays and what starts within 12 hours, the followed teams' games first, then those the
+    user's channels air; OK does as in Sport.
 
 ## Playing
 

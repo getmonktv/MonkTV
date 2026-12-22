@@ -7,14 +7,18 @@ import { View } from 'react-native';
 import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
 import type { Lineup } from '@monktv/catalog';
 import { Text, color, font, tabular, useUi } from '../../ui';
-import { spots } from './model';
+import { spots, surname } from './model';
 
-/** A pitch's size in metres, as drawn. */
-const LONG = 105,
-  WIDE = 68;
+/** A pitch's size in metres, as drawn: lengthways it is longer than a real one, so the names of two lines of players
+ *  do not touch. */
+const WIDE = 68;
+const long = (along: boolean): number => (along ? 126 : 105);
+/** How much wider than tall it is lengthways. */
+export const PITCH_RATIO = long(true) / WIDE;
 
 /** The markings, in metres, lengthways (x along the length). */
 function Markings({ along }: { along: boolean }): ReactElement {
+  const LONG = long(along);
   // Upright: x and y swap.
   const r = (x: number, y: number, w: number, h: number): ReactElement => (
     <Rect
@@ -62,8 +66,6 @@ function Markings({ along }: { along: boolean }): ReactElement {
   );
 }
 
-const surname = (name: string): string => name.split(' ').slice(-1)[0] ?? name;
-
 export const Pitch = memo(function Pitch({
   home,
   away,
@@ -80,9 +82,9 @@ export const Pitch = memo(function Pitch({
   const u = useUi();
   const along = !u.stacked;
   const w = width,
-    h = Math.round(along ? (width * WIDE) / LONG : (width * LONG) / WIDE);
+    h = Math.round(along ? width / PITCH_RATIO : (width * long(false)) / WIDE);
   const disc = u.size(26, 40);
-  const label = u.size(70, 120);
+  const label = u.size(70, 108);
   const teams: { lineup: Lineup; side: 'home' | 'away' }[] = [
     { lineup: home, side: 'home' },
     { lineup: away, side: 'away' },
@@ -135,7 +137,7 @@ export const Pitch = memo(function Pitch({
                 </Text>
               </View>
               <Text variant="caption" numberOfLines={1} style={{ marginTop: 2, color: color.bone }}>
-                {surname(player.name)}
+                {surname(player.short ?? player.name)}
               </Text>
             </View>
           );

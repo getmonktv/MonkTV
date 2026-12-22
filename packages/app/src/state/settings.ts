@@ -58,6 +58,8 @@ export interface Settings extends PickPrefs {
   trailers: boolean;
   /** Home's rows as the user arranged them, and the rows of their own. */
   home: HomePrefs;
+  /** The teams followed on Sport, by team key (screens/sports/model.ts `teamKey`): their games come first. */
+  teams: string[];
   /** The one-time hints this profile has seen (a gesture or a held press it could not guess), by id. */
   hints: string[];
 }
@@ -125,6 +127,7 @@ const DEFAULT_SETTINGS: Settings = {
   motion: true,
   trailers: true,
   home: {},
+  teams: [],
   hints: [],
 };
 

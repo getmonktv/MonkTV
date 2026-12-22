@@ -60,10 +60,11 @@ import { useAddonRows } from './addons';
 import { watchedIds } from '../browse/model';
 import { openSettings } from '../../shell/sections';
 import { usePullSearch } from '../../shell/pull';
-import { playLive, useNow } from '../../live/data';
+import { nowSec, playLive, useNow } from '../../live/data';
 import { useSportsDay } from '../sports/data';
-import { comingUp, useChannels } from '../sports/channels';
-import { localClock, startParts, today } from '../sports/model';
+import { comingUp, gamesOrder, useChannels } from '../sports/channels';
+import { clockParts, inDay, localClock, onIt, sportDay, startParts, surname } from '../sports/model';
+import { meetingName, teamName } from '../sports/names';
 import { strings as sportsStrings } from '../sports/strings';
 import { shellStrings } from '../../shell/strings';
 import { About, Billboard, BillboardArt } from './Billboard';
@@ -211,24 +212,29 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // Only with a source of channels: without one no game can be watched here.
   const withChannels = useSources((s) => s.entries.some((e) => canPlay(e) && !!e.offers?.channels));
   const wantSports = withChannels && order.some((e) => e.id === 'sports');
-  const day = useSportsDay(wantSports && top);
+  const sportsNow = useNow();
+  const sportsToday = sportDay(sportsNow * 1000);
+  const day = useSportsDay(sportsToday, wantSports && top);
   const [restedOnce, setRestedOnce] = useState(false);
   useEffect(
     () => (wantSports && !restedOnce ? atRest(() => setRestedOnce(true)) : undefined),
     [wantSports, restedOnce],
   );
-  const sportsNow = useNow();
   const sportsHour = Math.floor(sportsNow / 3600);
   const dayEvents = useMemo(() => {
     const out: SportEvent[] = [];
-    for (const list of day.byLeague.values()) for (const e of list) if (today(e, sportsHour * 3600_000)) out.push(e);
-    return out;
-  }, [day.byLeague, sportsHour]);
-  const { found: sportsFound, settled: sportsSettled } = useChannels(dayEvents, wantSports && top && restedOnce);
+    for (const list of day.byLeague.values()) for (const e of list) if (inDay(e, sportsToday, true)) out.push(e);
+    return comingUp(out, sportsHour * 3600_000);
+  }, [day.byLeague, sportsToday, sportsHour]);
+  const { found: sportsFound, settled: sportsSettled } = useChannels(
+    dayEvents,
+    sportsToday,
+    wantSports && top && restedOnce,
+  );
+  const teams = useSettings((s) => s.teams);
   const games = useMemo(
-    () => comingUp(dayEvents, sportsSettled, sportsNow * 1000).slice(0, SPORTS_MAX),
-    // The hour, not the clock: the list is picked again as games start and end (the scores re-render it).
-    [dayEvents, sportsSettled, sportsHour],
+    () => gamesOrder(dayEvents, sportsSettled, new Set(teams)).slice(0, SPORTS_MAX),
+    [dayEvents, sportsSettled, teams],
   );
   const sportsT = useStrings(sportsStrings);
   const sportsItems = useMemo(() => {
@@ -239,17 +245,32 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       const small = [s.small, part].filter(Boolean).join(' · ');
       return small ? { big: s.big, small } : { big: s.big };
     };
+    // As it plays: the score and the minute, a race's lap and its session, a golf tournament's leader.
+    const onNow = (e: SportEvent): { big: string; small?: string } => {
+      const clock = localClock(e.clock ?? '', lang);
+      if (e.home?.score && e.away?.score) return { big: `${e.home.score}–${e.away.score}`, small: clock };
+      const lead = e.end ? e.order?.[0] : undefined;
+      if (lead?.score) return { big: lead.score, small: surname(lead.who) };
+      const { big, small } = clockParts(clock);
+      const part = e.part ? (sportsT.parts[e.part] ?? e.part) : small;
+      return big ? { big, ...(part ? { small: part } : {}) } : startOf(e);
+    };
     return games.map((e): CardItem => {
       const ch = sportsFound.get(e.id)?.[0];
-      const scored = e.state === 'in' && e.home?.score !== undefined && e.away?.score !== undefined;
       const league = sportsT.leagues[e.league.id] ?? e.league.name;
       return {
         id: e.id,
-        title: e.home && e.away ? `${e.home.short} – ${e.away.short}` : e.name,
+        title:
+          e.home && e.away
+            ? `${teamName(e.home, lang)} – ${teamName(e.away, lang)}`
+            : e.meeting
+              ? meetingName(e.meeting, lang)
+              : e.name,
         sub: ch ? `${league} · ${nameAndQuality(ch.row.channel.name).name}` : league,
-        face: scored
-          ? { big: `${e.home!.score}–${e.away!.score}`, small: localClock(e.clock ?? '', lang) }
-          : startOf(e),
+        face: {
+          ...(e.state === 'in' ? onNow(e) : startOf(e)),
+          ...(e.home?.logo && e.away?.logo ? { home: e.home.logo, away: e.away.logo } : {}),
+        },
         badge: e.state === 'in' ? t.live : undefined,
       };
     });
@@ -598,10 +619,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (b.kind === 'sports') {
         const e = latest.current.games[pos];
         if (!e) return;
-        // A channel airs it: played as Sport plays it; else the game's page, which searches the channels for it.
-        const hits = latest.current.sportsFound.get(e.id);
+        // As in Sport: a channel shows it now, it plays; else the game's page.
+        const hits = (latest.current.sportsFound.get(e.id) ?? []).filter((r) => onIt(e, r, nowSec()));
         leave();
-        if (!hits?.length) return nav.push('match', { event: e.id });
+        if (!hits.length) return nav.push('match', { event: e.id });
         nav.push('player');
         playLive(hits[0]!.row.source, hits[0]!.row.channel, { zap: hits.map((h) => h.row) }, 'home');
         return;

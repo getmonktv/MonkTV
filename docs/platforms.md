@@ -89,7 +89,12 @@ scheme at start only while no other app has it: a choice the user made stays.
 
 **Sport's results** are the same on every build: ESPN's public scoreboards answer with `Access-Control-Allow-Origin: *`
 to any origin, `null` too (the TV builds' `file://` pages), with no key (checked 18 Dec 2026). Their terms do not
-allow automated use, and the API is undocumented: it may change or stop. Not shown anywhere: MotoGP, whose only
+allow automated use, and the API is undocumented: it may change or stop. Its traps (read on real answers, 22 Dec 2026): a day (`dates=20261222`) is
+New York's, and a range is refused (400); `soccer/all` holds every football game of a day, naming the competition only
+by its number in `uid` (`~l:730~`), and stops at 100 without `limit=500`; a postponed game says it ended 0–0; a second
+leg's `winner` is who goes through, not who won; rugby gives the points of each half or the running score, by game;
+tennis and golf answer with the whole tournament on any of its days. Crests come from its image resizer
+(`a.espncdn.com/combiner/i`), with a version for dark grounds (`500-dark`) that some teams lack. Not shown anywhere: MotoGP, whose only
 source (pulselive) has no CORS, so only a native build could ask it; other free APIs were refused (football-data.org's
 CORS names localhost only, TheSportsDB's free key stops after a few calls, Sofascore and FotMob answer 403).
 

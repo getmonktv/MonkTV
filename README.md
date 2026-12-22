@@ -42,7 +42,7 @@ add-ons) and it turns them into one library of movies, series and channels. It d
 - Two subtitle languages at once, one above the other, in the size, colour and background you choose.
 - Picture in picture on phones, tablets and computers.
 - TV guide (your provider's or any XMLTV link), catch-up, pause and rewind on live channels.
-- Sport: today's games, and which of your channels show them.
+- Sport: the day's games and results, your teams first, and which of your channels show them.
 - Search, by voice too, for movies, series, people and channels.
 - Home rows you choose, from TMDB, MDBList or your add-ons; a watchlist, favourites and your own lists.
 - Stremio add-ons install from their site or from the list in the app; torrents play through your own TorrServer.

@@ -153,13 +153,12 @@ export function upcomingDate(released: string | undefined, lang: Lang, now: Date
       ]);
 }
 
-/** A day: 'short' "mer 2 dic" / "Wed 2 Dec"; 'long' "mercoledì 2 dicembre" / "Wednesday 2 December". */
-export function formatDay(epochSeconds: number, lang: Lang, size: 'long' | 'short' = 'long'): string {
-  return dateParts(new Date(epochSeconds * 1000), lang, `w${size}`, { weekday: size, day: 'numeric', month: size }, [
-    'weekday',
-    'day',
-    'month',
-  ]);
+/** A day: 'day' "mer 2" / "Wed 2"; 'short' "mer 2 dic" / "Wed 2 Dec"; 'long' "mercoledì 2 dicembre" /
+ *  "Wednesday 2 December". */
+export function formatDay(epochSeconds: number, lang: Lang, size: 'long' | 'short' | 'day' = 'long'): string {
+  const d = new Date(epochSeconds * 1000);
+  if (size === 'day') return dateParts(d, lang, 'wd', { weekday: 'short', day: 'numeric' }, ['weekday', 'day']);
+  return dateParts(d, lang, `w${size}`, { weekday: size, day: 'numeric', month: size }, ['weekday', 'day', 'month']);
 }
 
 /** "1 h 58 min" / "58 min". */

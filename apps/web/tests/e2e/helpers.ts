@@ -162,6 +162,10 @@ const art = (url: string): string => {
   );
 };
 
+/** A team's crest: a shield of its own colour. */
+const crest = (id: number): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><path d="M12 8h56v32c0 18-14 28-28 34C26 68 12 58 12 40z" fill="hsl(${(id * 67) % 360},55%,42%)" stroke="#fff" stroke-width="4"/></svg>`;
+
 /** Answers a catalog request from the mock. The app may cancel it meanwhile (it left the screen): then nobody waits
  *  for the answer, and a failed fetch reaches the app as a failed request. */
 async function forward(r: Route, url: string): Promise<void> {
@@ -189,11 +193,17 @@ export async function offline(page: Page): Promise<void> {
     if (/\.png($|\?)/.test(url) || /\/logo\//.test(url)) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ status: 200, contentType: 'image/svg+xml', body: art(url) });
   });
+  // Crests: a shield of the team's own colour; one of them has none for a dark ground (ESPN lacks some).
+  await ctx.route(/^https:\/\/a\.espncdn\.com\//, (r) => {
+    const m = /\/(500|500-dark)\/(\d+)\.png/.exec(r.request().url());
+    if (!m || (m[1] === '500-dark' && m[2] === '12')) return r.fulfill({ status: 404, body: '' });
+    return r.fulfill({ status: 200, contentType: 'image/svg+xml', body: crest(Number(m[2])) });
+  });
   // Registered last, so it runs first (Playwright): it lets the routes above handle their hosts.
   await ctx.route(
     (u) =>
       !/^(https?:\/\/(localhost|127\.0\.0\.1)[:/]|data:|blob:)/.test(u.href) &&
-      !/^https:\/\/(api\.themoviedb\.org|image\.tmdb\.org|v3-cinemeta\.strem\.io|images\.metahub\.space|site\.api\.espn\.com)\//.test(
+      !/^https:\/\/(api\.themoviedb\.org|image\.tmdb\.org|v3-cinemeta\.strem\.io|images\.metahub\.space|site\.api\.espn\.com|a\.espncdn\.com)\//.test(
         u.href,
       ),
     (r) => r.abort('blockedbyclient'),
@@ -259,7 +269,16 @@ export async function finishSetup(page: Page): Promise<void> {
 /** The one-time hints (a held press, the player's gestures), already seen: a tip stays until closed and would cover
  *  what a test looks at. nav.spec.ts N3 shows one (pull-search) and closes it. */
 export const SEEN_HINTS = {
-  hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys', 'pull-search', 'sports-hold'],
+  hints: [
+    'home-hold',
+    'tv-hold',
+    'player-gestures',
+    'order-hold',
+    'live-keys',
+    'pull-search',
+    'sports-hold',
+    'team-star',
+  ],
 };
 
 /** The device's one profile, its first run done: a returning user with nothing else saved. */

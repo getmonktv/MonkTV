@@ -78,9 +78,15 @@ test.describe('phone', () => {
     await page.getByTestId('tv-to-sport').click();
     await expect(page.getByTestId('screen-sports')).toBeVisible();
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('sports-name-0')).toHaveText('Granito – Ebano');
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Granito');
     await expect(page.getByTestId('sports-back')).toHaveCount(0);
     await shot(page, 'T20b-sports-phone');
+    // Tomorrow, one tap away; TV and back keep it.
+    await page.getByTestId('sports-day-1').click();
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Salvia');
+    await shot(page, 'T20b-sports-phone-tomorrow');
+    await page.getByTestId('sports-day-0').click();
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Granito');
     await page.getByTestId('tv-to-tv').click();
     await expect(page.getByTestId('tv-tile-all')).toBeVisible();
     // Sport shows no video: the preview playing when the word is tapped closes, nothing plays behind it.
@@ -112,11 +118,16 @@ test.describe('phone', () => {
     await row.dispatchEvent('touchstart', { touches: [finger], targetTouches: [finger], changedTouches: [finger] });
     await expect(page.getByTestId('screen-match')).toBeVisible();
     await expect(page.getByTestId('match-player-home')).toHaveCount(11);
+    await expect(page.getByTestId('match-score')).toHaveText('1–0');
     const pitch = (await page.getByTestId('match-pitch').boundingBox())!;
     expect(pitch.height).toBeGreaterThan(pitch.width);
     await shot(page, 'T21b-match-phone');
     await page.getByTestId('match-pitch').scrollIntoViewIfNeeded();
     await shot(page, 'T21b-match-phone-pitch');
+    await page.getByTestId('match-moments-1').scrollIntoViewIfNeeded();
+    await shot(page, 'T21b-match-phone-moments');
+    await page.getByTestId('match-table-row').last().scrollIntoViewIfNeeded();
+    await shot(page, 'T21b-match-phone-table');
   });
 
   test('T1b. @phone a held category opens its menu; a tap outside closes it', async ({ page }) => {
@@ -376,7 +387,7 @@ async function toButton(page: Page, id: string, key: 'ArrowLeft' | 'ArrowRight')
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('T20. Sport heads the categories: the day by the remote, live first, the game a guide names first; OK plays its channel, on a game no guide names opens its page, which searches the channels for it', async ({
+  test('T20. Sport heads the categories: the day by the remote, its competitions with a game on first; OK plays the channel that shows a game, on another opens its page, which searches the channels for it', async ({
     page,
   }) => {
     await openApp(page);
@@ -388,27 +399,37 @@ test.describe('TV', () => {
     await expect.poll(() => focusedTestId(page)).toBe('live-rail-sport');
     await press(page, 'Enter', 1, 600);
     await expect(page.getByTestId('screen-sports')).toBeVisible();
-    // Playing first, then to come, then ended; in each, the games the user's guides air first: the mock guide airs the
-    // Serie A one ('Serie A: Granito - Ebano'), so it comes before the NBA's, which started earlier.
+    // Serie A, its games playing, to come, ended; the mock guide airs the first ('Serie A: Granito - Ebano'). Then the
+    // NBA, on too; then what starts later.
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('sports-name-0')).toHaveText('Granito – Ebano');
-    await expect(page.getByTestId('sports-name-1')).toHaveText('Owls – Foxes');
+    const homes = ['Granito', 'Lavanda', 'Mirto', 'Owls'];
+    for (let i = 0; i < homes.length; i++) await expect(page.getByTestId(`sports-home-${i}`)).toHaveText(homes[i]!);
     await expect.poll(() => focusedTestId(page)).toMatch(/^sports-row-[01]$/);
-    await expect(page.getByTestId('sports-big-0')).toHaveText('1–0');
-    await expect(page.getByTestId('sports-row-0')).toContainText("67'");
-    await expect(page.getByTestId('sports-list')).toContainText('Granito Grand Prix');
-    await expect(page.getByTestId('sports-list')).toContainText('Mirto – Quarzo');
+    await expect(page.getByTestId('sports-score-home-0')).toHaveText('1');
+    await expect(page.getByTestId('sports-score-away-0')).toHaveText('0');
+    await expect(page.getByTestId('sports-time-0')).toHaveText("67'");
+    await expect(page.getByTestId('sports-row-2')).toContainText("Noce 12', 58'");
+    await expect(page.getByTestId('sports-score-home-3')).toHaveText('104');
+    await expect(page.getByTestId('sports-head-racing/f1/Granito Grand Prix')).toBeAttached();
     await shot(page, 'T20-sports');
     // A sport's chip leaves its events only.
     await page.getByTestId('sports-chip-basketball').click();
-    await expect(page.getByTestId('sports-name-0')).toHaveText('Owls – Foxes');
-    await expect(page.getByTestId('sports-name-1')).toHaveCount(0);
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Owls');
+    await expect(page.getByTestId('sports-home-1')).toHaveCount(0);
+    await page.getByTestId('sports-chip-motor').click();
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Race');
+    await expect(page.getByTestId('sports-order-1')).toContainText('1 Rovere');
+    await page.getByTestId('sports-row-1').click();
+    await expect(page.getByTestId('match-result-0')).toContainText('Betulla');
+    await shot(page, 'T20-race');
+    await press(page, 'Escape', 1, 300);
     await page.getByTestId('sports-chip-all').click();
     // A game no guide names: its page, whose button searches the channels for it; nothing plays; Back comes back.
     await resetStats();
-    await page.locator('[data-testid^="sports-row-"]', { hasText: 'Lavanda – Felce' }).click();
+    await page.getByTestId('sports-row-1').click();
     await expect(page.getByTestId('screen-match')).toBeVisible();
     await expect(page.getByTestId('match-home')).toHaveText('Lavanda');
+    await shot(page, 'T20-match-to-come');
     await page.getByTestId('match-find').click();
     await expect(page.getByTestId('screen-search')).toBeVisible();
     await expect(page.getByTestId('search-input')).toHaveValue('Lavanda');
@@ -424,42 +445,133 @@ test.describe('TV', () => {
     expect((await stats()).streamOpens).toBe(1);
   });
 
-  test('T21. Sport: OK held on a game opens its page: the score, the channel to watch it on, the line-ups on a pitch, the numbers and what happened; Watch plays it', async ({
+  test('T21. Sport: OK held on a game opens its page: the score, who scored, the channel to watch it on, the line-ups on a pitch, the numbers, what happened, the table; Watch plays it', async ({
     page,
   }) => {
     await openApp(page);
     await addPanel(page);
     await openSection(page, 'sports');
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('sports-name-0')).toHaveText('Granito – Ebano');
     await press(page, 'ArrowRight', 1, 300);
     for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'sports-row-0'; i++) await press(page, 'ArrowUp', 1, 200);
     await expect.poll(() => focusedTestId(page)).toBe('sports-row-0');
     await holdOk(page);
     await expect(page.getByTestId('screen-match')).toBeVisible();
     await expect(page.getByTestId('match-score')).toHaveText('1–0');
-    await expect(page.getByTestId('match-home')).toHaveText('Granito FC');
+    await expect(page.getByTestId('match-home')).toHaveText('Granito');
     await expect(page.getByTestId('match-status')).toHaveText("67'");
+    await expect(page.getByTestId('match-marks')).toHaveText("Granito 23'");
     // The line-ups: 11 a side on the pitch.
     await expect(page.getByTestId('match-pitch')).toBeVisible();
     await expect(page.getByTestId('match-player-home')).toHaveCount(11);
     await expect(page.getByTestId('match-player-away')).toHaveCount(11);
     await expect(page.getByTestId('match-pitch')).toContainText('Granito · 4-3-3');
     await expect(page.getByTestId('match-stat').first()).toContainText('Possession');
-    await expect(page.getByTestId('match-moment-0')).toContainText('Mario Granito');
-    await expect(page.getByTestId('match-moment-2')).toContainText('On for Ivo Salice');
+    await expect(page.getByTestId('match-moment').nth(0)).toContainText('assist Abete');
+    await expect(page.getByTestId('match-moment').nth(2)).toContainText('for Salice');
+    await expect(page.getByTestId('match-table-row')).toHaveCount(20);
     await expect.poll(() => focusedTestId(page)).toBe('match-watch-0');
     await shot(page, 'T21-match');
-    // Down walks what happened; the page follows.
-    await press(page, 'ArrowDown', 3, 250);
-    await expect.poll(() => focusedTestId(page)).toBe('match-moment-2');
-    await shot(page, 'T21-match-moments');
-    await press(page, 'ArrowUp', 4, 250);
+    // Down reads the page a section at a time, none taller than the screen; the last row of the table is seen whole.
+    const stops = ['lineups', 'stats', 'moments-0', 'moments-1', 'table-0', 'table-1'];
+    for (const s of stops) {
+      await press(page, 'ArrowDown', 1, 450);
+      await expect.poll(() => focusedTestId(page)).toBe(`match-${s}`);
+      await shot(page, `T21-match-${s}`);
+      const box = (await page.getByTestId(`match-${s}`).boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(1080);
+    }
+    await press(page, 'ArrowUp', stops.length, 300);
+    await expect.poll(() => focusedTestId(page)).toBe('match-watch-0');
     await resetStats();
     await press(page, 'Enter', 1, 600);
     await expect(page.getByTestId('screen-player')).toBeVisible();
     await expectVideoPlays(page, 1);
     expect((await stats()).streamOpens).toBe(1);
+  });
+
+  test('T22. Sport by the remote: the other days, up from the list; a day with no games keeps the focus on its name', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'sports');
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Granito');
+    const to = async (key: string, id: string): Promise<void> => {
+      for (let i = 0; i < 6 && (await focusedTestId(page)) !== id; i++) await press(page, key, 1, 250);
+      expect(await focusedTestId(page)).toBe(id);
+    };
+    await press(page, 'ArrowRight', 1, 300);
+    // Up: the sports, then the days, on today's.
+    await to('ArrowUp', 'sports-chip-all');
+    await to('ArrowUp', 'sports-day-0');
+    await press(page, 'ArrowRight', 1, 250);
+    await press(page, 'Enter', 1, 500);
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Salvia');
+    await expect(page.getByTestId('sports-day-1')).toHaveAttribute('aria-selected', 'true');
+    // Yesterday: a cup game won on penalties, who lost in grey; one put off, with no score.
+    await to('ArrowLeft', 'sports-day--1');
+    await press(page, 'Enter', 1, 500);
+    const row = (home: string) => page.locator('[data-testid^="sports-row-"]', { hasText: home });
+    await expect(row('Mirto')).toContainText('On pens');
+    await expect(row('Mirto')).toContainText('(5)');
+    await expect(row('Quarzo')).toContainText('Postponed');
+    await expect(row('Quarzo').locator('[data-testid^="sports-score-home"]')).toHaveText('');
+    await press(page, 'ArrowDown', 1, 400);
+    await shot(page, 'T22-sports-yesterday');
+    await to('ArrowUp', 'sports-day--1');
+    // Three days on: nothing.
+    await to('ArrowRight', 'sports-day-3');
+    await press(page, 'Enter', 1, 500);
+    await expect(page.getByTestId('sports-empty')).toBeVisible();
+    expect(await focusedTestId(page)).toBe('sports-day-3');
+    await shot(page, 'T22-sports-empty');
+  });
+
+  test('T23. Sport: a star on a team puts its games first, its next one last; it is still there after a restart', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'sports');
+    await expect(page.getByTestId('sports-home-1')).toHaveText('Lavanda');
+    await page.getByTestId('sports-row-1').click();
+    await page.getByTestId('match-star-home').click();
+    await expect(page.getByTestId('match-star-home')).toHaveAttribute('aria-label', 'Stop following Lavanda');
+    await shot(page, 'T23-star');
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Lavanda');
+    // Salvia plays tomorrow: today its game closes the list.
+    await page.getByTestId('sports-day-1').click();
+    await page.getByTestId('sports-row-0').click();
+    await expect(page.getByTestId('match-home')).toHaveText('Salvia');
+    await page.getByTestId('match-star-home').click();
+    await press(page, 'Escape', 1, 400);
+    await page.getByTestId('sports-day-0').click();
+    await expect(page.getByTestId('sports-head-next')).toBeAttached({ timeout: 10_000 });
+    await shot(page, 'T23-your-teams');
+    await page.reload();
+    await openSection(page, 'sports');
+    await expect(page.getByTestId('sports-head-yours')).toHaveText('Your teams');
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Lavanda');
+  });
+
+  test('T24. Sport: a game that ended plays again from the archive of the channel that aired it', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'sports');
+    await page.getByTestId('sports-day--1').click();
+    const row = page.locator('[data-testid^="sports-row-"]', { hasText: 'Mirto' });
+    await expect(row.locator('[data-testid^="sports-channel-of-"]')).toBeVisible({ timeout: 30_000 });
+    await row.click();
+    await expect(page.getByTestId('match-how')).toHaveText('Salvia win 5–4 on penalties');
+    await shot(page, 'T24-ended');
+    await resetStats();
+    await page.getByTestId('match-again').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expect.poll(async () => (await stats()).streamOpens).toBe(1);
+    await expectVideoPlays(page, 1);
   });
 
   test('T9. a one-time tip stays until a key, which still does its own job; seen only then', async ({ page }) => {

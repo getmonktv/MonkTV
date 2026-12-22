@@ -1,14 +1,15 @@
-// The user's channels that air the day's events, found in their own guides (model's channelsFor), shared by Sport and
-// Home's Sport row: one search at a time, kept while the app runs.
+// The user's channels that air a day's events, found in their own guides (model's channelsFor), shared by Sport, a
+// game's page and Home's Sport row: one search at a time, kept while the app runs.
 import { useEffect, useState } from 'react';
 import type { SportEvent } from '@monktv/catalog';
 import { useLatest } from '../../nav';
 import { nowSec, startLive, useLive, useNow } from '../../live/data';
 import type { ProgrammeResult } from '../search/model';
-import { channelsFor, dayOrder } from './model';
+import { channelsFor, isFollowed } from './model';
 
 export type Found = ReadonlyMap<string, readonly ProgrammeResult[]>;
 const NONE: Found = new Map();
+/** Home's row looks this far ahead. */
 const AHEAD_MS = 12 * 3600_000;
 
 /** Each guide's identity: a sync gives a new one, so the channels are found again. */
@@ -20,66 +21,94 @@ const guideId = (g: object): number => {
   return n;
 };
 
-/** The last search's channels, kept while the app runs: back from the player, the order is the one left. */
-let lastFound: Found = NONE;
-/** Every event's channels found this hour, whichever search found them (the match page shows them). */
-const known = new Map<string, readonly ProgrammeResult[]>();
-export const channelsKnown = (id: string): readonly ProgrammeResult[] | undefined => known.get(id);
+/** What was found for each event, and in what (its guides, whether it had ended): searched again when that changes. */
+const known = new Map<string, { of: string; hits: readonly ProgrammeResult[] }>();
+/** A few days' events. */
+const KNOWN_MAX = 500;
+const remember = (id: string, of: string, hits: readonly ProgrammeResult[]): void => {
+  known.delete(id);
+  known.set(id, { of, hits });
+  if (known.size > KNOWN_MAX) for (const old of known.keys()) return void known.delete(old);
+};
+export const channelsKnown = (id: string): readonly ProgrammeResult[] => known.get(id)?.hits ?? [];
 
-/** The channels that air each event that plays or starts within 12 hours, found once per hour, per day's events and
- *  per guide, one event after another (a slow TV keeps its keys). `found` fills in as they come; `settled` is the last
- *  complete search's, what orders the rows. An event whose search fails has none. Nothing is searched while `on` is
- *  false. */
-export function useChannels(events: readonly SportEvent[], on = true): { found: Found; settled: Found } {
+const ORDER = { in: 0, pre: 1, post: 2 } as const;
+
+/** The channels that air each event of `day` (its local midnight); for one that ended, those that still keep it. One
+ *  event after another (a slow TV keeps its keys), what plays first. `found` fills in as they come; `settled`, what
+ *  orders the rows, once those not ended yet are done. An event whose search fails has none. Nothing is searched while
+ *  `on` is false. */
+export function useChannels(events: readonly SportEvent[], day: number, on = true): { found: Found; settled: Found } {
   const { data, all } = useLive();
-  const now = useNow();
-  const want = events.filter(
-    (e) =>
-      e.off !== 'postponed' &&
-      e.off !== 'canceled' &&
-      (e.state === 'in' || (e.state === 'pre' && e.start - now * 1000 < AHEAD_MS)),
-  );
-  const guides = data.sources.filter((d) => d.guide).map((d) => `${d.source.entry.id}:${guideId(d.guide!)}`);
-  const key = on ? `${want.map((e) => e.id).join()}|${Math.floor(now / 3600)}|${guides.join()}` : '';
+  const hour = Math.floor(useNow() / 3600);
+  const want = events.filter((e) => e.off !== 'postponed' && e.off !== 'canceled');
+  const guides = data.sources
+    .filter((d) => d.guide)
+    .map((d) => `${d.source.entry.id}:${guideId(d.guide!)}`)
+    .join();
+  // A tournament's channel is the one that shows it now.
+  const stamp = (e: SportEvent): string => `${guides}|${e.state === 'post'}|${e.end ? hour : ''}`;
+  const key = on ? want.map((e) => `${e.id}|${stamp(e)}`).join() : '';
   const latest = useLatest({ want, data, all });
   // The channels and guides load the first time something needs them (TV need not have opened).
   useEffect(() => {
     if (on) startLive();
   }, [on]);
-  const [state, setState] = useState<{ found: Found; settled: Found }>({ found: lastFound, settled: lastFound });
+  const [state, setState] = useState<{ found: Found; settled: Found }>(() => {
+    const found = new Map(want.map((e) => [e.id, channelsKnown(e.id)]));
+    return { found, settled: found };
+  });
   useEffect(() => {
     const { want: list, data: d, all: a } = latest.current;
     if (!key) return undefined;
-    if (!guides.length || !list.length) {
-      lastFound = NONE;
+    if (!guides) {
       setState({ found: NONE, settled: NONE });
       return undefined;
     }
     const ctl = new AbortController();
+    const found = new Map(list.map((e) => [e.id, channelsKnown(e.id)]));
+    const todo = list
+      .filter((e) => known.get(e.id)?.of !== stamp(e))
+      .sort((x, y) => ORDER[x.state] - ORDER[y.state] || x.start - y.start);
+    const settles = (rest: readonly SportEvent[]): boolean => !rest.some((e) => e.state !== 'post');
+    const show = (settled: boolean): void =>
+      setState((s) => {
+        const now = new Map(found);
+        return { found: now, settled: settled ? now : s.settled };
+      });
+    show(settles(todo));
     void (async () => {
-      const found = new Map<string, readonly ProgrammeResult[]>();
-      for (const e of list) {
-        const hits = await channelsFor(e, d.sources, a, nowSec(), ctl.signal).catch(() => []);
+      for (let i = 0; i < todo.length; i++) {
+        const e = todo[i]!;
+        const now = nowSec();
+        const hits = await channelsFor(e, d.sources, a, day, now, ctl.signal).catch(() => []);
         if (ctl.signal.aborted) return;
+        remember(e.id, stamp(e), hits);
         found.set(e.id, hits);
-        known.set(e.id, hits);
-        setState((s) => ({ ...s, found: new Map([...s.found, [e.id, hits]]) }));
+        show(settles(todo.slice(i + 1)));
       }
-      lastFound = found;
-      setState({ found, settled: found });
     })();
     return () => ctl.abort();
   }, [key]);
   return state;
 }
 
-/** Home's Sport row: what plays and what starts within 12 hours (nothing put off), playing first, yours first. */
-export function comingUp(events: readonly SportEvent[], settled: Found, now: number): SportEvent[] {
-  const near = events.filter(
+/** Home's Sport row: what plays and what starts within 12 hours (nothing put off). */
+export const comingUp = (events: readonly SportEvent[], now: number): SportEvent[] =>
+  events.filter(
     (e) =>
       e.off !== 'postponed' &&
       e.off !== 'canceled' &&
       (e.state === 'in' || (e.state === 'pre' && e.start - now < AHEAD_MS)),
   );
-  return dayOrder(near, (e) => !!settled.get(e.id)?.length);
+
+/** Its order: playing first, then the followed teams' games, then those on the user's channels, then by start. */
+export function gamesOrder(events: readonly SportEvent[], settled: Found, teams: ReadonlySet<string>): SportEvent[] {
+  const rank = new Map(
+    events.map((e) => [
+      e.id,
+      (e.state === 'in' ? 0 : 4) + (isFollowed(e, teams) ? 0 : 2) + (settled.get(e.id)?.length ? 0 : 1),
+    ]),
+  );
+  return events.slice().sort((a, b) => rank.get(a.id)! - rank.get(b.id)! || a.start - b.start);
 }

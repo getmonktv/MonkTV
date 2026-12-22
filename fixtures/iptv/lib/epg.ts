@@ -46,6 +46,10 @@ export function channelTable(cat: Catalog) {
  *  started 67 minutes ago), from an hour before the anchor to two after, in place of what it had. */
 const MATCH_CHANNEL = 2;
 const MATCH_TITLE = 'Serie A: Granito - Ebano';
+/** The channel with an archive that aired yesterday's cup game (the same scoreboard's Mirto - Salvia, 24 hours before
+ *  the anchor). */
+const CUP_CHANNEL = 4;
+const CUP_TITLE = 'Coppa Italia: Mirto - Salvia';
 
 /**
  * Programmes of XMLTV channel x in [from, to) (epoch seconds), sorted by start, defects included when
@@ -53,11 +57,12 @@ const MATCH_TITLE = 'Serie A: Granito - Ebano';
  */
 function programmes(cat: Catalog, x: number, from: number, to: number, defects = true) {
   const out = schedule(cat, x, from, to, defects);
-  if (x !== MATCH_CHANNEL) return out;
-  const start = cat.anchor - 3600,
-    stop = cat.anchor + 2 * 3600;
+  if (x !== MATCH_CHANNEL && x !== CUP_CHANNEL) return out;
+  const live = x === MATCH_CHANNEL;
+  const start = cat.anchor - (live ? 3600 : 86400 + 900),
+    stop = start + 3 * 3600;
   const kept = out.filter((p) => p.stop <= start || p.start >= stop);
-  if (stop > from && start < to) kept.push({ start, stop, title: MATCH_TITLE, desc: '', k: -1 });
+  if (stop > from && start < to) kept.push({ start, stop, title: live ? MATCH_TITLE : CUP_TITLE, desc: '', k: -1 });
   return kept.sort((a, b) => a.start - b.start);
 }
 

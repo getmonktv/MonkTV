@@ -195,19 +195,25 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
  *  phones, 10 px on wide screens, in the text colour); a 1 px line on a TV. */
 export function PageTitle({
   title,
+  right,
   style,
   testID,
 }: {
   title: string;
+  /** On the title's line, over the rule (Sport's days). */
+  right?: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }): ReactElement {
   const u = useUi();
   return (
     <View style={style}>
-      <Text variant="title" numberOfLines={1} accessibilityRole="header" testID={testID}>
-        {title}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text variant="title" numberOfLines={1} accessibilityRole="header" testID={testID} style={{ flexShrink: 1 }}>
+          {title}
+        </Text>
+        {right}
+      </View>
       {u.tv ? (
         <View style={{ height: 1, marginTop: u.px(12), backgroundColor: color.hairline }} />
       ) : (
