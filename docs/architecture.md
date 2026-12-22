@@ -619,8 +619,8 @@ versions.
   Browse: the type; anything else everything); a page publishes a finer one with `useSearchScope` (Browse's side, a
   phone's TV category page), read from
   `nav.top()` by `scopeHere` (the pull-down). Every search runs whatever the scope (catalog, people, channels,
-  guide, the user's lists), so the scope only orders and filters what shows and "Also in" (`alsoIn`) counts the
-  rest; Movies and Series also ask the catalog for that type (`Catalog.search(q, signal, type)`: fuller than the
+  guide, the user's lists), so the scope only orders and filters what shows and "Also in" (`alsoIn`) names the
+  others that found something; Movies and Series also ask the catalog for that type (`Catalog.search(q, signal, type)`: fuller than the
   mixed answer), Channels from a category ranks a typed number, then the category's channels, then the rest
   (`scopeChannels`). Recent searches live per scope (`recentSuffix`: everything keeps the old key). The type switch's
   Channels (`FilterChips` `channels`, shown where an enabled source's `offers.channels`) sets the Channels scope; a
