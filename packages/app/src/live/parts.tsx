@@ -145,8 +145,9 @@ const MONO = {
   justifyContent: 'center',
 } as const;
 
-/** A channel's name without the provider prefix ("IT| AURORA UNO" → AURORA UNO), and the prefix as a small badge
- *  unless every row has it (`tag` false). */
+/** A channel's name without the provider prefix ("IT| AURORA UNO" → AURORA UNO) and its quality ("Rai 1 FHD"), then
+ *  both as chips, unless every row has them (`tag` false). The name comes first: a chip that would cut it wraps to a
+ *  second line, which is clipped. */
 export const ChannelName = memo(function ChannelName({
   name,
   tag = true,
@@ -164,22 +165,22 @@ export const ChannelName = memo(function ChannelName({
 }): ReactElement {
   const u = useUi();
   const l = channelLabel(name);
-  // "Rai 1 FHD": the name, its quality as a chip beside the country's.
   const shown = nameAndQuality(l.name);
+  const text = (
+    <Text variant={variant} tone={tone} numberOfLines={1} style={[{ flexShrink: 1 }, bold ? font('600') : null, style]}>
+      {shown.name}
+    </Text>
+  );
+  // The quality first: where one chip fits, it is the one that tells two channels of a name apart.
+  const chips = tag ? [shown.quality, l.tag].filter(Boolean) : [];
+  if (!chips.length) return text;
+  const height = Math.max(u.chip, u.type[variant].lineHeight as number);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-      <Text
-        variant={variant}
-        tone={tone}
-        numberOfLines={1}
-        style={[{ flexShrink: 1 }, bold ? font('600') : null, style]}
-      >
-        {shown.name}
-      </Text>
-      {tag && l.tag ? <Chip label={l.tag} tone="outline" style={{ marginLeft: u.size(6, 12) }} /> : null}
-      {tag && shown.quality ? (
-        <Chip label={shown.quality} tone="outline" style={{ marginLeft: u.size(6, 12) }} />
-      ) : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, height, overflow: 'hidden' }}>
+      <View style={{ height, justifyContent: 'center', maxWidth: '100%' }}>{text}</View>
+      {chips.map((c) => (
+        <Chip key={c} label={c!} tone="outline" style={{ marginLeft: u.size(6, 12), alignSelf: 'center' }} />
+      ))}
     </View>
   );
 });

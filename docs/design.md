@@ -536,7 +536,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   inverted, as dense rows. **Channel logo plate**: raised + line edge; also before the
   channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star, in the lists
   and the guide's channel cells. A name's trailing quality marks (FHD, UHD, HEVC…) leave the name for an outline chip,
-  as its country prefix does, wherever the name shows (lists, the guide grid; plain text drops them).
+  as its country prefix does, wherever the name shows (lists, the guide grid; plain text drops them): the quality,
+  then the country; a chip that would cut the name is left out.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
 - **Word switch** (`WordSwitch`, Browse's Movies | Series, a phone's TV | Sport):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
