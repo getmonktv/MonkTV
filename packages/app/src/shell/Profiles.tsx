@@ -17,6 +17,7 @@ import {
   Icon,
   Lockup,
   Text,
+  Ring,
   TextField,
   color,
   useUi,
@@ -118,31 +119,37 @@ export function ProfilePicker(): ReactElement {
             focusKey={tileKey(p.id)}
             testID={tileKey(p.id)}
             label={profileName(p, t.main)}
-            ringRadius={tile.borderRadius + u.ringGap}
             onPress={() => choose(p)}
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
-            <Avatar profile={p} size={side} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(10, 20) }}>
-              {p.pin ? (
-                <View style={{ marginRight: u.size(4, 8) }} accessibilityLabel={t.locked}>
-                  <Icon name="lock" size={u.size(16, 28)} color={color.ash} />
+            {(focused) => (
+              <>
+                <View style={{ width: side, height: side }}>
+                  <Avatar profile={p} size={side} />
+                  <Ring u={u} radius={tile.borderRadius + u.ringGap} on={focused} />
                 </View>
-              ) : null}
-              <Text variant="heading" numberOfLines={2} style={{ flexShrink: 1, textAlign: 'center' }}>
-                {profileName(p, t.main)}
-              </Text>
-            </View>
-            {p.kids ? (
-              <Text variant="caption" tone="ash">
-                {t.kids}
-              </Text>
-            ) : null}
-            {picked === p.id ? (
-              <View style={{ marginTop: u.size(8, 16) }}>
-                <Busy size={u.size(24, 40)} />
-              </View>
-            ) : null}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(10, 20) }}>
+                  {p.pin ? (
+                    <View style={{ marginRight: u.size(4, 8) }} accessibilityLabel={t.locked}>
+                      <Icon name="lock" size={u.size(16, 28)} color={color.ash} />
+                    </View>
+                  ) : null}
+                  <Text variant="heading" numberOfLines={2} style={{ flexShrink: 1, textAlign: 'center' }}>
+                    {profileName(p, t.main)}
+                  </Text>
+                </View>
+                {p.kids ? (
+                  <Text variant="caption" tone="ash">
+                    {t.kids}
+                  </Text>
+                ) : null}
+                {picked === p.id ? (
+                  <View style={{ marginTop: u.size(8, 16) }}>
+                    <Busy size={u.size(24, 40)} />
+                  </View>
+                ) : null}
+              </>
+            )}
           </Focusable>
         ))}
         {canAdd ? (
@@ -150,21 +157,27 @@ export function ProfilePicker(): ReactElement {
             focusKey={ADD}
             testID={ADD}
             label={t.add}
-            ringRadius={tile.borderRadius + u.ringGap}
             onPress={add}
             style={{ alignItems: 'center', margin: gap / 2, width: side + gap }}
           >
-            <View style={[tile, { borderWidth: 1, borderColor: color.line2 }]}>
-              <Icon name="plus" size={Math.round(side * 0.36)} color={color.bone} />
-            </View>
-            <Text
-              variant="heading"
-              tone="ash"
-              numberOfLines={2}
-              style={{ marginTop: u.size(10, 20), textAlign: 'center' }}
-            >
-              {t.add}
-            </Text>
+            {(focused) => (
+              <>
+                <View style={{ width: side, height: side }}>
+                  <View style={[tile, { borderWidth: 1, borderColor: color.line2 }]}>
+                    <Icon name="plus" size={Math.round(side * 0.36)} color={color.bone} />
+                  </View>
+                  <Ring u={u} radius={tile.borderRadius + u.ringGap} on={focused} />
+                </View>
+                <Text
+                  variant="heading"
+                  tone="ash"
+                  numberOfLines={2}
+                  style={{ marginTop: u.size(10, 20), textAlign: 'center' }}
+                >
+                  {t.add}
+                </Text>
+              </>
+            )}
           </Focusable>
         ) : null}
       </FocusGroup>

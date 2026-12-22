@@ -497,8 +497,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   "−0:42". NOW: Seal, Night numerals; the now-line 2 px Seal; off-window, the Ruler's chevron in text colour.
 - **Card / poster**: art, radius print, line edge (mount on Paper) · ring + ×1.05; TV opens at rest into its 16:9 card
   as today · watched: check disc. **Title note** ("12 mar", "No source"): scrim pill, Paper caption, bottom left.
-- **Avatar and Add tiles**, the avatar rows' tiles: card rules (ring + ×1.05); the Add tile has a line2 edge;
-  the chosen one a 1.5 px text edge. **Photo**: raised fill, line2 edge, the `upload` glyph in text colour at 0.36 of
+- **Avatar and Add tiles**, the avatar rows' tiles: card rules (ring + ×1.05), the ring round the picture alone, the
+  name outside it; the Add tile has a line2 edge; the chosen one a 1.5 px text edge. **Photo**: raised fill, line2 edge, the `upload` glyph in text colour at 0.36 of
   the side (text2 where there is no picker) · once chosen, the photo itself. **Initial**: the name's first letter, Allo
   700 white, on its colour.
 - **Episode row**: still + title · ring + ×1.05 and the Play glyph 24 px / 16 pt at the still's bottom left, 8 inset,
