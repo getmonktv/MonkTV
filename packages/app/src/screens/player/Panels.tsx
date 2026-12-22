@@ -351,7 +351,7 @@ function Stepper({
         </Text>
       </View>
       <IconButton
-        icon="chevron-left"
+        icon="minus"
         label={t.less.replace('{name}', label)}
         size={size}
         dim={!canStep(value, -1, steps)}
@@ -368,7 +368,7 @@ function Stepper({
         {text}
       </Text>
       <IconButton
-        icon="chevron-right"
+        icon="plus"
         label={t.more.replace('{name}', label)}
         size={size}
         dim={!canStep(value, 1, steps)}
@@ -422,7 +422,7 @@ function Choice<T extends string>({
   );
 }
 
-const pct = (n: number): string => `${n} %`;
+const pct = (n: number): string => `${n}%`;
 
 /** A line of subtitles as `look` draws it, over `art` (else the player's dark ground). */
 function SubtitleSample({ look, art }: { look: SubtitleStyle; art?: string | undefined }): ReactElement {

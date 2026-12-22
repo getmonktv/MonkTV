@@ -1230,7 +1230,7 @@ for (const device of ['phone', 'tv'] as const) {
     await expect(subs).toContainText('Appearance');
     await expect(page.getByTestId('subtitle-sample')).toBeVisible();
     await page.getByTestId('player-sub-size-more').click();
-    await expect(page.getByTestId('player-sub-size-value')).toHaveText('110 %');
+    await expect(page.getByTestId('player-sub-size-value')).toHaveText('110%');
     await shot(page, name('subtitles-look'));
     await press(page, 'Escape', 1, 400);
     await expect(subs).toContainText('Other languages');
@@ -1286,7 +1286,7 @@ for (const device of ['phone', 'tv'] as const) {
     else await page.getByTestId('settings-tab-tracks').click();
     await expect(page.getByTestId('settings-audio')).toBeVisible();
     await expect(page.getByTestId('settings-subtitles')).toBeVisible();
-    await expect(page.getByTestId('settings-sub-size-value')).toHaveText('110 %');
+    await expect(page.getByTestId('settings-sub-size-value')).toHaveText('110%');
     await shot(page, name('settings'));
     // The app's language is in Appearance now.
     await expect(page.getByTestId('settings-lang')).toHaveCount(0);

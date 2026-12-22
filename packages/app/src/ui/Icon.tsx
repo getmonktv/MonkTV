@@ -19,6 +19,7 @@ export type IconName =
   | 'seal'
   | 'back'
   | 'plus'
+  | 'minus'
   | 'check'
   | 'info'
   | 'tip'
@@ -158,6 +159,8 @@ function shapes(name: IconName, c: string): ReactElement {
       return <Path d="M15 5l-7 7 7 7" />;
     case 'plus':
       return <Path d="M12 5v14M5 12h14" />;
+    case 'minus':
+      return <Path d="M5 12h14" />;
     case 'check':
       return <Path d="M5 12.5l4.5 4.5L19 7.5" />;
     case 'upload':
