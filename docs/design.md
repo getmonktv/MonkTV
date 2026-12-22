@@ -605,10 +605,11 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
   on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
   and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and
-  "aged 80", a date never broken inside; on wide
-  screens the age has its own line) and the place of birth. Wide: that column on the left of the biography; phones:
-  stacked and centred. The biography's first sentence in text colour, the rest text2. Then Known for and every title,
-  newest first, as wide card rows.
+  "aged 80", a date never broken inside) and the place of birth. Wide: the portrait on the left; beside it the name as
+  the page's title (display), the job, dates, age and birthplace on one line, then up to 8 lines of the biography with
+  no heading; name and photo are there while the rest loads. Phones: stacked and centred, the biography under its
+  heading. Its first sentence in text colour, the rest text2. Then Known for and every title, newest first, as wide
+  card rows.
 - **Saga row**: the title page's collection row's title is its name, then its size and years once its films are known
   ("The Lord of the Rings · 3 films · 2001–2003"); sentence case, never spaced capitals.
 - **Type on your phone** (TV dialog, `PhoneInput`): the QR code on white left; on its right three numbered steps (Seal

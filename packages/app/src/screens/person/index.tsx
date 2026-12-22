@@ -1,7 +1,7 @@
 // A person's page (params.id: a TMDB person id; name and photo from the cast card for the first paint): the photo,
 // name, birth and place, the biography, then their best known titles and every title they made, newest first. A title
-// opens its page; Back returns to the same card. On a wide screen the photo and facts sit on the left of the
-// biography; on a phone everything is stacked and centred.
+// opens its page; Back returns to the same card. On a wide screen the photo is on the left and the name heads the text
+// beside it; on a phone everything is stacked and centred.
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';
@@ -27,6 +27,9 @@ import { strings } from './strings';
 
 // The last people opened, per catalog: Back to a person shows them at once.
 const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
+
+/** Wide screens: the lines of the biography, which with the name end level with the portrait. */
+const BIO_LINES = 8;
 
 /** "12 May 1970" from an ISO date (noon: the same day in every time zone), kept on one line. */
 const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, lang).replace(/ /g, '\u00a0');
@@ -111,89 +114,68 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
   // "12 March 1960 · 66 years old"; for someone who died, both dates and the age they reached ("aged 80").
-  // On its own line in a wide screen's narrow column, which would break it anywhere.
-  const sep = u.stacked ? ' · ' : '\n';
   const life = person?.birthday
     ? person.deathday
-      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)}${sep}${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath[person.female ? 1 : 0])}`
-      : `${day(person.birthday, lang)}${sep}${plural(years(person.birthday), lang, t.age)}`
+      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath[person.female ? 1 : 0])}`
+      : `${day(person.birthday, lang)} · ${plural(years(person.birthday), lang, t.age)}`
     : undefined;
   const job = person?.department ? t.departments[person.department]?.[person.female ? 1 : 0] : undefined;
   const stacked = u.stacked;
-  const side = stacked ? Math.round(u.width * 0.36) : u.px(240);
-  // A wide screen has the room for the whole portrait (2:3); a phone keeps the square.
+  // A wide screen has the room for the whole portrait (2:3), as tall as the text beside it; a phone keeps the square.
+  const side = stacked ? Math.round(u.width * 0.36) : u.px(300);
   const tall = stacked ? side : Math.round(side * 1.5);
-  const gap = u.size(16, 40);
+  const bodyLine = u.type.body.lineHeight as number;
+  const captionLine = u.type.caption.lineHeight as number;
 
-  const facts = (
-    <View style={stacked ? { alignItems: 'center' } : { width: side }}>
-      <View
-        style={{
-          width: side,
-          height: tall,
-          borderRadius: u.radius.poster,
-          overflow: 'hidden',
-          backgroundColor: color.stone,
-          borderWidth: 1,
-          borderColor: color.hairline,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-        testID="person-photo"
-      >
-        {photo ? null : (
-          <Text variant="title" tone="ash">
-            {name.slice(0, 1)}
-          </Text>
-        )}
-        <Img uri={photo} width={side} height={tall} />
-      </View>
-      <Text
-        variant={stacked ? 'title' : 'heading'}
-        numberOfLines={2}
-        style={{ marginTop: u.size(14, 24), textAlign: stacked ? 'center' : 'left' }}
-        testID="person-name"
-      >
-        {name}
-      </Text>
-      {job ? (
-        <Text variant="body" style={{ marginTop: u.size(2, 4) }} testID="person-job">
-          {job}
+  const portrait = (
+    <View
+      style={{
+        width: side,
+        height: tall,
+        borderRadius: u.radius.poster,
+        overflow: 'hidden',
+        backgroundColor: color.stone,
+        borderWidth: 1,
+        borderColor: color.hairline,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      testID="person-photo"
+    >
+      {photo ? null : (
+        <Text variant="title" tone="ash">
+          {name.slice(0, 1)}
         </Text>
-      ) : null}
-      {life ? (
-        <Text variant="caption" tone="ash" style={{ marginTop: u.size(4, 8) }} testID="person-born">
-          {life}
-        </Text>
-      ) : null}
-      {person?.placeOfBirth ? (
-        <Text
-          variant="caption"
-          tone="ash"
-          numberOfLines={2}
-          style={{ marginTop: u.size(2, 4), textAlign: stacked ? 'center' : 'left' }}
-        >
-          {person.placeOfBirth}
-        </Text>
-      ) : null}
+      )}
+      <Img uri={photo} width={side} height={tall} />
     </View>
   );
+  const heading = (
+    <Text
+      variant={stacked ? 'title' : 'display'}
+      numberOfLines={2}
+      accessibilityRole="header"
+      style={stacked ? { marginTop: 14, textAlign: 'center' } : undefined}
+      testID="person-name"
+    >
+      {name}
+    </Text>
+  );
+  const jobLine = job ? (
+    <Text variant="body" style={{ marginTop: u.size(2, 4) }} testID="person-job">
+      {job}
+    </Text>
+  ) : null;
 
   const bio = useMemo(() => lead(person?.biography ?? ''), [person?.biography]);
-  const about = person ? (
-    person.biography ? (
-      <View style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }}>
-        <Text variant="heading" accessibilityRole="header" style={{ marginBottom: u.size(8, 16) }}>
-          {t.biography}
-        </Text>
-        <Text variant="body" tone="ash" numberOfLines={stacked ? undefined : 8} testID="person-bio">
-          <Text variant="body">{bio[0]}</Text>
-          {bio[1]}
-        </Text>
-      </View>
-    ) : null
-  ) : failed ? (
-    <View style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }}>
+  const biography = person?.biography ? (
+    <Text variant="body" tone="ash" numberOfLines={stacked ? undefined : BIO_LINES} testID="person-bio">
+      <Text variant="body">{bio[0]}</Text>
+      {bio[1]}
+    </Text>
+  ) : null;
+  const failure = failed ? (
+    <View style={{ marginTop: u.size(20, 24) }}>
       <Text variant="body" style={{ marginBottom: u.size(12, 24) }} testID="person-failed">
         {t.failed}
       </Text>
@@ -201,18 +183,78 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
         <Button label={t.retry} focusKey="person-retry" onPress={() => setTries((n) => n + 1)} testID="person-retry" />
       </FocusGroup>
     </View>
+  ) : null;
+  /** A line of text still to come, as tall as the text (`line`). */
+  const bar = (k: number, w: number, line: number): ReactElement => (
+    <Skel key={k} w={Math.round(w)} h={u.size(12, 20)} style={{ marginBottom: line - u.size(12, 20) }} />
+  );
+  const head = stacked ? (
+    <>
+      <View style={{ alignItems: 'center' }}>
+        {portrait}
+        {heading}
+        {jobLine}
+        {life ? (
+          <Text variant="caption" tone="ash" style={{ marginTop: 4 }} testID="person-born">
+            {life}
+          </Text>
+        ) : null}
+        {person?.placeOfBirth ? (
+          <Text variant="caption" tone="ash" numberOfLines={2} style={{ marginTop: 2, textAlign: 'center' }}>
+            {person.placeOfBirth}
+          </Text>
+        ) : null}
+      </View>
+      {biography ? (
+        <View style={{ marginTop: 20 }}>
+          <Text variant="heading" accessibilityRole="header" style={{ marginBottom: 8 }}>
+            {t.biography}
+          </Text>
+          {biography}
+        </View>
+      ) : person ? null : (
+        (failure ?? (
+          <Pulse style={{ marginTop: 20 }} testID="person-loading">
+            <Skel w={140} h={18} style={{ marginBottom: 12 }} />
+            {[1, 0.95, 0.9, 0.6].map((f, k) => bar(k, (u.width - u.gutter * 2) * f, bodyLine))}
+          </Pulse>
+        ))
+      )}
+    </>
   ) : (
-    <Pulse style={stacked ? { marginTop: 20 } : { flex: 1, marginLeft: gap }} testID="person-loading">
-      <Skel w={u.size(140, 220)} h={u.size(18, 30)} style={{ marginBottom: u.size(12, 20) }} />
-      {[1, 0.95, 0.9, 0.6].map((f, k) => (
-        <Skel
-          key={k}
-          w={Math.round((stacked ? u.width - u.gutter * 2 : u.px(900)) * f)}
-          h={u.size(12, 20)}
-          style={{ marginBottom: u.size(10, 14) }}
-        />
-      ))}
-    </Pulse>
+    <View style={{ flexDirection: 'row' }}>
+      {portrait}
+      <View style={{ flex: 1, marginLeft: u.px(40) }}>
+        {heading}
+        {jobLine}
+        {life || person?.placeOfBirth ? (
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.px(8) }}>
+            {life ? (
+              <Text variant="caption" tone="ash" testID="person-born">
+                {life}
+              </Text>
+            ) : null}
+            {life && person?.placeOfBirth ? ' · ' : ''}
+            {person?.placeOfBirth}
+          </Text>
+        ) : null}
+        {biography ? (
+          <View style={{ marginTop: u.px(20) }}>{biography}</View>
+        ) : person ? null : (
+          (failure ?? (
+            // As tall as the longest text: the rows below stay where they are when it comes.
+            <Pulse
+              style={{ marginTop: u.px(12), height: bodyLine * (BIO_LINES + 1) + captionLine + u.px(20) }}
+              testID="person-loading"
+            >
+              {bar(0, u.px(160), bodyLine)}
+              {bar(1, u.px(480), captionLine + u.px(20))}
+              {[1, 0.95, 1, 0.9, 0.6].map((f, k) => bar(k + 2, u.px(1100) * f, bodyLine))}
+            </Pulse>
+          ))
+        )}
+      </View>
+    </View>
   );
 
   const loading = (!person && !failed) || (!!person && !listed);
@@ -235,16 +277,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
 
   return (
     <BackPage top={frame.top} bottom={frame.bottom} testID="screen-person">
-      <View
-        style={{
-          flexDirection: stacked ? 'column' : 'row',
-          alignItems: stacked ? 'stretch' : 'flex-start',
-          paddingHorizontal: u.gutter,
-        }}
-      >
-        {facts}
-        {about}
-      </View>
+      <View style={{ paddingHorizontal: u.gutter }}>{head}</View>
       {row('known', t.knownFor, knownFor)}
       {row('all', t.filmography, credits)}
     </BackPage>
