@@ -96,13 +96,12 @@ export const IconButton = memo(function IconButton({
       </View>
       <Ring u={u} radius={d / 2} on={focused} />
       {hint && focused ? (
-        <Text
-          variant="caption"
-          numberOfLines={1}
-          style={{ position: 'absolute', top: d + u.px(12), right: 0, width: u.px(320), textAlign: 'right' }}
-        >
-          {label}
-        </Text>
+        // In a box of its own: a one-line Text is never wider than its parent on the web, and the button cut it.
+        <View style={{ position: 'absolute', top: d + u.px(12), right: 0, width: u.px(320), alignItems: 'flex-end' }}>
+          <Text variant="caption" numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
       ) : null}
     </MotionPressable>
   );
