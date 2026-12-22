@@ -137,10 +137,12 @@ const styles = themed((u) => ({
     alignItems: 'center' as const,
     zIndex: 30,
   },
+  /** A message's slot, a child of the box: its 92 % is of the safe width. On the card inside, a share of a parent that
+   *  takes its own width from the card wrapped short messages ("Added · 1st in Play order") on two lines. */
+  slot: { maxWidth: u.stacked ? ('92%' as const) : u.px(1100) },
   toast: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    maxWidth: u.stacked ? ('92%' as const) : u.px(1100),
     marginTop: u.size(8, 12),
     paddingVertical: u.size(10, 18),
     paddingHorizontal: u.size(16, 32),
@@ -206,7 +208,7 @@ function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
   const enter = useFrom({ y: 12, opacity: 0 }, 200);
   const exit = useTo({ opacity: item.leaving ? 0 : 1 }, EXIT_MS);
   return (
-    <MotionView style={[pe.none, exit as object]}>
+    <MotionView style={[pe.none, st.slot, exit as object]}>
       <MotionView style={[st.toast, enter as object]}>
         {MOOD[item.tone] ? (
           <View style={st.markGap}>
