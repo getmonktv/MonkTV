@@ -351,6 +351,32 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     expect(m.stats().apiByAction.get_live_streams).toBeGreaterThan(1);
   });
 
+  it('keeps the stored list when the connection drops while the new one arrives', async () => {
+    const src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    await src.sync!(signal());
+    const before = (await allChannels(src)).length;
+    const orig = platform.fetch;
+    // With categories to fall back to, and with a panel that gives none.
+    for (const categories of [true, false]) {
+      let down = false;
+      (platform as { fetch: typeof fetch }).fetch = async (u, i) => {
+        if (down) throw new TypeError('no network');
+        if (!categories && /get_live_categories/.test(String(u))) return Response.json([]);
+        const res = await orig(u, i);
+        if (!/get_live_streams/.test(String(u))) return res;
+        down = true;
+        const text = await res.text();
+        return new Response(text.slice(0, text.length / 10));
+      };
+      try {
+        expect(await reason(src.sync!(signal()))).toBe('unreachable');
+      } finally {
+        (platform as { fetch: typeof fetch }).fetch = orig;
+      }
+      expect((await allChannels(src)).length).toBe(before);
+    }
+  });
+
   it('uses the panel playlist when the API fails, with the same channel ids', async () => {
     const xt = await openSource(await add({ url: m.url, user: U, pass: P }));
     await xt.sync!(signal());

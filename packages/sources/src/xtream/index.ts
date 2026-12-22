@@ -140,7 +140,8 @@ const seriesRow: Norm<SeriesRow> = (o) => {
 
 /**
  * One list (categories first, for group names). A bulk list that fails or breaks off (512, timeouts on huge panels) is
- * fetched again one category at a time; a panel that ignores category_id ends that early.
+ * fetched again one category at a time; a panel that ignores category_id ends that early. A list that did not arrive
+ * that way either fails, so the one stored before stays.
  */
 async function list<R extends { key?: string; id?: string }>(
   l: Login,
@@ -180,7 +181,8 @@ async function list<R extends { key?: string; id?: string }>(
     if (isAbort(e) || (e instanceof SourceError && e.reason === 'auth')) throw e;
   }
   if (!complete) {
-    let fails = 0;
+    let fails = 0,
+      whole = 0;
     const ids = Array.from(cats.keys());
     for (let i = 0; i < ids.length; i++) {
       const cid = ids[i]!;
@@ -198,11 +200,17 @@ async function list<R extends { key?: string; id?: string }>(
       } catch (e) {
         if (isAbort(e)) throw e;
       }
-      if (got > 5 && foreign * 2 > got) break;
+      if (got > 5 && foreign * 2 > got) {
+        // Every category in each answer: this one alone counts.
+        whole = ok ? 1 : 0;
+        break;
+      }
+      if (ok) whole++;
       fails = ok ? 0 : fails + 1;
       if (fails >= 3) break;
     }
-    if (!rows.length) throw new SourceError('unreachable', 'The provider did not send its lists.');
+    if (!rows.length || !whole || fails >= 3)
+      throw new SourceError('unreachable', 'The provider did not send its lists.');
   }
   return rows;
 }
