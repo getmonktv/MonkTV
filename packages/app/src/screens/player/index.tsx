@@ -1114,7 +1114,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined
       ? `${episodeCode(shown.season, shown.episode)}${ep && ep.name ? `   ${ep.name}` : ''}`
       : undefined;
-  const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
+  const release = shown && shown.kind === 'title' ? shown.candidate : undefined;
+  // A phone has no room for what does not change the picture or the sound: the container and the size.
+  const tags = (release?.tags ?? [])
+    .filter((x) => !u.stacked || (x !== release?.container && !/ [MG]B$/.test(x)))
+    .slice(0, 4);
   const heading = zapping ? '' : name;
   const subline = sub ?? (shown && shown.kind === 'channel' ? prog?.now?.title : undefined);
   const artwork =
@@ -1152,8 +1156,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const pausedInfo = isTitle && paused && visible && !failure && !working && !card;
   // When it ends: with the HUD on a wide screen, paused on a phone.
   const endsShown = isTitle && seekable && visible && !failure && !working && !card && (paused || !u.stacked);
+  // Not on a phone on its side, where it would lie over the picture.
   const synopsis =
-    pausedInfo && shown && shown.kind === 'title' ? (ep?.overview || shown.title.overview || '').trim() : '';
+    pausedInfo && !(u.stacked && u.width > u.height) && shown && shown.kind === 'title'
+      ? (ep?.overview || shown.title.overview || '').trim()
+      : '';
   // Every box-none layer of the HUD follows this: react-native-web's box-none gives its children pointer events again, so
   // a hidden HUD must say none at each layer, or its invisible buttons take the taps.
   const through = visible && (!guarded || !!failure) ? pe.boxNone : pe.none;
@@ -1298,13 +1305,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         <View style={{ marginTop: 10 }}>
           {endsShown ? <EndsAt variant="caption" /> : null}
           {synopsis ? (
-            <Text
-              variant="caption"
-              tone="ash"
-              numberOfLines={u.width > u.height ? 2 : 4}
-              style={{ marginTop: 4 }}
-              testID="player-synopsis"
-            >
+            <Text variant="caption" tone="ash" numberOfLines={4} style={{ marginTop: 4 }} testID="player-synopsis">
               {synopsis}
             </Text>
           ) : null}

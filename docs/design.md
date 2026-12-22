@@ -489,7 +489,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   solid disc, onSolid icon.
 - **Chip / filter**: wash, raised on wide screens and TVs (it may lie over art) · solid, ring · selected: 1.5 px text edge + washHi, its value as label ("Top
   rated"). **Quality / certification chip**: line2 edge, caption, text2; the player's title shows what the chosen
-  release says (1080p, H264, AAC 2.0, ENG) as these chips. **Schedule day chip**: as a chip.
+  release says (1080p, H264, AAC 2.0, ENG) as these chips, on phones without the container and the size. Paused, the
+  synopsis shows too, but not on a phone on its side, where it would lie over the picture. **Schedule day chip**: as a
+  chip.
 - **LIVE and NOW stamps**: label variant at 700, tracking 8 %, padding 0.32 em 0.45 em, radius 2, −2°. LIVE at the
   live edge: Seal, Night "LIVE". Behind live: an opaque Night fill, a 0.12 em Seal frame (4.62), Paper label, beside
   "−0:42". NOW: Seal, Night numerals; the now-line 2 px Seal; off-window, the Ruler's chevron in text colour.
