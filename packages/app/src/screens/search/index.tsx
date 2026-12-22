@@ -41,6 +41,7 @@ import {
 import { liveChoice, nowSec, playLive, startLive, useLive, useNow } from '../../live/data';
 import {
   matchGroups,
+  monogram,
   nowNextOf,
   progressOf,
   rowsOf,
@@ -745,6 +746,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
               id: m.row.key,
               title: `${m.row.num} ${channelLabel(ch).name}`,
               logo: true,
+              mono: monogram(ch.name),
               image: ch.logo,
               sub: p && t.nowLine.replace('{title}', p.title),
               progress: p && progressOf(p, now),
@@ -767,6 +769,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           title: on ? p.title : `${when} · ${p.title}`,
           sub: on ? `${ch} · ${t.until.replace('{time}', formatTime(p.end, lang))}` : ch,
           logo: true,
+          mono: monogram(r.row.channel.name),
           image: r.row.channel.logo,
           progress: on ? progressOf(p, now) : undefined,
         };

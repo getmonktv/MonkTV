@@ -61,6 +61,7 @@ import { watchedIds } from '../browse/model';
 import { openSettings } from '../../shell/sections';
 import { usePullSearch } from '../../shell/pull';
 import { nowSec, playLive, useNow } from '../../live/data';
+import { monogram } from '../../live/model';
 import { eventsOf, useSportsDay } from '../sports/data';
 import { comingUp, gamesOrder, useChannels } from '../sports/channels';
 import { clockParts, localClock, onIt, sportDay, startParts, surname } from '../sports/model';
@@ -359,6 +360,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         id: e.key,
         title: e.channel!.name,
         logo: true,
+        mono: monogram(e.channel!.name),
         badge: t.live,
         image: e.channel!.logo,
       })),

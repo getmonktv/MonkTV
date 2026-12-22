@@ -44,6 +44,8 @@ export interface CardItem {
   progress?: number;
   /** A logo on stone instead of art (channels). */
   logo?: boolean;
+  /** What a logo card without an image shows (a channel's initials, "AU"); else its title. */
+  mono?: string;
   /** Big text on stone instead of art, a small line under it (a game: its score and minute, or its start), its sides'
    *  crests either side. */
   face?: { big: string; small?: string; home?: string; away?: string };
@@ -261,7 +263,7 @@ export const Card = memo(function Card({
       />
       {item.logo && !item.image ? (
         <Text variant="heading" numberOfLines={2} style={[st.fallback, { color: media.bone }]}>
-          {item.title}
+          {item.mono || item.title}
         </Text>
       ) : null}
       {mark ? (
