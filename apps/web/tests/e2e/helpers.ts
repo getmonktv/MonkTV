@@ -278,6 +278,7 @@ export const SEEN_HINTS = {
     'pull-search',
     'sports-hold',
     'team-star',
+    'title-ep-hold',
   ],
 };
 

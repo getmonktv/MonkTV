@@ -1,10 +1,11 @@
 // Seasons and episodes. Seasons are pills that apply after the focus rests; episodes are rows of one fixed height,
-// mounted up to a limit that only grows (spacer below), with stills only inside the window the page reports.
-import { memo, useCallback, useRef, type ReactElement } from 'react';
+// mounted up to a limit that only grows (spacer below), with stills only inside the window the page reports. A row's
+// Sources and Watched are two buttons beside it; on a phone, whose width the name needs, the menu of a held row.
+import { memo, useCallback, useRef, useState, type ReactElement } from 'react';
 import { useLatest } from '../../nav';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
-import { formatDate, formatRuntime, useLang } from '../../i18n';
+import { episodeCode, formatDate, formatRuntime, useLang } from '../../i18n';
 import {
   SideArrows,
   useSideArrows,
@@ -18,6 +19,8 @@ import {
   Icon,
   IconButton,
   Img,
+  Line,
+  MenuOverlay,
   MotionPressable,
   Progress,
   Pulse,
@@ -34,6 +37,7 @@ import {
   offsetToShow,
 } from '../../ui';
 import type { EpisodeRef } from '../../play';
+import { useHintToast } from '../../shell/hints';
 import { strings } from './strings';
 
 /** Fixed height of one episode row (spacing included). */
@@ -73,6 +77,8 @@ interface RowProps {
   onPlay(pos: number): void;
   onSources(pos: number): void;
   onWatched(pos: number): void;
+  /** Phones: the row held. */
+  onMenu(pos: number): void;
   onFocusRow(pos: number): void;
 }
 
@@ -87,14 +93,17 @@ const EpisodeRow = memo(function EpisodeRow({
   onPlay,
   onSources,
   onWatched,
+  onMenu,
   onFocusRow,
 }: RowProps): ReactElement {
   const lang = useLang();
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
+  const onLongPress = u.stacked ? () => onMenu(pos) : undefined;
   const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
     focusKey: episodeKey(pos),
     onPress: () => onPlay(pos),
+    onLongPress,
     onFocus: focus,
   });
   const moved = useLift(u, focused, pressed) as object;
@@ -159,7 +168,7 @@ const EpisodeRow = memo(function EpisodeRow({
     </View>
   ) : null;
   const actions = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: u.size(8, 24) }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: u.px(180), marginLeft: u.px(24) }}>
       <IconButton
         icon="sources"
         label={t.sources}
@@ -168,9 +177,9 @@ const EpisodeRow = memo(function EpisodeRow({
         onPress={() => onSources(pos)}
         testID={`title-ep-${pos}-sources`}
       />
-      <View style={{ width: u.size(8, 16) }} />
+      <View style={{ width: u.px(16) }} />
       <IconButton
-        icon="check"
+        icon={watched ? 'check' : 'eye'}
         label={watched ? t.watched : t.markWatched}
         hint
         on={watched}
@@ -185,6 +194,7 @@ const EpisodeRow = memo(function EpisodeRow({
     <MotionPressable
       ref={ref}
       onPress={press}
+      onLongPress={onLongPress}
       onHoverIn={onHoverIn}
       onHoverOut={onHoverOut}
       onPressIn={onPressIn}
@@ -192,10 +202,7 @@ const EpisodeRow = memo(function EpisodeRow({
       accessibilityRole="button"
       accessibilityLabel={`${ep.episode}. ${ep.name}`}
       testID={`title-ep-${pos}`}
-      style={[
-        u.stacked ? { flex: 1, flexDirection: 'row', alignItems: 'center' } : { flex: 1, flexDirection: 'row' },
-        moved,
-      ]}
+      style={[u.stacked ? { flexDirection: 'row', alignItems: 'center' } : { flex: 1, flexDirection: 'row' }, moved]}
     >
       <View>
         {art}
@@ -222,10 +229,7 @@ const EpisodeRow = memo(function EpisodeRow({
   if (u.stacked) {
     return (
       <View style={{ height: episodeRowHeight(u), paddingHorizontal: u.gutter }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {row}
-          {actions}
-        </View>
+        {row}
         {about ? (
           <Text variant="caption" tone="ash" numberOfLines={2} style={{ marginTop: 6 }}>
             {about}
@@ -245,7 +249,7 @@ const EpisodeRow = memo(function EpisodeRow({
       }}
     >
       {row}
-      <View style={{ height: u.px(180), justifyContent: 'center' }}>{actions}</View>
+      {actions}
     </View>
   );
 });
@@ -330,6 +334,10 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
     if (x) latest.current.onWatched(x.ref);
   }, []);
   const onFocusRow = useCallback((pos: number) => latest.current.onFocusRow(pos), []);
+  // Phones: the held row, whose menu is open.
+  const [held, setHeld] = useState<number | undefined>();
+  const heldEp = held === undefined ? undefined : episodes?.[held];
+  useHintToast('title-ep-hold', t.holdEpisode, u.stacked && !!episodes?.length);
 
   // A list that arrives after its skeleton fades in.
   const waited = useRef(false);
@@ -441,6 +449,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
                   onPlay={onPlay}
                   onSources={onSources}
                   onWatched={onWatched}
+                  onMenu={setHeld}
                   onFocusRow={onFocusRow}
                 />
               ))}
@@ -449,6 +458,35 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
           </Appear>
         )}
       </View>
+      {held !== undefined && heldEp ? (
+        <MenuOverlay
+          title={`${episodeCode(heldEp.season, heldEp.episode)} · ${heldEp.name}`}
+          focusKey="title-ep-menu"
+          onClose={() => setHeld(undefined)}
+          testID="title-ep-menu"
+        >
+          <Line
+            icon="sources"
+            label={t.sources}
+            focusKey="title-ep-menu-sources"
+            testID="title-ep-menu-sources"
+            onPress={() => {
+              setHeld(undefined);
+              onSources(held);
+            }}
+          />
+          <Line
+            icon={marks[held]?.watched ? 'eye-off' : 'check'}
+            label={marks[held]?.watched ? t.markUnwatched : t.markWatched}
+            focusKey="title-ep-menu-watched"
+            testID="title-ep-menu-watched"
+            onPress={() => {
+              setHeld(undefined);
+              onWatched(held);
+            }}
+          />
+        </MenuOverlay>
+      ) : null}
     </View>
   );
 });

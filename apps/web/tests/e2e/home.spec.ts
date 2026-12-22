@@ -136,6 +136,15 @@ test.describe('phone', () => {
     await expect(page.getByTestId('title-ep-3-n')).toHaveText('4');
     await expect(page.locator('[data-testid^="title-ep-"][data-testid$="-n-seal"]')).toHaveCount(1);
     await shot(page, 'H10-phone-episodes');
+    // An episode held: its sources and Watched, which the row has no room for.
+    await holdTouch(page, 'title-ep-3');
+    await expect(page.getByTestId('title-ep-menu')).toContainText('S2 E4 · ');
+    await shot(page, 'H10-phone-episode-menu');
+    await expect(page.getByTestId('title-ep-3-done')).toHaveCount(0);
+    await page.getByTestId('title-ep-menu-watched').click();
+    await expect(page.getByTestId('title-ep-3-done')).toBeVisible();
+    await expect(page.getByTestId('title-ep-menu')).toHaveCount(0);
+    await shot(page, 'H10-phone-episode-watched');
     await page.goBack();
     await expect(page.getByTestId('card-home-continue-0')).toBeVisible();
   });

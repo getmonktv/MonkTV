@@ -501,7 +501,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Episode row**: still + title · ring + ×1.05 and the Play glyph 24 px / 16 pt at the still's bottom left, 8 inset,
   on the still's bottom scrim (Night 0 → 80 %, its lower 40 %) (OK plays) · progress. The episode's number is a Seal
   number on the still's top left, 8 inset (22 pt / 40 px, on art), sealed on the episode Play resumes (one in
-  progress); the title line has no number of its own. The player's Episodes panel: Line-like rows, the number
+  progress); the title line has no number of its own. Wide screens: Sources and Watched (an eye, a check once watched)
+  as icon buttons at its end; phones: the whole width is the episode's, and a held row opens both as a sheet titled
+  "S1 E2 · its name" (told once). The player's Episodes panel: Line-like rows, the number
   (28 pt / 44 px) before the name, sealed on the episode that plays (no check).
 - **Row end tile** ("View all"): raised + line edge, text label · solid, ring, ×1.05.
 - **Line** (settings row): surface + line edge, radius panel · solid fill, onSolid text, ring, no lift · check in text

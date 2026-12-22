@@ -23,6 +23,7 @@ export interface TitleStrings {
   left: string;
   sources: string;
   markWatched: string;
+  markUnwatched: string;
   watched: string;
   addWatchlist: string;
   inWatchlist: string;
@@ -32,6 +33,8 @@ export interface TitleStrings {
   /** {n}: the season number. */
   season: string;
   episodesFailed: string;
+  /** A phone's held row, told once. */
+  holdEpisode: string;
   retry: string;
   loadFailed: string;
   missing: string;
@@ -77,6 +80,7 @@ export const strings: Dict<TitleStrings> = {
     left: '{t} left',
     sources: 'Sources',
     markWatched: 'Mark as watched',
+    markUnwatched: 'Mark as not watched',
     watched: 'Watched',
     addWatchlist: 'Watchlist',
     inWatchlist: 'In Watchlist',
@@ -85,6 +89,7 @@ export const strings: Dict<TitleStrings> = {
     justWatch: 'Source: JustWatch',
     season: 'Season {n}',
     episodesFailed: 'Could not load the episodes. Check the connection and try again.',
+    holdEpisode: 'Hold an episode for more options',
     retry: 'Try again',
     loadFailed: 'Could not load this title. Check the connection and try again.',
     missing: 'This title is not available.',
@@ -133,6 +138,7 @@ export const strings: Dict<TitleStrings> = {
     left: 'Mancano {t}',
     sources: 'Fonti',
     markWatched: 'Segna come visto',
+    markUnwatched: 'Segna come non visto',
     watched: 'Visto',
     addWatchlist: 'Da guardare',
     inWatchlist: 'Nella lista',
@@ -141,6 +147,7 @@ export const strings: Dict<TitleStrings> = {
     justWatch: 'Fonte: JustWatch',
     season: 'Stagione {n}',
     episodesFailed: 'Impossibile caricare gli episodi. Controlla la connessione e riprova.',
+    holdEpisode: 'Tieni premuto un episodio per altre opzioni',
     retry: 'Riprova',
     loadFailed: 'Impossibile caricare questo titolo. Controlla la connessione e riprova.',
     missing: 'Questo titolo non è disponibile.',
