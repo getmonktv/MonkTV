@@ -15,7 +15,7 @@
 // its own recent searches. The type switch ends with Channels where a source has live channels: picked, it is the
 // Channels scope (no filters, no Discover rows); Movies, Series or Anime picked from it search everything again.
 // Remote: Down goes field → scope → recents → filters → results → Also in, Up back; Back goes to the field.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStore } from 'zustand';
 import type { Catalog, MediaType, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
@@ -56,7 +56,7 @@ import { strings as liveStrings } from '../../live/strings';
 import { nearDay } from '../../live/grid';
 import { discoverRow, useGridList, useRowPages, useWatched } from '../browse/data';
 import { FilterChips, FilterDialog, rowNext, type FilterId } from '../browse/Filters';
-import { GridArea } from '../browse/Grid';
+import { GridArea, usePosterCell } from '../browse/Grid';
 import {
   DISCOVER_ROWS,
   NO_FILTERS,
@@ -75,7 +75,6 @@ import {
   BackButton,
   FocusGroup,
   PhoneInput,
-  Poster,
   Row,
   Text,
   TextField,
@@ -90,7 +89,6 @@ import {
   useUi,
   type CardItem,
   type CardShape,
-  type GridCellArgs,
 } from '../../ui';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import {
@@ -210,39 +208,6 @@ const resultCards = (
   resultsOf.set(titles, { watched, kinds, items });
   return items;
 };
-
-/** A grid cell: the poster (a tick when watched) and its name on one line. */
-const PosterCell = memo(function PosterCell({
-  title,
-  focused,
-  watched,
-  width,
-  height,
-  gap,
-}: {
-  title: Title;
-  focused: boolean;
-  watched: boolean;
-  width: number;
-  height: number;
-  gap: number;
-}): ReactElement {
-  return (
-    <Poster
-      name={title.name}
-      image={title.poster}
-      width={width}
-      height={height}
-      focused={focused}
-      watched={watched}
-      of={title}
-    >
-      <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1} style={{ marginTop: gap }}>
-        {title.name}
-      </Text>
-    </Poster>
-  );
-});
 
 /** Discover's five rows of a kind (Hidden gems shows page 2), or the catalog's own lists without TMDB. */
 function discoverRows(catalog: Catalog, kind: Kind): { key: string; row: CatalogRow }[] {
@@ -972,22 +937,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── The grid (a filter set) ──
-  const posterH = fit.posterH;
-  const capGap = u.size(6, 12);
-  const rowH = u.focusRoom + posterH + capGap + (u.type.caption.lineHeight as number) + u.size(14, 28);
-  const renderCell = useCallback(
-    ({ item, focused }: GridCellArgs<Title>) => (
-      <PosterCell
-        title={item}
-        focused={focused}
-        watched={watched.has(item.id)}
-        width={fit.cell}
-        height={posterH}
-        gap={capGap}
-      />
-    ),
-    [watched, fit.cell, posterH, capGap],
-  );
+  const renderCell = usePosterCell(fit.cell, fit.posterH, false, watched);
   const onPressCell = useCallback((x: Title) => pressTitle(x), [pressTitle]);
   const onExit = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
     // Up from the first line: the filters.
@@ -1195,8 +1145,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         items={grid.titles}
         cols={fit.cols}
         cell={fit.cell}
-        posterH={posterH}
-        rowH={rowH}
+        posterH={fit.posterH}
+        rowH={fit.rowH}
         focus={gridFocus}
         renderCell={renderCell}
         onPress={onPressCell}
