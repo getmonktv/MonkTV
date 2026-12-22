@@ -256,7 +256,7 @@ export const GuideRow = memo(function GuideRow({
               </View>
             )}
             <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
-            {/* "Rai 1 FHD": the name, its country and quality as chips (ChannelName). */}
+            {/* "Rai 1 FHD": the name, its quality and country as chips (ChannelName). */}
             <View style={{ flexShrink: 1, marginLeft: u.size(6, 12) }}>
               <ChannelName name={row?.channel.name ?? ''} variant={u.stacked ? 'caption' : 'body'} tone={tone} bold />
             </View>

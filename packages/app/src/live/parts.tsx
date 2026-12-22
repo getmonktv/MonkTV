@@ -172,7 +172,8 @@ export const ChannelName = memo(function ChannelName({
     </Text>
   );
   // The quality first: where one chip fits, it is the one that tells two channels of a name apart.
-  const chips = tag ? [shown.quality, l.tag].filter(Boolean) : [];
+  // Once when a provider's prefix is the quality too ("HD| Rai 1 HD").
+  const chips = tag ? [...new Set([shown.quality, l.tag])].filter(Boolean) : [];
   if (!chips.length) return text;
   const height = Math.max(u.chip, u.type[variant].lineHeight as number);
   return (
