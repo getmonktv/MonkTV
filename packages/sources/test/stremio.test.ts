@@ -137,6 +137,36 @@ describe('a saved add-on', () => {
     expect(src.has).toBeUndefined();
   });
 
+  it('a card that gives up its lookup leaves whoever waits for the same answer with theirs', async () => {
+    const own = await openSource(await add({ url: m.manifest('simple') }));
+    const orig = platform.fetch;
+    let asked!: () => void;
+    const first = new Promise<void>((r) => (asked = r));
+    // The first request hangs until it is aborted.
+    (platform as { fetch: typeof fetch }).fetch = (_u, i) => {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+      asked();
+      return new Promise((_r, reject) => i!.signal!.addEventListener('abort', () => reject(new Error('aborted'))));
+    };
+    try {
+      const card = new AbortController();
+      const lookup = own.lookup!(film, card.signal).catch((e: unknown) => e);
+      await first;
+      const page = own.lookup!(film, signal());
+      const said: FindResult[] = [];
+      const play = findAll([own], film, signal(), (_s, r) => said.push(r));
+      await new Promise((r) => setTimeout(r, 20));
+      card.abort();
+      expect(await lookup).toMatchObject({ name: 'AbortError' });
+      expect(await page).toBe(true);
+      await play;
+      expect(said).toEqual([{ candidates: [expect.objectContaining({ sure: true })] }]);
+      expect(m.count('simple')).toBe(1);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+
   it('stream() asks the add-on again for a fresh link of the same release', async () => {
     const [c] = await src.find(film, signal());
     expect(m.count('simple')).toBe(0);

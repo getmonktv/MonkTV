@@ -58,6 +58,15 @@ export function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+/** A load `p` that several callers wait for, one of whose signals it runs under: when that caller gives up, one still
+ *  waiting (`signal`) loads it `again` for itself. */
+export function shared<T>(p: Promise<T>, signal: AbortSignal, again: () => Promise<T>): Promise<T> {
+  return p.catch((e: unknown) => {
+    if (signal.aborted || !isAbort(e)) throw e;
+    return again();
+  });
+}
+
 /** A controller that aborts with `parent` (AbortSignal.any is missing on Chromium 68). `done()` detaches it. */
 export function childController(parent: AbortSignal): { controller: AbortController; done: () => void } {
   const controller = new AbortController();

@@ -540,8 +540,11 @@ async function metaAt(own: OwnId, signal: AbortSignal): Promise<AddonMeta> {
   const s = await savedOf(own.source);
   if (!hasMeta(s, own.type, own.id)) throw new SourceError('not-a-source', 'The add-on has no page for this title.');
   const url = at(s.url, `meta/${own.type}/${encodeURIComponent(own.id)}.json`);
-  return memoRecent(own.source, `m:${own.type}/${own.id}`, async () =>
-    metaOf(await getJson(url, { signal, scope: own.source, timeout: 15_000 })),
+  return memoRecent(
+    own.source,
+    `m:${own.type}/${own.id}`,
+    async () => metaOf(await getJson(url, { signal, scope: own.source, timeout: 15_000 })),
+    signal,
   );
 }
 
@@ -573,7 +576,7 @@ export function open(entry: SourceEntry): Source {
     const asked = await videoId(q, s, id, signal);
     if (!asked) return [];
     const { type, vid } = asked;
-    const found = await memoRecent(id, `q:${type}/${vid}`, () => ask(type, vid, signal));
+    const found = await memoRecent(id, `q:${type}/${vid}`, () => ask(type, vid, signal), signal);
     const list = found.map((o) => o.candidate);
     // Sorted on every find, never in the cache: an answer refreshed by stream() is sorted again too.
     return keepsOwnOrder(entry.name, s.url) ? list : best(list);
@@ -619,8 +622,11 @@ export function open(entry: SourceEntry): Source {
       const v = q.video;
       const extra = v ? `/videoHash=${v.hash}${v.size ? `&videoSize=${v.size}` : ''}` : '';
       const url = at(s.url, `subtitles/${type}/${encodeURIComponent(vid)}${extra}.json`);
-      return memoRecent(id, `s:${type}/${vid}${extra}`, async () =>
-        subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
+      return memoRecent(
+        id,
+        `s:${type}/${vid}${extra}`,
+        async () => subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
+        signal,
       );
     },
     async catalogs(): Promise<AddonCatalog[]> {
@@ -669,29 +675,34 @@ export function open(entry: SourceEntry): Source {
       const s = await addon();
       const lists = liveLists(s);
       if (!lists.length) return undefined;
-      return memo(id, 'channels', async () => {
-        const byId = new Map<string, Channel>();
-        for (const c of lists) {
-          for (let skip = 0; byId.size < MAX_CHANNELS;) {
-            const page = skip > 0 ? `/skip=${skip}` : '';
-            const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
-            const metas = obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).metas;
-            const items = Array.isArray(metas) ? metas.map(obj) : [];
-            for (const o of items) {
-              const own = text(o.id),
-                name = text(o.name);
-              const logo = webLinkOf(o.logo) ?? webLinkOf(o.poster);
-              const key = own && `ch:${c.type}/${own}`;
-              if (!key || !name || own.length > 200 || byId.has(key)) continue;
-              byId.set(key, { id: key, name: name.slice(0, 200), group: c.name, ...(logo ? { logo } : {}) });
+      return memo(
+        id,
+        'channels',
+        async () => {
+          const byId = new Map<string, Channel>();
+          for (const c of lists) {
+            for (let skip = 0; byId.size < MAX_CHANNELS;) {
+              const page = skip > 0 ? `/skip=${skip}` : '';
+              const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
+              const metas = obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).metas;
+              const items = Array.isArray(metas) ? metas.map(obj) : [];
+              for (const o of items) {
+                const own = text(o.id),
+                  name = text(o.name);
+                const logo = webLinkOf(o.logo) ?? webLinkOf(o.poster);
+                const key = own && `ch:${c.type}/${own}`;
+                if (!key || !name || own.length > 200 || byId.has(key)) continue;
+                byId.set(key, { id: key, name: name.slice(0, 200), group: c.name, ...(logo ? { logo } : {}) });
+              }
+              // Lists come in pages of 100 at most: a shorter one is the last.
+              if (items.length < 100) break;
+              skip += items.length;
             }
-            // Lists come in pages of 100 at most: a shorter one is the last.
-            if (items.length < 100) break;
-            skip += items.length;
           }
-        }
-        return listOf(Array.from(byId.values()).slice(0, MAX_CHANNELS));
-      });
+          return listOf(Array.from(byId.values()).slice(0, MAX_CHANNELS));
+        },
+        signal,
+      );
     },
     async stream(key: string, signal: AbortSignal) {
       const channel = CHANNEL_RE.exec(key);

@@ -118,7 +118,12 @@ export function open(entry: SourceEntry): Source {
   /** Items of this type whose name the server finds for one of the titles, in the libraries that can hold them. */
   async function search(q: TitleQuery, signal: AbortSignal): Promise<J[]> {
     const s = await signIn();
-    const views = await memo(id, 'views', async () => list(await api(`/UserViews?userId=${enc(s.userId)}`, signal)));
+    const views = await memo(
+      id,
+      'views',
+      async () => list(await api(`/UserViews?userId=${enc(s.userId)}`, signal)),
+      signal,
+    );
     const want = q.type === 'movie' ? 'movies' : 'tvshows';
     const libs = views.filter((v) => {
       const t = (str(v.CollectionType) || '').toLowerCase();

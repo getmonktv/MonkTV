@@ -297,47 +297,52 @@ export function open(entry: SourceEntry): Source {
 
   function episodes(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]> {
     const sid = row.key.slice(2);
-    return memoRecent(id, `si:${sid}`, async () => {
-      const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[]; v?: number }>(id, `si:${sid}`);
-      // v 2: the episodes carry their info.
-      if (
-        cached &&
-        cached.v === 2 &&
-        cached.stamp === row.stamp &&
-        (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)
-      )
-        return cached.eps;
-      const l = await login();
-      const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
-      const eps: EpisodeRow[] = [];
-      const groups = obj(j.episodes);
-      for (const season of Object.keys(groups)) {
-        const g = groups[season];
-        if (!Array.isArray(g)) continue;
-        for (const v of g) {
-          const o = obj(v),
-            eid = int(o.id),
-            ext = extOf(o.container_extension);
-          if (!eid) continue;
-          const s = int(o.season) || int(season) || 0,
-            e = int(o.episode_num) || 0;
-          const ep: EpisodeRow = {
-            key: `e:${eid}.${ext}`,
-            name: str(o.title) || `${row.name} S${s}E${e}`,
-            format: formatOfExt(ext),
-            season: s,
-            episode: e,
-          };
-          const info = fromProbe(o.info);
-          if (Object.keys(info).length) ep.info = info;
-          eps.push(ep);
+    return memoRecent(
+      id,
+      `si:${sid}`,
+      async () => {
+        const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[]; v?: number }>(id, `si:${sid}`);
+        // v 2: the episodes carry their info.
+        if (
+          cached &&
+          cached.v === 2 &&
+          cached.stamp === row.stamp &&
+          (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)
+        )
+          return cached.eps;
+        const l = await login();
+        const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
+        const eps: EpisodeRow[] = [];
+        const groups = obj(j.episodes);
+        for (const season of Object.keys(groups)) {
+          const g = groups[season];
+          if (!Array.isArray(g)) continue;
+          for (const v of g) {
+            const o = obj(v),
+              eid = int(o.id),
+              ext = extOf(o.container_extension);
+            if (!eid) continue;
+            const s = int(o.season) || int(season) || 0,
+              e = int(o.episode_num) || 0;
+            const ep: EpisodeRow = {
+              key: `e:${eid}.${ext}`,
+              name: str(o.title) || `${row.name} S${s}E${e}`,
+              format: formatOfExt(ext),
+              season: s,
+              episode: e,
+            };
+            const info = fromProbe(o.info);
+            if (Object.keys(info).length) ep.info = info;
+            eps.push(ep);
+          }
         }
-      }
-      const value: { stamp?: string; at: number; eps: EpisodeRow[]; v: number } = { at: Date.now(), eps, v: 2 };
-      if (row.stamp) value.stamp = row.stamp;
-      await kvSet(id, `si:${sid}`, value);
-      return eps;
-    });
+        const value: { stamp?: string; at: number; eps: EpisodeRow[]; v: number } = { at: Date.now(), eps, v: 2 };
+        if (row.stamp) value.stamp = row.stamp;
+        await kvSet(id, `si:${sid}`, value);
+        return eps;
+      },
+      signal,
+    );
   }
 
   /** get_vod_info of the films found (metadata, never a stream), kept for the last titles: resolution, codecs, HDR,
@@ -349,18 +354,26 @@ export function open(entry: SourceEntry): Source {
       .filter((x): x is string => !!x);
     if (!ids.length) return;
     const l = await login();
-    const infos = await memoRecent(id, `vi:${ids.join(',')}`, () =>
-      Promise.all(
-        ids.map((vid) =>
-          getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), { signal, scope: id, timeout: INFO_TIMEOUT_MS }).then(
-            (j): [string, MediaInfo] => [vid, fromProbe(obj(j).info)],
-            (e): [string, MediaInfo] => {
-              if (isAbort(e)) throw e;
-              return [vid, {}];
-            },
+    const infos = await memoRecent(
+      id,
+      `vi:${ids.join(',')}`,
+      () =>
+        Promise.all(
+          ids.map((vid) =>
+            getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), {
+              signal,
+              scope: id,
+              timeout: INFO_TIMEOUT_MS,
+            }).then(
+              (j): [string, MediaInfo] => [vid, fromProbe(obj(j).info)],
+              (e): [string, MediaInfo] => {
+                if (isAbort(e)) throw e;
+                return [vid, {}];
+              },
+            ),
           ),
         ),
-      ),
+      signal,
     );
     const by = new Map(infos);
     for (const c of films) described(c, by.get(/^m:(\d+)/.exec(c.key)?.[1] ?? ''));

@@ -7,7 +7,7 @@ import type { Lru } from '@monktv/platform/types';
 import { SourceError } from '../types';
 import type { SourceErrorReason } from '../types';
 import { unblock } from './http';
-import { abortError, pacer } from './util';
+import { abortError, pacer, shared } from './util';
 
 const MANIFEST = 'keys';
 /** The user's guide shift of a source (minutes), stored under it: a new link for the source keeps it. */
@@ -284,15 +284,16 @@ export async function wipe(id: string, reuse = false): Promise<void> {
   if (reuse) removed.delete(id);
 }
 
-/** Loads once per source and key; `forget` drops it after a sync wrote new data. */
-export function memo<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
+/** Loads once per source and key; `forget` drops it after a sync wrote new data. A `load` that ends with its caller's
+ *  signal needs that `signal`: the others waiting for it then load again instead of failing with it. */
+export function memo<T>(id: string, key: string, load: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const s = state(id),
     c = s.cache;
-  let p = c.get(key) as Promise<T> | undefined;
-  if (!p) {
-    c.set(key, (p = load()));
-    p.then(undefined, () => c.delete(key));
-  }
+  const kept = c.get(key) as Promise<T> | undefined;
+  if (kept) return signal ? shared(kept, signal, () => memo(id, key, load, signal)) : kept;
+  const p = load();
+  c.set(key, p);
+  p.then(undefined, () => c.delete(key));
   return p;
 }
 
@@ -301,10 +302,10 @@ export function memo<T>(id: string, key: string, load: () => Promise<T>): Promis
 const RECENT = 10;
 
 /** `memo` of a title's answer: past RECENT titles of the source, the oldest one's is forgotten. */
-export function memoRecent<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
+export function memoRecent<T>(id: string, key: string, load: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const s = state(id);
   (s.recent || (s.recent = lru(RECENT, { drop: (k) => forget(id, k) }))).set(key, true);
-  return memo(id, key, load);
+  return memo(id, key, load, signal);
 }
 
 /** Drops one cached value (only while it is still `only`, when given), or all of a source. */

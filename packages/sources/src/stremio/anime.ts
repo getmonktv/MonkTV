@@ -4,7 +4,7 @@
 // kept for the session. Requests carry the title's public ids only.
 import { lru } from '@monktv/platform';
 import { getJson } from '../core/http';
-import { obj } from '../core/util';
+import { obj, shared } from '../core/util';
 import type { TitleQuery } from '../types';
 
 /** Where they are asked (tests point them at the add-on mock). */
@@ -22,39 +22,54 @@ const maps = lru<string, Promise<Part[]>>(50);
 const counts = lru<number, Promise<number | undefined>>(100);
 
 /** Kept once it answered; a failure is asked again next time. */
-function kept<K, V>(cache: ReturnType<typeof lru<K, Promise<V>>>, key: K, load: () => Promise<V>): Promise<V> {
-  let p = cache.get(key);
-  if (!p) {
-    cache.set(key, (p = load()));
-    p.then(undefined, () => cache.delete(key));
-  }
+function kept<K, V>(
+  cache: ReturnType<typeof lru<K, Promise<V>>>,
+  key: K,
+  load: () => Promise<V>,
+  signal: AbortSignal,
+): Promise<V> {
+  const asked = cache.get(key);
+  if (asked) return shared(asked, signal, () => kept(cache, key, load, signal));
+  const p = load();
+  cache.set(key, p);
+  p.then(undefined, () => cache.delete(key));
   return p;
 }
 
 function partsOf(query: string, signal: AbortSignal): Promise<Part[]> {
-  return kept(maps, query, async () => {
-    const list = await getJson(`${animeServers.map}${query}`, { signal, timeout: 8000 });
-    return (Array.isArray(list) ? list : []).map(obj).flatMap((e): Part[] => {
-      if (typeof e.kitsu !== 'number') return [];
-      const season = e['themoviedb-season'];
-      return [
-        {
-          kitsu: e.kitsu,
-          ...(typeof season === 'number' ? { season } : {}),
-          ...(typeof e.media === 'string' ? { media: e.media } : {}),
-        },
-      ];
-    });
-  });
+  return kept(
+    maps,
+    query,
+    async () => {
+      const list = await getJson(`${animeServers.map}${query}`, { signal, timeout: 8000 });
+      return (Array.isArray(list) ? list : []).map(obj).flatMap((e): Part[] => {
+        if (typeof e.kitsu !== 'number') return [];
+        const season = e['themoviedb-season'];
+        return [
+          {
+            kitsu: e.kitsu,
+            ...(typeof season === 'number' ? { season } : {}),
+            ...(typeof e.media === 'string' ? { media: e.media } : {}),
+          },
+        ];
+      });
+    },
+    signal,
+  );
 }
 
 function episodesOf(kitsu: number, signal: AbortSignal): Promise<number | undefined> {
-  return kept(counts, kitsu, async () => {
-    const n = obj(
-      obj(obj(await getJson(`${animeServers.kitsu}${kitsu}`, { signal, timeout: 8000 })).data).attributes,
-    ).episodeCount;
-    return typeof n === 'number' && n > 0 ? n : undefined;
-  });
+  return kept(
+    counts,
+    kitsu,
+    async () => {
+      const n = obj(
+        obj(obj(await getJson(`${animeServers.kitsu}${kitsu}`, { signal, timeout: 8000 })).data).attributes,
+      ).episodeCount;
+      return typeof n === 'number' && n > 0 ? n : undefined;
+    },
+    signal,
+  );
 }
 
 /** Episode `episode` across parts in order: each part takes as many as it has (one still airing, all the rest). */
