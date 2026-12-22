@@ -14,7 +14,7 @@ easiest to review.
 
 ## Rules
 
-The full rules (also read by coding assistants) are in [CLAUDE.md](CLAUDE.md). These are the ones most often broken:
+The rules most often broken, from [AGENTS.md](AGENTS.md):
 
 - **One IPTV connection, always.** Never open a second stream while one is open, never preload or probe a stream, and
   close the old one (cancel its requests and wait for that) before opening the next. No fixed waits.
@@ -27,7 +27,7 @@ The full rules (also read by coding assistants) are in [CLAUDE.md](CLAUDE.md). T
 
 ## Set up
 
-You need Node 26+ and pnpm (`corepack enable` gives you the right version), and ffmpeg for the test media.
+You need Node 26+, pnpm (`npm install -g pnpm`) and ffmpeg for the test media.
 
 ```sh
 pnpm install

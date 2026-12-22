@@ -15,26 +15,25 @@ platform's **Store**). Listings follow three rules, the ones player listings tha
 on Samsung. **Age rating**: the questionnaires' answers are all "no" (the app has no content of its own); a source can
 hold adult channels, which the parental PIN locks.
 
-| Field                         | English                                                                           | Italiano                                                                  |
-| ----------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Short (Play, 80)              | Your IPTV, M3U and Jellyfin sources in one library, with a TV guide.              | Le tue fonti IPTV, M3U e Jellyfin in un’unica libreria, con la guida TV.  |
-| Subtitle (Apple, 30)          | Your sources, one library                                                         | Le tue fonti, una libreria                                                |
-| Keywords (Apple, 100 bytes)   | iptv,m3u,m3u8,xtream,playlist,epg,tv guide,jellyfin,media player,live tv          | iptv,m3u,m3u8,xtream,playlist,epg,guida tv,jellyfin,lettore,tv in diretta |
-| Promotional text (Apple, 170) | Movies, series and live channels from the sources you already have, in one place. | Film, serie e canali dal vivo dalle fonti che hai già, in un solo posto.  |
+| Field                         | English                                                                           | Italiano                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Short (Play, 80)              | Your IPTV, M3U and Jellyfin sources in one library, with a TV guide.              | Le tue fonti IPTV, M3U e Jellyfin in un’unica libreria, con la guida TV.   |
+| Subtitle (Apple, 30)          | Your sources, one library                                                         | Le tue fonti, una libreria                                                 |
+| Keywords (Apple, 100 bytes)   | iptv,m3u,m3u8,xtream,playlist,epg,tv guide,jellyfin,media player,live tv          | iptv,m3u,m3u8,xtream,playlist,epg,guida tv,jellyfin,lettore,tv in diretta  |
+| Promotional text (Apple, 170) | Movies, series and live channels from the sources you already have, in one place. | Film, serie e canali in diretta dalle fonti che hai già, in un solo posto. |
 
 **Description, English** (plain text; under 4,000 characters; on Google Play add "on Android TV" to the first line;
 on LG and Samsung drop "Stalker portals", which TV web engines cannot reach):
 
 ```text
-MonkTV is a player for the sources you already have: your IPTV subscription (Xtream account or M3U playlist), Stalker portals and your Jellyfin server. It brings them together in one library, with posters, details, a TV guide and a player made for the remote.
+MonkTV is a player for the sources you already have: your IPTV subscription (Xtream account or M3U playlist), Stalker portals and your Jellyfin server. It puts their movies, series and channels in one library, with a player made for the remote.
 
-• Movies, series and live channels from all your sources in one place
-• A TV guide for live channels
+• TV guide for live channels
 • Posters, plots and cast from TMDB
-• Put your sources in order: Play tries them one at a time, and the title page lets you pick any source found
-• Continue watching, your own lists and profiles, with kids’ profiles and a parental PIN
+• Play tries your sources in the order you set; on the title page you can pick another
+• Continue watching, lists and profiles, with kids’ profiles and a parental PIN
 • Subtitles and audio tracks
-• One stream at a time, so your provider’s connection limit is respected
+• One stream at a time, to stay within your provider’s connection limit
 
 Free, with no ads and no account. Your sources, passwords and links stay on this device.
 
@@ -46,15 +45,14 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. The fil
 **Descrizione, italiano** (same rules):
 
 ```text
-MonkTV è un lettore per le fonti che hai già: il tuo abbonamento IPTV (account Xtream o playlist M3U), i portali Stalker e il tuo server Jellyfin. Le riunisce in un’unica libreria, con locandine, schede, guida TV e un player fatto per il telecomando.
+MonkTV è un lettore per le fonti che hai già: il tuo abbonamento IPTV (account Xtream o playlist M3U), i portali Stalker e il tuo server Jellyfin. Riunisce film, serie e canali in un’unica libreria, con un player fatto per il telecomando.
 
-• Film, serie e canali dal vivo da tutte le tue fonti in un solo posto
-• Guida TV per i canali dal vivo
+• Guida TV per i canali in diretta
 • Locandine, trame e cast da TMDB
-• Metti le fonti in ordine: Riproduci le prova una alla volta, e la pagina del titolo ti fa scegliere quella che vuoi
-• Continua a guardare, liste e profili, con profili bambini e PIN parentale
+• Riproduci prova le fonti nell’ordine che scegli tu; nella pagina del titolo puoi sceglierne un’altra
+• Continua a guardare, liste e profili, con profili per bambini e PIN parentale
 • Sottotitoli e tracce audio
-• Un solo stream alla volta, così il limite di connessioni del tuo provider è rispettato
+• Un solo stream alla volta, per rispettare il limite di connessioni del provider
 
 Gratuito, senza pubblicità e senza account. Fonti, password e link restano su questo dispositivo.
 
@@ -75,9 +73,9 @@ sources are explained, not shown.
 
 ```text
 MonkTV is a media player with no content of its own. To try it, add our test playlist of openly licensed and public-domain media:
-1. Open Settings (the last icon in the side menu) › Sources › Add source › Paste any link.
+1. Open Settings (the last icon in the side menu; on a phone, the gear at the top of Home) › Sources › Add source › Paste any link.
 2. Enter https://getmonktv.github.io/website/test.m3u and confirm. The playlist updates in a few seconds.
-3. TV (antenna icon) has two test channels. Search finds the films, for example Tears of Steel or His Girl Friday.
+3. The TV section (the radio-waves icon; the TV tab on a phone) has two test channels. Search finds the films, for example Tears of Steel or His Girl Friday.
 A Jellyfin server can be tried with Jellyfin's public demo: Add source › Jellyfin server, server https://demo.jellyfin.org/stable, user "demo", empty password (the demo resets daily).
 Xtream accounts and Stalker portals come from a user's TV provider; no lawful public test account exists. They fill the same library and player as the playlist.
 MonkTV opens one stream at a time on purpose: a provider counts every open stream.
@@ -101,8 +99,7 @@ The app collects no data and has no account, ads or in-app purchases.
   (`docs/store/lg-icon-400.png`, written by `scripts/icons.ts`), since LG rejects an icon whose background differs from
   the tile; the splash is the mark lit on Night, not a black screen (`docs/design.md` › App icon and assets); the UX
   scenario on LG's template; the account's e-mail, which the store's API shows: getmonktv@gmail.com, not a personal
-  one. Seller Lounge refuses a package under 1.0.0 and the app is 0.1.0: the LG submission waits for the end of the
-  alpha.
+  one. Seller Lounge refuses a package under 1.0.0, so the LG submission waits for the end of the alpha.
 - **Google Play**: the 512×512 icon (full square), the 1024×500 feature graphic, phone screenshots at an accepted
   ratio, the 12-tester closed test.
 - **Amazon**: the 1280×720 Fire TV icon and the 1920×1080 background with the logo inside Amazon's safe areas

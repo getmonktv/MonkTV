@@ -105,5 +105,4 @@ out.
 
 Every release has a file for every device. A Tizen package is signed with the owners' certificates and Fire TV is built
 with Amazon's SDK, both by hand. Each release is the latest one (never a pre-release, whatever its name says), so the
-README's Get it table links each device's file as `releases/latest/download/<file>` and never needs a change; it also
-names the store each build is in, once it is.
+README's Get it table links each device's file as `releases/latest/download/<file>` and never needs a change.
