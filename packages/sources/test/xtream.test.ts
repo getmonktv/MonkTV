@@ -1,5 +1,5 @@
 // Xtream against the IPTV mock: add, sync, find, stream, the account count, fallbacks and refusals.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, removeSource, SourceError } from '../src/index';
@@ -400,6 +400,44 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
         (platform as { fetch: typeof fetch }).fetch = orig;
       }
       expect((await allChannels(src)).length).toBe(before);
+    }
+  });
+
+  it("gives a film's copies after 4 s, with the details a slow panel gave by then", async () => {
+    const src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    const films = [1, 2, 3, 4, 5, 6].map((n) => ({
+      stream_id: n,
+      name: 'Big Film (2019)',
+      container_extension: 'mkv',
+    }));
+    const orig = platform.fetch;
+    const stop = new AbortController();
+    let asked = 0;
+    (platform as { fetch: typeof fetch }).fetch = (u, i) => {
+      if (/get_vod_streams/.test(String(u))) return Promise.resolve(Response.json(films));
+      if (!/get_vod_info/.test(String(u))) return orig(u, i);
+      asked++;
+      return new Promise((resolve, reject) => {
+        setTimeout(() => resolve(Response.json({ info: { video: { codec_name: 'hevc', height: 1080 } } })), 1500);
+        i!.signal!.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    };
+    try {
+      await src.sync!(signal());
+      vi.useFakeTimers();
+      const q = { type: 'movie' as const, titles: ['Big Film'], year: 2019 };
+      let found: Array<string | undefined> = [];
+      void src.find(q, stop.signal).then(
+        (list) => (found = list.map((c) => c.videoCodec)),
+        () => undefined,
+      );
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(found).toEqual(['HEVC', 'HEVC', undefined, undefined, undefined, undefined]);
+      expect(asked).toBe(3);
+    } finally {
+      stop.abort();
+      vi.useRealTimers();
+      (platform as { fetch: typeof fetch }).fetch = orig;
     }
   });
 

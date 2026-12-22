@@ -400,7 +400,7 @@ versions.
   player's preferences; then resolution, release, ready, seeders, size, provider order, inside an add-on too; an
   aggregator add-on keeps its own) and
   `described` with `MediaInfo` read from the name and the source's metadata, its `tags` the chips in one fixed
-  order. Xtream asks `get_vod_info` for the films `find` matched (at most 6, 4 s each, `memoRecent` per title) before
+  order. Xtream asks `get_vod_info` for the films `find` matched (at most 6, 4 s in all, `memoRecent` per title) before
   ordering them: the only kind whose order needs a request, made only for the title asked (Play or the Sources sheet),
   never while scrolling; episodes take theirs from the `get_series_info` already fetched (cached with `v: 2`).
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in

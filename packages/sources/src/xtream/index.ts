@@ -12,7 +12,7 @@ import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
 import { brand } from '../core/url';
-import { isAbort, obj, serverClock, timeshiftStart } from '../core/util';
+import { childController, isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
 import type { Account, Candidate, InUse, MediaInfo, Source, SourceEntry, StreamOptions } from '../types';
@@ -26,7 +26,7 @@ interface Login {
 }
 
 const SERIES_CACHE_MS = 7 * 86_400_000;
-/** Films of one title whose get_vod_info is asked, at most, and how long find() waits for it. */
+/** Films of one title whose get_vod_info is asked, at most, and how long find() waits for all of them. */
 const MAX_INFO = 6;
 const INFO_TIMEOUT_MS = 4000;
 
@@ -375,22 +375,29 @@ export function open(entry: SourceEntry): Source {
     const infos = await memoRecent(
       id,
       `vi:${ids.join(',')}`,
-      () =>
-        Promise.all(
-          ids.map((vid) =>
-            getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), {
-              signal,
+      async () => {
+        // One limit for them all: a server answers one request at a time, so limits of their own would add up.
+        const { controller, done } = childController(signal);
+        const timer = setTimeout(() => controller.abort(), INFO_TIMEOUT_MS);
+        const ask = async (vid: string): Promise<[string, MediaInfo]> => {
+          try {
+            const j = await getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), {
+              signal: controller.signal,
               scope: id,
-              timeout: INFO_TIMEOUT_MS,
-            }).then(
-              (j): [string, MediaInfo] => [vid, fromProbe(obj(j).info)],
-              (e): [string, MediaInfo] => {
-                if (isAbort(e)) throw e;
-                return [vid, {}];
-              },
-            ),
-          ),
-        ),
+            });
+            return [vid, fromProbe(obj(j).info)];
+          } catch (e) {
+            if (signal.aborted) throw e;
+            return [vid, {}];
+          }
+        };
+        try {
+          return await Promise.all(ids.map(ask));
+        } finally {
+          clearTimeout(timer);
+          done();
+        }
+      },
       signal,
     );
     const by = new Map(infos);
