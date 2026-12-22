@@ -850,6 +850,6 @@ What each component adds to that model (rest · focus · selected; pressed and d
   content and no settings." (kids profile). No hints under pickers or filters, no taglines, no "what this page is".
   An empty state has its title and, only when it is not obvious, how to fill it in a few words ("Use the bookmark on a
   title's page."). A dialog keeps one line only where its action deletes something or is truly not obvious ("Its lists
-  and sign-in are deleted from this device."). A credit the data's terms require is "Source: JustWatch". A setting has
+  and sign-in are deleted from this device."). A credit the data's terms require is "Data: JustWatch". A setting has
   the same name wherever it shows (Settings, the player's gear). Buttons one or two words ("Save", "Remove"). Italian
   is written as Italian ("Salta sigle in automatico", "Qualità massima", "Lingua sottotitoli"), not translated.
