@@ -52,7 +52,7 @@ export const strings: Dict<TvStrings> = {
     liveBug: 'LIVE',
     archive: 'ARCHIVE',
     showGuide: 'Channel guide',
-    showList: 'All channels',
+    showList: 'Channel list',
     menu: {
       restart: 'Start over',
       next: 'Next show',
@@ -86,7 +86,7 @@ export const strings: Dict<TvStrings> = {
     liveBug: 'LIVE',
     archive: 'ARCHIVIO',
     showGuide: 'Guida canali',
-    showList: 'Tutti i canali',
+    showList: 'Elenco canali',
     menu: {
       restart: 'Dall’inizio',
       next: 'Prossimo programma',
