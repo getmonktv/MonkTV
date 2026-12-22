@@ -1511,6 +1511,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     </FocusGroup>
   );
 
+  // A step's button and its gap to play/pause: the empty side when only the other step is there.
+  const noStep = <View style={{ width: 88 }} />;
   // Phones: play/pause in the middle (with ±10 s where no double tap does it); a scrub's preview takes its place.
   const transport =
     u.stacked && pausable && !failure && !working && !scrubbing ? (
@@ -1528,6 +1530,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             />
             <View style={{ width: 40 }} />
           </>
+        ) : stepForward ? (
+          noStep
         ) : null}
         <HudIcon
           big
@@ -1548,6 +1552,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               size={48}
             />
           </>
+        ) : stepBack ? (
+          noStep
         ) : null}
       </View>
     ) : null;
