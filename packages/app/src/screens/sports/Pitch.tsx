@@ -97,9 +97,13 @@ export const Pitch = memo(function Pitch({
       </View>
       {teams.map(({ lineup, side }) =>
         spots(lineup).map(({ player, depth, across }) => {
-          // Where the disc's centre goes: each team in its half, its left hand as it faces the other goal.
+          // Where the disc's centre goes: each team in its half, its left hand as it faces the other goal. Lengthways
+          // the depths are spread between half a name's width from each end, so the keeper's name never has to be
+          // pushed in off its spot onto the defenders'.
           const far = depth / 2;
-          const x = along ? (side === 'home' ? far : 1 - far) * w : (side === 'home' ? across : 1 - across) * w;
+          const x = along
+            ? label / 2 + (side === 'home' ? far : 1 - far) * (w - label)
+            : (side === 'home' ? across : 1 - across) * w;
           const y = along ? (side === 'home' ? across : 1 - across) * h : (side === 'home' ? 1 - far : far) * h;
           const filled = side === 'home';
           return (

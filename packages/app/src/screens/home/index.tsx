@@ -232,10 +232,12 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   );
   const sportsT = useStrings(sportsStrings);
   const sportsItems = useMemo(() => {
-    // Before it starts: the time, and under it the session (a race weekend's) or the "PM".
+    // Before it starts: the time, and under it its "PM" and the session (a race weekend's): "PM · Race".
     const startOf = (e: SportEvent): { big: string; small?: string } => {
       const s = startParts(formatTime(Math.round(e.start / 1000), lang));
-      return e.part ? { big: s.big, small: sportsT.parts[e.part] ?? e.part } : s;
+      const part = e.part ? (sportsT.parts[e.part] ?? e.part) : undefined;
+      const small = [s.small, part].filter(Boolean).join(' · ');
+      return small ? { big: s.big, small } : { big: s.big };
     };
     return games.map((e): CardItem => {
       const ch = sportsFound.get(e.id)?.[0];
