@@ -61,7 +61,6 @@ import {
   Dialog,
   FocusList,
   Icon,
-  IconButton,
   Line,
   OnMedia,
   Pressable,
@@ -1474,14 +1473,6 @@ function PhoneTv(p: {
     ),
     [rows, p.epg, tag],
   );
-  const renderStar = useCallback(
-    (_x: number, pos: number) => (
-      <View style={{ marginRight: 8 }}>
-        <FavButton rows={rows} pos={pos} lt={p.lt} />
-      </View>
-    ),
-    [rows, p.lt],
-  );
   const onRow = p.onRow,
     onRowLong = p.onRowLong;
   const pressRow = useCallback(
@@ -1649,7 +1640,6 @@ function PhoneTv(p: {
                 initialIndex={p.pos}
                 inset={8}
                 renderCell={renderRow}
-                renderAside={renderStar}
                 onPress={pressRow}
                 onLongPress={holdRow}
                 scroll={pull.handlers}
@@ -1669,25 +1659,6 @@ function PhoneTv(p: {
       {p.numbers}
       {p.overlays}
     </View>
-  );
-}
-
-/** A channel's star on a phone's list. */
-function FavButton({ rows, pos, lt }: { rows: Rows; pos: number; lt: LiveStrings }): ReactElement {
-  const row = useRow(rows, pos);
-  const fav = useUser((s) => !!row && !!s.entries[row.key]?.fav);
-  return (
-    <IconButton
-      icon={fav ? 'star-on' : 'star'}
-      on={fav}
-      label={fav ? lt.removeFavourite : lt.addFavourite}
-      size={44}
-      focusable={false}
-      onPress={() => {
-        if (row) toggleFavourite(row);
-      }}
-      testID={`tv-fav-${pos}`}
-    />
   );
 }
 

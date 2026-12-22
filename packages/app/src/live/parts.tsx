@@ -220,19 +220,14 @@ export function LineBar({ width }: { width: number | `${number}%` }): ReactEleme
   );
 }
 
-/** The programme line of a channel: on air (title, progress, then the next), to come, no guide, or loading. */
-function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactElement {
+/** The programme line of a channel: on air (title, progress, then the next), to come, or loading. Nothing without a
+ *  guide: most of a playlist's channels have none, and a list would say so on every row. */
+function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactElement | null {
   const u = useUi();
   const lang = useLang();
-  const t = useStrings(strings);
   if (nn === undefined || nn === 'loading') return <LineBar width="60%" />;
   const p = nn && nn.now && nn.now.end > now ? nn.now : undefined;
-  if (!p)
-    return (
-      <Text variant="caption" tone="ash" numberOfLines={1}>
-        {t.noGuideShort}
-      </Text>
-    );
+  if (!p) return null;
   const onAir = p.start <= now;
   const next = onAir ? nn && nn.next : undefined;
   return (
@@ -363,7 +358,11 @@ const ChannelCell = memo(function ChannelCell({
             ↺
           </Text>
         ) : null}
-        {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
+        {fav ? (
+          <View style={{ marginRight: playing ? u.size(8, 12) : 0 }}>
+            <Star size={u.size(16, 26)} on />
+          </View>
+        ) : null}
         {playing ? <LiveBars size={u.size(16, 28)} /> : null}
       </Inverted.Provider>
       <Ring u={u} radius={sz.radius} on={focused} />

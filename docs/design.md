@@ -527,7 +527,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   accentOnSolid; snaps while a key is held · current category: washHi. Pressed: none, OK acts at once. A channel's
   number is a Seal number (24 pt / 44 px in the channel lists, 36 px in the guide's channel cell; a phone's guide has
   no room for it and shows none), sealed on the channel on air, which keeps its playing bars. Its programme lines
-  have tabular times: the next programme's start, after the progress bar, reads as a column down the list.
+  have tabular times: the next programme's start, after the progress bar, reads as a column down the list. A channel
+  with no guide has no such line (the guide grid says it, once in the row's empty strip). A phone's lists have no
+  button on a row: a favourite shows its star, the held row's menu sets it. A phone's categories part with a hairline
+  from the text's start.
 - **Guide cell**: past and next wash + line edge; on air washHi, its times in text; the now line runs under the cells ·
   inverted, as dense rows. **Channel logo plate**: raised + line edge; also before the
   channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star, in the lists
