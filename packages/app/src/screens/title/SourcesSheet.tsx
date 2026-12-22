@@ -32,6 +32,7 @@ import {
   type Ui,
   SyncLine,
 } from '../../ui';
+import { syncWords } from '../../ui/syncText';
 import { player, usePlay } from '../../play';
 import type { EpisodeRef } from '../../play';
 import { panelOf, type Group } from './logic';
@@ -117,19 +118,9 @@ const Item = memo(function Item({
   );
 });
 
-/** How far the sync of a source whose lists are not stored yet is. */
-function Loading({ id, u }: { id: string; u: Ui }): ReactElement | null {
-  const on = useSources((s) => s.syncing === id);
-  if (!on) return null;
-  return (
-    <View style={{ maxWidth: u.stacked ? undefined : u.px(720), marginBottom: u.size(8, 14) }}>
-      <SyncLine id={id} fallback="" testID={`title-src-sync-${id}`} />
-    </View>
-  );
-}
-
 function GroupView({
   g,
+  nameless,
   open,
   onMore,
   onPick,
@@ -137,6 +128,8 @@ function GroupView({
   u,
 }: {
   g: Group;
+  /** Its name is already the heading of the pinned copy right above. */
+  nameless: boolean;
   open: boolean;
   onMore(): void;
   onPick(s: Source, c: Candidate): void;
@@ -144,8 +137,12 @@ function GroupView({
   u: Ui;
 }): ReactElement {
   const lang = useLang();
-  const status =
-    g.state === 'pending'
+  const { id, name } = g.source.entry;
+  // Its lists on their way: their line says it all.
+  const syncing = useSources((s) => s.syncing === id) && g.state === 'error' && g.error === 'not-ready';
+  const status = syncing
+    ? undefined
+    : g.state === 'pending'
       ? t.searchingOne
       : g.state === 'error'
         ? t.errors[g.error ?? 'unreachable']
@@ -155,28 +152,36 @@ function GroupView({
   const items = open ? g.items : g.items.slice(0, PAGE);
   return (
     <View style={{ marginBottom: u.size(16, 28) }} testID={`title-src-group-${g.index}`}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          marginBottom: u.size(8, 14),
-        }}
-      >
-        <Text variant="heading" numberOfLines={1} style={{ marginRight: u.size(10, 16), flexShrink: 1 }}>
-          {g.source.entry.name}
-        </Text>
-        {g.state === 'pending' ? (
-          <View style={{ marginRight: u.size(8, 12) }}>
-            <Mark mood="drawing" size={u.size(14, 24)} />
-          </View>
-        ) : null}
-        {/* A list still loading is no error. */}
-        <Text variant="caption" tone={g.state === 'error' && g.error !== 'not-ready' ? 'bone' : 'ash'}>
-          {status}
-        </Text>
-      </View>
-      {g.state === 'error' && g.error === 'not-ready' ? <Loading id={g.source.entry.id} u={u} /> : null}
+      {nameless ? null : (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            marginBottom: u.size(8, 14),
+          }}
+        >
+          <Text variant="heading" numberOfLines={1} style={{ marginRight: u.size(10, 16), flexShrink: 1 }}>
+            {name}
+          </Text>
+          {g.state === 'pending' ? (
+            <View style={{ marginRight: u.size(8, 12) }}>
+              <Mark mood="drawing" size={u.size(14, 24)} />
+            </View>
+          ) : null}
+          {/* A list still to load is no error. */}
+          {status ? (
+            <Text variant="caption" tone={g.state === 'error' && g.error !== 'not-ready' ? 'bone' : 'ash'}>
+              {status}
+            </Text>
+          ) : null}
+        </View>
+      )}
+      {syncing ? (
+        <View style={{ maxWidth: u.stacked ? undefined : u.px(720), marginBottom: u.size(8, 14) }}>
+          <SyncLine id={id} fallback={syncWords[lang].updating} testID={`title-src-sync-${id}`} />
+        </View>
+      ) : null}
       {items.map((x, pos) => (
         <Item
           key={pos}
@@ -266,6 +271,10 @@ export function SourcesSheet({
   }, [panel.waiting]);
   const pick = useCallback((s: Source, c: Candidate) => onPick(s, c, ep), [onPick, ep]);
 
+  // A source whose only answer is pinned has nothing more to show; one with more goes on under it, when it comes first.
+  const groups = panel.groups.filter((g) => g.items.length || !g.total);
+  const goesOn = !!panel.pinned && groups[0]?.source === panel.pinned.source;
+
   // The focus waits inside the sheet until there is something to focus, then goes to the first item.
   const firstGroup = panel.groups.find((x) => x.items.length);
   const first = panel.pinned ? `${SHEET}-pin` : empty ? `${SHEET}-add` : firstGroup && `${SHEET}-${firstGroup.index}-0`;
@@ -328,8 +337,8 @@ export function SourcesSheet({
           />
         ) : null}
         {panel.pinned ? (
-          <View style={{ marginBottom: u.size(16, 28) }}>
-            <Text variant="caption" tone="ash" style={{ marginBottom: u.size(6, 10) }}>
+          <View style={{ marginBottom: goesOn ? 0 : u.size(16, 28) }}>
+            <Text variant="heading" numberOfLines={1} style={{ marginBottom: u.size(8, 14) }}>
               {panel.pinned.source.entry.name}
             </Text>
             <Item
@@ -344,25 +353,23 @@ export function SourcesSheet({
             />
           </View>
         ) : null}
-        {/* A source whose only answer is pinned above has nothing more to show. */}
         {empty
           ? null
-          : panel.groups
-              .filter((g) => g.items.length || !g.total)
-              .map((g) => (
-                <GroupView
-                  key={g.source.entry.id}
-                  g={g}
-                  open={!!open[g.index]}
-                  t={t}
-                  u={u}
-                  onPick={pick}
-                  onMore={() => {
-                    want.current = `${SHEET}-${g.index}-${PAGE}`;
-                    setOpen((o) => ({ ...o, [g.index]: true }));
-                  }}
-                />
-              ))}
+          : groups.map((g, i) => (
+              <GroupView
+                key={g.source.entry.id}
+                g={g}
+                nameless={!i && goesOn}
+                open={!!open[g.index]}
+                t={t}
+                u={u}
+                onPick={pick}
+                onMore={() => {
+                  want.current = `${SHEET}-${g.index}-${PAGE}`;
+                  setOpen((o) => ({ ...o, [g.index]: true }));
+                }}
+              />
+            ))}
       </ScrollPage>
     </Sheet>
   );
