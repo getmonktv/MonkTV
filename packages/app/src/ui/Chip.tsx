@@ -89,8 +89,7 @@ export const Chip = memo(function Chip({
 
 /** A chip row's chip (docs/design.md › Chip / filter): filters, recent searches, a search's scope. Rest: a wash (wide
  *  screens and TVs, where it may lie over art: raised with its line edge); focused: the ring (a remote's focus also fills it solid); set (`on`): its value as the label, a 1.5 px text edge
- *  on washHi. A chevron when it opens choices, a × when pressing it takes it away; faded (`dim`) when it does nothing
- *  here. */
+ *  on washHi. A chevron when it opens choices, a × when pressing it takes it away. */
 export function FilterChip(p: {
   id: string;
   icon?: IconName;
@@ -99,7 +98,6 @@ export function FilterChip(p: {
   on?: boolean;
   chevron?: boolean;
   close?: boolean;
-  dim?: boolean;
   onPress(): void;
   /** Remote focus: a sideways row brings the chip into view. */
   onFocus?(): void;
@@ -133,8 +131,6 @@ export function FilterChip(p: {
         // A remote's focus flips the fill; a keyboard's is the ring alone.
         const flip = focused && u.tv;
         const fg = flip ? color.onSolid : color.bone;
-        // The words alone fade: the fill still covers what is under it.
-        const opacity = p.dim ? 0.45 : 1;
         return (
           <>
             {on && !u.stacked ? (
@@ -142,15 +138,15 @@ export function FilterChip(p: {
             ) : null}
             {flip ? <Bleed color={color.solid} radius={r} /> : null}
             {p.icon ? (
-              <View style={{ marginRight: u.size(6, 8), opacity }}>
+              <View style={{ marginRight: u.size(6, 8) }}>
                 <Icon name={p.icon} size={u.size(16, 22)} color={fg} />
               </View>
             ) : null}
-            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.size(180, 320), color: fg, opacity }}>
+            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.size(180, 320), color: fg }}>
               {p.label}
             </Text>
             {p.chevron || p.close ? (
-              <View style={{ marginLeft: u.size(4, 6), opacity }}>
+              <View style={{ marginLeft: u.size(4, 6) }}>
                 <Icon name={p.close ? 'close' : 'chevron-down'} size={u.size(14, 20)} color={fg} />
               </View>
             ) : null}

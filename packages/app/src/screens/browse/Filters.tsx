@@ -93,14 +93,13 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const gap = u.size(8, 10);
   const any = t.any;
 
-  // A chip opens its filter's dialog (a chevron; nothing when dimmed), unless it does `press` itself.
+  // A chip opens its filter's dialog (a chevron), unless it does `press` itself.
   const chip = (
     id: string,
     label: string,
     value: string | undefined,
     on: boolean,
     press?: () => void,
-    dim = false,
   ): ReactElement => (
     <FilterChip
       key={id}
@@ -109,8 +108,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       a11y={on && value ? `${label}: ${value}` : label}
       on={on}
       chevron={!press}
-      dim={dim}
-      onPress={press ?? (() => (dim ? undefined : p.onOpen(id as FilterId)))}
+      onPress={press ?? (() => p.onOpen(id as FilterId))}
     />
   );
 
@@ -135,7 +133,8 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       f.year ? String(f.year) : f.decade ? decadeName(t, f.decade, year) : undefined,
       !!(f.year || f.decade),
     ),
-    chip('cert', t.age, f.cert, !!f.cert && certs.length > 0, undefined, !certs.length),
+    // Films only, where the catalog's country rates them.
+    ...(certs.length ? [chip('cert', t.age, f.cert, !!f.cert)] : []),
     chip('lang', t.languageChip, f.lang ? (t.languages[f.lang] ?? f.lang) : undefined, !!f.lang),
     chip('hide', t.hideWatched, undefined, !!f.hide, () =>
       onChange(f.hide ? without(f, 'hide') : { ...f, hide: true }),
