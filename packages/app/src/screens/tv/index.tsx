@@ -1096,7 +1096,12 @@ function Channels({
             <Pressable
               onPress={() => setDrawer(!drawer)}
               accessibilityRole="button"
-              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: u.px(8) }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: u.px(8),
+                paddingLeft: sz.edge + sz.pad,
+              }}
               testID="tv-categories"
             >
               <Text variant="heading" numberOfLines={1}>
@@ -1106,7 +1111,12 @@ function Channels({
             </Pressable>
           ) : !drawer ? (
             // A TV with the drawer closed still says which category the guide shows.
-            <Text variant="heading" numberOfLines={1} style={{ paddingVertical: u.px(8) }} testID="tv-category-title">
+            <Text
+              variant="heading"
+              numberOfLines={1}
+              style={{ paddingVertical: u.px(8), paddingLeft: sz.edge + sz.pad }}
+              testID="tv-category-title"
+            >
               {label}
             </Text>
           ) : null}
@@ -1301,6 +1311,7 @@ function Band({
   const description = useDescription(g, row?.channel.id, on);
   const plate = !preview.video || preview.working;
   const pvLeft = box.left - x0;
+  const grid = sizes(u);
   /** The channel on the plate: the one that plays, else the focused one. */
   const plated = item ? item.channel : row?.channel;
   const ink = { position: 'absolute' as const, backgroundColor: color.ink };
@@ -1364,7 +1375,8 @@ function Band({
         <View
           style={{
             position: 'absolute',
-            left: u.px(36),
+            // In line with the guide's texts under it.
+            left: grid.side + grid.edge + grid.pad,
             right: u.width - x0 - pvLeft + u.px(20),
             top: box.top,
             height: box.height,

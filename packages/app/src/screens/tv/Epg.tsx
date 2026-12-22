@@ -81,6 +81,8 @@ export const sizes = themed((u) => ({
   logo: u.stacked ? { width: 40, height: 28 } : { width: u.px(48), height: u.px(48) },
   /** The number's column (wide screens) and its square. */
   num: u.px(72),
+  /** The inset of what starts a row: its number, the day, the category's name over the guide. */
+  pad: u.px(12),
   badge: u.px(36),
   video: { width: u.px(608), height: u.px(294) },
 }));
@@ -249,7 +251,7 @@ export const GuideRow = memo(function GuideRow({
               <View style={{ width: 10 }} />
             ) : (
               // The number in a square; the channel on air has it sealed (live: docs/design.md › One red).
-              <View style={{ width: sz.num, paddingLeft: u.px(12), alignItems: 'flex-start' }}>
+              <View style={{ width: sz.num, paddingLeft: sz.pad, alignItems: 'flex-start' }}>
                 {row ? <SealNumber n={row.num} size={sz.badge} sealed={playing} testID={`tv-num-${pos}`} /> : null}
               </View>
             )}
@@ -522,7 +524,7 @@ export const Ruler = memo(function Ruler({
           variant="caption"
           tone="ash"
           numberOfLines={1}
-          style={{ width: sz.name, paddingLeft: sz.edge + sz.num / 3, ...font('600') }}
+          style={{ width: sz.name, paddingLeft: sz.edge + sz.pad, ...font('600') }}
           testID="tv-day"
         >
           {dayName(day, now, lt, lang)}
