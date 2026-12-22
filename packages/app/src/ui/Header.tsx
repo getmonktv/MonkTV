@@ -243,7 +243,7 @@ export function BackPage({
   return (
     <View style={{ flex: 1 }} testID={testID}>
       {u.stacked ? (
-        <View style={{ height: top + 56, paddingTop: top, paddingLeft: 12, justifyContent: 'center' }}>
+        <View style={{ height: top + 56, paddingTop: top, paddingLeft: u.gutter, justifyContent: 'center' }}>
           <BackButton />
         </View>
       ) : null}

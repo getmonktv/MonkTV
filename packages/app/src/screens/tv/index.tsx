@@ -54,7 +54,6 @@ import {
   tabular,
   Appear,
   BackButton,
-  PageTitle,
   font,
   Button,
   Chip,
@@ -1503,7 +1502,9 @@ function PhoneTv(p: {
       }}
     >
       <BackButton onPress={p.onBack} testID="tv-back" />
-      <PageTitle title={p.label} style={{ flex: 1, marginLeft: 8, marginRight: 8 }} />
+      <Text variant="heading" numberOfLines={1} accessibilityRole="header" style={{ flex: 1, marginLeft: 8 }}>
+        {p.label}
+      </Text>
     </View>
   );
   const mini = <MiniPlayer preview={p.preview} onFull={p.onFull} testID="tv-mini" />;

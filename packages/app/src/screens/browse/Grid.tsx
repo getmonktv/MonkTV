@@ -131,7 +131,20 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
             <BackButton />
           </View>
         )}
-        <PageTitle title={heading} testID="browse-heading" style={{ flex: 1 }} />
+        {/* A phone's page with Back: a plain heading level with the button. */}
+        {u.stacked ? (
+          <Text
+            variant="heading"
+            numberOfLines={1}
+            accessibilityRole="header"
+            testID="browse-heading"
+            style={{ flex: 1 }}
+          >
+            {heading}
+          </Text>
+        ) : (
+          <PageTitle title={heading} testID="browse-heading" style={{ flex: 1 }} />
+        )}
       </View>
       <GridArea
         id="browse"

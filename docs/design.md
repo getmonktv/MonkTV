@@ -199,7 +199,8 @@ except icons and labels of 19 px bold and up.
   Perfetto FrameTimeline or `adb shell dumpsys gfxinfo <pkg> framestats`): janky frames ≤ 5 % and p90 frame ≤ 16.7 ms,
   mount on versus off.
 - **Brush marks are static images** (`docs/design/brush/`, tinted with the text colour): `rule.svg` under page titles
-  on phones and desktop (column wide, 12 pt / 10 px tall; a 1 px line on TV), `cap.svg` at the end of progress fills
+  on phones and desktop (column wide, 12 pt / 10 px tall; a 1 px line on TV; a phone's page with Back has none: its
+  name is a plain heading level with the button), `cap.svg` at the end of progress fills
   (bar height, 3 × as wide, the fill's colour), `tab.svg` under the current dock and Android bar tab (18 × 4 pt), `word.svg` under a word switch's
   chosen word,
   `rail.svg` beside the current rail icon (6 × 40 px at 1080p, through `u.px`). No animated path, mask or filter (a word switch slides
