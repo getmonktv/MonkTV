@@ -43,7 +43,8 @@ export const Facts = memo(function Facts({
   if (seasons) parts.push(plural(seasons, lang, SEASONS[lang]));
   const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres).map((g) => genreName(g, lang));
   const item = { marginRight: u.size(12, 24) };
-  const settled = useSettled(!!detail);
+  // Centred, the place kept for the badge would show as a hole on the left: the line waits for the score too.
+  const settled = useSettled(!!detail && (!center || imdb !== undefined));
   const shown = useTo({ opacity: settled ? 1 : 0 }, motion.fadeMs);
   const badge = useTo({ opacity: imdb ? 1 : 0 }, motion.fadeMs);
   return (
@@ -58,6 +59,8 @@ export const Facts = memo(function Facts({
           height: Math.max(u.chip, u.type.caption.lineHeight as number),
           overflow: 'hidden',
           marginBottom: u.size(12, 18),
+          // The last item's own margin, which would pull a centred line to the left.
+          marginRight: center ? -item.marginRight : 0,
         },
         shown as object,
       ]}
