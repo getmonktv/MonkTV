@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cueAt, fetchSubtitle, parseVtt, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
+import { cueAt, FileLine, fetchSubtitle, parseVtt, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
 import { cueTimer } from '../src/web/engine';
 import type { Subtitle } from '../src/types';
 
@@ -161,5 +161,50 @@ describe('cueAt', () => {
     expect(cueAt(cues, 1.5)).toEqual({ text: 'a', edge: 2 });
     expect(cueAt(cues, 3)).toEqual({ text: '', edge: 5 });
     expect(cueAt(cues, 7)).toEqual({ text: '' });
+  });
+
+  it('shows cues that overlap together, each for its own time', () => {
+    const two = [
+      { start: 10, end: 14, text: 'First' },
+      { start: 11, end: 13, text: 'Second' },
+    ];
+    expect(cueAt(two, 10)).toEqual({ text: 'First', edge: 11 });
+    expect(cueAt(two, 12)).toEqual({ text: 'First\nSecond', edge: 13 });
+    expect(cueAt(two, 13.5)).toEqual({ text: 'First', edge: 14 });
+  });
+});
+
+describe('FileLine', () => {
+  const SRT = ['a', 'b', 'c', 'd'].map((t, i) => `00:00:0${i + 1},000 --> 00:00:0${i + 2},000\n${t}\n`).join('\n');
+  const playing = async (rate: number) => {
+    serve(SRT);
+    const shown: string[] = [];
+    const line = new FileLine((t) => shown.push(t));
+    line.load(sub);
+    await vi.waitFor(() => expect(shown.length).toBe(2)); // cleared, then read
+    vi.useFakeTimers();
+    line.set({ paused: false, rate });
+    line.at(1);
+    return { line, last: () => shown[shown.length - 1] };
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it('brings the next cue between two time reports, and stops with a picture that buffers', async () => {
+    const { line, last } = await playing(1);
+    expect(last()).toBe('a');
+    vi.advanceTimersByTime(1010);
+    expect(last()).toBe('b');
+    vi.advanceTimersByTime(20_000); // no report: the picture waits
+    expect(last()).toBe('c');
+    line.at(4);
+    expect(last()).toBe('d');
+    line.stop();
+  });
+
+  it('changes on time at another speed', async () => {
+    const { line, last } = await playing(2);
+    vi.advanceTimersByTime(510);
+    expect(last()).toBe('b');
+    line.stop();
   });
 });

@@ -88,20 +88,28 @@ export function cueText(s: string): string {
     .trim();
 }
 
-/** The text shown at `t` seconds of a file's time, and when it next changes (undefined: no change ahead). */
+/** The text shown at `t` seconds of a file's time (cues that overlap one under the other), and when it next changes
+ *  (undefined: no change ahead). */
 export function cueAt(cues: readonly Cue[], t: number): { text: string; edge?: number } {
-  const c = cues.find((x) => x.start <= t && t < x.end);
-  const edge = c ? c.end : cues.find((x) => x.start > t)?.start;
-  return { text: c?.text ?? '', ...(edge !== undefined ? { edge } : {}) };
+  const on = cues.filter((x) => x.start <= t && t < x.end);
+  const edge = Math.min(...on.map((x) => x.end), cues.find((x) => x.start > t)?.start ?? Infinity);
+  return { text: on.map((x) => x.text).join('\n'), ...(edge < Infinity ? { edge } : {}) };
 }
 
+/** How far past the engine's last time report the timer shows cues, in seconds. Reports come at least once a second (at
+ *  up to 2x); a picture that buffers sends none, and its lines must stop with it. */
+const AHEAD_S = 2;
+
 /** A subtitle file's line at the picture's time, for an engine that takes no file: fetched once, then told the time.
- *  While the picture plays a timer brings the next cue; it is told again after a seek, a pause or a new delay. */
+ *  While the picture plays a timer brings the cues due before the next report; it is told again after a seek, a pause
+ *  or a new delay. */
 export class FileLine {
   private cues: Cue[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private reading: AbortController | undefined;
+  /** The position last shown, and the last one the engine reported. */
   private pos = 0;
+  private told = 0;
   private now = { delay: 0, rate: 1, paused: true };
 
   constructor(private readonly show: (text: string) => void) {}
@@ -117,7 +125,7 @@ export class FileLine {
       (vtt) => {
         if (this.reading !== reading) return;
         this.cues = parseVtt(vtt);
-        this.at(this.pos);
+        this.draw(this.pos);
       },
       () => undefined, // the choice stays, without text
     );
@@ -125,22 +133,27 @@ export class FileLine {
 
   /** The picture is at `seconds`. */
   at(seconds: number): void {
+    this.told = seconds;
+    this.draw(seconds);
+  }
+
+  private draw(seconds: number): void {
     this.pos = seconds;
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     if (!this.cues.length) return;
-    const t = seconds - this.now.delay;
-    const c = cueAt(this.cues, t);
+    const c = cueAt(this.cues, seconds - this.now.delay);
     this.show(c.text);
-    if (this.now.paused || c.edge === undefined || c.edge - t >= 10) return;
-    const wait = (c.edge - t) / this.now.rate;
-    this.timer = setTimeout(() => this.at(this.pos + wait + 0.001), wait * 1000);
+    if (this.now.paused || c.edge === undefined) return;
+    const next = c.edge + this.now.delay;
+    if (next - this.told > AHEAD_S) return;
+    this.timer = setTimeout(() => this.draw(next + 0.001), ((next - seconds) / this.now.rate) * 1000);
   }
 
   /** The subtitle delay, the speed or the pause changed. */
   set(change: Partial<FileLine['now']>): void {
     Object.assign(this.now, change);
-    this.at(this.pos);
+    this.draw(this.pos);
   }
 
   stop(): void {
