@@ -101,7 +101,7 @@ private:
   int closings_ = 0;
   int status_ = -1;
   bool badCertificate_ = false;
-  double sentDuration_ = -1, duration_ = -1;
+  double sentDuration_ = -1, duration_ = -1, at_ = 0;
   qint64 lastTime_ = 0, lastDuration_ = 0, lastCache_ = 0;
   /// The open source is a live channel.
   bool liveStream_ = false;

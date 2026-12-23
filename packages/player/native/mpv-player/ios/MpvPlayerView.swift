@@ -418,6 +418,13 @@ final class MpvPlayerView: ExpoView {
     return ["kind": "network"] // mpv could not load it and nothing answered with an error: DNS, connection, timeout
   }
 
+  /// mpv ends without an error when its input breaks off: HttpSource knows; for HLS, which FFmpeg reads itself (passing
+  /// over the segments it cannot get), a film that ends well before its length.
+  private var brokeOff: Bool {
+    if let i = input { return i.cut }
+    return playsHls && source?.live == false && (duration ?? 0) - at > 30
+  }
+
   func setPaused(_ v: Bool) { paused = v }
   func option(_ name: String, _ value: String) {
     guard Self.tunable.contains(name) else { return }
@@ -542,7 +549,7 @@ final class MpvPlayerView: ExpoView {
     case .ended(let error):
       // After stop() or in the background the end is not the source's.
       if stopping != nil || stopped || inBackground { break }
-      if let code = error { onFailure(failure(input, code)) } else { onState(["state": "ended"]) }
+      if error != nil || brokeOff { onFailure(failure(input, error)) } else { onState(["state": "ended"]) }
     case .picture(let w, let h):
       picture = CGSize(width: w, height: h)
       place()

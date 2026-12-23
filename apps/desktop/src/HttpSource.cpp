@@ -117,12 +117,22 @@ int64_t HttpSource::read(char *out, uint64_t most) {
     return int64_t(n);
   }
   if (size_ >= 0 && position_ >= size_) return 0;
-  if (!io_ && !connect()) return -1;
+  if (!io_ && !connect()) {
+    cut = cancelled_ == 0;
+    return -1;
+  }
   int want = int(std::min<uint64_t>(most, 1 << 30));
   int n = avio_read_partial(io_, reinterpret_cast<unsigned char *>(out), want);
-  if (n == 0 || n == AVERROR_EOF) return 0;
-  if (n < 0) return -1;
+  if (n == 0 || n == AVERROR_EOF) {
+    if (size_ >= 0) cut = true; // position_ < size_, above
+    return 0;
+  }
+  if (n < 0) {
+    cut = cancelled_ == 0;
+    return -1;
+  }
   position_ += n;
+  cut = false;
   return n;
 }
 

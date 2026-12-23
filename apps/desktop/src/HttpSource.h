@@ -56,6 +56,9 @@ public:
   std::atomic<int> httpStatus{-1};
   /// No answer at all: DNS, a refused connection, a timeout.
   std::atomic<bool> unreachable{false};
+  /// The last read failed or stopped short of the file's size. mpv takes that for the end of the file. A read that works
+  /// clears it: a refused look at the file's end does not count for a film that then plays through.
+  std::atomic<bool> cut{false};
   /// Where the first answer came from, after redirects.
   std::string location() const;
 

@@ -22,6 +22,9 @@ final class HttpSource {
   private(set) var httpStatus: Int?
   /// No answer at all: DNS, a refused connection, a timeout.
   private(set) var unreachable = false
+  /// The last read failed or stopped short of the file's size. mpv takes that for the end of the file. A read that works
+  /// clears it: a refused look at the file's end does not count for a film that then plays through.
+  private(set) var cut = false
   /// Where the answer came from, after redirects.
   private(set) var location: String?
   /// The answer's Content-Type.
@@ -114,13 +117,22 @@ final class HttpSource {
       return Int64(n)
     }
     if size >= 0, position >= size { return 0 }
-    if io == nil, !connect() { return -1 }
+    if io == nil, !connect() { return broken() }
     let want = Int32(min(most, UInt64(Int32.max)))
     let n = out.withMemoryRebound(to: UInt8.self, capacity: Int(want)) { avio_read_partial(io, $0, want) }
-    if n == 0 || n == Self.endOfFile { return 0 }
-    if n < 0 { return -1 }
+    if n == 0 || n == Self.endOfFile {
+      if size >= 0 { cut = true } // position < size, above
+      return 0
+    }
+    if n < 0 { return broken() }
     position += Int64(n)
+    cut = false
     return Int64(n)
+  }
+
+  private func broken() -> Int64 {
+    cut = cancelled.pointee == 0
+    return -1
   }
 
   /// The next read opens the new request: several seeks in a row cost one.

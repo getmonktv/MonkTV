@@ -205,6 +205,7 @@ void Player::begin(int id, const QVariantMap &s) {
   status_ = -1;
   badCertificate_ = false;
   duration_ = sentDuration_ = -1;
+  at_ = 0;
   const QString uri = s.value(QStringLiteral("uri")).toString();
   const QString scheme = QUrl(uri).scheme().toLower();
   if (scheme != QLatin1String("http") && scheme != QLatin1String("https"))
@@ -529,9 +530,10 @@ void Player::drain() {
         break;
       }
       if (name == "time-pos" && p->format == MPV_FORMAT_DOUBLE) {
+        at_ = *static_cast<double *>(p->data);
         if (now - lastTime_ >= 250) {
           lastTime_ = now;
-          emit time(id_, *static_cast<double *>(p->data));
+          emit time(id_, at_);
         }
       } else if (name == "duration" && p->format == MPV_FORMAT_DOUBLE)
         duration_ = *static_cast<double *>(p->data);
@@ -553,7 +555,10 @@ void Player::drain() {
     }
   }
   if (ended) {
-    if (endError) fail(failureOf(endError));
+    // mpv ends without an error when its input breaks off: HttpSource knows; for HLS, which FFmpeg reads itself (passing
+    // over the segments it cannot get), a film that ends well before its length.
+    const bool brokeOff = hls_ ? !liveStream_ && duration_ - at_ > 30 : input_ && input_->cut;
+    if (endError || brokeOff) fail(failureOf(endError));
     else emit state(id_, QStringLiteral("ended"));
   }
   settle();
