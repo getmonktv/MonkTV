@@ -1234,7 +1234,10 @@ function Slide({ by, open, children }: { by: number; open: boolean; children: Re
 
 /** Locks a source's group behind the profile's PIN (shut at once), or takes the lock off. */
 function setGroupLock(sourceId: string, name: string, on: boolean): void {
-  if (on) closeGroup(sourceId, name);
+  if (on) {
+    closeGroup(sourceId, name);
+    player.forget();
+  }
   settings.editGroups(sourceId, (p) => ({
     ...p,
     locked: (p?.locked ?? []).filter((n) => n !== name).concat(on ? [name] : []),

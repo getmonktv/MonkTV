@@ -1280,6 +1280,21 @@ describe('play controller: previous channel', () => {
     expect(asked.mock.calls.map((c) => c[2])).toEqual([{ ts: true, catchup }, { ts: false }]);
   });
 
+  it('forgets the previous channel: another profile is not offered it', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[1]!);
+    await ctl.stop();
+    ctl.forget();
+    await ctl.playChannel(a, channels[2]!);
+    expect(ctl.getState().previous).toBeUndefined();
+    expect(ctl.recall()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(playback.opened).toHaveLength(3);
+  });
+
   it('a refused open does not change the previous channel', async () => {
     vi.useFakeTimers();
     const a = source('a');
