@@ -341,8 +341,17 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       );
     },
     toggleFavourite(key, about) {
-      const on = !store.getState().entries[key]?.fav;
-      change(key, (e) => ({ ...e, fav: on, favAt: on ? Date.now() : undefined }) as UserEntry, about);
+      const was = store.getState().entries[key];
+      const on = !was?.fav;
+      change(
+        key,
+        (e) => {
+          const out = { ...e, fav: on, favAt: on ? Date.now() : undefined } as UserEntry;
+          // Recent is in the order the channels opened: a favourite does not move one.
+          return was && e.channel ? { ...out, at: was.at } : out;
+        },
+        about,
+      );
       return on;
     },
     setLastUsed(key, last, about) {

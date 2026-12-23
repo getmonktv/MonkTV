@@ -192,6 +192,20 @@ describe('user store', () => {
     expect(e4!.upNext).toBeUndefined();
   });
 
+  it('Recent keeps the order the channels opened when one becomes a favourite', () => {
+    const user = createUser(testKv());
+    const open = (id: string) =>
+      user.setLastUsed(channelKey('s', id), { sourceId: 's', key: id }, { channel: { sourceId: 's', id, name: id } });
+    vi.setSystemTime(1000);
+    open('a');
+    vi.setSystemTime(2000);
+    open('b');
+    vi.setSystemTime(3000);
+    user.toggleFavourite(channelKey('s', 'a'), {});
+    expect(recentKeys(user.getState().entries)).toEqual([channelKey('s', 'b'), channelKey('s', 'a')]);
+    expect(user.favouriteChannels().map((e) => e.channel!.id)).toEqual(['a']);
+  });
+
   it('past the cap, channels Recent no longer shows go first and the title just marked stays', () => {
     const user = createUser(testKv(), { cap: 40 });
     const mark = (id: string) => user.setWatched(id, true, { title: { ...movie, id } });
