@@ -290,6 +290,25 @@ describe('gate', () => {
     expect(pb.state().status).toBe('idle');
   });
 
+  it('a paused film hidden again while it reopens is still paused', async () => {
+    const p = fakePlatform();
+    const paused: string[] = [];
+    const eng = Object.assign(fakeEngine([]), { pause: () => paused.push('pause') });
+    const pb = createPlayback(eng, p);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { status: 'paused', duration: 600, position: 42 } });
+    p.show(false);
+    eng.openResult = () => new Promise<void>(() => undefined); // it is still opening when the app is hidden again
+    p.show(true);
+    await vi.waitFor(() => expect(eng.opens.length).toBe(2));
+    p.show(false);
+    eng.openResult = () => Promise.resolve();
+    p.show(true);
+    await vi.waitFor(() => expect(pb.state().status).toBe('buffering'));
+    expect(eng.opens[2]).toMatchObject({ startAt: 42 });
+    expect(paused).toEqual(['pause']);
+  });
+
   it("hidden while opening: it opens again once shown, through the caller's reopen when given", async () => {
     const p = fakePlatform();
     const eng = fakeEngine([]);

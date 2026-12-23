@@ -401,6 +401,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let lastReopen: ((at: number | undefined) => void) | undefined;
   /** The next open starts paused: what the app hid was paused. */
   let pauseNext = false;
+  /** The newest open was asked to start paused: hidden while it opens, it still is. */
+  let startsPaused = false;
   let reopenOnline = false; // a live stream dropped while offline: reopen once when back online
   let dropped = false; // a live stream dropped while online: an offline event right after it still counts
   let wentOffline = false;
@@ -562,7 +564,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     const ac = (pending = new AbortController());
     last = resolve;
     lastReopen = reopen;
-    const paused = pauseNext;
+    const paused = (startsPaused = pauseNext);
     pauseNext = false;
     manual = { audio: false, text: false };
     applied = { audio: false, text: false };
@@ -640,7 +642,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const hide = () => {
     const again = (active || !!pending) && !!last;
     const at = state.live || !(state.position > 0) ? undefined : state.position;
-    const paused = active && state.status === 'paused';
+    const paused = active ? state.status === 'paused' : startsPaused;
     void close();
     back = again ? { gen, paused, ...(at === undefined ? {} : { at }) } : undefined;
   };
