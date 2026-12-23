@@ -477,6 +477,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     if (!b) return;
     const key = titleKey(b, ep.season, ep.episode);
     const watched = !user.get(key)?.watched;
+    // The list stays on its season when Play moves on to the next one.
+    setPicked(latest.current.season);
     user.setWatched(key, watched, { title: b, season: ep.season, episode: ep.episode });
     // Continue watching then offers the episode after it, as when it ends playing.
     if (watched)
