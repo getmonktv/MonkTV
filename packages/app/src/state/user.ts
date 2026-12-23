@@ -336,6 +336,8 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       change(
         key,
         (e) => {
+          // Watched, then opened for a moment: still watched.
+          if (e.watched && position < MIN_RESUME_S) return e;
           // Playing brings a dismissed title back; an episode played again is not finished (no next one yet).
           const { dismissed: _, next, ...rest } = e;
           if (duration > 0 && position / duration >= DONE)

@@ -192,6 +192,20 @@ describe('user store', () => {
     expect(e4!.upNext).toBeUndefined();
   });
 
+  it('a watched title opened for a few seconds stays watched, with its next episode; from 30 s it is started again', () => {
+    const user = createUser(testKv());
+    const key = titleKey(series, 1, 1);
+    const about = { title: series, season: 1, episode: 1 };
+    user.setWatched(key, true, about);
+    user.setNext(key, { season: 1, episode: 2, airDate: '2020-01-01' });
+    user.setProgress(key, 4, 3000, about);
+    expect(user.get(key)).toMatchObject({ watched: true, next: { season: 1, episode: 2 } });
+    expect(user.get(key)!.position).toBeUndefined();
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 1, 2)]);
+    user.setProgress(key, 40, 3000, about);
+    expect(user.get(key)).toMatchObject({ watched: false, position: 40 });
+  });
+
   it('Recent keeps the order the channels opened when one becomes a favourite', () => {
     const user = createUser(testKv());
     const open = (id: string) =>
