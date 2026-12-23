@@ -162,6 +162,38 @@ describe('a synced playlist', () => {
   });
 });
 
+describe('a playlist that signs every link anew', () => {
+  it('keeps only the tokens of the links stored, and reads thousands at once', async () => {
+    const orig = platform.fetch;
+    let day = 0;
+    const n = 3000;
+    (platform as { fetch: typeof fetch }).fetch = async (u, i) => {
+      if (!String(u).includes('signed.m3u')) return orig(u, i);
+      day++;
+      const lines = Array.from({ length: n }, (_, c) => {
+        const token = `d${day}c${c}x`;
+        return `#EXTINF:-1 catchup="default" catchup-days="2" catchup-source="http://h/${c}/{utc}.ts?st=${token}",Channel ${c}\nhttp://h/${c}.ts?token=${token}`;
+      });
+      return new Response(`#EXTM3U\n${lines.join('\n')}\n`);
+    };
+    try {
+      const src = await openSource(await add({ url: `${m.url}/lists/signed.m3u` }));
+      const vals = async () =>
+        (JSON.parse((await platform.secrets.get(`source:${src.entry.id}:vals`))!) as string[]).filter((v) => v);
+      for (let i = 0; i < 3; i++) await src.sync!(signal());
+      expect((await vals()).sort()).toEqual(Array.from({ length: n }, (_, c) => `d${day}c${c}x`).sort());
+      const ch = (await allChannels(src))[7]!;
+      expect((await src.stream(ch.id, signal())).url).toBe(`http://h/7.ts?token=d${day}c7x`);
+      const start = Math.floor(Date.now() / 1000) - 3600;
+      const past = await src.stream(ch.id, signal(), { catchup: { start, end: start + 60, title: 'x' } });
+      expect(past.url).toBe(`http://h/7/${start}.ts?st=d${day}c7x`);
+      expect(JSON.stringify(await kvGetRows(src.entry.id, 'live'))).not.toContain(`d${day}c`);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+});
+
 describe('the guide status', () => {
   it("says the playlist's own guide, none, or why the user's link failed", async () => {
     const tvg = await openSource(await add({ url: `${m.url}/lists/bom-crlf.m3u` }));

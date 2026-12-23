@@ -7,7 +7,7 @@ import type { Meter } from '../core/progress';
 import type { EpisodeRow, LiveRow, MovieRow, SeriesRow } from '../core/library';
 import { titleFields } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
-import { fnv1a, parseUrl, parseXtreamPath, resolveUrl, ridOf, seal, sealValue, urlHash } from '../core/url';
+import { fnv1a, parseUrl, parseXtreamPath, resolveUrl, ridOf, seal, SealTable, urlHash } from '../core/url';
 import { own } from '../core/util';
 
 /** Group or channel names that say adult content. */
@@ -116,7 +116,7 @@ export interface Parsed {
 
 export function createParser(
   playlistUrl: string,
-  table: Map<string, number>,
+  table: SealTable,
 ): { text(piece: string): void; end(): Parsed; size(): number } {
   const out: Parsed = { live: [], movies: [], series: [], epg: [] };
   /** Rows waiting for their id, whether an id repeats being known only at the end: the row, its raw id and its URL's
@@ -136,20 +136,24 @@ export function createParser(
 
   const setHeader = (k: string, v: string): void => {
     if (!v) return;
-    (headers || (headers = {}))[k] = SECRET_HEADER_RE.test(k) ? sealValue(v, table) : v;
+    (headers || (headers = {}))[k] = SECRET_HEADER_RE.test(k) ? table.ref(v) : v;
   };
 
-  /** Known credentials inside free text (a catch-up template) become references too. One regex pass, so the
-   *  digits of an existing reference are never taken for a password. */
-  const sealKnown = (text: string): string => {
+  /** The credentials of the playlist's own link: a catch-up template may repeat them. */
+  const mine = new SealTable();
+  seal(playlistUrl, mine);
+
+  /** The credentials of the entry (its sealed link and headers) and of the playlist become references inside a catch-up
+   *  template too. One regex pass, so the digits of an existing reference are never taken for a password. */
+  const sealTemplate = (text: string, link: string, h: Record<string, string> = {}): string => {
     const s = /^[a-z]+:\/\//i.test(text) ? seal(text, table) : text;
-    const vals: string[] = [];
-    table.forEach((_i, v) => {
-      if (v.length >= 3) vals.push(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    });
-    vals.sort((a, b) => b.length - a.length);
-    return s.replace(new RegExp(['\u0001\\d+\u0001'].concat(vals).join('|'), 'g'), (m) =>
-      m.charAt(0) === '\u0001' ? m : sealValue(m, table),
+    const near = [link, ...Object.keys(h).map((k) => h[k]!)].join('');
+    const vals = [...table.within(near), ...mine.values]
+      .filter((v) => v.length >= 3)
+      .sort((a, b) => b.length - a.length)
+      .map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return s.replace(new RegExp(['\u0001\\d+\u0001', ...vals].join('|'), 'g'), (m) =>
+      m.charAt(0) === '\u0001' ? m : table.ref(m),
     );
   };
 
@@ -223,7 +227,7 @@ export function createParser(
       const source = a['catchup-source'];
       if (type && days && (type === 'shift' || source)) {
         row.catchupDays = days;
-        row.catchup = source ? { type, source: own(sealKnown(source)) } : { type };
+        row.catchup = source ? { type, source: own(sealTemplate(source, sealed, extra)) } : { type };
       }
       if (extra) row.headers = extra;
       out.live.push(row);
@@ -355,12 +359,12 @@ export function createParser(
   };
 }
 
-/** Downloads and parses a playlist. `table` maps credential values to their references (seeded with earlier ones). */
+/** Downloads and parses a playlist. `table` takes the credentials of its links. */
 export async function fetchPlaylist(
   url: string,
   signal: AbortSignal,
   scope: string,
-  table: Map<string, number>,
+  table: SealTable,
   m: Meter,
 ): Promise<Parsed> {
   const res = await get(url, { signal, scope, timeout: 30_000, onBytes: (n, size) => m.bytes(n, size) });

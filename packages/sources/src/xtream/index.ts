@@ -11,7 +11,7 @@ import { described, fromProbe } from '../core/media';
 import type { Meter, Stage } from '../core/progress';
 import type { Claim, Probed } from '../core/registry';
 import { forget, kvGet, kvSet, memoRecent, saved, secretSet, setEpg } from '../core/store';
-import { brand } from '../core/url';
+import { brand, SealTable } from '../core/url';
 import { childController, isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
@@ -285,7 +285,7 @@ export function open(entry: SourceEntry): Source {
       // The account's playlist carries the same stream ids, so channels and keys stay the same.
       const { fetchPlaylist } = await import('../m3u/parse');
       m.stage('playlist', false);
-      const p = await fetchPlaylist(l.m3u, signal, id, new Map(), m);
+      const p = await fetchPlaylist(l.m3u, signal, id, new SealTable(), m);
       await save(
         'live',
         asXtream(p.live, (r) => {

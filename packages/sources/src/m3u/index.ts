@@ -96,14 +96,17 @@ export function open(entry: SourceEntry): Source {
 
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const s = await playlist();
-    // Seeded with the earlier values, so references in rows stored before stay valid.
+    // The rows stored before keep their credentials until the new ones have taken their place.
     const table = await sealTable(id);
+    table.begin();
     m.stage('playlist', false);
     const p = await fetchPlaylist(s.url, signal, id, table, m);
     await saveSealTable(id, table);
     await save('live', p.live);
     await save('movies', p.movies);
     await save('series', p.series);
+    // Links signed anew at each download would pile up in the secret store.
+    if (table.prune()) await saveSealTable(id, table);
     const own = p.epg.length > 0;
     return s.epg ? { urls: [s.epg], from: 'user', own } : { urls: p.epg, from: 'playlist', own };
   }
@@ -111,7 +114,7 @@ export function open(entry: SourceEntry): Source {
   async function stream(key: string, _signal: AbortSignal, { catchup, ts }: StreamOptions = {}): Promise<Stream> {
     const row = await rowByKey(id, key);
     if (!row || !row.url) throw new StreamError('not-found', 'This item is no longer in the playlist.');
-    const vals = Array.from((await sealTable(id)).keys());
+    const vals = (await sealTable(id)).values;
     let url = unseal(row.url, vals);
     let format: Format = row.format ?? 'other';
     const live = 'id' in row;

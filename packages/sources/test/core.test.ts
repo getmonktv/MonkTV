@@ -7,7 +7,16 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { guideStatus, rowByKey, titleFields } from '../src/core/library';
 import type { GuideChannels, ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, wanted } from '../src/core/match';
-import { brand, normalizeInputUrl, parseXtreamPath, ridOf, seal, stripCredentials, unseal } from '../src/core/url';
+import {
+  brand,
+  normalizeInputUrl,
+  parseXtreamPath,
+  ridOf,
+  seal,
+  SealTable,
+  stripCredentials,
+  unseal,
+} from '../src/core/url';
 import { serverClock, timeshiftStart } from '../src/core/util';
 import { createParser, scanLine } from '../src/m3u/parse';
 import { detectJellyfin } from '../src/jellyfin/detect';
@@ -83,12 +92,29 @@ describe('url', () => {
 
   it('strips and seals credentials', () => {
     expect(stripCredentials('http://h/live/u1/p1/5.ts?token=abc&x=1')).toBe('http://h/live/{u}/{p}/5.ts?x=1');
-    const table = new Map<string, number>();
+    const table = new SealTable();
     const urls = ['http://a:b@h/live/u1/s3cret/5.ts', 'http://h/x.m3u8?token=t0k3n&q=1#f', 'http://h/plain.ts?'];
     const sealed = urls.map((u) => seal(u, table));
     for (const s of sealed) expect(s).not.toMatch(/s3cret|t0k3n|a:b/);
-    const vals = Array.from(table.keys());
-    expect(sealed.map((s) => unseal(s, vals))).toEqual(urls);
+    expect(sealed.map((s) => unseal(s, table.values))).toEqual(urls);
+  });
+
+  it('frees the credentials only the old lists used, and never moves the others', () => {
+    const link = (token: string) => `http://h/x.ts?token=${token}`;
+    const table = new SealTable();
+    table.begin();
+    const [, b] = ['a1', 'b1', 'c1'].map((t) => seal(link(t), table));
+    expect(table.prune()).toBe(false);
+    table.begin();
+    seal(link('b1'), table);
+    seal(link('d1'), table);
+    expect(table.prune()).toBe(true);
+    const stored = new SealTable(JSON.parse(JSON.stringify(table.values)) as string[]);
+    expect(unseal(b!, stored.values)).toBe(link('b1'));
+    stored.begin();
+    const more = ['e1', 'f1'].map((t) => seal(link(t), stored));
+    expect(more.map((s) => unseal(s, stored.values))).toEqual(['e1', 'f1'].map(link));
+    expect(stored.values.slice().sort()).toEqual(['b1', 'd1', 'e1', 'f1']);
   });
 
   it("names a host by its owner's registered name, never by the host itself", () => {
@@ -361,11 +387,11 @@ describe('server clock', () => {
 
 describe('m3u parser', () => {
   const parse = (text: string, base = 'http://localhost:4100/lists/x.m3u') => {
-    const table = new Map<string, number>();
+    const table = new SealTable();
     const p = createParser(base, table);
     // Uneven pieces: lines split across chunks.
     for (let i = 0; i < text.length; i += 13) p.text(text.slice(i, i + 13));
-    return { ...p.end(), vals: Array.from(table.keys()) };
+    return { ...p.end(), vals: table.values };
   };
   const file = (n: string) => new TextDecoder().decode(read(`m3u/${n}`));
 

@@ -249,23 +249,57 @@ export function stripCredentials(url: string, u = parseUrl(url), x = u && parseX
 // Sealing: a URL stored in kv carries `\u0001N\u0001` where a credential was; the values live in the secret store.
 const MARK = '\u0001';
 
-/** The reference that stands for `value`. */
-export function sealValue(value: string, table: Map<string, number>): string {
-  let i = table.get(value);
-  if (i === undefined) table.set(value, (i = table.size));
-  return `${MARK}${i}${MARK}`;
+/** Credentials taken out of stored links: a value's place is its reference, so it never moves. '' is a free place. */
+export class SealTable {
+  private readonly at = new Map<string, number>();
+  private free: number[] = [];
+  /** References given since the last `begin`. */
+  private used = new Set<number>();
+
+  constructor(readonly values: string[] = []) {
+    values.forEach((v, i) => (v ? this.at.set(v, i) : this.free.push(i)));
+  }
+
+  /** The reference that stands for `value`. */
+  ref(value: string): string {
+    if (!value) return '';
+    let i = this.at.get(value);
+    if (i === undefined) {
+      this.at.set(value, (i = this.free.pop() ?? this.values.length));
+      this.values[i] = value;
+    }
+    this.used.add(i);
+    return `${MARK}${i}${MARK}`;
+  }
+
+  /** New lists start: the references they take are counted from here. */
+  begin(): void {
+    this.used = new Set();
+  }
+
+  /** The new lists have replaced the old ones: frees the values only the old ones referred to. False: none. */
+  prune(): boolean {
+    const before = this.free.length;
+    this.values.forEach((v, i) => {
+      if (!v || this.used.has(i)) return;
+      this.at.delete(v);
+      this.values[i] = '';
+      this.free.push(i);
+    });
+    return this.free.length > before;
+  }
+
+  /** The values `sealed` refers to. */
+  within(sealed: string): string[] {
+    return (sealed.match(/\u0001\d+\u0001/g) ?? []).map((r) => unseal(r, this.values));
+  }
 }
 
 /** Replaces every credential in `url` with a reference into `table` (deduplicated; the index is the reference). `u`
  *  and `x`: the link already parsed. */
-export function seal(
-  url: string,
-  table: Map<string, number>,
-  u = parseUrl(url),
-  x = u && parseXtreamPath(url, u),
-): string {
+export function seal(url: string, table: SealTable, u = parseUrl(url), x = u && parseXtreamPath(url, u)): string {
   if (!u) return url;
-  const ref = (v: string): string => sealValue(v, table);
+  const ref = (v: string): string => table.ref(v);
   const userinfo = u.userinfo !== undefined ? `${ref(u.userinfo)}@` : '';
   let path = u.path;
   if (x) {

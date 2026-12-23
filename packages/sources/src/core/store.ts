@@ -7,6 +7,7 @@ import type { Lru } from '@monktv/platform/types';
 import { SourceError } from '../types';
 import type { SourceErrorReason } from '../types';
 import { unblock } from './http';
+import { SealTable } from './url';
 import { abortError, pacer, shared } from './util';
 
 const MANIFEST = 'keys';
@@ -231,19 +232,15 @@ export async function secretSet(id: string, value: unknown, name = ''): Promise<
   await platform.secrets.set(secretKey(id, name), JSON.stringify(value));
 }
 
-/** Credentials taken out of stored links (`core/url` seal): value → reference, its index. Loaded once per source and
- *  only ever appended to, so references in rows stored before stay valid. */
-export function sealTable(id: string): Promise<Map<string, number>> {
-  return memo(id, 'vals', async () => {
-    const t = new Map<string, number>();
-    ((await secretGet<string[]>(id, 'vals')) ?? []).forEach((v, i) => t.set(v, i));
-    return t;
-  });
+/** Credentials taken out of stored links (`core/url` seal). Loaded once per source; a value keeps its place while a
+ *  stored row refers to it. */
+export function sealTable(id: string): Promise<SealTable> {
+  return memo(id, 'vals', async () => new SealTable(await secretGet<string[]>(id, 'vals')));
 }
 
 /** Stores the table; the rows that refer to it are saved after it. */
-export function saveSealTable(id: string, t: Map<string, number>): Promise<void> {
-  return secretSet(id, Array.from(t.keys()), 'vals');
+export function saveSealTable(id: string, t: SealTable): Promise<void> {
+  return secretSet(id, t.values, 'vals');
 }
 
 /** The source's main secret (its login or link), read once; a SourceError (`reason`, `missing`) when none is stored. */

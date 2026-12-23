@@ -14,6 +14,7 @@ import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memoRecent, saved, saveSealTable, sealTable, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, resolveUrl, seal, unseal } from '../core/url';
+import type { SealTable } from '../core/url';
 import { isAbort, obj, raceAbort } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
@@ -446,13 +447,7 @@ const placeholder = (url: string, endpoint: string): boolean => {
  * by a panel hands out its login in the URL). `=url` is a link to play as it is (a real host with a query or a file
  * name, and no temporary-link flag: create_link would blank its stream id).
  */
-function storeCmd(
-  raw: unknown,
-  tmp: boolean,
-  l: Login,
-  endpoint: string,
-  table: Map<string, number>,
-): string | undefined {
+function storeCmd(raw: unknown, tmp: boolean, l: Login, endpoint: string, table: SealTable): string | undefined {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 8192) return undefined;
   const [solution, rest] = splitCmd(raw);
   const u = /^https?:/i.test(rest) && !/\s/.test(rest) ? parseUrl(rest) : null;
@@ -723,7 +718,7 @@ export function open(entry: SourceEntry): Source {
       if ('id' in row) type = 'itv';
       cmd = row.url;
     }
-    cmd = unseal(cmd, Array.from((await sealTable(id)).keys()));
+    cmd = unseal(cmd, (await sealTable(id)).values);
     const s = await session(id, l, signal);
     let raw: string;
     if (cmd.charAt(0) === '=') raw = cmd.slice(1).split('{mac}').join(enc(l.mac));
