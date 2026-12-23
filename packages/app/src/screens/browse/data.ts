@@ -128,23 +128,27 @@ interface Genres {
   rows?: readonly CatalogRow[];
 }
 
-/** The genres of a type, asked once per catalog: undefined until they answer ({} when they fail). */
+/** The genres of a type, asked once per catalog: undefined until they answer, {} when they fail (the other lists still
+ *  work; the next page asks again). */
 export function useGenres(catalog: Catalog, type: MediaType): Genres | undefined {
   const [got, setGot] = useState(() => ({ catalog, type, genres: genresOf(catalog)[type] }));
   const genres = got.catalog === catalog && got.type === type ? got.genres : genresOf(catalog)[type];
   useEffect(() => {
     if (genresOf(catalog)[type]) return undefined;
     const ctl = new AbortController();
-    const done = (g: Genres): void => {
-      if (ctl.signal.aborted) return;
-      genresOf(catalog)[type] = g;
-      setGot({ catalog, type, genres: g });
-    };
     const ask: Promise<Genres> = catalog.supports('discover')
       ? catalog.genres(type, ctl.signal).then((names) => ({ names }))
       : catalog.genreRows(type, ctl.signal).then((rows) => ({ rows }));
-    // Without genres the other lists still work.
-    ask.then(done, () => done({}));
+    ask.then(
+      (g) => {
+        if (ctl.signal.aborted) return;
+        genresOf(catalog)[type] = g;
+        setGot({ catalog, type, genres: g });
+      },
+      () => {
+        if (!ctl.signal.aborted) setGot({ catalog, type, genres: {} });
+      },
+    );
     return () => ctl.abort();
   }, [catalog, type]);
   return genres;
