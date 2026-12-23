@@ -110,6 +110,7 @@ import {
 } from '../../live/data';
 import {
   GLIDE_STOP,
+  RANGE_SEC,
   atHour,
   clampStart,
   dayProgrammes,
@@ -192,7 +193,7 @@ interface TvSaved {
 type Side = 'tv' | 'sport';
 
 const DRAWER = 'tv-cat';
-/** Where the remote looks for the programme before or after the focused one, around the window. */
+/** Where the programme on at a time, or the nearest one, is looked for around it. */
 const NEAR_SEC = 6 * 3600;
 
 /** Builds without touch (TVs): no drag. */
@@ -426,10 +427,11 @@ function Channels({
       if (!row) return false;
       const x = store.getState();
       const tt = inWindow(x.time, x.start, x.win);
-      const progs = progsOf(row, tt - NEAR_SEC, tt + NEAR_SEC);
+      const now = nowSec();
+      // All the guide goes over: a block or a hole may last half a day.
+      const progs = progsOf(row, now - RANGE_SEC, now + RANGE_SEC);
       const at = programmeAt(progs, tt);
       const to = at >= 0 ? progs[at + dir] : undefined;
-      const now = nowSec();
       if (!to) return dir > 0;
       if (dir < 0 && to.end <= now && !kept(row.channel, to, now)) return false;
       const start = revealStart(to, x.start, now, x.win);
