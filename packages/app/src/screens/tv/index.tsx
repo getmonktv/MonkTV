@@ -432,14 +432,17 @@ function Channels({
   );
   // The clock: a guide at now stays there, so OK never starts the replay of what has just ended.
   const clock = useNow();
-  const ticked = useRef(nowSec());
-  useEffect(() => {
-    const was = ticked.current;
-    if (clock <= was) return;
-    ticked.current = clock;
+  const followed = useRef(nowSec());
+  /** Brings a guide that was at now to now: at each tick, and before what it shows is acted on. */
+  const follow = useCallback(() => {
+    const was = followed.current,
+      now = nowSec();
+    if (now <= was) return;
+    followed.current = now;
     const x = store.getState();
-    if (atNow(was)) moveTo(followStart(x.start, clock, x.win, lead), clock);
-  }, [clock, store, atNow, moveTo, lead]);
+    if (atNow(was)) moveTo(followStart(x.start, now, x.win, lead), now);
+  }, [store, atNow, moveTo, lead]);
+  useEffect(follow, [clock, follow]);
   /** Right on a channel: the programme on now, else the nearest one (the window shows it). False when the row has
    *  none. */
   const enterGuide = useCallback(
@@ -536,6 +539,7 @@ function Channels({
 
   // ── Play, catch-up, schedule ──
   const leave = useCallback(() => {
+    follow();
     const x = store.getState();
     save({
       cat: latest.current.catId,
@@ -548,7 +552,7 @@ function Channels({
       page,
       guide: asGuide,
     });
-  }, [save, store, atNow, page, asGuide]);
+  }, [save, store, follow, atNow, page, asGuide]);
   const full = useCallback(() => {
     leave();
     nav.push('player');
@@ -578,6 +582,7 @@ function Channels({
         watch(row);
         return;
       }
+      if (!p) follow();
       const x = store.getState();
       const prog = p ?? progsOf(row, x.time - NEAR_SEC, x.time + NEAR_SEC).find((q) => q.end > x.time);
       if (p) store.setState({ pos, time: Math.max(p.start, x.start) });
@@ -585,7 +590,7 @@ function Channels({
       if ('info' in a) setSchedule({ row, at: prog?.start });
       else watch(row, a.play === 'catchup' ? prog : undefined);
     },
-    [store, watch, progsOf, wide, drawer],
+    [store, watch, follow, progsOf, wide, drawer],
   );
 
   // ── Menus ──
