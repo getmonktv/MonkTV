@@ -300,8 +300,13 @@ function emptiness(p: Parsed): GuideError | undefined {
  *  reach. Else why there is none. */
 type Ingested = { guide: GuideData; texts: TextPage[]; matched: number; until: number } | { error: GuideError };
 
-/** Sorted, without duplicates, same-title overlaps, fillers or programmes that end before `from`. Different-title
- *  overlaps keep the first. A missing stop becomes the next start. */
+/** Guides whose times are a little off, or two guides together, have a programme start before the last one ends: up to
+ *  this long (s) is no more than that. */
+const SMALL_OVERLAP = 300;
+
+/** Sorted, without duplicates, same-title overlaps, fillers or programmes that end before `from`. Of two titles that
+ *  overlap, the first is kept, or both when it is only at the edge: the first then ends where the second starts. A
+ *  missing stop becomes the next start. */
 export function dedupe(list: Progs, from: number): Progs {
   const ix = byStart(list),
     out = new Progs();
@@ -314,8 +319,13 @@ export function dedupe(list: Progs, from: number): Progs {
     if (stop <= start || stop <= from || FILLERS.has(title.toLowerCase())) continue;
     const last = out.length - 1;
     if (last >= 0 && start < out.stop[last]!) {
-      if (title === out.title[last] && !out.desc[last]) out.desc[last] = list.desc[i]!;
-      continue;
+      if (title === out.title[last]) {
+        if (!out.desc[last]) out.desc[last] = list.desc[i]!;
+        continue;
+      }
+      const edge = stop > out.stop[last]! && start > out.start[last]! && out.stop[last]! - start <= SMALL_OVERLAP;
+      if (!edge) continue;
+      out.stop[last] = start;
     }
     out.push(start, stop, title, list.desc[i]!);
   }

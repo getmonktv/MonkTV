@@ -20,8 +20,7 @@ import { listSource } from '../src/core/library';
 import { allChannels, kvGetRows } from './helpers';
 import { forget, kvSet, kvSetRows, memoRecent, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
-import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
-import type { Progs } from '../src/xmltv/index';
+import { dedupe, ingestGuide, parseXmltv, parseXmltvTime, Progs } from '../src/xmltv/index';
 import { bounded, get, getJsonItems, jsonItems, spacing } from '../src/core/http';
 import type { Body } from '../src/core/http';
 import { PE, U, P, kvWrites, startIptvMock, type Mock } from './helpers';
@@ -492,6 +491,22 @@ describe('xmltv', () => {
   it('dedupes duplicates, same-title overlaps and fillers', async () => {
     const list = (await run('duplicates-overlaps.xml', ['dup.it'])).get('dup.it')!;
     expect(dedupe(list, 0).title).toEqual(['Notiziario', 'Quiz della Sera']);
+  });
+
+  it('keeps a programme that starts just before the last one ends, which then ends there', () => {
+    const at = (h: number, m: number): number => (h * 60 + m) * 60;
+    const list = new Progs();
+    list.push(at(20, 0), at(21, 1), 'News', '');
+    list.push(at(20, 58), at(21, 1), 'Weather', '');
+    list.push(at(21, 0), at(23, 0), 'The film', '');
+    list.push(at(22, 0), at(23, 30), 'Another guide', '');
+    list.push(at(23, 0), at(24, 0), 'Late', '');
+    const kept = dedupe(list, 0);
+    expect(kept.title.map((t, i) => [t, kept.start[i], kept.stop[i]])).toEqual([
+      ['News', at(20, 0), at(21, 0)],
+      ['The film', at(21, 0), at(23, 0)],
+      ['Late', at(23, 0), at(24, 0)],
+    ]);
   });
 
   it('decodes entities and CDATA, matches ids loosely, keeps a truncated file', async () => {
