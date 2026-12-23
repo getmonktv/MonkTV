@@ -619,8 +619,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       ruleNow.current.remember(q, undefined);
       runner.now(q);
       progRunner.now(q);
+      chanRunner.now(q);
     },
-    [runner, progRunner, u.stacked],
+    [runner, progRunner, chanRunner, u.stacked],
   );
   // A phrase spoken, or typed on a phone, is searched at once, as if typed here and submitted.
   const searchNow = useCallback(

@@ -218,6 +218,10 @@ test.describe('phone', () => {
     await page.getByTestId('search-type-series').click();
     await expect(page.getByTestId('search-recent')).toHaveCount(0);
     await page.getByTestId('search-type-channels').click();
+    // Another word typed since: a recent search picked finds its channels too.
+    await page.getByTestId('search-input').fill('zzzz');
+    await expect(page.getByTestId('search-note')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('search-input').fill('');
     await page.getByTestId('search-recent-0').click();
     await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora', { timeout: 20_000 });
     expect((await stats()).streamOpens).toBe(0);
