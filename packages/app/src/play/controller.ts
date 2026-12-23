@@ -232,8 +232,8 @@ export interface PlayController extends StoreApi<PlayState> {
    *  once per playback. None when it has not aired. */
   nextEpisode(): Promise<NextEpisode | undefined>;
   /** Plays the next episode, preferring the last source and release group: the normal play path, so the stream that
-   *  played is closed before the next one opens. */
-  playNext(): Promise<PlayOutcome>;
+   *  played is closed before the next one opens. `fromCredits`: pressed over the credits, so the one left is watched. */
+  playNext(fromCredits?: boolean): Promise<PlayOutcome>;
   /** Searches the enabled sources for a title or an episode into `found` (the title page's sources panel). Opens no
    *  stream. A newer search, a request for something else or stop ends it; while a walk searches, it does nothing. */
   search(title: Title | TitleDetail, episode?: Partial<EpisodeRef>): Promise<void>;
@@ -623,6 +623,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     for (;;) {
       // An object: TypeScript does not follow assignments made inside the closure.
       const seen: { full?: InUse } = {};
+      reached = undefined;
       store.setState(retry ? { playing: item, retry } : { playing: item });
       const stopping = d.beforeOpen?.();
       const res = await d.playback.open(async (signal) => {
@@ -876,8 +877,9 @@ export function createPlayController(d: PlayDeps): PlayController {
       follow = { of: p, next: episodeAfter(catalog, p.title.id, { season: p.season, episode: p.episode }) };
     return follow.next;
   };
+  type PlayingTitle = Extract<Playing, { kind: 'title' }>;
   /** An episode just became watched: keeps the one after it for Continue watching. */
-  const followUp = (p: Extract<Playing, { kind: 'title' }>): void => {
+  const followUp = (p: PlayingTitle): void => {
     const key = p.userKey;
     const e = d.user.get(key);
     if (p.season === undefined || !e || !e.watched || e.next) return;
@@ -885,15 +887,21 @@ export function createPlayController(d: PlayDeps): PlayController {
       if (next) d.user.setNext(key, next);
     });
   };
+  /** Where the title that plays is, from its first picture to its end. Kept here: once the player closed, its state is
+   *  blank. None while a title opens (only where it would start is known) nor once it ended (it is watched). */
+  let reached: { position: number; duration: number } | undefined;
+  /** The episode left from its credits: it may play on until the next one opens, and stays watched. */
+  let finished: Playing | undefined;
   let progressTimer: ReturnType<typeof setInterval> | undefined;
+  const aboutOf = (p: PlayingTitle) => ({ title: p.title, season: p.season, episode: p.episode });
   const saveProgress = (): void => {
     const p = store.getState().playing;
-    const s = d.playback.state();
-    if (!p || p.kind !== 'title' || s.live || !(s.position > 0)) return;
-    d.user.setProgress(p.userKey, s.position, s.duration, {
-      title: p.title,
-      ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
-    });
+    if (!p || p.kind !== 'title' || p === finished || !reached || !(reached.position > 0)) return;
+    d.user.setProgress(p.userKey, reached.position, reached.duration, aboutOf(p));
+    followUp(p);
+  };
+  const setFinished = (p: PlayingTitle): void => {
+    d.user.setWatched(p.userKey, true, aboutOf(p));
     followUp(p);
   };
   let wasPlaying = false;
@@ -902,6 +910,10 @@ export function createPlayController(d: PlayDeps): PlayController {
     // The last stream that opened played until now (or until it stopped).
     if (held && (playingNow || wasPlaying)) held.at = now();
     wasPlaying = playingNow;
+    if (s.status === 'opening' || s.status === 'ended') reached = undefined;
+    // The buffering before the first picture may not know the length yet.
+    else if (!s.live && playingNow && (reached || s.status !== 'buffering'))
+      reached = { position: s.position, duration: s.duration };
     if (playingNow && progressTimer === undefined) progressTimer = setInterval(saveProgress, PROGRESS_MS);
     if (!playingNow && progressTimer !== undefined) {
       clearInterval(progressTimer);
@@ -910,13 +922,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
     if (s.status === 'ended') {
       const p = store.getState().playing;
-      if (p && p.kind === 'title') {
-        d.user.setWatched(p.userKey, true, {
-          title: p.title,
-          ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
-        });
-        followUp(p);
-      }
+      if (p && p.kind === 'title') setFinished(p);
     }
   });
 
@@ -999,10 +1005,14 @@ export function createPlayController(d: PlayDeps): PlayController {
     answer: settle,
     message: messageOf,
     nextEpisode,
-    async playNext() {
+    async playNext(fromCredits = false) {
       const p = store.getState().playing;
       const next = await nextEpisode();
       if (!p || p.kind !== 'title' || !next) return { ok: false, message: 'nothing-found' } as PlayOutcome;
+      if (fromCredits) {
+        finished = p;
+        setFinished(p);
+      }
       return playTitle(p.title, next, { sourceId: p.sourceId, group: p.candidate.group });
     },
     async search(title: Title | TitleDetail, ep?: Partial<EpisodeRef>) {

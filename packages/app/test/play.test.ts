@@ -619,6 +619,29 @@ describe('play controller: title walk', () => {
     expect(user.get('tmdb:tv:1:1:1')!.next).toEqual({ season: 1, episode: 2, airDate: '2099-01-01' });
   });
 
+  it('Next episode over the credits leaves the episode watched, also while it plays on until the next one opens', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const eps: Episode[] = [1, 2].map((episode) => ({ season: 1, episode, name: `${episode}`, airDate: '2020-01-01' }));
+    const catalog = { episodes: async () => eps } as unknown as Catalog;
+    const { ctl, playback, find, user } = setup(
+      [a],
+      { a: { candidates: [cand('e2')] } },
+      {},
+      { catalog: () => catalog },
+    );
+    const series: Title = { id: 'tmdb:tv:1', type: 'series', name: 'Show', tmdb: 1 };
+    await ctl.playCandidate(a, cand('e1'), series, { season: 1, episode: 1 });
+    playback.emit({ status: 'playing', position: 2300, duration: 2500 });
+    const done = ctl.playNext(true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const watched = { watched: true, next: { season: 1, episode: 2 } };
+    expect(user.get('tmdb:tv:1:1:1')).toMatchObject(watched);
+    find.release('a');
+    await done;
+    await ctl.stop();
+    expect(user.get('tmdb:tv:1:1:1')).toMatchObject(watched);
+    expect(user.continueWatching().map((e) => e.key)).toEqual(['tmdb:tv:1:1:2']);
   });
 
   it('a finished episode keeps the next one from the catalog, at its end or past 95 %; a film asks nothing', async () => {
@@ -940,6 +963,43 @@ describe('play controller: channels and progress', () => {
     expect(playback.closes).toBe(1);
     expect(user.get('tmdb:movie:603')?.position).toBe(321);
     expect(ctl.getState().playing).toBeUndefined();
+  });
+
+  it('hidden, the stream closes and the position just reached is kept, not the last tick', async () => {
+    const a = source('a');
+    const { ctl, playback, user } = setup([a], {});
+    await ctl.playCandidate(a, cand('a1'), movie);
+    playback.emit({ status: 'playing', position: 1200, duration: 6000 });
+    playback.emit({ position: 3000 });
+    playback.emit({ status: 'idle', position: 0, duration: 0 }); // the gate's state is blank once closed
+    expect(user.get(movie.id)).toMatchObject({ position: 3000, duration: 6000 });
+  });
+
+  it('a film of unknown length that ended stays watched after the player leaves', async () => {
+    const a = source('a');
+    const { ctl, playback, user } = setup([a], {});
+    await ctl.playCandidate(a, cand('a1'), movie);
+    playback.emit({ status: 'playing', position: 5390, duration: 0 });
+    playback.emit({ status: 'ended', position: 5400 });
+    await ctl.stop();
+    expect(user.get(movie.id)).toMatchObject({ watched: true });
+    expect(user.resumeAt(movie.id)).toBeUndefined();
+  });
+
+  it('leaving while a resumed title opens, or after it could not, changes nothing', async () => {
+    const a = source('a');
+    const { ctl, playback, user } = setup([a], {});
+    user.setProgress(movie.id, 1200, 6000, { title: movie });
+    const kept = { position: 1200, duration: 6000 };
+    await ctl.playCandidate(a, cand('a1'), movie);
+    playback.emit({ status: 'opening', position: 1200, duration: 0 });
+    await ctl.stop();
+    expect(user.get(movie.id)).toMatchObject(kept);
+    await ctl.playCandidate(a, cand('a1'), movie);
+    playback.emit({ status: 'opening', position: 1200, duration: 0 });
+    playback.emit({ status: 'failed' });
+    await ctl.stop();
+    expect(user.get(movie.id)).toMatchObject(kept);
   });
 
   it('a list a sync replaced: a press it cannot read keeps no name; the new list is walked from the same channel', async () => {

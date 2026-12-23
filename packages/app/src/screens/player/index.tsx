@@ -772,8 +772,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, []);
   /** Skip's button: past the segment, or over credits with a next episode that episode. */
   const pressSkip = (s: Segment): void => {
-    if (s.kind === 'credits' && nextEp) playNextNow();
-    else skip(s);
+    if (s.kind === 'credits' && nextEp) {
+      setSheet(undefined);
+      void player.playNext(true);
+    } else skip(s);
   };
   /** The episode before this one in its season (the Previous key). */
   const playPrevious = useCallback(() => {
