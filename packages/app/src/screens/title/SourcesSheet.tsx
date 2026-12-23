@@ -19,12 +19,14 @@ import {
   EmptyState,
   FocusGroup,
   Focusable,
+  Inverted,
   ScrollPage,
   Sheet,
   Text,
   color,
   doesFocusableExist,
   getCurrentFocusKey,
+  lineStyles,
   setFocus,
   surface,
   toast,
@@ -82,7 +84,7 @@ const Item = memo(function Item({
       testID={focusKey}
       label={c.label}
       onPress={() => (reason ? toast(reason, 'error') : onPick(source, c))}
-      focusStyle={{ backgroundColor: color.cardFocus }}
+      focusStyle={u.tv ? lineStyles(u).focused : undefined}
       style={{
         ...surface(color),
         borderRadius: u.radius.panel,
@@ -91,28 +93,30 @@ const Item = memo(function Item({
       }}
     >
       {(focused) => (
-        <View style={{ opacity: no ? 0.5 : 1 }}>
-          <Text variant="body" tone={focused || !no ? 'bone' : 'ash'}>
-            {c.label}
-          </Text>
-          {pinned || !c.sure || state.length || (c.tags && c.tags.length) ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {pinned ? <Chip label={pinned} tone="strong" style={chip} /> : null}
-              {!c.sure ? <Chip label={t.possible} tone="outline" style={chip} /> : null}
-              {state.map((s) => (
-                <Chip key={s} label={s} tone="outline" style={chip} />
-              ))}
-              {(c.tags ?? []).map((tag, i) => (
-                <Chip key={`${i}${tag}`} label={tag} tone="outline" style={chip} />
-              ))}
-            </View>
-          ) : null}
-          {reason ? (
-            <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
-              {reason}
+        <Inverted.Provider value={u.tv && focused}>
+          <View style={{ opacity: no ? 0.5 : 1 }}>
+            <Text variant="body" tone={focused || !no ? 'bone' : 'ash'}>
+              {c.label}
             </Text>
-          ) : null}
-        </View>
+            {pinned || !c.sure || state.length || (c.tags && c.tags.length) ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {pinned ? <Chip label={pinned} tone="strong" style={chip} /> : null}
+                {!c.sure ? <Chip label={t.possible} tone="outline" style={chip} /> : null}
+                {state.map((s) => (
+                  <Chip key={s} label={s} tone="outline" style={chip} />
+                ))}
+                {(c.tags ?? []).map((tag, i) => (
+                  <Chip key={`${i}${tag}`} label={tag} tone="outline" style={chip} />
+                ))}
+              </View>
+            ) : null}
+            {reason ? (
+              <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
+                {reason}
+              </Text>
+            ) : null}
+          </View>
+        </Inverted.Provider>
       )}
     </Focusable>
   );
