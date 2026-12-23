@@ -308,6 +308,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
   const u = useUi();
   const lang = useLang();
   const catalog = useCatalog();
+  const rows = useHomeRows();
   const editing = useMemo(
     () => (id ? (settings.getState().home.custom ?? []).find((c) => c.id === id) : undefined),
     [id],
@@ -442,8 +443,12 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
         order: home.order?.map((x) => (x === editing.id ? row.id : x)),
       });
     } else {
-      const ids = homeOrder(builtInRows(catalog), list, home.order).map((e) => e.id);
-      saveHome({ custom: list.concat(row), order: orderWith(ids, row.id) });
+      // Among the rows as the page shows them, the add-ons' too: one left out of the order would go to the bottom.
+      const order = orderWith(
+        rows.map((r) => r.id),
+        row.id,
+      );
+      saveHome({ custom: list.concat(row), order });
       toast(t.rowAdded.replace('{name}', row.name), 'success');
     }
     nav.back();
