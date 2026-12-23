@@ -200,6 +200,7 @@ export function Video(
     if (known) return call((r) => r.select(line, known));
     const sub = subs[fileIndex(id)];
     if (!sub || sidecar.added.has(id)) return;
+    call((r) => r.select(line, 'no')); // the line shown until now goes at once, whatever the download does
     let load = sidecar.loads.get(id);
     if (!load) sidecar.loads.set(id, (load = fetchSubtitle(sub, sidecar.abort.signal)));
     load.then(
@@ -209,7 +210,7 @@ export function Video(
         if (line === 'secondary-sid') sidecar.second = id;
         call((r) => r.addSubtitle(text, id, sub.label || sub.language || id, sub.language ?? ''));
       },
-      () => undefined, // the choice stays, without text
+      () => void sidecar.loads.delete(id), // the choice stays, without text; picked again, it is fetched again
     );
   };
   // Every seek is answered, also one mpv refused: the gate sends the next seek only after it.

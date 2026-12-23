@@ -174,7 +174,7 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
           () => {
             if (shown.indexOf(i) >= 0) el.track.mode = 'hidden'; // read, not drawn: MonkTV draws the lines
           },
-          () => undefined,
+          () => void loads.delete(i), // picked again, it is fetched again
         );
       }
       shown = want;

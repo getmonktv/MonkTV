@@ -298,14 +298,20 @@ describe('iOS subtitle files under mpv', () => {
       });
       expect(pb.state().text.map((t) => t.id)).toEqual(['3', 'x0', 'x1']);
 
-      pb.selectText('x0'); // a 404: no text, nothing thrown, the choice stays
+      pb.selectText('x0'); // a 404: the old line goes, nothing thrown, the choice stays
       await settle();
       expect(fetches).toEqual(['http://subs/it.srt', 'http://subs/missing.srt']);
+      expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', 'no');
+      pb.selectText(null);
+      await settle();
+      pb.selectText('x0'); // picked again: fetched again
+      await settle();
+      expect(fetches.length).toBe(3);
       pb.selectText('x1');
       await settle();
       expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', '7');
       expect(mpv.ref.addSubtitle).toHaveBeenCalledTimes(1);
-      expect(fetches.length).toBe(2);
+      expect(fetches.length).toBe(3);
       pb.selectText('3');
       await settle();
       expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', '3');
