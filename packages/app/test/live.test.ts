@@ -16,6 +16,7 @@ import {
   monogram,
   NO_ROWS,
   nowNextOf,
+  placeIn,
   rowsFor,
   rowsOf,
   searchChannels,
@@ -245,6 +246,23 @@ describe('live rail and rows', () => {
     known.set(channelKey('a', '4'), 3);
     expect(rows.indexOf('a', { id: '4', name: 'x', pos: 1 })).toBe(2);
     expect([rows.stored, rowsOf([rows.at(0)!]).stored]).toEqual([true, false]);
+  });
+
+  it('finds a row again once Recent changed its order, not in the list of another sync', () => {
+    ['1', '2', '4'].forEach((id) => known.set(channelKey('a', id), Number(id) - 1));
+    const recent = (order: string[], of = data): Rows => {
+      const keys = order.map((id) => channelKey('a', id));
+      return rowsFor({ id: 'recent', kind: 'recent', label: '', count: 0 }, liveIndex(of, false), [], keys);
+    };
+    // '4' was third and has just opened.
+    const place = recent(['1', '2', '4']).where(2);
+    const now = recent(['4', '1', '2']);
+    expect(placeIn(now, place)).toBe(0);
+    expect(now.at(0)!.channel.id).toBe('4');
+    expect(placeIn(recent(['1', '2']), place)).toBe(-1);
+    const synced = [{ source: a, list: listOf([ch('0'), ch('1'), ch('2'), ch('4')]) }];
+    expect(placeIn(recent(['4', '1', '2'], synced), place)).toBe(-1);
+    expect(placeIn(now, undefined)).toBe(-1);
   });
 
   it('searches the channels shown of every source: by rank, then the sources’ order', async () => {

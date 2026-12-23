@@ -106,6 +106,14 @@ export interface Rows {
   readonly stored: boolean;
 }
 
+/** Where the row that was at `place` (Rows.where) is in `rows` now: Recent puts the channel just opened first. −1 when
+ *  it left, or when its source's list is another one (a sync). */
+export function placeIn(rows: Rows, place: ReturnType<Rows['where']>): number {
+  if (!place) return -1;
+  const at = rows.indexAt(place.d.source.entry.id, place.pos);
+  return at >= 0 && rows.where(at)!.d.list === place.d.list ? at : -1;
+}
+
 abstract class BaseRows implements Rows {
   abstract readonly length: number;
   abstract readonly tag: string | undefined;

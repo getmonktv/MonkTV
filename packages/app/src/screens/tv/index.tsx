@@ -134,6 +134,7 @@ import {
 import {
   createNumberEntry,
   findByNumber,
+  placeIn,
   readRow,
   programmeMinutesLeft,
   progressOf,
@@ -183,6 +184,8 @@ interface TvSaved {
   /** The category shown. */
   cat?: string;
   pos?: number;
+  /** The channel at `pos`: Recent may change its order meanwhile. */
+  place?: ReturnType<Rows['where']>;
   start?: number;
   time?: number;
   zone?: GridState['zone'];
@@ -331,11 +334,12 @@ function Channels({
     let start = saved?.start ?? openingStart(now, lead);
     if (saved?.atNow) start = followStart(start, now, win, lead);
     start = clampStart(start, now, win);
+    const at = placeIn(rows, saved?.place);
     return createStore<GridState>(() => ({
       start,
       win,
       ...spanOf(start, win),
-      pos: saved?.pos ?? 0,
+      pos: at >= 0 ? at : (saved?.pos ?? 0),
       time: saved?.atNow ? now : (saved?.time ?? now),
       zone: saved?.zone ?? 'ch',
     }));
@@ -536,6 +540,7 @@ function Channels({
     save({
       cat: latest.current.catId,
       pos: x.pos,
+      place: latest.current.rows.where(x.pos),
       start: x.start,
       time: x.time,
       zone: x.zone,
@@ -816,18 +821,32 @@ function Channels({
       const cur = getCurrentFocusKey();
       if (cur && cur !== before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) return;
       if (drawer) focusDrawer();
-      else focusRow(Math.min(latest.current.rows.length - 1, saved?.pos ?? target()), saved?.zone ?? 'ch');
+      else {
+        const at = saved?.pos === undefined ? target() : store.getState().pos;
+        focusRow(Math.min(latest.current.rows.length - 1, at), saved?.zone ?? 'ch');
+      }
     });
     return () => cancelAnimationFrame(raf);
   }, [ready]);
-  // Another category: back to its remembered row.
-  const shownCat = useRef(catId);
+  // Another category: back to its remembered row. The same one in another order (Recent, once a channel opens): the
+  // focus stays on its channel, so OK on the one that plays goes full screen.
+  const was = useRef({ catId, rows });
   useEffect(() => {
-    if (shownCat.current === catId) return;
-    shownCat.current = catId;
-    store.setState({ pos: target(), zone: 'ch' });
-    if (!wide) list.current?.reveal(0, true);
-  }, [catId, store, target, wide]);
+    const before = was.current;
+    was.current = { catId, rows };
+    if (before.catId !== catId) {
+      store.setState({ pos: target(), zone: 'ch' });
+      if (!wide) list.current?.reveal(0, true);
+      return;
+    }
+    if (before.rows === rows) return;
+    const { pos, zone } = store.getState();
+    const at = placeIn(rows, before.rows.where(pos));
+    if (at < 0 || at === pos) return;
+    if (catId) remembered.current.set(catId, at);
+    if ((getCurrentFocusKey() ?? '').startsWith('tv-row-')) focusRow(at, zone);
+    else store.setState({ pos: at });
+  }, [catId, rows, store, target, wide, focusRow]);
   const listFocus = useMemo(() => createListFocus('tv-list'), []);
   // A menu or a sheet closed over a row that is gone: the focus goes back somewhere useful.
   useEffect(() => {
