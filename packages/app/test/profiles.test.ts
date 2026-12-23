@@ -9,6 +9,7 @@ import {
   isDraft,
   MAIN,
   migrateProfile,
+  openOncePicked,
   pickerAdds,
   AVATAR_IDS,
   photoKey,
@@ -144,6 +145,29 @@ describe('profiles', () => {
     // Only kids profiles: nothing is kept behind a PIN, and Settings adds nowhere.
     expect(pickerAdds([kid])).toBe(true);
     expect(pickerAdds(['1', '2', '3', '4', '5', '6'].map((id) => p(id)))).toBe(false);
+  });
+
+  it('a link that comes while the picker asks opens once a profile is chosen, unless it has no Settings', () => {
+    const profiles = createProfiles(testKv());
+    const luca = profiles.add({ name: 'Luca', color: 1 })!;
+    const kid = profiles.add({ name: 'Anna', color: 2, kids: true })!;
+    const opened: string[] = [];
+    const links = openOncePicked<string>(profiles, (url) => opened.push(url));
+    profiles.pick('start');
+    links.give('old');
+    links.give('new');
+    expect(opened).toEqual([]);
+    profiles.use(luca.id);
+    expect(opened).toEqual(['new']);
+    // No picker: at once.
+    links.give('now');
+    expect(opened).toEqual(['new', 'now']);
+    profiles.pick('closable');
+    links.give('kids');
+    profiles.use(kid.id);
+    profiles.use(luca.id);
+    expect(opened).toEqual(['new', 'now']);
+    links.stop();
   });
 
   it('a new device: one profile on its first run at Name, kept at once, and no picker', async () => {

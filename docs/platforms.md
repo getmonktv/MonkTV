@@ -79,7 +79,7 @@ Where a device has no stream request, add-ons' YouTube rows are not listed.
 
 **Add-on install links** (`stremio://…/manifest.json`, behind an add-on site's Install button): Android, Android TV,
 iPhone and iPad register the scheme (`scheme` in apps/native/app.config.ts), so the link opens MonkTV on the add form,
-filled; Add stays the user's. If another app takes the same scheme, the system picks one (Android asks, iOS chooses on
+filled; Add stays the user's. While "Who's watching?" shows, the link waits for the profile. If another app takes the same scheme, the system picks one (Android asks, iOS chooses on
 its own). A browser page cannot take it: `registerProtocolHandler` allows only `web+` schemes, so on the web the link
 is pasted, as it can be everywhere. Samsung, LG and VIDAA hand no browser link to an app. The desktop app takes it
 too (apps/desktop/src/Links.h): macOS from its Info.plist, handing the link to the running app; Windows (a key under

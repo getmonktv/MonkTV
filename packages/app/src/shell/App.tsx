@@ -23,7 +23,16 @@ import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
 import { config } from '../config';
-import { openTitle, settings, startApp, user, useProfiles, type Settings as SettingsState } from '../state';
+import {
+  openOncePicked,
+  openTitle,
+  profiles,
+  settings,
+  startApp,
+  user,
+  useProfiles,
+  type Settings as SettingsState,
+} from '../state';
 import { openFromLauncher } from '../state/launcher';
 import { Grain } from '../ui/Image';
 import { Button } from '../ui/Button';
@@ -187,15 +196,17 @@ export function App(): ReactElement {
       // An add-on site's Install button: its add form, filled, over Settings › Sources, where Add lands as it does
       // from there; Add stays the user's. What was playing stops, as for a launcher card: a player left under the
       // form would play on unseen.
-      const offLinks = platform.onAddonLink?.((url) => {
+      const links = openOncePicked<string>(profiles, (url) => {
         void player.stop();
         nav.drop('player');
         openSettings({ page: 'sources' });
         nav.push('settings', { page: 'add', kind: 'stremio', url });
       });
+      const offLinks = platform.onAddonLink?.(links.give);
       off = () => {
         offLauncher?.();
         offLinks?.();
+        links.stop();
       };
       setReady(true);
     };
