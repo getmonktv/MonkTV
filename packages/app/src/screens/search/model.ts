@@ -129,30 +129,32 @@ export function matchTier(query: string, name: string): number {
   return tier < 0 ? tiers.length : tier;
 }
 
-/** Lower case, without accents: "Amélie" matches "amelie". */
-const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-/** My library's titles whose name or original name has every word typed (anywhere), in the list's order. */
+/** My library's titles whose name or original name has every word typed (anywhere), in the list's order; none when only
+ *  punctuation was typed. */
 export function libraryMatches(query: string, titles: readonly Title[]): Title[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const words = plain(query).split(' ').filter(Boolean);
+  if (!words.length && query.trim()) return [];
   return titles.filter((t) => {
     const hay = [t.name, t.originalName]
       .filter((x): x is string => !!x)
-      .map(fold)
+      .map(plain)
       .join(' ');
     return words.every((w) => hay.indexOf(w) >= 0);
   });
 }
 
-/** The titles best match first, each once (its first place wins), the catalog's order kept within a tier. Buckets
- * rather than sort(): older TV engines do not keep equal items in order. */
+/** The titles best match first (by name or original name, as the catalog finds both), each once (its first place wins),
+ * the catalog's order kept within a tier. Buckets rather than sort(): older TV engines do not keep equal items in
+ * order. */
 export function rankTitles(query: string, titles: readonly Title[]): Title[] {
   const tiers: Title[][] = [[], [], [], [], [], [], [], []];
   const seen = new Set<string>();
   for (const title of titles) {
     if (seen.has(title.id)) continue;
     seen.add(title.id);
-    tiers[matchTier(query, title.name)]!.push(title);
+    const byName = matchTier(query, title.name);
+    const tier = title.originalName ? Math.min(byName, matchTier(query, title.originalName)) : byName;
+    tiers[tier]!.push(title);
   }
   return ([] as Title[]).concat(...tiers);
 }

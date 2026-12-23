@@ -48,6 +48,13 @@ describe('ranking', () => {
       'tmdb:movie:4',
     ]);
   });
+
+  it('ranks a title by its original name too: typed as it was released, the translated film comes first', () => {
+    const film = { ...title('Le ali della libertà', 1), originalName: 'The Shawshank Redemption' };
+    const about = title('The Shawshank Redemption: Behind the Scenes', 2);
+    expect(rankTitles('The Shawshank Redemption', [film, about])).toEqual([film, about]);
+    expect(rankTitles('le ali della liberta', [about, film])).toEqual([film, about]);
+  });
 });
 
 describe('My library', () => {
@@ -71,6 +78,13 @@ describe('My library', () => {
     expect(names('a')).toEqual(['Zebra', 'Amélie', 'breaking Bad', 'Alien']);
     expect(names('ali')).toEqual(['Alien']);
     expect(names('  ')).toEqual(['Zebra', 'Amélie', 'breaking Bad', 'Alien']);
+  });
+
+  it('takes a curly apostrophe and a straight one as the same; punctuation alone finds nothing', () => {
+    const own = [t("L'amica geniale", 'series'), t('Ocean’s Eleven', 'movie')];
+    expect(libraryMatches('l’amica', own)).toEqual([own[0]]);
+    expect(libraryMatches("ocean's", own)).toEqual([own[1]]);
+    expect(libraryMatches('!!', own)).toEqual([]);
   });
 });
 
