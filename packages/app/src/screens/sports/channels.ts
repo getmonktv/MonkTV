@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import type { SportEvent } from '@monktv/catalog';
 import { useLatest } from '../../nav';
 import { nowSec, startLive, useLive, useNow } from '../../live/data';
+import { useAdultShown, useOpenGroups, useSettings } from '../../state';
+import type { LiveIndex } from '../../live/model';
 import type { ProgrammeResult } from '../search/model';
-import { channelsFor, isFollowed } from './model';
+import { channelsFor, isFollowed, stillShown } from './model';
 
 export type Found = ReadonlyMap<string, readonly ProgrammeResult[]>;
 const NONE: Found = new Map();
@@ -14,16 +16,18 @@ const AHEAD_MS = 12 * 3600_000;
 /** How long after its start a game's replay may still be about to come. */
 const REPLAY_MS = 6 * 3600_000;
 
-/** Each guide's identity: a sync gives a new one, so the channels are found again. */
-const guideIds = new WeakMap<object, number>();
-let nextGuide = 0;
-const guideId = (g: object): number => {
-  let n = guideIds.get(g);
-  if (n === undefined) guideIds.set(g, (n = nextGuide++));
+/** The identity of a guide (a sync gives a new one) or of the user's categories: another one, and the channels are
+ *  found again. */
+const ids = new WeakMap<object, number>();
+let nextId = 0;
+const idOf = (x: object): number => {
+  let n = ids.get(x);
+  if (n === undefined) ids.set(x, (n = nextId++));
   return n;
 };
 
-/** What was found for each event, and in what (its guides, whether it had ended): searched again when that changes. */
+/** What was found for each event, and in what (the guides, the categories shown, whether it had ended): searched again
+ *  when that changes. */
 const known = new Map<string, { of: string; hits: readonly ProgrammeResult[] }>();
 /** A few days' events. */
 const KNOWN_MAX = 500;
@@ -32,7 +36,6 @@ const remember = (id: string, of: string, hits: readonly ProgrammeResult[]): voi
   known.set(id, { of, hits });
   if (known.size > KNOWN_MAX) for (const old of known.keys()) return void known.delete(old);
 };
-export const channelsKnown = (id: string): readonly ProgrammeResult[] => known.get(id)?.hits ?? [];
 
 const ORDER = { in: 0, pre: 1, post: 2 } as const;
 
@@ -46,20 +49,25 @@ export function useChannels(events: readonly SportEvent[], day: number, on = tru
   const want = events.filter((e) => e.off !== 'postponed' && e.off !== 'canceled');
   const guides = data.sources
     .filter((d) => d.guide)
-    .map((d) => `${d.source.entry.id}:${guideId(d.guide!)}`)
+    .map((d) => `${d.source.entry.id}:${idOf(d.guide!)}`)
     .join();
+  // Which channels show: adult ones, the groups hidden or locked, the locked ones the PIN opened.
+  const rules = `${useAdultShown()}:${idOf(useSettings((s) => s.groups))}:${idOf(useOpenGroups())}`;
   // Again every hour: a tournament's channel is the one that shows it now, and a game that has just ended is kept only
   // once its programme ends too.
   const hourly = (e: SportEvent): boolean => !!e.end || (e.state === 'post' && hour * 3600_000 - e.start < REPLAY_MS);
-  const stamp = (e: SportEvent): string => `${guides}|${e.state === 'post'}|${hourly(e) ? hour : ''}`;
+  const stamp = (e: SportEvent): string => `${guides}|${rules}|${e.state === 'post'}|${hourly(e) ? hour : ''}`;
   const key = on ? want.map((e) => `${e.id}|${stamp(e)}`).join() : '';
   const latest = useLatest({ want, data, all });
+  /** What is known already, without the channels of a category hidden or locked since. */
+  const before = (list: readonly SportEvent[], idx: LiveIndex): Found =>
+    new Map(list.map((e) => [e.id, stillShown(known.get(e.id)?.hits ?? [], idx)]));
   // The channels and guides load the first time something needs them (TV need not have opened).
   useEffect(() => {
     if (on) startLive();
   }, [on]);
   const [state, setState] = useState<{ found: Found; settled: Found }>(() => {
-    const found = new Map(want.map((e) => [e.id, channelsKnown(e.id)]));
+    const found = before(want, all);
     return { found, settled: found };
   });
   useEffect(() => {
@@ -70,7 +78,7 @@ export function useChannels(events: readonly SportEvent[], day: number, on = tru
       return undefined;
     }
     const ctl = new AbortController();
-    const found = new Map(list.map((e) => [e.id, channelsKnown(e.id)]));
+    const found = new Map(before(list, a));
     const todo = list
       .filter((e) => known.get(e.id)?.of !== stamp(e))
       .sort((x, y) => ORDER[x.state] - ORDER[y.state] || x.start - y.start);

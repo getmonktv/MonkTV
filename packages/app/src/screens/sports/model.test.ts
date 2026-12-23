@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEAGUES, type SportEvent } from '@monktv/catalog';
-import type { Programme } from '@monktv/sources';
+import type { Programme, Source } from '@monktv/sources';
+import { listOf } from '@monktv/sources/testing';
+import { liveIndex, liveRow } from '../../live/model';
 import {
   airs,
   clockParts,
@@ -18,6 +20,7 @@ import {
   sportDay,
   spots,
   startParts,
+  stillShown,
   surname,
   tableRows,
   timeline,
@@ -149,6 +152,21 @@ describe('sports: the days', () => {
     expect(onIt(game(), r, S - 1800 - 600)).toBe(true);
     expect(onIt(game({ state: 'in' }), r, S - 7200)).toBe(true);
     expect(onIt(game({ state: 'post' }), r, S)).toBe(false);
+  });
+
+  it('forgets a channel found before its category was hidden or locked, until the PIN opens it', () => {
+    const source = { entry: { id: 'a', kind: 'm3u', name: 'A', enabled: true } } as Source;
+    const channels = [
+      { id: '1', name: 'News 1', group: 'News', pos: 0 },
+      { id: '2', name: 'Sport 1', group: 'Sport', pos: 1 },
+    ];
+    const data = [{ source, list: listOf(channels) }];
+    const found = channels.map((c) => ({ row: liveRow(source, c) })) as unknown as Parameters<typeof stillShown>[0];
+    const names = (all: Parameters<typeof stillShown>[1]) => stillShown(found, all).map((r) => r.row.channel.name);
+    expect(names(liveIndex(data, false))).toEqual(['News 1', 'Sport 1']);
+    expect(names(liveIndex(data, false, { a: { hidden: ['Sport'] } }))).toEqual(['News 1']);
+    expect(names(liveIndex(data, false, { a: { locked: ['Sport'] } }))).toEqual(['News 1']);
+    expect(names(liveIndex(data, false, { a: { locked: ['Sport'] } }, { a: ['Sport'] }))).toHaveLength(2);
   });
 });
 

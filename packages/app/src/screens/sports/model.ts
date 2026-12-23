@@ -14,7 +14,7 @@ import {
   type TableRow,
 } from '@monktv/catalog';
 import { kept } from '../../live/grid';
-import type { LiveIndex, SourceLive } from '../../live/model';
+import { shows, type LiveIndex, type SourceLive } from '../../live/model';
 import { programmeHits, type ProgrammeResult } from '../search/model';
 import { TEAMS_IT } from './names';
 
@@ -172,6 +172,10 @@ export async function channelsFor(
   }
   return out.slice(0, 5);
 }
+
+/** Those of `hits` whose channel is still in a category that shows. */
+export const stillShown = (hits: readonly ProgrammeResult[], all: LiveIndex): readonly ProgrammeResult[] =>
+  hits.filter((r) => shows(all, r.row.source.entry.id, r.row.pos));
 
 /** Whether the channel shows `e` already: before that, playing it would open whatever else is on. */
 export const onIt = (e: SportEvent, r: ProgrammeResult, now: number): boolean =>

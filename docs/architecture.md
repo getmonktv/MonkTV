@@ -574,10 +574,11 @@ versions.
     replay (`Guide.search`'s `keep`, applied before its limit, so a crowded name such as "Inter" still finds the game);
     channels of hidden and locked categories take no place in that limit either (`programmeHits` asks for more);
     a race or a tournament by its competition's words. One event after another, what plays first; what was found is kept
-    per event until its guide syncs or it ends (then only the channels whose archive has it, again every hour for a few
-    hours: a game's programme ends after it). `onIt` says whether a channel shows the game already: OK plays only then.
-    The rows show at once and the channels fill in; the order follows only a whole search, and the focus follows its
-    event, not its place.
+    per event until its guide syncs, the categories shown change (hidden, locked, opened with the PIN, another profile;
+    what was found is shown meanwhile without the channels now shut) or it ends (then only the channels whose archive
+    has it, again every hour for a few hours: a game's programme ends after it). `onIt` says whether a channel shows
+    the game already: OK plays only then. The rows show at once and the channels fill in; the order follows only a
+    whole search, and the focus follows its event, not its place.
   - **Teams**: `settings.teams` holds team keys (`soccer/110`: football's ids are the same in every competition; else
     `basketball/nba/13`); `useNext` asks a followed football team's calendar once a day.
   - **The game's page** (`match.tsx`, its parts in `Blocks.tsx`) reads `Sports.match` for football only (ESPN's summary,
