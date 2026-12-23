@@ -59,6 +59,8 @@ describe('i18n', () => {
     expect(formatDate(day(2027, 4, 1), 'it')).toBe('1° aprile 2027');
     expect(formatDate(day(2027, 4, 2), 'it')).toBe('2 aprile 2027');
     expect(formatDate(day(2027, 4, 1), 'en')).toBe('1 April 2027');
+    // A day alone is that day, also west of Greenwich (TZ=America/New_York).
+    expect(formatDate('2026-12-25', 'en')).toBe('25 December 2026');
     expect(formatShortDate(day(2027, 8, 21), 'it')).toBe('21 ago 2027');
     expect(formatShortDate(day(2027, 8, 21), 'en')).toBe('21 Aug 2027');
   });

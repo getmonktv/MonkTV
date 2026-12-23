@@ -119,10 +119,11 @@ function dateParts(d: Date, lang: Lang, key: string, opts: Intl.DateTimeFormatOp
     .join(' ');
 }
 
-/** A date (an ISO string or epoch seconds) with its day, month and year. */
+/** A date (epoch seconds, or an ISO string: a day alone is that day in every time zone, so read at noon) with its day,
+ *  month and year. */
 const fullDate = (iso: string | number, lang: Lang, month: 'long' | 'short'): string =>
   dateParts(
-    typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso),
+    new Date(typeof iso === 'number' ? iso * 1000 : iso.length === 10 ? `${iso}T12:00:00` : iso),
     lang,
     `d${month}`,
     { day: 'numeric', month, year: 'numeric' },

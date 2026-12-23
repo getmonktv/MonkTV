@@ -31,8 +31,8 @@ const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
 /** Wide screens: the lines of the biography, which with the name end level with the portrait. */
 const BIO_LINES = 8;
 
-/** "12 May 1970" from an ISO date (noon: the same day in every time zone), kept on one line. */
-const day = (iso: string, lang: Lang): string => formatDate(`${iso}T12:00:00`, lang).replace(/ /g, '\u00a0');
+/** "12 May 1970" from an ISO date, kept on one line. */
+const day = (iso: string, lang: Lang): string => formatDate(iso, lang).replace(/ /g, '\u00a0');
 
 /** Whole years from one ISO date to another (today when `to` is missing). */
 function years(from: string, to?: string): number {
