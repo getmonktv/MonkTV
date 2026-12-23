@@ -6,7 +6,7 @@ import type { Candidate, FindResult, Source, SourceErrorReason } from '@monktv/s
 import type { EpisodeRef } from '../../play/controller';
 import { hiderOf, playOrder, type QualityFilter } from '../../play/pick';
 import type { Frame } from '../../shell/screen';
-import type { LastUsed, UserEntry } from '../../state/user';
+import { goesOn, type LastUsed, type UserEntry } from '../../state/user';
 import type { Ui } from '../../ui';
 
 /** The page rests this long before the muted preview starts by itself. */
@@ -89,10 +89,9 @@ export function orderedSeasons(seasons: readonly Season[] | undefined): Season[]
     .concat(list.filter((s) => s.number === 0));
 }
 
-/**
- * Movie: resume where the user stopped. Series: the episode watched last, resumed when it is half done, else the one
- * after it (resumed too, when it was started and the one before marked as watched later); the first episode when nothing was watched. `resumeAt` is user.resumeAt (the same thresholds Play uses).
- */
+/** Movie: resume where the user stopped. Series: the episode Continue watching names (`goesOn`), also once taken off it
+ *  or still to air; else the one only opened, the first when nothing was, and the first again after the last. `resumeAt`
+ *  is user.resumeAt (the same thresholds Play uses). */
 export function targetOf(
   title: Pick<Title, 'id' | 'type'>,
   seasons: readonly Season[],
@@ -106,32 +105,32 @@ export function targetOf(
   const regular = seasons.filter((s) => s.number > 0);
   const first: EpisodeRef = { season: regular[0]?.number ?? seasons[0]?.number ?? 1, episode: 1 };
   const prefix = `${title.id}:`;
-  let latest: UserEntry | undefined;
-  for (const k of Object.keys(entries)) {
-    const e = entries[k]!;
-    if (k.indexOf(prefix) !== 0 || e.season === undefined || e.episode === undefined) continue;
-    if (e.position === undefined && !e.watched) continue;
-    if (!latest || e.at > latest.at) latest = e;
-  }
-  if (!latest) return { ep: first };
-  const ep: EpisodeRef = { season: latest.season!, episode: latest.episode! };
-  const at = resumeAt(latest.key);
-  if (at !== undefined) return { ep, resume: { position: at, duration: latest.duration } };
-  if (!latest.watched) return { ep };
-  const next = (season: number, episode: number): Target => {
-    const key = `${prefix}${season}:${episode}`;
-    const from = resumeAt(key);
-    return {
-      ep: { season, episode },
-      ...(from !== undefined ? { resume: { position: from, duration: entries[key]?.duration } } : {}),
-    };
+  const mine = Object.keys(entries)
+    .filter((k) => k.indexOf(prefix) === 0)
+    .map((k) => entries[k]!)
+    .filter((e) => e.season !== undefined && e.episode !== undefined && (e.position !== undefined || e.watched));
+  const refOf = (e: UserEntry): EpisodeRef => ({ season: e.season!, episode: e.episode! });
+  // A watched episode that kept no next one (its lookup failed): by the seasons' sizes.
+  const guess = (e: UserEntry): EpisodeRef | undefined => {
+    const { season, episode } = refOf(e);
+    const cur = seasons.find((s) => s.number === season);
+    // A season the catalog does not know, or not yet: the next number.
+    if (!cur || episode < cur.episodeCount) return { season, episode: episode + 1 };
+    const later = season > 0 ? regular.find((s) => s.number > season) : undefined;
+    return later && { season: later.number, episode: 1 };
   };
-  const cur = seasons.find((s) => s.number === ep.season);
-  if (cur && ep.episode < cur.episodeCount) return next(ep.season, ep.episode + 1);
-  const later = regular.find((s) => s.number > ep.season);
-  if (later) return next(later.number, 1);
-  // Season unknown to the catalog: the next number; the last episode of the show: from the start again.
-  return cur ? { ep: first } : next(ep.season, ep.episode + 1);
+  const on = goesOn(title.id, mine, entries, guess);
+  if (!on) {
+    // Opened for less than what counts as progress.
+    const last = mine.sort((a, b) => b.at - a.at)[0];
+    return { ep: last ? refOf(last) : first };
+  }
+  if ('done' in on) return { ep: on.next ? { season: on.next.season, episode: on.next.episode } : first };
+  const at = resumeAt(on.going.key);
+  return {
+    ep: refOf(on.going),
+    ...(at !== undefined ? { resume: { position: at, duration: on.going.duration } } : {}),
+  };
 }
 
 export interface Shown {

@@ -480,7 +480,10 @@ versions.
     `Profile.photo` is when it was chosen, and the profiles on screen keep their photo (6 at most).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),
   with a small title snapshot so Home renders without catalog requests. A watched episode keeps the one after it
-  (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its
+  (`next`), looked up once; Continue watching shows it once its air date has come, and the player offers none before it.
+  Continue watching and the title page's Play name the same episode by one rule (`goesOn`; specials are outside the
+  series' order). A tab where nothing changed writes nothing, and reads the storage again when it shows: another tab may
+  have saved more. A watched film has a tick on its
   cards (Home, Library; Search and the grids also tick a started series).
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts; every file is kept, each says the add-on

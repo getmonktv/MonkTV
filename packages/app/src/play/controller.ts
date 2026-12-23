@@ -142,8 +142,9 @@ export interface NextEpisode extends EpisodeRef {
   airDate?: string;
 }
 
-/** The episode after `ep` in the catalog: the next one of its season, else the first of the next season (specials,
- *  episode 0, left out). Undefined after the last one or when the catalog fails. Metadata only: no source is asked. */
+/** The episode after `ep` in the catalog: the next one of its season, else the first of the next season (episode 0 left
+ *  out). Undefined after the last one, after the last special (they are outside the series' order) or when the catalog
+ *  fails. Metadata only: no source is asked. */
 export async function episodeAfter(
   catalog: Catalog,
   titleId: string,
@@ -161,6 +162,7 @@ export async function episodeAfter(
     const eps = await catalog.episodes(titleId, ep.season, signal);
     const same = eps.find((e) => e.episode === ep.episode + 1);
     if (same) return of(same, ep.season);
+    if (ep.season === 0) return undefined;
     const next = await catalog.episodes(titleId, ep.season + 1, signal);
     const first = next.filter((e) => e.episode > 0).sort((a, b) => a.episode - b.episode)[0];
     return first ? of(first, ep.season + 1) : undefined;

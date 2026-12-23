@@ -75,6 +75,39 @@ export interface UserState {
 const MIN_RESUME_S = 30;
 const DONE = 0.95;
 
+/** In progress: far enough to say where the user is. */
+const going = (e: UserEntry): boolean => !e.watched && !!e.position && e.position >= MIN_RESUME_S;
+
+/** Where the title `id` goes on, from its entries in progress or watched (`mine`), for Continue watching and its page's
+ *  Play: the newest one in progress when it is newer than the watched one, or later in the series (an older one was
+ *  watched again); else the first episode after the watched one (`done`) that is not watched: in progress it resumes, or
+ *  it is `next` (none after the last). Specials are outside the series' order: a watched one counts only while no
+ *  regular episode is. `guess`: the episode after one that stored no `next`. Undefined when nothing was watched. */
+export function goesOn(
+  id: string,
+  mine: readonly UserEntry[],
+  entries: Readonly<Record<string, UserEntry>>,
+  guess?: (e: UserEntry) => NextRef | undefined,
+): { going: UserEntry } | { done: UserEntry; next?: NextRef } | undefined {
+  const order = (e: UserEntry): number => (e.season ?? 0) * 100000 + (e.episode ?? 0);
+  const newest = (list: readonly UserEntry[]): UserEntry | undefined =>
+    list.reduce<UserEntry | undefined>((a, e) => (a && a.at >= e.at ? a : e), undefined);
+  const watched = mine.filter((e) => e.watched);
+  const g = newest(mine.filter(going));
+  const done = newest(watched.filter((e) => e.season !== 0)) ?? newest(watched);
+  if (g && (!done || g.at > done.at || order(g) > order(done))) return { going: g };
+  if (!done) return undefined;
+  const after = (e: UserEntry): NextRef | undefined => e.next ?? guess?.(e);
+  let next = after(done);
+  for (let i = 0; next && i < 200; i++) {
+    const e = entries[titleKey({ id }, next.season, next.episode)];
+    if (e && going(e)) return { going: e };
+    if (!e || !e.watched) break;
+    next = after(e);
+  }
+  return { done, next };
+}
+
 const RECENT_CHANNELS = 30;
 /** Recent: the keys of the channels that opened, newest first. */
 export function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
@@ -389,55 +422,44 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     continueWatching(limit = 20) {
       const entries = store.getState().entries;
       const today = isoDay(new Date());
-      const going = (e: UserEntry): boolean => !e.watched && !!e.position && e.position >= MIN_RESUME_S;
-      const order = (e: UserEntry): number => (e.season ?? 0) * 100000 + (e.episode ?? 0);
-      // Per title, what the user did last: the newest entry in progress and the newest finished one (under 30 s says
-      // nothing about where the user is; taken off by the user: left out).
-      const titles = new Map<string, { going?: UserEntry; done?: UserEntry }>();
+      // Per title, what is in progress or finished (taken off by the user: left out).
+      const titles = new Map<string, UserEntry[]>();
       for (const k of Object.keys(entries)) {
         const e = entries[k]!;
-        const slot = going(e) ? 'going' : e.watched ? 'done' : undefined;
-        if (!slot || !e.title || e.dismissed) continue;
-        let t = titles.get(e.title.id);
-        if (!t) titles.set(e.title.id, (t = {}));
-        if (!t[slot] || t[slot]!.at < e.at) t[slot] = e;
+        if (!(going(e) || e.watched) || !e.title || e.dismissed) continue;
+        const mine = titles.get(e.title.id);
+        if (mine) mine.push(e);
+        else titles.set(e.title.id, [e]);
       }
-      const out: ContinueEntry[] = [];
-      titles.forEach(({ going: g, done }) => {
-        // In progress wins over a finished episode older than it, or before it in the series (one watched again).
-        if (g && (!done || g.at > done.at || order(g) > order(done))) {
-          out.push(g);
+      const out: Array<{ card: ContinueEntry; at: number }> = [];
+      titles.forEach((mine, id) => {
+        const on = goesOn(id, mine, entries);
+        if (!on) return;
+        // Newest first: a title's card goes where the user last did something with it.
+        const at = Math.max(...mine.map((e) => e.at));
+        if ('going' in on) {
+          out.push({ card: on.going, at });
           return;
         }
-        if (!done) return;
-        // The episode after the finished one, past those already watched; one with progress resumes.
-        let n = done.next;
-        for (let i = 0; n && i < 200; i++) {
-          const e = entries[titleKey(done.title!, n.season, n.episode)];
-          if (e && going(e)) {
-            out.push(e);
-            return;
-          }
-          if (!e || !e.watched) break;
-          n = e.next;
-        }
-        if (n && n.airDate && n.airDate <= today)
+        const { done, next: n } = on;
+        if (n?.airDate && n.airDate <= today)
           out.push({
-            key: titleKey(done.title!, n.season, n.episode),
-            at: done.at,
-            title: done.title,
-            season: n.season,
-            episode: n.episode,
-            ...(done.last ? { last: done.last } : {}),
-            upNext: true,
+            at,
+            card: {
+              key: titleKey(done.title!, n.season, n.episode),
+              at: done.at,
+              title: done.title,
+              season: n.season,
+              episode: n.episode,
+              ...(done.last ? { last: done.last } : {}),
+              upNext: true,
+            },
           });
       });
-      // Newest first: a title's card goes where the user last did something with it.
-      const at = (e: ContinueEntry): number => {
-        const t = titles.get(e.title!.id)!;
-        return Math.max(t.going?.at ?? 0, t.done?.at ?? 0);
-      };
-      return out.sort((x, y) => at(y) - at(x)).slice(0, limit);
+      return out
+        .sort((x, y) => y.at - x.at)
+        .slice(0, limit)
+        .map((x) => x.card);
     },
     dismiss(titleId) {
       eachOf(titleId, (e) => ((!e.position && !e.next) || e.dismissed ? undefined : { ...e, dismissed: true }));

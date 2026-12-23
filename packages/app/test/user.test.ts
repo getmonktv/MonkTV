@@ -206,6 +206,23 @@ describe('user store', () => {
     expect(user.get(key)).toMatchObject({ watched: false, position: 40 });
   });
 
+  it('after a special the series resumes its own order; a special counts only while no episode is watched', () => {
+    const user = createUser(testKv());
+    vi.setSystemTime(new Date(2026, 11, 4, 12).getTime());
+    const watch = (s: number, e: number, next?: [number, number]) => {
+      vi.advanceTimersByTime(1000);
+      user.setWatched(titleKey(series, s, e), true, { title: series, season: s, episode: e });
+      if (next) user.setNext(titleKey(series, s, e), { season: next[0], episode: next[1], airDate: '2020-01-01' });
+    };
+    watch(0, 1, [0, 2]);
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 0, 2)]);
+    watch(5, 3, [5, 4]);
+    user.setProgress(titleKey(movie), 600, 6000, { title: movie });
+    watch(0, 2);
+    // Its card is first: the special is what the user watched last.
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 5, 4), titleKey(movie)]);
+  });
+
   it('Recent keeps the order the channels opened when one becomes a favourite', () => {
     const user = createUser(testKv());
     const open = (id: string) =>

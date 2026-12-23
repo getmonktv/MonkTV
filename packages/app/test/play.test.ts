@@ -595,6 +595,12 @@ describe('play controller: title walk', () => {
     expect(await ctl.nextEpisode()).toEqual({ season: 2, episode: 1, name: 'Back' });
     await ctl.playCandidate(a, cand('e3'), series, { season: 2, episode: 1 });
     expect(await ctl.nextEpisode()).toBeUndefined();
+    // Nothing follows the last special.
+    seasons[0] = [{ season: 0, episode: 1, name: 'Making of' }];
+    await ctl.playCandidate(a, cand('s1'), series, { season: 0, episode: 1 });
+    expect(await ctl.nextEpisode()).toBeUndefined();
+  });
+
   });
 
   it('a finished episode keeps the next one from the catalog, at its end or past 95 %; a film asks nothing', async () => {

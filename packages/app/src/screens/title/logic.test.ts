@@ -67,6 +67,36 @@ describe('title page logic', () => {
     });
   });
 
+  it('names the episode Continue watching names: its stored next one, past those watched, or one in progress later on', () => {
+    const list = orderedSeasons(seasons);
+    const of = (...all: UserEntry[]): Record<string, UserEntry> => Object.fromEntries(all.map((e) => [e.key, e]));
+    const ep = (season: number, episode: number, more: Partial<UserEntry>): UserEntry =>
+      entry(`${show.id}:${season}:${episode}`, { season, episode, ...more });
+    const target = (e: Record<string, UserEntry>) => targetOf(show, list, e, resumeOf(e)).ep;
+    // Numbered on across seasons: the catalog's next one, not the season's size.
+    expect(target(of(ep(2, 62, { watched: true, next: { season: 2, episode: 63 } })))).toEqual({
+      season: 2,
+      episode: 63,
+    });
+    // Marked backwards, with and without the next one stored.
+    const back = [5, 4, 3].map((n, i) => ep(1, n, { at: i, watched: true }));
+    expect(target(of(...back))).toEqual({ season: 1, episode: 6 });
+    expect(target(of(...back.map((e) => ({ ...e, next: { season: 1, episode: e.episode! + 1 } }))))).toEqual({
+      season: 1,
+      episode: 6,
+    });
+    const half = of(ep(1, 6, { at: 1, position: 600, duration: 2400 }), ep(1, 1, { at: 2, watched: true }));
+    expect(target(half)).toEqual({ season: 1, episode: 6 });
+    // After the last special: the series where it was, else its first episode.
+    const special = ep(0, 3, { at: 9, watched: true });
+    expect(target(of(special, ep(2, 1, { at: 1, watched: true })))).toEqual({ season: 2, episode: 2 });
+    expect(target(of(special))).toEqual({ season: 1, episode: 1 });
+    // Taken off Continue watching, it still resumes here.
+    expect(target(of(ep(1, 4, { position: 600, duration: 2400, dismissed: true })))).toEqual({ season: 1, episode: 4 });
+    // Only opened for a moment.
+    expect(target(of(ep(1, 3, { position: 10, duration: 2400 })))).toEqual({ season: 1, episode: 3 });
+  });
+
   it('resumes a movie only past the threshold', () => {
     const e = { [movie.id]: entry(movie.id, { position: 1800, duration: 8160 }) };
     expect(targetOf(movie, [], e, resumeOf(e))).toEqual({ resume: { position: 1800, duration: 8160 } });
