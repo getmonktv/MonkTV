@@ -154,10 +154,10 @@ final class MpvPlayerView: ExpoView {
   }
 
   deinit {
+    NotificationCenter.default.removeObserver(self) // first: pip.end() posts one that this view observes
     #if os(iOS)
     pip?.end()
     #endif
-    NotificationCenter.default.removeObserver(self)
     playlist?.cancel()
     core?.destroy()
     if let d = subtitles { try? FileManager.default.removeItem(at: d) }

@@ -192,15 +192,19 @@ final class Pip: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPict
     snapshot { [weak self] in self?.possibleChanged() }
   }
 
-  /// The view goes: the window closes with it.
+  /// The view goes: the window closes with it. AVKit's delegate (this) goes too, so its didStop never comes: the window's
+  /// end is said here, and a press still waiting gets its answer.
   func end() {
+    reply(false)
     ticker?.invalidate()
     ticker = nil
-    waiting?.cancel()
-    waiting = nil
     possible = nil
     if let r = ready { NotificationCenter.default.removeObserver(r) }
     ready = nil
+    if on {
+      on = false
+      Pip.tell(["on": false])
+    }
     controller?.stopPictureInPicture()
     stopFrames(back: false)
     cover(false)
