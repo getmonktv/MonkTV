@@ -82,6 +82,19 @@ export function programmeAt(list: readonly Programme[], t: number): number {
   return Math.min(lo, list.length - 1);
 }
 
+/** The programme the ring is on at `t`, when the window shows some of it: not in a hole that goes past its edges. */
+export function programmeShown(
+  list: readonly Programme[],
+  t: number,
+  start: number,
+  win: number,
+): Programme | undefined {
+  const p = list[programmeAt(list, inWindow(t, start, win))];
+  if (!p) return undefined;
+  const [l, r] = clipped(p, start, win);
+  return l < r ? p : undefined;
+}
+
 /** Whether the channel keeps `p` for catch-up (it ended, within its catch-up days). */
 export const kept = (channel: Channel, p: Programme, now: number): boolean =>
   p.end <= now && (channel.catchupDays ?? 0) > 0 && p.start >= now - (channel.catchupDays ?? 0) * 86400;

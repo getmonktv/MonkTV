@@ -36,6 +36,7 @@ import {
   okAction,
   openingStart,
   programmeAt,
+  programmeShown,
   shiftStart,
   windowSec,
 } from '../src/live/grid';
@@ -464,6 +465,22 @@ describe('guide grid', () => {
     expect(programmeAt(progs, now - 5000)).toBe(0);
     expect(programmeAt(progs, now + 99999)).toBe(2);
     expect(programmeAt([], now)).toBe(-1);
+  });
+
+  it('has nothing to put the ring on in a hole longer than the window', () => {
+    const at = (h: number): number => now + h * 3600;
+    const night: Programme[] = [
+      { start: at(-2), end: at(-0.5), title: 'Late' },
+      { start: at(4), end: at(5), title: 'Morning' },
+    ];
+    const win = 10140;
+    // Opened at now: the evening is over, the morning is after the right edge.
+    expect(programmeShown(night, now, now - 450, win)).toBeUndefined();
+    expect(programmeShown(night, at(3), at(2), win)?.title).toBe('Morning');
+    // A time the window left behind counts as its edge.
+    expect(programmeShown(night, now, at(-2), win)).toBeUndefined();
+    expect(programmeShown(night, now, at(-4), win)?.title).toBe('Late');
+    expect(programmeShown([], now, now, win)).toBeUndefined();
   });
 
   it('plays live on air, catch-up for a kept past programme, and shows the schedule for the rest', () => {

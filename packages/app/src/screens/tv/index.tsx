@@ -123,6 +123,7 @@ import {
   okAction,
   openingStart,
   programmeAt,
+  programmeShown,
   revealStart,
   shiftStart,
   spanOf,
@@ -405,15 +406,23 @@ function Channels({
     const g = latest.current.guides.get(row.source.entry.id);
     return windowOf(g, row.channel.id, from, to) ?? [];
   }, []);
-  /** Right on a channel: the programme on now (the window shows it). False when the row has none. */
+  /** Right on a channel: the programme on now, else the nearest one (the window shows it). False when the row has
+   *  none. */
   const enterGuide = useCallback(
     (pos: number): boolean => {
       const row = latest.current.rows.at(pos);
       const now = nowSec();
-      if (!row || !progsOf(row, now - NEAR_SEC, now + NEAR_SEC).length) return false;
+      const progs = row ? progsOf(row, now - NEAR_SEC, now + NEAR_SEC) : [];
+      const p = progs[programmeAt(progs, now)];
+      if (!p) return false;
       const x = store.getState();
-      if (now < x.start || now >= x.start + x.win) moveTo(openingStart(now, lead), now);
-      else store.setState({ time: now });
+      const start = now < x.start || now >= x.start + x.win ? openingStart(now, lead) : x.start;
+      if (programmeShown(progs, now, start, x.win)) moveTo(start, now);
+      else {
+        // Nothing listed in the hours in view: the window goes where the programme is.
+        const to = revealStart(p, start, now, x.win);
+        moveTo(to, Math.max(p.start, to));
+      }
       store.setState({ zone: 'epg' });
       return true;
     },

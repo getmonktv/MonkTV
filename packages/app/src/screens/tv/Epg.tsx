@@ -37,7 +37,7 @@ import {
 } from '../../ui';
 import { useUser } from '../../state';
 import { useNow, useProgrammes, useRow } from '../../live/data';
-import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, snapTime } from '../../live/grid';
+import { SNAP_SEC, clipped, dayStart, kept, nowLine, programmeAt, programmeShown, snapTime } from '../../live/grid';
 import { type Rows } from '../../live/model';
 import { ChannelName, LogoPlate, Star, usePlayingKey } from '../../live/parts';
 import { dayName } from '../../live/Schedule';
@@ -103,7 +103,7 @@ export interface RowCtx {
   press(pos: number, where: 'ch' | 'epg', p?: Programme): void;
   /** A held OK, a long press or Menu: the channel's menu. */
   menu(pos: number): void;
-  /** A row with no programme took the focus in the guide's zone: the ring goes back to its channel. */
+  /** A row with no programme in view has the focus in the guide's zone: the ring goes back to its channel. */
   noGuide(pos: number): void;
   mounted(pos: number): void;
 }
@@ -159,9 +159,13 @@ export const GuideRow = memo(function GuideRow({
   const zone = useStore(ctx.store, (s) => (focused ? s.zone : 'ch'));
   // Only the focused row follows the chosen time.
   const time = useStore(ctx.store, (s) => (focused && s.zone === 'epg' ? s.time : -1));
+  const lost = useStore(
+    ctx.store,
+    (s) => focused && s.zone === 'epg' && !!progs && !programmeShown(progs, s.time, s.start, s.win),
+  );
   useEffect(() => {
-    if (focused && zone === 'epg' && progs && !progs.length) ctx.noGuide(pos);
-  }, [focused, zone, progs, ctx, pos]);
+    if (lost) ctx.noGuide(pos);
+  }, [lost, ctx, pos]);
   const now = useNow();
   const playing = usePlayingKey() === row?.key;
   const fav = useUser((s) => !!row && !!s.entries[row.key]?.fav);
