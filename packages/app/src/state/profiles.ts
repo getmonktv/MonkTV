@@ -180,25 +180,28 @@ export interface ProfilesStore extends StoreApi<ProfilesState> {
   pick(how: 'start' | 'closable' | false): void;
 }
 
-/** Opens what comes from outside the app (an add-on site's link) in the profile in use. While "Who's watching?" asks, the
- *  newest one waits for the choice, as the pages start over for another profile; it is dropped when the profile chosen
- *  has no Settings (a kids one, or one on its first run). */
+/** Opens what comes from outside the app (an add-on site's link, a launcher card) in the profile in use. While "Who's
+ *  watching?" asks, the newest one waits for the choice, as the pages start over for another profile; it is dropped when
+ *  the profile chosen is on its first run, or a kids one that `kids` does not let see it (it was in use when it came:
+ *  `own`). */
 export function openOncePicked(
   profiles: ProfilesStore,
-  open: (url: string) => void,
-): { give(url: string): void; stop(): void } {
-  let waiting: string | undefined;
+  open: (what: string) => void,
+  kids: (own: boolean) => boolean = () => false,
+): { give(what: string): void; stop(): void } {
+  let waiting: { what: string; from: string } | undefined;
   const stop = profiles.subscribe((s) => {
     if (s.picking || !waiting) return;
-    const url = waiting;
+    const { what, from } = waiting;
     waiting = undefined;
-    const { kids, setup } = currentOf(s);
-    if (!kids && !setup) open(url);
+    const p = currentOf(s);
+    if (!p.setup && (!p.kids || kids(p.id === from))) open(what);
   });
   return {
-    give(url) {
-      if (profiles.getState().picking) waiting = url;
-      else open(url);
+    give(what) {
+      const { picking, current } = profiles.getState();
+      if (picking) waiting = { what, from: current };
+      else open(what);
     },
     stop,
   };

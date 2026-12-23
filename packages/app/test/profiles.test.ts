@@ -170,6 +170,29 @@ describe('profiles', () => {
     links.stop();
   });
 
+  it("a launcher card that comes while the picker asks opens in the profile chosen, a kids one only if it's its own", () => {
+    const profiles = createProfiles(testKv());
+    const kid = profiles.add({ name: 'Anna', color: 2, kids: true })!;
+    const opened: string[] = [];
+    const cards = openOncePicked(
+      profiles,
+      (id) => opened.push(id),
+      (own) => own,
+    );
+    profiles.pick('start');
+    cards.give('parent');
+    profiles.use(kid.id);
+    expect(opened).toEqual([]);
+    profiles.pick('start');
+    cards.give('kid');
+    profiles.use(kid.id);
+    profiles.pick('start');
+    cards.give('any');
+    profiles.use(MAIN);
+    expect(opened).toEqual(['kid', 'any']);
+    cards.stop();
+  });
+
   it('a new device: one profile on its first run at Name, kept at once, and no picker', async () => {
     const kv = testKv();
     const profiles = createProfiles(kv);

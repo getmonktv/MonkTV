@@ -190,9 +190,13 @@ export function App(): ReactElement {
     const done = (): void => {
       if (gone) return;
       followSettings();
-      const offLauncher = platform.launcher?.onOpen((id) =>
-        openFromLauncher(id, { nav, user, stop: () => void player.stop(), opened: openTitle }),
+      // The cards are Continue watching of the profile in use: another one, if a kids profile, does not open them.
+      const cards = openOncePicked(
+        profiles,
+        (id) => openFromLauncher(id, { nav, user, stop: () => void player.stop(), opened: openTitle }),
+        (own) => own,
       );
+      const offLauncher = platform.launcher?.onOpen(cards.give);
       // An add-on site's Install button: its add form, filled, over Settings › Sources, where Add lands as it does
       // from there; Add stays the user's. What was playing stops, as for a launcher card: a player left under the
       // form would play on unseen.
@@ -206,6 +210,7 @@ export function App(): ReactElement {
       off = () => {
         offLauncher?.();
         offLinks?.();
+        cards.stop();
         links.stop();
       };
       setReady(true);
