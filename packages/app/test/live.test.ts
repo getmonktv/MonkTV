@@ -17,6 +17,7 @@ import {
   NO_ROWS,
   nowNextOf,
   rowsFor,
+  rowsOf,
   searchChannels,
   shows,
   type RailEntry,
@@ -238,6 +239,10 @@ describe('live rail and rows', () => {
     expect(rows.indexOf('b', { id: '4', name: 'x', pos: 3 })).toBe(-1);
     expect(rows.tag).toBeUndefined();
     expect(rows.where(1)?.pos).toBe(1);
+    // A sync moved it since it was read: where it is now, for a channel the user keeps (the one that plays).
+    known.set(channelKey('a', '4'), 3);
+    expect(rows.indexOf('a', { id: '4', name: 'x', pos: 1 })).toBe(2);
+    expect([rows.stored, rowsOf([rows.at(0)!]).stored]).toEqual([true, false]);
   });
 
   it('searches the channels shown of every source: by rank, then the sources’ order', async () => {

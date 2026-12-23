@@ -82,9 +82,6 @@ export function liveRow(source: Source, channel: Channel): LiveRow {
 export const readRow = (w: { d: SourceLive; pos: number }): Promise<LiveRow | undefined> =>
   w.d.list.read(w.pos).then((c) => (c ? liveRow(w.d.source, c) : undefined));
 
-/** Where a source's channel is in its list: as read, else as found for the channels the user keeps. */
-const posOf = (sourceId: string, c: Channel): number => c.pos ?? known.get(channelKey(sourceId, c.id)) ?? -1;
-
 /** A list of rows read on demand: what TV, the player's list and CH± walk. A row whose page is not in memory is
  *  undefined (a placeholder shows) until `get` read it. */
 export interface Rows {
@@ -105,12 +102,15 @@ export interface Rows {
   readonly tag: string | undefined;
   /** A row keeps catch-up. */
   readonly catchup: boolean;
+  /** Read from the sources' lists: once a sync replaced those, no more. False for rows held whole (Search's results). */
+  readonly stored: boolean;
 }
 
 abstract class BaseRows implements Rows {
   abstract readonly length: number;
   abstract readonly tag: string | undefined;
   abstract readonly catchup: boolean;
+  readonly stored: boolean = true;
   abstract where(i: number): { d: SourceLive; pos: number } | undefined;
   abstract indexAt(sourceId: string, pos: number): number;
   at(i: number): LiveRow | undefined {
@@ -127,8 +127,11 @@ abstract class BaseRows implements Rows {
     return w ? readRow(w) : Promise.resolve(undefined);
   }
   indexOf(sourceId: string, channel: Channel): number {
-    const i = this.indexAt(sourceId, posOf(sourceId, channel));
-    // A position of another list (a sync moved the channels): not this channel.
+    // Where the channel was when read; a sync may have moved it since, and `known` (it has the channel that plays) says
+    // where it is in the lists now.
+    const now = known.get(channelKey(sourceId, channel.id));
+    const i = this.indexAt(sourceId, (this.stored ? (now ?? channel.pos) : (channel.pos ?? now)) ?? -1);
+    // A position of another list: not this channel.
     const r = i >= 0 ? this.at(i) : undefined;
     return r && r.channel.id !== channel.id ? -1 : i;
   }
@@ -187,6 +190,7 @@ class ItemRows extends BaseRows {
   constructor(
     private readonly items: ReadonlyArray<{ d: SourceLive; pos: number }>,
     readonly tag: string | undefined,
+    readonly stored = true,
   ) {
     super();
   }
@@ -219,7 +223,7 @@ export function rowsOf(rows: readonly LiveRow[]): Rows {
     }
     return { d, pos: r.pos };
   });
-  return new ItemRows(items, commonTag(rows.map((r) => r.channel.name)));
+  return new ItemRows(items, commonTag(rows.map((r) => r.channel.name)), false);
 }
 /** A stand-in list that holds rows already read. */
 function holding(rows: readonly LiveRow[]): ChannelList {

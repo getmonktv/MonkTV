@@ -24,6 +24,7 @@ import {
 } from '../state';
 import { channelKeyParts, channelSnapshot, recentKeys } from '../state/user';
 import {
+  allOf,
   buildRail,
   createEpgBatcher,
   known,
@@ -132,6 +133,7 @@ async function reload(): Promise<void> {
   }
   shownGen = g;
   liveData.setState((s) => ({ sources: shown, loaded: true, kept: s.kept + 1 }));
+  if (moved) renewZap();
   for (const d of shown) {
     if (d.guide === null) continue;
     const set = (guide: SourceLive['guide']): void => {
@@ -143,6 +145,16 @@ async function reload(): Promise<void> {
       () => set(null),
     );
   }
+}
+
+/** The lists were replaced (a sync beside the channel that plays): CH± goes on in the new ones, in the category chosen
+ *  last when it has the channel, else in its whole source. A list held whole (Home's, a match's, Search's) stays. */
+function renewZap(): void {
+  const s = player.getState();
+  const p = s.playing ?? s.failure?.item;
+  if (p?.kind !== 'channel' || !(player.zapList() as Partial<Rows>).stored) return;
+  const { all, shown } = liveNow();
+  player.setZapList(shown.indexOf(p.sourceId, p.channel) >= 0 ? shown : allOf(all, p.sourceId));
 }
 
 let started = false;

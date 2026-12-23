@@ -941,6 +941,32 @@ describe('play controller: channels and progress', () => {
     expect(user.get('tmdb:movie:603')?.position).toBe(321);
     expect(ctl.getState().playing).toBeUndefined();
   });
+
+  it('a list a sync replaced: a press it cannot read keeps no name; the new list is walked from the same channel', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback } = setup([a], {});
+    // The old list: only the pages in memory answer.
+    const rows = channels.map((channel) => ({ source: a, channel }));
+    const old = {
+      length: 3,
+      at: (i: number) => (i < 2 ? rows[i] : undefined),
+      get: async () => undefined,
+      indexOf: (_: string, c: Channel) => channels.indexOf(c),
+    };
+    await ctl.playChannel(a, channels[0]!, { zap: old });
+    ctl.zap(1);
+    expect(ctl.getState().zapping?.channel.id).toBe('2');
+    ctl.zap(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctl.getState().zapping).toBeUndefined();
+    expect(playback.opened).toHaveLength(1);
+    expect(ctl.zapList()).toBe(old);
+    ctl.setZapList(rows.slice().reverse());
+    ctl.zap(-1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctl.getState().playing).toMatchObject({ channel: { id: '2' } });
+  });
 });
 
 describe('play controller: the account in use', () => {

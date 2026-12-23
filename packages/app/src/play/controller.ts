@@ -213,6 +213,8 @@ export interface PlayController extends StoreApi<PlayState> {
   playChannel(source: Source, channel: Channel, opt?: { zap?: ZapSource; catchup?: Programme }): Promise<PlayOutcome>;
   /** A screen that lists the channel that plays now: CH± walks its list, in the order the user sees it. */
   setZapList(list: ZapSource): void;
+  /** The list CH± walks. */
+  zapList(): ZapSource;
   /** CH+ (1) or CH− (−1), only while a live channel plays, opens or has just failed. False when there is nothing to zap.
    *  Opens once the keys rest; back where it started, nothing opens. */
   zap(by: 1 | -1): boolean;
@@ -948,7 +950,10 @@ export function createPlayController(d: PlayDeps): PlayController {
     },
     setZapList(list: ZapSource) {
       zapList = zapListOf(list);
+      // Found again in the new list.
+      zapAt = undefined;
     },
+    zapList: () => zapList,
     zap(by: 1 | -1) {
       const list = zapList;
       const n = list.length;
@@ -967,7 +972,14 @@ export function createPlayController(d: PlayDeps): PlayController {
         if (zapTimer !== undefined) clearTimeout(zapTimer);
         zapTimer = undefined;
         void list.get(at).then((x) => {
-          if (x && zapAt === at && zapList === list) schedule(x);
+          // Another press came meanwhile, or (the list replaced, by a sync) none did.
+          if (zapList === list ? zapAt !== at : zapAt !== undefined || zapTimer !== undefined) return;
+          if (x && zapList === list) schedule(x);
+          else {
+            // It cannot be read: the channel that plays shows again.
+            cancelZap();
+            store.setState({ zapping: undefined });
+          }
         });
       }
       return true;
