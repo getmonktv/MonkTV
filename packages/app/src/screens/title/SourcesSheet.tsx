@@ -164,9 +164,9 @@ function GroupView({
           <Text variant="heading" numberOfLines={1} style={{ marginRight: u.size(10, 16), flexShrink: 1 }}>
             {name}
           </Text>
-          {g.state === 'pending' ? (
+          {g.state === 'pending' || syncing ? (
             <View style={{ marginRight: u.size(8, 12) }}>
-              <Mark mood="drawing" size={u.size(14, 24)} />
+              <Mark mood="drawing" size={u.size(16, 24)} />
             </View>
           ) : null}
           {/* A list still to load is no error. */}

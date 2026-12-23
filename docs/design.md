@@ -829,7 +829,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **A sync says how far it is** (with counts): wherever the app says a source is updating
   (its row in Sources, its page, TV before its channels, a title's Sources while its lists are not stored), one line
   "Channels 120,345 / 300,000 · 40%" (the total only when known; bytes for the guide) over a thin progress bar, with
-  the turning ring beside the source's name (`ui/SyncProgress.tsx`).
+  the turning ring beside the source's name, or beside the line on its page, whose title is the name
+  (`ui/SyncProgress.tsx`).
 - **The guide says where it comes from.** A source's page says, in one line, whose guide it uses (the provider's, the
   playlist's, the user's link), how many channels have programmes and until when, or that it has none, or why the
   link failed. Adding a source never asks for a guide link: the source's own comes

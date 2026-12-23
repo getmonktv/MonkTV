@@ -40,6 +40,7 @@ import {
   Group,
   Icon,
   Line,
+  Mark,
   PhoneInput,
   Pressable,
   QrCode,
@@ -380,6 +381,11 @@ const RowText = memo(function RowText({
           {entry.name}
         </Text>
         <Icon name="chevron-right" size={st.chevron} color={color.ash} />
+        {line.sync ? (
+          <View style={{ marginLeft: u.size(8, 12) }}>
+            <Mark mood="drawing" size={u.size(16, 24)} />
+          </View>
+        ) : null}
       </View>
       {line.sync ? (
         <View style={{ marginTop: u.size(2, 4) }}>
@@ -584,8 +590,19 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           {[builtin ? t.tags.builtin : (t.kinds[entry.kind] ?? entry.kind), gives].filter(Boolean).join(' · ')}
         </Text>
         {syncing && entry.enabled ? (
-          <View style={{ marginTop: gap, maxWidth: u.stacked ? undefined : u.px(720) }}>
-            <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
+          // The name is the page's title: the ring is beside the line.
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginTop: gap,
+              maxWidth: u.stacked ? undefined : u.px(720),
+            }}
+          >
+            <Mark mood="drawing" size={u.size(16, 24)} />
+            <View style={{ flex: 1, marginLeft: u.size(8, 12) }}>
+              <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
+            </View>
           </View>
         ) : sync ? (
           <Text variant="body" tone={sync.tone} style={[tabular, { marginTop: gap }]} testID="src-page-sync">
