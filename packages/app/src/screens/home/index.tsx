@@ -75,6 +75,7 @@ import {
   builtInRows,
   cachedRows,
   firstRow,
+  fromTheseRows,
   heroPages,
   heroPool,
   heroRows,
@@ -175,6 +176,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const extra = useMemo(() => [...custom.values()], [custom]);
   const addonRows = useAddonRows();
   const addons = useMemo(() => new Map(addonRows.map((r) => [r.id, r])), [addonRows]);
+  const addonsNow = useLatest(addons);
   const order = useMemo(() => {
     const hidden = home.hidden ?? [];
     return homeOrder(builtInRows(catalog).concat([...addons.keys()]), home.custom ?? [], home.order).filter(
@@ -280,7 +282,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
 
   // ── Catalog rows: loaded when first mounted, more pages near their end ──
   const [state, setState] = useState(() => ({ catalog, rows: cachedRows(catalog, extra) }));
-  const data = state.catalog === catalog ? state.rows : cachedRows(catalog, extra);
+  const loaded = state.catalog === catalog ? state.rows : cachedRows(catalog, extra);
+  const data = useMemo(() => fromTheseRows(loaded, addons), [loaded, addons]);
   const dataNow = useLatest(data);
   // The rows as they show: without what Hide unavailable leaves out, and absent while their titles are asked (their
   // skeleton). Loading reads `data`.
@@ -299,7 +302,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const setData = useCallback(
     (f: (d: Readonly<Record<string, RowData>>) => Readonly<Record<string, RowData>>) => {
       setState((s) => {
-        const all = f(s.catalog === catalog ? s.rows : cachedRows(catalog, extra));
+        const all = f(fromTheseRows(s.catalog === catalog ? s.rows : cachedRows(catalog, extra), addonsNow.current));
         const rows = shown.current ? onlyRows(all, shown.current) : all;
         loadedRows.set(catalog, rows);
         return { catalog, rows };
@@ -341,6 +344,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
                 titles: old ? old.titles.concat(add) : add,
                 page,
                 done: !add.length || row.style === 'top10',
+                by: row,
               },
             };
           });
@@ -350,7 +354,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           loading.current.delete(row.id);
           // A row that fails goes away; one that already has titles keeps them, and its end asks for the page again.
           setData((d) =>
-            d[row.id]?.titles.length ? d : { ...d, [row.id]: { titles: [], page, done: true, failed: true } },
+            d[row.id]?.titles.length ? d : { ...d, [row.id]: { titles: [], page, done: true, failed: true, by: row } },
           );
         },
       );

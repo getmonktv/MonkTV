@@ -55,6 +55,8 @@ export interface RowData {
   /** Hide unavailable may have left titles out (state `shownList`); `asking`: some are still being asked. */
   trimmed?: boolean;
   asking?: boolean;
+  /** The row that loaded it (`fromTheseRows`). */
+  by?: Row;
 }
 
 /** A row's titles are all known: it ended, or Hide unavailable has the answers of every title it holds. */
@@ -78,6 +80,11 @@ export const onlyRows = (rows: Rows, ids: ReadonlySet<string>): Rows => filterRo
 
 /** The loaded rows without the failed ones: those load again. */
 export const withoutFailed = (rows: Rows): Rows => filterRows(rows, (k) => !rows[k]!.failed);
+
+/** The loaded rows without what another row of the same id loaded: an add-on replaced or updated keeps its rows' ids (and
+ *  so their places), and its lists load again. */
+export const fromTheseRows = (rows: Rows, addons: ReadonlyMap<string, Row>): Rows =>
+  filterRows(rows, (k) => !addons.has(k) || rows[k]!.by === addons.get(k));
 
 /** Loaded rows without the failed ones, plus the first pages the catalog has on this device, of its
  *  rows and of `extra` (the user's own rows). */

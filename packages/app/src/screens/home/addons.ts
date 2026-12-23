@@ -21,22 +21,22 @@ export const titleOf = (i: CatalogItem): Title => ({
 /** A search's titles from add-ons, at most. */
 const MAX_FOUND = 40;
 
-/** Rows made this session, by id and name: Home keeps what it loaded by row id. */
-const made = new Map<string, Row>();
+/** Each opened source's rows, by its lists' keys: the same row while the source is the same. An add-on replaced or
+ *  updated is another source with new rows, so Home drops what the old ones loaded (`fromTheseRows`). */
+const made = new WeakMap<Source, Map<string, Row>>();
 /** The last answer, by the entries and adult setting it was for: Back to Home shows the add-on rows at once. */
 let last: { entries: readonly SourceEntry[]; adult: boolean; rows: readonly Row[] } | undefined;
 
 /** One list's row. Pages follow the add-on's own `skip` (the titles it already gave). */
 function addonRow(source: Source, c: AddonCatalog): Row {
-  const id = `addon:${source.entry.id}:${c.key}`;
-  const title = `${c.name} · ${source.entry.name}`;
-  const key = `${id}\n${title}`;
-  const old = made.get(key);
+  let rows = made.get(source);
+  if (!rows) made.set(source, (rows = new Map()));
+  const old = rows.get(c.key);
   if (old) return old;
   const counts: number[] = [];
   const row: Row = {
-    id,
-    title,
+    id: `addon:${source.entry.id}:${c.key}`,
+    title: `${c.name} · ${source.entry.name}`,
     style: 'poster',
     async load(page, signal) {
       if (!source.catalog || (page > 1 && !counts[page - 2])) return [];
@@ -47,7 +47,7 @@ function addonRow(source: Source, c: AddonCatalog): Row {
     },
     cached: () => undefined,
   };
-  made.set(key, row);
+  rows.set(c.key, row);
   return row;
 }
 

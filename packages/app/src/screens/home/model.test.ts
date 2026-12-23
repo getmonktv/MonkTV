@@ -6,6 +6,7 @@ import {
   WALK,
   cachedRows,
   firstRow,
+  fromTheseRows,
   heroPages,
   heroPool,
   heroRows,
@@ -215,6 +216,19 @@ describe('cachedRows', () => {
     const ok = { a: { titles: [t(1)], page: 1, done: false } };
     expect(withoutFailed({ ...ok, b: { titles: [], page: 1, done: true, failed: true } })).toEqual(ok);
     expect(withoutFailed(ok)).toBe(ok);
+  });
+
+  it('drops what a replaced add-on loaded: its new row has the same id and loads again', () => {
+    const old = row('addon:x:top', undefined);
+    const rows = {
+      a: { titles: [t(1)], page: 1, done: false, by: row('a', undefined) },
+      [old.id]: { titles: [t(2)], page: 1, done: false, by: old },
+    };
+    expect(fromTheseRows(rows, new Map([[old.id, old]]))).toBe(rows);
+    // Not answered yet: nothing is dropped.
+    expect(fromTheseRows(rows, new Map())).toBe(rows);
+    const replaced = row(old.id, undefined);
+    expect(fromTheseRows(rows, new Map([[old.id, replaced]]))).toEqual({ a: rows.a });
   });
 
   it('keeps only the rows Home still shows', () => {
