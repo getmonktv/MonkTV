@@ -3,7 +3,7 @@
 // categories are matched by the Live model (the same ranking as Live's filter).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
-import { channelLabel, foldText, type Channel, type Programme } from '@monktv/sources';
+import { channelLabel, foldText, type Channel, type GuideHit, type Programme } from '@monktv/sources';
 import type { Title } from '@monktv/catalog';
 import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '../../live/model';
 
@@ -184,69 +184,77 @@ export interface ProgrammeResult {
   onAir: boolean;
 }
 
+interface HitWindow {
+  from: number;
+  to: number;
+  limit: number;
+  keep?: (p: Programme) => boolean;
+  on?: (c: Channel, p: Programme) => boolean;
+}
+
+/** One source's best `limit` hits among the channels that show. */
+async function shownHits(
+  d: SourceLive,
+  all: LiveIndex,
+  query: string,
+  window: HitWindow,
+  signal: AbortSignal,
+): Promise<{ hit: GuideHit; channel: Channel; places: number }[]> {
+  if (!d.guide) return [];
+  const sid = d.source.entry.id;
+  const { on } = window;
+  // The guide's limit counts channels that do not show too (hidden and locked groups, adult ones, those `on` refuses):
+  // with too few left it is asked for more, which only goes over the programmes it holds again.
+  for (let limit = window.limit; ; limit *= 4) {
+    const hits = await d.guide.search(query, window.from, window.to, limit, signal, window.keep);
+    const found = await d.list.find(hits.flatMap((h) => h.channelIds));
+    let k = 0;
+    const placed = hits
+      .map((hit) => ({ hit, at: hit.channelIds.map(() => found[k++]!).filter((pos) => shows(all, sid, pos)) }))
+      .filter((x) => x.at.length > 0);
+    const best = on ? placed : placed.slice(0, window.limit);
+    // Each hit's first channel (with `on`, all of them) read once, in list order: a page is read once, not once per hit.
+    const chans = new Map<number, Channel | undefined>();
+    for (const pos of best.flatMap(({ at }) => (on ? at : at[0]!)).sort((x, y) => x - y)) {
+      if (chans.has(pos)) continue;
+      chans.set(pos, await d.list.read(pos));
+      if (signal.aborted) return [];
+    }
+    const out = best.flatMap(({ hit, at }) => {
+      const channel = on ? at.map((pos) => chans.get(pos)).find((c) => c && on(c, hit.programme)) : chans.get(at[0]!);
+      return channel ? [{ hit, channel, places: at.length }] : [];
+    });
+    if (hits.length < limit || out.length >= window.limit) return out.slice(0, window.limit);
+  }
+}
+
 /** Every source's guide.search in parallel over [from, to), the hits `keep` accepts. Each maps to the first visible row
- *  of its channels (`all`: adult and hidden-group channels do not show), read from the list; `also` counts the other
- *  visible ones; with `on`, the first it accepts. The same programme on the same channel in two sources shows once. Best rank first, then on air at
- *  `now`, then start. [] when `signal` aborted. */
+ *  of its channels (`all`: adult and hidden-group channels do not show, nor count in `limit`), read from the list; `also`
+ *  counts the other visible ones; with `on`, the first it accepts. The same programme on the same channel in two sources
+ *  shows once. Best rank first, then on air at `now`, then start. [] when `signal` aborted. */
 export async function programmeHits(
   data: readonly SourceLive[],
   all: LiveIndex,
   query: string,
   now: number,
-  window: {
-    from: number;
-    to: number;
-    limit: number;
-    keep?: (p: Programme) => boolean;
-    on?: (c: Channel, p: Programme) => boolean;
-  },
+  window: HitWindow,
   signal: AbortSignal,
 ): Promise<ProgrammeResult[]> {
-  const per = await Promise.all(
-    data.map(async (d) => {
-      if (!d.guide) return { d, hits: [], at: [] as number[][], chans: new Map<number, Channel | undefined>() };
-      const hits = await d.guide.search(query, window.from, window.to, window.limit, signal, window.keep);
-      // Where each hit's channels are, those that show.
-      const sid = d.source.entry.id;
-      const ids = ([] as string[]).concat(...hits.map((h) => h.channelIds));
-      const found = await d.list.find(ids);
-      let k = 0;
-      const at = hits.map((h) => h.channelIds.map(() => found[k++]!).filter((pos) => shows(all, sid, pos)));
-      // Each hit's first channel (with `on`, all of them) read once, in list order: a page is read once, not once per hit.
-      const chans = new Map<number, Channel | undefined>();
-      const firsts = at
-        .filter((p) => p.length > 0)
-        .flatMap((p) => (window.on ? p : p[0]!))
-        .sort((x, y) => x - y);
-      for (const pos of firsts) {
-        if (chans.has(pos)) continue;
-        chans.set(pos, await d.list.read(pos));
-        if (signal.aborted) break;
-      }
-      return { d, hits, at, chans };
-    }),
-  );
+  const per = await Promise.all(data.map((d) => shownHits(d, all, query, window, signal)));
   // A newer query took over: what this one found is not shown.
   if (signal.aborted) return [];
   const seen = new Set<string>();
   const out: ProgrammeResult[] = [];
-  for (const { d, hits, at, chans } of per) {
-    for (let i = 0; i < hits.length; i++) {
-      const h = hits[i]!,
-        places = at[i]!;
-      if (!places.length) continue;
-      const p = h.programme;
-      const c = window.on
-        ? places.map((pos) => chans.get(pos)).find((x) => x && window.on!(x, p))
-        : chans.get(places[0]!);
-      if (!c) continue;
-      const row: LiveRow = liveRow(d.source, c);
+  per.forEach((found, i) => {
+    for (const { hit, channel, places } of found) {
+      const p = hit.programme;
+      const row: LiveRow = liveRow(data[i]!.source, channel);
       const key = `${p.start}|${foldText(p.title)}|${foldText(channelLabel(row.channel).name)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ row, programme: p, also: places.length - 1, rank: h.rank, onAir: p.start <= now && p.end > now });
+      out.push({ row, programme: p, also: places - 1, rank: hit.rank, onAir: p.start <= now && p.end > now });
     }
-  }
+  });
   out.sort((a, b) => a.rank - b.rank || (a.onAir ? 0 : 1) - (b.onAir ? 0 : 1) || a.programme.start - b.programme.start);
   return out;
 }

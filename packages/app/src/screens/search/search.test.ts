@@ -266,6 +266,27 @@ describe('programme search', () => {
     ]);
   });
 
+  it('hidden channels take no place among the results: the guide is asked for more until the visible ones show', async () => {
+    // 130 channels of hidden categories rank before the one that shows.
+    const abroad = Array.from({ length: 130 }, (_, i) => ch(`h${i}`, { group: 'Hidden' }));
+    const hits = abroad
+      .map((c): GuideHit => ({ channelIds: [c.id], programme: quiz, rank: 1 }))
+      .concat([{ channelIds: ['it'], programme: p(now - 600, 'Il Quiz della Sera'), rank: 2 }]);
+    const limits: number[] = [];
+    const g: Guide = {
+      ...guide([]),
+      search: async (_text, _from, _to, limit) => {
+        limits.push(limit);
+        return hits.slice(0, limit);
+      },
+    };
+    const data: SourceLive[] = [{ source: a, list: listOf([...abroad, ch('it')]), guide: g }];
+    const all = liveIndex(data, false, { a: { hidden: ['Hidden'] } });
+    const r = await searchProgrammes(data, all, 'quiz', now, new AbortController().signal);
+    expect(r.onNow.map((x) => x.row.channel.id)).toEqual(['it']);
+    expect(limits).toEqual([120, 480]);
+  });
+
   it('needs two characters, and a query of digits is a channel number', async () => {
     const asked: string[] = [];
     const data: SourceLive[] = [{ source: a, list: listOf([ch('1')]), guide: guide([], asked) }];

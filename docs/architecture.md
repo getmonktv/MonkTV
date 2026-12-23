@@ -572,6 +572,7 @@ versions.
     search over the day's window, so every search reads the stored guides once) with a side's names (`sideNames`:
     ESPN's, its short one, Italian names) and keeps the titles that also name the other side, around the start, no
     replay (`Guide.search`'s `keep`, applied before its limit, so a crowded name such as "Inter" still finds the game);
+    channels of hidden and locked categories take no place in that limit either (`programmeHits` asks for more);
     a race or a tournament by its competition's words. One event after another, what plays first; what was found is kept
     per event until its guide syncs or it ends (then only the channels whose archive has it, again every hour for a few
     hours: a game's programme ends after it). `onIt` says whether a channel shows the game already: OK plays only then.
