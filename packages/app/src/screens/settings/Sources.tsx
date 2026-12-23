@@ -1059,7 +1059,8 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
   const filter = groups.rows.length > 12;
   useInitialFocus(entry ? (filter ? 'groups-filter' : 'grp-0') : 'gone-back', groups.state === 'ready');
   const itemHeight = u.size(64, 104);
-  const rowGap = u.size(8, 12);
+  // Half above a row, half under it, each as much as the focus ring takes (a cell clips it).
+  const rowGap = 2 * u.size(4, 8);
   const pad = u.size(16, 32);
 
   const toggle = useCallback((g: GroupRow) => settings.editGroups(id, (p) => toggleHidden(p, g.name)), [id]);
@@ -1083,8 +1084,8 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
           style={{
             position: 'absolute',
             right: u.gutter,
-            top: 0,
-            bottom: rowGap,
+            top: rowGap / 2,
+            bottom: rowGap / 2,
             width: lineStyles(u).switchW + 2 * pad,
           }}
         />
@@ -1149,6 +1150,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
         renderAside={renderAside}
         onPress={openGroup}
         inset={u.gutter}
+        radius={u.radius.panel}
         testID="groups-list"
       />
     );

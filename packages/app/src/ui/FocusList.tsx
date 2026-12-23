@@ -34,6 +34,8 @@ interface BaseProps<T> {
   onExit?(direction: 'up' | 'down' | 'left' | 'right', pos: number): boolean;
   /** Scrolled to on mount (a position restored after Back). */
   initialIndex?: number;
+  /** Rows drawn as boxes with a fill (a panel's Lines), not flat ones: their corners, where a mouse's wash goes. */
+  radius?: number | undefined;
   /** Horizontal padding. */
   inset?: number;
   /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
@@ -49,7 +51,10 @@ export type FocusListProps<T> = BaseProps<T> &
     | { rows: number; items?: undefined; onAhead?(pos: number): void }
   );
 
-type Ctx<T> = Pick<BaseProps<T>, 'focus' | 'renderCell' | 'onPress' | 'onLongPress' | 'onFocusItem' | 'onExit'> & {
+type Ctx<T> = Pick<
+  BaseProps<T>,
+  'focus' | 'renderCell' | 'onPress' | 'onLongPress' | 'onFocusItem' | 'onExit' | 'radius'
+> & {
   count: number;
   /** The footer's focus key, when there is one. */
   footer?: string;
@@ -108,6 +113,7 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
       {...(ctx.onLongPress
         ? { onLongPress: () => ctx.onLongPress?.(item, pos), delayLongPress: motion.longPressMs }
         : {})}
+      {...(ctx.radius === undefined ? {} : { wash: 'over', style: { borderRadius: ctx.radius } })}
       accessibilityRole="button"
       testID={`${ctx.focus.prefix}-${pos}`}
     >
@@ -128,6 +134,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
     onLongPress,
     onFocusItem,
     onExit,
+    radius,
     initialIndex,
     inset = 0,
     testID,
@@ -177,9 +184,10 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       onLongPress,
       onFocusItem,
       onExit,
+      radius,
       footer: hasFooter ? `${focus.prefix}-footer` : undefined,
     }),
-    [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit, hasFooter],
+    [focus, count, renderCell, onPress, onLongPress, onFocusItem, onExit, radius, hasFooter],
   );
   const heightOf = useCallback(
     (item: T) => (typeof itemHeight === 'number' ? itemHeight : itemHeight(item)),

@@ -138,8 +138,9 @@ interface AppPressableProps extends PressableProps {
   ripple?: 'bounded' | 'borderless';
   /** False: the caller draws a held press itself, on this same view (Focusable). */
   sink?: boolean;
-  /** False: a mouse shows no wash (a card, which grows and has its caption outside its art). */
-  wash?: boolean;
+  /** False: a mouse shows no wash (a card, which grows and has its caption outside its art). 'over': the wash goes over
+   *  the content (a list's row with a fill of its own, which would hide it). */
+  wash?: boolean | 'over';
 }
 
 type PressEvent = Parameters<NonNullable<PressableProps['onPress']>>[0];
@@ -173,16 +174,16 @@ export function Pressable({ ripple, sink = true, wash = true, ...props }: AppPre
     focusable: false,
     tabIndex: -1 as const,
     onFocus: dropFocus,
-    ...(HOVERS && wash && !props.disabled ? { children: hovered(props) } : {}),
+    ...(HOVERS && wash && !props.disabled ? { children: hovered(props, wash === 'over') } : {}),
   };
   if (long && sink && SINKS && typeof props.style !== 'function') return <Sinking {...props} {...own} />;
   return <RNPressable {...(props as PressableProps)} {...own} />;
 }
 
-/** A mouse over a pressable shows a wash under its content, in its corners (docs/design.md › Components: never a
- *  ring). */
+/** A mouse over a pressable shows a wash under its content (or `over` it), in its corners (docs/design.md ›
+ *  Components: never a ring). */
 const HOVERS = !!platform.mouse;
-function hovered(props: PressableProps): PressableProps['children'] {
+function hovered(props: PressableProps, over: boolean): PressableProps['children'] {
   const kids = props.children;
   const style = typeof props.style === 'function' ? undefined : StyleSheet.flatten(props.style);
   // Its corners, one by one too (a row of a Group has only its ends').
@@ -193,14 +194,18 @@ function hovered(props: PressableProps): PressableProps['children'] {
     borderBottomLeftRadius: style.borderBottomLeftRadius,
     borderBottomRightRadius: style.borderBottomRightRadius,
   };
-  return (s) => (
-    <>
-      {(s as { hovered?: boolean }).hovered ? (
-        <View style={[StyleSheet.absoluteFill, pe.none, { backgroundColor: color.wash }, corners]} testID="hover" />
-      ) : null}
-      {typeof kids === 'function' ? kids(s) : kids}
-    </>
-  );
+  return (s) => {
+    const wash = (s as { hovered?: boolean }).hovered ? (
+      <View style={[StyleSheet.absoluteFill, pe.none, { backgroundColor: color.wash }, corners]} testID="hover" />
+    ) : null;
+    return (
+      <>
+        {over ? null : wash}
+        {typeof kids === 'function' ? kids(s) : kids}
+        {over ? wash : null}
+      </>
+    );
+  };
 }
 
 const AnimatedPressable = animation.animatable(RNPressable);

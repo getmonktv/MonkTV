@@ -205,10 +205,11 @@ function Divider(): ReactElement {
   );
 }
 
-/** Heights of a panel's rows (a Line with its note, spacing included) and of a heading above one. */
+/** Heights of a panel's rows (a Line with its note, spacing included: half above it, half under it, each as much as the
+ *  focus ring takes, as a cell clips it) and of a heading above one. */
 const rowSizes = (u: Ui) => ({
   row: u.size(64, 112),
-  gap: u.size(8, 12),
+  gap: 2 * u.size(4, 8),
   head: u.size(44, 80),
 });
 
@@ -262,16 +263,14 @@ function TrackList({
   );
   const renderCell = useCallback(
     ({ item, focused }: { item: Row; focused: boolean }) => (
-      <View style={{ height: sz.row, paddingBottom: sz.gap }}>
-        <LineLook
-          label={item.title}
-          {...(item.note ? { note: item.note } : {})}
-          {...(item.count > 1 ? { value: String(item.count), chevron: true } : {})}
-          selected={item.selected}
-          focused={focused}
-          height={sz.row - sz.gap}
-        />
-      </View>
+      <LineLook
+        label={item.title}
+        {...(item.note ? { note: item.note } : {})}
+        {...(item.count > 1 ? { value: String(item.count), chevron: true } : {})}
+        selected={item.selected}
+        focused={focused}
+        height={sz.row - sz.gap}
+      />
     ),
     [sz.row, sz.gap],
   );
@@ -297,6 +296,7 @@ function TrackList({
           onPress={onPick}
           initialIndex={first.current}
           inset={room}
+          radius={u.radius.panel}
           testID={`${prefix}-list`}
           footer={
             footer ? <View onLayout={(e) => setFootH(Math.round(e.nativeEvent.layout.height))}>{footer}</View> : null
