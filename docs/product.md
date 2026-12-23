@@ -98,6 +98,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 
 - A new device, and every profile added later, answers three questions (name, avatar, an optional first source), one
   screen each, then goes straight to Home.
+- "Who's watching?" adds profiles too, except when there is a kids profile and every other one has a PIN: then only
+  Settings › Profiles does, or a child could make a profile that sees everything.
 - Avatars are MonkTV's own brush drawings.
 - Every setting has a clear name in every language, the same in Settings and in the player; a note appears only where
   the name cannot say something the user would not guess.

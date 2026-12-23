@@ -9,12 +9,14 @@ import {
   isDraft,
   MAIN,
   migrateProfile,
+  pickerAdds,
   AVATAR_IDS,
   photoKey,
   recentKey,
   settingsKey,
   stepsOf,
   userKey,
+  type Profile,
 } from '../src/state/profiles';
 import { createUser, titleKey } from '../src/state/user';
 import { testKv } from './kv';
@@ -130,6 +132,18 @@ describe('profiles', () => {
     await again.load();
     expect(again.getState()).toMatchObject({ current: b.id, picking: 'start' });
     expect(again.now()).toEqual({ id: b.id, name: 'Luca', color: 1, pin: '1234' });
+  });
+
+  it('the picker offers Add profile, except where a child would get past the PINs of the other profiles', () => {
+    const p = (id: string, more: Partial<Profile> = {}): Profile => ({ id, name: id, color: 0, ...more });
+    const kid = p('kid', { kids: true });
+    const mum = p('mum', { pin: '1234' });
+    expect(pickerAdds([mum, kid])).toBe(false);
+    expect(pickerAdds([mum, p('dad'), kid])).toBe(true);
+    expect(pickerAdds([mum, p('dad', { pin: '2468' })])).toBe(true);
+    // Only kids profiles: nothing is kept behind a PIN, and Settings adds nowhere.
+    expect(pickerAdds([kid])).toBe(true);
+    expect(pickerAdds(['1', '2', '3', '4', '5', '6'].map((id) => p(id)))).toBe(false);
   });
 
   it('a new device: one profile on its first run at Name, kept at once, and no picker', async () => {

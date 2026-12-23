@@ -52,6 +52,7 @@ export {
   MAX_PROFILES,
   PROFILE_NAME_MAX,
   type AvatarId,
+  pickerAdds,
   stepsOf,
   type SetupStep,
   recentKey,

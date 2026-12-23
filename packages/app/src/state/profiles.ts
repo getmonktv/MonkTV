@@ -87,6 +87,14 @@ export const AVATAR_COLORS: readonly { ground: string; letter: string }[] = [
 export const MAIN = 'main';
 /** How many profiles there can be at most. */
 export const MAX_PROFILES = 6;
+/** Whether "Who's watching?" offers Add profile. Not when there is a kids profile and a PIN keeps every other one: a new
+ *  profile is neither, so a child would get everything there. Settings › Profiles, which a kids profile does not have,
+ *  still adds. */
+export const pickerAdds = (list: readonly Profile[]): boolean => {
+  const others = list.filter((p) => !p.kids);
+  const guarded = others.length > 0 && others.length < list.length && others.every((p) => p.pin);
+  return list.length < MAX_PROFILES && !guarded;
+};
 /** How long a profile's name can be, in characters. */
 export const PROFILE_NAME_MAX = 40;
 const KEY = 'app:profiles';

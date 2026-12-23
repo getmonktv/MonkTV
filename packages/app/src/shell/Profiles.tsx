@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
 import { nav, useBack } from '../nav';
-import { MAX_PROFILES, profiles, startProfile, switchProfile, useProfiles, type Profile } from '../state';
+import { pickerAdds, profiles, startProfile, switchProfile, useProfiles, type Profile } from '../state';
 import {
   BackButton,
   Busy,
@@ -35,7 +35,7 @@ export function ProfilePicker(): ReactElement {
   const t = useStrings(shellStrings).profiles;
   const list = useProfiles((s) => s.list);
   const current = useProfiles((s) => s.current);
-  const canAdd = list.length < MAX_PROFILES;
+  const canAdd = pickerAdds(list);
   const picking = useProfiles((s) => s.picking);
   const closable = picking === 'closable';
   const insets = useSafeAreaInsets();
