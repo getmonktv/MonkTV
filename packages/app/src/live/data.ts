@@ -21,9 +21,8 @@ import {
   useOpenGroups,
   useSettings,
   useUser,
-  type UserEntry,
 } from '../state';
-import { channelKeyParts, channelSnapshot } from '../state/user';
+import { channelKeyParts, channelSnapshot, recentKeys } from '../state/user';
 import {
   buildRail,
   createEpgBatcher,
@@ -197,16 +196,6 @@ export function useLiveData(): LiveData {
 export const useSourceGuide = (sourceId: string | undefined): Guide | null | undefined =>
   useStore(liveData, (s) => (sourceId ? s.sources.find((d) => d.source.entry.id === sourceId)?.guide : undefined));
 
-const RECENT_MAX = 30;
-/** Channel keys that opened, newest first. */
-function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
-  return Object.keys(entries)
-    .map((k) => entries[k]!)
-    .filter((e) => e.channel && e.last)
-    .sort((a, b) => b.at - a.at)
-    .slice(0, RECENT_MAX)
-    .map((e) => e.key);
-}
 /** Favourite channel keys in the order they were added. */
 function favouriteKeys(): string[] {
   return user.favouriteChannels().map((e) => e.key);

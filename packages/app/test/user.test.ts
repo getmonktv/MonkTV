@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
-import { channelKey, channelKeyParts, createUser, minutesLeft, titleKey } from '../src/state/user';
+import { channelKey, channelKeyParts, createUser, minutesLeft, recentKeys, titleKey } from '../src/state/user';
 import { testKv } from './kv';
 
 const movie: Title = {
@@ -190,6 +190,31 @@ describe('user store', () => {
     const [e4] = user.continueWatching();
     expect(e4).toMatchObject({ key: titleKey(series, 1, 4), position: 90 });
     expect(e4!.upNext).toBeUndefined();
+  });
+
+  it('past the cap, channels Recent no longer shows go first and the title just marked stays', () => {
+    const user = createUser(testKv(), { cap: 40 });
+    const mark = (id: string) => user.setWatched(id, true, { title: { ...movie, id } });
+    vi.setSystemTime(1);
+    mark('tmdb:movie:1');
+    for (let i = 0; i < 60; i++) {
+      vi.setSystemTime(10 + i);
+      user.setLastUsed(
+        channelKey('s', `${i}`),
+        { sourceId: 's', key: `${i}` },
+        { channel: { sourceId: 's', id: `${i}`, name: 'C' } },
+      );
+    }
+    vi.setSystemTime(100);
+    mark('tmdb:movie:2');
+    expect(user.get('tmdb:movie:1')?.watched).toBe(true);
+    expect(user.get('tmdb:movie:2')?.watched).toBe(true);
+    expect(recentKeys(user.getState().entries)).toHaveLength(30);
+    // Nothing but resume points: the mark just made is still there.
+    const full = createUser(testKv(), { cap: 2 });
+    for (const id of ['a', 'b']) full.setProgress(id, 600, 6000, { title: { ...movie, id } });
+    full.setWatched('c', true, { title: { ...movie, id: 'c' } });
+    expect(full.get('c')?.watched).toBe(true);
   });
 
   it('keeps channel favourites in the order they were added', () => {

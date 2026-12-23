@@ -75,6 +75,17 @@ export interface UserState {
 const MIN_RESUME_S = 30;
 const DONE = 0.95;
 
+const RECENT_CHANNELS = 30;
+/** Recent: the keys of the channels that opened, newest first. */
+export function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
+  return Object.keys(entries)
+    .map((k) => entries[k]!)
+    .filter((e) => e.channel && e.last)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RECENT_CHANNELS)
+    .map((e) => e.key);
+}
+
 export function titleKey(title: Pick<Title, 'id'>, season?: number, episode?: number): string {
   return season !== undefined && episode !== undefined ? `${title.id}:${season}:${episode}` : title.id;
 }
@@ -199,15 +210,20 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       void write();
     }, writeMs);
   };
-  /** Drops entries beyond the cap, never a favourite: first the oldest that only say watched or not, then the oldest
-   *  of the others (progress, a source, a next episode). */
-  const trim = (entries: Record<string, UserEntry>): Record<string, UserEntry> => {
+  /** Drops entries beyond the cap, never a favourite nor the one that just changed: first the channels Recent no longer
+   *  shows, then the oldest that only say watched or not, then the oldest of the others (progress, a source, a next
+   *  episode). */
+  const trim = (entries: Record<string, UserEntry>, changed: string): Record<string, UserEntry> => {
     const keys = Object.keys(entries);
     if (keys.length <= cap) return entries;
-    const bare = (e: UserEntry): number => (e.position === undefined && !e.last && !e.next ? 0 : 1);
+    const recent = new Set(recentKeys(entries));
+    const worth = (e: UserEntry): number => {
+      if (e.channel) return recent.has(e.key) ? 2 : 0;
+      return e.position === undefined && !e.last && !e.next ? 1 : 2;
+    };
     const drop = keys
-      .filter((k) => !entries[k]!.fav)
-      .sort((a, b) => bare(entries[a]!) - bare(entries[b]!) || entries[a]!.at - entries[b]!.at)
+      .filter((k) => !entries[k]!.fav && k !== changed)
+      .sort((a, b) => worth(entries[a]!) - worth(entries[b]!) || entries[a]!.at - entries[b]!.at)
       .slice(0, keys.length - cap);
     const out = { ...entries };
     for (const k of drop) delete out[k];
@@ -224,7 +240,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     const all = { ...entries };
     if (next) all[key] = next;
     else delete all[key];
-    store.setState({ entries: trim(all) });
+    store.setState({ entries: trim(all, key) });
     later();
   };
   /** Rewrites every entry of title `titleId` that `f` changes (undefined: as it is), keeping their times. */
