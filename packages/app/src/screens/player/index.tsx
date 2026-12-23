@@ -1396,11 +1396,23 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     <SkipPill seg={seg} label={toNext ? t.next : t.skip[seg.kind]} focusKey={SKIP} onPress={() => pressSkip(seg)} />
   ) : null;
   const gapX = u.size(14, 18);
-  const icon = (key: string, name: IconName, label: string, onPress: () => void, on?: boolean): ReactElement => (
-    <View key={key} style={{ marginRight: gapX }}>
-      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} on={on} />
+  // A phone's buttons end at the right edge, in line with the gear and the time left: their gap is before them.
+  const spaced = u.stacked ? { marginLeft: gapX } : { marginRight: gapX };
+  const icon = (
+    key: string,
+    name: IconName,
+    label: string,
+    onPress: () => void,
+    on?: boolean,
+    end?: boolean,
+  ): ReactElement => (
+    <View key={key} style={spaced}>
+      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} on={on} end={end} />
     </View>
   );
+  /** A button that opens something: on a live channel these are against the right edge. */
+  const opener = (key: string, name: IconName, label: string, onPress: () => void, on?: boolean): ReactElement =>
+    icon(key, name, label, onPress, on, live);
   // ── Live controls: Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
   //    Back to live; then the panels. Restart without catch-up opens the channel again. ──
   const sec = nowSec();
@@ -1455,7 +1467,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const playPauseIcon = (): ReactElement =>
     icon(PLAYPAUSE, paused ? 'play' : 'pause', paused ? t.play : t.pause, togglePause);
   const toLiveButton = canToLive ? (
-    <View key={TO_LIVE} style={{ marginRight: gapX }}>
+    <View key={TO_LIVE} style={spaced}>
       <SkipPill icon="live" label={t.toLive} focusKey={TO_LIVE} onPress={backToLive} />
     </View>
   ) : null;
@@ -1481,10 +1493,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const titleButton = isTitle && pausable && (!u.tv || !seekable);
   // Each panel once.
   const panelIcons = [
-    episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes, sheet === 'episodes') : null,
-    isTitle ? icon(SOURCES, 'sources', t.sources, open.sources, sheet === 'sources') : null,
-    nextEp && !card ? icon(NEXT, 'next', t.next, playNextNow) : null,
-    live ? icon(CHANNELS, 'list', t.channels, listChannels, channels === 'list') : null,
+    episode ? opener(EPISODES, 'episodes', t.episodes, open.episodes, sheet === 'episodes') : null,
+    isTitle ? opener(SOURCES, 'sources', t.sources, open.sources, sheet === 'sources') : null,
+    nextEp && !card ? opener(NEXT, 'next', t.next, playNextNow) : null,
+    live ? opener(CHANNELS, 'list', t.channels, listChannels, channels === 'list') : null,
   ];
   const buttons = (
     <FocusGroup
@@ -1506,17 +1518,17 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       {/* What plays, each its own panel; the gear has the rest. */}
       {/* Each label says what plays ("Audio · Italiano 5.1"); the button of the open panel stays marked. */}
       {!chipsUnder && panels.audio
-        ? icon(AUDIO, 'sound', said(t.audio, values.audio), open.audio, sheet === 'audio')
+        ? opener(AUDIO, 'sound', said(t.audio, values.audio), open.audio, sheet === 'audio')
         : null}
       {!chipsUnder && panels.subtitles
-        ? icon(SUBTITLES, 'tracks', said(t.subtitles, values.subtitles), open.subtitles, sheet === 'subtitles')
+        ? opener(SUBTITLES, 'tracks', said(t.subtitles, values.subtitles), open.subtitles, sheet === 'subtitles')
         : null}
       {!chipsUnder && panels.speed
-        ? icon(SPEED, 'speed', said(t.speed, values.speed), open.speed, sheet === 'speed')
+        ? opener(SPEED, 'speed', said(t.speed, values.speed), open.speed, sheet === 'speed')
         : null}
-      {canPip ? icon(PIP, 'pip', t.pip, togglePip) : null}
-      {fullButton ? icon(FULL, fullButton.icon, fullButton.label, toggleFull) : null}
-      {icon(PLAYBACK, 'settings', t.playback, open.playback, sheet === 'playback')}
+      {canPip ? opener(PIP, 'pip', t.pip, togglePip) : null}
+      {fullButton ? opener(FULL, fullButton.icon, fullButton.label, toggleFull) : null}
+      {opener(PLAYBACK, 'settings', t.playback, open.playback, sheet === 'playback')}
       {skipInRow ? (
         <>
           <View style={{ flex: 1 }} />
@@ -1594,7 +1606,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           )}
           {info}
         </View>
-        <FocusGroup focusKey="player-buttons" style={{ flexDirection: 'row', marginLeft: 8 }}>
+        <FocusGroup focusKey="player-buttons" style={{ flexDirection: 'row' }}>
           {live ? icon(RESTART, 'restart', t.restart, restart) : null}
           {panelIcons}
         </FocusGroup>

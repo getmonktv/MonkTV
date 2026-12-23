@@ -272,6 +272,7 @@ export const HudIcon = memo(function HudIcon({
   testID,
   big,
   on,
+  end,
 }: {
   icon: IconName;
   label: string;
@@ -282,6 +283,8 @@ export const HudIcon = memo(function HudIcon({
   big?: boolean;
   /** Its panel is open: marked, so the bar shows where Back returns. */
   on?: boolean;
+  /** Against the screen's right edge: the label grows to the left. */
+  end?: boolean | undefined;
 }): ReactElement {
   const u = useUi();
   const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
@@ -320,12 +323,17 @@ export const HudIcon = memo(function HudIcon({
       <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onSolid : media.bone} />
       <Ring u={u} radius={d / 2} on={focused} />
       {focused && !u.stacked ? (
-        <View style={[pe.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
+        <View
+          style={[
+            pe.none,
+            { position: 'absolute', bottom: d + u.px(10), [end ? 'right' : 'left']: 0, width: u.px(480) },
+          ]}
+        >
           <Text
             variant="caption"
             numberOfLines={1}
             style={{
-              alignSelf: 'flex-start',
+              alignSelf: end ? 'flex-end' : 'flex-start',
               paddingHorizontal: u.px(14),
               paddingVertical: u.px(5),
               borderRadius: u.radius.pill,

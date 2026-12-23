@@ -124,7 +124,8 @@ export function useTrackValues(): { audio?: string; subtitles?: string; speed?: 
   return useMemo(
     () => ({
       audio: audioLabel(s, lang, t),
-      subtitles: s.text.length ? subtitleLabel(s, lang, t) : undefined,
+      // After the button's name: "Subtitles · Off".
+      subtitles: !s.text.length ? undefined : s.text.some((x) => x.id === s.textId) ? subtitleLabel(s, lang, t) : t.off,
       speed: speed !== undefined ? speedText(speed, lang) : undefined,
     }),
     [s, speed, lang, t],
