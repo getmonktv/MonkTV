@@ -45,6 +45,7 @@ export interface LiveStrings {
     watchLive: string;
     catchup: string;
     noCatchup: string;
+    gone: string;
     dayEmpty: string;
     now: string;
   };
@@ -95,6 +96,7 @@ export const strings: Dict<LiveStrings> = {
       watchLive: 'Watch live',
       catchup: 'Watch again',
       noCatchup: 'This channel does not keep past programmes.',
+      gone: 'No longer available.',
       dayEmpty: 'Nothing listed for this day.',
       now: 'Now',
     },
@@ -144,6 +146,7 @@ export const strings: Dict<LiveStrings> = {
       watchLive: 'Guarda in diretta',
       catchup: 'Rivedi',
       noCatchup: 'Questo canale non conserva i programmi passati.',
+      gone: 'Non più disponibile.',
       dayEmpty: 'Nessun programma in guida per questo giorno.',
       now: 'Adesso',
     },

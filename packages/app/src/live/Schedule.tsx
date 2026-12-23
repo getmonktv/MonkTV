@@ -336,7 +336,8 @@ function Panel({
       ) : null}
       {past && !keep ? (
         <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
-          {t.schedule.noCatchup}
+          {/* The guide goes back a little further than what the channel still keeps. */}
+          {(row.channel.catchupDays ?? 0) > 0 ? t.schedule.gone : t.schedule.noCatchup}
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', marginTop: s.gap }}>
