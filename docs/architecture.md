@@ -667,7 +667,8 @@ versions.
 - **A film's saga** (TMDB collection): named in the details, its films (release order) asked once the page
   has them, as a row before More like this.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
-  Hiding it, another profile and locking a category also forget the previous channel (`player.forget`).
+  Another profile forgets the previous channel, and so does hiding it: adult content, its category hidden or locked
+  (`player.forget`).
 - **Locked categories**: a live group's menu locks it behind the profile's PIN (`GroupPrefs.locked`). Shut,
   its channels are in no list (All channels, Favourites, Recent, Search, the guide, CH±), like a hidden group; TV lists
   it with a lock, and the PIN opens it until a restart or another profile (`openGroups`). Kids profiles never see it.
@@ -831,11 +832,12 @@ later: some screens still import another screen's module (`home/page`, `browse/m
 
 ## Devices
 
-- **Android TV** (TV bundle only): the launcher's Watch Next row mirrors Continue watching (`WatchNextModule.kt`, a
-  card opens the title page, never plays); "Type on your phone" (`platform.phoneInput`): a one-time HTTP server on the
-  TV's LAN address with a 128-bit token, private peers only, one POST, closed on Back, answer, 10 min or hide. The phone
-  page never shows a value. The dialog: the QR code beside three numbered steps (scan, fill in, Send), why a phone on a
-  guest network or a VPN cannot reach the TV, and the TV's address as a chip to match the page's.
+- **Android TV** (TV bundle only): the launcher's Watch Next row mirrors Continue watching (`WatchNextModule.kt`, a card
+  opens the title page, never plays, and waits for "Who's watching?": `openOncePicked`); "Type on your phone"
+  (`platform.phoneInput`): a one-time HTTP server on the TV's LAN address with a 128-bit token, private peers only, one
+  POST, closed on Back, answer, 10 min or hide. The phone page never shows a value. The dialog: the QR code beside three
+  numbered steps (scan, fill in, Send), why a phone on a guest network or a VPN cannot reach the TV, and the TV's
+  address as a chip to match the page's.
 - **Apple TV**: the TV bundle on iOS (`apps/native/scripts/tvos.sh`), AVPlayer with mpv for the rest (as iPhone), Siri
   Remote through react-native-tvos; Menu is Back. On ready AVPlayer's view hands the TV the video's display criteria
   (`avDisplayManager`: frame rate and dynamic range, when the user's Match Content allows), and clears them on close.

@@ -7,7 +7,8 @@ import { browser, controls, pip, playback as own, support } from '@monktv/player
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
 import { useAfter } from '../ui/motion';
-import { getCatalog, onAdultShown, profiles, settings, sources, user } from '../state/app';
+import { adultShown, getCatalog, onAdultShown, openGroups, profiles, settings, sources, user } from '../state/app';
+import { groupHidden, groupShut } from '../state/settings';
 import { createPlayController, orderSubtitles, type PlayMessage, type PlayState } from './controller';
 
 export * from './controller';
@@ -45,12 +46,22 @@ export const player = createPlayController({
   pick: () => settings.getState(),
 });
 
-// The channel watched before is not offered to another profile, nor once adult content is hidden.
+// The channel watched before is not offered to another profile, nor once it no longer shows.
 profiles.subscribe((s, was) => {
   if (s.current !== was.current) player.forget();
 });
-onAdultShown((shown) => {
-  if (!shown) player.forget();
+const forgetHidden = (): void =>
+  player.forget((id, c) => {
+    const groups = settings.getState().groups[id];
+    return (
+      (!!c.adult && !adultShown()) ||
+      groupHidden(c.group, groups) ||
+      groupShut(c.group, groups, openGroups.getState()[id])
+    );
+  });
+onAdultShown(forgetHidden);
+settings.subscribe((s, was) => {
+  if (s.groups !== was.groups) forgetHidden();
 });
 
 export function usePlay<T>(selector: (s: PlayState) => T): T {

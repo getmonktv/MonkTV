@@ -1405,6 +1405,18 @@ describe('play controller: previous channel', () => {
     expect(playback.opened).toHaveLength(3);
   });
 
+  it('forgets only a previous channel that no longer shows', async () => {
+    const a = source('a');
+    const { ctl } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[1]!);
+    ctl.forget((id, c) => id === 'a' && c.id === '3');
+    expect(ctl.getState().previous?.channel.id).toBe('1');
+    ctl.forget((_id, c) => c.id === '1');
+    expect(ctl.getState().previous).toBeUndefined();
+    expect(ctl.recall()).toBe(false);
+  });
+
   it('a refused open does not change the previous channel', async () => {
     vi.useFakeTimers();
     const a = source('a');

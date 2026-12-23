@@ -221,8 +221,9 @@ export interface PlayController extends StoreApi<PlayState> {
   /** The previous live channel (recall, '0'), opened once the keys rest like CH±; presses in a burst go back and forth.
    *  False when no live channel plays, opens or failed, or there is no previous one. */
   recall(): boolean;
-  /** Forgets the channels watched before: what may show changed (another profile, adult content hidden, a group locked). */
-  forget(): void;
+  /** Forgets the channels watched before, or only those `gone` says no longer show (their group hidden or locked, adult
+   *  content hidden). */
+  forget(gone?: (sourceId: string, c: Channel) => boolean): void;
   /** The user's answer to `ask`. Ignored when nothing is asked. */
   answer(a: InUseAnswer): void;
   /** What the UI says for a failure the player reported by itself (a drop): 'refused' or 'unknown' from a source with a
@@ -998,9 +999,11 @@ export function createPlayController(d: PlayDeps): PlayController {
       schedule(to);
       return true;
     },
-    forget() {
-      cur = prev = undefined;
-      if (store.getState().previous) store.setState({ previous: undefined });
+    forget(gone: (sourceId: string, c: Channel) => boolean = () => true) {
+      const left = (z: Zap | undefined): boolean => !!z && gone(z.source.entry.id, z.channel);
+      if (left(cur)) cur = prev = undefined;
+      else if (left(prev)) prev = undefined;
+      if (!prev && store.getState().previous) store.setState({ previous: undefined });
     },
     answer: settle,
     message: messageOf,
