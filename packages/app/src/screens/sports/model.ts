@@ -355,6 +355,8 @@ export interface Spot {
   depth: number;
   /** 0 the team's left touchline, 1 its right. */
   across: number;
+  /** The share of the pitch's width between it and the next in its line. */
+  room: number;
 }
 
 /** Where each starter stands in the team's half: the keeper at its goal, the others in the formation's lines
@@ -380,13 +382,14 @@ export function spots(l: Lineup): Spot[] {
       else lines.push([f]);
     }
   }
-  const out: Spot[] = keeper ? [{ player: keeper, depth: 0.06, across: 0.5 }] : [];
+  const out: Spot[] = keeper ? [{ player: keeper, depth: 0.06, across: 0.5, room: 0.5 }] : [];
   lines.forEach((line, k) => {
     const depth = lines.length === 1 ? 0.55 : 0.28 + (k / (lines.length - 1)) * (0.87 - 0.28);
+    const room = 1 / (line.length + 1);
     line
       .slice()
       .sort((a, b) => sideOf(a.p.pos) - sideOf(b.p.pos) || a.i - b.i)
-      .forEach((f, j) => out.push({ player: f.p, depth, across: (j + 1) / (line.length + 1) }));
+      .forEach((f, j) => out.push({ player: f.p, depth, across: (j + 1) * room, room }));
   });
   return out;
 }

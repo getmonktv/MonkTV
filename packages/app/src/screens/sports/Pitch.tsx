@@ -1,7 +1,8 @@
 // A football pitch with both line-ups on it: lengthways across a wide screen (home on the left attacking right),
 // upright on a phone (home at the bottom attacking up). Markings in the line colour on the surface; each starter a disc
 // with the shirt number (home filled, away outlined) and the surname under it; each team's name and formation at its
-// goal. Nothing on it is focusable: the page around it scrolls.
+// goal, on a phone outside the pitch (its corners are too narrow for them). Nothing on it is focusable: the page around
+// it scrolls.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
@@ -85,11 +86,35 @@ export const Pitch = memo(function Pitch({
     h = Math.round(along ? width / PITCH_RATIO : (width * long(false)) / WIDE);
   const disc = u.size(26, 40);
   const label = u.size(70, 108);
+  // A disc and the name under it.
+  const cell = disc + 2 + (u.type.caption.lineHeight as number);
   const teams: { lineup: Lineup; side: 'home' | 'away' }[] = [
     { lineup: home, side: 'home' },
     { lineup: away, side: 'away' },
   ];
-  return (
+  const titles = teams.map(({ lineup, side }) => (
+    <Text
+      key={side}
+      variant="label"
+      numberOfLines={1}
+      style={[
+        { color: color.bone },
+        along
+          ? {
+              position: 'absolute',
+              top: 8,
+              maxWidth: w / 2 - 16,
+              ...(side === 'home' ? { left: 12 } : { right: 12, textAlign: 'right' }),
+            }
+          : side === 'home'
+            ? { marginTop: 8 }
+            : { marginBottom: 8 },
+      ]}
+    >
+      {[side === 'home' ? homeName : awayName, lineup.formation].filter(Boolean).join(' · ')}
+    </Text>
+  ));
+  const pitch = (
     <View
       style={{ width: w, height: h, backgroundColor: color.stone, borderRadius: u.radius.poster, overflow: 'hidden' }}
       testID="match-pitch"
@@ -98,24 +123,28 @@ export const Pitch = memo(function Pitch({
         <Markings along={along} />
       </View>
       {teams.map(({ lineup, side }) =>
-        spots(lineup).map(({ player, depth, across }) => {
-          // Where the disc's centre goes: each team in its half, its left hand as it faces the other goal. Lengthways
-          // the depths are spread between half a name's width from each end, so the keeper's name never has to be
-          // pushed in off its spot onto the defenders'.
+        spots(lineup).map(({ player, depth, across, room }) => {
+          // Where the disc's centre goes: each team in its half, its left hand as it faces the other goal. The depths
+          // are spread in the length less a name's room: lengthways half its width at each end, so the keeper's never
+          // has to be pushed in off its spot onto the defenders'; upright its height, so home's is not cut off.
           const far = depth / 2;
           const x = along
             ? label / 2 + (side === 'home' ? far : 1 - far) * (w - label)
             : (side === 'home' ? across : 1 - across) * w;
-          const y = along ? (side === 'home' ? across : 1 - across) * h : (side === 'home' ? 1 - far : far) * h;
+          const y = along
+            ? (side === 'home' ? across : 1 - across) * h
+            : disc / 2 + (side === 'home' ? 1 - far : far) * (h - cell);
+          // Upright the players of a line stand side by side: a name keeps clear of the next.
+          const nameW = along ? label : Math.min(label, room * w - 4);
           const filled = side === 'home';
           return (
             <View
               key={`${side}-${player.name}`}
               style={{
                 position: 'absolute',
-                left: Math.max(0, Math.min(w - label, x - label / 2)),
+                left: Math.max(0, Math.min(w - nameW, x - nameW / 2)),
                 top: y - disc / 2,
-                width: label,
+                width: nameW,
                 alignItems: 'center',
               }}
               testID={`match-player-${side}`}
@@ -143,30 +172,16 @@ export const Pitch = memo(function Pitch({
           );
         }),
       )}
-      {/* Each team's name and formation at its own goal. */}
-      {teams.map(({ lineup, side }) => (
-        <Text
-          key={side}
-          variant="label"
-          numberOfLines={1}
-          style={[
-            { position: 'absolute', color: color.bone, maxWidth: w / 2 - 16 },
-            along
-              ? side === 'home'
-                ? { left: 12, top: 8 }
-                : { right: 12, top: 8, textAlign: 'right' }
-              : side === 'home'
-                ? { left: 12, bottom: 8 }
-                : { left: 12, top: 8 },
-          ]}
-        >
-          {lineup.formation
-            ? `${side === 'home' ? homeName : awayName} · ${lineup.formation}`
-            : side === 'home'
-              ? homeName
-              : awayName}
-        </Text>
-      ))}
+      {along ? titles : null}
+    </View>
+  );
+  if (along) return pitch;
+  // Upright: away's goal is at the top, home's at the bottom.
+  return (
+    <View>
+      {titles[1]}
+      {pitch}
+      {titles[0]}
     </View>
   );
 });

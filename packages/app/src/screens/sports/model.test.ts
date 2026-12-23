@@ -289,6 +289,12 @@ describe('spots', () => {
       ['Hojlund'],
     ]);
   });
+  it('gives each the room to the next in its line, so five names fit side by side', () => {
+    const five = spots({ ...napoli, formation: '5-4-1' }).filter((s) => s.depth === 0.28);
+    expect(five).toHaveLength(5);
+    const xs = five.map((s) => s.across).sort((a, b) => a - b);
+    for (let i = 1; i < 5; i++) expect(xs[i]! - xs[i - 1]!).toBeCloseTo(five[0]!.room);
+  });
   it('without a formation that fits, lines by position', () => {
     const at = spots({ players: napoli.players.slice(0, 4) });
     expect(at.map((s) => s.player.name)).toEqual(['Milinkovic-Savic', 'Olivera', 'Rrahmani', 'Beukema']);

@@ -610,10 +610,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
   Then the sections, their titles on the column's left edge, each one stop with the ring off its text. Line-ups: a pitch
   drawn in line2 on the surface (lengthways in 55% of the height on wide screens, home on the left; upright on phones,
   home at the bottom), each starter a disc with the shirt number (home filled bone, away outlined) and the surname under
-  it, each side's name and formation at its goal. Stats: the two values at the ends, the name centred in text2, a track
-  split bone/line2; none for what neither side did. Timeline: the minutes down the middle, each side's moments on its
-  half, a goal bold with the score it makes, a hairline between periods; no boxes. Table: the two sides in text 700, the
-  others text2.
+  it, each side's name and formation at its goal (on phones outside the pitch, clear of its lines). Stats: the two
+  values at the ends, the name centred in text2, a track split bone/line2; none for what neither side did. Timeline:
+  the minutes down the middle, each side's moments on its half, a goal bold with the score it makes, a hairline between
+  periods; no boxes. Table: the two sides in text 700, the others text2.
 - **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
   on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
   and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and
