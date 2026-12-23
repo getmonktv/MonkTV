@@ -441,6 +441,43 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     }
   });
 
+  it('category by category: a drop at the end keeps the stored list, one broken category is left out', async () => {
+    const src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    const orig = platform.fetch;
+    const sync = async (answer: (url: string, category: string | undefined) => 'ok' | 'drop' | 'refuse') => {
+      (platform as { fetch: typeof fetch }).fetch = async (u, i) => {
+        const url = String(u);
+        const cat = /get_live_streams/.test(url) ? (/category_id=([^&]+)/.exec(url)?.[1] ?? '') : undefined;
+        const how = cat === '' ? 'refuse' : answer(url, cat);
+        if (how === 'drop') throw new TypeError('no network');
+        return how === 'refuse' ? new Response('', { status: 500 }) : orig(u, i);
+      };
+      try {
+        return await reason(src.sync!(signal()));
+      } finally {
+        (platform as { fetch: typeof fetch }).fetch = orig;
+      }
+    };
+    const cats: string[] = [];
+    expect(await sync((_u, c) => (c && !cats.includes(c) && cats.push(c), 'ok'))).toBe('ok');
+    const before = await allChannels(src);
+    expect(cats.length).toBeGreaterThan(3);
+
+    const last = cats[cats.length - 1];
+    let down = false;
+    expect(await sync((_u, c) => ((down ||= c === last), down ? 'drop' : 'ok'))).toBe('unreachable');
+    expect((await allChannels(src)).length).toBe(before.length);
+
+    // A category that fails once is asked again; one that always fails is the panel's own.
+    let once = true;
+    expect(await sync((_u, c) => (c === cats[1] && once ? ((once = false), 'drop') : 'ok'))).toBe('ok');
+    expect((await allChannels(src)).length).toBe(before.length);
+    expect(await sync((_u, c) => (c === cats[1] ? 'refuse' : 'ok'))).toBe('ok');
+    const without = (await allChannels(src)).length;
+    expect(without).toBeGreaterThan(0);
+    expect(without).toBeLessThan(before.length);
+  });
+
   it('uses the panel playlist when the API fails, with the same channel ids', async () => {
     const xt = await openSource(await add({ url: m.url, user: U, pass: P }));
     await xt.sync!(signal());

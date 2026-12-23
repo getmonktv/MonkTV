@@ -141,7 +141,7 @@ const seriesRow: Norm<SeriesRow> = (o) => {
 /**
  * One list (categories first, for group names). A bulk list that fails or breaks off (512, timeouts on huge panels) is
  * fetched again one category at a time; a panel that ignores category_id ends that early. A list that did not arrive
- * that way either fails, so the one stored before stays.
+ * that way either fails, so the one stored before stays: only categories the panel itself cannot give are left out.
  */
 async function list<R extends { key?: string; id?: string }>(
   l: Login,
@@ -182,11 +182,13 @@ async function list<R extends { key?: string; id?: string }>(
   }
   if (!complete) {
     let fails = 0,
-      whole = 0;
+      whole = 0,
+      missing = 0;
     const ids = Array.from(cats.keys());
+    const all = ids.length;
     for (let i = 0; i < ids.length; i++) {
       const cid = ids[i]!;
-      m.part(i, ids.length);
+      m.part(Math.min(i, all - 1), all);
       let got = 0,
         foreign = 0,
         ok = false;
@@ -206,9 +208,14 @@ async function list<R extends { key?: string; id?: string }>(
         break;
       }
       if (ok) whole++;
-      fails = ok ? 0 : fails + 1;
-      if (fails >= 3) break;
+      if (i < all) {
+        fails = ok ? 0 : fails + 1;
+        if (fails >= 3) break;
+        if (!ok) ids.push(cid); // once more, after the others
+      } else if (!ok) missing++;
     }
+    // Still missing: the panel's own fault if it answers anything else, a dropped connection if not.
+    if (missing) await getJson(api(l, actions[0]), base);
     if (!rows.length || !whole || fails >= 3)
       throw new SourceError('unreachable', 'The provider did not send its lists.');
   }
