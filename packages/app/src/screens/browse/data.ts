@@ -67,6 +67,8 @@ export function useRowPages(catalog: Catalog): {
     return () => {
       map.forEach((c) => c.abort());
       map.clear();
+      // An iPhone's tab bar keeps this page mounted: what failed loads again when it shows, as on a new visit.
+      setData((s) => (s.failed.size ? { ...s, failed: NONE } : s));
     };
   }, [catalog]);
   const put = useCallback(

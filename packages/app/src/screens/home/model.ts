@@ -60,27 +60,29 @@ export interface RowData {
 /** A row's titles are all known: it ended, or Hide unavailable has the answers of every title it holds. */
 export const rowSettled = (d: RowData): boolean => d.done || (!!d.trimmed && !d.asking);
 
-export const loadedRows = new WeakMap<Catalog, Readonly<Record<string, RowData>>>();
+type Rows = Readonly<Record<string, RowData>>;
+export const loadedRows = new WeakMap<Catalog, Rows>();
 
-/** The loaded rows Home still holds (`ids`, those Hide unavailable leaves empty too): a list removed, an add-on gone or
- *  a row hidden leaves memory. */
-export function onlyRows(
-  rows: Readonly<Record<string, RowData>>,
-  ids: ReadonlySet<string>,
-): Readonly<Record<string, RowData>> {
+/** The rows `keep` accepts: the same object when it accepts them all. */
+function filterRows(rows: Rows, keep: (id: string) => boolean): Rows {
   const keys = Object.keys(rows);
-  if (keys.every((k) => ids.has(k))) return rows;
+  if (keys.every(keep)) return rows;
   const out: Record<string, RowData> = {};
-  for (const k of keys) if (ids.has(k)) out[k] = rows[k]!;
+  for (const k of keys) if (keep(k)) out[k] = rows[k]!;
   return out;
 }
 
-/** Loaded rows without the failed ones (those load again), plus the first pages the catalog has on this device, of its
+/** The loaded rows Home still holds (`ids`, those Hide unavailable leaves empty too): a list removed, an add-on gone or
+ *  a row hidden leaves memory. */
+export const onlyRows = (rows: Rows, ids: ReadonlySet<string>): Rows => filterRows(rows, (k) => ids.has(k));
+
+/** The loaded rows without the failed ones: those load again. */
+export const withoutFailed = (rows: Rows): Rows => filterRows(rows, (k) => !rows[k]!.failed);
+
+/** Loaded rows without the failed ones, plus the first pages the catalog has on this device, of its
  *  rows and of `extra` (the user's own rows). */
-export function cachedRows(catalog: Catalog, extra: readonly Row[] = []): Readonly<Record<string, RowData>> {
-  const all = loadedRows.get(catalog) ?? {};
-  const out: Record<string, RowData> = {};
-  for (const k of Object.keys(all)) if (!all[k]!.failed) out[k] = all[k]!;
+export function cachedRows(catalog: Catalog, extra: readonly Row[] = []): Rows {
+  const out: Record<string, RowData> = { ...withoutFailed(loadedRows.get(catalog) ?? {}) };
   for (const row of catalog.rows().concat(extra)) {
     if (out[row.id]) continue;
     const titles = row.cached();

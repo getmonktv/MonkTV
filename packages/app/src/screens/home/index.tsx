@@ -85,6 +85,7 @@ import {
   rowSettled,
   shortOverview,
   visitHeroes,
+  withoutFailed,
   type RowData,
 } from './model';
 import { useBillboardActions, useHero, useRowWindow, useStartTitle } from './page';
@@ -312,6 +313,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     return () => {
       map.forEach((c) => c.abort());
       map.clear();
+      // An iPhone's tab bar keeps this page mounted: the rows that failed load again when it shows, as on a new visit.
+      setState((s) => {
+        const rows = withoutFailed(s.rows);
+        return rows === s.rows ? s : { ...s, rows };
+      });
     };
   }, [catalog]);
   const loadRow = useCallback(

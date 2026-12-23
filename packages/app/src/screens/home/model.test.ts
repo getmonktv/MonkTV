@@ -16,6 +16,7 @@ import {
   orderWith,
   pickHero,
   shortOverview,
+  withoutFailed,
 } from './model';
 
 const t = (n: number): Title => ({ id: `tmdb:movie:${n}`, type: 'movie', name: `Movie ${n}` });
@@ -208,6 +209,12 @@ describe('cachedRows', () => {
     expect(out.b).toEqual({ titles: [t(2)], page: 1, done: true });
     // A failed row loads again; the device still has its first page.
     expect(out.d).toEqual({ titles: [t(4)], page: 1, done: false });
+  });
+
+  it('forgets the rows that failed, so that they load again when Home shows again', () => {
+    const ok = { a: { titles: [t(1)], page: 1, done: false } };
+    expect(withoutFailed({ ...ok, b: { titles: [], page: 1, done: true, failed: true } })).toEqual(ok);
+    expect(withoutFailed(ok)).toBe(ok);
   });
 
   it('keeps only the rows Home still shows', () => {
