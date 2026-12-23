@@ -156,6 +156,9 @@ export function toggleHidden(p: GroupPrefs | undefined, name: string): GroupPref
   return { ...p, hidden: next };
 }
 
+/** The prefs once the groups' order and the hidden ones go back to the provider's: a lock stays, only its PIN opens it. */
+export const resetGroups = (p: GroupPrefs | undefined): GroupPrefs => (p?.locked ? { locked: p.locked } : {});
+
 /** The order after moving `name` to the top or one step, as the whole list to save (`order`: every name, as shown). */
 export function moveName(order: readonly string[], name: string, to: 'top' | 1 | -1): string[] {
   const out = order.slice();

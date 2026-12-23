@@ -9,7 +9,15 @@ import {
 import type { Kv } from '@monktv/platform/types';
 import { SourceError } from '@monktv/sources';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
-import { createSettings, groupHidden, groupShut, moveName, orderNames, toggleHidden } from '../src/state/settings';
+import {
+  createSettings,
+  groupHidden,
+  groupShut,
+  moveName,
+  orderNames,
+  resetGroups,
+  toggleHidden,
+} from '../src/state/settings';
 import { createSources } from '../src/state/sources';
 import { configure } from '../src/config';
 import { testKv } from './kv';
@@ -142,6 +150,12 @@ describe('settings', () => {
   it('hides a group, or shows it again, keeping the other prefs', () => {
     expect(toggleHidden(undefined, 'Sport')).toEqual({ hidden: ['Sport'] });
     expect(toggleHidden({ order: ['A'], hidden: ['Sport', 'B'] }, 'Sport')).toEqual({ order: ['A'], hidden: ['B'] });
+  });
+
+  it('resets the order and the hidden groups; a locked one stays locked', () => {
+    expect(resetGroups({ order: ['B', 'A'], hidden: ['A'], locked: ['Adult'] })).toEqual({ locked: ['Adult'] });
+    expect(resetGroups({ order: ['B', 'A'] })).toEqual({});
+    expect(resetGroups(undefined)).toEqual({});
   });
 
   it("edits one source's groups and keeps the others'", async () => {

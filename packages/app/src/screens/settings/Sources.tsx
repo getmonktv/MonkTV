@@ -28,7 +28,7 @@ import {
   useSources,
   type SourceItem,
 } from '../../state';
-import { moveName, toggleHidden } from '../../state/settings';
+import { moveName, resetGroups, toggleHidden } from '../../state/settings';
 import {
   tabular,
   font,
@@ -1185,7 +1185,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
           title={t.resetAllTitle.replace('{name}', entry.name)}
           body={t.resetAllBody}
           confirm={t.resetAll}
-          onConfirm={() => settings.forgetSource(id)}
+          onConfirm={() => settings.editGroups(id, resetGroups)}
           onClose={() => setReset(false)}
         />
       ) : null}
