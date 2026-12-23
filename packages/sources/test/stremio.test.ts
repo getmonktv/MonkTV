@@ -413,6 +413,35 @@ describe('titles of its own', () => {
     }
   });
 
+  it('reads every page of a live list that starts as another does, and keeps no list cut by a failure', async () => {
+    const all = Array.from({ length: 250 }, (_, i) => ({ id: `c${i}`, type: 'tv', name: `Channel ${i}` }));
+    const orig = platform.fetch;
+    let fails = true;
+    (platform as { fetch: typeof fetch }).fetch = async (u) => {
+      const skip = Number(/skip=(\d+)/.exec(String(u))?.[1] ?? 0);
+      if (skip === 200 && fails) return new Response('', { status: 500 });
+      if (String(u).endsWith('/manifest.json'))
+        return Response.json({
+          id: 'two.live',
+          name: 'Two lists',
+          version: '1.0.0',
+          types: ['tv'],
+          resources: ['catalog', 'stream'],
+          catalogs: ['popular', 'all'].map((id) => ({ type: 'tv', id, name: id })),
+        });
+      const list = String(u).includes('/popular') ? all.slice(0, 100) : all;
+      return Response.json({ metas: list.slice(skip, skip + 100) });
+    };
+    try {
+      const own = await openSource(await add({ url: m.manifest('own') }));
+      await expect(own.channels!(signal())).rejects.toBeInstanceOf(SourceError);
+      fails = false;
+      expect((await own.channels!(signal()))!.count).toBe(250);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+
   it('searches the lists that take a search, each title once', async () => {
     const own = await openSource(await add({ url: m.manifest('own') }));
     const found = await own.search!('mock', signal());
