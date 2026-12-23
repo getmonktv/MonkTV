@@ -178,8 +178,11 @@ export interface UserStore extends StoreApi<UserState> {
   /** The catalog's newest answer for a title (another language, new art): every snapshot of it follows. Changes no
    *  time; nothing when they are equal. */
   refreshTitle(t: Title): void;
-  /** Writes now (the app is hidden). */
+  /** Writes what is not written yet (the app is hidden). Nothing changed here: nothing is written, since another tab
+   *  may have saved more since this one read. */
   flush(): Promise<void>;
+  /** The app shows again: what another tab saved meanwhile replaces what this one read. Never over a change made here. */
+  reread(): Promise<void>;
 }
 
 export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}): UserStore {
@@ -190,6 +193,9 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   let KEY = 'app:user';
   /** A profile's data is being read (open). */
   let reading = false;
+  /** Something changed here since the last write, or that write failed. */
+  let dirty = false;
+  let writing = Promise.resolve();
 
   const write = (): Promise<void> => {
     if (timer !== undefined) {
@@ -202,9 +208,15 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       return Promise.resolve();
     }
     const list = Object.keys(store.getState().entries).map((k) => store.getState().entries[k]!);
-    return kv.set(KEY, list).catch(() => undefined);
+    dirty = false;
+    const key = KEY;
+    writing = kv.set(key, list).catch(() => {
+      if (key === KEY) dirty = true;
+    });
+    return writing;
   };
   const later = (): void => {
+    dirty = true;
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
       void write();
@@ -267,6 +279,11 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
   };
 
+  const byKey = (list: readonly UserEntry[]): Record<string, UserEntry> => {
+    const entries: Record<string, UserEntry> = {};
+    for (const e of list) if (e && e.key) entries[e.key] = e;
+    return entries;
+  };
   /** Each open's number: a read that a later open overtook is dropped. */
   let gen = 0;
   /** The open in progress. */
@@ -274,8 +291,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   const read = async (g: number): Promise<void> => {
     const list = await kv.get<UserEntry[]>(KEY).catch(() => undefined);
     if (g !== gen) return;
-    const entries: Record<string, UserEntry> = {};
-    for (const e of list ?? []) if (e && e.key) entries[e.key] = e;
+    const entries = byKey(list ?? []);
     // What happened before loading finished wins.
     store.setState((s) => ({ entries: { ...entries, ...s.entries }, loaded: true }));
   };
@@ -288,8 +304,9 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       if (reading && timer !== undefined) {
         clearTimeout(timer);
         timer = undefined;
+        dirty = false;
       }
-      const pending = timer !== undefined ? write() : undefined;
+      const pending = dirty ? write() : undefined;
       const g = ++gen;
       KEY = key;
       reading = true;
@@ -453,6 +470,16 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         return title && { ...e, title };
       });
     },
-    flush: write,
+    flush: () => (dirty ? write() : Promise.resolve()),
+    async reread() {
+      await writing;
+      const { entries: was, loaded } = store.getState();
+      if (dirty || reading || !loaded) return;
+      const g = gen;
+      const list = await kv.get<UserEntry[]>(KEY).catch(() => undefined);
+      if (!list || g !== gen || store.getState().entries !== was) return;
+      const entries = byKey(list);
+      if (JSON.stringify(entries) !== JSON.stringify(was)) store.setState({ entries });
+    },
   } satisfies Omit<UserStore, keyof StoreApi<UserState>>);
 }

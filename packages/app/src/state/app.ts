@@ -175,7 +175,7 @@ export function startApp(): Promise<void> {
     await catalog.ready();
     warmHome(catalog);
     platform.onVisibility((v) => {
-      if (!v) void user.flush();
+      void (v ? user.reread() : user.flush());
     });
     if (platform.launcher) syncLauncher(user, platform.launcher, (h) => platform.onVisibility(h));
     sources.startSync();

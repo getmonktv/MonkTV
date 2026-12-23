@@ -231,6 +231,27 @@ describe('user store', () => {
     expect(full.get('c')?.watched).toBe(true);
   });
 
+  it('a tab where nothing changed writes nothing, and takes what another one saved once it shows', async () => {
+    const kv = testKv();
+    const [a, b] = [createUser(kv), createUser(kv)];
+    await a.open('app:user');
+    await b.open('app:user');
+    b.setProgress(titleKey(movie), 3000, 6000, { title: movie });
+    await b.flush();
+    await a.flush();
+    const saved = createUser(kv);
+    await saved.open('app:user');
+    expect(saved.resumeAt(titleKey(movie))).toBe(3000);
+    await a.reread();
+    expect(a.resumeAt(titleKey(movie))).toBe(3000);
+    b.setProgress(titleKey(movie), 4000, 6000, { title: movie });
+    await b.flush();
+    // A change of its own is not replaced.
+    a.setProgress(titleKey(movie), 3100, 6000, { title: movie });
+    await a.reread();
+    expect(a.resumeAt(titleKey(movie))).toBe(3100);
+  });
+
   it('keeps channel favourites in the order they were added', () => {
     const user = createUser(testKv());
     vi.setSystemTime(1000);
