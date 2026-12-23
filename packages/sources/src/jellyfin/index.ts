@@ -24,7 +24,7 @@ interface Saved {
   deviceId: string;
 }
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const MAX_SERIES = 3;
 const enc = encodeURIComponent;
 const list = (v: unknown): J[] => (Array.isArray(obj(v).Items) ? (obj(v).Items as unknown[]).map(obj) : []);

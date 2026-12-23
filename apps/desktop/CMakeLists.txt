@@ -1,7 +1,7 @@
 # The desktop shell: Qt 6 (Quick, WebEngine, WebChannel) and libmpv, plus FFmpeg's libavformat (the one mpv uses) for
 # progressive sources (HttpSource). Built by scripts/app.sh (macOS) and .github/workflows/desktop.yml.
 cmake_minimum_required(VERSION 3.21)
-project(MonkTV VERSION 0.2.0 LANGUAGES CXX)
+project(MonkTV VERSION 0.3.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)

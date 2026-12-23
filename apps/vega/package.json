@@ -1,6 +1,6 @@
 {
   "name": "@monktv/vega",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "React Native for Vega shell: Fire TV on Vega OS. Its own React Native (Amazon's), the shared packages through the 'vega' condition.",
   "license": "MPL-2.0",
