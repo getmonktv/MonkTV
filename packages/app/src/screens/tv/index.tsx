@@ -1076,6 +1076,7 @@ function Channels({
               initialPos={store.getState().pos}
               // Room for the first and the last row's ring, which the list would clip.
               pad={ringRoom(u)}
+              end={wide ? 0 : frame.bottom}
               style={[{ flex: 1 }, drag.scrollStyle]}
               scrollProps={pull.handlers}
               scrollEnabled={drag.scrollEnabled}
@@ -1602,7 +1603,7 @@ function PhoneTv(p: {
       <View style={{ flex: 1 }} testID="screen-tv">
         {head}
         {mini}
-        <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: bottom }}>
+        <View style={{ flex: 1, backgroundColor: color.ink }}>
           <LegendList
             data={cats}
             keyExtractor={(e) => e.id}
@@ -1653,6 +1654,8 @@ function PhoneTv(p: {
                 </Text>
               </View>
             }
+            // The rows run under the bar, the last one rests above it.
+            ListFooterComponent={<View style={{ height: bottom }} />}
             renderItem={({ item }: { item: RailEntry }) => (
               <Pressable
                 onPress={() => p.onPick(item)}
@@ -1703,7 +1706,7 @@ function PhoneTv(p: {
     <View style={{ flex: 1 }} testID="screen-tv">
       {head}
       {mini}
-      <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: bottom }}>
+      <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: rows.length ? 0 : bottom }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 40 }}>
           <Text variant="caption" tone="ash" style={{ flex: 1 }}>
             {plural(p.rows.length, lang, p.lt.channels)}
@@ -1733,6 +1736,7 @@ function PhoneTv(p: {
                 focus={p.listFocus}
                 initialIndex={p.pos}
                 inset={8}
+                end={bottom}
                 renderCell={renderRow}
                 onPress={pressRow}
                 onLongPress={holdRow}

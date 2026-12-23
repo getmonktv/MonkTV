@@ -419,6 +419,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           imageOf={backdropOf}
           titleOf={titleOfEntry}
           inset={u.gutter}
+          end={frame.bottom}
           scroll={pull.handlers}
           testID="library-continue-grid"
         />
@@ -440,6 +441,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           onLongPress={onLongPressCover}
           onExit={onExit}
           inset={u.gutter}
+          end={frame.bottom}
           scroll={pull.handlers}
           testID="library-covers"
         />
@@ -491,6 +493,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           imageOf={posterOf}
           titleOf={asTitle}
           inset={u.gutter}
+          end={frame.bottom}
           scroll={pull.handlers}
           testID="library-grid"
         />
@@ -595,8 +598,13 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   ) : null;
 
   if (u.stacked) {
+    const shows = (resuming ? cont : covers ? mine : (items ?? [])).length > 0;
     return (
-      <View style={{ flex: 1, paddingTop: frame.top + 12, paddingBottom: frame.bottom }} testID="screen-library">
+      <View
+        // A grid runs under the bar (its `end`); an empty state is centred above it.
+        style={{ flex: 1, paddingTop: frame.top + 12, paddingBottom: shows ? 0 : frame.bottom }}
+        testID="screen-library"
+      >
         <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: u.gutter }}>
           <PageTitle title={t.title} />
         </View>

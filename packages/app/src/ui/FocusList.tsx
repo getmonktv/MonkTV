@@ -38,6 +38,9 @@ interface BaseProps<T> {
   radius?: number | undefined;
   /** Horizontal padding. */
   inset?: number;
+  /** Room after the last row, for what covers the list's bottom: the rows run under a phone's dock, the last one rests
+   *  above it. */
+  end?: number;
   /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
   scroll?: object;
   /** Drawn after the last item, in the scroll (`items` only): controls that go with the list (a panel's delay). */
@@ -137,6 +140,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
     radius,
     initialIndex,
     inset = 0,
+    end = 0,
     testID,
   } = p;
   const u = useUi();
@@ -153,13 +157,13 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       const first = last.current < 0;
       last.current = pos;
       if (rows) rowList.current?.reveal(pos, first);
-      else revealIndex(list.current, pos, first);
+      else revealIndex(list.current, pos, first, end);
     };
     focus.reveal.current = show;
     return () => {
       if (focus.reveal.current === show) focus.reveal.current = undefined;
     };
-  }, [focus, rows]);
+  }, [focus, rows, end]);
   // The footer's controls (a panel's Appearance, Delay, a switch) come into view when the remote reaches them (their
   // press reveals through RevealContext, only when the focus scrolls): the footer is the list's end. While the focus is
   // there, rows that come or go above it (a switch that filters them) keep it in view.
@@ -228,6 +232,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           renderRow={renderRow}
           initialPos={start}
           pad={ringRoom(u)}
+          end={end}
           style={{ flex: 1 }}
           scrollProps={p.scroll ? { ...platform.listScroll, ...p.scroll } : platform.listScroll}
           onAhead={p.onAhead}
@@ -247,16 +252,14 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
           // Room for the first and the last cell's ring, which the scroll view would clip.
           ListHeaderComponent={RingSpace}
           ListFooterComponent={
-            p.footer ? (
-              <View style={{ paddingHorizontal: inset }}>
+            <View style={{ paddingHorizontal: inset, paddingBottom: end }}>
+              {p.footer ? (
                 <Footer focusKey={`${focus.prefix}-footer`} reveal={footerReveal}>
                   {p.footer}
                 </Footer>
-                <RingSpace />
-              </View>
-            ) : (
-              RingSpace
-            )
+              ) : null}
+              <RingSpace />
+            </View>
           }
           // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
           {...platform.listScroll}

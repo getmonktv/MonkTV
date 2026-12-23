@@ -577,6 +577,7 @@ function Rows({
       onReset={() => onFilters(NO_FILTERS)}
       more={grid.more}
       onMore={grid.onMore}
+      end={frame.bottom}
       header={
         u.stacked ? (
           <View>
@@ -591,10 +592,7 @@ function Rows({
   if (u.stacked) {
     // Phones: the page scrolls as one, the header with it (as Home's gear).
     return (
-      <View
-        style={{ flex: 1, paddingBottom: filtered ? frame.bottom : 0 }}
-        testID={both ? `${pre}-page` : 'screen-browse'}
-      >
+      <View style={{ flex: 1 }} testID={both ? `${pre}-page` : 'screen-browse'}>
         {gridView ?? (
           <ScrollView
             ref={scroll}

@@ -36,6 +36,11 @@ describe('a list of same-height rows draws only what is near the view', () => {
     expect(offsetOf(N, ROW, 10, 700, N - 1, 0.4)).toBe(N * ROW + 20 - 700);
   });
 
+  it('rests the last row above a bar that covers the bottom 64 of the view', () => {
+    const y = offsetOf(N, ROW, 10, 700 - 64, N - 1, 0.4);
+    expect(10 + N * ROW + 10 - y).toBe(700 - 64);
+  });
+
   it('recycles a pool of cells that holds any span it draws', () => {
     const pool = poolOf(ROW, 700);
     for (const speed of [0, 5, -5])

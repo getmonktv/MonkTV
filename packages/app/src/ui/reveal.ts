@@ -16,8 +16,9 @@ export function offsetToShow(scroll: number, length: number, start: number, size
   return scroll;
 }
 
-/** Brings item `index` of a vertical list into view; `first`: the list's first placement (centred at 40 %). */
-export function revealIndex(list: LegendListRef | null, index: number, first: boolean): void {
+/** Brings item `index` of a vertical list into view, clear of its last `end` points (under a phone's dock); `first`:
+ *  the list's first placement (centred at 40 %). */
+export function revealIndex(list: LegendListRef | null, index: number, first: boolean, end = 0): void {
   if (!list) return;
   const s = first ? undefined : list.getState();
   const start = s?.positionAtIndex(index);
@@ -26,7 +27,7 @@ export function revealIndex(list: LegendListRef | null, index: number, first: bo
     void list.scrollToIndex({ index, animated: false, viewPosition: 0.4 });
     return;
   }
-  const to = offsetToShow(s.scroll, s.scrollLength, start, size, size / 2);
+  const to = offsetToShow(s.scroll, s.scrollLength - end, start, size, size / 2);
   if (Math.abs(to - s.scroll) < 1) return;
   void list.scrollToOffset({ offset: to, animated: glides() });
 }

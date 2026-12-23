@@ -21,7 +21,7 @@ const formColumn = (u: Ui): ViewStyle => ({
 });
 
 /** A pushed settings page: the header (Back on touch), then its column. `list`: the children scroll themselves (a long
- *  virtualized list) and fill the rest. */
+ *  virtualized list, with `Frame.bottom` as its `end`) and fill the rest. */
 export function Page({
   header,
   children,
@@ -48,7 +48,7 @@ export function Page({
           <Header {...header} />
         </View>
         {list ? (
-          <View style={{ flex: 1, paddingBottom: frame.bottom }}>{children}</View>
+          <View style={{ flex: 1 }}>{children}</View>
         ) : (
           <ScrollPage
             keep="page"

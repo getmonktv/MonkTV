@@ -587,8 +587,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   The whole card is one button ("Tip. …", hint "Close").
 - **Rail**: icons in glyph · the item fills solid, ring · current: text colour + `rail.svg`.
 - **Dock and Android M3 bar** (app-drawn: Android, the web, desktop, iOS before 26): surface pill + line edge ·
-  current: text colour + `tab.svg`; M3's indicator washHi. **iOS 26+ system tab bar** (Liquid Glass, with its search
-  tab): native glass, never replaced by the dock; the system draws the selection, tinted with the text colour (Ink by
+  current: text colour + `tab.svg`; M3's indicator washHi. Pages, grids and lists run under it to the screen's edge, and
+  their last row rests above it (a list's `end`, the frame's `bottom`); an empty state is centred above it. **iOS 26+
+  system tab bar** (Liquid Glass, with its search tab): native glass, never replaced by the dock; the system draws the selection, tinted with the text colour (Ink by
   day, Paper by night); no stroke, no `tab.svg`, never red.
 - **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.

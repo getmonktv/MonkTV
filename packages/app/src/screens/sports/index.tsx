@@ -203,9 +203,15 @@ export default function SportsScreen({
   );
   const chip = (s: Sport | undefined): string => `sports-chip-${s ?? 'all'}`;
   const chips = sports.length > 1 || sport ? [undefined, ...sports] : [];
+  // A phone's list runs under the bar (its `end`); anything else stays above it.
+  const under = u.stacked && !data.failed && shown.length > 0;
   return (
     <View
-      style={{ flex: 1, paddingTop: room ?? frame.top + u.size(8, 48), paddingBottom: frame.bottom + u.size(0, 40) }}
+      style={{
+        flex: 1,
+        paddingTop: room ?? frame.top + u.size(8, 48),
+        paddingBottom: under ? 0 : frame.bottom + u.size(0, 40),
+      }}
       testID="screen-sports"
     >
       {room === undefined ? (
@@ -269,7 +275,9 @@ export default function SportsScreen({
           items={shown}
           itemHeight={(e) => sz.row + u.focusRoom + (heads.has(e.id) ? heading : 0)}
           focus={focus}
-          inset={u.gutter}
+          // A row's own padding brings its text to the gutter.
+          inset={u.gutter - (u.stacked ? sz.pad : 0)}
+          end={under ? frame.bottom : 0}
           initialIndex={first}
           onExit={(dir) => {
             // Under the last row: the credit, nothing to stop at, unless football is asked again there.

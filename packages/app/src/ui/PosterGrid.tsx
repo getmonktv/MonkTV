@@ -83,6 +83,9 @@ export interface PosterGridProps<T> {
   header?: ReactElement;
   /** After the last row (GridArea's Load more). */
   footer?: ReactElement;
+  /** Room after that, for what covers the grid's bottom: the cards run under a phone's dock, the last row rests above
+   *  it. */
+  end?: number;
   /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
   scroll?: object;
   testID?: string;
@@ -208,6 +211,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     onEndReached,
     header,
     footer,
+    end = 0,
     testID,
   } = p;
   const u = useUi();
@@ -236,13 +240,13 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       if (focus.reveal.current === show) focus.reveal.current = undefined;
     };
   }, [focus, cols]);
-  const end = useLatest(onEndReached);
+  const reached = useLatest(onEndReached);
   const askedAt = useRef(-1);
   const nearEnd = useCallback(
     (pos: number) => {
       if (pos >= items.length - cols * 2 && askedAt.current !== items.length) {
         askedAt.current = items.length;
-        end.current?.();
+        reached.current?.();
       }
     },
     [items.length, cols],
@@ -362,11 +366,11 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
         // Touch: three rows ahead mount during a fling and start their images; a TV draws one (cells mounted per step).
         drawDistance={platform.isTV ? rowHeight : rowHeight * 3}
         ListHeaderComponent={header}
-        ListFooterComponent={footer}
+        ListFooterComponent={end ? <View style={{ paddingBottom: end }}>{footer}</View> : footer}
         // Rows are keyed by their first position, which does not change when a page arrives: without this a drawn row
         // keeps its old cells and its old idea of the end (a shorter last row would never fill, Down would stop there).
         extraData={ctx}
-        onEndReached={() => end.current?.()}
+        onEndReached={() => reached.current?.()}
         onEndReachedThreshold={1}
         style={{ flex: 1 }}
         // A tap on a card or on the header (Search's results on a phone) while the keyboard is open presses it.

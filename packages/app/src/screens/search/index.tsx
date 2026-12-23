@@ -1158,6 +1158,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         onReset={() => onFilters(NO_FILTERS)}
         more={grid.more}
         onMore={grid.onMore}
+        end={frame.bottom}
         header={u.stacked ? header : undefined}
       />
     ) : undefined;
@@ -1178,10 +1179,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     </ScrollView>
   );
   return (
-    <View
-      style={{ flex: 1, paddingTop: u.stacked ? 0 : frame.top + u.px(40), paddingBottom: u.stacked ? frame.bottom : 0 }}
-      testID="screen-search"
-    >
+    <View style={{ flex: 1, paddingTop: u.stacked ? 0 : frame.top + u.px(40) }} testID="screen-search">
       {u.stacked ? null : <View style={{ marginBottom: u.px(8) }}>{header}</View>}
       {gridArea ?? rowsArea}
       {scheduleSheet}

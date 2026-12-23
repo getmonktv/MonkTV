@@ -48,6 +48,8 @@ export interface RowListProps {
   initialPos?: number;
   /** Room above the first row and below the last (for the focus ring). */
   pad?: number;
+  /** Room after that, for what covers the list's bottom: the rows run under a phone's dock, the last one rests above. */
+  end?: number;
   style?: StyleProp<ViewStyle>;
   scrollEnabled?: boolean;
   /** During a scroll, the row it heads for (rowWindow's aheadOf: up to a second ahead, at most 200 rows): a list read
@@ -74,14 +76,14 @@ const Slot = memo(function Slot({
 });
 
 export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, ref): ReactElement {
-  const { count, row, pad = 0, renderRow } = p;
+  const { count, row, pad = 0, end = 0, renderRow } = p;
   const u = useUi();
   const scroll = useRef<ScrollViewInstance>(null);
   // Before its first layout the list opens on `initialPos` from an estimated height, hidden until it is placed.
   const initialPos = useRef(p.initialPos ?? 0).current;
   const placing = initialPos > 0;
   const view = useRef({
-    y: placing ? offsetOf(count, row, pad, u.height, initialPos, 0.4) : 0,
+    y: placing ? offsetOf(count, row, pad, u.height - end, initialPos, 0.4) : 0,
     height: 0,
     speed: 0,
     t: 0,
@@ -89,7 +91,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     /** A reveal asked before the first layout. */
     pending: undefined as { pos: number; first: boolean } | undefined,
   });
-  const latest = useLatest({ count, row, pad, onAhead: p.onAhead, also: p.scrollProps?.onScroll });
+  const latest = useLatest({ count, row, pad, end, onAhead: p.onAhead, also: p.scrollProps?.onScroll });
   const [span, setSpan] = useState<Span>(() =>
     spanOf(count, row, pad, { y: view.current.y, height: u.height, speed: 0 }, view.current.focus),
   );
@@ -142,7 +144,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
   const go = useCallback(
     (pos: number, first: boolean) => {
       const v = view.current;
-      const { count: n, row: h, pad: top } = latest.current;
+      const { count: n, row: h, pad: top, end: under } = latest.current;
       if (pos < 0 || pos >= n) return;
       if (!v.height) {
         v.pending = { pos, first };
@@ -150,7 +152,8 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
         return;
       }
       v.focus = pos;
-      const to = first ? offsetOf(n, h, top, v.height, pos, 0.4) : offsetToShow(v.y, v.height, top + pos * h, h, h / 2);
+      const clear = v.height - under;
+      const to = first ? offsetOf(n, h, top, clear, pos, 0.4) : offsetToShow(v.y, clear, top + pos * h, h, h / 2);
       if (Math.abs(to - v.y) >= 1) {
         const animated = !first && glides() && Math.abs(to - v.y) <= GLIDE_ROWS * h;
         scroll.current?.scrollTo({ y: to, animated });
@@ -205,7 +208,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
     <ScrollView
       ref={scroll}
       style={[p.style, shown ? null : { opacity: 0 }]}
-      contentContainerStyle={{ height: count * row + 2 * pad }}
+      contentContainerStyle={{ height: count * row + 2 * pad + end }}
       scrollEventThrottle={16}
       onLayout={onLayout}
       testID={p.testID}

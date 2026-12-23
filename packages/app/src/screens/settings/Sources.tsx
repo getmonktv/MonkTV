@@ -71,7 +71,7 @@ import {
   Section,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
-import { useInitialFocus } from '../../shell/screen';
+import { useFrame, useInitialFocus } from '../../shell/screen';
 import { reasonOf } from '../../state/sources';
 import { useHintToast } from '../../shell/hints';
 import { nearDay } from '../../live/grid';
@@ -1042,7 +1042,8 @@ function useGroupRows(
 }
 
 export function GroupsPage({ id }: { id: string }): ReactElement {
-  const u = useUi();
+  const frame = useFrame();
+  const { u } = frame;
   const t = useStrings(strings);
   const lang = useLang();
   const entry = useSources((s) => s.entries.find((e) => e.id === id));
@@ -1151,6 +1152,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
         onPress={openGroup}
         inset={u.gutter}
         radius={u.radius.panel}
+        end={frame.bottom}
         testID="groups-list"
       />
     );
