@@ -302,8 +302,6 @@ describe('iOS subtitle files under mpv', () => {
       await settle();
       expect(fetches).toEqual(['http://subs/it.srt', 'http://subs/missing.srt']);
       expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', 'no');
-      pb.selectText(null);
-      await settle();
       pb.selectText('x0'); // picked again: fetched again
       await settle();
       expect(fetches.length).toBe(3);

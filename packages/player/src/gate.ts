@@ -795,7 +795,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       const first = state.text.find((x) => x.id === state.textId);
       if (id !== null && !(t && secondAllowed(state.controls ?? engine.controls, first, t))) return;
       manual.text = true;
-      second2(id);
+      if (id !== null && id === state.text2Id) engine.selectText2?.(id); // again: a file that failed is fetched again
+      else second2(id);
     },
     setSubtitleRoom: (units) => subtitleRoom.set(Math.max(0, Math.round(units))),
     setPreferences(p) {

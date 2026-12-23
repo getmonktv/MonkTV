@@ -46,6 +46,8 @@ export interface VideoProps {
   textId: string | null;
   /** The second subtitle line (Controls.secondText). */
   text2Id: string | null;
+  /** Grows when the line already shown is chosen again: a file that failed is fetched again. */
+  again: number;
   /** Only what `controls` allows differs from NO_ADJUSTMENTS. */
   adjustments: Adjustments;
   subtitles: SubtitleStyle;
@@ -104,6 +106,10 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
     cur = { ...cur, props: { ...cur.props, ...patch } };
     notify();
   };
+  const line = (which: 'textId' | 'text2Id', id: string | null) => {
+    if (cur && id !== null && cur.props[which] === id) update({ again: cur.props.again + 1 });
+    else update({ [which]: id });
+  };
 
   const engine: Engine = {
     async open(stream: Stream, signal: AbortSignal, emit: (e: EngineEvent) => void) {
@@ -130,6 +136,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
             volume: volume.level,
             textId: null,
             text2Id: null,
+            again: 0,
             adjustments: NO_ADJUSTMENTS,
             subtitles: look,
             handle: (h) => {
@@ -213,10 +220,10 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
       cur?.state({ audioId: id });
     },
     selectText(id) {
-      update({ textId: id });
+      line('textId', id);
       cur?.state({ textId: id });
     },
-    selectText2: (id) => update({ text2Id: id }),
+    selectText2: (id) => line('text2Id', id),
     volume,
     controls,
     ...(pip ? { pip } : {}),

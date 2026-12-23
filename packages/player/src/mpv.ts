@@ -243,10 +243,10 @@ export function Video(
   }, [p.audioId]);
   useEffect(() => {
     if (now.loaded) show('sid', p.textId);
-  }, [p.textId]);
+  }, [p.textId, p.again]);
   useEffect(() => {
     if (now.loaded) show('secondary-sid', p.text2Id);
-  }, [p.text2Id]);
+  }, [p.text2Id, p.again]);
   const ev = p.onEvent;
   const status = () => ev({ type: 'status', status: now.paused ? 'paused' : 'playing' });
   const video = createElement(MpvView, {

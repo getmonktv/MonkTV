@@ -105,6 +105,8 @@ const AHEAD_S = 2;
  *  or a new delay. */
 export class FileLine {
   private cues: Cue[] = [];
+  /** The file read or being read; none after a failure. */
+  private file: Subtitle | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private reading: AbortController | undefined;
   /** The position last shown, and the last one the engine reported. */
@@ -114,8 +116,10 @@ export class FileLine {
 
   constructor(private readonly show: (text: string) => void) {}
 
-  /** Reads `file` (none: an empty line). */
+  /** Reads `file` (none: an empty line), unless it has it already. */
   load(file: Subtitle | undefined): void {
+    if (file && file === this.file) return;
+    this.file = file;
     this.stop();
     this.cues = [];
     this.show('');
@@ -127,7 +131,9 @@ export class FileLine {
         this.cues = parseVtt(vtt);
         this.draw(this.pos);
       },
-      () => undefined, // the choice stays, without text
+      () => {
+        if (this.reading === reading) this.file = undefined; // the choice stays, without text, and can be made again
+      },
     );
   }
 

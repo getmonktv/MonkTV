@@ -34,7 +34,7 @@ function useFileText(p: VideoProps, id: string | null): { text: string; at(secon
   const file = isFile(id) ? p.stream.subtitles?.[fileIndex(id)] : undefined;
   const [text, setText] = useState('');
   const [line] = useState(() => new FileLine(setText));
-  useEffect(() => line.load(file), [file]);
+  useEffect(() => line.load(file), [file, p.again]);
   useEffect(
     () => line.set({ delay: p.adjustments.textDelay, rate: p.adjustments.speed, paused: p.paused }),
     [p.adjustments.textDelay, p.adjustments.speed, p.paused],
