@@ -18,6 +18,10 @@ export const windowSec = (px: number, ppm: number): number => Math.max(SNAP_SEC,
 /** The window that opens with now `lead` s into it (the now line 30 dp after the left edge). */
 export const openingStart = (now: number, lead: number): number => now - lead;
 
+/** The start of a window that follows the clock: the same while it shows now, then opened at now again. */
+export const followStart = (start: number, now: number, win: number, lead: number): number =>
+  nowLine(now, start, win) === undefined ? openingStart(now, lead) : start;
+
 /** A window start kept within RANGE_SEC of now. */
 export const clampStart = (start: number, now: number, win: number): number =>
   Math.max(snapTime(now - RANGE_SEC), Math.min(snapTime(now + RANGE_SEC - win), start));

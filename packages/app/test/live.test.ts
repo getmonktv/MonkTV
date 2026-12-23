@@ -27,6 +27,7 @@ import {
 import {
   SNAP_SEC,
   clipped,
+  followStart,
   revealStart,
   spanOf,
   inSpan,
@@ -413,6 +414,12 @@ describe('guide grid', () => {
     expect(windowSec(100, 8)).toBe(SNAP_SEC);
     const t = now + 17;
     expect(t - openingStart(t, 450)).toBe(450);
+  });
+
+  it('follows the clock: stays while it shows now, then opens at now again', () => {
+    const start = openingStart(now, 450);
+    expect(followStart(start, now + 5400, 10260, 450)).toBe(start);
+    expect(followStart(start, now + 3 * 3600, 10260, 450)).toBe(now + 3 * 3600 - 450);
   });
 
   it('places the now line and the cells in a 90 min window', () => {

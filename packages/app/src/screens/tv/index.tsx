@@ -113,6 +113,7 @@ import {
   RANGE_SEC,
   atHour,
   clampStart,
+  followStart,
   dayProgrammes,
   dayStart,
   days,
@@ -120,6 +121,7 @@ import {
   inSpan,
   inWindow,
   kept,
+  nowLine,
   okAction,
   openingStart,
   programmeAt,
@@ -184,6 +186,8 @@ interface TvSaved {
   start?: number;
   time?: number;
   zone?: GridState['zone'];
+  /** The guide was at now when left (`atNow`): it is at now when it comes back. */
+  atNow?: boolean;
   /** Phones: a category's page (else the categories), as its guide (else its channel list). */
   page?: boolean;
   guide?: boolean;
@@ -324,13 +328,15 @@ function Channels({
 
   const store = useState<GridStore>(() => {
     const now = nowSec();
-    const start = clampStart(saved?.start ?? openingStart(now, lead), now, win);
+    let start = saved?.start ?? openingStart(now, lead);
+    if (saved?.atNow) start = followStart(start, now, win, lead);
+    start = clampStart(start, now, win);
     return createStore<GridState>(() => ({
       start,
       win,
       ...spanOf(start, win),
       pos: saved?.pos ?? 0,
-      time: saved?.time ?? now,
+      time: saved?.atNow ? now : (saved?.time ?? now),
       zone: saved?.zone ?? 'ch',
     }));
   })[0];
@@ -406,6 +412,30 @@ function Channels({
     const g = latest.current.guides.get(row.source.entry.id);
     return windowOf(g, row.channel.id, from, to) ?? [];
   }, []);
+  /** Whether the guide was at now at `t`: the window showed it, with the ring on a channel or on the programme on air
+   *  (not on one the user went to). */
+  const atNow = useCallback(
+    (t: number): boolean => {
+      const x = store.getState();
+      if (nowLine(t, x.start, x.win) === undefined) return false;
+      if (x.zone === 'ch') return true;
+      const row = latest.current.rows.at(x.pos);
+      const progs = row ? progsOf(row, x.time - NEAR_SEC, x.time + NEAR_SEC) : [];
+      const p = progs[programmeAt(progs, x.time)];
+      return !!p && p.start <= t && p.end > t;
+    },
+    [store, progsOf],
+  );
+  // The clock: a guide at now stays there, so OK never starts the replay of what has just ended.
+  const clock = useNow();
+  const ticked = useRef(nowSec());
+  useEffect(() => {
+    const was = ticked.current;
+    if (clock <= was) return;
+    ticked.current = clock;
+    const x = store.getState();
+    if (atNow(was)) moveTo(followStart(x.start, clock, x.win, lead), clock);
+  }, [clock, store, atNow, moveTo, lead]);
   /** Right on a channel: the programme on now, else the nearest one (the window shows it). False when the row has
    *  none. */
   const enterGuide = useCallback(
@@ -509,10 +539,11 @@ function Channels({
       start: x.start,
       time: x.time,
       zone: x.zone,
+      atNow: atNow(nowSec()),
       page,
       guide: asGuide,
     });
-  }, [save, store, page, asGuide]);
+  }, [save, store, atNow, page, asGuide]);
   const full = useCallback(() => {
     leave();
     nav.push('player');
