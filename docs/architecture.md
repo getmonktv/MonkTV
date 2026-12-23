@@ -961,7 +961,7 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   where it starts, on a resume), or FFmpeg's estimate for a TS; a playlist still growing gives its edge. Taken as the
   length, it put Next episode (the last 15 s), watched and the seek bar's end mid-episode. The gate keeps the length an
   engine gave before the first picture (or its first after) and reports 0 for the rest of the stream once it moves by
-  more than 2 s; the made-up end (`withEnd`) also needs the catalog's runtime to agree within a quarter.
+  more than 2 s (a title then has no bar and no seeking, but pauses); the made-up end (`withEnd`) also needs the catalog's runtime to agree within a quarter.
 - MPVKit reads the Metal layer size only once: a 1×1 layer gives sound on a black screen. mpv `sub-add` needs a loaded file.
 - Media3 logs nothing in release builds; never pass react-native-video's `debug` prop. mpv logs contain URLs: never expose them.
 - react-native-video capped the position at the length, and a stream of unknown length (a live TS) has

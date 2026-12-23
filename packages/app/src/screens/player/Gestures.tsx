@@ -56,6 +56,7 @@ export function Gestures({
   onTap,
   active,
   seekable,
+  pausable,
   live,
   onLevel,
   onSeek,
@@ -69,6 +70,8 @@ export function Gestures({
   /** Double taps, the hold and the slides (not locked, no card, no error). */
   active: boolean;
   seekable: boolean;
+  /** A double tap in the middle pauses or plays (a file of unknown length too). */
+  pausable: boolean;
   /** A live channel: a swipe zaps. */
   live: boolean;
   onPlayPause(): void;
@@ -168,11 +171,12 @@ export function Gestures({
     height: u.height,
     onTap,
     onDoubleTap(x) {
-      if (!active || !seekable) {
+      const middle = x >= MIDDLE[0] && x <= MIDDLE[1];
+      if (!active || !(middle ? pausable : seekable)) {
         onTap();
         return;
       }
-      if (x >= MIDDLE[0] && x <= MIDDLE[1]) {
+      if (middle) {
         const now = Date.now();
         if (now - middleAt.current > 600) onPlayPause();
         middleAt.current = now;

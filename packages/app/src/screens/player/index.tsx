@@ -269,10 +269,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const values = useTrackValues();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
-  /** A channel, live or one of its past programmes: it pauses whether or not it has a length. */
+  /** A channel, live or one of its past programmes. */
   const channelItem = !!shown && shown.kind === 'channel';
   const catchupItem = !!shown && shown.kind === 'channel' && !!shown.catchup;
-  const pausable = seekable || channelItem;
+  const opened = usePlayback((s) => s.status === 'playing' || s.status === 'paused' || s.status === 'buffering');
+  // Pausing needs no length: a film whose length is unknown has no bar and no seeking, but pauses.
+  const titlePauses = seekable || (isTitle && opened);
+  const pausable = titlePauses || channelItem;
   // The live controls: what the open stream holds decides Back and Forward 10 s, how far behind live it
   // plays decides Back to live (always over a past programme). Bits, so the screen renders only when one changes.
   const liveBits = usePlayback((s) => {
@@ -451,7 +454,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ? UP_NEXT_PLAY
       : seekable
         ? BAR
-        : channelItem
+        : pausable
           ? PLAYPAUSE
           : episode
             ? EPISODES
@@ -974,12 +977,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         else show();
         return true;
       }
-      // OK with the HUD hidden pauses or plays, and shows it.
-      if (k === 'ok' && wasHidden) {
-        if (!e.repeat) togglePause();
-        show();
-        return true;
-      }
+    }
+    // OK with the HUD hidden pauses or plays a title, and shows it.
+    if (titlePauses && k === 'ok' && wasHidden) {
+      if (!e.repeat) togglePause();
+      show();
+      return true;
     }
     // The remote's media keys: Play/Pause on whatever pauses (a channel too, live or past), Rewind and Fast-forward 10 s
     // on a live channel inside what its stream holds.
@@ -1472,7 +1475,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // A touch tablet focuses no icon, so no label would say what plays: it has the phone's chips under the bar instead.
   // A laptop with a touch screen has a mouse and keys, which the chips do not take: the icons.
   const chipsUnder = touch && gestures && !platform.mouse;
-  // Each panel once; a remote's OK already plays and pauses, so a TV has no play button.
+  // A remote's OK plays and pauses on the bar, so a TV has the button only for a title without one.
+  const titleButton = isTitle && pausable && (!u.tv || !seekable);
+  // Each panel once.
   const panelIcons = [
     episode ? icon(EPISODES, 'episodes', t.episodes, open.episodes, sheet === 'episodes') : null,
     isTitle ? icon(SOURCES, 'sources', t.sources, open.sources, sheet === 'sources') : null,
@@ -1491,10 +1496,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         minHeight: u.px(68),
       }}
     >
-      {seekable && !u.tv && !channelItem ? playPauseIcon() : null}
+      {titleButton ? playPauseIcon() : null}
       {liveTransport}
       {/* What moves in time, a wider gap, then what opens something (live: the flex already parts them). */}
-      {!live && ((seekable && !u.tv && !channelItem) || catchupItem) ? <View style={{ width: gapX }} /> : null}
+      {titleButton || catchupItem ? <View style={{ width: gapX }} /> : null}
       {panelIcons}
       {/* What plays, each its own panel; the gear has the rest. */}
       {/* Each label says what plays ("Audio · Italiano 5.1"); the button of the open panel stays marked. */}
@@ -1691,6 +1696,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             onLevel={() => setHud(false)}
             active={!isLocked && !card && !failure && !working}
             seekable={seekable}
+            pausable={titlePauses}
             live={live}
             onSeek={seekTo}
             onScrub={scrub}
