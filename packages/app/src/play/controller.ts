@@ -26,7 +26,7 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { releaseFit, releaseOf } from '@monktv/sources';
-import { channelKey, titleKey, type LastUsed, type UserStore } from '../state/user';
+import { channelKey, isoDay, titleKey, type LastUsed, type UserStore } from '../state/user';
 import { ownOf } from '../state/addon-titles';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
@@ -227,7 +227,7 @@ export interface PlayController extends StoreApi<PlayState> {
    *  stream limit becomes 'refused-shared' or 'unknown-shared'. */
   message(reason: FailReason): PlayMessage;
   /** The episode after the one playing, from the catalog (metadata only: nothing is searched or opened), looked up
-   *  once per playback. */
+   *  once per playback. None when it has not aired. */
   nextEpisode(): Promise<NextEpisode | undefined>;
   /** Plays the next episode, preferring the last source and release group: the normal play path, so the stream that
    *  played is closed before the next one opens. */
@@ -918,7 +918,9 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
   });
 
-  const nextEpisode = (): Promise<NextEpisode | undefined> => nextOf(store.getState().playing);
+  // No source has an episode still to air; one with no date may be out (add-ons often give none).
+  const nextEpisode = (): Promise<NextEpisode | undefined> =>
+    nextOf(store.getState().playing).then((n) => (n?.airDate && n.airDate > isoDay(new Date(now())) ? undefined : n));
 
   return Object.assign(store, {
     playTitle,

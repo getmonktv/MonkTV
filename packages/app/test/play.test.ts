@@ -601,6 +601,24 @@ describe('play controller: title walk', () => {
     expect(await ctl.nextEpisode()).toBeUndefined();
   });
 
+  it('an episode still to air is not offered nor played, but Continue watching keeps it for its day', async () => {
+    const a = source('a');
+    const eps: Episode[] = [
+      { season: 1, episode: 1, name: 'Pilot' },
+      { season: 1, episode: 2, name: 'Second', airDate: '2099-01-01' },
+    ];
+    const catalog = { episodes: async (_id: string, n: number) => (n === 1 ? eps : []) } as unknown as Catalog;
+    const { ctl, playback, user } = setup([a], {}, {}, { catalog: () => catalog });
+    const series: Title = { id: 'tmdb:tv:1', type: 'series', name: 'Show', tmdb: 1 };
+    await ctl.playCandidate(a, cand('e1'), series, { season: 1, episode: 1 });
+    playback.emit({ status: 'playing', position: 100, duration: 3000 });
+    playback.emit({ status: 'ended' });
+    expect(await ctl.nextEpisode()).toBeUndefined();
+    await ctl.playNext();
+    expect(playback.opened).toHaveLength(1);
+    expect(user.get('tmdb:tv:1:1:1')!.next).toEqual({ season: 1, episode: 2, airDate: '2099-01-01' });
+  });
+
   });
 
   it('a finished episode keeps the next one from the catalog, at its end or past 95 %; a film asks nothing', async () => {
