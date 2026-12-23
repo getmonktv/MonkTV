@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { lru, platform } from '../platform';
-import { playback, youtube } from '@monktv/player';
+import { browser, playback, youtube } from '@monktv/player';
 import {
   addSource,
   builtinAddons,
@@ -54,6 +54,15 @@ settings.subscribe((s, was) => {
   if (s.torrServer !== was.torrServer) setTorrServer(s.torrServer);
 });
 export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
+/** Calls `f` when adult content starts or stops showing (the switch, a kids profile). */
+export function onAdultShown(f: (shown: boolean) => void): void {
+  let last = adultShown();
+  const check = (): void => {
+    if (adultShown() !== last) f((last = !last));
+  };
+  settings.subscribe(check);
+  profiles.subscribe(check);
+}
 /** The locked live groups the profile's PIN opened this session (`GroupPrefs.locked`), by source id. */
 export const openGroups = createStore<OpenGroups>(() => ({}));
 /** Opens a locked group until the app restarts or another profile is used. */
@@ -175,7 +184,8 @@ export function startApp(): Promise<void> {
     await catalog.ready();
     warmHome(catalog);
     platform.onVisibility((v) => {
-      void (v ? user.reread() : user.flush());
+      if (!v) void user.flush();
+      else if (browser) void user.reread(); // another tab may have written it
     });
     if (platform.launcher) syncLauncher(user, platform.launcher, (h) => platform.onVisibility(h));
     sources.startSync();

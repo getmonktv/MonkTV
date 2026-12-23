@@ -31,7 +31,7 @@ import {
   Progress,
   Ring,
   SealNumber,
-  Inverted,
+  LineBox,
   ScrollPage,
   Sheet,
   Text,
@@ -397,20 +397,15 @@ const EpisodeCell = memo(function EpisodeCell({
 }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
-  // A remote's focus fills it, as every Line.
-  const fills = u.tv && focused;
   return (
-    <View style={[st.line, { height, minHeight: 0, marginBottom: 0, paddingVertical: 0 }, fills ? st.focused : null]}>
-      <Inverted.Provider value={fills}>
-        <View style={{ marginRight: st.check.marginLeft }}>
-          <SealNumber n={n} size={u.size(28, 44)} sealed={playing} testID={testID} />
-        </View>
-        <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, ...font('500') }}>
-          {label}
-        </Text>
-      </Inverted.Provider>
-      <Ring u={u} radius={u.radius.panel} on={focused} />
-    </View>
+    <LineBox focused={focused} height={height}>
+      <View style={{ marginRight: st.check.marginLeft }}>
+        <SealNumber n={n} size={u.size(28, 44)} sealed={playing} testID={testID} />
+      </View>
+      <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, ...font('500') }}>
+        {label}
+      </Text>
+    </LineBox>
   );
 });
 

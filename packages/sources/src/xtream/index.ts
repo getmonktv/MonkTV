@@ -182,8 +182,8 @@ async function list<R extends { key?: string; id?: string }>(
   }
   if (!complete) {
     let fails = 0,
-      whole = 0,
-      missing = 0;
+      whole = false,
+      missing = false;
     const ids = Array.from(cats.keys());
     const all = ids.length;
     for (let i = 0; i < ids.length; i++) {
@@ -204,15 +204,15 @@ async function list<R extends { key?: string; id?: string }>(
       }
       if (got > 5 && foreign * 2 > got) {
         // Every category in each answer: this one alone counts.
-        whole = ok ? 1 : 0;
+        whole = ok;
         break;
       }
-      if (ok) whole++;
+      if (ok) whole = true;
       if (i < all) {
         fails = ok ? 0 : fails + 1;
         if (fails >= 3) break;
         if (!ok) ids.push(cid); // once more, after the others
-      } else if (!ok) missing++;
+      } else if (!ok) missing = true;
     }
     // Still missing: the panel's own fault if it answers anything else, a dropped connection if not.
     if (missing) await getJson(api(l, actions[0]), base);
@@ -312,62 +312,54 @@ export function open(entry: SourceEntry): Source {
 
   function episodes(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]> {
     const sid = row.key.slice(2);
-    return memoRecent(
-      id,
-      `si:${sid}`,
-      async () => {
-        const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[]; v?: number }>(id, `si:${sid}`);
-        // v 2: the episodes carry their info.
-        if (
-          cached &&
-          cached.v === 2 &&
-          cached.eps.length &&
-          cached.stamp === row.stamp &&
-          (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)
-        )
-          return cached.eps;
-        const l = await login();
-        // The user is waiting (Play, Sources): a panel that refused its guide a moment ago is asked all the same.
-        const j = obj(
-          await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id, force: true }),
-        );
-        const eps: EpisodeRow[] = [];
-        // Seasons 0, 1, 2… come as a list of lists: PHP writes an array numbered from 0 so.
-        const groups: J = Array.isArray(j.episodes) ? { ...j.episodes } : obj(j.episodes);
-        for (const season of Object.keys(groups)) {
-          const g = groups[season];
-          if (!Array.isArray(g)) continue;
-          for (const v of g) {
-            const o = obj(v),
-              eid = int(o.id),
-              ext = extOf(o.container_extension);
-            if (!eid) continue;
-            const s = int(o.season) || int(season) || 0,
-              e = int(o.episode_num) || 0;
-            const ep: EpisodeRow = {
-              key: `e:${eid}.${ext}`,
-              name: str(o.title) || `${row.name} S${s}E${e}`,
-              format: formatOfExt(ext),
-              season: s,
-              episode: e,
-            };
-            const info = fromProbe(o.info);
-            if (Object.keys(info).length) ep.info = info;
-            eps.push(ep);
-          }
+    return memoRecent(id, `si:${sid}`, signal, async () => {
+      const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[]; v?: number }>(id, `si:${sid}`);
+      // v 2: the episodes carry their info.
+      if (
+        cached &&
+        cached.v === 2 &&
+        cached.eps.length &&
+        cached.stamp === row.stamp &&
+        (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)
+      )
+        return cached.eps;
+      const l = await login();
+      const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
+      const eps: EpisodeRow[] = [];
+      // Seasons 0, 1, 2… come as a list of lists: PHP writes an array numbered from 0 so.
+      const groups: J = Array.isArray(j.episodes) ? { ...j.episodes } : obj(j.episodes);
+      for (const season of Object.keys(groups)) {
+        const g = groups[season];
+        if (!Array.isArray(g)) continue;
+        for (const v of g) {
+          const o = obj(v),
+            eid = int(o.id),
+            ext = extOf(o.container_extension);
+          if (!eid) continue;
+          const s = int(o.season) || int(season) || 0,
+            e = int(o.episode_num) || 0;
+          const ep: EpisodeRow = {
+            key: `e:${eid}.${ext}`,
+            name: str(o.title) || `${row.name} S${s}E${e}`,
+            format: formatOfExt(ext),
+            season: s,
+            episode: e,
+          };
+          const info = fromProbe(o.info);
+          if (Object.keys(info).length) ep.info = info;
+          eps.push(ep);
         }
-        // None is asked again at the next Play, not kept until the provider changes the series.
-        if (!eps.length) {
-          forget(id, `si:${sid}`);
-          return eps;
-        }
-        const value: { stamp?: string; at: number; eps: EpisodeRow[]; v: number } = { at: Date.now(), eps, v: 2 };
-        if (row.stamp) value.stamp = row.stamp;
-        await kvSet(id, `si:${sid}`, value);
+      }
+      // None is asked again at the next Play, not kept until the provider changes the series.
+      if (!eps.length) {
+        forget(id, `si:${sid}`);
         return eps;
-      },
-      signal,
-    );
+      }
+      const value: { stamp?: string; at: number; eps: EpisodeRow[]; v: number } = { at: Date.now(), eps, v: 2 };
+      if (row.stamp) value.stamp = row.stamp;
+      await kvSet(id, `si:${sid}`, value);
+      return eps;
+    });
   }
 
   /** get_vod_info of the films found (metadata, never a stream), kept for the last titles: resolution, codecs, HDR,
@@ -379,34 +371,29 @@ export function open(entry: SourceEntry): Source {
       .filter((x): x is string => !!x);
     if (!ids.length) return;
     const l = await login();
-    const infos = await memoRecent(
-      id,
-      `vi:${ids.join(',')}`,
-      async () => {
-        // One limit for them all: a server answers one request at a time, so limits of their own would add up.
-        const { controller, done } = childController(signal);
-        const timer = setTimeout(() => controller.abort(), INFO_TIMEOUT_MS);
-        const ask = async (vid: string): Promise<[string, MediaInfo]> => {
-          try {
-            const j = await getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), {
-              signal: controller.signal,
-              scope: id,
-            });
-            return [vid, fromProbe(obj(j).info)];
-          } catch (e) {
-            if (signal.aborted) throw e;
-            return [vid, {}];
-          }
-        };
+    const infos = await memoRecent(id, `vi:${ids.join(',')}`, signal, async () => {
+      // One limit for them all: a server answers one request at a time, so limits of their own would add up.
+      const { controller, done } = childController(signal);
+      const timer = setTimeout(() => controller.abort(), INFO_TIMEOUT_MS);
+      const ask = async (vid: string): Promise<[string, MediaInfo]> => {
         try {
-          return await Promise.all(ids.map(ask));
-        } finally {
-          clearTimeout(timer);
-          done();
+          const j = await getJson(api(l, 'get_vod_info', `&vod_id=${enc(vid)}`), {
+            signal: controller.signal,
+            scope: id,
+          });
+          return [vid, fromProbe(obj(j).info)];
+        } catch (e) {
+          if (signal.aborted) throw e;
+          return [vid, {}];
         }
-      },
-      signal,
-    );
+      };
+      try {
+        return await Promise.all(ids.map(ask));
+      } finally {
+        clearTimeout(timer);
+        done();
+      }
+    });
     const by = new Map(infos);
     for (const c of films) described(c, by.get(/^m:(\d+)/.exec(c.key)?.[1] ?? ''));
   }

@@ -18,7 +18,15 @@ import type {
 
 export type NativeEvent =
   /** `controls`: what this view's engine can change, where it is less than the build's (NativeVideo.controls). */
-  | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[]; controls?: Controls }
+  | {
+      type: 'ready';
+      duration: number;
+      position: number;
+      audio: Track[];
+      text: Track[];
+      audioId?: string;
+      controls?: Controls;
+    }
   | { type: 'status'; status: 'playing' | 'paused' | 'buffering' }
   /** `back`, `ahead`: live, the seconds the engine holds before and after `position` (a seek stays inside them). */
   | { type: 'time'; position: number; duration?: number; back?: number; ahead?: number }
@@ -159,6 +167,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
                   position: e.position,
                   audio: e.audio,
                   text: e.text,
+                  ...(e.audioId !== undefined ? { audioId: e.audioId } : {}),
                   ...(e.controls ? { controls: e.controls } : {}),
                 });
                 resolve();

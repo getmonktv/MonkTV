@@ -26,6 +26,7 @@ import type { Wanted } from './match';
 import {
   forget,
   GUIDE_SHIFT,
+  guideScope,
   kvCurrentPage,
   kvEachPage,
   kvGet,
@@ -130,7 +131,7 @@ export interface ListKind {
 }
 
 /** The channels' header and pages (core/channels), kept until a sync replaces them. */
-const loadLive = (id: string) => memo(id, 'live', () => openList(id));
+const loadLive = (id: string) => memo(id, 'live', undefined, () => openList(id));
 
 const listeners = new Set<(sourceId: string) => void>();
 /** Called when a sync has stored a source's new channel list: the one read until then can no longer read its pages
@@ -318,7 +319,7 @@ class VodIndex {
 }
 
 function vodIndex(id: string, name: VodList): Promise<VodIndex | undefined> {
-  return memo(id, `${name}Index`, async () => {
+  return memo(id, `${name}Index`, undefined, async () => {
     const [stored, now] = await Promise.all([kvGet<Uint8Array>(id, `${name}Index`), kvRowsGen(id, name)]);
     const kept = VodIndex.of(stored);
     if (kept && now !== undefined && kept.g === now) return kept;
@@ -538,7 +539,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         try {
           meter.stage('guide', false);
           const { ingestGuide } = await import('../xmltv');
-          const g = await ingestGuide(epg, chans, { signal, scope: id, meter });
+          const g = await ingestGuide(epg, chans, { signal, scope: guideScope(id), meter });
           got = 'error' in g ? g : { matched: g.matched, until: g.until };
           if (!('error' in g)) {
             meter.stage('guide', true);
@@ -592,7 +593,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     stream: (key, signal, opts) => kind.stream(key, signal, opts),
     channels: (signal) => ready(() => loadLive(id), signal),
     guide: (signal) =>
-      ready(() => memo(id, 'guideObject', async () => loadGuide(id, (await guideShift()) * 60)), signal),
+      ready(() => memo(id, 'guideObject', undefined, async () => loadGuide(id, (await guideShift()) * 60)), signal),
     guideShift,
     async guideStatus() {
       return (await kvGet<GuideStatus | null>(id, GUIDE_STATUS)) ?? undefined;

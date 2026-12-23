@@ -26,7 +26,7 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { releaseFit, releaseOf } from '@monktv/sources';
-import { channelKey, isoDay, titleKey, type LastUsed, type UserStore } from '../state/user';
+import { channelKey, stillToAir, titleKey, type LastUsed, type UserStore } from '../state/user';
 import { ownOf } from '../state/addon-titles';
 import { hiderOf, playOrder, withinLimits, type PickPrefs } from './pick';
 
@@ -928,7 +928,7 @@ export function createPlayController(d: PlayDeps): PlayController {
 
   // No source has an episode still to air; one with no date may be out (add-ons often give none).
   const nextEpisode = (): Promise<NextEpisode | undefined> =>
-    nextOf(store.getState().playing).then((n) => (n?.airDate && n.airDate > isoDay(new Date(now())) ? undefined : n));
+    nextOf(store.getState().playing).then((n) => (stillToAir(n?.airDate, new Date(now())) ? undefined : n));
 
   return Object.assign(store, {
     playTitle,

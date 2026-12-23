@@ -280,6 +280,13 @@ export default function TvScreen(props: ScreenProps<TvParams, TvSaved>): ReactEl
   );
 }
 
+/** Calls `tick` as the clock moves; draws nothing, so the screen does not render again with it. */
+function Clock({ tick }: { tick(): void }): null {
+  const now = useNow();
+  useEffect(tick, [now, tick]);
+  return null;
+}
+
 function Channels({
   params,
   saved,
@@ -431,9 +438,8 @@ function Channels({
     [store, progsOf],
   );
   // The clock: a guide at now stays there, so OK never starts the replay of what has just ended.
-  const clock = useNow();
   const followed = useRef(nowSec());
-  /** Brings a guide that was at now to now: at each tick, and before what it shows is acted on. */
+  /** Brings a guide that was at now to now: at each tick (Clock), and before what it shows is acted on. */
   const follow = useCallback(() => {
     const was = followed.current,
       now = nowSec();
@@ -442,7 +448,6 @@ function Channels({
     const x = store.getState();
     if (atNow(was)) moveTo(followStart(x.start, now, x.win, lead), now);
   }, [store, atNow, moveTo, lead]);
-  useEffect(follow, [clock, follow]);
   /** Right on a channel: the programme on now, else the nearest one (the window shows it). False when the row has
    *  none. */
   const enterGuide = useCallback(
@@ -453,7 +458,7 @@ function Channels({
       const p = progs[programmeAt(progs, now)];
       if (!p) return false;
       const x = store.getState();
-      const start = now < x.start || now >= x.start + x.win ? openingStart(now, lead) : x.start;
+      const start = followStart(x.start, now, x.win, lead);
       if (programmeShown(progs, now, start, x.win)) moveTo(start, now);
       else {
         // Nothing listed in the hours in view: the window goes where the programme is.
@@ -1065,6 +1070,7 @@ function Channels({
   const label = entry?.label ?? lt.categories;
   const grid = (
     <View style={{ flex: 1 }} {...drag.handlers}>
+      <Clock tick={follow} />
       <Ruler store={store} width={timeline} onNow={toNow} onDay={wide ? undefined : () => setSheet(true)} />
       <View style={{ height: 1, backgroundColor: color.hairline }} />
       <View style={{ flex: 1 }} testID="tv-rows">

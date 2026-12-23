@@ -272,7 +272,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   /** A channel, live or one of its past programmes. */
   const channelItem = !!shown && shown.kind === 'channel';
   const catchupItem = !!shown && shown.kind === 'channel' && !!shown.catchup;
-  const opened = usePlayback((s) => s.status === 'playing' || s.status === 'paused' || s.status === 'buffering');
+  const opened = status === 'playing' || status === 'paused' || status === 'buffering';
   // Pausing needs no length: a film whose length is unknown has no bar and no seeking, but pauses.
   const titlePauses = seekable || (isTitle && opened);
   const pausable = titlePauses || channelItem;
@@ -1249,8 +1249,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       />
     ) : null;
   // Where the build can float the picture, once the stream plays.
-  const canPip =
-    !!pip && !failure && !working && (status === 'playing' || status === 'paused' || status === 'buffering');
+  const canPip = !!pip && !failure && !working && opened;
   const fullButton: { icon: IconName; label: string } | undefined = appWindow
     ? full
       ? { icon: 'collapse', label: t.exitFullScreen }

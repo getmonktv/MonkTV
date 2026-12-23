@@ -152,7 +152,7 @@ describe('profiles', () => {
     const luca = profiles.add({ name: 'Luca', color: 1 })!;
     const kid = profiles.add({ name: 'Anna', color: 2, kids: true })!;
     const opened: string[] = [];
-    const links = openOncePicked<string>(profiles, (url) => opened.push(url));
+    const links = openOncePicked(profiles, (url) => opened.push(url));
     profiles.pick('start');
     links.give('old');
     links.give('new');

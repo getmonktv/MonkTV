@@ -610,63 +610,58 @@ export function open(entry: SourceEntry): Source {
 
   /** Seasons and episodes of a show, named `S1E2`. Episodes keep their command when the portal gives it with the list. */
   function episodes(key: string, signal: AbortSignal): Promise<EpisodeRow[]> {
-    return memoRecent(
-      id,
-      `si:${key}`,
-      async () => {
-        const cached = await kvGet<{ at: number; eps: EpisodeRow[] }>(id, `si:${key}`);
-        if (cached && Date.now() - cached.at < SERIES_CACHE_MS) return cached.eps;
-        const l = await login();
-        const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
-        const endpoint = (await session(id, l, signal)).endpoint;
-        const vals = await sealTable(id);
-        const type = key.charAt(0) === 'v' ? 'vod' : 'series';
-        const base: Params = { type, action: 'get_ordered_list', movie_id: key.slice(2) };
-        const seasons: J[] = [],
-          eps: EpisodeRow[] = [],
-          budget = { left: 40 };
-        await readList(
-          ask,
-          type === 'vod' ? Object.assign({ season_id: 0, episode_id: 0 }, base) : base,
-          new Set(),
-          budget,
-          (o) => seasons.push(o),
-        );
-        for (let i = 0; i < seasons.length; i++) {
-          const row = seasons[i]!,
-            sid = str(row.id)!,
-            n = seasonNumber(row, i);
-          const ep = (k: number, epId: string, cmdRaw: unknown): void => {
-            const cmd = storeCmd(cmdRaw, false, l, endpoint, vals);
-            const e: EpisodeRow = {
-              key: `e:${[key, sid, epId].map(enc).join('/')}`,
-              name: `S${n}E${k}`,
-              format: formatOfExt(extOfCmd(cmd)),
-              season: n,
-              episode: k,
-            };
-            if (cmd) e.url = cmd;
-            eps.push(e);
+    return memoRecent(id, `si:${key}`, signal, async () => {
+      const cached = await kvGet<{ at: number; eps: EpisodeRow[] }>(id, `si:${key}`);
+      if (cached && Date.now() - cached.at < SERIES_CACHE_MS) return cached.eps;
+      const l = await login();
+      const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
+      const endpoint = (await session(id, l, signal)).endpoint;
+      const vals = await sealTable(id);
+      const type = key.charAt(0) === 'v' ? 'vod' : 'series';
+      const base: Params = { type, action: 'get_ordered_list', movie_id: key.slice(2) };
+      const seasons: J[] = [],
+        eps: EpisodeRow[] = [],
+        budget = { left: 40 };
+      await readList(
+        ask,
+        type === 'vod' ? Object.assign({ season_id: 0, episode_id: 0 }, base) : base,
+        new Set(),
+        budget,
+        (o) => seasons.push(o),
+      );
+      for (let i = 0; i < seasons.length; i++) {
+        const row = seasons[i]!,
+          sid = str(row.id)!,
+          n = seasonNumber(row, i);
+        const ep = (k: number, epId: string, cmdRaw: unknown): void => {
+          const cmd = storeCmd(cmdRaw, false, l, endpoint, vals);
+          const e: EpisodeRow = {
+            key: `e:${[key, sid, epId].map(enc).join('/')}`,
+            name: `S${n}E${k}`,
+            format: formatOfExt(extOfCmd(cmd)),
+            season: n,
+            episode: k,
           };
-          // One command for the season, with the list of its episode numbers; else one more level.
-          const numbers = Array.isArray(row.series)
-            ? row.series.map(int).filter((x): x is number => x !== undefined)
-            : [];
-          if (numbers.length && str(row.cmd)) for (const k of numbers) ep(k, `#${k}`, row.cmd);
-          else {
-            let k = 0;
-            await readList(ask, Object.assign({}, base, { season_id: sid }), new Set(), budget, (o) => {
-              k++;
-              ep(int(o.series_number) ?? int(o.episode_number) ?? k, str(o.id)!, o.cmd);
-            });
-          }
+          if (cmd) e.url = cmd;
+          eps.push(e);
+        };
+        // One command for the season, with the list of its episode numbers; else one more level.
+        const numbers = Array.isArray(row.series)
+          ? row.series.map(int).filter((x): x is number => x !== undefined)
+          : [];
+        if (numbers.length && str(row.cmd)) for (const k of numbers) ep(k, `#${k}`, row.cmd);
+        else {
+          let k = 0;
+          await readList(ask, Object.assign({}, base, { season_id: sid }), new Set(), budget, (o) => {
+            k++;
+            ep(int(o.series_number) ?? int(o.episode_number) ?? k, str(o.id)!, o.cmd);
+          });
         }
-        await saveSealTable(id, vals);
-        await kvSet(id, `si:${key}`, { at: Date.now(), eps });
-        return eps;
-      },
-      signal,
-    );
+      }
+      await saveSealTable(id, vals);
+      await kvSet(id, `si:${key}`, { at: Date.now(), eps });
+      return eps;
+    });
   }
 
   /** The command and series number of an episode key; the files level is read now when the list had no command. */

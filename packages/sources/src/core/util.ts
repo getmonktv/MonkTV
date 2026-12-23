@@ -58,13 +58,25 @@ export function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-/** A load `p` that several callers wait for, one of whose signals it runs under: when that caller gives up, one still
- *  waiting (`signal`) loads it `again` for itself. */
-export function shared<T>(p: Promise<T>, signal: AbortSignal, again: () => Promise<T>): Promise<T> {
-  return p.catch((e: unknown) => {
-    if (signal.aborted || !isAbort(e)) throw e;
-    return again();
-  });
+/** One load per key for all who wait for it, kept once it answered; a failure is asked again next time. It runs under its
+ *  first caller's `signal` (undefined: under none): when that caller gives up, those still waiting load it again. */
+export function kept<K, V>(
+  cache: { get(k: K): Promise<V> | undefined; set(k: K, v: Promise<V>): unknown; delete(k: K): unknown },
+  key: K,
+  signal: AbortSignal | undefined,
+  load: () => Promise<V>,
+): Promise<V> {
+  const asked = cache.get(key);
+  if (asked && !signal) return asked; // the very promise kept: store.forget compares it
+  if (asked)
+    return asked.catch((e: unknown) => {
+      if (signal!.aborted || !isAbort(e)) throw e;
+      return kept(cache, key, signal, load);
+    });
+  const p = load();
+  cache.set(key, p);
+  p.then(undefined, () => cache.delete(key));
+  return p;
 }
 
 /** A controller that aborts with `parent` (AbortSignal.any is missing on Chromium 68). `done()` detaches it. */

@@ -13,7 +13,6 @@ import { plural, useLang } from '../../i18n';
 import { sources as sourcesStore, user, titleKey, useSettings, useSources } from '../../state';
 import {
   Busy,
-  Mark,
   Button,
   Chip,
   EmptyState,
@@ -33,6 +32,7 @@ import {
   useUi,
   type Ui,
   SyncLine,
+  SyncRing,
 } from '../../ui';
 import { syncWords } from '../../ui/syncText';
 import { player, usePlay } from '../../play';
@@ -170,7 +170,7 @@ function GroupView({
           </Text>
           {g.state === 'pending' || syncing ? (
             <View style={{ marginRight: u.size(8, 12) }}>
-              <Mark mood="drawing" size={u.size(16, 24)} />
+              <SyncRing />
             </View>
           ) : null}
           {/* A list still to load is no error. */}

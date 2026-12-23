@@ -205,6 +205,8 @@ async function shownHits(
   const { on } = window;
   // The guide's limit counts channels that do not show too (hidden and locked groups, adult ones, those `on` refuses):
   // with too few left it is asked for more, which only goes over the programmes it holds again.
+  // Each hit's first channel (with `on`, all of them) is read once, in list order: a page is read once, not once per hit.
+  const chans = new Map<number, Channel | undefined>();
   for (let limit = window.limit; ; limit *= 4) {
     const hits = await d.guide.search(query, window.from, window.to, limit, signal, window.keep);
     const found = await d.list.find(hits.flatMap((h) => h.channelIds));
@@ -213,8 +215,6 @@ async function shownHits(
       .map((hit) => ({ hit, at: hit.channelIds.map(() => found[k++]!).filter((pos) => shows(all, sid, pos)) }))
       .filter((x) => x.at.length > 0);
     const best = on ? placed : placed.slice(0, window.limit);
-    // Each hit's first channel (with `on`, all of them) read once, in list order: a page is read once, not once per hit.
-    const chans = new Map<number, Channel | undefined>();
     for (const pos of best.flatMap(({ at }) => (on ? at : at[0]!)).sort((x, y) => x - y)) {
       if (chans.has(pos)) continue;
       chans.set(pos, await d.list.read(pos));

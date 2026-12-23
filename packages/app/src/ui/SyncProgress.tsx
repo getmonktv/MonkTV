@@ -42,6 +42,11 @@ export const SyncLine = memo(function SyncLine({
   );
 });
 
+/** The turning ring beside the name of a source that syncs. */
+export function SyncRing(): ReactElement {
+  return <Mark mood="drawing" size={useUi().size(16, 24)} />;
+}
+
 /** Over a screen still waiting for a sync (TV before its channels): the source's name, then its line. Nothing while no
  *  source syncs. */
 export function SyncNote({ testID }: { testID?: string }): ReactElement | null {
@@ -68,7 +73,7 @@ export function SyncNote({ testID }: { testID?: string }): ReactElement | null {
           {name}
         </Text>
         <View style={{ marginLeft: u.size(8, 12) }}>
-          <Mark mood="drawing" size={u.size(16, 24)} />
+          <SyncRing />
         </View>
       </View>
       <SyncLine id={id} fallback={w.updating} testID={testID ? `${testID}-line` : undefined} />

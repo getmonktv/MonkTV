@@ -3,7 +3,7 @@
 // value, a switch, a check or a chevron (it opens a page). Inside a Group it is a band of the block (ui/Group.tsx).
 // Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws, and
 // SettingSwitch, a line bound to an on/off setting.
-import { memo, type ReactElement } from 'react';
+import { memo, type ReactElement, type ReactNode } from 'react';
 import { Switch as RNSwitch, View } from 'react-native';
 import { platform } from '../platform';
 import { settings, useSettings, type Settings } from '../state';
@@ -204,8 +204,31 @@ export const Line = memo(function Line({
   );
 });
 
-/** A Line's look without its own press, for a list that presses its cells (FocusList): `height` fixed, one line of
- *  label and one of note, `focused` drawn as the remote's focus. */
+/** The box of a Line in a list that presses its cells (FocusList): `height` fixed; `focused`, a remote's focus fills it
+ *  (`fills`) and the ring is around it. */
+export function LineBox({
+  focused,
+  fills = focused,
+  height,
+  children,
+}: {
+  focused: boolean;
+  fills?: boolean;
+  height: number;
+  children: ReactNode;
+}): ReactElement {
+  const u = useUi();
+  const st = lineStyles(u);
+  const on = u.tv && fills;
+  return (
+    <View style={[st.line, { height, minHeight: 0, marginBottom: 0, paddingVertical: 0 }, on ? st.focused : null]}>
+      <Inverted.Provider value={on}>{children}</Inverted.Provider>
+      <Ring u={u} radius={u.radius.panel} on={focused} />
+    </View>
+  );
+}
+
+/** A Line's look without its own press, in a LineBox: one line of label and one of note. */
 export const LineLook = memo(function LineLook({
   focused,
   height,
@@ -214,18 +237,10 @@ export const LineLook = memo(function LineLook({
   focused: boolean;
   height: number;
 }): ReactElement {
-  const u = useUi();
-  const st = lineStyles(u);
-  const on = focused && !body.dim;
   return (
-    <View
-      style={[st.line, { height, minHeight: 0, marginBottom: 0, paddingVertical: 0 }, u.tv && on ? st.focused : null]}
-    >
-      <Inverted.Provider value={u.tv && on}>
-        <LineBody {...body} oneLine />
-      </Inverted.Provider>
-      <Ring u={u} radius={u.radius.panel} on={focused} />
-    </View>
+    <LineBox focused={focused} fills={focused && !body.dim} height={height}>
+      <LineBody {...body} oneLine />
+    </LineBox>
   );
 });
 

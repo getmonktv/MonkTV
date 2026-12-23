@@ -35,7 +35,7 @@ import {
   offsetToShow,
 } from '../../ui';
 import type { EpisodeRef } from '../../play';
-import { isoDay } from '../../state/user';
+import { stillToAir } from '../../state/user';
 import { useHintToast } from '../../shell/hints';
 import { strings } from './strings';
 
@@ -99,7 +99,7 @@ const EpisodeRow = memo(function EpisodeRow({
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
   const still = stillSize(u);
-  const future = !!ep.airDate && ep.airDate > isoDay(new Date());
+  const future = stillToAir(ep.airDate);
   const facts = [
     ep.runtime ? formatRuntime(ep.runtime) : '',
     future ? t.airs.replace('{date}', formatDate(ep.airDate!, lang)) : '',

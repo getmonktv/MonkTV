@@ -127,6 +127,9 @@ export function isoDay(d: Date): string {
   const two = (n: number): string => (n < 10 ? '0' : '') + n;
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
+/** An episode's air date (as catalogs write it) is still to come. No date: it may be out. */
+export const stillToAir = (airDate: string | undefined, now = new Date()): boolean =>
+  !!airDate && airDate > isoDay(now);
 const LIVE = 'live:';
 /** A channel's key in Favourites, Recent and last used (kept in kv): `live:<source id>:<channel id>`. */
 export function channelKey(sourceId: string, channelId: string): string {

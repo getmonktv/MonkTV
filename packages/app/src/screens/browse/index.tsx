@@ -577,7 +577,6 @@ function Rows({
       onReset={() => onFilters(NO_FILTERS)}
       more={grid.more}
       onMore={grid.onMore}
-      end={frame.bottom}
       header={
         u.stacked ? (
           <View>

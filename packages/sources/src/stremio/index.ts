@@ -540,11 +540,8 @@ async function metaAt(own: OwnId, signal: AbortSignal): Promise<AddonMeta> {
   const s = await savedOf(own.source);
   if (!hasMeta(s, own.type, own.id)) throw new SourceError('not-a-source', 'The add-on has no page for this title.');
   const url = at(s.url, `meta/${own.type}/${encodeURIComponent(own.id)}.json`);
-  return memoRecent(
-    own.source,
-    `m:${own.type}/${own.id}`,
-    async () => metaOf(await getJson(url, { signal, scope: own.source, timeout: 15_000 })),
-    signal,
+  return memoRecent(own.source, `m:${own.type}/${own.id}`, signal, async () =>
+    metaOf(await getJson(url, { signal, scope: own.source, timeout: 15_000 })),
   );
 }
 
@@ -576,7 +573,7 @@ export function open(entry: SourceEntry): Source {
     const asked = await videoId(q, s, id, signal);
     if (!asked) return [];
     const { type, vid } = asked;
-    const found = await memoRecent(id, `q:${type}/${vid}`, () => ask(type, vid, signal), signal);
+    const found = await memoRecent(id, `q:${type}/${vid}`, signal, () => ask(type, vid, signal));
     const list = found.map((o) => o.candidate);
     // Sorted on every find, never in the cache: an answer refreshed by stream() is sorted again too.
     return keepsOwnOrder(entry.name, s.url) ? list : best(list);
@@ -622,11 +619,8 @@ export function open(entry: SourceEntry): Source {
       const v = q.video;
       const extra = v ? `/videoHash=${v.hash}${v.size ? `&videoSize=${v.size}` : ''}` : '';
       const url = at(s.url, `subtitles/${type}/${encodeURIComponent(vid)}${extra}.json`);
-      return memoRecent(
-        id,
-        `s:${type}/${vid}${extra}`,
-        async () => subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
-        signal,
+      return memoRecent(id, `s:${type}/${vid}${extra}`, signal, async () =>
+        subtitlesOf(obj(await getJson(url, { signal, scope: id, timeout: 15_000 })).subtitles),
       );
     },
     async catalogs(): Promise<AddonCatalog[]> {
@@ -675,45 +669,40 @@ export function open(entry: SourceEntry): Source {
       const s = await addon();
       const lists = liveLists(s);
       if (!lists.length) return undefined;
-      return memo(
-        id,
-        'channels',
-        async () => {
-          const byId = new Map<string, Channel>();
-          for (const c of lists) {
-            const listed = new Set<string>();
-            for (let skip = 0; byId.size < MAX_CHANNELS;) {
-              const page = skip > 0 ? `/skip=${skip}` : '';
-              const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
-              const answer = await getJson(url, { signal, scope: id, timeout: 15_000 }).catch((e: unknown) => {
-                // An add-on made of files has no second page: what the first ones gave stays. Any other failure may
-                // pass, so the list is not kept without its end.
-                if (skip && e instanceof SourceError && e.reason === 'not-a-source') return undefined;
-                throw e;
-              });
-              const metas = obj(answer).metas;
-              const items = Array.isArray(metas) ? metas.map(obj) : [];
-              const before = listed.size;
-              for (const o of items) {
-                const own = text(o.id),
-                  name = text(o.name);
-                const logo = webLinkOf(o.logo) ?? webLinkOf(o.poster);
-                const key = own && `ch:${c.type}/${own}`;
-                if (!key || !name || own.length > 200) continue;
-                listed.add(key);
-                if (byId.has(key)) continue;
-                byId.set(key, { id: key, name: name.slice(0, 200), group: c.name, ...(logo ? { logo } : {}) });
-              }
-              // Lists come in pages of 100 at most: a shorter one is the last, and so is one with nothing new (an add-on
-              // that gives its whole list whatever the page).
-              if (items.length < 100 || listed.size === before) break;
-              skip += items.length;
+      return memo(id, 'channels', signal, async () => {
+        const byId = new Map<string, Channel>();
+        for (const c of lists) {
+          const listed = new Set<string>();
+          for (let skip = 0; byId.size < MAX_CHANNELS;) {
+            const page = skip > 0 ? `/skip=${skip}` : '';
+            const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
+            const answer = await getJson(url, { signal, scope: id, timeout: 15_000 }).catch((e: unknown) => {
+              // An add-on made of files has no second page: what the first ones gave stays. Any other failure may
+              // pass, so the list is not kept without its end.
+              if (skip && e instanceof SourceError && e.reason === 'not-a-source') return undefined;
+              throw e;
+            });
+            const metas = obj(answer).metas;
+            const items = Array.isArray(metas) ? metas.map(obj) : [];
+            const before = listed.size;
+            for (const o of items) {
+              const own = text(o.id),
+                name = text(o.name);
+              const logo = webLinkOf(o.logo) ?? webLinkOf(o.poster);
+              const key = own && `ch:${c.type}/${own}`;
+              if (!key || !name || own.length > 200) continue;
+              listed.add(key);
+              if (byId.has(key)) continue;
+              byId.set(key, { id: key, name: name.slice(0, 200), group: c.name, ...(logo ? { logo } : {}) });
             }
+            // Lists come in pages of 100 at most: a shorter one is the last, and so is one with nothing new (an add-on
+            // that gives its whole list whatever the page).
+            if (items.length < 100 || listed.size === before) break;
+            skip += items.length;
           }
-          return listOf(Array.from(byId.values()).slice(0, MAX_CHANNELS));
-        },
-        signal,
-      );
+        }
+        return listOf(Array.from(byId.values()).slice(0, MAX_CHANNELS));
+      });
     },
     async stream(key: string, signal: AbortSignal) {
       const channel = CHANNEL_RE.exec(key);
@@ -725,7 +714,7 @@ export function open(entry: SourceEntry): Source {
       const fresh = await ask(type, vid, signal);
       const slot = `q:${type}/${vid}`;
       forget(id, slot);
-      void memoRecent(id, slot, () => Promise.resolve(fresh));
+      void memoRecent(id, slot, undefined, () => Promise.resolve(fresh));
       // A channel plays the add-on's first stream.
       const hit = channel ? fresh[0] : fresh.find((o) => o.candidate.key === key);
       if (!hit) throw new StreamError('not-found', 'The add-on no longer offers this stream.');

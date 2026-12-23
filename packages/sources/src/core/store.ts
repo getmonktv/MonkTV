@@ -8,7 +8,7 @@ import { SourceError } from '../types';
 import type { SourceErrorReason } from '../types';
 import { unblock } from './http';
 import { SealTable } from './url';
-import { abortError, pacer, shared } from './util';
+import { abortError, kept, pacer } from './util';
 
 const MANIFEST = 'keys';
 /** The user's guide shift of a source (minutes), stored under it: a new link for the source keeps it. */
@@ -27,6 +27,8 @@ export interface State {
   /** The keys memoRecent keeps, the oldest forgotten. */
   recent?: Lru<string, true>;
 }
+/** Where refusals of a source's guide download are kept: one says nothing about the login the rest of it uses. */
+export const guideScope = (id: string): string => `${id}:guide`;
 const states = new Map<string, State>();
 /** Removed ids: a find or a stream still running must not write them back. */
 const removed = new Set<string>();
@@ -235,7 +237,7 @@ export async function secretSet(id: string, value: unknown, name = ''): Promise<
 /** Credentials taken out of stored links (`core/url` seal). Loaded once per source; a value keeps its place while a
  *  stored row refers to it. */
 export function sealTable(id: string): Promise<SealTable> {
-  return memo(id, 'vals', async () => new SealTable(await secretGet<string[]>(id, 'vals')));
+  return memo(id, 'vals', undefined, async () => new SealTable(await secretGet<string[]>(id, 'vals')));
 }
 
 /** Stores the table; the rows that refer to it are saved after it. */
@@ -245,7 +247,7 @@ export function saveSealTable(id: string, t: SealTable): Promise<void> {
 
 /** The source's main secret (its login or link), read once; a SourceError (`reason`, `missing`) when none is stored. */
 export async function saved<T>(id: string, reason: SourceErrorReason, missing: string): Promise<T> {
-  const v = await memo(id, 'saved', () => secretGet<T>(id));
+  const v = await memo(id, 'saved', undefined, () => secretGet<T>(id));
   if (!v) throw new SourceError(reason, missing);
   return v;
 }
@@ -276,22 +278,16 @@ export async function wipe(id: string, reuse = false): Promise<void> {
   await platform.secrets.del(secretKey(id, ''));
   await platform.kv.del(kvKey(id, MANIFEST));
   unblock(id);
+  unblock(guideScope(id));
   forget(id);
   states.delete(id);
   if (reuse) removed.delete(id);
 }
 
-/** Loads once per source and key; `forget` drops it after a sync wrote new data. A `load` that ends with its caller's
- *  signal needs that `signal`: the others waiting for it then load again instead of failing with it. */
-export function memo<T>(id: string, key: string, load: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  const s = state(id),
-    c = s.cache;
-  const kept = c.get(key) as Promise<T> | undefined;
-  if (kept) return signal ? shared(kept, signal, () => memo(id, key, load, signal)) : kept;
-  const p = load();
-  c.set(key, p);
-  p.then(undefined, () => c.delete(key));
-  return p;
+/** Loads once per source and key (`kept`); `forget` drops it after a sync wrote new data. `signal`: the one `load` ends
+ *  with, if any. */
+export function memo<T>(id: string, key: string, signal: AbortSignal | undefined, load: () => Promise<T>): Promise<T> {
+  return kept(state(id).cache as Map<string, Promise<T>>, key, signal, load);
 }
 
 /** Titles whose answers a source keeps (a series' episodes, an add-on's streams and subtitles): Back to a title or
@@ -299,10 +295,15 @@ export function memo<T>(id: string, key: string, load: () => Promise<T>, signal?
 const RECENT = 10;
 
 /** `memo` of a title's answer: past RECENT titles of the source, the oldest one's is forgotten. */
-export function memoRecent<T>(id: string, key: string, load: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+export function memoRecent<T>(
+  id: string,
+  key: string,
+  signal: AbortSignal | undefined,
+  load: () => Promise<T>,
+): Promise<T> {
   const s = state(id);
   (s.recent || (s.recent = lru(RECENT, { drop: (k) => forget(id, k) }))).set(key, true);
-  return memo(id, key, load, signal);
+  return memo(id, key, signal, load);
 }
 
 /** Drops one cached value (only while it is still `only`, when given), or all of a source. */

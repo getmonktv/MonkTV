@@ -18,6 +18,7 @@ export {
   lists,
   profiles,
   adultShown,
+  onAdultShown,
   openGroups,
   openGroup,
   closeGroup,

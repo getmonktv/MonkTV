@@ -23,7 +23,6 @@ import {
   Text,
   createListFocus,
   themed,
-  useUi,
   type GridCellArgs,
   type ListFocus,
 } from '../../ui';
@@ -157,7 +156,6 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         emptyText={missing || grid.failed ? t.failed : t.empty}
         more={grid.more}
         onMore={grid.onMore}
-        end={frame.bottom}
       />
     </View>
   );
@@ -188,12 +186,10 @@ interface GridAreaProps<T> {
   onMore(): void;
   /** Scrolls with the grid (phones: the page above it). */
   header?: ReactElement;
-  /** See PosterGrid (`Frame.bottom`). */
-  end: number;
 }
 
 export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
-  const u = useUi();
+  const { u, bottom } = useFrame();
   const t = useStrings(strings);
   const inset = u.gutter;
   const { items, cols, cell, posterH, rowH, id } = p;
@@ -293,7 +289,7 @@ export function GridArea<T extends Title>(p: GridAreaProps<T>): ReactElement {
           inset={inset}
           header={p.header}
           footer={more}
-          end={p.end}
+          end={bottom}
           testID={`${id}-grid`}
         />
       </Appear>

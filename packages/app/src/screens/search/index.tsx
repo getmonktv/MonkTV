@@ -377,56 +377,48 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   if (query && !none) asked.current = true;
   const live = useLive(undefined, false, asked.current);
   const liveNow = useLatest(live);
-  const [progs, setProgs] = useState<{ q: string; outcome: Outcome<Programmes> } | undefined>(undefined);
-  const progRunner = useMemo(
-    () =>
-      createSearchRunner<Programmes>({
-        run: (q, signal) =>
-          programmeQuery(q)
-            ? searchProgrammes(liveNow.current.data.sources, liveNow.current.all, q, nowSec(), signal)
-            : Promise.resolve({ onNow: [], later: [] }),
-        onResult: (q, outcome) => setProgs({ q, outcome }),
-      }),
-    [],
-  );
+  // The guides changed (one arrived, a sync): searched again.
+  const guides = live.data.sources.map((d) => (d.guide === undefined ? 'u' : d.guide ? 'g' : 'n')).join('');
+  const [progs, setProgs] = useState<{ q: string; v: Programmes } | undefined>(undefined);
+  useEffect(() => {
+    if (!query || !programmeQuery(query)) return undefined;
+    const ctl = new AbortController();
+    const { data, all } = liveNow.current;
+    const done = (v: Programmes): void => {
+      if (!ctl.signal.aborted) setProgs({ q: query, v });
+    };
+    searchProgrammes(data.sources, all, query, nowSec(), ctl.signal).then(done, () => done({ onNow: [], later: [] }));
+    return () => ctl.abort();
+  }, [query, guides, live.all]);
   // Channels: the stored lists, read with pauses (no list in memory); their programmes on now are read with them.
   const [chans, setChans] = useState<{ q: string; v: readonly ChannelMatch[] } | undefined>(undefined);
-  const chanRunner = useMemo(
-    () =>
-      createSearchRunner<readonly ChannelMatch[]>({
-        run: async (q, signal) => {
-          // A category's own come first: more are asked for, so that they are among them.
-          const limit = scopeNow.current.cat ? CHANNEL_LIMIT * 3 : CHANNEL_LIMIT;
-          const found = await searchChannels(liveNow.current.all, q, limit, signal);
-          const by = new Map<Guide, string[]>();
-          for (const m of found) {
-            const g = liveNow.current.data.sources.find((d) => d.source === m.row.source)?.guide;
-            if (g) by.set(g, (by.get(g) ?? []).concat([m.row.channel.id]));
-          }
-          await Promise.all(Array.from(by, ([g, ids]) => g.load(ids)));
-          return found;
-        },
-        onResult: (q, outcome) => setChans({ q, v: 'value' in outcome ? outcome.value : [] }),
-      }),
-    [],
-  );
-  // The guides changed (one arrived, a sync): the programmes are searched again.
-  const guides = live.data.sources.map((d) => (d.guide === undefined ? 'u' : d.guide ? 'g' : 'n')).join('');
   useEffect(() => {
-    const q = textNow.current.trim();
-    if (q) progRunner.now(q);
-  }, [guides, live.all, progRunner]);
-  useEffect(() => {
-    const q = textNow.current.trim();
-    if (q && live.data.loaded) chanRunner.now(q);
-  }, [guides, live.all, live.data.loaded, chanRunner]);
-  useEffect(() => () => chanRunner.dispose(), [chanRunner]);
+    if (!query || !live.data.loaded) return undefined;
+    const ctl = new AbortController();
+    const { data, all } = liveNow.current;
+    const find = async (): Promise<readonly ChannelMatch[]> => {
+      // A category's own come first: more are asked for, so that they are among them.
+      const limit = scopeNow.current.cat ? CHANNEL_LIMIT * 3 : CHANNEL_LIMIT;
+      const found = await searchChannels(all, query, limit, ctl.signal);
+      const by = new Map<Guide, string[]>();
+      for (const m of found) {
+        const g = data.sources.find((d) => d.source === m.row.source)?.guide;
+        if (g) by.set(g, (by.get(g) ?? []).concat([m.row.channel.id]));
+      }
+      await Promise.all(Array.from(by, ([g, ids]) => g.load(ids)));
+      return found;
+    };
+    const done = (v: readonly ChannelMatch[]): void => {
+      if (!ctl.signal.aborted) setChans({ q: query, v });
+    };
+    find().then(done, () => done(NO_CHANNELS));
+    return () => ctl.abort();
+  }, [query, guides, live.all, live.data.loaded]);
   useEffect(() => {
     const q = textNow.current.trim();
     if (q && !(lastResult && lastResult.catalog === catalog && lastResult.q === q)) runner.now(q);
     return () => runner.dispose();
   }, [runner, catalog]);
-  useEffect(() => () => progRunner.dispose(), [progRunner]);
   // Another type's scope: its own search, once (the answer shown was the other type's, or everything's).
   const resultNow = useLatest(result);
   useEffect(() => {
@@ -440,10 +432,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     (v: string) => {
       setText(v);
       runner.input(v);
-      progRunner.input(v);
-      chanRunner.input(v);
     },
-    [runner, progRunner, chanRunner],
+    [runner],
   );
 
   // ── Results ──
@@ -518,7 +508,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
   const withGuide = live.data.sources.some((d) => d.guide !== null);
   const guideAsked = !!query && programmeQuery(query) && withGuide && !none;
-  const progsNow = progs && progs.q === query && 'value' in progs.outcome ? progs.outcome.value : undefined;
+  const progsNow = progs && progs.q === query ? progs.v : undefined;
   const searchingGuide = guideAsked && (!progsNow || !live.data.loaded);
   const onNow = guideAsked && progsNow ? progsNow.onNow : NO_PROGS;
   const later = guideAsked && progsNow ? progsNow.later : NO_PROGS;
@@ -610,18 +600,15 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     ruleNow.current.remember(q, foundNow.current());
     jump.current = !u.stacked;
     runner.now(q);
-    progRunner.now(q);
-  }, [runner, progRunner, u.stacked]);
+  }, [runner, u.stacked]);
   const pickRecent = useCallback(
     (q: string) => {
       jump.current = !u.stacked;
       setText(q);
       ruleNow.current.remember(q, undefined);
       runner.now(q);
-      progRunner.now(q);
-      chanRunner.now(q);
     },
-    [runner, progRunner, chanRunner, u.stacked],
+    [runner, u.stacked],
   );
   // A phrase spoken, or typed on a phone, is searched at once, as if typed here and submitted.
   const searchNow = useCallback(
@@ -1158,7 +1145,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         onReset={() => onFilters(NO_FILTERS)}
         more={grid.more}
         onMore={grid.onMore}
-        end={frame.bottom}
         header={u.stacked ? header : undefined}
       />
     ) : undefined;

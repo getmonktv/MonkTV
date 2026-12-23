@@ -40,7 +40,6 @@ import {
   Group,
   Icon,
   Line,
-  Mark,
   PhoneInput,
   Pressable,
   QrCode,
@@ -61,6 +60,7 @@ import {
   type Ui,
   surface,
   SyncLine,
+  SyncRing,
   Pulse,
   Skel,
   DialogActions,
@@ -383,7 +383,7 @@ const RowText = memo(function RowText({
         <Icon name="chevron-right" size={st.chevron} color={color.ash} />
         {line.sync ? (
           <View style={{ marginLeft: u.size(8, 12) }}>
-            <Mark mood="drawing" size={u.size(16, 24)} />
+            <SyncRing />
           </View>
         ) : null}
       </View>
@@ -599,7 +599,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               maxWidth: u.stacked ? undefined : u.px(720),
             }}
           >
-            <Mark mood="drawing" size={u.size(16, 24)} />
+            <SyncRing />
             <View style={{ flex: 1, marginLeft: u.size(8, 12) }}>
               <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
             </View>

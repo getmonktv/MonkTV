@@ -196,7 +196,7 @@ export function App(): ReactElement {
       // An add-on site's Install button: its add form, filled, over Settings › Sources, where Add lands as it does
       // from there; Add stays the user's. What was playing stops, as for a launcher card: a player left under the
       // form would play on unseen.
-      const links = openOncePicked<string>(profiles, (url) => {
+      const links = openOncePicked(profiles, (url) => {
         void player.stop();
         nav.drop('player');
         openSettings({ page: 'sources' });

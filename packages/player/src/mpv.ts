@@ -267,6 +267,7 @@ export function Video(
             position: now.at,
             audio: now.audio,
             text: now.text,
+            audioId: now.audioId,
             ...(p.controls ? { controls: p.controls } : {}),
           });
           if (p.textId !== null) show('sid', p.textId); // sub-add needs a loaded file
@@ -340,8 +341,8 @@ export function Video(
         h = pic?.['demux-h'];
       if (w && h) setNatural((n) => (n?.width === w && n.height === h ? n : { width: w, height: h }));
       const sel = all.find((t) => t.type === 'audio' && t.selected);
-      if (now.loaded)
-        ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });
+      now.audioId = sel && String(sel.id);
+      if (now.loaded) ev({ type: 'tracks', audio: now.audio, text: now.text, audioId: now.audioId });
     },
     onCache: ({ nativeEvent: { json } }) => {
       try {

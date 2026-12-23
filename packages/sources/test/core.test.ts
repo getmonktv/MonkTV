@@ -959,14 +959,14 @@ describe('stored lists', () => {
 
   it("a title's answer (a series' episodes) is kept for the last 10 titles of a source", async () => {
     const id = 'src_memo_recent';
-    for (let i = 0; i < 11; i++) await memoRecent(id, `si:${i}`, async () => [i]);
-    await memoRecent(id, 'si:1', async () => [-1]);
-    await memoRecent(id, 'si:11', async () => [11]);
+    for (let i = 0; i < 11; i++) await memoRecent(id, `si:${i}`, undefined, async () => [i]);
+    await memoRecent(id, 'si:1', undefined, async () => [-1]);
+    await memoRecent(id, 'si:11', undefined, async () => [11]);
     const keys = Array.from(state(id).cache.keys()).sort();
     expect(keys).toHaveLength(10);
     expect(keys).not.toContain('si:0');
     expect(keys).not.toContain('si:2');
-    expect(await memoRecent(id, 'si:1', async () => [-1])).toEqual([1]);
+    expect(await memoRecent(id, 'si:1', undefined, async () => [-1])).toEqual([1]);
     await removeSource(id);
   });
 

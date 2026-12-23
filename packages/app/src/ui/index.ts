@@ -72,7 +72,7 @@ export { ScrollPage, ringRoom } from './ScrollPage';
 export { IconButton } from './IconButton';
 export { Chip, FilterChip, chipHeight } from './Chip';
 export { Progress } from './Progress';
-export { SyncLine, SyncNote } from './SyncProgress';
+export { SyncLine, SyncNote, SyncRing } from './SyncProgress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
 export { Poster, asTitle, noteScroll, posterOf } from './Poster';
@@ -80,7 +80,7 @@ export { Fade, HeroArt, HeroFades, StatusFade } from './HeroArt';
 export { FocusList } from './FocusList';
 export { ReorderList, carried } from './ReorderList';
 export { SealNumber } from './SealNumber';
-export { Line, LineLook, SettingSwitch, Switch, lineStyles } from './Line';
+export { Line, LineBox, LineLook, SettingSwitch, Switch, lineStyles } from './Line';
 export { Group, Rule, Section, useRowFrame } from './Group';
 export {
   Actions,

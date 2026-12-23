@@ -230,7 +230,6 @@ final class AvPlayerView: ExpoView, OpenStream {
     loaded = true
     sendTracks() // before 'playing', or the app picks a subtitle file without knowing the film's own tracks
     onState(["state": "playing"])
-    sendTracks() // once more: which audio plays is read only after it (mpv.ts)
   }
 
   private func controlChanged() {

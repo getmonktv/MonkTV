@@ -183,19 +183,22 @@ export interface ProfilesStore extends StoreApi<ProfilesState> {
 /** Opens what comes from outside the app (an add-on site's link) in the profile in use. While "Who's watching?" asks, the
  *  newest one waits for the choice, as the pages start over for another profile; it is dropped when the profile chosen
  *  has no Settings (a kids one, or one on its first run). */
-export function openOncePicked<T>(profiles: ProfilesStore, open: (x: T) => void): { give(x: T): void; stop(): void } {
-  let waiting: { x: T } | undefined;
+export function openOncePicked(
+  profiles: ProfilesStore,
+  open: (url: string) => void,
+): { give(url: string): void; stop(): void } {
+  let waiting: string | undefined;
   const stop = profiles.subscribe((s) => {
     if (s.picking || !waiting) return;
-    const { x } = waiting;
+    const url = waiting;
     waiting = undefined;
     const { kids, setup } = currentOf(s);
-    if (!kids && !setup) open(x);
+    if (!kids && !setup) open(url);
   });
   return {
-    give(x) {
-      if (profiles.getState().picking) waiting = { x };
-      else open(x);
+    give(url) {
+      if (profiles.getState().picking) waiting = url;
+      else open(url);
     },
     stop,
   };

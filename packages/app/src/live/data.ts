@@ -11,8 +11,8 @@ import { nav, type ScreenId } from '../nav';
 import { messageTone, player, playStrings } from '../play';
 import {
   adultShown,
+  onAdultShown,
   openGroups,
-  profiles,
   settings,
   sources,
   user,
@@ -170,15 +170,8 @@ export function startLive(): void {
     if (s.entries !== prev.entries || (prev.syncing && prev.syncing !== s.syncing) || s.guides !== prev.guides)
       void reload();
   });
-  // Adult content shown or hidden (the switch, a kids profile): sources that are all adult come or go.
-  let adult = adultShown();
-  const onAdult = (): void => {
-    if (adultShown() === adult) return;
-    adult = !adult;
-    void reload();
-  };
-  settings.subscribe(onAdult);
-  profiles.subscribe(onAdult);
+  // Sources that are all adult come or go.
+  onAdultShown(() => void reload());
   // A new favourite or recent channel: where it is.
   user.subscribe((s, prev) => {
     if (s.entries === prev.entries) return;
