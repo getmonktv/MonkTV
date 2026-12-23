@@ -389,24 +389,21 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
   });
   h.on(Hls.Events.LEVEL_UPDATED, report);
   h.on(Hls.Events.BUFFER_APPENDED, report);
-  const tracks = () =>
+  // Apart: hls.js lists the audio first, while its subtitles are still none, and the gate picks from the first list.
+  const audio = () => state({ audio: h.audioTracks.map(renditionOf), audioId: String(h.audioTrack) });
+  const text = () =>
     state({
-      audio: h.audioTracks.map(renditionOf),
       text: h.subtitleTracks.map(renditionOf).concat(side.list),
-      audioId: String(h.audioTrack),
       textId: side.current ?? (h.subtitleTrack >= 0 ? String(h.subtitleTrack) : null),
     });
   h.on(Hls.Events.ERROR, (_e, d) => {
     if (d.fatal) failed(hlsFailure(d));
   });
-  for (const ev of [
-    Hls.Events.AUDIO_TRACKS_UPDATED,
-    Hls.Events.SUBTITLE_TRACKS_UPDATED,
-    Hls.Events.AUDIO_TRACK_SWITCHED,
-    Hls.Events.SUBTITLE_TRACK_SWITCH,
-  ])
-    h.on(ev, tracks);
-  if (side.list.length) on(v, 'loadedmetadata', tracks);
+  h.on(Hls.Events.AUDIO_TRACKS_UPDATED, audio);
+  h.on(Hls.Events.AUDIO_TRACK_SWITCHED, audio);
+  h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, text);
+  h.on(Hls.Events.SUBTITLE_TRACK_SWITCH, text);
+  if (side.list.length) on(v, 'loadedmetadata', text); // a stream without subtitles of its own sends neither
   h.subtitleDisplay = false; // its track is read (mode 'hidden'), not drawn: MonkTV draws the lines
   h.loadSource(stream.url);
   h.attachMedia(v);
@@ -433,7 +430,7 @@ function hls(Hls: typeof HlsType, { v, stream, side, on, state, report, failed }
       side.select(id, second);
       const mine = [id, second].find((x) => x !== null && !isFile(x));
       h.subtitleTrack = mine !== undefined ? Number(mine) : -1;
-      tracks();
+      text();
     },
   };
 }

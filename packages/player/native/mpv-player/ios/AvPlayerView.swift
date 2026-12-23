@@ -208,7 +208,6 @@ final class AvPlayerView: ExpoView, OpenStream {
       if let g = self.legible { it.select(nil, in: g) }
       self.checked = true
       self.maybeLoaded()
-      self.sendTracks()
     }
     #if os(tvOS)
     // The TV switches to the video's frame rate and dynamic range (when the user allows it in Settings).
@@ -229,7 +228,9 @@ final class AvPlayerView: ExpoView, OpenStream {
     let video = item?.tracks.contains { $0.assetTrack?.mediaType == .video } ?? false
     guard shown.isReadyForDisplay || (!video && player.timeControlStatus == .playing) else { return }
     loaded = true
+    sendTracks() // before 'playing', or the app picks a subtitle file without knowing the film's own tracks
     onState(["state": "playing"])
+    sendTracks() // once more: which audio plays is read only after it (mpv.ts)
   }
 
   private func controlChanged() {
