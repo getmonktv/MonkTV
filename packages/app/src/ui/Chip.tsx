@@ -98,6 +98,8 @@ export function FilterChip(p: {
   on?: boolean;
   chevron?: boolean;
   close?: boolean;
+  /** Alone in its row: the label is cut only where the row ends. */
+  alone?: boolean;
   onPress(): void;
   /** Remote focus: a sideways row brings the chip into view. */
   onFocus?(): void;
@@ -142,7 +144,11 @@ export function FilterChip(p: {
                 <Icon name={p.icon} size={u.size(16, 22)} color={fg} />
               </View>
             ) : null}
-            <Text variant="button" numberOfLines={1} style={{ maxWidth: u.size(180, 320), color: fg }}>
+            <Text
+              variant="button"
+              numberOfLines={1}
+              style={[p.alone ? { flexShrink: 1 } : { maxWidth: u.size(180, 320) }, { color: fg }]}
+            >
               {p.label}
             </Text>
             {p.chevron || p.close ? (

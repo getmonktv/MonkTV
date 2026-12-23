@@ -1072,11 +1072,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           marginBottom: u.size(8, 4),
         }}
       >
-        <FocusGroup focusKey={`${SCOPE}-row`}>
+        <FocusGroup focusKey={`${SCOPE}-row`} style={{ flexShrink: 1 }}>
           <FilterChip
             id={SCOPE}
             on
             close
+            alone
             label={scopeName(scope)}
             a11y={t.removeScope.replace('{scope}', scopeName(scope))}
             onPress={() => changeScope(ALL)}
