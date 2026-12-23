@@ -348,11 +348,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         () => {
           if (ctl.signal.aborted) return;
           loading.current.delete(row.id);
-          // A row that fails goes away; one that already has titles keeps them.
-          setData((d) => ({
-            ...d,
-            [row.id]: { titles: d[row.id]?.titles ?? [], page, done: true, failed: !d[row.id]?.titles.length },
-          }));
+          // A row that fails goes away; one that already has titles keeps them, and its end asks for the page again.
+          setData((d) =>
+            d[row.id]?.titles.length ? d : { ...d, [row.id]: { titles: [], page, done: true, failed: true } },
+          );
         },
       );
     },
