@@ -2,6 +2,24 @@
 
 <!-- releases -->
 
+## [0.4.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.3.0-alpha...v0.4.0-alpha) - 2026-12-27
+
+- Skip intro and Next episode over the credits on Samsung and LG TVs too, for every series and film, and MDBList lists on Home by @orls0xF ([0fb769d](https://github.com/getmonktv/MonkTV/commit/0fb769d81d5907502d371be3360f8a4082e7e6bf))
+- An episode still to air shows a calendar and its day, "10 Jan 2027", no longer a sentence by @orls0xF ([9db165a](https://github.com/getmonktv/MonkTV/commit/9db165a1314d916c04ee2c06c4c4e4d0d20eed58))
+- On a TV used with a pointer, pressing Add no longer lands in another section of Settings by @orls0xF ([456ff9d](https://github.com/getmonktv/MonkTV/commit/456ff9db6186169450f830252424f92a0245df38))
+- Shorter words everywhere, in Italian and in English: a symbol, a date or one word where there was a sentence by @orls0xF ([60d0d21](https://github.com/getmonktv/MonkTV/commit/60d0d21324b929940be9c75b545dfb9639313bbc))
+- Tests: a featured title may be still to come, and a panel's sync may already be at its films by @orls0xF ([6f515cd](https://github.com/getmonktv/MonkTV/commit/6f515cd56cdcd9bffeb717ae3c21840358de1c4a))
+- In a channel's schedule, the title of the programme on air is read whole by @orls0xF ([47fe58b](https://github.com/getmonktv/MonkTV/commit/47fe58b52d4207e1fbdc7e5cd353c9c0e7902f82))
+- Sport can be narrowed to one competition, and shows every logo by @orls0xF ([8bbeaa1](https://github.com/getmonktv/MonkTV/commit/8bbeaa1ecb5f591fa17c2697cd8c5522ec990638))
+- On a phone, less searching around: the filters you set come first, a synopsis opens with a tap, and the search field has its × by @orls0xF ([c4d4d19](https://github.com/getmonktv/MonkTV/commit/c4d4d196022cb45fa0cb2756fecb3fb6e3f03be1))
+- The Library's filters say what is set by @orls0xF ([f5bf0a1](https://github.com/getmonktv/MonkTV/commit/f5bf0a124120f7a80c00895eafffd90ba4c400b1))
+- In the player, a source still loading says how far it is by @orls0xF ([0d32383](https://github.com/getmonktv/MonkTV/commit/0d3238365ffdd5c80adf5e34732e7b605e1bbee8))
+- On a TV, every link and key can be typed on the phone: a source's guide, TorrServer, the TMDB key and a Home row too by @orls0xF ([cfd056a](https://github.com/getmonktv/MonkTV/commit/cfd056a0643bb69015ce218c37c1514f13e639e4))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.3.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.2.0-alpha...v0.3.0-alpha) - 2026-12-23
 
 - Skip intro and Next episode over the credits on the desktop app: it asks IntroDB, as phones do by @edomod ([bb17bf4](https://github.com/getmonktv/MonkTV/commit/bb17bf42866ef485551f48c68128bcad6206b2dc))
