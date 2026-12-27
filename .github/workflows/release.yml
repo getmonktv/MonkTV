@@ -151,23 +151,41 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.prepare.outputs.tag }}' }
         run: gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file dl/notes/notes.md --latest=false
 
-  # Each file as soon as it is there: one that is missing comes with the next attempt (retry.yml). The README's links go
-  # to the latest release: this one only once it has every file.
+  # The Mac's file, and the iPhone's and Apple TV's, each as soon as it is there: one that is missing comes with the next
+  # attempt (retry.yml).
+  publish-mac:
+    needs: [prepare, publish, mac]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env:
+      { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.prepare.outputs.tag }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: MonkTV-macos, path: files }
+      - run: gh release upload "$TAG" files/* --clobber
+
   publish-apple:
-    if: always() && inputs.version != '' && needs.publish.result == 'success'
-    needs: [prepare, publish, apple, mac]
+    if: always() && needs.publish.result == 'success'
+    needs: [prepare, publish, apple]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env:
+      { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.prepare.outputs.tag }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'MonkTV-{ios,tvos}', path: files, merge-multiple: true }
+      - run: if ls files/*; then gh release upload "$TAG" files/* --clobber; fi
+
+  # The README's links go to the latest release: this one only once it has every file.
+  latest:
+    needs: [prepare, apple, publish-mac, publish-apple]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'MonkTV-{ios,tvos,macos}', path: files, merge-multiple: true }
-      - env:
+      - run: gh release edit "$TAG" --latest
+        env:
           {
             GH_TOKEN: '${{ github.token }}',
             TAG: '${{ needs.prepare.outputs.tag }}',
             GH_REPO: '${{ github.repository }}',
-            ALL: "${{ needs.apple.result == 'success' && needs.mac.result == 'success' }}",
           }
-        run: |
-          if ls files/*; then gh release upload "$TAG" files/* --clobber; fi
-          if [ "$ALL" = true ]; then gh release edit "$TAG" --latest; fi
