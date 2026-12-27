@@ -49,7 +49,7 @@ form.onsubmit=function(e){
   inputs.forEach(function(el){values[el.name]=el.value;});
   sent=true;sync();
   var x=new XMLHttpRequest();x.open('POST',location.pathname);x.setRequestHeader('Content-Type','application/json');
-  x.onload=function(){if(x.status===200){say('✓ '+C.texts.sent);}else{sent=false;sync();say(C.texts.failed);}};
+  x.onload=function(){if(x.status===200){say('\\u2713 '+C.texts.sent);}else{sent=false;sync();say(C.texts.failed);}};
   x.onerror=function(){sent=false;sync();say(C.texts.failed);};
   x.send(JSON.stringify({values:values}));
 };
