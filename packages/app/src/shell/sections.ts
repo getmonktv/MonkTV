@@ -33,7 +33,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'tv', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'tv' },
   { id: 'sports', icon: 'sport', symbol: 'sportscourt.fill', screen: 'sports' },
   { id: 'library', icon: 'bookmark', symbol: 'bookmark.fill', screen: 'library' },
-  { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
+  { id: 'settings', icon: 'gear', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 /** A phone's Browse: Movies and Series on one page (screens/browse, no `type`). */
 const BROWSE: Section = { id: 'browse', icon: 'browse', symbol: 'square.grid.2x2.fill', screen: 'browse' };

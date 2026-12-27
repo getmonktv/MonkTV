@@ -398,6 +398,14 @@ test.describe('phone', () => {
       await shot(page, 'N3-phone-pull-armed', false);
     });
     await expect(page.getByTestId('screen-search')).toBeVisible();
+    // The keyboard is up. The × empties the field and stays on it.
+    const field = page.getByTestId('search-input');
+    await expect(field).toBeFocused();
+    await expect(page.getByTestId('search-input-clear')).toHaveCount(0);
+    await field.fill('zz');
+    await page.getByTestId('search-input-clear').click();
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
     await expect(page.getByTestId('search-scope')).toHaveCount(0);
     // From Browse's Series: Search on Series.
     await page.getByTestId('menu-browse').click();

@@ -5,7 +5,20 @@ import { Linking, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { config } from '../../config';
 import { useStrings } from '../../i18n';
-import { Button, Header, KeyboardRoom, ScrollPage, color, useUi, type HeaderProps, type Ui } from '../../ui';
+import {
+  Button,
+  Focusable,
+  Header,
+  KeyboardRoom,
+  Ring,
+  ScrollPage,
+  Switch,
+  color,
+  ringRoom,
+  useUi,
+  type HeaderProps,
+  type Ui,
+} from '../../ui';
 import { strings as playerStrings } from '../player/strings';
 import { useFrame } from '../../shell/screen';
 
@@ -128,5 +141,46 @@ export function AppButton({ testID }: { testID: string }): ReactElement | null {
         onPress={() => void Linking.openURL(url).catch(() => undefined)}
       />
     </View>
+  );
+}
+
+/** A control at a row's end: room for the row's ring and its own, so the row's focus never runs over it. */
+export const asideStyle = (u: Ui): ViewStyle => ({
+  alignSelf: 'center',
+  marginLeft: 2 * ringRoom(u) + u.size(8, 16),
+  marginRight: u.size(16, 32),
+});
+
+/** The switch at the end of a row that opens something else. */
+export function AsideSwitch({
+  id,
+  label,
+  on,
+  onPress,
+}: {
+  id: string;
+  label: string;
+  on: boolean;
+  onPress(): void;
+}): ReactElement {
+  const u = useUi();
+  return (
+    <Focusable
+      focusKey={id}
+      testID={id}
+      role="switch"
+      checked={on}
+      label={label}
+      lift={false}
+      style={{ ...asideStyle(u), minWidth: 44, minHeight: 44, justifyContent: 'center' }}
+      onPress={onPress}
+    >
+      {(focused) => (
+        <View>
+          <Switch on={on} />
+          <Ring u={u} radius={u.radius.pill} on={focused} />
+        </View>
+      )}
+    </Focusable>
   );
 }

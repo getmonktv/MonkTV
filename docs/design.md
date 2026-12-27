@@ -560,7 +560,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Stepper and Choice** (the player's panels, Settings' subtitle appearance): as Segmented.
 - **Text field**: raised, placeholder text2 · ring; typing: surface fill and a 1.5 px text edge. A link field wraps a
   long link over up to four lines (the box grows; one line on tvOS and Vega, which cannot) and drops every space and
-  line break as it is typed or pasted. Return never submits (Interaction › Forms). **Big** (`big`, a page's one
+  line break as it is typed or pasted. Return never submits (Interaction › Forms). A search field with something in it has a × that empties it. **Big** (`big`, a page's one
   answer: the first run's name): no box; what is typed in the display type (30 pt / 64 px, Allo 700, text colour),
   centred on phones and left-aligned on wide screens, the placeholder text2; under it the page title's brush rule
   (`rule.svg`, its width, 12 pt / 10 px), text2 at rest and text while focused or typing; on TVs a 1 px line instead,
@@ -681,7 +681,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **The title page opens complete**. Its first frame draws, in their final places, all that is known: the card's
   backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the actions; what comes
   later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the logo), so nothing
-  moves. The title the user rests on (a TV card focused at rest, a card a finger holds) or opens starts its detail,
+  moves. The synopsis takes four lines; a tap or a click shows all of it (TVs show it on the paused video). The title the user rests on (a TV card focused at rest, a card a finger holds) or opens starts its detail,
   backdrop and logo at once, so on a TV the page usually opens with them all. A phone, a tablet or a mouse rests on no
   card: the cards in view once the page and its rows stop scrolling (at most 8 a row) start their backdrop and (by
   night) logo, so a tap usually opens the page with them.
@@ -794,7 +794,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   a category's page opens under its own bar (Back and its name), without the words.
 - **Browse and Search follow one rule**: with no filter set, rows (Browse: the billboard, then its rows; Search: its
   Discover rows); once any filter or sort is chosen (Popular picked by hand too), one endless grid of what matches, no
-  billboard. Clear filters × (the first chip once one is set) brings the rows back. The filter chips are the only
+  billboard. Clear filters × (the first chip once one is set; on phones the × alone, the set chips right after it) brings the rows back. The filter chips are the only
   way in: no Filters button. A typed query hides the chips and shows its results; the filters come back with them.
 - **Wide screens and TVs**: the rail (or the Cards layout's top bar) unchanged: Search, Home, Movies, Series, TV,
   Library, Settings.
@@ -811,7 +811,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   scopes it): every page of a section's root, empty or not (an empty Library tab, My lists, a TV category's channels
   or guide), with the device's own overscroll (iOS's rubber band and a tick at the threshold, Android's stretch).
   Never in a pushed page, the player, a sheet or a dialog, and no search field or button at the top of pages. TVs and
-  wide screens have no pull-down: their Search is everything's. Told once.
+  wide screens have no pull-down: their Search is everything's. The keyboard opens with it. Told once.
 
 ## Interaction
 

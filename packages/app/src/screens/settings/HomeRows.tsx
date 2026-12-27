@@ -46,7 +46,7 @@ import { genreName } from '../../i18n/genres';
 import { strings as homeStrings } from '../home/strings';
 import { SERVICES_ROW, builtInRows, homeOrder, orderWith } from '../home/model';
 import { defaultRowName, yearChoices, yearsLabel, type Years } from './model';
-import { FormPage, after } from './controls';
+import { AsideSwitch, FormPage, after } from './controls';
 import { useAddonRows } from '../home/addons';
 import { useHintToast } from '../../shell/hints';
 import { ORDER_HINT, type Go } from './Sources';
@@ -90,7 +90,7 @@ export function useHomeRows(): HomeRow[] {
 /** A row's name, and "Yours" or "Hidden". */
 function RowName({ row, t }: { row: HomeRow; t: SettingsStrings }): ReactElement {
   const u = useUi();
-  const note = row.hidden ? t.hiddenRow : row.custom ? t.yours : '';
+  const note = row.custom ? t.yours : '';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <Text
@@ -145,6 +145,11 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
     saveHome({ order });
     after(() => void setFocus(`home-row-${order.indexOf(r.id)}`));
   };
+  const toggle = (r: HomeRow): void => {
+    const was = settings.getState().home.hidden ?? [];
+    const hidden = r.hidden ? was.filter((x) => x !== r.id) : was.concat(r.id);
+    saveHome({ hidden: hidden.length ? hidden : undefined });
+  };
   const remove = (r: HomeRow): void => {
     const home = settings.getState().home;
     saveHome({
@@ -176,6 +181,14 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
         label={(r) => r.name}
         dim={(r) => r.hidden}
         renderBody={(r) => <RowName row={r} t={t} />}
+        renderAside={(r, i) => (
+          <AsideSwitch
+            id={`home-row-${i}-on`}
+            label={t.useLabel.replace('{name}', r.name)}
+            on={!r.hidden}
+            onPress={() => toggle(r)}
+          />
+        )}
         onPress={(_r, i) => setOpen(i)}
         onMove={(r, to) => {
           const ids = rows.map((x) => x.id);
@@ -208,9 +221,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
               testID="home-hide"
               onPress={() => {
                 setOpen(undefined);
-                const was = settings.getState().home.hidden ?? [];
-                const hidden = row.hidden ? was.filter((x) => x !== row.id) : was.concat(row.id);
-                saveHome({ hidden: hidden.length ? hidden : undefined });
+                toggle(row);
                 after(() => void setFocus(`home-row-${open}`));
               }}
             />
@@ -574,9 +585,10 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
               { id: 'wide', label: t.wide, testID: 'row-style-wide' },
             ]}
           />
-          <View style={{ height: gap }} />
+          <Section label={t.rowName} />
           <TextField
             label={t.rowName}
+            hideLabel
             value={rowName}
             onChangeText={(v) => {
               setName(v);

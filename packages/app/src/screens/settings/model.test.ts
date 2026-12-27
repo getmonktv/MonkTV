@@ -290,9 +290,11 @@ describe('the custom row form', () => {
       provider: { id: 8, region: 'IT' },
       sort: 'rated',
     };
-    expect(defaultRowName(d, { provider: 'Netflix', genre: 'Comedy' }, 'en')).toBe('Netflix · Comedy · 2020s · Korean');
+    expect(defaultRowName(d, { provider: 'Netflix', genre: 'Comedy' }, 'en')).toBe(
+      'Netflix · Series · Comedy · 2020s · Korean',
+    );
     expect(defaultRowName(d, { provider: 'Netflix', genre: 'Commedia' }, 'it')).toBe(
-      'Netflix · Commedia · Anni 2020 · Coreano',
+      'Netflix · Serie · Commedia · Anni 2020 · Coreano',
     );
     const bare: RowDef = { kind: 'discover', type: 'series', sort: 'popular' };
     expect(defaultRowName(bare, {}, 'en')).toBe('Most popular series');

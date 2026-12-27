@@ -47,7 +47,6 @@ import {
   ReorderList,
   Ring,
   Rule,
-  ringRoom,
   Sheet,
   Switch,
   Text,
@@ -76,7 +75,7 @@ import { useFrame, useInitialFocus } from '../../shell/screen';
 import { reasonOf } from '../../state/sources';
 import { useHintToast } from '../../shell/hints';
 import { nearDay } from '../../live/grid';
-import { AppButton, Page, after } from './controls';
+import { AsideSwitch, asideStyle, AppButton, Page, after } from './controls';
 import {
   ADD_KEY,
   SHIFT_STEPS,
@@ -430,40 +429,19 @@ function RowSwitch({
   onSetUp(e: SourceEntry): void;
 }): ReactElement {
   const u = useUi();
-  const pad = u.size(16, 32);
-  // Room for the row's ring and the switch's own, so the row's focus never runs over the switch.
-  const gap = 2 * ringRoom(u) + pad / 2;
   if (needsSetUp(entry))
     return (
-      <View style={{ alignSelf: 'center', marginLeft: gap, marginRight: pad }}>
+      <View style={asideStyle(u)}>
         <Button label={t.setUp} focusKey={focusKey} testID={focusKey} onPress={() => onSetUp(entry)} />
       </View>
     );
   return (
-    <Focusable
-      focusKey={focusKey}
-      testID={focusKey}
-      role="switch"
-      checked={entry.enabled}
+    <AsideSwitch
+      id={focusKey}
       label={t.useLabel.replace('{name}', entry.name)}
-      lift={false}
-      style={{
-        alignSelf: 'center',
-        minWidth: 44,
-        minHeight: 44,
-        justifyContent: 'center',
-        marginLeft: gap,
-        marginRight: pad,
-      }}
+      on={entry.enabled}
       onPress={() => sources.setEnabled(entry.id, !entry.enabled)}
-    >
-      {(focused) => (
-        <View>
-          <Switch on={entry.enabled} />
-          <Ring u={u} radius={u.radius.pill} on={focused} />
-        </View>
-      )}
-    </Focusable>
+    />
   );
 }
 

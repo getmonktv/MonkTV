@@ -183,7 +183,7 @@ test.describe('phone', () => {
     await page.getByTestId('choice-rated').click();
     await expect(page.getByTestId('row-genre')).toContainText('Commedia');
     await expect(page.getByTestId('row-order')).toContainText('Top rated');
-    await expect(page.getByTestId('row-name')).toHaveValue('Commedia');
+    await expect(page.getByTestId('row-name')).toHaveValue('Series · Commedia');
     await expect
       .poll(() => asked.some((u) => /with_genres=35/.test(u) && /sort_by=vote_average\.desc/.test(u)))
       .toBe(true);
@@ -204,6 +204,16 @@ test.describe('phone', () => {
     await own.scrollIntoViewIfNeeded();
     await expect(page.getByTestId(`card-home-${rows[1]}-0`)).toBeVisible();
     await shot(page, 'H2-home-custom');
+    // Its switch takes it off Home, and back.
+    await openHomeRows(page);
+    await page.getByTestId('home-row-4-on').click();
+    await expect(page.getByTestId('home-row-4-on')).toHaveAttribute('aria-checked', 'false');
+    await shot(page, 'H2-row-off');
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
+    expect(await homeRows(page)).not.toContain(rows[1]);
+    await openHomeRows(page);
+    await page.getByTestId('home-row-4-on').click();
     // Edit: the form comes back with its choices; a new name.
     await openHomeRows(page);
     await page.getByTestId('home-row-4').click();

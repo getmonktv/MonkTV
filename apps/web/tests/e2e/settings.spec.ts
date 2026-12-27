@@ -120,7 +120,7 @@ test.describe('pages', () => {
     await expect(browse(3)).toHaveAttribute('aria-label', browseNext);
     await expect(movies.locator(quartzCards)).toHaveCount(0);
     await shot(page, 'SET20-phone-browse');
-    // Search: a film the panel has is found; Quartz finds nothing (both Quartz titles are in no library).
+    // Search: a film the panel has is found; Quartz is in no library, and the note says so.
     await page.getByTestId('menu-search').click();
     await page.getByTestId('search-input').fill(browseNext);
     await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute(
@@ -128,7 +128,7 @@ test.describe('pages', () => {
       new RegExp(browseNext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
     await page.getByTestId('search-input').fill('Quartz');
-    await expect(page.getByTestId('search-note')).toHaveText('No results', { timeout: 20_000 });
+    await expect(page.getByTestId('search-note')).toHaveText('Not in your sources', { timeout: 20_000 });
     await expect(page.locator(quartzCards)).toHaveCount(0);
     await shot(page, 'SET20-phone-search');
     await page.getByTestId('search-input').fill('');

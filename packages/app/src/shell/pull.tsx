@@ -46,7 +46,8 @@ export function usePullSearch(o: {
   }, []);
   const onPull = useCallback(() => {
     leave?.();
-    openSearch({}, scopeHere());
+    // Pulled to search: the keyboard opens too.
+    openSearch({ typing: true }, scopeHere());
   }, [leave]);
   const handlers = usePullDown({ enabled: on, onArm, onPull, ...(o.onScroll ? { onScroll: o.onScroll } : {}) });
   useHintToast('pull-search', t.pullSearch, on);

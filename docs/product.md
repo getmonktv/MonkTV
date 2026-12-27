@@ -18,10 +18,10 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 
 ## Home, titles and the library
 
-- Home's rows are set in Settings; the Library's lists are the user's own (Continue watching first, Watchlist,
+- Home's rows are set in Settings (a switch each, the user's own too); the Library's lists are the user's own (Continue watching first, Watchlist,
   Favourites, lists they make) and never appear on Home.
 - A Continue watching card plays on tap; its held menu has More info for the title page.
-- **Hide unavailable** (Settings › Sources, per profile, off by default) hides catalog titles none of the sources has,
+- **Hide unavailable** (Settings › Sources, per profile, off by default) hides catalog titles none of the sources has (a search that finds only those says "Not in your sources"),
   everywhere but the Library. Titles whose availability cannot be known stay visible.
 - Cards in view get their title page's logo and backdrop once scrolling stops, from the catalog only, never a source.
 - **Add-ons' lists** are Home rows of any kind (films, series, anime, YouTube-like channels, live TV); their live TV

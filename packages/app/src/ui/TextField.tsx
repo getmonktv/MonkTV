@@ -178,19 +178,19 @@ export function TextField(p: TextFieldProps): ReactElement {
     onPress: () => {
       if (!openRef.current) openKeyboard();
     },
-    // The microphone sits inside the field's box, where a search by position does not look: Right goes to it.
+    // The × and the microphone sit inside the field's box, where a search by position does not look: Right goes to them
+    // and Left comes back.
     onArrow: (dir) => {
       if (openRef.current) return false;
-      if (dir !== 'right' || !voice || !p.focusKey) return true;
-      setFocus(`${p.focusKey}-mic`);
-      return false;
+      return dir !== 'right' || !to(clears ? 'clear' : 'mic');
     },
   });
-  // …and Left from it comes back.
-  const micArrow = (dir: string): boolean => {
-    if (dir !== 'left' || !p.focusKey) return true;
-    setFocus(p.focusKey);
-    return false;
+  /** A search field's × (it empties the field), while there is something in it. */
+  const clears = !!p.onSearch && !!p.value && !voice?.listening;
+  const to = (part: 'field' | 'clear' | 'mic'): boolean => {
+    if (!p.focusKey || (part === 'mic' && !voice)) return false;
+    setFocus(part === 'field' ? p.focusKey : `${p.focusKey}-${part}`);
+    return true;
   };
   // Back closes the IME first: the newest key handler runs before the screen's and the shell's.
   useKey((e) => {
@@ -323,6 +323,22 @@ export function TextField(p: TextFieldProps): ReactElement {
             size={u.stacked ? u.button : u.px(52)}
           />
         ) : null}
+        {clears ? (
+          <IconButton
+            icon="close"
+            label={t.clear}
+            onPress={() => {
+              p.onChangeText('');
+              // The button goes: on with another search.
+              if (u.tv) to('field');
+              else box.current?.focus();
+            }}
+            testID={p.testID && `${p.testID}-clear`}
+            focusKey={p.focusKey && `${p.focusKey}-clear`}
+            onArrow={(dir) => !(dir === 'left' ? to('field') : dir === 'right' && to('mic'))}
+            size={u.stacked ? u.button : u.px(52)}
+          />
+        ) : null}
         {voice ? (
           <IconButton
             icon="mic"
@@ -333,7 +349,7 @@ export function TextField(p: TextFieldProps): ReactElement {
             }}
             testID={p.testID && `${p.testID}-mic`}
             focusKey={p.focusKey && `${p.focusKey}-mic`}
-            onArrow={micArrow}
+            onArrow={(dir) => dir !== 'left' || !to(clears ? 'clear' : 'field')}
             on={voice.listening}
             size={u.stacked ? u.button : u.px(52)}
           />

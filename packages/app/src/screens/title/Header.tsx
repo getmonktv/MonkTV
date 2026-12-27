@@ -1,7 +1,7 @@
 // The header's text and actions: logo or name, facts, overview and the actions (ui/Action.tsx), under
 // the media box on a phone and beside it on a wide screen (logic.ts heroBox). The page draws the box over the place kept
 // for it here.
-import { memo, type ReactElement } from 'react';
+import { memo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { useCatalog, useImdbRating } from '../../state';
@@ -15,10 +15,12 @@ import {
   FocusGroup,
   Img,
   Logo,
+  Pressable,
   Progress,
   Text,
   color,
   useChrome,
+  useUi,
   type ActionProps,
   type Ui,
 } from '../../ui';
@@ -218,11 +220,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         <View style={{ height: 16 }} />
         {resumeLine}
         {actions}
-        {overview ? (
-          <Text variant="body" numberOfLines={4} testID="title-overview">
-            {overview}
-          </Text>
-        ) : null}
+        {overview ? <Overview key={title.id} text={overview} /> : null}
         <Streams u={u} detail={detail} />
       </View>
     );
@@ -253,11 +251,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         </View>
         <Facts key={title.id} title={detail ?? title} detail={detail} imdb={imdb} testID="title-facts" />
         <View style={{ minHeight: (u.type.body.lineHeight as number) * 4 }}>
-          {overview ? (
-            <Text variant="body" numberOfLines={4} testID="title-overview">
-              {overview}
-            </Text>
-          ) : null}
+          {overview ? <Overview key={title.id} text={overview} /> : null}
         </View>
         {resume ? <View style={{ marginTop: u.px(20) }}>{resumeLine}</View> : null}
       </View>
@@ -266,3 +260,21 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     </View>
   );
 });
+
+/** What it is about, in four lines; a tap or a click shows all of it, and again only those. */
+function Overview({ text }: { text: string }): ReactElement {
+  const [whole, setWhole] = useState(false);
+  const { tv } = useUi();
+  const body = (
+    <Text variant="body" numberOfLines={whole ? undefined : 4} testID="title-overview">
+      {text}
+    </Text>
+  );
+  return tv ? (
+    body
+  ) : (
+    <Pressable wash={false} sink={false} onPress={() => setWhole(!whole)}>
+      {body}
+    </Pressable>
+  );
+}

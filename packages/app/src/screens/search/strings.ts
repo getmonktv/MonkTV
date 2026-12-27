@@ -32,6 +32,7 @@ export const strings: Dict<{
   later: string;
   channelCount: { one: string; other: string };
   noResults: string;
+  notInSources: string;
   catalogDown: string;
 }> = {
   en: {
@@ -69,6 +70,7 @@ export const strings: Dict<{
     later: 'Later',
     channelCount: { one: '{n} channel', other: '{n} channels' },
     noResults: 'No results',
+    notInSources: 'Not in your sources',
     catalogDown: 'Movies and series not loaded',
   },
   it: {
@@ -106,6 +108,7 @@ export const strings: Dict<{
     later: 'Più tardi',
     channelCount: { one: '{n} canale', other: '{n} canali' },
     noResults: 'Nessun risultato',
+    notInSources: 'Non nelle tue fonti',
     catalogDown: 'Film e serie non caricati',
   },
 };

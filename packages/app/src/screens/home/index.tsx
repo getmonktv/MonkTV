@@ -180,7 +180,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const order = useMemo(() => {
     const hidden = home.hidden ?? [];
     return homeOrder(builtInRows(catalog).concat([...addons.keys()]), home.custom ?? [], home.order).filter(
-      (e) => e.custom || hidden.indexOf(e.id) < 0,
+      (e) => hidden.indexOf(e.id) < 0,
     );
   }, [catalog, addons, home]);
 

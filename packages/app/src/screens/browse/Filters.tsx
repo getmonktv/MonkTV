@@ -3,9 +3,9 @@
 // switch alone; then Clear filters × once one is set, Genre, Sort, Rating, Year, Age rating, Language, Hide watched). A
 // set chip is filled and shows its value instead of its name. A chip with a chevron opens its choices in a centred
 // dialog (a sheet on phones) that stays open: every choice applies at once. Wide screens wrap the chips (centred, or
-// after a page's name); phones scroll them sideways.
-import type { ReactElement } from 'react';
-import { ScrollView, View } from 'react-native';
+// after a page's name); phones scroll them sideways, those set first, right after Clear (there its × alone).
+import { useRef, type ReactElement } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { useCatalog } from '../../state';
@@ -87,6 +87,8 @@ function useChoices(kind: Kind): { genres: { id: number; name: string }[]; certs
   return { genres, certs: kind === 'movie' && catalog.region ? (CERTS[catalog.region] ?? []) : [] };
 }
 
+const isOn = (chip: ReactElement): boolean | undefined => (chip.props as { on?: boolean }).on;
+
 export function FilterChips(p: FilterChipsProps): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
@@ -94,6 +96,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const { genres, certs } = useChoices(kind);
   const year = new Date().getFullYear();
   const gap = u.size(8, 10);
+  const strip = useRef<ScrollViewInstance>(null);
 
   // A chip opens its filter's dialog (a chevron), unless it does `press` itself.
   const chip = (
@@ -152,14 +155,15 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
       onChange(f.hide ? without(f, 'hide') : { ...f, hide: true }),
     ),
   ];
-  // Clear first, where a phone's row shows it without a swipe: the one way back to no filter (Browse's rows).
+  // What is set shows without a swipe.
+  if (u.stacked) chips.sort((a, b) => Number(!!isOn(b)) - Number(!!isOn(a)));
+  // Clear first: the one way back to no filter (Browse's rows).
   if (set)
     chips.unshift(
       <FilterChip
         key="clear"
         id={`${prefix}-f-clear`}
-        label={t.clear}
-        close
+        {...(u.stacked ? { icon: 'close' as const, a11y: t.clear } : { label: t.clear, close: true })}
         onPress={() => {
           // The chip goes with what it cleared: the focus moves to the next one.
           if (!u.stacked) void setFocus(`${prefix}-f-genre`);
@@ -192,11 +196,20 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     return (
       <View testID={`${prefix}-filters`}>
         <ScrollView
+          ref={strip}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: 4 }}
         >
           {type}
+          {type && set && row.length ? (
+            // After Search's switch, which fills a phone's row, what is set comes into view.
+            <View
+              onLayout={(e) =>
+                strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - u.gutter), animated: false })
+              }
+            />
+          ) : null}
           {row}
         </ScrollView>
       </View>

@@ -296,7 +296,7 @@ export function yearsLabel(y: Years, lang: Lang): string {
   return `${y.from ?? ''}–${y.to ?? ''}`;
 }
 
-/** The name a new row gets until the user types one: its choices joined (service · genre · years · language), else
+/** The name a new row gets until the user types one: its choices joined (service · type · genre · years · language), else
  *  "Most popular series"; a TMDB page's own name, or an MDBList slug in sentence case. */
 export function defaultRowName(
   def: RowDef,
@@ -316,5 +316,8 @@ export function defaultRowName(
     def.years ? yearsLabel(def.years, lang) : undefined,
     def.language ? (langs[def.language] ?? def.language) : undefined,
   ].filter((x): x is string => !!x);
-  return parts.length ? parts.join(' · ') : strings[lang].sortedRow[def.type][def.sort];
+  if (!parts.length) return strings[lang].sortedRow[def.type][def.sort];
+  // "Comedy" alone could be films or series.
+  parts.splice(names.provider ? 1 : 0, 0, def.type === 'movie' ? strings[lang].movies : strings[lang].series);
+  return parts.join(' · ');
 }

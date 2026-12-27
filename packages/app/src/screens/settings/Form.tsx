@@ -5,8 +5,9 @@
 // source's link (`id`) goes straight to its kind's form. On a phone the main action sits on the keyboard (FormPage);
 // elsewhere it follows the fields.
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { kindAvailable } from '@monktv/sources';
+import { config } from '../../config';
 import { platform } from '../../platform';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
@@ -102,7 +103,10 @@ export function KindList({
     const off = k !== 'link' && !kindAvailable(k);
     const key = `add-kind-${k}`;
     // Why it is dimmed: on the right where there is room, else in place of the note.
-    const why = !off ? { chevron: true } : u.stacked ? { note: t.errors['app-only'] } : { value: t.errors['app-only'] };
+    // In a browser the app has it, one press away.
+    const url = config.appLink?.();
+    const said = url ? t.onlyApp : t.errors['app-only'];
+    const why = !off ? { chevron: true } : u.stacked ? { note: said } : { value: said };
     return (
       <Line
         key={k}
@@ -113,7 +117,11 @@ export function KindList({
         dim={off}
         focusKey={key}
         testID={key}
-        onPress={() => (off ? toast(t.errors['app-only'], 'error') : onPick(k, key))}
+        onPress={() => {
+          if (!off) onPick(k, key);
+          else if (url) void Linking.openURL(url).catch(() => undefined);
+          else toast(said, 'error');
+        }}
       />
     );
   };

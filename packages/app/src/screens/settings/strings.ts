@@ -153,6 +153,8 @@ export interface SettingsStrings {
   twinBoth: string;
   added: string;
   saved: string;
+  /** On the web, a kind only the app can add. */
+  onlyApp: string;
   /** `notKind`: a chosen kind found nothing at the address. */
   errors: Record<AddErrorKey, string> & { notKind: Record<SourceKind, string> };
   // Channel groups
@@ -257,7 +259,6 @@ export interface SettingsStrings {
   // Home rows
   addRow: string;
   yours: string;
-  hiddenRow: string;
   editRow: string;
   removeRow: string;
   resetOrder: string;
@@ -458,6 +459,7 @@ export const strings: Dict<SettingsStrings> = {
     twinBoth: 'Keep both',
     added: 'Source added',
     saved: 'Source saved: {name}',
+    onlyApp: 'Only in the app',
     errors: {
       empty: 'Enter a link',
       missing: 'Required',
@@ -575,7 +577,6 @@ export const strings: Dict<SettingsStrings> = {
     presets: ['Below 1080p', 'All but 1080p', 'Below 720p'],
     addRow: 'Add row',
     yours: 'Yours',
-    hiddenRow: 'Hidden',
     editRow: 'Edit',
     removeRow: 'Remove',
     resetOrder: 'Reset order',
@@ -806,6 +807,7 @@ export const strings: Dict<SettingsStrings> = {
     twinBoth: 'Tieni entrambi',
     added: 'Fonte aggiunta',
     saved: 'Fonte salvata: {name}',
+    onlyApp: 'Solo nell’app',
     errors: {
       empty: 'Manca il link',
       missing: 'Obbligatorio',
@@ -923,7 +925,6 @@ export const strings: Dict<SettingsStrings> = {
     presets: ['Sotto 1080p', 'Tutto tranne 1080p', 'Sotto 720p'],
     addRow: 'Aggiungi riga',
     yours: 'Tua',
-    hiddenRow: 'Nascosta',
     editRow: 'Modifica',
     removeRow: 'Rimuovi',
     resetOrder: 'Ripristina ordine',

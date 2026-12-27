@@ -951,6 +951,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       focusKey={FIELD}
       testID="search-input"
       onSearch={onSubmit}
+      autoFocus={params.typing === true && !saved}
       onVoice={searchNow}
     />
   );
@@ -1044,7 +1045,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const scoped = scope.kind !== 'all';
   const note =
     (scoped && query && inScope === 0) || (!scoped && nothing)
-      ? t.noResults
+      ? // Found, but none of the user's sources has it (Hide unavailable).
+        titlesFound && shown && scope.kind !== 'channels' && rankTitles(query, shown.titles).length > ranked.length
+        ? t.notInSources
+        : t.noResults
       : failed && scope.kind !== 'channels' && scope.kind !== 'library'
         ? t.catalogDown
         : undefined;
