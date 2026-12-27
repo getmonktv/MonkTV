@@ -2,6 +2,22 @@
 
 <!-- releases -->
 
+## [0.4.1-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.0-alpha...v0.4.1-alpha) - 2026-12-27
+
+- Tablets get a layout made for the hand by @orls0xF ([67004ec](https://github.com/getmonktv/MonkTV/commit/67004ec196b98ea9a9bceba65a688a464237e4a4))
+- A release no longer waits for the Apple files: the others are published as soon as they are built, and iPhone, Apple TV and Mac join them when GitHub has a Mac free by @orls0xF ([1ac1392](https://github.com/getmonktv/MonkTV/commit/1ac13924b2f2eb22da55f52d072dc7bfa2dee554))
+- With no catalog, Movies and Series say so and offer Try again instead of waiting for ever by @orls0xF ([346a1f8](https://github.com/getmonktv/MonkTV/commit/346a1f83318c5d8cbbd0b01b5bb87febc9de0a17))
+- The Mac app runs on macOS 15 Sequoia too, not only on 26: it is made on a Mac with macOS 15, where Homebrew's Qt, mpv and FFmpeg are built for it, and opened there before it is published by @orls0xF ([fef1a1d](https://github.com/getmonktv/MonkTV/commit/fef1a1de3f5b1aa74be188a875e9a2d4d7c2f213))
+- iPhone and Apple TV are built on GitHub's Macs with Xcode 27, apart from the other files, so a release can get them from another queue by @orls0xF ([9a61ca6](https://github.com/getmonktv/MonkTV/commit/9a61ca664d9561b0b037a86188b07c0733c130ad))
+- When a build fails on GitHub, its logs can be downloaded from the run, and an error in a package's code is shown whole instead of cut short by the path by @orls0xF ([05b6222](https://github.com/getmonktv/MonkTV/commit/05b622257a61bbc90f8d08c7600b80e376b50122))
+- A build that GitHub gives up on for want of a free Mac is started again on its own, and each Apple file joins the release as soon as it is ready instead of waiting for the others by @orls0xF ([5c769d0](https://github.com/getmonktv/MonkTV/commit/5c769d04ce7f124460dd73962351d8def511d8c0))
+- iPhone and Apple TV are built at the same time on two of GitHub's Intel Macs, which are free when the others are not, and a build broken off by a failed download is started again once on its own by @orls0xF ([a1f3b47](https://github.com/getmonktv/MonkTV/commit/a1f3b47581cc33e13e2dcf5713f7f040389d32e6))
+- A film or an episode no longer stops after a minute saying the provider did not answer by @orls0xF ([3c0431a](https://github.com/getmonktv/MonkTV/commit/3c0431aac5b89e0c8ee87cbcb5c73f8a80bfb0f0))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.4.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.3.0-alpha...v0.4.0-alpha) - 2026-12-27
 
 - Skip intro and Next episode over the credits on Samsung and LG TVs too, for every series and film, and MDBList lists on Home by @orls0xF ([0fb769d](https://github.com/getmonktv/MonkTV/commit/0fb769d81d5907502d371be3360f8a4082e7e6bf))
