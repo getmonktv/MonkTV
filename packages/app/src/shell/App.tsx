@@ -474,7 +474,7 @@ function InUseDialog(): ReactElement | null {
     .replace('{max}', String(ask.max));
   return (
     <Dialog
-      title={t.title}
+      title={ask.recent ? t.recentTitle : t.title}
       mark={{ mood: 'one-eye-open', size: u.size(48, 72) }}
       focusKey="inuse-dialog"
       initialFocus={ask.recent ? 'inuse-open' : 'inuse-retry'}

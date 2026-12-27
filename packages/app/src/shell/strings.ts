@@ -43,7 +43,8 @@ const en = {
   },
   inUse: {
     title: 'Your account seems to be in use',
-    recent: 'The last stream is closing. This one starts by itself.',
+    recentTitle: 'The last stream is closing',
+    recent: 'This one starts by itself.',
     other: '{source}: {active} of {max} streams in use. Opening may stop whoever is watching.',
     retry: 'Try again',
     open: 'Open anyway',
@@ -131,7 +132,8 @@ export const shellStrings: Dict<typeof en> = {
     },
     inUse: {
       title: 'L’account sembra già in uso',
-      recent: 'Lo stream precedente si sta chiudendo. Questo parte da solo.',
+      recentTitle: 'Lo stream precedente si sta chiudendo',
+      recent: 'Questo parte da solo.',
       other: '{source}: {active} stream su {max} in uso. Se apri, potresti interrompere chi guarda.',
       retry: 'Riprova',
       open: 'Apri comunque',

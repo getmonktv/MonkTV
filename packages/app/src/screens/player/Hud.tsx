@@ -757,21 +757,26 @@ export function UpNext({ ep, art, countdown, onPlay, onCancel }: UpNextProps): R
 
 // ── Live ──
 
-/** "Live", or how far behind it plays ("−0:42") once paused or 10 s behind. */
+/** The LIVE stamp; paused or 10 s behind, its outline and how far behind it plays ("−0:42"). */
 export const LiveBadge = memo(function LiveBadge(): ReactElement {
   const t = useStrings(strings);
   const behind = usePlayback((s) => (s.status === 'paused' || s.behind >= LIVE_GAP_S ? Math.floor(s.behind) : -1));
-  return behind < 0 ? (
-    <Chip label={t.live} tone="live" testID="player-live" />
-  ) : (
-    <Text
-      variant="caption"
-      style={{ ...font('700'), ...tabular }}
-      accessibilityLabel={t.behind.replace('{t}', clock(behind))}
-      testID="player-behind"
-    >
-      {`−${clock(behind)}`}
-    </Text>
+  const u = useUi();
+  if (behind < 0) return <Chip label={t.live} tone="live" testID="player-live" />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Chip label={t.live} tone="behind" testID="player-not-live" />
+      {behind > 0 ? (
+        <Text
+          variant="caption"
+          style={{ ...font('700'), ...tabular, marginLeft: u.size(8, 14) }}
+          accessibilityLabel={t.behind.replace('{t}', clock(behind))}
+          testID="player-behind"
+        >
+          {`−${clock(behind)}`}
+        </Text>
+      ) : null}
+    </View>
   );
 });
 

@@ -48,7 +48,7 @@ import { platform } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
 import { useFrame, useMinute, type ScreenProps } from '../../shell/screen';
-import { getCatalog, sources, titleKey, useSettings } from '../../state';
+import { getCatalog, sources, titleKey, useSettings, useSources } from '../../state';
 import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../../live/data';
 import { createNumberEntry, findByNumber, readRow } from '../../live/model';
 import { strings as liveStrings } from '../../live/strings';
@@ -66,6 +66,7 @@ import {
   OnMedia,
   Pressable,
   Pulse,
+  SyncLine,
   Text,
   Busy,
   Chip,
@@ -269,6 +270,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     (!working && playing && dropped
       ? { message: player.message(dropped.reason), browser: dropped.browser, codec: dropped.codec }
       : undefined);
+  const syncing = useSources((s) => s.syncing);
   const panels = usePanels();
   const values = useTrackValues();
   const isTitle = shown?.kind === 'title';
@@ -1173,8 +1175,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // The subtitle lines move above the bottom controls while they show.
   const [controlsHeight, setControlsHeight] = useState(0);
   useEffect(() => {
-    playback.setSubtitleRoom(visible && !failure ? bottom + controlsHeight : 0);
-  }, [visible, failure, bottom, controlsHeight]);
+    // On a phone on its side the controls reach the middle: over Play / Pause too.
+    const middle = u.stacked && u.width > u.height ? u.height / 2 + 44 : 0;
+    playback.setSubtitleRoom(visible && !failure ? Math.max(bottom + controlsHeight, middle) : 0);
+  }, [visible, failure, bottom, controlsHeight, u]);
   useEffect(() => () => playback.setSubtitleRoom(0), []);
   const paused = status === 'paused';
   // Paused, a film or an episode tells what it is about (mounted only then: nothing runs while playing).
@@ -1247,7 +1251,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             variant="body"
             tone="ash"
             numberOfLines={3}
-            style={{ marginTop: u.px(18), maxWidth: u.px(1100) }}
+            // Clear of a side panel.
+            style={{ marginTop: u.px(18), maxWidth: u.px(1000) }}
             testID="player-synopsis"
           >
             {synopsis}
@@ -1832,6 +1837,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
                       {failText.body}
                     </Text>
+                  ) : null}
+                  {failure.message === 'not-ready' && syncing ? (
+                    <View style={{ width: '100%', maxWidth: u.size(280, 560) }}>
+                      <SyncLine id={syncing} fallback=" " testID="player-sync" />
+                    </View>
                   ) : null}
                   <FocusGroup
                     focusKey="player-actions"
