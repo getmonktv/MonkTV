@@ -111,6 +111,14 @@ test.describe('phone', () => {
     page,
   }) => {
     await openApp(page);
+    // The season's last episode is still to air.
+    const nextYear = new Date().getUTCFullYear() + 1;
+    await page.context().route(/api\.themoviedb\.org\/3\/tv\/\d+\/season\/2/, async (r) => {
+      const res = await fetch(r.request().url().replace('https://api.themoviedb.org/3/', `${mock()}/tmdb/3/`));
+      const season = (await res.json()) as { episodes: { air_date?: string }[] };
+      season.episodes[season.episodes.length - 1]!.air_date = `${nextYear}-01-10`;
+      await r.fulfill({ json: season, headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
     let name = '';
     await restartWith(page, async () => (name = await seedContinue(page)));
     await holdTouch(page, 'card-home-continue-0');
@@ -145,6 +153,11 @@ test.describe('phone', () => {
     await expect(page.getByTestId('title-ep-3-done')).toBeVisible();
     await expect(page.getByTestId('title-ep-menu')).toHaveCount(0);
     await shot(page, 'H10-phone-episode-watched');
+    // Still to air: a calendar and the day, in place of its length.
+    const airs = page.locator('[data-testid^="title-ep-"][data-testid$="-airs"]');
+    await expect(airs).toHaveText([`10 Jan ${nextYear}`]);
+    await airs.scrollIntoViewIfNeeded();
+    await shot(page, 'H10-phone-episode-airs');
     await page.goBack();
     await expect(page.getByTestId('card-home-continue-0')).toBeVisible();
   });

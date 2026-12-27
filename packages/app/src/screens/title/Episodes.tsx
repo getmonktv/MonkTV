@@ -5,7 +5,7 @@ import { memo, useCallback, useRef, useState, type ReactElement } from 'react';
 import { useLatest } from '../../nav';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
-import { episodeCode, formatDate, formatRuntime, useLang } from '../../i18n';
+import { episodeCode, formatDate, formatRuntime, upcomingDate, useLang } from '../../i18n';
 import {
   SideArrows,
   useSideArrows,
@@ -35,7 +35,6 @@ import {
   offsetToShow,
 } from '../../ui';
 import type { EpisodeRef } from '../../play';
-import { stillToAir } from '../../state/user';
 import { useHintToast } from '../../shell/hints';
 import { strings } from './strings';
 
@@ -99,13 +98,11 @@ const EpisodeRow = memo(function EpisodeRow({
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
   const still = stillSize(u);
-  const future = stillToAir(ep.airDate);
-  const facts = [
-    ep.runtime ? formatRuntime(ep.runtime) : '',
-    future ? t.airs.replace('{date}', formatDate(ep.airDate!, lang)) : '',
-  ].filter(Boolean);
+  // Still to air: its day alone, as on a poster ("10 Jan"), beside a calendar.
+  const airs = upcomingDate(ep.airDate, lang);
+  const fact = airs ?? (ep.runtime ? formatRuntime(ep.runtime) : '');
   // No overview: the air date fills its place.
-  const about = ep.overview || (ep.airDate && !future ? formatDate(ep.airDate, lang) : '');
+  const about = ep.overview || (ep.airDate && !airs ? formatDate(ep.airDate, lang) : '');
   const pad = u.size(6, 10);
   const art = (focused: boolean): ReactElement => (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
@@ -149,13 +146,19 @@ const EpisodeRow = memo(function EpisodeRow({
       ) : null}
     </View>
   );
-  const meta = facts.length ? (
-    <View style={{ flexDirection: 'row', marginTop: u.size(2, 4) }}>
-      {facts.map((f) => (
-        <Text key={f} variant="caption" tone="ash" style={{ marginRight: u.size(12, 24) }}>
-          {f}
-        </Text>
-      ))}
+  const meta = fact ? (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(2, 4) }}
+      testID={airs ? `title-ep-${pos}-airs` : undefined}
+    >
+      {airs ? (
+        <View style={{ marginRight: u.size(6, 10) }}>
+          <Icon name="calendar" size={u.size(14, 24)} color={color.ash} />
+        </View>
+      ) : null}
+      <Text variant="caption" tone="ash">
+        {fact}
+      </Text>
     </View>
   ) : null;
   const actions = (
@@ -187,7 +190,7 @@ const EpisodeRow = memo(function EpisodeRow({
       onPress={() => onPlay(pos)}
       onLongPress={u.stacked ? () => onMenu(pos) : undefined}
       onFocus={focus}
-      label={`${ep.episode}. ${ep.name}`}
+      label={`${ep.episode}. ${ep.name}${airs ? `, ${t.airs.replace('{date}', airs)}` : ''}`}
       testID={`title-ep-${pos}`}
       style={u.stacked ? { flexDirection: 'row', alignItems: 'center' } : { flex: 1, flexDirection: 'row' }}
     >

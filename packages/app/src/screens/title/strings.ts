@@ -45,6 +45,7 @@ export interface TitleStrings {
   director: string;
   similar: string;
   /** {date} */
+  /** Read aloud only: the row shows a calendar and the day. */
   airs: string;
   /** {ep}: the episode code and name. */
   sourcesFor: string;

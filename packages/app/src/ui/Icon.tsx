@@ -11,6 +11,8 @@ export type IconName =
   | 'series'
   | 'live'
   | 'guide'
+  /** A day still to come: an episode's air date. */
+  | 'calendar'
   | 'search'
   | 'settings'
   | 'gear'
@@ -120,6 +122,13 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Rect x={3} y={4} width={18} height={16} rx={2} />
           <Path d="M3 9.5h18M3 14.75h18M9 9.5V20" />
+        </>
+      );
+    case 'calendar':
+      return (
+        <>
+          <Rect x={3} y={5} width={18} height={16} rx={2} />
+          <Path d="M3 10.5h18M8 2.5V7M16 2.5V7" />
         </>
       );
     case 'search':
