@@ -29,8 +29,21 @@ jobs:
         run: |
           for n in 1 2 3; do xcodebuild -downloadPlatform tvOS && exit 0; sleep 30; done
           exit 1
+      - run: echo "XCODE=$(xcodebuild -version | tail -1 | cut -d' ' -f3)" >> "$GITHUB_ENV"
+      # What the last build compiled, and the pods: 30 minutes of Xcode become 11 (iPhone) and 14 (Apple TV).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .xcode-cache
+            node_modules/.pnpm/expo-modules-jsi@*/node_modules/expo-modules-jsi/apple/Products
+            ~/Library/Caches/CocoaPods
+          key: apple-${{ matrix.app }}-${{ env.XCODE }}-${{ hashFiles('pnpm-lock.yaml', 'packages/*/native/**') }}
+          restore-keys: apple-${{ matrix.app }}-${{ env.XCODE }}-
       - name: IPA
-        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}', WORKERS: 3 }
+        env:
+          MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}'
+          WORKERS: 4
+          XCODE_CACHE: '${{ github.workspace }}/.xcode-cache'
         run: |
           mkdir -p out
           bash apps/native/scripts/${{ matrix.app == 'ios' && 'ipa' || 'tvos' }}.sh out/MonkTV-${{ matrix.app }}-unsigned.ipa

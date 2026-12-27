@@ -45,3 +45,6 @@ packages/player/native/ffmpeg-audio/android/src/main/jni/ffmpeg/
 
 # Desktop shell build
 apps/desktop/build/
+
+# Xcode's compilation cache on GitHub (apple.yml)
+/.xcode-cache
