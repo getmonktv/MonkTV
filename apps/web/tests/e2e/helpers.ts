@@ -185,6 +185,9 @@ export async function offline(page: Page): Promise<void> {
   await ctx.route(/^https:\/\/site\.api\.espn\.com\/apis\/site\/v2\/sports\//, (r) =>
     forward(r, r.request().url().replace('https://site.api.espn.com/apis/site/v2/sports/', `${mock()}/espn/`)),
   );
+  await ctx.route(/^https:\/\/site\.api\.espn\.com\/apis\/v2\/sports\//, (r) =>
+    forward(r, r.request().url().replace('https://site.api.espn.com/apis/v2/sports/', `${mock()}/espn/`)),
+  );
   await ctx.route(/^https:\/\/v3-cinemeta\.strem\.io\//, (r) =>
     forward(r, r.request().url().replace('https://v3-cinemeta.strem.io/', `${mock()}/cinemeta/`)),
   );
@@ -195,9 +198,9 @@ export async function offline(page: Page): Promise<void> {
   });
   // Crests: a shield of the team's own colour; one of them has none for a dark ground (ESPN lacks some).
   await ctx.route(/^https:\/\/a\.espncdn\.com\//, (r) => {
-    const m = /\/(500|500-dark)\/(\d+)\.png/.exec(r.request().url());
+    const m = /\/(500|500-dark)\/(\w+)\.png/.exec(r.request().url());
     if (!m || (m[1] === '500-dark' && m[2] === '12')) return r.fulfill({ status: 404, body: '' });
-    return r.fulfill({ status: 200, contentType: 'image/svg+xml', body: crest(Number(m[2])) });
+    return r.fulfill({ status: 200, contentType: 'image/svg+xml', body: crest(Number(m[2]) || m[2]!.length) });
   });
   // Registered last, so it runs first (Playwright): it lets the routes above handle their hosts.
   await ctx.route(
@@ -278,6 +281,7 @@ export const SEEN_HINTS = {
     'pull-search',
     'sports-hold',
     'team-star',
+    'league-star',
     'title-ep-hold',
   ],
 };

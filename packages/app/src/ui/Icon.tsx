@@ -67,6 +67,17 @@ export type IconName =
   | 'phone'
   | 'profile'
   | 'sport'
+  /** The other sports, by the catalog's names (`sport` is football). */
+  | 'basketball'
+  | 'football'
+  | 'hockey'
+  | 'baseball'
+  | 'motor'
+  | 'mma'
+  | 'tennis'
+  | 'golf'
+  | 'rugby'
+  | 'cricket'
   | 'upload'
   | 'pip'
   /** Speed: a dial. */
@@ -429,6 +440,64 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Circle cx={12} cy={12} r={9} />
           <Path d="M12 8.3l3.5 2.6-1.3 4.1H9.8l-1.3-4.1zM12 8.3V3.4M15.5 10.9l4.7-1.5M14.2 15l2.9 4M9.8 15l-2.9 4M8.5 10.9l-4.7-1.5" />
+        </>
+      );
+    case 'basketball':
+      return (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 3v18M3 12h18M5.8 5.6a9 9 0 0 1 0 12.8M18.2 5.6a9 9 0 0 0 0 12.8" />
+        </>
+      );
+    case 'football':
+      // A pointed ball with its laces.
+      return (
+        <Path d="M20.5 3.5c1.2 9.6-7.4 18.2-17 17C2.3 10.9 10.9 2.3 20.5 3.5zM9 15l6-6M9.7 11.5l2.8 2.8M11.9 9.3l2.8 2.8" />
+      );
+    case 'hockey':
+      return <Path d="M19 3l-6.6 13.8a2.5 2.5 0 0 1-2.3 1.4H4.5v3h7a4.5 4.5 0 0 0 4-2.5M17 20.7h4" />;
+    case 'baseball':
+      return (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M6 5.3c3.2 3.9 3.2 9.5 0 13.4M18 5.3c-3.2 3.9-3.2 9.5 0 13.4" />
+        </>
+      );
+    case 'motor':
+      // The chequered flag.
+      return (
+        <>
+          <Path d="M5 21V4h15v11H5M12.5 4v11M5 9.5h15" />
+          <Path d="M5 4h7.5v5.5H5zM12.5 9.5H20V15h-7.5z" fill={c} stroke="none" />
+        </>
+      );
+    case 'mma':
+      // A glove.
+      return (
+        <Path d="M7.5 16v-3.3A3 3 0 0 1 8 6.8h1.2A5.5 5.5 0 0 1 14 4c3.3 0 5.5 2.3 5.5 5.5 0 2.5-1 4.7-2.5 6.5zM7.5 20h9.5M12.5 12.7H7.5" />
+      );
+    case 'tennis':
+      return (
+        <>
+          <Circle cx={9.5} cy={9.5} r={6.5} />
+          <Path d="M14.2 14.2L21 21M7.3 3.5v12M11.7 3.5v12M3.5 7.3h12M3.5 11.7h12" strokeWidth={1.4} />
+        </>
+      );
+    case 'golf':
+      // The flag in its hole.
+      return (
+        <Path d="M11 18.5V3l7.5 3.7L11 10.5M7 16.5c-2.3.5-3.5 1.2-3.5 2 0 1.4 3.8 2.5 8.5 2.5s8.5-1.1 8.5-2.5c0-.9-1.7-1.7-4.5-2.1" />
+      );
+    case 'rugby':
+      // A rounder ball, its two bands.
+      return (
+        <Path d="M19.1 4.9A10 6.3-45 0 1 4.9 19.1 10 6.3-45 0 1 19.1 4.9zM10.7 5.1q5.5 2.7 8.2 8.2M5.1 10.7q2.7 5.5 8.2 8.2" />
+      );
+    case 'cricket':
+      return (
+        <>
+          <Path d="M20.5 3.5L16.5 7.5M14.5 6.5l3 3-9.6 9.6a1.5 1.5 0 0 1-2.1 0l-.9-.9a1.5 1.5 0 0 1 0-2.1z" />
+          <Circle cx={18.5} cy={18.5} r={2} />
         </>
       );
   }

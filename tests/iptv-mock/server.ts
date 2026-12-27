@@ -1619,6 +1619,7 @@ function espnEvents(): Record<string, { start: number; json: unknown }[]> {
 function espnAnswer(path: string, q: URLSearchParams): { json: unknown; status?: number } {
   if (path === 'soccer/ita.1/summary' && q.get('event') === '1') return { json: espnSummary() };
   if (/\/summary$/.test(path)) return { json: { header: {} } };
+  if (/\/standings$/.test(path)) return { json: espnTable(path.replace(/\/standings$/, '')) };
   const all = espnEvents();
   const team = /^soccer\/all\/teams\/(\d+)\/schedule$/.exec(path)?.[1];
   if (team)
@@ -1639,13 +1640,56 @@ function espnAnswer(path: string, q: URLSearchParams): { json: unknown; status?:
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
   const league = path.replace(/\/scoreboard$/, '');
   const list = league === 'soccer/all' ? Object.keys(all).filter((k) => /^soccer/.test(k)) : [league];
+  // As ESPN does: the days a league plays on (at 8 UTC), whatever day is asked.
+  const calendar = [...new Set(list.flatMap((k) => all[k] ?? []).map((e) => day.format(e.start)))].sort();
   return {
     json: {
+      leagues: [{ calendarType: 'day', calendar: calendar.map((d) => `${d}T08:00Z`) }],
       events: list
         .flatMap((k) => all[k] ?? [])
         .filter((e) => day.format(e.start).replace(/-/g, '') === dates)
         .map((e) => e.json),
     },
+  };
+}
+
+/** A competition's tables (its own path at ESPN, "v2"): two conferences for the NBA, one of twenty for Serie A. */
+function espnTable(league: string): unknown {
+  const rows = (names: [string, string][], stats: (i: number) => Record<string, string>) => ({
+    entries: names.map(([id, displayName], i) => ({
+      team: { id, displayName, logos: [{ href: `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png` }] },
+      stats: Object.entries(stats(i)).map(([name, displayValue]) => ({ name, displayValue })),
+    })),
+  });
+  if (league === 'basketball/nba')
+    return {
+      children: ['Eastern Conference', 'Western Conference'].map((name, k) => ({
+        name,
+        standings: rows(
+          Array.from({ length: 15 }, (_, i): [string, string] => [`${20 + k * 15 + i}`, `Rovere ${i + 1}`]),
+          (i) => ({ playoffSeed: `${i + 1}`, wins: `${30 - i}`, losses: `${i + 2}`, winPercent: '.500' }),
+        ),
+      })),
+    };
+  if (league !== 'soccer/ita.1') return {};
+  const clubs = CLUBS.map(([id, name]): [string, string] => [id, name]);
+  const others = Array.from({ length: 20 - clubs.length }, (_, i): [string, string] => [
+    `${90 + i}`,
+    `Betulla ${i + 1}`,
+  ]);
+  return {
+    season: { displayName: '2026-27 Serie A' },
+    children: [
+      {
+        name: 'Serie A',
+        standings: rows([...clubs, ...others], (i) => ({
+          rank: `${i + 1}`,
+          gamesPlayed: '16',
+          pointDifferential: i < 10 ? `+${20 - 2 * i}` : `${18 - 2 * i}`,
+          points: `${40 - 2 * i}`,
+        })),
+      },
+    ],
   };
 }
 

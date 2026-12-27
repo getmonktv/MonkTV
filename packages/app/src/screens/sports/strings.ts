@@ -1,9 +1,11 @@
-import type { Goal, Moment, Sport, SportEvent, StatId } from '@monktv/catalog';
+import type { Goal, Moment, Sport, SportEvent, Standings, StatId } from '@monktv/catalog';
 import type { Dict } from '../../i18n';
 
 export const strings: Dict<{
   title: string;
   all: string;
+  /** The games the user's channels air. */
+  onTv: string;
   sports: Record<Sport, string>;
   /** The followed teams' games, and the next game of those with none that day. */
   yours: string;
@@ -44,8 +46,9 @@ export const strings: Dict<{
   findChannel: string;
   follow: string;
   unfollow: string;
-  /** The one-time tip on a game's page: what a side's star does. */
+  /** The one-time tips: what a side's star does on a game's page, a competition's on Sport. */
   starHint: string;
+  leagueHint: string;
   gone: string;
   lineups: string;
   /** The hour they usually come out ({t}). */
@@ -58,8 +61,13 @@ export const strings: Dict<{
   inFor: string;
   statNames: Record<StatId, string>;
   table: string;
-  /** Its heads: played, goal difference, points. */
-  heads: [string, string, string];
+  /** Its heads: played, goal difference, points; won, lost, share won; points alone. */
+  heads: Record<Standings['kind'], readonly string[]>;
+  /** A table among others, by ESPN's name ({n}: "A", "1"). */
+  group: string;
+  groups: Readonly<Record<string, string>>;
+  noTable: string;
+  tableFailed: string;
   periods: string;
   sets: string;
   result: string;
@@ -77,6 +85,7 @@ export const strings: Dict<{
   en: {
     title: 'Sport',
     all: 'All',
+    onTv: 'On TV',
     sports: {
       soccer: 'Football',
       basketball: 'Basketball',
@@ -132,6 +141,7 @@ export const strings: Dict<{
     follow: 'Follow {team}',
     unfollow: 'Stop following {team}',
     starHint: 'Starred teams come first',
+    leagueHint: 'Starred competitions come first',
     gone: 'No longer available',
     lineups: 'Line-ups',
     noLineups: 'Line-ups around {t}',
@@ -152,7 +162,11 @@ export const strings: Dict<{
       red: 'Red cards',
     },
     table: 'Table',
-    heads: ['P', 'GD', 'Pts'],
+    heads: { points: ['P', 'GD', 'Pts'], wins: ['W', 'L', '%'], championship: ['Pts'] },
+    group: 'Group {n}',
+    groups: { 'Driver Standings': 'Drivers', 'Constructor Standings': 'Constructors' },
+    noTable: 'No table yet',
+    tableFailed: 'Table not loaded',
     periods: 'Periods',
     sets: 'Sets',
     result: 'Result',
@@ -170,6 +184,7 @@ export const strings: Dict<{
   it: {
     title: 'Sport',
     all: 'Tutti',
+    onTv: 'In TV',
     sports: {
       soccer: 'Calcio',
       basketball: 'Basket',
@@ -257,6 +272,7 @@ export const strings: Dict<{
     follow: 'Segui {team}',
     unfollow: 'Non seguire più {team}',
     starHint: 'Le squadre con la stella vengono prima',
+    leagueHint: 'Le competizioni con la stella vengono prima',
     gone: 'Non più disponibile',
     lineups: 'Formazioni',
     noLineups: 'Formazioni verso le {t}',
@@ -277,7 +293,11 @@ export const strings: Dict<{
       red: 'Espulsioni',
     },
     table: 'Classifica',
-    heads: ['G', 'DR', 'Pt'],
+    heads: { points: ['G', 'DR', 'Pt'], wins: ['V', 'P', '%'], championship: ['Pt'] },
+    group: 'Girone {n}',
+    groups: { 'Driver Standings': 'Piloti', 'Constructor Standings': 'Costruttori' },
+    noTable: 'Ancora nessuna classifica',
+    tableFailed: 'Classifica non caricata',
     periods: 'Parziali',
     sets: 'Set',
     result: 'Classifica',

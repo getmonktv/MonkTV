@@ -36,7 +36,19 @@ import type { ProgrammeResult } from '../search/model';
 import { BestPlayers, Fights, Periods, Result, Stats, Stop, Table, Timeline } from './Blocks';
 import { useChannels } from './channels';
 import { eventOf, sportsDays, useMatch, useSportsDay } from './data';
-import { inDay, localClock, loser, offOf, onIt, scorers, sportDay, startParts, surname, teamKey } from './model';
+import {
+  inDay,
+  localClock,
+  loser,
+  offOf,
+  onIt,
+  scorers,
+  sportDay,
+  startParts,
+  surname,
+  tableRows,
+  teamKey,
+} from './model';
 import { meetingName, teamName } from './names';
 import { PITCH_RATIO, Pitch } from './Pitch';
 import { strings } from './strings';
@@ -303,7 +315,14 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
     const stats = match?.stats.filter((s) => s.home || s.away);
     if (stats?.length) add(t.stats, 'match-stats', <Stats stats={stats} />);
     if (match?.moments.length) add(t.moments, 'match-moments-0', <Timeline moments={match.moments} />);
-    if (match?.table) add(t.table, 'match-table-0', <Table table={match.table} e={e} />);
+    if (match?.table) {
+      const ours = [e.home?.id, e.away?.id];
+      add(
+        t.table,
+        'match-table-0',
+        <Table id="match-table" heads={t.heads.points} rows={tableRows(match.table, ours)} ours={ours} />,
+      );
+    }
     if (e.home?.periods && e.away?.periods)
       add(e.league.sport === 'tennis' ? t.sets : t.periods, 'match-periods', <Periods e={e} />);
     if (e.home?.best && e.away?.best) add(t.leaders, 'match-best', <BestPlayers e={e} />);

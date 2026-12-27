@@ -236,9 +236,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     wantSports && top && restedOnce,
   );
   const teams = useSettings((s) => s.teams);
+  const leagues = useSettings((s) => s.leagues);
   const games = useMemo(
-    () => gamesOrder(dayEvents, sportsSettled, new Set(teams)).slice(0, SPORTS_MAX),
-    [dayEvents, sportsSettled, teams],
+    () => gamesOrder(dayEvents, sportsSettled, new Set(teams), new Set(leagues)).slice(0, SPORTS_MAX),
+    [dayEvents, sportsSettled, teams, leagues],
   );
   const sportsT = useStrings(sportsStrings);
   const sportsItems = useMemo(() => {

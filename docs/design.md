@@ -602,9 +602,16 @@ What each component adds to that model (rest · focus · selected; pressed and d
   page, no plate; its version for dark grounds at night and on an inverted row) · name · score, all scores in one
   column; who lost in text2; on wide screens then what each did, in caption text2 (scorers and red cards, or the points
   per period, all of them or, where they do not fit, none). The channel as its logo plate and name, "+2" for the others.
-  A race shows its session over the first three. Headings: Your teams, each competition (in the app's language where it
-  has a name of its own) with one LIVE stamp while a game of it is on, Next. Focus inverts the row. The credit "Results:
-  ESPN" under the list.
+  A race shows its session over the first three. Headings (22 pt / 34 px mark, the name at heading size, how many in text2,
+  one LIVE stamp while a game of it is on): Your teams (a star), each competition (its logo with no plate, else its sport's
+  icon; in the app's language where it has a name of its own), Next (a calendar). A competition alone has none: its chip
+  names it. Focus inverts the row. The credit "Results: ESPN" under the list.
+- **Sport chips**: All · Live and how many · On TV · the competitions followed · the sports. A sport chosen has a × and the
+  others leave for its competitions; a competition chosen leaves All, its sport's icon alone, its own chip with a ×, a star
+  and Table: the row fits a phone. A chip's logo is 18 pt / 26 px, its count text2.
+- **Competition page** (a pushed page, as a game's): its logo (48 pt / 88 px), name and star are one control; the edition
+  in text2; the table, two side by side on wide screens when there are several, each under its name. Names and the
+  deciding column in the text colour, that column and the teams followed bold.
 - **Game page** (a pushed page, as a person's): centred, the competition and the ground in text2, the sides around the
   score (display, bold tabular; the hour before the start), mirrored: crest (48 pt / 88 px) by the score, then the name,
   its star outside; on phones the name under the crest, each side half the width, the score between the two crests. A

@@ -579,7 +579,12 @@ versions.
     has it, again every hour for a few hours: a game's programme ends after it). `onIt` says whether a channel shows
     the game already: OK plays only then. The rows show at once and the channels fill in; the order follows only a
     whole search, and the focus follows its event, not its place.
-  - **Teams**: `settings.teams` holds team keys (`soccer/110`: football's ids are the same in every competition; else
+  - **Chips** (`index.tsx`): one sport, then one competition; what plays and what is on the channels filter only while
+    something passes, so they never empty the list. A competition with no game that day asks `Sports.nextStart`: its
+    calendar of days, or, where ESPN lists rounds or races, month by month (the only range it takes).
+  - **A competition's page** (`league.tsx`): `Sports.standings`, asked when it opens (`League.table`: who has one). ESPN
+    ranks nobody in American sports: their order is `playoffSeed`.
+  - **Teams and competitions**: `settings.leagues` holds the catalog's ids, `settings.teams` team keys (`soccer/110`: football's ids are the same in every competition; else
     `basketball/nba/13`); `useNext` asks a followed football team's calendar once a day.
   - **The game's page** (`match.tsx`, its parts in `Blocks.tsx`) reads `Sports.match` for football only (ESPN's summary,
     ~400 KB, asked on open and every minute while the game plays); the others' numbers are in the day's answer. A part

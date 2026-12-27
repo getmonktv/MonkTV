@@ -60,6 +60,8 @@ export interface Settings extends PickPrefs {
   home: HomePrefs;
   /** The teams followed on Sport, by team key (screens/sports/model.ts `teamKey`): their games come first. */
   teams: string[];
+  /** The competitions followed on Sport, by the catalog's id: after the teams, before the others. */
+  leagues: string[];
   /** The one-time hints this profile has seen (a gesture or a held press it could not guess), by id. */
   hints: string[];
 }
@@ -128,6 +130,7 @@ const DEFAULT_SETTINGS: Settings = {
   trailers: true,
   home: {},
   teams: [],
+  leagues: [],
   hints: [],
 };
 

@@ -5,9 +5,10 @@
 // stamps are red.
 import { memo, type ReactElement } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Crest } from './Crest';
 import { Icon, type IconName } from './Icon';
 import { Bleed, Focusable } from './press';
-import { color, font, media, usePalette, useUi, type Ui } from './theme';
+import { color, font, media, tabular, usePalette, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 export type ChipTone = 'outline' | 'strong' | 'live' | 'behind' | 'note';
@@ -87,14 +88,20 @@ export const Chip = memo(function Chip({
   );
 });
 
-/** A chip row's chip (docs/design.md › Chip / filter): filters, recent searches, a search's scope. Rest: a wash (wide
+/** A chip row's chip (docs/design.md › Chip / filter): filters, recent searches, a search's scope; an icon or a mark (a
+ *  competition's crest), a label, or a star alone. Rest: a wash (wide
  *  screens and TVs, where it may lie over art: raised with its line edge); focused: the ring (a remote's focus also fills it solid); set (`on`): its value as the label, a 1.5 px text edge
  *  on washHi. A chevron when it opens choices, a × when pressing it takes it away. */
 export function FilterChip(p: {
   id: string;
-  icon?: IconName;
-  label: string;
+  icon?: IconName | undefined;
+  /** A crest in the icon's place. */
+  crest?: string | undefined;
+  /** None: the icon says it (`a11y` does to a reader). */
+  label?: string;
   a11y?: string;
+  /** How many it holds, after the label. */
+  count?: number | undefined;
   on?: boolean;
   chevron?: boolean;
   close?: boolean;
@@ -111,7 +118,7 @@ export function FilterChip(p: {
     <Focusable
       focusKey={p.id}
       testID={p.id}
-      label={p.a11y ?? p.label}
+      label={p.a11y ?? p.label ?? ''}
       selected={on}
       onPress={p.onPress}
       onFocus={p.onFocus}
@@ -139,18 +146,32 @@ export function FilterChip(p: {
               <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundColor: color.cardFocus }]} />
             ) : null}
             {flip ? <Bleed color={color.solid} radius={r} /> : null}
-            {p.icon ? (
-              <View style={{ marginRight: u.size(6, 8) }}>
-                <Icon name={p.icon} size={u.size(16, 22)} color={fg} />
+            {p.crest || p.icon ? (
+              <View style={{ marginRight: p.label ? u.size(6, 8) : 0 }}>
+                {p.crest ? (
+                  <Crest uri={p.crest} size={u.size(18, 26)} dark={color.dark !== flip} />
+                ) : (
+                  <Icon name={p.icon!} size={u.size(16, 22)} color={fg} />
+                )}
               </View>
             ) : null}
-            <Text
-              variant="button"
-              numberOfLines={1}
-              style={[p.alone ? { flexShrink: 1 } : { maxWidth: u.size(180, 320) }, { color: fg }]}
-            >
-              {p.label}
-            </Text>
+            {p.label ? (
+              <Text
+                variant="button"
+                numberOfLines={1}
+                style={[p.alone ? { flexShrink: 1 } : { maxWidth: u.size(180, 320) }, { color: fg }]}
+              >
+                {p.label}
+              </Text>
+            ) : null}
+            {p.count !== undefined ? (
+              <Text
+                variant="button"
+                style={[{ marginLeft: u.size(5, 8), color: flip ? fg : color.ash, ...tabular }, font('500')]}
+              >
+                {p.count}
+              </Text>
+            ) : null}
             {p.chevron || p.close ? (
               <View style={{ marginLeft: u.size(4, 6) }}>
                 <Icon name={p.close ? 'close' : 'chevron-down'} size={u.size(14, 20)} color={fg} />

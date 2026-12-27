@@ -26,6 +26,10 @@ export interface League {
   words?: readonly string[];
   /** A football competition's number in `soccer/all` (its events name it only so). */
   espn?: string;
+  /** Its mark; none where ESPN has only a generic one. */
+  logo?: string;
+  /** It is played for a table (`Sports.standings`): a league, or a cup's groups. */
+  table?: true;
 }
 
 export interface Goal {
@@ -108,74 +112,94 @@ export interface SportEvent {
   part?: string;
 }
 
-const soccer = (id: string, espn: number, name: string): League => ({
+const LOGOS = 'https://a.espncdn.com/i';
+/** A football cup by knock-out only: ESPN's id, its number in `soccer/all`, its logo's. */
+const cup = (id: string, espn: number, name: string, logo?: number): League => ({
   id: `soccer/${id}`,
   sport: 'soccer',
   name,
   espn: String(espn),
+  ...(logo ? { logo: `${LOGOS}/leaguelogos/soccer/500/${logo}.png` } : {}),
 });
+/** A football competition with a table. */
+const soccer = (...a: Parameters<typeof cup>): League => ({ ...cup(...a), table: true });
+/** Another sport's mark, by its file's name. */
+const mark = (name: string): string => `${LOGOS}/teamlogos/leagues/500/${name}.png`;
 
 /** The competitions asked for, the most watched first in each sport. */
 export const LEAGUES: readonly League[] = [
-  soccer('ita.1', 730, 'Serie A'),
-  soccer('ita.2', 3931, 'Serie B'),
-  soccer('ita.coppa_italia', 3956, 'Coppa Italia'),
-  soccer('ita.super_cup', 8103, 'Supercoppa Italiana'),
-  soccer('uefa.champions', 775, 'Champions League'),
-  soccer('uefa.europa', 776, 'Europa League'),
-  soccer('uefa.europa.conf', 20296, 'Conference League'),
-  soccer('uefa.champions_qual', 19874, 'Champions League Qualifying'),
-  soccer('uefa.europa_qual', 19887, 'Europa League Qualifying'),
-  soccer('uefa.europa.conf_qual', 20221, 'Conference League Qualifying'),
-  soccer('uefa.super_cup', 5462, 'UEFA Super Cup'),
-  soccer('uefa.nations', 2395, 'Nations League'),
-  soccer('uefa.euro', 781, 'UEFA Euro'),
-  soccer('uefa.euroq', 3947, 'Euro Qualifying'),
-  soccer('fifa.world', 606, 'FIFA World Cup'),
-  soccer('fifa.worldq.uefa', 786, 'World Cup Qualifying'),
-  soccer('fifa.cwc', 5501, 'Club World Cup'),
-  soccer('fifa.friendly', 3922, 'International Friendly'),
-  soccer('uefa.wchampions', 19483, "Women's Champions League"),
-  soccer('eng.1', 700, 'Premier League'),
-  soccer('eng.fa', 3918, 'FA Cup'),
-  soccer('eng.league_cup', 3920, 'EFL Cup'),
-  soccer('esp.1', 740, 'LaLiga'),
-  soccer('esp.copa_del_rey', 3951, 'Copa del Rey'),
-  soccer('esp.super_cup', 8102, 'Supercopa de España'),
-  soccer('ger.1', 720, 'Bundesliga'),
-  soccer('ger.dfb_pokal', 3954, 'DFB-Pokal'),
-  soccer('fra.1', 710, 'Ligue 1'),
-  soccer('fra.coupe_de_france', 3952, 'Coupe de France'),
-  soccer('por.1', 715, 'Primeira Liga'),
-  soccer('ned.1', 725, 'Eredivisie'),
-  soccer('bel.1', 3901, 'Belgian Pro League'),
-  soccer('sco.1', 735, 'Scottish Premiership'),
-  soccer('tur.1', 3946, 'Süper Lig'),
-  soccer('ksa.1', 21231, 'Saudi Pro League'),
-  soccer('usa.1', 770, 'MLS'),
-  soccer('mex.1', 760, 'Liga MX'),
-  soccer('bra.1', 630, 'Brasileirão'),
-  soccer('arg.1', 745, 'Liga Profesional'),
-  soccer('conmebol.libertadores', 783, 'Copa Libertadores'),
-  { id: 'basketball/nba', sport: 'basketball', name: 'NBA' },
-  { id: 'basketball/wnba', sport: 'basketball', name: 'WNBA' },
-  { id: 'football/nfl', sport: 'football', name: 'NFL' },
-  { id: 'hockey/nhl', sport: 'hockey', name: 'NHL' },
-  { id: 'baseball/mlb', sport: 'baseball', name: 'MLB' },
-  { id: 'racing/f1', sport: 'motor', name: 'Formula 1', words: ['formula 1', 'f1'] },
-  { id: 'racing/irl', sport: 'motor', name: 'IndyCar', words: ['indycar'] },
-  { id: 'racing/nascar-premier', sport: 'motor', name: 'NASCAR', words: ['nascar'] },
-  { id: 'mma/ufc', sport: 'mma', name: 'UFC', words: ['ufc'] },
+  soccer('ita.1', 730, 'Serie A', 12),
+  soccer('ita.2', 3931, 'Serie B', 99),
+  cup('ita.coppa_italia', 3956, 'Coppa Italia', 2192),
+  cup('ita.super_cup', 8103, 'Supercoppa Italiana'),
+  soccer('uefa.champions', 775, 'Champions League', 2),
+  soccer('uefa.europa', 776, 'Europa League', 2310),
+  soccer('uefa.europa.conf', 20296, 'Conference League', 20296),
+  cup('uefa.champions_qual', 19874, 'Champions League Qualifying', 2),
+  cup('uefa.europa_qual', 19887, 'Europa League Qualifying', 2310),
+  cup('uefa.europa.conf_qual', 20221, 'Conference League Qualifying', 20296),
+  cup('uefa.super_cup', 5462, 'UEFA Super Cup', 1272),
+  soccer('uefa.nations', 2395, 'Nations League', 2395),
+  soccer('uefa.euro', 781, 'UEFA Euro', 74),
+  soccer('uefa.euroq', 3947, 'Euro Qualifying', 56),
+  soccer('fifa.world', 606, 'FIFA World Cup', 4),
+  soccer('fifa.worldq.uefa', 786, 'World Cup Qualifying', 67),
+  soccer('fifa.cwc', 5501, 'Club World Cup', 1932),
+  cup('fifa.friendly', 3922, 'International Friendly', 53),
+  soccer('uefa.wchampions', 19483, "Women's Champions League", 2408),
+  soccer('eng.1', 700, 'Premier League', 23),
+  cup('eng.fa', 3918, 'FA Cup', 40),
+  cup('eng.league_cup', 3920, 'EFL Cup', 41),
+  soccer('esp.1', 740, 'LaLiga', 15),
+  cup('esp.copa_del_rey', 3951, 'Copa del Rey', 80),
+  cup('esp.super_cup', 8102, 'Supercopa de España', 431),
+  soccer('ger.1', 720, 'Bundesliga', 10),
+  cup('ger.dfb_pokal', 3954, 'DFB-Pokal', 2061),
+  soccer('fra.1', 710, 'Ligue 1', 9),
+  cup('fra.coupe_de_france', 3952, 'Coupe de France', 182),
+  soccer('por.1', 715, 'Primeira Liga', 14),
+  soccer('ned.1', 725, 'Eredivisie', 11),
+  soccer('bel.1', 3901, 'Belgian Pro League', 6),
+  soccer('sco.1', 735, 'Scottish Premiership', 45),
+  soccer('tur.1', 3946, 'Süper Lig', 18),
+  soccer('ksa.1', 21231, 'Saudi Pro League', 2488),
+  soccer('usa.1', 770, 'MLS', 19),
+  soccer('mex.1', 760, 'Liga MX', 22),
+  soccer('bra.1', 630, 'Brasileirão', 85),
+  soccer('arg.1', 745, 'Liga Profesional', 1),
+  soccer('conmebol.libertadores', 783, 'Copa Libertadores', 58),
+  { id: 'basketball/nba', sport: 'basketball', name: 'NBA', logo: mark('nba'), table: true },
+  { id: 'basketball/wnba', sport: 'basketball', name: 'WNBA', logo: mark('wnba'), table: true },
+  { id: 'football/nfl', sport: 'football', name: 'NFL', logo: mark('nfl'), table: true },
+  { id: 'hockey/nhl', sport: 'hockey', name: 'NHL', logo: mark('nhl'), table: true },
+  { id: 'baseball/mlb', sport: 'baseball', name: 'MLB', logo: mark('mlb'), table: true },
+  { id: 'racing/f1', sport: 'motor', name: 'Formula 1', words: ['formula 1', 'f1'], logo: mark('f1'), table: true },
+  {
+    id: 'racing/irl',
+    sport: 'motor',
+    name: 'IndyCar',
+    words: ['indycar'],
+    logo: `${LOGOS}/espn/teamlogos/500/indycar_series.png`,
+    table: true,
+  },
+  { id: 'racing/nascar-premier', sport: 'motor', name: 'NASCAR', words: ['nascar'], table: true },
+  { id: 'mma/ufc', sport: 'mma', name: 'UFC', words: ['ufc'], logo: mark('ufc') },
   { id: 'tennis/atp', sport: 'tennis', name: 'ATP', words: ['atp', 'tennis'] },
   { id: 'tennis/wta', sport: 'tennis', name: 'WTA', words: ['wta', 'tennis'] },
-  { id: 'golf/pga', sport: 'golf', name: 'PGA Tour', words: ['pga', 'golf'] },
-  { id: 'golf/lpga', sport: 'golf', name: 'LPGA Tour', words: ['lpga', 'golf'] },
-  { id: 'rugby/180659', sport: 'rugby', name: 'Six Nations', words: ['sei nazioni', 'six nations', '6 nazioni'] },
-  { id: 'rugby/271937', sport: 'rugby', name: 'Champions Cup' },
-  { id: 'rugby/164205', sport: 'rugby', name: 'Rugby World Cup' },
+  { id: 'golf/pga', sport: 'golf', name: 'PGA Tour', words: ['pga', 'golf'], logo: mark('pgatour') },
+  { id: 'golf/lpga', sport: 'golf', name: 'LPGA Tour', words: ['lpga', 'golf'], logo: mark('lpga') },
+  {
+    id: 'rugby/180659',
+    sport: 'rugby',
+    name: 'Six Nations',
+    words: ['sei nazioni', 'six nations', '6 nazioni'],
+    table: true,
+  },
+  { id: 'rugby/271937', sport: 'rugby', name: 'Champions Cup', table: true },
+  { id: 'rugby/164205', sport: 'rugby', name: 'Rugby World Cup', table: true },
   { id: 'rugby/244293', sport: 'rugby', name: 'The Rugby Championship' },
-  { id: 'rugby/270557', sport: 'rugby', name: 'United Rugby Championship' },
-  { id: 'rugby/267979', sport: 'rugby', name: 'Premiership Rugby' },
+  { id: 'rugby/270557', sport: 'rugby', name: 'United Rugby Championship', table: true },
+  { id: 'rugby/267979', sport: 'rugby', name: 'Premiership Rugby', table: true },
 ];
 
 // ── ESPN's answer, the fields read ──
@@ -507,10 +531,17 @@ export interface TableRow {
   rank: number;
   name: string;
   logo?: string;
-  played: number;
-  /** "+25". */
-  diff: string;
-  points: number;
+  /** Its numbers, as `Standings.kind` says. */
+  cells: string[];
+}
+
+export interface Standings {
+  /** What the numbers are: played, difference ("+25"), points; won, lost, share won (".578"); points alone. */
+  kind: 'points' | 'wins' | 'championship';
+  /** The edition: "2026-27", "2024"; only for football, where ESPN tells the right one. */
+  season?: string;
+  /** One, or a group, a conference, the drivers and the constructors: each with ESPN's name for it. */
+  groups: { name: string; rows: TableRow[] }[];
 }
 
 export interface Moment {
@@ -548,7 +579,7 @@ export interface Match {
   lineups?: { home: Lineup; away: Lineup };
   moments: Moment[];
   stats: MatchStat[];
-  /** The league's table, or the group the two sides are in. */
+  /** The league's table, or the group the two sides are in: played, difference, points. */
   table?: TableRow[];
 }
 
@@ -690,9 +721,10 @@ export function readSummary(json: unknown): Match {
           rank,
           name: x.team,
           ...has('logo', x.logo?.[0]?.href),
-          played: n('gamesPlayed')?.value ?? 0,
-          diff: n('pointDifferential')?.displayValue ?? '',
-          points: n('points')?.value ?? 0,
+          cells: ['gamesPlayed', 'pointDifferential', 'points'].map((x) => {
+            const s = n(x);
+            return s?.displayValue ?? String(s?.value ?? '');
+          }),
         },
       ];
     })
@@ -703,6 +735,63 @@ export function readSummary(json: unknown): Match {
     stats,
     ...(table?.length ? { table } : {}),
   };
+}
+
+interface EspnTable {
+  name?: string;
+  season?: { displayName?: string };
+  children?: EspnTable[];
+  standings?: {
+    entries?: {
+      team?: { id?: string; displayName?: string; logos?: { href?: string }[] };
+      athlete?: { id?: string; displayName?: string; flag?: { href?: string } };
+      stats?: { name?: string; displayValue?: string }[];
+    }[];
+  };
+}
+
+/** The numbers each kind of table shows, by ESPN's names (rugby and racing have some of their own). */
+const CELLS: Readonly<Record<Standings['kind'], readonly RegExp[]>> = {
+  points: [/^gamesPlayed$/, /^(pointDifferential|pointsDifference)$/, /^points$/],
+  wins: [/^wins$/, /^losses$/, /^winPercent$/],
+  championship: [/^(championshipPts|points)$/],
+};
+const WINS: ReadonlySet<Sport> = new Set<Sport>(['basketball', 'football', 'baseball']);
+
+/** A competition's tables, each in its order (ESPN gives them in any); no group while it has none. */
+export function readStandings(league: League, json: unknown): Standings {
+  const kind = league.sport === 'motor' ? 'championship' : WINS.has(league.sport) ? 'wins' : 'points';
+  const groups: Standings['groups'] = [];
+  const read = (n: EspnTable): void => {
+    const rows = (n.standings?.entries ?? []).flatMap((x): TableRow[] => {
+      const stat = (name: RegExp): string => x.stats?.find((s) => name.test(s.name ?? ''))?.displayValue ?? '';
+      const who = x.team ?? x.athlete;
+      const rank = Number(stat(/^rank$/) || stat(/^playoffSeed$/));
+      if (!who?.id || !who.displayName || !(rank > 0)) return [];
+      const logo = x.team ? x.team.logos?.[0]?.href : x.athlete?.flag?.href;
+      return [{ id: who.id, rank, name: who.displayName, ...has('logo', logo), cells: CELLS[kind].map(stat) }];
+    });
+    if (rows.length) groups.push({ name: n.name ?? '', rows: rows.sort((a, b) => a.rank - b.rank) });
+    n.children?.forEach(read);
+  };
+  const top = (json ?? {}) as EspnTable;
+  read(top);
+  const season = league.sport === 'soccer' ? /^\d{4}(-\d\d)?/.exec(top.season?.displayName ?? '')?.[0] : undefined;
+  return { kind, ...has('season', season), groups };
+}
+
+/** The first two of ESPN's days with games that end after `after` (ms), from a scoreboard's calendar; undefined where
+ *  it lists something else (a cup's rounds, a season's races). */
+export function readCalendar(json: unknown, after: number): EspnDay[] | undefined {
+  const l = (json as { leagues?: { calendarType?: string; calendar?: unknown[] }[] } | undefined)?.leagues?.[0];
+  if (l?.calendarType !== 'day' || !l.calendar?.length) return undefined;
+  return (
+    l.calendar
+      // Each at about 3 in New York's morning ("2027-01-02T08:00Z").
+      .filter((d): d is string => typeof d === 'string' && Date.parse(d) + 21 * 3600_000 > after)
+      .slice(0, 2)
+      .map((d) => d.slice(0, 10).replace(/-/g, ''))
+  );
 }
 
 /** One of ESPN's days: "20261222". */
@@ -718,23 +807,48 @@ export interface Sports {
   match(event: SportEvent, signal: AbortSignal): Promise<Match>;
   /** A football team's next game (`Side.id`), if any is known. */
   next(team: string, signal: AbortSignal): Promise<SportEvent | undefined>;
+  /** A competition's first start (ms) from `after` on, within about three months. */
+  nextStart(league: League, after: number, signal: AbortSignal): Promise<number | undefined>;
+  /** A competition's tables (one with `League.table`). */
+  standings(league: League, signal: AbortSignal): Promise<Standings>;
 }
 
-const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
+const ESPN = 'https://site.api.espn.com/apis/';
+const SITE = 'site/v2/sports/';
 
 /** ESPN's scoreboards, `concurrency` requests at a time. */
 export function createSports(concurrency = 4): Sports {
   const get: Get = createGet('ESPN', ESPN, '', concurrency);
+  const scoreboard: Sports['scoreboard'] = async (league, day, signal) =>
+    readScoreboard(league, await get(`${SITE}${league.id}/scoreboard?dates=${day}`, signal, false));
   return {
     leagues: LEAGUES,
-    scoreboard: async (league, day, signal) =>
-      readScoreboard(league, await get(`${league.id}/scoreboard?dates=${day}`, signal, false)),
+    scoreboard,
     // Without a limit ESPN stops at 100 games, without saying so: a Saturday has more.
     football: async (day, signal) =>
-      readFootball(await get(`soccer/all/scoreboard?dates=${day}&limit=500`, signal, false)),
+      readFootball(await get(`${SITE}soccer/all/scoreboard?dates=${day}&limit=500`, signal, false)),
     match: async (e, signal) =>
-      readSummary(await get(`${e.league.id}/summary?event=${e.id.slice(e.league.id.length + 1)}`, signal, false)),
+      readSummary(
+        await get(`${SITE}${e.league.id}/summary?event=${e.id.slice(e.league.id.length + 1)}`, signal, false),
+      ),
     next: async (team, signal) =>
-      readNext(await get(`soccer/all/teams/${team}/schedule?fixture=true`, signal, false), Date.now()),
+      readNext(await get(`${SITE}soccer/all/teams/${team}/schedule?fixture=true`, signal, false), Date.now()),
+    nextStart: async (league, after, signal) => {
+      const at = new Date(after);
+      const today = at.toISOString().slice(0, 10).replace(/-/g, '');
+      const calendar = await get(`${SITE}${league.id}/scoreboard?dates=${today}&limit=1`, signal, false);
+      // Without a list of days, this month and three more: a whole month is the only range ESPN takes.
+      const months = [0, 1, 2, 3].map((i) =>
+        new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + i)).toISOString().slice(0, 7).replace('-', ''),
+      );
+      for (const dates of readCalendar(calendar, after) ?? months) {
+        const events = await scoreboard(league, dates, signal);
+        const starts = events.flatMap((e) => (e.start >= after && !e.off ? [e.start] : []));
+        if (starts.length) return Math.min(...starts);
+      }
+      return undefined;
+    },
+    standings: async (league, signal) =>
+      readStandings(league, await get(`v2/sports/${league.id}/standings`, signal, false)),
   };
 }

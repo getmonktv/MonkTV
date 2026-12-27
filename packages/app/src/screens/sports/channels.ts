@@ -114,12 +114,20 @@ export const comingUp = (events: readonly SportEvent[], now: number): SportEvent
       (e.state === 'in' || (e.state === 'pre' && e.start - now < AHEAD_MS)),
   );
 
-/** Its order: playing first, then the followed teams' games, then those on the user's channels, then by start. */
-export function gamesOrder(events: readonly SportEvent[], settled: Found, teams: ReadonlySet<string>): SportEvent[] {
+/** Its order: playing first, then the followed teams' games, then the followed competitions', then those on the user's
+ *  channels, then by start. */
+export function gamesOrder(
+  events: readonly SportEvent[],
+  settled: Found,
+  teams: ReadonlySet<string>,
+  leagues: ReadonlySet<string>,
+): SportEvent[] {
   const rank = new Map(
     events.map((e) => [
       e.id,
-      (e.state === 'in' ? 0 : 4) + (isFollowed(e, teams) ? 0 : 2) + (settled.get(e.id)?.length ? 0 : 1),
+      (e.state === 'in' ? 0 : 6) +
+        (isFollowed(e, teams) ? 0 : leagues.has(e.league.id) ? 2 : 4) +
+        (settled.get(e.id)?.length ? 0 : 1),
     ]),
   );
   return events.slice().sort((a, b) => rank.get(a.id)! - rank.get(b.id)! || a.start - b.start);

@@ -94,7 +94,10 @@ New York's, and a range is refused (400); `soccer/all` holds every football game
 by its number in `uid` (`~l:730~`), and stops at 100 without `limit=500`; a postponed game says it ended 0–0; a second
 leg's `winner` is who goes through, not who won; rugby gives the points of each half or the running score, by game;
 tennis and golf answer with the whole tournament on any of its days. Crests come from its image resizer
-(`a.espncdn.com/combiner/i`), with a version for dark grounds (`500-dark`) that some teams lack. Not shown anywhere: MotoGP, whose only
+(`a.espncdn.com/combiner/i`), with a version for dark grounds (`500-dark`) that some teams
+lack; competitions' logos are there too (`leaguelogos/soccer`, by a number of their own; ATP, WTA and rugby have only a
+generic one). A whole month (`dates=202701`) is the one range that answers. Tables are at `apis/v2/sports/…/standings`
+(`apis/site/v2` has none), in no order; outside a season they are the last one's (read 27 Dec 2026). Not shown anywhere: MotoGP, whose only
 source (pulselive) has no CORS, so only a native build could ask it; other free APIs were refused (football-data.org's
 CORS names localhost only, TheSportsDB's free key stops after a few calls, Sofascore and FotMob answer 403).
 

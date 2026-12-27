@@ -4,6 +4,7 @@ import type { Programme, Source } from '@monktv/sources';
 import { listOf } from '@monktv/sources/testing';
 import { liveIndex, liveRow } from '../../live/model';
 import {
+  leaguesOf,
   airs,
   clockParts,
   dayAt,
@@ -135,8 +136,16 @@ describe('sports: the days', () => {
       e('h', 'pre', 3, 'hockey/nhl'),
     ];
     const next = [e('n', 'pre', 90, 'soccer/ita.1', mine)];
-    const got = sections(list, { teams: new Set(['soccer/110']), onYours: (x) => x.id === 'f', next });
-    expect(got.map((s) => [s.kind, s.events.map((x) => x.id).join('')])).toEqual([
+    const order = (leagues: string[]) =>
+      sections(list, {
+        teams: new Set(['soccer/110']),
+        leagues: new Set(leagues),
+        onYours: (x) => x.id === 'f',
+        next,
+      }).map((s) => [s.kind, s.events.map((x) => x.id).join('')]);
+    // A competition followed comes before one with a game on.
+    expect(order(['hockey/nhl'])[1]).toEqual(['league', 'h']);
+    expect(order([])).toEqual([
       ['yours', 'g'],
       ['league', 'de'],
       ['league', 'f'],
@@ -144,6 +153,19 @@ describe('sports: the days', () => {
       ['league', 'h'],
       ['next', 'n'],
     ]);
+  });
+
+  it("names the day's competitions, those followed first, and how many games each has", () => {
+    const list = ['soccer/eng.1', 'soccer/eng.1', 'soccer/ita.1'].map((of, i) =>
+      game({ id: `${i}`, league: league(of) }),
+    );
+    const got = (all?: () => boolean) =>
+      leaguesOf(list, new Set(['soccer/eng.1', 'racing/f1']), all).map((x) => [x.league.id, x.count]);
+    expect(got()).toEqual([
+      ['soccer/eng.1', 2],
+      ['soccer/ita.1', 1],
+    ]);
+    expect(got(() => true)).toContainEqual(['racing/f1', 0]);
   });
 
   it('plays a channel only once it shows the game: from a quarter of an hour before its programme', () => {
@@ -216,9 +238,7 @@ describe('sports: how a result reads', () => {
       id: `${i + 1}`,
       rank: i + 1,
       name: 'T',
-      played: 1,
-      diff: '0',
-      points: 1,
+      cells: ['1', '0', '1'],
     }));
     expect(tableRows(table, ['1', '20']).map((r) => r?.rank)).toEqual([1, 2, 3, undefined, 18, 19, 20, 21, 22]);
     expect(tableRows(table.slice(0, 20), ['1', '20'])).toHaveLength(20);

@@ -14,6 +14,7 @@ export type ScreenId =
   | 'tv'
   | 'sports'
   | 'match'
+  | 'league'
   | 'search'
   | 'player'
   | 'settings';

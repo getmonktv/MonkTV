@@ -5,6 +5,7 @@ import { foldText, type Channel, type Programme } from '@monktv/sources';
 import {
   LEAGUES,
   type Goal,
+  type League,
   type Lineup,
   type Moment,
   type Player,
@@ -219,11 +220,17 @@ export interface SportSection {
 }
 
 /** The day's list: the followed teams' games; then each competition once (a race weekend, a tennis tournament), its
- *  games playing, to come, ended. First the competitions with a game on, then the others; in each those with a game
- *  on the user's channels, then in LEAGUES' order. Last, the next game of the followed teams with none that day. */
+ *  games playing, to come, ended. First the competitions followed, then those with a game on, then the others; in each
+ *  those with a game on the user's channels, then in LEAGUES' order. Last, the next game of the followed teams with
+ *  none that day. */
 export function sections(
   events: readonly SportEvent[],
-  opt: { teams: ReadonlySet<string>; onYours(e: SportEvent): boolean; next?: readonly SportEvent[] },
+  opt: {
+    teams: ReadonlySet<string>;
+    leagues: ReadonlySet<string>;
+    onYours(e: SportEvent): boolean;
+    next?: readonly SportEvent[];
+  },
 ): SportSection[] {
   const yours: SportEvent[] = [];
   const by = new Map<string, SportEvent[]>();
@@ -239,7 +246,9 @@ export function sections(
     else by.set(id, [e]);
   }
   const rank = (s: SportSection): number =>
-    (s.events.some((e) => e.state === 'in') ? 0 : 2) + (s.events.some(opt.onYours) ? 0 : 1);
+    (opt.leagues.has(s.events[0]!.league.id) ? 0 : 4) +
+    (s.events.some((e) => e.state === 'in') ? 0 : 2) +
+    (s.events.some(opt.onYours) ? 0 : 1);
   const place = new Map(LEAGUES.map((l, i) => [l.id, i]));
   const leagues = [...by]
     .map(([id, list]): SportSection => ({ id, kind: 'league', events: list.sort(byTime) }))
@@ -319,6 +328,21 @@ export const sportsOf = (events: readonly SportEvent[]): Sport[] => {
   const some = new Set(events.map((e) => e.league.sport));
   return LEAGUES.map((l) => l.sport).filter((s, i, a) => some.has(s) && a.indexOf(s) === i);
 };
+
+/** The competitions of `events` and how many each has, those `followed` first (with none too, when `all` holds them). */
+export function leaguesOf(
+  events: readonly SportEvent[],
+  followed: ReadonlySet<string>,
+  all: (l: League) => boolean = () => false,
+): { league: League; count: number }[] {
+  const n = new Map<string, number>();
+  for (const e of events) n.set(e.league.id, (n.get(e.league.id) ?? 0) + 1);
+  const some = LEAGUES.filter((l) => n.has(l.id) || (followed.has(l.id) && all(l)));
+  return [...some.filter((l) => followed.has(l.id)), ...some.filter((l) => !followed.has(l.id))].map((league) => ({
+    league,
+    count: n.get(league.id) ?? 0,
+  }));
+}
 
 // ── The pitch ──
 

@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import type { MatchStat, Moment, SportEvent, TableRow } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { Crest, Ring, Text, color, font, tabular, usePress, useUi } from '../../ui';
-import { surname, tableRows, timeline } from './model';
+import { surname, timeline } from './model';
 import { teamName } from './names';
 import { strings } from './strings';
 
@@ -209,14 +209,25 @@ export function Periods({ e }: { e: SportEvent }): ReactElement {
   );
 }
 
-/** The league's table, the two sides in the text colour. */
-export function Table({ table, e }: { table: readonly TableRow[]; e: SportEvent }): ReactElement {
+/** A table under its heads (undefined rows are left out: "…"), the teams of `ours` bold. `read`: a page of its own, not
+ *  a game's: every name and what decides the order in the text colour. */
+export function Table({
+  id,
+  heads: names,
+  rows: table,
+  ours,
+  read,
+}: {
+  id: string;
+  heads: readonly string[];
+  rows: readonly (TableRow | undefined)[];
+  ours: readonly (string | undefined)[];
+  read?: boolean;
+}): ReactElement {
   const u = useUi();
-  const t = useStrings(strings);
   const lang = useLang();
   const row = u.size(34, 44);
   const num = { width: u.size(38, 72), textAlign: 'right' as const, ...tabular };
-  const ours = [e.home?.id, e.away?.id];
   const heads = (
     <View
       style={{
@@ -228,7 +239,7 @@ export function Table({ table, e }: { table: readonly TableRow[]; e: SportEvent 
         borderColor: color.hairline,
       }}
     >
-      {t.heads.map((h) => (
+      {names.map((h) => (
         <Text key={h} variant="caption" tone="ash" style={num}>
           {h}
         </Text>
@@ -237,19 +248,15 @@ export function Table({ table, e }: { table: readonly TableRow[]; e: SportEvent 
   );
   return (
     <View>
-      {pieces(tableRows(table, ours), row, u.height).map((rows, i) => (
-        <Stop key={i} id={`match-table-${i}`}>
+      {pieces(table, row, u.height).map((rows, i) => (
+        <Stop key={i} id={`${id}-${i}`}>
           {i ? null : heads}
           {rows.map((r, j) => {
             const mine = !!r && ours.includes(r.id);
             const tone = mine ? 'bone' : 'ash';
             const weight = mine ? font('700') : null;
             return (
-              <View
-                key={j}
-                style={{ height: row, flexDirection: 'row', alignItems: 'center' }}
-                testID="match-table-row"
-              >
+              <View key={j} style={{ height: row, flexDirection: 'row', alignItems: 'center' }} testID={`${id}-row`}>
                 <Text variant="body" tone={tone} style={[weight, { width: u.size(28, 52), ...tabular }]}>
                   {r ? r.rank : '…'}
                 </Text>
@@ -258,17 +265,25 @@ export function Table({ table, e }: { table: readonly TableRow[]; e: SportEvent 
                     <Crest uri={r.logo} size={u.size(18, 28)} />
                     <Text
                       variant="body"
-                      tone={tone}
+                      tone={read ? 'bone' : tone}
                       numberOfLines={1}
                       style={[weight, { flex: 1, marginLeft: u.size(8, 14) }]}
                     >
                       {teamName({ name: r.name, short: r.name }, lang)}
                     </Text>
-                    {[r.played, r.diff, r.points].map((n, k) => (
-                      <Text key={k} variant="body" tone={tone} style={[weight, num]}>
-                        {n}
-                      </Text>
-                    ))}
+                    {r.cells.map((n, k) => {
+                      const main = read && k === r.cells.length - 1;
+                      return (
+                        <Text
+                          key={k}
+                          variant="body"
+                          tone={main ? 'bone' : tone}
+                          style={[main ? font('700') : weight, num]}
+                        >
+                          {n}
+                        </Text>
+                      );
+                    })}
                   </>
                 ) : null}
               </View>

@@ -1,6 +1,15 @@
 // ESPN's scoreboards read into rows and a game's summary into a match: pure, no network.
 import { describe, expect, it } from 'vitest';
-import { LEAGUES, readFootball, readNext, readScoreboard, readSummary, type League } from '../src/sports';
+import {
+  LEAGUES,
+  readCalendar,
+  readFootball,
+  readNext,
+  readScoreboard,
+  readStandings,
+  readSummary,
+  type League,
+} from '../src/sports';
 
 const league = (id: string): League => LEAGUES.find((l) => l.id === id)!;
 const status = (state: string, name: string, shortDetail: string, displayClock?: string) => ({
@@ -477,10 +486,79 @@ describe('readScoreboard', () => {
     });
     const groups = [[row('8', 1)], [row('2', 2), row('1', 1)]].map((entries) => ({ standings: { entries } }));
     expect(readSummary({ ...json, standings: { groups } }).table).toEqual([
-      { id: '1', rank: 1, name: 'Team 1', logo: '1.png', played: 16, diff: '+25', points: 42 },
-      { id: '2', rank: 2, name: 'Team 2', logo: '2.png', played: 16, diff: '+25', points: 42 },
+      { id: '1', rank: 1, name: 'Team 1', logo: '1.png', cells: ['16', '+25', '42'] },
+      { id: '2', rank: 2, name: 'Team 2', logo: '2.png', cells: ['16', '+25', '42'] },
     ]);
     // Before the line-ups are out: none.
     expect(readSummary({}).lineups).toBeUndefined();
+  });
+});
+
+describe('readStandings', () => {
+  const entry = (
+    id: string,
+    stats: Record<string, string>,
+    who: object = { team: { id, displayName: `Team ${id}` } },
+  ) => ({
+    ...who,
+    stats: Object.entries(stats).map(([name, displayValue]) => ({ name, displayValue })),
+  });
+
+  it("puts each group in its order, with the sport's own numbers", () => {
+    const table = {
+      season: { displayName: '2026-27 Italian Serie A' },
+      children: [
+        {
+          name: 'Serie A',
+          standings: {
+            entries: [
+              entry('2', { rank: '2', gamesPlayed: '16', pointDifferential: '-3', points: '20' }),
+              entry('1', { rank: '1', gamesPlayed: '16', pointDifferential: '+25', points: '42' }),
+              entry('3', {}),
+            ],
+          },
+        },
+        { name: 'Empty' },
+      ],
+    };
+    expect(readStandings(league('soccer/ita.1'), table)).toEqual({
+      kind: 'points',
+      season: '2026-27',
+      groups: [
+        {
+          name: 'Serie A',
+          rows: [
+            { id: '1', rank: 1, name: 'Team 1', cells: ['16', '+25', '42'] },
+            { id: '2', rank: 2, name: 'Team 2', cells: ['16', '-3', '20'] },
+          ],
+        },
+      ],
+    });
+    // American sports have no rank but a seed, and count wins; ESPN's season there may be the next one.
+    const nba = entry('13', { playoffSeed: '1', wins: '30', losses: '14', winPercent: '.682', points: '8.0' });
+    expect(
+      readStandings(league('basketball/nba'), { season: { displayName: '2027' }, standings: { entries: [nba] } }),
+    ).toEqual({
+      kind: 'wins',
+      groups: [{ name: '', rows: [{ id: '13', rank: 1, name: 'Team 13', cells: ['30', '14', '.682'] }] }],
+    });
+    // Racing: drivers by their flag.
+    const driver = { athlete: { id: '7', displayName: 'Gino Alloro', flag: { href: 'ita.png' } } };
+    const f1 = { children: [{ standings: { entries: [entry('7', { rank: '1', championshipPts: '442' }, driver)] } }] };
+    expect(readStandings(league('racing/f1'), f1).groups[0]!.rows).toEqual([
+      { id: '7', rank: 1, name: 'Gino Alloro', logo: 'ita.png', cells: ['442'] },
+    ]);
+    expect(readStandings(league('golf/pga'), undefined).groups).toEqual([]);
+  });
+});
+
+describe('the next day with games', () => {
+  it('reads it from a calendar of days, and leaves any other calendar alone', () => {
+    const json = (calendarType: string, calendar: unknown[]) => ({ leagues: [{ calendarType, calendar }] });
+    const days = ['2026-12-23T08:00Z', '2027-01-02T08:00Z', '2027-01-03T08:00Z', '2027-01-04T08:00Z'];
+    expect(readCalendar(json('day', days), Date.parse('2026-12-28T05:00Z'))).toEqual(['20270102', '20270103']);
+    expect(readCalendar(json('day', days), Date.parse('2027-02-01T05:00Z'))).toEqual([]);
+    expect(readCalendar(json('list', [{ label: 'Cup' }]), 0)).toBeUndefined();
+    expect(readCalendar(undefined, 0)).toBeUndefined();
   });
 });

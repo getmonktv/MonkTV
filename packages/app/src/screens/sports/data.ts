@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import { createSports, type League, type Match, type Sports, type SportEvent } from '@monktv/catalog';
+import { createSports, type League, type Match, type Sports, type SportEvent, type Standings } from '@monktv/catalog';
 import { platform } from '../../platform';
 import { dayAt, dayWindow, espnDays, inDay, sportDay } from './model';
 
@@ -270,6 +270,38 @@ export function useNext(teams: readonly string[], day: number, on: boolean): rea
       }),
     );
   }, [key, day, next]);
+}
+
+/** Asks for something about a competition while `league` is given: its answer (undefined until it comes), `failed`. */
+function useAnswer<T>(
+  league: League | undefined,
+  key: string | number,
+  ask: (l: League, signal: AbortSignal) => Promise<T>,
+): { answer?: T; failed?: boolean } {
+  const [state, setState] = useState<{ of?: string; answer?: T; failed?: boolean }>({});
+  const of = league && `${league.id}|${key}`;
+  useEffect(() => {
+    if (!league) return undefined;
+    const one = new AbortController();
+    ask(league, one.signal).then(
+      (answer) => !one.signal.aborted && setState({ of, answer }),
+      () => !one.signal.aborted && setState({ of, failed: true }),
+    );
+    return () => one.abort();
+  }, [of]);
+  return of && state.of === of ? state : {};
+}
+
+/** The day of a competition's first event after `day`, looked for while `league` is given. */
+export function useNextDay(league: League | undefined, day: number): number | undefined {
+  const { answer } = useAnswer(league, day, (l, signal) => sports().nextStart(l, dayWindow(day).to, signal));
+  return answer && sportDay(answer);
+}
+
+/** A competition's tables, asked when its page opens and by `again` (another number). */
+export function useStandings(league: League | undefined, again: number): { table?: Standings; failed: boolean } {
+  const { answer, failed } = useAnswer(league, again, (l, signal) => sports().standings(l, signal));
+  return { ...(answer ? { table: answer } : {}), failed: !!failed };
 }
 
 /** A football game's line-ups, moments, numbers and table (ESPN's summary): asked when the page opens, then every
