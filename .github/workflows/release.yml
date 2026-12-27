@@ -1,7 +1,7 @@
 # A release: Actions › release › Run workflow, with the version (0.2.0, 0.2.0-beta). It runs `pnpm check`, writes the
 # version and the changelog, commits and tags (scripts/release.ts), builds every file from the tag and publishes the GitHub
 # Release with the notes and who contributed. The Apple files join it when they are ready: GitHub may have no Mac free
-# for a while, and the others do not wait for it (its job cancelled: Re-run failed jobs). Without a version it builds
+# for a while, and the others do not wait for it (retry.yml asks for it again). Without a version it builds
 # the same files and keeps them as the run's artifacts, without a release.
 #   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh), and the FFmpeg source they
 #   hold (LGPL).
@@ -151,9 +151,10 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.prepare.outputs.tag }}' }
         run: gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file dl/notes/notes.md --latest=false
 
-  # The README's links go to the latest release: this one only once it has every file.
+  # Each file as soon as it is there: one that is missing comes with the next attempt (retry.yml). The README's links go
+  # to the latest release: this one only once it has every file.
   publish-apple:
-    if: inputs.version != ''
+    if: always() && inputs.version != '' && needs.publish.result == 'success'
     needs: [prepare, publish, apple, mac]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
@@ -165,5 +166,8 @@ jobs:
             GH_TOKEN: '${{ github.token }}',
             TAG: '${{ needs.prepare.outputs.tag }}',
             GH_REPO: '${{ github.repository }}',
+            ALL: "${{ needs.apple.result == 'success' && needs.mac.result == 'success' }}",
           }
-        run: gh release upload "$TAG" files/* --clobber && gh release edit "$TAG" --latest
+        run: |
+          if ls files/*; then gh release upload "$TAG" files/* --clobber; fi
+          if [ "$ALL" = true ]; then gh release edit "$TAG" --latest; fi

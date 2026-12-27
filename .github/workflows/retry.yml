@@ -1,0 +1,26 @@
+# GitHub gives up on a job after 15 minutes without a free Mac, and the run fails with nothing wrong in it. Such a run
+# is started again, only for the jobs that did not finish, until it gets its Mac (10 times at most).
+name: retry
+on:
+  workflow_run: { workflows: [release, apple, mac], types: [completed] }
+permissions: { actions: write, checks: read }
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 10
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          {
+            GH_TOKEN: '${{ github.token }}',
+            RUN: '${{ github.event.workflow_run.id }}',
+            GH_REPO: '${{ github.repository }}',
+          }
+        run: |
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '.jobs[].id')
+          for job in $jobs; do
+            gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner' || continue
+            gh run rerun "$RUN" --failed
+            exit 0
+          done
+          echo 'Every job had its machine: the failure is ours.'
