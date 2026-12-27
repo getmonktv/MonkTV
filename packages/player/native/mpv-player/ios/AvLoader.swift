@@ -18,7 +18,7 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
   /// All below only on `queue`.
   /// Not live: where the first request was redirected to. Later requests go there, not through the panel again.
   private var target: URL?
-  /// The target failed once and the panel was asked again: one chance per source, never more.
+  /// The target failed and the panel was asked again: one chance, and another after each drop resumed (as HttpSource).
   private var refreshed = false
   /// Every loading request not answered yet, oldest first.
   private var pending: [AVAssetResourceLoadingRequest] = []
@@ -32,7 +32,8 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
   /// The loading request had all it asked for while the server was still sending (a 200 to a range): the task was
   /// cancelled so that the next request may start.
   private var satisfied = false
-  /// The file offset of the task's next byte, and the last one the server said it sends (nil: to the end).
+  /// The file offsets of the task's first byte and of its next one, and the last one the server said it sends (nil: to the end).
+  private var began: Int64 = 0
   private var pos: Int64 = 0
   private var last: Int64?
   /// Bytes of a 200 answer to skip, when the server ignored the Range header.
@@ -146,6 +147,7 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
     }
     request.cachePolicy = .reloadIgnoringLocalCacheData
     serving = r
+    began = from
     pos = from
     last = nil
     skip = 0
@@ -256,6 +258,8 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
     if preempted || satisfied { return pump() }
     if let e = error as NSError? {
       if e.code == NSURLErrorCancelled, e.domain == NSURLErrorDomain { return pump() } // AVPlayer cancelled it
+      // The server closed it halfway: the same loading request goes on from the same byte on a new request.
+      if !live, skip == 0, pos - began >= 65536, !Self.tls(e) { refreshed = false; return pump() }
       if !live, target != nil, !refreshed { again = true; target = nil; refreshed = true; return pump() }
       return fail(["kind": Self.tls(e) ? "tls" : "network"])
     }

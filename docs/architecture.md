@@ -132,7 +132,13 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   the same request, its first bytes first; DASH is `unsupported`: Homebrew's FFmpeg has no DASH demuxer, and MPVKit's
   would ask for the manifest again. Measured with libmpv 0.42 headless against a local server: TS and FLV play on one
   request, a 8.7 KB playlist arrives whole on one.
-- **mpv, an input that breaks off** (same files). Trap: mpv takes a failed read for the end of the file (END_FILE with no
+- **A film's request that breaks off halfway** (a server that limits how long one lasts, or closes one that waits: a
+  pause, a full buffer) goes on from the same byte on a new one, the old one closed first (types.ts). `HttpSource`
+  (mpv), `AvLoader` (AVPlayer) and `ResumeOnly` (Media3's load policy) each do it for their player; HLS on Apple does
+  not (FFmpeg reads it). Trap: Media3's errorCount starts from 1 again after a load that progressed, not from 0, so a
+  retry allowed on the first error alone resumes only once. Tried with the mock's `cut=<KB>`, which breaks every answer
+  off: the bytes and the film arrive whole, one stream at a time.
+- **mpv, an input that breaks off for good** (same files). Trap: mpv takes a failed read for the end of the file (END_FILE with no
   error, measured with libmpv 0.42), so a film cut by a dropped connection or a refused seek would count as watched.
   `HttpSource.cut` (the last read failed, or stopped short of the file's size) makes it a failure; an HLS film, which
   FFmpeg reads itself, is one when it ends more than 30 s before its length.

@@ -122,7 +122,13 @@ int64_t HttpSource::read(char *out, uint64_t most) {
     return -1;
   }
   int want = int(std::min<uint64_t>(most, 1 << 30));
-  int n = avio_read_partial(io_, reinterpret_cast<unsigned char *>(out), want);
+  int n;
+  do n = avio_read_partial(io_, reinterpret_cast<unsigned char *>(out), want);
+  while (n <= 0 && resumes());
+  if (!io_) {
+    cut = cancelled_ == 0;
+    return -1;
+  }
   if (n == 0 || n == AVERROR_EOF) {
     if (size_ >= 0) cut = true; // position_ < size_, above
     return 0;
@@ -132,8 +138,16 @@ int64_t HttpSource::read(char *out, uint64_t most) {
     return -1;
   }
   position_ += n;
+  given_ += n;
   cut = false;
   return n;
+}
+
+bool HttpSource::resumes() {
+  constexpr int64_t enough = 65536;
+  if (cancelled_ || !ranges_ || size_ < 0 || given_ < enough) return false;
+  refreshed_ = false;
+  return connect();
 }
 
 bool HttpSource::seek(int64_t to) {
@@ -231,6 +245,7 @@ void HttpSource::disconnect() {
 
 bool HttpSource::connect() {
   disconnect();
+  given_ = 0;
   const std::string &to = target_.empty() ? url_ : target_;
   AVDictionary *options = nullptr;
   std::string lines;
@@ -279,6 +294,9 @@ bool HttpSource::connect() {
     disconnect();
     return false;
   }
-  if (!live_ && size_ < 0) size_ = avio_size(io_);
+  if (!live_ && size_ < 0) {
+    size_ = avio_size(io_);
+    ranges_ = io_->seekable != 0;
+  }
   return true;
 }

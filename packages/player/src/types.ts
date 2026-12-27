@@ -305,14 +305,16 @@ export interface Preferences {
  *   `{ ok: false, superseded: true }` and never opens. close() also supersedes a pending open.
  * - `{ ok: true }` only after the first media response matched `format`. Otherwise 'refused', or 'unknown' where the
  *   engine cannot tell a refusal from a stream it cannot read.
- * - Engines never retry, reconnect or switch engine on their own. The exception is the browser's <video>, which
- *   re-requests a progressive file after a drop (sequentially, and it cannot be told not to); a refusal of that request
- *   reads as 'network'. No probing, no preloading.
+ * - Engines never retry a refusal, reconnect a live stream or switch engine on their own. No probing, no preloading.
+ * - A title's file whose request breaks off halfway (servers limit how long one lasts, or close one that waits) goes on
+ *   from the same byte on a new request, once the old one is closed: the picture does not stop while the buffer lasts. A
+ *   request that gave less than 64 KB before it broke is not followed by another, and a refused one ends the playback.
+ *   The browser's <video> does it by itself; a refusal there reads as 'network'.
  * - A progressive (non-live) stream sends only its first request to the URL it was given; every later request of the
  *   same playback (index, seek, resume) goes to the URL that request ended at after redirects: XC_VM / Xtream Codes
  *   panels count a connection for every redirect they hand out. If that target fails (401, 403, 404, 410, 5xx, no
- *   answer), the next request goes to the given URL once more for a fresh redirect: one chance per playback, never in
- *   parallel. Live streams never reuse a redirect (it may carry a one-shot token). Native: the HTTP layer does it
+ *   answer), the next request goes to the given URL once more for a fresh redirect: one chance per playback, and
+ *   another after each drop it went on from; never in parallel. Live streams never reuse a redirect (it may carry a one-shot token). Native: the HTTP layer does it
  *   (iOS: AvLoader under AVPlayer, HttpSource under mpv; Android: StreamConnections). Android and AvLoader never send
  *   Authorization to another origin; HttpSource drops it on the requests to the target, but FFmpeg follows the first
  *   request's redirect itself, with every header, and reports a 410 like any 4xx it does not name (not stale there:

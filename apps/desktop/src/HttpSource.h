@@ -3,7 +3,9 @@
 // still open; here the old one is closed first (avio_closep returns once its socket is closed). Nothing is read ahead
 // of mpv. mpv's demuxer threads call it, one at a time; cancel() and whenClosed() may come from any thread.
 // XC_VM / Xtream Codes panels count a connection for every redirect they hand out: a file's later requests (index,
-// seeks, resume) go where its first one landed; a failing target gets one fresh redirect per source.
+// seeks, resume) go where its first one landed; a failing target gets one fresh redirect.
+// Servers close a film's connection halfway (a time limit, a pause, a full buffer that reads nothing for a while): the
+// read goes on from the same byte on a new request, once the old one is closed.
 #pragma once
 
 #include <atomic>
@@ -65,6 +67,8 @@ public:
 private:
   bool connect();
   void disconnect();
+  /// The request broke off before the end of the file: true once a new one goes on from the same byte.
+  bool resumes();
   bool accepts(const std::string &contentType) const;
   std::string option(const char *name) const;
   void settle();
@@ -81,7 +85,12 @@ private:
   size_t headAt_ = 0;
   /// sniff() opened the request: the next open() takes it over instead of asking again.
   bool sniffed_ = false;
+  /// The target failed and the panel was asked again: one chance, and another after each drop resumed.
   bool refreshed_ = false;
+  /// The server gives a part of the file when asked.
+  bool ranges_ = false;
+  /// What the open request gave so far. One that gave too little before it broke is not followed by another.
+  int64_t given_ = 0;
   AVIOContext *io_ = nullptr;
   int64_t position_ = 0;
   int64_t size_ = -1;

@@ -8,6 +8,7 @@
 //   Stalker: login=1 (a second sign-in step), link=nothing_to_play|away (create_link's answer)
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 //   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
+//   cut=<KB> (every answer of a film's file breaks off after that many KB, like a server that limits how long one lasts)
 //   body=webm (a film or episode answers the VP9/Opus WebM under its .mp4 name and type: media a player cannot decode)
 //   body=page (a film or episode answers 200 with its media type and an HTML page: a refusal dressed as media)
 // A live TS is the 20 s fixture looped, each pass on the clock of the one before (shiftTs): one endless stream, sent
@@ -588,8 +589,14 @@ export async function startMock(o: MockOptions = {}): Promise<IptvMock> {
   const mediaPath = (f: string): string => join(STREAMS, f);
 
   function serveFile(req: Req, res: Res, file: string, type: string, t: Toggles = {}): unknown {
-    const body = (src: Readable): Promise<void> =>
-      (t.drip ? pipeline(src, dripper(Number(t.drip)), res) : pipeline(src, res)).catch(() => {});
+    const body = (src: Readable): Promise<void> => {
+      let left = Number(t.cut) * 1024;
+      if (t.cut)
+        src.on('data', (d: Buffer) => {
+          if ((left -= d.length) <= 0) res.destroy();
+        });
+      return (t.drip ? pipeline(src, dripper(Number(t.drip)), res) : pipeline(src, res)).catch(() => {});
+    };
     const p = mediaPath(file);
     if (!existsSync(p)) {
       res.writeHead(503, { 'Content-Type': 'text/plain' });

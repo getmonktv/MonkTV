@@ -7,6 +7,8 @@ import Libavutil
 /// socket is closed. Nothing is read ahead of mpv, so a fast server waits. mpv's demuxer threads call it, one at a time.
 /// XC_VM / Xtream Codes panels count a connection for every redirect they hand out (a film's URL answers 302 to a
 /// streaming server with a token): a file's later requests (index, seeks, resume) go where its first one landed.
+/// Servers close a film's connection halfway (a time limit, a pause, a full buffer that reads nothing for a while): the
+/// read goes on from the same byte on a new request, once the old one is closed.
 final class HttpSource {
   private static let endOfFile: Int32 = -0x2046_4F45 // AVERROR_EOF, a macro that Swift does not import
 
@@ -36,8 +38,13 @@ final class HttpSource {
   private var sniffed = false
   /// Not live: where the first request was redirected to. Later requests go there, not through the panel again.
   private var target: String?
-  /// The target failed once and the panel was asked again: one chance per source, never more.
+  /// The target failed and the panel was asked again: one chance, and another after each drop resumed (resumes).
   private var refreshed = false
+  /// The server gives a part of the file when asked.
+  private var ranges = false
+  /// What the open request gave so far. One that gave less than `enough` before it broke is not followed by another.
+  private var given: Int64 = 0
+  private static let enough: Int64 = 65536
   private var io: UnsafeMutablePointer<AVIOContext>?
   private var position: Int64 = 0
   private var size: Int64 = -1
@@ -119,15 +126,25 @@ final class HttpSource {
     if size >= 0, position >= size { return 0 }
     if io == nil, !connect() { return broken() }
     let want = Int32(min(most, UInt64(Int32.max)))
-    let n = out.withMemoryRebound(to: UInt8.self, capacity: Int(want)) { avio_read_partial(io, $0, want) }
+    var n: Int32
+    repeat { n = out.withMemoryRebound(to: UInt8.self, capacity: Int(want)) { avio_read_partial(io, $0, want) } } while n <= 0 && resumes()
+    if io == nil { return broken() }
     if n == 0 || n == Self.endOfFile {
       if size >= 0 { cut = true } // position < size, above
       return 0
     }
     if n < 0 { return broken() }
     position += Int64(n)
+    given += Int64(n)
     cut = false
     return Int64(n)
+  }
+
+  /// The request broke off before the end of the file: true once a new one goes on from the same byte.
+  private func resumes() -> Bool {
+    guard cancelled.pointee == 0, ranges, size >= 0, given >= Self.enough else { return false }
+    refreshed = false
+    return connect()
   }
 
   private func broken() -> Int64 {
@@ -228,6 +245,7 @@ final class HttpSource {
 
   private func connect() -> Bool {
     disconnect()
+    given = 0
     let to = target ?? url
     var options: OpaquePointer?
     defer { av_dict_free(&options) }
@@ -270,7 +288,10 @@ final class HttpSource {
     if !live, target == nil, let l = location, l != url { target = l }
     contentType = option("mime_type") ?? ""
     if !accepts(contentType) { notMedia = true; disconnect(); return false }
-    if !live, size < 0 { size = avio_size(io) }
+    if !live, size < 0 {
+      size = avio_size(io)
+      ranges = io!.pointee.seekable != 0
+    }
     return true
   }
 

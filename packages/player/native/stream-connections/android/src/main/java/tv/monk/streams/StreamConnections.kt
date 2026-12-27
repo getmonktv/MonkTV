@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource.HttpDataSourceException
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -34,6 +35,9 @@ import okhttp3.Response
 /** How long the close of the previous source may take. Only a safety bound: a close ends as soon as its sockets are closed. */
 private const val CLOSE_MAX_MS = 1_000L
 
+/** Bytes a request gives before a drop for a new one to go on from there. */
+private const val ENOUGH = 65_536L
+
 /** Cancelling a call closes its socket, which Android does not allow on the main thread. */
 private val closer = Executors.newSingleThreadExecutor { r -> Thread(r, "monktv-stream-close").apply { isDaemon = true } }
 
@@ -57,10 +61,30 @@ private fun Request.redirectedTo(target: HttpUrl): Request = newBuilder().url(ta
   if (url.scheme != target.scheme || url.host != target.host || url.port != target.port) removeHeader("Authorization")
 }.build()
 
-/** Engines never retry: no load is retried, and nothing falls back to another rendition or host (another request). */
+/**
+ * Engines never retry a refusal, and nothing falls back to another rendition or host (another request). Only a title's
+ * load that breaks off while it is read (servers close a film's connection halfway: a time limit, a pause) goes on from
+ * the same byte, at once, on a new request, the old one closed. One that gave less than [ENOUGH] before it broke fails.
+ * Not by Media3's errorCount: after a load that progressed it starts from 1 again, as if one had failed already.
+ */
 @UnstableApi
-private object NoRetry : DefaultLoadErrorHandlingPolicy() {
-  override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long = C.TIME_UNSET
+private class ResumeOnly(private val session: StreamSession?) : DefaultLoadErrorHandlingPolicy() {
+  /** The last load that was resumed, and what it had read by then: its count goes on over its requests. */
+  private var task = -1L
+  private var read = 0L
+
+  @Synchronized
+  override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+    val e = loadErrorInfo.exception as? HttpDataSourceException
+    if (e?.type != HttpDataSourceException.TYPE_READ) return C.TIME_UNSET
+    val load = loadErrorInfo.loadEventInfo
+    val gave = load.bytesLoaded - if (load.loadTaskId == task) read else 0
+    if (gave < ENOUGH || session?.resume() != true) return C.TIME_UNSET
+    task = load.loadTaskId
+    read = load.bytesLoaded
+    return 0
+  }
+
   override fun getFallbackSelectionFor(
     fallbackOptions: LoadErrorHandlingPolicy.FallbackOptions,
     loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
@@ -69,8 +93,8 @@ private object NoRetry : DefaultLoadErrorHandlingPolicy() {
 
 /** react-native-video sets its own policy on the factory after the plugin ran (buildMediaSource): this one keeps ours. */
 @UnstableApi
-private class NoRetryFactory(private val inner: MediaSource.Factory) : MediaSource.Factory by inner {
-  init { inner.setLoadErrorHandlingPolicy(NoRetry) }
+private class ResumeOnlyFactory(private val inner: MediaSource.Factory, session: StreamSession?) : MediaSource.Factory by inner {
+  init { inner.setLoadErrorHandlingPolicy(ResumeOnly(session)) }
   override fun setLoadErrorHandlingPolicy(loadErrorHandlingPolicy: LoadErrorHandlingPolicy): MediaSource.Factory = this
   override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory =
     apply { inner.setDrmSessionManagerProvider(drmSessionManagerProvider) }
@@ -92,7 +116,7 @@ private class StreamSession(
   private var isClosed = closed
   /** Where each URL's first request landed after redirects. */
   private val targets = HashMap<HttpUrl, HttpUrl>()
-  /** A target failed and the panel was asked again: one chance per source, never more. */
+  /** A target failed and the panel was asked again: one chance, and another after each drop resumed ([resume]). */
   private var refreshed = false
 
   /** Open once every call of this session is cancelled. */
@@ -151,6 +175,12 @@ private class StreamSession(
       targets.remove(url)
       return true
     }
+  }
+
+  /** True when a load that broke off may go on: a title's, while its source is open. */
+  fun resume(): Boolean = synchronized(lock) {
+    if (vod && !isClosed) refreshed = false
+    vod && !isClosed
   }
 
   /** A call ends when its response body is closed. */
@@ -250,20 +280,21 @@ internal class StreamConnections(private val context: Context) : RNVExoplayerPlu
   }
 
   /**
-   * The library reads DASH and SS manifests with its own client, not with the factory above: all on it. No retries.
+   * The library reads DASH and SS manifests with its own client, not with the factory above: all on it. No retries
+   * but [ResumeOnly]'s.
    * A link whose URL does not say its format (type 'other', which the library plays as a file): its first answer says.
    */
   override fun overrideMediaSourceFactory(
     source: Source,
     mediaSourceFactory: MediaSource.Factory,
     mediaDataSourceFactory: DataSource.Factory
-  ): MediaSource.Factory = NoRetryFactory(when {
+  ): MediaSource.Factory = ResumeOnlyFactory(when {
     mediaSourceFactory is DashMediaSource.Factory -> DashMediaSource.Factory(mediaDataSourceFactory)
     mediaSourceFactory is SsMediaSource.Factory -> SsMediaSource.Factory(mediaDataSourceFactory)
     source.extension == "other" && source.uri?.scheme?.lowercase()?.startsWith("http") == true ->
       FirstAnswerSource.Factory(mediaDataSourceFactory)
     else -> mediaSourceFactory
-  })
+  }, synchronized(lock) { current })
 
   /**
    * After an error the library may load again by itself (it prepares again after BEHIND_LIVE_WINDOW). This listener is
