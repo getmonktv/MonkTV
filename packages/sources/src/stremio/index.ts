@@ -28,6 +28,7 @@ import type {
   CatalogItem,
   Offers,
   OwnId,
+  SavedInput,
   Source,
   SourceEntry,
   TitleQuery,
@@ -534,6 +535,8 @@ const savedOf = (id: string): Promise<Saved> =>
   BUILTIN[id]
     ? Promise.resolve(BUILTIN[id])
     : saved<Saved>(id, 'not-a-source', 'This add-on has no link stored. Add it again.');
+
+export const input = async (id: string): Promise<SavedInput> => ({ url: (await savedOf(id)).url });
 
 /** The page of an add-on's own title, from the add-on whose list gave it; kept with its recent titles. */
 async function metaAt(own: OwnId, signal: AbortSignal): Promise<AddonMeta> {

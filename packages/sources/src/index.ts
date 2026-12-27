@@ -11,6 +11,7 @@ import type {
   FindListener,
   Offers,
   FindResult,
+  SavedInput,
   Source,
   SourceEntry,
   SourceInput,
@@ -53,15 +54,18 @@ export async function addSource(
   const u = parseUrl(url);
   if (!u || !validHost(u)) throw new SourceError('not-a-source', 'This is not a link.');
   // A new link replaces the data, not the user's choices: their guide link and their guide shift stay.
-  if (replaceId && !input.epg) {
-    const epg = (await secretGet<{ epg?: string }>(replaceId))?.epg;
-    if (epg) input = { ...input, epg };
-  }
+  const old = replaceId ? await secretGet<Record<string, string>>(replaceId) : undefined;
+  if (old?.epg && !input.epg) input = { ...input, epg: old.epg };
   let claims: Claim[] = [];
   for (const k of Object.keys(kinds) as Array<keyof typeof kinds>) {
     const kind = kinds[k];
     if (kind) claims.push(...kind.detect(input, url));
   }
+  // The same panel and sign-in, saved again from its form: its playlist link, the fallback, stays.
+  if (old?.m3u)
+    for (const { kind, data } of claims)
+      if (kind === 'xtream' && (['base', 'user', 'pass'] as const).every((k) => data[k] === old[k]))
+        data.m3u ??= old.m3u;
   const chosen = input.kind;
   if (chosen) claims = claims.filter((c) => accepts(chosen, c));
   claims.sort((a, b) => b.score - a.score);
@@ -118,6 +122,14 @@ export async function addSource(
   }
   // Only what the server said is a SourceError: anything else failed on this device and keeps its own error.
   throw failure;
+}
+
+/** The link and sign-in of a saved source, for the user to see, copy or change in its form: the only call that gives a
+ *  credential to the app, which keeps it in that form alone. Jellyfin's has no password: it is not kept. */
+export async function sourceInput(entry: SourceEntry): Promise<SavedInput> {
+  const kind = kinds[entry.kind];
+  if (!kind) throw new SourceError('not-a-source', 'This kind of source is not available in this build.');
+  return (await kind.load()).input(entry.id);
 }
 
 /** Stops its sync, then wipes the source's secrets and every value it stored. */

@@ -85,8 +85,11 @@ const GESTURES: Marker[] = [
   ['expo-brightness', /ExpoBrightness/],
   ['system-volume', /SystemVolume/],
 ];
-// Haptics (platform.haptic): phones and tablets only, as the gestures.
-const HAPTICS: Marker[] = [['expo-haptics', /ExpoHaptics/]];
+// Haptics and the clipboard (platform.haptic, copy): phones and tablets only, as the gestures.
+const HAPTICS: Marker[] = [
+  ['expo-haptics', /ExpoHaptics/],
+  ['expo-clipboard', /ExpoClipboard/],
+];
 // A profile's photo from the system's picker: phones, tablets and Android TV (tvOS has no photo library).
 const PHOTO: Marker[] = [['expo-image-picker', /ExponentImagePicker/]];
 // AVPlayer's view (player's video.ios.ts): iPhone, iPad and Apple TV only.

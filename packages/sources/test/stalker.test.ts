@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
-import { addSource, kindAvailable, openSource, SourceError } from '../src/index';
+import { addSource, kindAvailable, openSource, sourceInput, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { add, allChannels, kvWrites, signal, startIptvMock } from './helpers';
 import type { Mock } from './helpers';
@@ -69,6 +69,11 @@ describe('adding', () => {
     ).toMatchObject({ kind: 'stalker', name: 'Portal' }); // localhost has no brand; never the host and port
     expect(m.stats().apiByAction).toEqual({ 'stalker:stb.handshake': 1, 'stalker:stb.get_profile': 1 });
     expect((await add({ url: m.url, mac: STALKER_MAC })).kind).toBe('stalker');
+  });
+
+  it('its form gets back the address with its device ids, and the MAC', async () => {
+    const url = `${m.url}/stalker_portal/c?sn=AB%2F1&device_id=D1`;
+    expect(await sourceInput(await add({ url, mac: STALKER_MAC }))).toEqual({ url, mac: STALKER_MAC });
   });
 
   it('a pasted portal stream link becomes the portal, without opening the stream', async () => {

@@ -4,8 +4,8 @@ The user's sources behind one `Source` interface: Xtream panels, M3U playlists, 
 Stremio add-ons. It recognizes what the user typed, keeps the credentials in the device's secrets, syncs lists and the
 guide into storage, finds films and episodes, reads channels and the guide page by page, and builds a stream when
 asked. It never opens a stream to probe, sync, find or check a source: `stream()` and `inUse()` run only inside
-`playback.open`'s `resolve` ([@monktv/player](../player/README.md)). The app never branches on a source's kind and never
-sees a credential; nothing here logs a link or a password.
+`playback.open`'s `resolve` ([@monktv/player](../player/README.md)). The app never branches on a source's kind and sees
+a credential only through `sourceInput`; nothing here logs a link or a password.
 
 The contract is [src/types.ts](src/types.ts). Mechanisms (sync, paged channels, the Play walk, memory):
 [docs/architecture.md](../../docs/architecture.md#data-and-flows).
@@ -18,6 +18,8 @@ From `@monktv/sources`:
   saves it: `{ entry }`, `{ needs }` for what the user must still type, or `{ twin }` (nothing saved) when one of
   `twins` is the same source behind another link (an add-on's manifest id, `entry.key`). With `replaceId` the source keeps
   its id, the user's guide link (unless the input has one) and their guide shift
+- `sourceInput(entry)`: a saved source's link and sign-in, for its form (to see, copy or change); `whole`: a panel's one
+  playlist link with both. Without the password for Jellyfin, whose token is kept instead
 - `openSource(entry)`: the `Source` of a saved entry (loads its kind's code lazily)
 - `removeSource(id)`: stops its sync, wipes its secrets and stored data
 - `offersOf(entry)`: what it gives (video, channels, subtitles, rows…), with no request

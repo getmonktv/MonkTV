@@ -1,6 +1,6 @@
 // Kinds of source. `detect` is pure and light (no request, no heavy import); everything else of a kind is loaded with
 // import() only when a source of that kind is added or opened.
-import type { Need, Offers, Source, SourceEntry, SourceInput, SourceKind } from '../types';
+import type { Need, Offers, SavedInput, Source, SourceEntry, SourceInput, SourceKind } from '../types';
 import { detectJellyfin } from '../jellyfin/detect';
 import { detectM3u } from '../m3u/detect';
 import { platform } from '@monktv/platform';
@@ -36,6 +36,8 @@ interface KindModule {
   /** Checks the claim with API or playlist requests only (never a stream). Throws SourceError. */
   probe(claim: Claim, signal: AbortSignal): Promise<Probed>;
   open(entry: SourceEntry): Source;
+  /** What addSource() took for the saved source `id` (sourceInput). */
+  input(id: string): Promise<SavedInput>;
 }
 
 export interface Kind {

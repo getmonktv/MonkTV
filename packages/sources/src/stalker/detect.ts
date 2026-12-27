@@ -12,6 +12,14 @@ function normalizeMac(v: string | undefined): string {
   return /^[0-9A-F]{12}$/.test(hex) ? (hex.match(/../g) as string[]).join(':') : '';
 }
 
+/** The identity an address may carry besides the MAC: where the login keeps it, and its name in the query. */
+export const EXTRA_IDS = [
+  ['sn', 'sn'],
+  ['deviceId', 'device_id'],
+  ['deviceId2', 'device_id2'],
+  ['signature', 'signature'],
+] as const;
+
 export function detectStalker(input: SourceInput, url: string): Claim[] {
   const u = parseUrl(url);
   if (!u || (u.scheme !== 'http' && u.scheme !== 'https')) return [];
@@ -25,13 +33,7 @@ export function detectStalker(input: SourceInput, url: string): Claim[] {
   // A typed login is for do_auth; serial and device ids only come from the address the user pasted.
   if (input.user) data.login = input.user.trim();
   if (input.pass) data.password = input.pass;
-  const extra: Array<[string, string]> = [
-    ['sn', 'sn'],
-    ['deviceId', 'device_id'],
-    ['deviceId2', 'device_id2'],
-    ['signature', 'signature'],
-  ];
-  for (const [k, name] of extra) {
+  for (const [k, name] of EXTRA_IDS) {
     const v = queryValue(q, [name]);
     if (v) data[k] = v;
   }

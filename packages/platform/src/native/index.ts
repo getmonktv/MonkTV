@@ -189,6 +189,7 @@ export const platform = {
   useDragY: gestures?.useDragY,
   usePullDown: gestures?.usePullDown,
   haptic: touch ? (require('./haptic') as typeof import('./haptic')).haptic : undefined,
+  copy: touch ? (require('./copy') as typeof import('./copy')).copy : undefined,
   brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
   // Phones and tablets crop in the system's editor; Android TV (tv.android.ts) takes the centre; Apple TV has none.
   pickPhoto: touch ? (require('./photo') as typeof import('./photo')).photoPicker(true) : tv?.pickPhoto,

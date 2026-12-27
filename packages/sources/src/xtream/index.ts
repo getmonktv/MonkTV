@@ -15,7 +15,7 @@ import { brand, SealTable } from '../core/url';
 import { childController, isAbort, obj, serverClock, timeshiftStart } from '../core/util';
 import type { J, ServerClock } from '../core/util';
 import { SourceError } from '../types';
-import type { Account, Candidate, InUse, MediaInfo, Source, SourceEntry, StreamOptions } from '../types';
+import type { Account, Candidate, InUse, MediaInfo, SavedInput, Source, SourceEntry, StreamOptions } from '../types';
 
 interface Login {
   base: string;
@@ -92,6 +92,18 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
       await kvSet(id, 'clock', clockOf(j));
       await kvSet(id, 'account', accountOf(ui));
     },
+  };
+}
+
+const loginOf = (id: string): Promise<Login> => saved(id, 'auth', 'This source has no login stored. Add it again.');
+
+export async function input(id: string): Promise<SavedInput> {
+  const l = await loginOf(id);
+  return {
+    url: l.base,
+    user: l.user,
+    pass: l.pass,
+    whole: l.m3u ?? `${l.base}/get.php?username=${enc(l.user)}&password=${enc(l.pass)}&type=m3u_plus&output=ts`,
   };
 }
 
@@ -256,7 +268,7 @@ const XT_ID = /^(?:[me]:)?\d+(?:#\d+)?(?:\.[a-z0-9]+)?$/i;
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const login = (): Promise<Login> => saved(id, 'auth', 'This source has no login stored. Add it again.');
+  const login = (): Promise<Login> => loginOf(id);
 
   /** player_api's bare answer (an API call, never a stream): checks the account and refreshes the clock and the
    *  account row. */

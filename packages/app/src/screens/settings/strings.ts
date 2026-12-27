@@ -119,6 +119,10 @@ export interface SettingsStrings {
   retry: string;
   link: string;
   editNote: string;
+  /** A Jellyfin source's password is not on the device. */
+  passNote: string;
+  /** The one link with a panel's server and sign-in. */
+  copyWhole: string;
   user: string;
   pass: string;
   mac: string;
@@ -431,6 +435,8 @@ export const strings: Dict<SettingsStrings> = {
     retry: 'Try again',
     link: 'Link',
     editNote: 'Favourites and history stay',
+    passNote: 'Not kept on this device: type it to save a change',
+    copyWhole: 'Copy playlist link',
     user: 'Username',
     pass: 'Password',
     mac: 'MAC address',
@@ -783,6 +789,8 @@ export const strings: Dict<SettingsStrings> = {
     retry: 'Riprova',
     link: 'Link',
     editNote: 'Preferiti e cronologia restano',
+    passNote: 'Non è salvata sul dispositivo: scrivila per salvare una modifica',
+    copyWhole: 'Copia link playlist',
     user: 'Nome utente',
     pass: 'Password',
     mac: 'Indirizzo MAC',

@@ -15,13 +15,15 @@ import { brand } from '../core/url';
 import { obj, randomId } from '../core/util';
 import type { J } from '../core/util';
 import { SourceError } from '../types';
-import type { Candidate, Source, SourceEntry, TitleQuery } from '../types';
+import type { Candidate, SavedInput, Source, SourceEntry, TitleQuery } from '../types';
 
 interface Saved {
   base: string;
   token: string;
   userId: string;
   deviceId: string;
+  /** The name signed in with (absent in sources added before 0.4.2). The password is never kept: the token is. */
+  user?: string;
 }
 
 const VERSION = '0.4.1';
@@ -101,13 +103,20 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const token = str(j.AccessToken),
     userId = str(obj(j.User).Id);
   if (!token || !userId) throw new SourceError('not-a-source', 'The server did not sign in as Jellyfin does.');
-  const saved: Saved = { base, token, userId, deviceId };
+  const saved: Saved = { base, token, userId, deviceId, user: claim.data.user };
   return { name: str(info.ServerName) || brand(base) || 'Jellyfin', save: (id) => secretSet(id, saved) };
+}
+
+const signInOf = (id: string): Promise<Saved> => saved(id, 'auth', 'This server has no sign-in stored. Add it again.');
+
+export async function input(id: string): Promise<SavedInput> {
+  const { base, user } = await signInOf(id);
+  return { url: base, ...(user ? { user } : {}) };
 }
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const signIn = (): Promise<Saved> => saved(id, 'auth', 'This server has no sign-in stored. Add it again.');
+  const signIn = (): Promise<Saved> => signInOf(id);
 
   async function api(path: string, signal: AbortSignal): Promise<unknown> {
     const s = await signIn();

@@ -34,6 +34,9 @@ const en = {
   sheetHint: 'Swipe down to close',
   showPassword: 'Show the password',
   hidePassword: 'Hide the password',
+  copy: 'Copy',
+  copied: 'Copied',
+  copyFailed: 'Could not copy',
   voice: {
     label: 'Search by voice',
     listening: 'Speak now…',
@@ -123,6 +126,9 @@ export const shellStrings: Dict<typeof en> = {
     sheetHint: 'Scorri verso il basso per chiudere',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',
+    copy: 'Copia',
+    copied: 'Copiato',
+    copyFailed: 'Copia non riuscita',
     voice: {
       label: 'Cerca con la voce',
       listening: 'Parla ora…',

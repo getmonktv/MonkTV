@@ -2,11 +2,12 @@
 // (SourceForm), each a full-screen page without the menu, so Back steps from the form to the chooser. A kind's form shows its fields at once and tries only that kind;
 // "Paste any link" is the one field of old: the sign-in fields appear only while the link is the one the source asked
 // them for, and a link that does not look like a playlist is asked about before anything is fetched. Changing a
-// source's link (`id`) goes straight to its kind's form. On a phone the main action sits on the keyboard (FormPage);
+// source's link (`id`) goes straight to its kind's form, filled with what it has now, each value with a button that
+// copies it. On a phone the main action sits on the keyboard (FormPage);
 // elsewhere it follows the fields.
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { Linking, View } from 'react-native';
-import { kindAvailable } from '@monktv/sources';
+import { kindAvailable, sourceInput } from '@monktv/sources';
 import { config } from '../../config';
 import { platform } from '../../platform';
 import { useStrings } from '../../i18n';
@@ -20,6 +21,7 @@ import {
   Segmented,
   Text,
   TextField,
+  copyText,
   doesFocusableExist,
   setFocus,
   toast,
@@ -146,6 +148,8 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   const spec = KIND_FORM[k];
   const [form, setForm] = useState<AddForm>(() => ({ ...EMPTY, url: url ?? '' }));
   const [asked, setAsked] = useState<Asked | undefined>();
+  /** The one link with a panel's server and sign-in, to copy. */
+  const [whole, setWhole] = useState<string | undefined>();
   /** The link the playlist question is about. */
   const [askedPlaylist, setAskedPlaylist] = useState<string | undefined>();
   /** The source the link repeats (the same add-on with other settings), asked about while the link stays. */
@@ -159,6 +163,22 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   const [scope, setScope] = useState<'all' | 'me'>('all');
   const ctl = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => ctl.current?.abort(), []);
+  // A source's own link and sign-in, unless the user has already typed something.
+  useEffect(() => {
+    let on = true;
+    if (entry)
+      sourceInput(entry).then(
+        ({ url: link, user = '', pass = '', mac = '', whole: all }) => {
+          if (!on) return;
+          setWhole(all);
+          setForm((f) => (f.url || f.user || f.pass || f.mac ? f : { ...f, url: link, user, pass, mac }));
+        },
+        () => undefined, // nothing stored: the empty form
+      );
+    return () => {
+      on = false;
+    };
+  }, [id]);
   const refs: Record<Field, RefObject<TextFieldHandle | null>> = {
     url: useRef<TextFieldHandle>(null),
     user: useRef<TextFieldHandle>(null),
@@ -358,6 +378,12 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         />
       </View>
     ) : null;
+  const copyWhole =
+    whole && platform.copy && !question ? (
+      <View style={{ marginTop: gap * 2, alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+        <Button label={t.copyWhole} icon="copy" focusKey="add-copy" testID="add-copy" onPress={() => copyText(whole)} />
+      </View>
+    ) : null;
   const title = entry ? (KIND_FORM[k].fields.length ? t.editLink : t.link) : link ? t.addTitle : t.kindName[k];
   // Android TV: the fields on the page, typed on a phone; what it sends fills them, and Add stays the user's.
   const phone = platform.phoneInput ? (
@@ -411,6 +437,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         focusKey="add-url"
         testID="add-url"
         note={entry ? t.editNote : undefined}
+        copies={!!entry}
         error={error === 'empty' ? t.errors.empty : undefined}
       />
       {message ? (
@@ -436,6 +463,8 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
           value={form[n]}
           onChangeText={set(n)}
           secret={n === 'pass'}
+          copies={!!entry}
+          note={n === 'pass' && k === 'jellyfin' && entry ? t.passNote : undefined}
           next={nextOf(n)}
           then={main}
           focusKey={`add-${n}`}
@@ -481,6 +510,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
       )}
       {guideAdd}
       {browse}
+      {copyWhole}
     </FormPage>
   );
 }

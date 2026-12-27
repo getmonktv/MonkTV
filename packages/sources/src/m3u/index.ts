@@ -11,7 +11,7 @@ import { saved, saveSealTable, sealTable, secretSet, setEpg } from '../core/stor
 import { brand, parseXtreamPath, unseal } from '../core/url';
 import { pad } from '../core/util';
 import { SourceError } from '../types';
-import type { Source, SourceEntry, StreamOptions } from '../types';
+import type { SavedInput, Source, SourceEntry, StreamOptions } from '../types';
 import { fetchPlaylist } from './parse';
 
 interface Saved {
@@ -56,6 +56,11 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   return { name: own || brand(link.url) || 'Playlist', save: (id) => secretSet(id, link) };
 }
 
+const playlistOf = (id: string): Promise<Saved> =>
+  saved(id, 'not-a-source', 'This source has no playlist stored. Add it again.');
+
+export const input = async (id: string): Promise<SavedInput> => ({ url: (await playlistOf(id)).url });
+
 /** Shares of a sync's stages: one download holds every list. */
 const PLAN: readonly Stage[] = [
   ['playlist', false, 50],
@@ -92,7 +97,7 @@ function expandCatchup(src: string, start: number, duration: number, now: number
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const playlist = (): Promise<Saved> => saved(id, 'not-a-source', 'This source has no playlist stored. Add it again.');
+  const playlist = (): Promise<Saved> => playlistOf(id);
 
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     const s = await playlist();

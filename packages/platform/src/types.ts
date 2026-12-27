@@ -581,6 +581,9 @@ export interface Platform {
   /** Phones and tablets (native): the system's haptics (iOS's feedback generators, Android's view feedback), off where
    *  the user turned them off in the system. Undefined on the DOM and in TV builds. */
   readonly haptic?: (kind: Haptic) => void;
+  /** Puts a text on the clipboard; rejects where the system refuses. Phones, tablets, browsers and the desktop: a TV has
+   *  nowhere to paste it. */
+  readonly copy?: (text: string) => Promise<void>;
   /** The device's photos (phones, tablets, Android TV, browsers, desktop): the one the user picks, cut to its centre
    *  square and made at most `side` px (`squareCrop`), as a JPEG data URL; undefined when the user cancels. Rejects
    *  where the system has no picker (an Android TV without one). Undefined in builds that have none (Apple TV, Tizen,

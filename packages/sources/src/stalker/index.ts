@@ -17,8 +17,9 @@ import { brand, parseQuery, parseUrl, resolveUrl, seal, unseal } from '../core/u
 import type { SealTable } from '../core/url';
 import { isAbort, obj, raceAbort } from '../core/util';
 import type { J } from '../core/util';
+import { EXTRA_IDS } from './detect';
 import { SourceError } from '../types';
-import type { Source, SourceEntry, StreamOptions } from '../types';
+import type { SavedInput, Source, SourceEntry, StreamOptions } from '../types';
 
 /** Only what the user typed, plus where the probe found the API. */
 interface Login {
@@ -493,6 +494,20 @@ function playable(raw: string, l: Login, endpoint: string): string {
 
 // ── Probe and source ──
 
+const loginOf = (id: string): Promise<Login> => saved(id, 'auth', 'This portal has no login stored. Add it again.');
+
+export async function input(id: string): Promise<SavedInput> {
+  const l = await loginOf(id);
+  // The serial and the device ids go back where they came from: the address.
+  const ids = EXTRA_IDS.flatMap(([k, name]) => (l[k] ? [`${name}=${encodeURIComponent(l[k])}`] : []));
+  return {
+    url: l.portal + (ids.length ? `?${ids.join('&')}` : ''),
+    mac: l.mac,
+    ...(l.login ? { user: l.login } : {}),
+    ...(l.password ? { pass: l.password } : {}),
+  };
+}
+
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
   const l = Object.assign({}, claim.data) as unknown as Login;
   const s = await signIn(l, { signal, force: true });
@@ -510,7 +525,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
 
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
-  const login = (): Promise<Login> => saved(id, 'auth', 'This portal has no login stored. Add it again.');
+  const login = (): Promise<Login> => loginOf(id);
 
   async function lists(signal: AbortSignal, m: Meter, save: Save): Promise<GuideLinks> {
     m.stage('account', false);

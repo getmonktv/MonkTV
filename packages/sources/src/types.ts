@@ -1,7 +1,8 @@
-// Public contract of @monktv/sources. Every kind implements `Source`; the app never branches on `kind` and never sees a
-// credential. Entry points (src/index.ts; README.md has the full list):
+// Public contract of @monktv/sources. Every kind implements `Source`; the app never branches on `kind` and sees a
+// credential only in the form that shows a source's own (sourceInput). Entry points (src/index.ts; README.md has the full list):
 //   addSource(input, signal, replaceId?, twins?): Promise<Added>  probes API/playlist endpoints only, saves the secrets
 //   removeSource(id): Promise<void>                           wipes the secrets and every stored blob of that source
+//   sourceInput(entry): Promise<SavedInput>                   its link and sign-in, for its form
 //   openSource(entry): Promise<Source>                        lazy-loads the kind's module
 //   offersOf(entry): Promise<Offers>                          what it gives, from the entry or its kind: no request
 //   findAll(sources, query, signal, onResult: FindListener): Promise<void>  all in parallel, onResult once per source
@@ -58,6 +59,12 @@ export interface SourceInput {
   /** The kind the user chose: only that kind is tried (a playlist link of a panel, get.php with its login, still
    *  becomes that panel, as without a kind). Absent: every kind is detected. */
   kind?: SourceKind;
+}
+
+/** A saved source's link and sign-in, as its form shows them. */
+export interface SavedInput extends SourceInput {
+  /** The one link that holds it all, where `url` is not (a panel's playlist: its server and its sign-in). */
+  whole?: string;
 }
 
 /** What a source may still need from the user before it can be checked. */

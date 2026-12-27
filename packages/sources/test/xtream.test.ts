@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
-import { addSource, openSource, removeSource, SourceError } from '../src/index';
+import { addSource, openSource, removeSource, sourceInput, SourceError } from '../src/index';
 import type { Source, SyncProgress } from '../src/index';
 import { add, allChannels, kvWrites, leaked, P, PE, signal, startIptvMock, U } from './helpers';
 import type { Mock } from './helpers';
@@ -38,6 +38,18 @@ describe('addSource', () => {
     expect((await add({ url: `${m.url}/${U}/${PE}/10001` })).kind).toBe('xtream');
     expect(streamRequests()).toBe(0);
     expect(m.stats().requests.every((r) => r.cls === 'player_api')).toBe(true);
+  });
+
+  it('its form gets back the server, the sign-in and the one link; saved again, the playlist link stays', async () => {
+    const list = `${m.url}/get.php?username=${U}&password=${PE}&type=m3u_plus&output=ts`;
+    const typed = await sourceInput(await add({ url: m.url, user: U, pass: P }));
+    expect(typed).toEqual({ url: m.url, user: U, pass: P, whole: list });
+    const own = `${list}&key=own`;
+    const e = await add({ url: own });
+    const { url, user, pass, whole } = await sourceInput(e);
+    expect({ url, user, pass, whole }).toEqual({ url: m.url, user: U, pass: P, whole: own });
+    await addSource({ url, user, pass, kind: 'xtream' }, signal(), e.id);
+    expect((await sourceInput(e)).whole).toBe(own);
   });
 
   it('a bare address asks for the login without any request', async () => {

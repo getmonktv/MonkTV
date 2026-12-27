@@ -40,6 +40,8 @@ interface DomTarget {
   speech?: Speech | undefined;
   /** The system's file dialog (`dom/photo`): browsers and the desktop; TVs have none. */
   pickPhoto?: Platform['pickPhoto'];
+  /** The clipboard (`dom/copy`): browsers and the desktop; a TV has nowhere to paste. */
+  copy?: Platform['copy'];
   /** Add-on install links the system opened the app with: the desktop app's. */
   onAddonLink?: Platform['onAddonLink'];
   /** Typing a form on a phone: VIDAA's relay (vidaa.ts), and the dev server's stand-in for the browser tests (web.ts). */
@@ -332,6 +334,7 @@ export function domPlatform(t: DomTarget) {
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
     ...(t.isTV ? {} : { systemScheme: systemScheme() }),
     ...(t.speech ? { speech: t.speech } : {}),
+    ...(t.copy ? { copy: t.copy } : {}),
     ...(t.pickPhoto ? { pickPhoto: t.pickPhoto } : {}),
     ...(t.onAddonLink ? { onAddonLink: t.onAddonLink } : {}),
     ready,

@@ -317,7 +317,9 @@ versions.
 
 ## Data and flows
 
-- **Sources**: one ordered list in kv; the app never sees a credential (`platform.secrets`), and no source request is
+- **Sources**: one ordered list in kv; the app never sees a credential
+  (`platform.secrets`) but in the form of a source's link and sign-in, filled with what is saved (`sourceInput`) and
+  gone with the page, and no source request is
   kept in the HTTP cache or sends a Referer (`core/http.ts`: any URL may carry a login). What each gives
   (`SourceEntry.offers`: set by the probe, filled once at load for older entries) splits it, never its kind: those with
   video are the Play order (`sources.enabled()`: Play, Live TV, Search), the rest are Extras (subtitles, Home rows);
@@ -726,6 +728,8 @@ versions.
     generators ('impact' medium, 'select'); Android only `performAndroidHapticsAsync` (the view's own feedback: no
     VIBRATE permission, which app.config.ts blocks; its Vibrator calls are never used). 'select' only for a switch, a
     segmented choice and a dropped row. TV builds leave it out (app.config.ts, `build-contents`); the DOM has none.
+  - **Clipboard** (`platform.copy`, not in TV builds): expo-clipboard, marked sensitive on Android; the browser's own on
+    the DOM (Qt WebEngine needs `javascriptCanAccessClipboard`).
   - **The menu is our sheet**, not iOS's own UIContextMenu (measured: `@react-native-menu/menu` 2.4.0 opens
     one on a long press under Fabric; zeego and react-native-ios-context-menu sit on it or on an unmaintained
     utilities package). A native menu declares its actions before the press, so every card would carry a native view

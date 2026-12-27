@@ -92,6 +92,9 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   must fetch it (listed last, never played on its own); a torrent says its seeders.
 - **In each source, the releases in the user's audio language come first** (Settings › Audio language, else the
   device's), then the best picture; a torrent no one seeds comes last, and among the same quality the most seeded.
+- **A source's link and sign-in stay readable**: its page opens them in the form they were typed in, filled in (the
+  password behind the eye), to change or, on phones, tablets, browsers and the desktop, to copy; an Xtream panel's also
+  as one playlist link. A Jellyfin password is not kept, so it is typed again to save a change.
 - **Sources update by themselves** once a day while nothing plays. In a browser and on TVs they also update beside a
   video that has played for 30 seconds, and Refresh works while watching; the video always comes first (a stall stops
   the update for an hour), and a TV that closed twice during such an update keeps them for when nothing plays.

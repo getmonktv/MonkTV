@@ -5,7 +5,8 @@
 // `then`), and the button is what submits. Only a search field's Search key searches. A link field drops every space
 // and line break as it is typed or pasted (nothing to press after a paste) and wraps a long link over up to four lines
 // instead of scrolling it sideways (one line where the platform cannot: `fieldsOneLine`); no field ever keeps a line
-// break. A secret has an eye that shows it. Where the system keyboard is a window of its own (platform.keyboardOverlay:
+// break. A secret has an eye that shows it; a source's own values a button that copies
+// them (`copies`). Where the system keyboard is a window of its own (platform.keyboardOverlay:
 // VIDAA), the field is the remote's again once that window closes: the page loses the focus while it is open and gets
 // it back with the text, and that text, or the remote's first key after a cancel, ends the typing. A search field can
 // have a microphone (`onVoice`, where the device has speech to text): the words fill the field while they are spoken;
@@ -19,6 +20,7 @@ import { LANGS, currentLang, useStrings } from '../i18n';
 import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
 import { Brush } from './Brush';
+import { copyText } from './copy';
 import { IconButton } from './IconButton';
 import { MotionView, useFrom } from './motion';
 import { navigateByDirection, RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
@@ -118,6 +120,8 @@ export interface TextFieldProps {
   onChangeText(v: string): void;
   placeholder?: string;
   secret?: boolean;
+  /** A button that copies what is in the field, where the device has a clipboard (platform.copy). */
+  copies?: boolean;
   keyboard?: 'default' | 'url' | 'numeric';
   /** Shown under the field, in words (never red). */
   error?: string;
@@ -320,6 +324,16 @@ export function TextField(p: TextFieldProps): ReactElement {
             testID={p.testID && `${p.testID}-eye`}
             focusKey={p.focusKey && `${p.focusKey}-eye`}
             on={shown}
+            size={u.stacked ? u.button : u.px(52)}
+          />
+        ) : null}
+        {p.copies && platform.copy && p.value ? (
+          <IconButton
+            icon="copy"
+            label={`${t.copy}: ${p.label}`}
+            onPress={() => copyText(p.value)}
+            testID={p.testID && `${p.testID}-copy`}
+            focusKey={p.focusKey && `${p.focusKey}-copy`}
             size={u.stacked ? u.button : u.px(52)}
           />
         ) : null}

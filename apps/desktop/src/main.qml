@@ -45,6 +45,8 @@ Window {
         settings.playbackRequiresUserGesture: false
         settings.showScrollBars: false
         settings.pluginsEnabled: false
+        // Copying a source's link or sign-in, on a press. Pasting is the system's own (Ctrl+V).
+        settings.javascriptCanAccessClipboard: true
         Component.onCompleted: {
             const lib = WebEngine.script();
             lib.name = "qwebchannel";

@@ -77,6 +77,35 @@ test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a ch
   await shot(page, 'S1-playlist-live');
 });
 
+test('S1b. a source’s form shows its link and sign-in, copies each of them, and the panel’s one link', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openApp(page);
+  await addPanel(page);
+  await openSourcePage(page);
+  await page.getByTestId('src-edit').click();
+  await expect(page.getByTestId('add-url')).toHaveValue(mock());
+  await expect(page.getByTestId('add-user')).toHaveValue(USER);
+  await expect(page.getByTestId('add-pass')).toHaveValue(PASS);
+  await expect(page.getByTestId('add-pass')).toHaveAttribute('type', 'password');
+  await shot(page, 'S1b-edit');
+  const copied = (): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
+  await page.getByTestId('add-url-copy').click();
+  expect(await copied()).toBe(mock());
+  await page.getByTestId('add-pass-copy').click();
+  expect(await copied()).toBe(PASS);
+  await page.getByTestId('add-copy').click();
+  expect(await copied()).toBe(panelLink());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, 'S1b-edit-phone');
+  // Saved as it is: the same source, still working.
+  await page.getByTestId('add-go').click();
+  await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId('src-page')).toBeVisible();
+});
+
 test('S2. a link that does not look like a list is asked about before anything is fetched', async ({ page }) => {
   await openApp(page);
   await resetStats();

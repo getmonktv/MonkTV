@@ -4,6 +4,7 @@ import type { AppWindow, Platform } from './types';
 import { domPlatform, wakeLock } from './dom';
 import { gamepadKeys } from './dom/gamepad';
 import { WEB_KEYS } from './dom/keys-web';
+import { copy } from './dom/copy';
 import { pickPhoto } from './dom/photo';
 
 interface Shell {
@@ -61,6 +62,7 @@ const dom = domPlatform({
   // apps/desktop/src/main.cpp: Chromium's web security is off (navigation never leaves the app's page).
   cors: false,
   clearPage: true,
+  copy,
   pickPhoto,
   onAddonLink(handler) {
     let on = true;

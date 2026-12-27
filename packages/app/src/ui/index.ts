@@ -67,6 +67,7 @@ export { Portal, useLayerOpen, KeyboardRoom } from './Layer';
 export { Header, BackButton, BackPage, ChromeButton, PageTitle, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { WordSwitch, WordPage, wordSwitchHeight, type WordOption } from './WordSwitch';
+export { copyText } from './copy';
 export { toast } from './Toast';
 export { ScrollPage, ringRoom } from './ScrollPage';
 export { IconButton } from './IconButton';

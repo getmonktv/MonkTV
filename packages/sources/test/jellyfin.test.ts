@@ -1,7 +1,7 @@
 // Jellyfin against the Jellyfin mock: sign-in, server-side search verified by id or title and year, original files only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
-import { addSource, openSource, SourceError } from '../src/index';
+import { addSource, openSource, sourceInput, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import {
   start,
@@ -42,7 +42,7 @@ describe('adding', () => {
     expect(jf.requests).toEqual([]);
   });
 
-  it('signs in and keeps only the token, under its own device id', async () => {
+  it('signs in and keeps the name and the token, never the password, under its own device id', async () => {
     const e = await add({ url: `${jf.url}/web/index.html#!/home`, user: USER, pass: PASSWORD });
     expect(e).toMatchObject({ kind: 'jellyfin', name: 'Mock JF' });
     const saved = JSON.parse((await platform.secrets.get(`source:${e.id}`))!);
@@ -51,7 +51,9 @@ describe('adding', () => {
       token: expect.any(String),
       userId: expect.any(String),
       deviceId: expect.stringMatching(/^monktv-/),
+      user: USER,
     });
+    expect(await sourceInput(e)).toEqual({ url: jf.url, user: USER });
   });
 
   it('wrong password is auth; a server that is not Jellyfin never gets the login', async () => {
