@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactElement } from 'react';
 import {
   Button,
+  Confirm,
   Dialog,
   Group,
   Line,
@@ -79,6 +80,8 @@ function FilterDialog({
   const [name, setName] = useState(filter?.name ?? '');
   const [pattern, setPattern] = useState(filter?.pattern ?? '');
   const [bad, setBad] = useState(false);
+  /** Delete asks first. */
+  const [sure, setSure] = useState(false);
   const patternField = useRef<TextFieldHandle>(null);
   const list = (): QualityFilter[] => settings.getState().qualityFilters;
   const put = (f: QualityFilter): void => {
@@ -97,77 +100,93 @@ function FilterDialog({
     onClose();
   };
   return (
-    <Dialog
-      title={filter ? t.editFilter : t.addFilter}
-      focusKey="settings-filter-dialog"
-      onClose={onClose}
-      testID="settings-filter-dialog"
-    >
-      {filter ? null : (
-        <Actions>
-          {FILTER_PRESETS.map((p, i) => (
+    <>
+      <Dialog
+        title={filter ? t.editFilter : t.addFilter}
+        focusKey="settings-filter-dialog"
+        onClose={onClose}
+        testID="settings-filter-dialog"
+      >
+        {filter ? null : (
+          <Actions>
+            {FILTER_PRESETS.map((p, i) => (
+              <Button
+                key={p.name}
+                label={t.presets[i]!}
+                focusKey={`settings-filter-preset-${i}`}
+                testID={`settings-filter-preset-${i}`}
+                onPress={() => {
+                  setName(t.presets[i]!);
+                  setPattern(p.pattern);
+                  setBad(false);
+                }}
+              />
+            ))}
+          </Actions>
+        )}
+        <TextField
+          label={t.filterName}
+          value={name}
+          onChangeText={setName}
+          next={() => patternField.current?.focus()}
+          focusKey="settings-filter-name"
+          testID="settings-filter-name"
+        />
+        <TextField
+          ref={patternField}
+          label={t.filterPattern}
+          value={pattern}
+          onChangeText={(v) => {
+            setPattern(v);
+            setBad(false);
+          }}
+          error={bad ? t.filterBad : undefined}
+          then="settings-filter-save"
+          focusKey="settings-filter-pattern"
+          testID="settings-filter-pattern"
+        />
+        <DialogActions>
+          <Button primary label={t.save} focusKey="settings-filter-save" testID="settings-filter-save" onPress={save} />
+          {filter ? (
             <Button
-              key={p.name}
-              label={t.presets[i]!}
-              focusKey={`settings-filter-preset-${i}`}
-              testID={`settings-filter-preset-${i}`}
+              label={filter.on ? t.turnOff : t.turnOn}
+              focusKey="settings-filter-toggle"
+              testID="settings-filter-toggle"
               onPress={() => {
-                setName(t.presets[i]!);
-                setPattern(p.pattern);
-                setBad(false);
+                put({ ...filter, on: !filter.on });
+                onClose();
               }}
             />
-          ))}
-        </Actions>
-      )}
-      <TextField
-        label={t.filterName}
-        value={name}
-        onChangeText={setName}
-        next={() => patternField.current?.focus()}
-        focusKey="settings-filter-name"
-        testID="settings-filter-name"
-      />
-      <TextField
-        ref={patternField}
-        label={t.filterPattern}
-        value={pattern}
-        onChangeText={(v) => {
-          setPattern(v);
-          setBad(false);
-        }}
-        error={bad ? t.filterBad : undefined}
-        then="settings-filter-save"
-        focusKey="settings-filter-pattern"
-        testID="settings-filter-pattern"
-      />
-      <DialogActions>
-        <Button primary label={t.save} focusKey="settings-filter-save" testID="settings-filter-save" onPress={save} />
-        {filter ? (
+          ) : null}
+          {filter ? (
+            <Button
+              label={t.removeGo}
+              focusKey="settings-filter-delete"
+              testID="settings-filter-delete"
+              onPress={() => setSure(true)}
+            />
+          ) : null}
           <Button
-            label={filter.on ? t.turnOff : t.turnOn}
-            focusKey="settings-filter-toggle"
-            testID="settings-filter-toggle"
-            onPress={() => {
-              put({ ...filter, on: !filter.on });
-              onClose();
-            }}
+            label={t.cancel}
+            focusKey="settings-filter-cancel"
+            testID="settings-filter-cancel"
+            onPress={onClose}
           />
-        ) : null}
-        {filter ? (
-          <Button
-            label={t.deleteFilter}
-            focusKey="settings-filter-delete"
-            testID="settings-filter-delete"
-            onPress={() => {
-              settings.update({ qualityFilters: list().filter((x) => x.id !== filter.id) });
-              onClose();
-            }}
-          />
-        ) : null}
-        <Button label={t.cancel} focusKey="settings-filter-cancel" testID="settings-filter-cancel" onPress={onClose} />
-      </DialogActions>
-    </Dialog>
+        </DialogActions>
+      </Dialog>
+      {filter && sure ? (
+        <Confirm
+          id="settings-filter-delete"
+          title={t.removeTitle.replace('{name}', filter.name)}
+          confirm={t.removeGo}
+          onConfirm={() => {
+            settings.update({ qualityFilters: list().filter((x) => x.id !== filter.id) });
+            onClose();
+          }}
+          onClose={() => setSure(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -192,6 +211,7 @@ export function QualityFilters({ t }: { t: SettingsStrings }): ReactElement {
         <Line
           label={t.addFilter}
           icon="plus"
+          chevron
           focusKey="settings-filter-add"
           testID="settings-filter-add"
           onPress={() => setEdit({})}

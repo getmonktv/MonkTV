@@ -203,6 +203,34 @@ test.describe('pages', () => {
     await shot(page, 'SET22-phone-search');
   });
 
+  test('SET24. @phone what is not undone asks first: a quality filter, a profile’s PIN', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page);
+    await page.getByTestId('settings-go-playback').click();
+    await page.getByTestId('settings-filter-add').click();
+    await page.getByTestId('settings-filter-preset-0').click();
+    await page.getByTestId('settings-filter-save').click();
+    await page.getByTestId('settings-filter-0').click();
+    await page.getByTestId('settings-filter-delete').click();
+    await expect(page.getByTestId('settings-filter-delete-dialog')).toContainText('Remove Below 1080p?');
+    await shot(page, 'SET24-phone-filter');
+    await page.getByTestId('settings-filter-delete-confirm').click();
+    await expect(page.getByTestId('settings-filter-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('settings-filter-0')).toHaveCount(0);
+    await page.getByTestId('header-back').click();
+    await page.getByTestId('settings-go-profiles').click();
+    await page.getByTestId('settings-profile-main').click();
+    await page.getByTestId('settings-profile-pin').click();
+    await page.getByTestId('pin-input').fill('1234');
+    await page.getByTestId('pin-ok').click();
+    await expect(page.getByTestId('settings-profile-pin')).toHaveText('Change PIN');
+    await shot(page, 'SET24-phone-profile');
+    await page.getByTestId('settings-profile-pin-remove').click();
+    await page.getByTestId('profile-pin-remove-confirm').click();
+    await expect(page.getByTestId('settings-profile-pin')).toHaveText('Set PIN');
+    await expect(page.getByTestId('settings-profile-pin-remove')).toHaveCount(0);
+  });
+
   test('SET23. @phone About: Privacy policy opens the website’s privacy page in the browser', async ({ page }) => {
     await openApp(page);
     await openSettings(page);

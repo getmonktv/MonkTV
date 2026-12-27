@@ -22,9 +22,9 @@ body{margin:0;background:#0F0D0B;color:#F2EBDD;font:16px/1.4 -apple-system,syste
 main{max-width:520px;margin:0 auto;padding:24px 16px 40px}
 h1{font-size:22px;margin:0 0 6px}
 label{display:block;font-size:14px;color:#A39A8E;margin:16px 0 6px}
-input{box-sizing:border-box;width:100%;padding:12px 14px;border:2px solid rgba(242,235,221,.12);border-radius:14px;background:#2A241F;color:#F2EBDD;font-size:16px}
+input{box-sizing:border-box;width:100%;padding:12px 14px;border:2px solid rgba(242,235,221,.12);border-radius:10px;background:#2A241F;color:#F2EBDD;font-size:16px}
 input:focus{outline:none;border-color:#F2EBDD}
-button{box-sizing:border-box;width:100%;margin-top:24px;padding:14px;border:0;border-radius:999px;background:#F2EBDD;color:#0F0D0B;font-size:17px;font-weight:600}
+button{box-sizing:border-box;width:100%;margin-top:24px;padding:14px;border:0;border-radius:10px;background:#F2EBDD;color:#0F0D0B;font-size:17px;font-weight:600}
 button:disabled{opacity:.5}
 #msg{margin-top:16px;min-height:22px}
 </style></head><body><main>
@@ -49,7 +49,7 @@ form.onsubmit=function(e){
   inputs.forEach(function(el){values[el.name]=el.value;});
   sent=true;sync();
   var x=new XMLHttpRequest();x.open('POST',location.pathname);x.setRequestHeader('Content-Type','application/json');
-  x.onload=function(){if(x.status===200){say(C.texts.sent);}else{sent=false;sync();say(C.texts.failed);}};
+  x.onload=function(){if(x.status===200){say('✓ '+C.texts.sent);}else{sent=false;sync();say(C.texts.failed);}};
   x.onerror=function(){sent=false;sync();say(C.texts.failed);};
   x.send(JSON.stringify({values:values}));
 };

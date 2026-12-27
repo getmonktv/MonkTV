@@ -10,6 +10,7 @@ import {
   mock,
   openApp,
   openSection,
+  openSourcePage,
   PASS,
   press,
   resetStats,
@@ -17,6 +18,7 @@ import {
   shot,
   stats,
   USER,
+  waitSynced,
 } from '../e2e/helpers';
 
 /** A remote key by its code, as the TV sends it (Playwright's names have no 427/428). */
@@ -129,7 +131,7 @@ test('V3. a VIDAA remote: Xtream typed on a phone through the computer serving t
   await p.getByLabel('Username').fill(USER);
   await p.getByLabel('Password').fill(PASS);
   await p.getByRole('button', { name: 'Send to the TV' }).tap();
-  await expect(p.getByRole('status')).toHaveText('Sent');
+  await expect(p.getByRole('status')).toHaveText('✓ Sent');
   await shot(p, 'V3-phone-sent');
 
   await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
@@ -410,4 +412,29 @@ test.describe('a U06.12 TV', () => {
     expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1);
     await shot(page, 'V6-home-1280');
   });
+});
+
+test('V11. a source’s categories by a remote: OK opens the category’s sheet, Hide first; the row then says Hidden', async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  await addPanel(page);
+  await waitSynced(page);
+  await openSourcePage(page);
+  await page.getByTestId('src-groups').click();
+  await expect(page.getByTestId('grp-0')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('grp-0');
+  // An arrow first: while the pointer that clicked shows, OK is the pointer's.
+  await press(page, 'ArrowDown', 1, 400);
+  await press(page, 'Enter', 1, 500);
+  await expect.poll(() => focusedTestId(page)).toBe('grp-hide');
+  await press(page, 'Enter', 1, 500);
+  await expect(page.getByTestId('grp-1')).toContainText('Hidden');
+  await expect.poll(() => focusedTestId(page)).toBe('grp-1');
+  await shot(page, 'V11-categories');
+  await openSection(page, 'settings');
+  await page.getByTestId('settings-tab-about').click();
+  await page.getByTestId('settings-tmdb').click();
+  await expect(page.getByTestId('tmdb-dialog').getByTestId('phone-input')).toBeVisible();
+  await shot(page, 'V11-tmdb');
 });

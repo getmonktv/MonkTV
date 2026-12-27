@@ -138,6 +138,10 @@ export interface LineProps {
   noteLines?: number;
   /** Before the label. */
   icon?: IconName;
+  /** In the icon's place: an avatar. */
+  lead?: ReactNode;
+  /** After the value: an avatar, a lock. */
+  tail?: ReactNode;
   /** Shown on the right (a choice). */
   value?: string;
   /** The value needs checking: text colour, weight 600, after the info icon; never a colour. */
@@ -169,6 +173,8 @@ export const Line = memo(function Line({
   note,
   noteLines,
   icon,
+  lead,
+  tail,
   value,
   attention,
   chevron,
@@ -202,7 +208,9 @@ export const Line = memo(function Line({
       {(focused) => (
         <Inverted.Provider value={fills && focused}>
           {frame.rule ? <Rule inset={st.line.paddingHorizontal} hidden={focused} /> : null}
-          <LineBody {...{ label, note, noteLines, icon, value, attention, chevron, dim, checked, selected }} />
+          <LineBody
+            {...{ label, note, noteLines, icon, lead, tail, value, attention, chevron, dim, checked, selected }}
+          />
         </Inverted.Provider>
       )}
     </Focusable>
@@ -254,6 +262,8 @@ function LineBody({
   note,
   noteLines,
   icon,
+  lead,
+  tail,
   value,
   attention,
   chevron,
@@ -272,6 +282,7 @@ function LineBody({
           <Icon name={icon} size={st.icon} color={dim ? p.ash : p.bone} />
         </View>
       ) : null}
+      {lead ? <View style={{ marginRight: st.gap }}>{lead}</View> : null}
       <View style={st.lineText}>
         <Text variant="body" tone={dim ? 'ash' : 'bone'} numberOfLines={oneLine ? 1 : 2} style={font('500')}>
           {label}
@@ -300,6 +311,7 @@ function LineBody({
           </Text>
         </View>
       ) : null}
+      {tail ? <View style={{ marginLeft: st.gap / 2 }}>{tail}</View> : null}
       {chevron ? (
         <View style={{ marginLeft: st.gap / 2, marginRight: u.stacked ? -4 : -u.px(6) }}>
           <Icon name={chevron === 'down' ? 'chevron-down' : 'chevron-right'} size={st.chevron} color={p.ash} />

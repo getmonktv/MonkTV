@@ -38,6 +38,7 @@ import {
   useUi,
   ChoiceLine,
   Confirm,
+  PhoneInput,
   Section,
   type ChoiceOption,
 } from '../../ui';
@@ -125,6 +126,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
   const rows = useHomeRows();
   const ordered = useSettings((s) => !!s.home.order);
   const [open, setOpen] = useState<number | undefined>();
+  const [reset, setReset] = useState(false);
   const [removing, setRemoving] = useState<HomeRow | undefined>();
   const own = rows.filter((r) => r.custom).length;
   // Without a TMDB key its line leads to it (About).
@@ -198,15 +200,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
       />
       {ordered ? (
         <View style={{ flexDirection: 'row', marginTop: u.size(16, 32) }}>
-          <Button
-            label={t.resetOrder}
-            focusKey="home-reset"
-            testID="home-reset"
-            onPress={() => {
-              saveHome({ order: undefined });
-              after(() => void setFocus('home-row-0'));
-            }}
-          />
+          <Button label={t.resetOrder} focusKey="home-reset" testID="home-reset" onPress={() => setReset(true)} />
         </View>
       ) : null}
       {row && open !== undefined ? (
@@ -249,6 +243,18 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
             </>
           ) : null}
         </Sheet>
+      ) : null}
+      {reset ? (
+        <Confirm
+          id="home-reset"
+          title={t.resetOrderTitle}
+          confirm={t.resetOrder}
+          onConfirm={() => {
+            saveHome({ order: undefined });
+            after(() => void setFocus('home-row-0'));
+          }}
+          onClose={() => setReset(false)}
+        />
       ) : null}
       {removing ? (
         <Confirm
@@ -573,6 +579,22 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
           error={linkError}
         />
       )}
+      {kind === 'link' ? (
+        <View style={{ flexDirection: 'row' }}>
+          <PhoneInput
+            title={t.listLink}
+            fields={[{ id: 'url', label: t.listLink, url: true }]}
+            onValues={(v) => {
+              if (!v.url) return;
+              setLink(v.url);
+              setLinkError(undefined);
+              setChecked(undefined);
+              after(() => void setFocus('row-link'));
+            }}
+            focusKey="row-phone"
+          />
+        </View>
+      ) : null}
       {show ? (
         <>
           <Section label={t.cards} />

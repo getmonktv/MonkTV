@@ -482,7 +482,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   edge, text label, Play glyph Seal · Seal fill, onAccent label and glyph, ring, ×1.03.
 - **Primary / Secondary** (`Button`): touch solid / surface + line2 edge; TV raised + line2 / line edge · solid,
   ring, ×1.03 · selected (the title page's season pills; a lone season is its name as a heading): as a selected chip.
-- **Danger** (`Confirm`): its action is a primary, never red; its words say what is lost.
+- **Danger** (`Confirm`): its action is a primary, never red; its words say what is lost. What cannot be undone in one press asks first (a source, a
+  profile, a list, a PIN, a filter, the order of Home's rows).
 - **Icon button**: touch surface disc + line edge; over video a scrim disc · solid disc, ring · on: text glyph on
   washHi (the player's button whose panel is open). A player button's label says what plays: "Audio · Italiano 5.1".
 - **Header Back and buttons over art**: iOS glass disc, Material a scrim disc; text-coloured glyph.
@@ -635,7 +636,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Saga row**: the title page's collection row's title is its name, then its size and years once its films are known
   ("The Lord of the Rings · 3 films · 2001–2003", no years on a phone; without the catalog's "Collection"); sentence
   case, never spaced capitals.
-- **Type on your phone** (TV dialog, `PhoneInput`): the QR code on white left; on its right three numbered steps (Seal
+- **Type on your phone** (TV dialog, `PhoneInput`; beside Save wherever a link or a key is typed): the QR code on white left; on its right three numbered steps (Seal
   numbers at rest: scan, fill in, tap Send), one caption ("Same network as the TV, no VPN. Page address:"), and the
   TV's address as an outline chip to compare with the page's.
 - **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start

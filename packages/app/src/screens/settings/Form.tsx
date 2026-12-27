@@ -358,7 +358,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         />
       </View>
     ) : null;
-  const title = entry ? t.editLink : link ? t.addTitle : t.kindName[k];
+  const title = entry ? (KIND_FORM[k].fields.length ? t.editLink : t.link) : link ? t.addTitle : t.kindName[k];
   // Android TV: the fields on the page, typed on a phone; what it sends fills them, and Add stays the user's.
   const phone = platform.phoneInput ? (
     <PhoneInput

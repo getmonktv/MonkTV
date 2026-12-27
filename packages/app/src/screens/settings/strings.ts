@@ -167,6 +167,8 @@ export interface SettingsStrings {
   resetAllTitle: string;
   resetAllBody: string;
   groupsEmpty: string;
+  groupsNone: string;
+  groupHidden: string;
   groupsError: string;
   // Playback
   autoplay: string;
@@ -194,6 +196,7 @@ export interface SettingsStrings {
   pinSet: string;
   pinChange: string;
   pinRemove: string;
+  pinRemoveTitle: string;
   pinEnter: string;
   pinNew: string;
   pinSaved: string;
@@ -253,7 +256,6 @@ export interface SettingsStrings {
   filterOff: string;
   turnOn: string;
   turnOff: string;
-  deleteFilter: string;
   /** The filter's presets, in FILTER_PRESETS order. */
   presets: [string, string, string];
   // Home rows
@@ -262,6 +264,7 @@ export interface SettingsStrings {
   editRow: string;
   removeRow: string;
   resetOrder: string;
+  resetOrderTitle: string;
   rowsNeedTmdb: string;
   rowsMax: string;
   newRow: string;
@@ -487,6 +490,8 @@ export const strings: Dict<SettingsStrings> = {
     resetAllTitle: 'Reset the categories of {name}?',
     resetAllBody: 'Their order and the hidden ones go back to the provider’s.',
     groupsEmpty: 'No categories',
+    groupsNone: 'No results',
+    groupHidden: 'Hidden',
     groupsError: 'Channels not available',
     autoplay: 'Next episode automatically',
     autoSkip: 'Skip intros automatically',
@@ -508,6 +513,7 @@ export const strings: Dict<SettingsStrings> = {
     pinSet: 'Set PIN',
     pinChange: 'Change PIN',
     pinRemove: 'Remove PIN',
+    pinRemoveTitle: 'Remove the PIN?',
     pinEnter: 'Enter PIN',
     pinNew: 'New PIN (4–8 digits)',
     pinSaved: 'PIN saved',
@@ -573,13 +579,13 @@ export const strings: Dict<SettingsStrings> = {
     filterOff: 'Off',
     turnOn: 'Turn on',
     turnOff: 'Turn off',
-    deleteFilter: 'Delete',
     presets: ['Below 1080p', 'All but 1080p', 'Below 720p'],
     addRow: 'Add row',
     yours: 'Yours',
     editRow: 'Edit',
     removeRow: 'Remove',
     resetOrder: 'Reset order',
+    resetOrderTitle: 'Reset the order?',
     rowsNeedTmdb: 'Needs a TMDB key',
     rowsMax: 'Up to {n}',
     newRow: 'New row',
@@ -835,6 +841,8 @@ export const strings: Dict<SettingsStrings> = {
     resetAllTitle: 'Ripristinare le categorie di {name}?',
     resetAllBody: 'Ordine e categorie nascoste tornano come li dà il provider.',
     groupsEmpty: 'Nessuna categoria',
+    groupsNone: 'Nessun risultato',
+    groupHidden: 'Nascosta',
     groupsError: 'Canali non disponibili',
     autoplay: 'Prossimo episodio in automatico',
     autoSkip: 'Salta le sigle in automatico',
@@ -856,6 +864,7 @@ export const strings: Dict<SettingsStrings> = {
     pinSet: 'Imposta PIN',
     pinChange: 'Cambia PIN',
     pinRemove: 'Rimuovi PIN',
+    pinRemoveTitle: 'Rimuovere il PIN?',
     pinEnter: 'Inserisci il PIN',
     pinNew: 'Nuovo PIN (4-8 cifre)',
     pinSaved: 'PIN salvato',
@@ -921,13 +930,13 @@ export const strings: Dict<SettingsStrings> = {
     filterOff: 'Disattivato',
     turnOn: 'Attiva',
     turnOff: 'Disattiva',
-    deleteFilter: 'Elimina',
     presets: ['Sotto 1080p', 'Tutto tranne 1080p', 'Sotto 720p'],
     addRow: 'Aggiungi riga',
     yours: 'Tua',
     editRow: 'Modifica',
     removeRow: 'Rimuovi',
     resetOrder: 'Ripristina ordine',
+    resetOrderTitle: 'Ripristinare l’ordine?',
     rowsNeedTmdb: 'Serve una chiave TMDB',
     rowsMax: 'Massimo {n}',
     newRow: 'Nuova riga',

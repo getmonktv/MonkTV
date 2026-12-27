@@ -74,7 +74,7 @@ test('P1. TV keys: Xtream typed on the phone fills the form, Add adds it; the co
   await p.page.getByLabel('Username').fill(USER);
   await p.page.getByLabel('Password').fill(PASS);
   await p.page.getByRole('button', { name: 'Send to the TV' }).tap();
-  await expect(p.page.getByRole('status')).toHaveText('Sent');
+  await expect(p.page.getByRole('status')).toHaveText('✓ Sent');
   await shot(p.page, 'P1-phone-sent');
 
   // The TV: the dialog has gone, the fields are filled, Add has the focus; nothing was added yet.
@@ -94,4 +94,15 @@ test('P1. TV keys: Xtream typed on the phone fills the form, Add adds it; the co
 
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('src-0')).toContainText('Xtream', { timeout: 30_000 });
+
+  // The other links too: the source's guide, saved as it arrives.
+  await page.getByTestId('src-0').click();
+  await page.getByTestId('src-guide').click();
+  await page.getByTestId('phone-input').click();
+  const g = await phone(browser, page);
+  await g.page.getByLabel('Guide link').fill(`${mock()}/xmltv.php?username=${USER}&password=${PASS}`);
+  await g.page.getByRole('button', { name: 'Send to the TV' }).tap();
+  await expect(page.getByTestId('guide-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('src-guide')).toContainText('Yours', { timeout: 30_000 });
+  await g.ctx.close();
 });

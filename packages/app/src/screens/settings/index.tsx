@@ -39,6 +39,7 @@ import {
   Lockup,
   color,
   Button,
+  PhoneInput,
   Dialog,
   Focusable,
   Group,
@@ -537,6 +538,7 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
   const audio = useSettings(audioChoice);
   const text = useSettings(textChoice);
   const second = useSettings(secondChoice);
+  const both = useSettings((s) => s.bothSubtitles);
   const art = useSampleArt();
   const lang = useLang();
   const name = (v: string): string => (v ? (languageName(v, lang) ?? v) : t.deviceLanguage);
@@ -565,7 +567,7 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
         {text === 'off' ? null : (
           <ChoiceLine
             label={t.secondSubtitleLanguage}
-            note={t.secondSubtitleNote}
+            note={both && second && controls.secondText ? undefined : t.secondSubtitleNote}
             shown={secondName(second)}
             id="settings-subtitles-second"
             options={withCurrent([''].concat(MEDIA_LANGS.filter((v) => v !== text)), second).map((v) => ({
@@ -667,6 +669,7 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
         />
         <Line
           label={pin ? t.pinChange : t.pinSet}
+          chevron
           focusKey="settings-pin"
           testID="settings-pin"
           onPress={pin ? change : setPin}
@@ -759,8 +762,8 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
     settings.update({ tmdbKey: '' });
     onClose();
   };
-  const submit = (): void => {
-    const key = draft.trim();
+  const submit = (typed = draft): void => {
+    const key = typed.trim();
     if (busy) return;
     if (key === saved) {
       onClose();
@@ -779,7 +782,7 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
       () => {
         if (c.signal.aborted) return;
         settings.update({ tmdbKey: key });
-        toast(t.keySaved);
+        toast(t.keySaved, 'success');
         onClose();
       },
       (e: unknown) => {
@@ -807,7 +810,24 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
         error={error}
       />
       <DialogActions>
-        <Button primary label={t.save} disabled={busy} focusKey="tmdb-save" testID="tmdb-save" onPress={submit} />
+        <Button
+          primary
+          label={busy ? t.checking : t.save}
+          disabled={busy}
+          focusKey="tmdb-save"
+          testID="tmdb-save"
+          onPress={() => submit()}
+        />
+        <PhoneInput
+          title={t.tmdbKey}
+          fields={[{ id: 'key', label: t.tmdbKey, secret: true }]}
+          onValues={(v) => {
+            if (!v.key) return;
+            setDraft(v.key);
+            submit(v.key);
+          }}
+          focusKey="tmdb-phone"
+        />
         {saved && config.tmdbKey ? (
           <Button label={t.clearKey} focusKey="tmdb-clear" testID="tmdb-clear" onPress={drop} />
         ) : null}

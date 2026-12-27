@@ -78,6 +78,7 @@ import { nearDay } from '../../live/grid';
 import { AsideSwitch, asideStyle, AppButton, Page, after } from './controls';
 import {
   ADD_KEY,
+  KIND_FORM,
   SHIFT_STEPS,
   accountLine,
   filterGroups,
@@ -333,8 +334,8 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
 /** The TorrServer's address: torrents from add-ons play through it; empty turns them off. */
 function TorrServerDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): ReactElement {
   const [draft, setDraft] = useState(settings.getState().torrServer);
-  const save = (): void => {
-    settings.update({ torrServer: draft.trim() });
+  const save = (typed = draft): void => {
+    settings.update({ torrServer: typed.trim() });
     onClose();
   };
   return (
@@ -353,7 +354,13 @@ function TorrServerDialog({ t, onClose }: { t: SettingsStrings; onClose(): void 
         note={t.torrServerNote}
       />
       <DialogActions>
-        <Button primary label={t.save} focusKey="torrserver-save" testID="torrserver-save" onPress={save} />
+        <Button primary label={t.save} focusKey="torrserver-save" testID="torrserver-save" onPress={() => save()} />
+        <PhoneInput
+          title={t.torrServer}
+          fields={[{ id: 'url', label: t.torrServer, url: true }]}
+          onValues={(v) => v.url && save(v.url)}
+          focusKey="torrserver-phone"
+        />
         <Button label={t.cancel} focusKey="torrserver-cancel" testID="torrserver-cancel" onPress={onClose} />
       </DialogActions>
     </Dialog>
@@ -677,7 +684,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           onPress={() => setOverlay('rename')}
         />
         <Line
-          label={t.editLink}
+          label={KIND_FORM[entry.kind].fields.length ? t.editLink : t.link}
           chevron
           focusKey="src-edit"
           testID="src-edit"
@@ -948,8 +955,8 @@ function GuideDialog({
       () => undefined,
     );
   };
-  const save = (): void => {
-    const link = url.trim();
+  const save = (typed = url): void => {
+    const link = typed.trim();
     if (!/^https?:\/\/\S+$/i.test(link)) {
       setBad(true);
       return;
@@ -975,7 +982,17 @@ function GuideDialog({
         error={bad ? t.guideBad : undefined}
       />
       <DialogActions>
-        <Button primary label={t.save} focusKey="guide-save" testID="guide-save" onPress={save} />
+        <Button primary label={t.save} focusKey="guide-save" testID="guide-save" onPress={() => save()} />
+        <PhoneInput
+          title={t.guideDialog}
+          fields={[{ id: 'url', label: t.guideLink, url: true }]}
+          onValues={(v) => {
+            if (!v.url) return;
+            setUrl(v.url);
+            save(v.url);
+          }}
+          focusKey="guide-phone"
+        />
         {!status || status.from === 'user' ? (
           <Button
             label={status && !status.own ? t.guideRemove : t.guideReset}
@@ -1121,7 +1138,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
         </View>
       </View>
     );
-  else if (!shown.length) body = line(t.groupsEmpty);
+  else if (!shown.length) body = line(q.trim() ? t.groupsNone : t.groupsEmpty);
   else
     body = (
       <FocusList
@@ -1163,13 +1180,6 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
       {body}
       {open ? (
         <Sheet title={open.name} focusKey="grp-sheet" onClose={() => setOpen(undefined)} testID="grp-sheet">
-          {q.trim() ? null : (
-            <>
-              <Line label={t.moveTop} focusKey="grp-top" testID="grp-top" onPress={() => move(open, 'top')} />
-              <Line label={t.moveUp} focusKey="grp-up" testID="grp-up" onPress={() => move(open, -1)} />
-              <Line label={t.moveDown} focusKey="grp-down" testID="grp-down" onPress={() => move(open, 1)} />
-            </>
-          )}
           <Line
             label={open.hidden ? t.show : t.hide}
             focusKey="grp-hide"
@@ -1179,6 +1189,13 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
               toggle(open);
             }}
           />
+          {q.trim() ? null : (
+            <>
+              <Line label={t.moveTop} focusKey="grp-top" testID="grp-top" onPress={() => move(open, 'top')} />
+              <Line label={t.moveUp} focusKey="grp-up" testID="grp-up" onPress={() => move(open, -1)} />
+              <Line label={t.moveDown} focusKey="grp-down" testID="grp-down" onPress={() => move(open, 1)} />
+            </>
+          )}
         </Sheet>
       ) : null}
       {reset ? (
@@ -1231,9 +1248,21 @@ const GroupCell = memo(function GroupCell({
           {count}
         </Text>
       </View>
-      <View style={{ marginLeft: lineStyles(u).gap }}>
-        <Switch on={!item.hidden} />
-      </View>
+      {u.tv ? (
+        // OK opens its sheet: a switch would not turn.
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: lineStyles(u).gap }}>
+          {item.hidden ? (
+            <Text variant="body" tone="ash" style={{ marginRight: lineStyles(u).gap / 2 }}>
+              {t.groupHidden}
+            </Text>
+          ) : null}
+          <Icon name="chevron-right" size={lineStyles(u).chevron} color={color.ash} />
+        </View>
+      ) : (
+        <View style={{ marginLeft: lineStyles(u).gap }}>
+          <Switch on={!item.hidden} />
+        </View>
+      )}
       <Ring u={u} radius={u.radius.panel} on={focused} />
     </View>
   );

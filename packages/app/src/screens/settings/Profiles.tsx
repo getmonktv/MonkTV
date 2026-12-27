@@ -13,23 +13,8 @@ import {
   startProfile,
   useProfile,
   useProfiles,
-  type Profile,
 } from '../../state';
-import {
-  Focusable,
-  Group,
-  Icon,
-  Line,
-  Rule,
-  Text,
-  color,
-  lineStyles,
-  toast,
-  useRowFrame,
-  useUi,
-  Confirm,
-  NameDialog,
-} from '../../ui';
+import { Button, Group, Icon, Line, lineStyles, toast, usePalette, useUi, Confirm, NameDialog } from '../../ui';
 import { Avatar, ProfileDialog, chooseAvatar, profileName } from '../../shell/Avatar';
 import { PinDialog } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
@@ -38,6 +23,7 @@ import type { Go } from './Sources';
 import type { SettingsStrings } from './strings';
 
 export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep(focus: string): void }): ReactElement {
+  const u = useUi();
   const p = t.profiles;
   const shell = useStrings(shellStrings).profiles;
   const list = useProfiles((s) => s.list);
@@ -68,11 +54,15 @@ export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep
         <>
           <Group>
             {list.map((x) => (
-              <ProfileRow
+              <Line
                 key={x.id}
-                profile={x}
-                name={profileName(x, shell.main)}
-                state={x.id === me.id ? p.inUse : x.kids ? shell.kids : ''}
+                lead={<Avatar profile={x} size={u.size(36, 56)} />}
+                label={profileName(x, shell.main)}
+                value={x.id === me.id ? p.inUse : x.kids ? shell.kids : undefined}
+                tail={x.pin ? <Lock /> : undefined}
+                chevron
+                focusKey={`settings-profile-${x.id}`}
+                testID={`settings-profile-${x.id}`}
                 onPress={() => go({ page: 'profile', id: x.id }, `settings-profile-${x.id}`)}
               />
             ))}
@@ -92,59 +82,22 @@ export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep
   );
 }
 
-/** A profile in the list: its avatar, its name, a lock when it has a PIN, In use or Kids, and its page's chevron. */
-function ProfileRow({
-  profile,
-  name,
-  state,
-  onPress,
-}: {
-  profile: Profile;
-  name: string;
-  state: string;
-  onPress(): void;
-}): ReactElement {
+/** On a line's end: the profile asks its PIN. */
+function Lock(): ReactElement {
   const u = useUi();
-  const st = lineStyles(u);
-  const frame = useRowFrame();
-  return (
-    <Focusable
-      focusKey={`settings-profile-${profile.id}`}
-      testID={`settings-profile-${profile.id}`}
-      label={name}
-      ringRadius={frame.corners}
-      lift={false}
-      style={[st.line, frame.band]}
-      focusStyle={frame.raised}
-      onPress={onPress}
-    >
-      {(focused) => (
-        <>
-          {frame.rule ? <Rule inset={st.line.paddingHorizontal} hidden={focused} /> : null}
-          <Avatar profile={profile} size={u.size(36, 56)} />
-          <Text variant="body" numberOfLines={1} style={[st.lineText, { marginLeft: st.gap }]}>
-            {name}
-          </Text>
-          {profile.pin ? <Icon name="lock" size={st.chevron} color={color.ash} /> : null}
-          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginHorizontal: st.gap / 2 }}>
-            {state}
-          </Text>
-          <Icon name="chevron-right" size={st.chevron} color={color.ash} />
-        </>
-      )}
-    </Focusable>
-  );
+  return <Icon name="lock" size={lineStyles(u).chevron} color={usePalette().ash} />;
 }
 
 /** A profile's page. One with a PIN that is not in use asks for it first (Cancel goes back). */
 export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): ReactElement | null {
+  const u = useUi();
   const p = t.profiles;
   const shell = useStrings(shellStrings).profiles;
   const profile = useProfiles((s) => s.list.find((x) => x.id === id));
   const current = useProfiles((s) => s.current);
   const count = useProfiles((s) => s.list.length);
   const [open, setOpen] = useState(() => !profile?.pin || id === current);
-  const [ask, setAsk] = useState<'name' | 'avatar' | 'pin' | 'remove' | undefined>();
+  const [ask, setAsk] = useState<'name' | 'avatar' | 'pin' | 'no-pin' | 'remove' | undefined>();
   if (!profile) return null;
   const name = profileName(profile, shell.main);
   if (!open)
@@ -171,6 +124,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
         />
         <Line
           label={p.avatar}
+          tail={<Avatar profile={profile} size={u.size(32, 52)} />}
           chevron
           focusKey="settings-profile-avatar"
           testID="settings-profile-avatar"
@@ -189,6 +143,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
         )}
         <Line
           label={profile.pin ? t.pinChange : t.pinSet}
+          chevron
           focusKey="settings-profile-pin"
           testID="settings-profile-pin"
           onPress={() => setAsk('pin')}
@@ -198,21 +153,20 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
             label={t.pinRemove}
             focusKey="settings-profile-pin-remove"
             testID="settings-profile-pin-remove"
-            onPress={() => {
-              profiles.edit(id, { pin: '' });
-              toast(t.pinRemoved);
-            }}
+            onPress={() => setAsk('no-pin')}
           />
         ) : null}
-        {!inUse && count > 1 ? (
-          <Line
+      </Group>
+      {!inUse && count > 1 ? (
+        <View style={{ marginTop: u.size(24, 48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+          <Button
             label={p.remove}
             focusKey="settings-profile-remove"
             testID="settings-profile-remove"
             onPress={() => setAsk('remove')}
           />
-        ) : null}
-      </Group>
+        </View>
+      ) : null}
       {ask === 'name' ? (
         <NameDialog
           id="profile-name"
@@ -237,6 +191,17 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           onDone={(pin) => {
             profiles.edit(id, { pin });
             toast(t.pinSaved, 'success');
+          }}
+          onClose={() => setAsk(undefined)}
+        />
+      ) : ask === 'no-pin' ? (
+        <Confirm
+          id="profile-pin-remove"
+          title={t.pinRemoveTitle}
+          confirm={t.removeGo}
+          onConfirm={() => {
+            profiles.edit(id, { pin: '' });
+            toast(t.pinRemoved);
           }}
           onClose={() => setAsk(undefined)}
         />
