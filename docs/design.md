@@ -497,7 +497,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   chip.
 - **LIVE and NOW stamps**: label variant at 700, tracking 8 %, padding 0.32 em 0.45 em, radius 2, −2°. LIVE at the
   live edge: Seal, Night "LIVE". Behind live: an opaque Night fill, a 0.12 em Seal frame (4.62), Paper label, beside
-  "−0:42". NOW: Seal, Night numerals; the now-line 2 px Seal; off-window, the Ruler's chevron in text colour.
+  "−0:42". NOW: Seal, Night numerals (the clock on the guide's ruler, the start time of the programme on air in a channel's day); the now-line 2 px Seal; off-window, the Ruler's chevron in text colour.
 - **Card / poster**: art, radius print, line edge (mount on Paper) · ring + ×1.05; TV opens at rest into its 16:9 card
   as today · watched: check disc. **Title note** ("12 mar", "No source"): scrim pill, Paper caption, bottom left.
 - **Avatar and Add tiles**, the avatar rows' tiles: card rules (ring + ×1.05), the ring round the picture alone, the

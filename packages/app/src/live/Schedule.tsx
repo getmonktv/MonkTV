@@ -339,8 +339,8 @@ function Panel({
   );
 }
 
-/** One programme of the day: its time and title; past ones ash, the one on air with an ember bar and "on now", kept
- *  ones with ↺. */
+/** One programme of the day: its time and title; past ones ash, the one on air under a red line, its time in a NOW stamp
+ *  (a word there would cut the title), kept ones with ↺. */
 export function ProgrammeRow({
   p,
   focused,
@@ -382,15 +382,19 @@ export function ProgrammeRow({
           // The now-line: 2 px of the accent over the programme on air.
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 2, backgroundColor: color.accent }} />
         ) : null}
-        <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time, ...tabular }}>
-          {formatTime(p.start, lang)}
-        </Text>
+        {onAir ? (
+          <View style={{ width: s.time }} accessibilityLabel={`${t.schedule.onNow}, ${formatTime(p.start, lang)}`}>
+            <Chip label={formatTime(p.start, lang)} tone="live" />
+          </View>
+        ) : (
+          <Text variant="body" tone={past ? 'ash' : 'bone'} style={{ width: s.time, ...tabular }}>
+            {formatTime(p.start, lang)}
+          </Text>
+        )}
         <Text variant="body" tone={past ? 'ash' : 'bone'} numberOfLines={1} style={{ flex: 1, ...font('400') }}>
           {p.title}
         </Text>
-        {onAir ? (
-          <Chip label={t.schedule.onNow} tone="live" style={{ alignSelf: 'center', marginLeft: s.gap / 2 }} />
-        ) : keep ? (
+        {keep && !onAir ? (
           <Text variant="caption" tone="ash" style={{ marginLeft: s.gap / 2 }}>
             ↺
           </Text>
