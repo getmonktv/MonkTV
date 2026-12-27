@@ -490,8 +490,8 @@ export interface Platform {
   readonly locale: string;
   /** Browser rules apply: mixed content, no User-Agent/Cookie/Referer headers, and CORS unless `cors` says otherwise. */
   readonly webSecurity: boolean;
-  /** Another server's answer reaches the app only when the server allows it (CORS). False where the requests are the
-   *  app's own: native, and the desktop shell, whose page is the app's alone. */
+  /** Another server's answer reaches the app only when the server allows it (CORS): the web and VIDAA, pages
+   *  of a site. False where the requests are the app's own: native, the desktop, Samsung and LG. */
   readonly cors: boolean;
   /** Extra props for a virtual list's scroll view (LegendList): on a native ScrollView a tap on a row with the keyboard
    *  open presses it instead of only closing the keyboard, and a drag closes the keyboard (the rows under it come into

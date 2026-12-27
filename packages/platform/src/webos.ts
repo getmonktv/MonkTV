@@ -79,6 +79,8 @@ const dom = domPlatform({
     }
   },
   relaunchEvent: 'webOSRelaunch',
+  // LG's web app manager gives every file: page universal access (docs/platforms.md, Skip times).
+  cors: false,
 });
 
 export const platform = dom.platform satisfies Platform;

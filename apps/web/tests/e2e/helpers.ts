@@ -217,7 +217,7 @@ export interface MockSegments {
   credits?: [number, number];
 }
 /** Answers the skip segment databases for every episode, offline (`offline` refuses them otherwise): ARM maps any id
- *  to one MyAnimeList id, AniSkip gives `segs`; IntroDB (native only: the web is refused by its CORS) gives the same.
+ *  to one MyAnimeList id, AniSkip gives `segs`; IntroDB (not asked on the web, which its CORS refuses) gives the same.
  *  Returns every URL asked, to check that only catalog ids went out. */
 export async function mockSegments(page: Page, segs: MockSegments): Promise<string[]> {
   const asked: string[] = [];

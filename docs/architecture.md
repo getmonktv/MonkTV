@@ -985,7 +985,7 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
 **Web and TV**
 
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS (`platform.cors`), except in the
-  desktop shell, which turns Chromium's web security off for its own page. Browsers cannot set `User-Agent` or
+  desktop, Samsung and LG apps, whose engines let their own page read any server. Browsers cannot set `User-Agent` or
   `Cookie`, so no Stalker.
 - TV builds target Chromium 68 (webOS: 38, ES5, with `src/webos3-polyfills.ts`) from `file://`: classic scripts, no
   `crossorigin`. The sync worker is one too, lowered and polyfilled on its own (plugin-legacy handles no worker:
@@ -1017,4 +1017,4 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
 - Stalker: only the identity the user entered; create a link only on Play.
 - Jellyfin: DVD and Blu-ray folders start ffmpeg even with `static=true`; exclude them.
 - MDBList's public list JSON sends no CORS headers, and IntroDB's allow only its own site: only where `platform.cors`
-  is false (native, desktop).
+  is false (native, desktop, Samsung, LG).

@@ -67,6 +67,8 @@ const dom = domPlatform({
       /* not on a TV */
     }
   },
+  // Tizen's web runtime starts its engine with --allow-universal-access-from-files (docs/platforms.md, Skip times).
+  cors: false,
   clearPage: true,
 });
 

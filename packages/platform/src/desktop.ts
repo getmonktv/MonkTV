@@ -59,7 +59,7 @@ const dom = domPlatform({
   },
   window: appWindow,
   // apps/desktop/src/main.cpp: Chromium's web security is off (navigation never leaves the app's page).
-  anyOrigin: true,
+  cors: false,
   clearPage: true,
   pickPhoto,
   onAddonLink(handler) {
