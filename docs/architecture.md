@@ -113,7 +113,12 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   without an MP4 box is a refusal, an MP4 box, Matroska or TS is media) and the redirect rule. Closed: `pause`,
   `cancelLoading`, the item removed, every loading request refused, the task cancelled, then
   `finishTasksAndInvalidate`, confirmed by `didBecomeInvalidWithError` (which comes after the last task's last
-  delegate call). A stream whose server counts no connections (`Stream.unlimited`: YouTube) plays in AVPlayer without
+  delegate call).
+  Trap: a cover inside the file. AVPlayer reads an MP4's index (`moov`) whole, and when it is past about 16 MB (12 plays,
+  16 does not; a 4K PNG as cover art is enough) it plays two seconds, says it waits for more and never asks for any.
+  `AvLoader` reads the box headers that pass through it; in an index over 4 MB it finds the last box, `udta`, where the
+  cover is (16 bytes a request, one per box), and gives AVPlayer the index's size without it and `free`, a box to skip,
+  as its type: no offset in the file changes and those MB are never downloaded. A stream whose server counts no connections (`Stream.unlimited`: YouTube) plays in AVPlayer without
   `AvLoader`, HLS included: YouTube's HLS keeps its sound in a playlist of its own, which mpv's variant pick refuses
   (two downloads at once). Before its first picture, if AVPlayer cannot read or decode media whose first bytes were media
   (AVError -11821, -11828, -11829, -11833, -11853, -11855, -11864, a video track not playable, or no audio track

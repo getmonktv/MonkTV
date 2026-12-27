@@ -38,6 +38,20 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
   private var last: Int64?
   /// Bytes of a 200 answer to skip, when the server ignored the Range header.
   private var skip: Int64 = 0
+  /// An MP4's index (moov) may carry a cover of many MB in its last box (udta). AVPlayer reads the index whole, and past
+  /// about 16 MB it plays two seconds and never asks for more. So in a large index the loader looks for that box, one
+  /// small request per box, and gives AVPlayer an index that ends before it, followed by a box to skip (`changes`).
+  /// The offset of the next box header to read (nil: nothing more to look for).
+  private var box: Int64? = 0
+  /// Where the large index starts and ends.
+  private var index: Range<Int64>?
+  /// The header at `box` needs a request of its own, before any loading request goes on.
+  private var looking = false
+  /// What that request received so far (nil: the request on the network is a loading request's).
+  private var header: Data?
+  /// The bytes AVPlayer receives in place of the file's, by offset.
+  private var changes: [Int64: UInt8] = [:]
+  private static let largeIndex: Int64 = 4 << 20
   /// The file's first bytes, until they say whether it is media.
   private var head = Data()
   private var judged = false
@@ -109,8 +123,9 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
     }
     pending.append(r)
     // The newest request is the one AVPlayer waits for (a seek), so the one on the network gives way and goes on from
-    // where it got to afterwards. Never two at once.
-    if task != nil, !preempted, !satisfied { preempted = true; task?.cancel() }
+    // where it got to afterwards. Never two at once. One with little left ends first: AVPlayer waits for that piece of
+    // the index too, and it would come after all the video of the new one.
+    if task != nil, header == nil, !short, !preempted, !satisfied { preempted = true; task?.cancel() }
     pump()
     return true
   }
@@ -120,13 +135,22 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
     if serving === r { serving = nil; task?.cancel() }
   }
 
+  /// The request on the network ends within 64 KB.
+  private var short: Bool {
+    guard let d = serving?.dataRequest, !d.requestsAllDataToEndOfResource else { return false }
+    return d.requestedOffset + Int64(d.requestedLength) - pos <= 65536
+  }
+
   // MARK: the one request
 
   /// Starts the newest request when none is on the network.
   private func pump() {
     guard !closed, failure == nil, task == nil, let r = pending.last else { return }
-    let to = target ?? url
-    var request = URLRequest(url: to)
+    if looking, let at = box {
+      header = Data()
+      return send("bytes=\(at)-\(at + 15)")
+    }
+    var range: String?
     let from = live ? 0 : r.dataRequest?.currentOffset ?? 0
     if !live {
       var end: Int64? // inclusive; nil: to the end of the file
@@ -136,16 +160,10 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
       } else if r.dataRequest == nil {
         end = 1 // what the file is, not its bytes
       }
-      // The first 8 bytes say whether the answer is media: a shorter first request asks for them all.
-      if !judged, from == 0, let e = end, e < 7 { end = 7 }
-      request.setValue(end.map { "bytes=\(from)-\($0)" } ?? "bytes=\(from)-", forHTTPHeaderField: "Range")
+      // The first bytes say whether the answer is media, and the first box: a shorter first request asks for them all.
+      if !judged, from == 0, let e = end, e < 15 { end = 15 }
+      range = end.map { "bytes=\(from)-\($0)" } ?? "bytes=\(from)-"
     }
-    // Credentials meant for the panel never go to the target's origin.
-    let elsewhere = Self.origin(to) != Self.origin(url)
-    for (name, value) in headers where !(elsewhere && name.lowercased() == "authorization") {
-      request.setValue(value.filter { $0 != "\r" && $0 != "\n" }, forHTTPHeaderField: name)
-    }
-    request.cachePolicy = .reloadIgnoringLocalCacheData
     serving = r
     began = from
     pos = from
@@ -154,6 +172,19 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
     preempted = false
     again = false
     satisfied = false
+    send(range)
+  }
+
+  private func send(_ range: String?) {
+    let to = target ?? url
+    var request = URLRequest(url: to)
+    request.setValue(range, forHTTPHeaderField: "Range")
+    // Credentials meant for the panel never go to the target's origin.
+    let elsewhere = Self.origin(to) != Self.origin(url)
+    for (name, value) in headers where !(elsewhere && name.lowercased() == "authorization") {
+      request.setValue(value.filter { $0 != "\r" && $0 != "\n" }, forHTTPHeaderField: name)
+    }
+    request.cachePolicy = .reloadIgnoringLocalCacheData
     let t = session.dataTask(with: request)
     task = t
     t.resume()
@@ -170,7 +201,9 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                   completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-    guard dataTask === task, let r = serving, let http = response as? HTTPURLResponse else { return completionHandler(.cancel) }
+    guard dataTask === task, let http = response as? HTTPURLResponse else { return completionHandler(.cancel) }
+    if header != nil { return completionHandler(http.statusCode == 206 ? .allow : .cancel) }
+    guard let r = serving else { return completionHandler(.cancel) }
     let status = http.statusCode
     guard (200..<300).contains(status) else {
       // The target's token may have run out: the panel gets one chance to hand out a fresh one.
@@ -198,7 +231,9 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
   }
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-    guard dataTask === task, let r = serving, !closed, !satisfied, failure == nil else { return }
+    guard dataTask === task, !closed, failure == nil else { return }
+    if header != nil { header?.append(data); return }
+    guard let r = serving, !satisfied, !looking else { return }
     var chunk = data
     if skip > 0 {
       let n = Int(min(skip, Int64(chunk.count)))
@@ -220,6 +255,12 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
         sawMedia = true
       }
     }
+    if !live {
+      chunk = look(chunk, at)
+      for (offset, byte) in changes where offset >= at && offset < at + Int64(chunk.count) {
+        chunk[chunk.startIndex + Int(offset - at)] = byte
+      }
+    }
     guard let d = r.dataRequest, !r.isFinished, !r.isCancelled else { return wanted(r) }
     // Only the bytes it asked for: a server that ignored the range sends more.
     var give = chunk
@@ -229,8 +270,57 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
       give = chunk.prefix(Int(max(0, min(left, Int64(chunk.count)))))
     }
     if !give.isEmpty { d.respond(with: give) }
+    if looking { // the loading request goes on from here once the boxes are known
+      preempted = true
+      task?.cancel()
+      return
+    }
     if bounded, d.currentOffset >= d.requestedOffset + Int64(d.requestedLength) { done(r) }
     wanted(r)
+  }
+
+  /// Reads the box headers in `chunk`, whose first byte is the file's `at`. When one is cut, or a large index starts,
+  /// what comes before it, and `looking`.
+  private func look(_ chunk: Data, _ at: Int64) -> Data {
+    while let b = box, b >= at, b < at + Int64(chunk.count) {
+      let bytes = chunk.dropFirst(Int(b - at)).prefix(16)
+      if bytes.count == 16 { read(bytes) } else { looking = true }
+      if looking { return chunk.prefix(Int(b - at)) }
+    }
+    return chunk
+  }
+
+  /// The header at `box`: goes on to the next one, or ends the search.
+  private func read(_ bytes: Data) {
+    guard let at = box else { return }
+    let b = [UInt8](bytes)
+    let number = { (r: Range<Int>) in b[r].reduce(Int64(0)) { $0 << 8 | Int64($1) } }
+    box = nil
+    looking = false
+    guard b.count == 16 else { return }
+    let long = number(0..<4) == 1, size = long ? number(8..<16) : number(0..<4)
+    guard size >= 8, size < Int64.max - at else { return }
+    let type = String(decoding: b[4..<8], as: UTF8.self), end = at + size
+    if let i = index {
+      if type == "udta", end == i.upperBound {
+        // The index's new size, and the box after it one to skip.
+        let shorter = UInt32(at - i.lowerBound)
+        for n in 0..<4 {
+          changes[i.lowerBound + Int64(n)] = UInt8(truncatingIfNeeded: shorter >> (24 - 8 * n))
+          changes[at + 4 + Int64(n)] = [UInt8]("free".utf8)[n]
+        }
+      } else if end < i.upperBound {
+        box = end
+        looking = true
+      }
+    } else if type == "moov" {
+      guard !long, size > Self.largeIndex else { return }
+      index = at..<end
+      box = at + 8
+      looking = true
+    } else if Self.boxes.contains(type) {
+      box = end
+    }
   }
 
   /// The loading request has all it asked for (and the head is judged): if the server would go on sending, the task
@@ -249,6 +339,13 @@ final class AvLoader: NSObject, AVAssetResourceLoaderDelegate, URLSessionDataDel
     let r = serving
     serving = nil
     if closed || failure != nil { return }
+    if let h = header {
+      // Whatever went wrong, the loading request's own answer will tell.
+      header = nil
+      looking = false
+      read(h)
+      return pump()
+    }
     if again {
       // The panel's URL once more, for a fresh redirect (the same loading request).
       target = nil
