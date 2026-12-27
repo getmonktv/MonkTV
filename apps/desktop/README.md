@@ -11,12 +11,13 @@ not a pnpm package: [CMakeLists.txt](CMakeLists.txt) builds it.
 ## Build
 
 ```sh
-apps/desktop/scripts/app.sh <out dir>       # macOS: <out dir>/MonkTV.app for this Mac, ad-hoc signed
+apps/desktop/scripts/app.sh <out dir>       # macOS: <out dir>/MonkTV.app for this Mac's macOS or newer, ad-hoc signed
 ```
 
 [scripts/app.sh](scripts/app.sh) needs Homebrew's `cmake ninja pkgconf mpv qtbase qtdeclarative qtwebengine
-qtwebchannel`; it builds the web app, checks it, then the shell, and copies Qt and mpv into the bundle. Windows (x64 zip)
-and Linux (AppImage): the manual workflow [desktop.yml](../../.github/workflows/desktop.yml). The TMDB key and the
+qtwebchannel`; it builds the web app, checks it, then the shell, and copies Qt and mpv into the bundle. The release's
+is made on macOS 15, to run there too ([mac.yml](../../.github/workflows/mac.yml)). Windows (x64 zip) and Linux
+(AppImage): the manual workflow [desktop.yml](../../.github/workflows/desktop.yml). The TMDB key and the
 other keys come from the repo-root `.env.local` through the web build (never committed, never printed).
 
 ## Docs

@@ -630,6 +630,10 @@ leave the desktop under the LGPL, as Android and iOS are.
 
 ### macOS
 
+- **Oldest macOS** (checked Dec 2026): Homebrew's libraries run on the macOS they were built for and newer, and Homebrew
+  builds for the last three. So the release is made on GitHub's `macos-15` and runs on macOS 15 (Sequoia) and later;
+  made on 26, it asked for 26. When Homebrew drops 15, or for older ones still, Qt's own packages and an mpv built
+  here would be needed. Intel: Homebrew has no Mac build of them any more
 - **Full screen**: the system's own, from the green button, View › Enter Full Screen and Control‑Command‑F. (…/going-full-screen)
 - **Menu bar**:
   - lists every command, including those in context menus;
