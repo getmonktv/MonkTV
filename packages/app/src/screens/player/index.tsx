@@ -1217,9 +1217,14 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     );
   const info =
     tags.length && !failure ? (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: u.size(4, 12) }} testID="player-tags">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }} testID="player-tags">
         {tags.map((t) => (
-          <Chip key={t} label={localTag(t, lang)} tone="outline" style={{ marginRight: u.size(6, 12) }} />
+          <Chip
+            key={t}
+            label={localTag(t, lang)}
+            tone="outline"
+            style={{ marginTop: u.size(4, 12), marginRight: u.size(6, 12) }}
+          />
         ))}
       </View>
     ) : null;

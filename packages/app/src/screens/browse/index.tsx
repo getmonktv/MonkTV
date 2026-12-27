@@ -236,7 +236,8 @@ function Rows({
   );
 
   // ── Rows ──
-  const genres = useGenres(catalog, type);
+  const [asked, setAsked] = useState(0);
+  const genres = useGenres(catalog, type, asked);
   const rows = useMemo(() => pageRows(catalog, type, genres), [catalog, type, genres]);
   const named = useCallback(
     (r: PageRow): string | undefined => {
@@ -271,7 +272,9 @@ function Rows({
     }
     return out;
   }, [rows, lists, named, pre]);
-  const failed = rows.length > 0 && rows.every((r) => lists.get(r.row)?.failed);
+  // Without the genres' names their rows never show, so they are not asked: the others alone say it failed.
+  const asks = genres ? rows.filter(named) : rows;
+  const failed = asks.length > 0 && asks.every((r) => lists.get(r.row)?.failed);
 
   // ── Windowing (as Home): rows near the view or the focus mount their cards and load; images wait for the rest ──
   const rowH = rowHeight(u, SHAPE);
@@ -438,8 +441,10 @@ function Rows({
   useInitialFocus(
     onGrid
       ? gridFirst
-      : (saved?.focus ?? (hero ? `${pre}-play` : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined)),
-    onGrid ? !!gridFirst : !!hero || firstAt >= 0,
+      : failed && !hero
+        ? 'browse-failed-retry'
+        : (saved?.focus ?? (hero ? `${pre}-play` : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined)),
+    onGrid ? !!gridFirst : failed || !!hero || firstAt >= 0,
   );
   const [inRows, setInRows] = useState(false);
 
@@ -480,8 +485,11 @@ function Rows({
           mood="one-eye-open"
           text={t.catalogFailed}
           retry={t.retry}
-          onRetry={() => rows.forEach((r) => lists.retry(r.row))}
-          style={{ marginHorizontal: u.gutter }}
+          onRetry={() => {
+            setAsked((n) => n + 1);
+            asks.forEach((r) => lists.retry(r.row));
+          }}
+          style={{ marginHorizontal: u.gutter, marginTop: u.size(8, 0) }}
           testID="browse-failed"
         />
       ) : null}
@@ -503,8 +511,8 @@ function Rows({
     />
   );
 
-  // The billboard only above the rows: a grid of filtered titles has none.
-  const showHero = hasHero && !filtered;
+  // The billboard only above the rows: a grid of filtered titles has none, nor a page where nothing loaded.
+  const showHero = hasHero && !filtered && (!failed || !!hero);
   const chips = discover ? (
     <FilterChips prefix={pre} kind={type} filters={filters} onChange={onFilters} onOpen={setDialog} start />
   ) : null;

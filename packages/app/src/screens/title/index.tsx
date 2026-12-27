@@ -702,6 +702,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                 <Header
                   title={base}
                   detail={detail}
+                  failed={failed}
                   frame={frame}
                   box={box}
                   playLabel={playLabel}

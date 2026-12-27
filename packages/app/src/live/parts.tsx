@@ -753,10 +753,20 @@ export function MiniPlayer({
   const plate = !plays || preview.stopped !== undefined;
   const again = (): void => replay(item);
   const btn = 44;
+  // What the video leaves on each side of a phone on its side.
+  const side = Math.ceil((u.width - w) / 2);
   // Over video (or its plate): the media palette, in every theme.
   return (
     <OnMedia.Provider value={true}>
       <View style={{ height: h, backgroundColor: plate ? media.stone : 'transparent' }} testID={testID}>
+        {!plate && side > 0
+          ? (['left', 'right'] as const).map((edge) => (
+              <View
+                key={edge}
+                style={{ position: 'absolute', [edge]: 0, top: 0, width: side, height: h, backgroundColor: media.ink }}
+              />
+            ))
+          : null}
         {plate ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
             {preview.stopped !== undefined ? (
@@ -807,7 +817,7 @@ export function MiniPlayer({
           </View>
         ) : (
           <Pressable
-            style={{ position: 'absolute', left: (u.width - w) / 2, top: 0, width: w, height: h }}
+            style={{ position: 'absolute', left: side, top: 0, right: side, height: h }}
             onPress={() => (shown ? onFull() : touch())}
             accessibilityRole="button"
             accessibilityLabel={t.full}

@@ -75,6 +75,7 @@ import {
   FilterChip,
   BackButton,
   FocusGroup,
+  Notice,
   PhoneInput,
   Row,
   Text,
@@ -850,12 +851,13 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     jump.current = false;
     if (blocks[0]!.items?.length) void setFocus(`row-${blocks[0]!.id}`);
   }, [current, blocks]);
-  // Down from the field: the scope's chip first (the remote; its row is narrower than the field).
+  // Down from the field: the scope's chip first, then Try again (the remote; both stand left of the field).
   useKey((e) => {
     if (u.stacked || e.type !== 'down' || e.key !== 'down') return false;
-    if (getCurrentFocusKey() !== FIELD || !doesFocusableExist(SCOPE)) return false;
-    void setFocus(SCOPE);
-    return true;
+    if (getCurrentFocusKey() !== FIELD) return false;
+    const under = [SCOPE, 'search-failed-retry'].find(doesFocusableExist);
+    if (under) void setFocus(under);
+    return !!under;
   });
   // Back (remote): the results go to the filters (or the field), the chips and recent searches to the field.
   useBack(() => {
@@ -1049,9 +1051,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         titlesFound && shown && scope.kind !== 'channels' && rankTitles(query, shown.titles).length > ranked.length
         ? t.notInSources
         : t.noResults
-      : failed && scope.kind !== 'channels' && scope.kind !== 'library'
-        ? t.catalogDown
-        : undefined;
+      : undefined;
+  const down = !note && failed && scope.kind !== 'channels' && scope.kind !== 'library';
   // Channels is the type switch's choice while it shows: its chip only once something is typed.
   const onSwitch = !!chips && scope.kind === 'channels' && !scope.cat;
   const scopeChip =
@@ -1114,6 +1115,20 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         >
           {note}
         </Text>
+      ) : null}
+      {down ? (
+        <Notice
+          mood="one-eye-open"
+          text={t.catalogDown}
+          retry={bt.retry}
+          onRetry={() => {
+            // The button goes away with the answer.
+            if (!u.stacked) void setFocus(FIELD);
+            runner.now(query);
+          }}
+          style={{ paddingHorizontal: u.gutter, marginTop: u.size(8, 16), marginBottom: u.size(16, 32) }}
+          testID="search-failed"
+        />
       ) : null}
     </View>
   );

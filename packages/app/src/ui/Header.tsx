@@ -251,7 +251,7 @@ export function BackPage({
         keepTop
         bleed
         contentStyle={{
-          paddingTop: u.stacked ? 0 : top + u.px(64),
+          paddingTop: u.stacked ? 0 : top + Math.max(u.px(64), u.tv ? 0 : ringRoom(u) + 52),
           paddingBottom: bottom + u.size(24, 64),
         }}
       >

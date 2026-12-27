@@ -69,6 +69,8 @@ export interface HeaderProps {
   title: Title;
   /** The title's detail once it answered (`title` is then this detail). */
   detail: TitleDetail | undefined;
+  /** The detail did not load: no score is on its way, so no place is kept for it. */
+  failed: boolean;
   frame: Frame;
   /** The media box: the header keeps its place free. */
   box: HeroBox;
@@ -107,7 +109,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const idiom = useChrome().idiom;
   const touch = u.stacked || idiom !== 'plain';
   // Asked at once with the IMDb id (the detail brings it): no lookup of ours first.
-  const imdb = useImdbRating(detail ?? (title.imdb ? title : undefined), 0);
+  const score = useImdbRating(detail ?? (title.imdb ? title : undefined), 0);
+  const imdb = p.failed && score === undefined ? null : score;
   // Until the detail answers, the logo the card in view found (state's warmCards): the same URL, maybe in memory already.
   const catalog = useCatalog();
   const logo = detail ? detail.logo : catalog.knownLogo(title.id);

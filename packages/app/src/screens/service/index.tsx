@@ -143,7 +143,10 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
   // The first row with titles, once the rows before it answered (a failed one is skipped).
   const firstAt = firstRow(ROWS.length, (i) => (data[ROWS[i]!.key] === null ? [] : items[ROWS[i]!.key]));
   const first = firstAt >= 0 ? ROWS[firstAt]!.key : undefined;
-  useInitialFocus(saved?.focus ?? (first ? `service-${first}-0` : undefined), !!first);
+  useInitialFocus(
+    failed ? 'service-retry' : (saved?.focus ?? (first ? `service-${first}-0` : undefined)),
+    failed || !!first,
+  );
 
   const shownNow = useLatest(shown);
   const onPress = useCallback(

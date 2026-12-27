@@ -135,6 +135,8 @@ function FilterDialog({
         <TextField
           ref={patternField}
           label={t.filterPattern}
+          placeholder="cam|telesync"
+          note={t.filterNote}
           value={pattern}
           onChangeText={(v) => {
             setPattern(v);

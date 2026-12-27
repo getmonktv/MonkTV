@@ -1,5 +1,5 @@
-// A football pitch with both line-ups on it: lengthways across a wide screen (home on the left attacking right),
-// upright on a phone (home at the bottom attacking up). Markings in the line colour on the surface; each starter a disc
+// A football pitch with both line-ups on it: lengthways where the page is wide (home on the left attacking right),
+// upright on a phone held upright (home at the bottom attacking up). Markings in the line colour on the surface; each starter a disc
 // with the shirt number (home filled, away outlined) and the surname under it; each team's name and formation at its
 // goal, on a phone outside the pitch (its corners are too narrow for them). Nothing on it is focusable: the page around
 // it scrolls.
@@ -73,15 +73,16 @@ export const Pitch = memo(function Pitch({
   homeName,
   awayName,
   width,
+  along,
 }: {
   home: Lineup;
   away: Lineup;
   homeName: string;
   awayName: string;
   width: number;
+  along: boolean;
 }): ReactElement {
   const u = useUi();
-  const along = !u.stacked;
   const w = width,
     h = Math.round(along ? width / PITCH_RATIO : (width * long(false)) / WIDE);
   const disc = u.size(26, 40);

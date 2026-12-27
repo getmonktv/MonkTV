@@ -251,6 +251,7 @@ export interface SettingsStrings {
   editFilter: string;
   filterName: string;
   filterPattern: string;
+  filterNote: string;
   filterBad: string;
   filterOn: string;
   filterOff: string;
@@ -573,7 +574,8 @@ export const strings: Dict<SettingsStrings> = {
     addFilter: 'Add filter',
     editFilter: 'Filter',
     filterName: 'Name',
-    filterPattern: 'Regex',
+    filterPattern: 'Words to hide',
+    filterNote: 'Put | between words. A regex works too.',
     filterBad: 'Not a valid regex',
     filterOn: 'On',
     filterOff: 'Off',
@@ -924,7 +926,8 @@ export const strings: Dict<SettingsStrings> = {
     addFilter: 'Aggiungi filtro',
     editFilter: 'Filtro',
     filterName: 'Nome',
-    filterPattern: 'Regex',
+    filterPattern: 'Parole da nascondere',
+    filterNote: 'Separa le parole con |. Va bene anche una regex.',
     filterBad: 'Regex non valida',
     filterOn: 'Attivo',
     filterOff: 'Disattivato',

@@ -85,8 +85,11 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
   const again = ended ? hits[0] : undefined;
   const later = ended || off || watch.length ? [] : hits.slice(0, 3);
   const search = !!e && !ended && !off && !hits.length && e.start - now * 1000 < DAY_MS;
+  // On a phone held upright the pitch is upright; on a tablet, or a phone on its side, it lies lengthways and fits.
+  const room = u.width - 2 * u.gutter;
+  const along = !u.stacked || room >= 600;
   const width = u.stacked
-    ? u.width - 2 * u.gutter
+    ? Math.round(along ? Math.min(room, u.height * 0.9 * PITCH_RATIO) : room)
     : // A wide screen's pitch lies lengthways within 55% of the height, so the score and the pitch show together.
       Math.round(Math.min(u.width - frame.rail - 2 * u.gutter, u.height * 0.55 * PITCH_RATIO));
   const sections = e ? parts(e) : [];
@@ -308,6 +311,7 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
             homeName={e.home ? teamName(e.home, lang) : ''}
             awayName={e.away ? teamName(e.away, lang) : ''}
             width={width}
+            along={along}
           />
         </Stop>,
       );

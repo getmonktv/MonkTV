@@ -96,7 +96,10 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const knownFor = useMemo(() => cards(knownList ?? [], t.director), [knownList, t]);
   const credits = useMemo(() => cards(creditList ?? [], t.director), [creditList, t]);
   const listed = !!knownList && !!creditList;
-  useInitialFocus(saved?.focus ?? (knownFor.length ? 'person-known-0' : 'person-all-0'), listed);
+  useInitialFocus(
+    failed ? 'person-retry' : (saved?.focus ?? (knownFor.length ? 'person-known-0' : 'person-all-0')),
+    failed || listed,
+  );
 
   const lists = useLatest({ knownList, creditList });
   const onPress = useCallback(

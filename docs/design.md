@@ -422,8 +422,9 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   Drawing 14/24, no words
 - **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only. Sheet: Still 48/72 with the
   red Play (not an error, as No sources) over the line. Grid: the line and [Reset], no mark
-- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before the line, then
-  [Try again]
+- **Catalogue failed** (Home and Browse's `catalogFailed` line, Search's `catalogDown`): One eye open 29/48, Stone Play,
+  before the line, then [Try again]. When nothing loaded there is no waiting billboard above it, and the remote's focus
+  starts on Try again; pressed, the page waits again
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
   tap target kept; after 3 s "Waiting…" on the scrim
 - **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: its short line, no mark
@@ -632,9 +633,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   side is one control: OK or a tap follows it. Under it LIVE and the minute, or Final and its date, how it was won, each
   side's scorers in two columns. The channels as buttons (the first primary, with Play's glyph), else "Find a channel".
   Then the sections, their titles on the column's left edge, each one stop with the ring off its text. Line-ups: a pitch
-  drawn in line2 on the surface (lengthways in 55% of the height on wide screens, home on the left; upright on phones,
-  home at the bottom), each starter a disc with the shirt number (home filled bone, away outlined) and the surname under
-  it, each side's name and formation at its goal (on phones outside the pitch, clear of its lines). Stats: the two
+  drawn in line2 on the surface (lengthways in 55% of the height on wide screens, in the page's width on tablets and phones on
+  their side, home on the left; upright on a phone held upright, home at the bottom), each starter a disc with the shirt number (home filled bone, away outlined) and the surname under
+  it, each side's name and formation at its goal (outside an upright pitch, clear of its lines). Stats: the two
   values at the ends, the name centred in text2, a track split bone/line2; none for what neither side did. Timeline:
   the minutes down the middle, each side's moments on its half, a goal bold with the score it makes, a hairline between
   periods; no boxes. Table: the two sides in text 700, the others text2.

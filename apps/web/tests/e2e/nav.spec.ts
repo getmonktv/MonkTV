@@ -682,4 +682,41 @@ test.describe('TV', () => {
     expect(await focusedTestId(page)).toBe('card-browse-popular-2');
     await shot(page, 'N13-tv-slow-catalog');
   });
+
+  test('N20. keys: with no catalog, a service, Movies and Search say so, and Try again brings each one back', async ({
+    page,
+  }) => {
+    let down = false;
+    await page.route(/api\.themoviedb\.org\/3\//, (route) => (down ? route.abort() : route.fallback()));
+    const retry = async (id: string, button = `${id}-retry`): Promise<void> => {
+      await expect(page.getByTestId(id)).toBeVisible({ timeout: 20_000 });
+      await shot(page, `N20-${id}`);
+      down = false;
+      await expect(page.getByTestId(button)).toBeVisible();
+      await expect.poll(() => focusedTestId(page)).toBe(button);
+      await press(page, 'Enter');
+      await expect(page.getByTestId(id)).toHaveCount(0, { timeout: 20_000 });
+      down = true;
+    };
+    await openApp(page);
+    down = true;
+    await page.getByTestId('card-home-services-0').scrollIntoViewIfNeeded();
+    await page.getByTestId('card-home-services-0').click();
+    await expect(page.getByTestId('service-failed')).toBeVisible({ timeout: 20_000 });
+    await press(page, 'ArrowRight'); // After a click, a key shows where the focus is.
+    await retry('service-failed', 'service-retry');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-service-/);
+    await page.goBack();
+    await openSection(page, 'movies');
+    await retry('browse-failed'); // The menu closes and the focus is on Try again, as the page's first thing to press.
+    await expect.poll(() => focusedTestId(page)).toMatch(/^browse-(play|info)$/);
+    await expect(page.getByTestId('card-browse-popular-0')).toBeVisible();
+    await openSection(page, 'search');
+    await page.getByTestId('search-input').fill('eco');
+    await expect(page.getByTestId('search-failed')).toBeVisible({ timeout: 20_000 });
+    await press(page, 'Enter'); // The keyboard closes.
+    await press(page, 'ArrowDown');
+    await retry('search-failed');
+    await expect(page.getByTestId('card-search-row-top-0')).toBeVisible();
+  });
 });

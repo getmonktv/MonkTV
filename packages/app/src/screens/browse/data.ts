@@ -118,7 +118,19 @@ export function useRowPages(catalog: Catalog): {
     },
     [known, put],
   );
-  const retry = useCallback((r: CatalogRow) => load(r, true, true), [load]);
+  const retry = useCallback(
+    (r: CatalogRow) => {
+      load(r, true, true);
+      // Nothing of it shows yet: it waits as a new list does, not as one that failed.
+      setData((s) => {
+        if (!s.failed.has(r.id)) return s;
+        const next = new Map(s.failed);
+        next.delete(r.id);
+        return { ...s, failed: next };
+      });
+    },
+    [load],
+  );
   // One object while nothing changed: the page's rows and their cards are built from it.
   return useMemo(() => ({ get, load, retry }), [get, load, retry]);
 }
@@ -131,8 +143,8 @@ interface Genres {
 }
 
 /** The genres of a type, asked once per catalog: undefined until they answer, {} when they fail (the other lists still
- *  work; the next page asks again). */
-export function useGenres(catalog: Catalog, type: MediaType): Genres | undefined {
+ *  work; the next page asks again, or `again` changing: a Retry). */
+export function useGenres(catalog: Catalog, type: MediaType, again = 0): Genres | undefined {
   const [got, setGot] = useState(() => ({ catalog, type, genres: genresOf(catalog)[type] }));
   const genres = got.catalog === catalog && got.type === type ? got.genres : genresOf(catalog)[type];
   useEffect(() => {
@@ -152,7 +164,7 @@ export function useGenres(catalog: Catalog, type: MediaType): Genres | undefined
       },
     );
     return () => ctl.abort();
-  }, [catalog, type]);
+  }, [catalog, type, again]);
   return genres;
 }
 

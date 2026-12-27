@@ -753,6 +753,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     [loadRow],
   );
 
+  // Nothing loaded: the page says so, with no empty billboard waiting above.
+  const down = failed && !hero;
+  const bare = large || down;
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
   const playLabel = usePlayLabel(resumeOf);
   const { onPlay, onInfo } = useBillboardActions(heroNow, details, latest, leave);
@@ -764,8 +767,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // ── Focus: the saved card (Back), else Play; in the Cards layout the first row, once the rows before it answered ──
   const firstAt = large ? firstRow(blocks.length, (i) => blocks[i]!.items, mounted) : -1;
   useInitialFocus(
-    saved?.focus ?? (large ? (firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined) : 'home-play'),
-    large ? firstAt >= 0 : !!hero,
+    down
+      ? 'home-failed-retry'
+      : (saved?.focus ?? (large ? (firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined) : 'home-play')),
+    down || (large ? firstAt >= 0 : !!hero),
   );
 
   // Wide screens: the row the remote is in (Row draws its heading bone, the others ash, on TVs).
@@ -816,7 +821,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           text={t.catalogFailed}
           retry={t.retry}
           onRetry={() => setState((s) => ({ ...s, rows: withoutFailed(s.rows) }))}
-          style={{ marginLeft: inset, marginRight: u.gutter }}
+          style={{ marginLeft: inset, marginRight: u.gutter, marginTop: down && !u.stacked ? u.px(64) : 0 }}
           testID="home-failed"
         />
       ) : null}
@@ -838,8 +843,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   );
   return (
     <View style={{ flex: 1 }} testID="screen-home">
-      {u.stacked || large ? null : <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} />}
-      {u.stacked || large ? null : billboard}
+      {u.stacked || bare ? null : <BillboardArt uri={known?.backdrop ?? hero?.backdrop} u={u} />}
+      {u.stacked || bare ? null : billboard}
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -850,10 +855,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         {u.stacked ? (
           <View
             onLayout={onLead}
-            // Cards on a phone: no billboard, only the status bar's room (and the gear where it lives).
-            style={large ? { height: frame.top + (c.gear ? 56 : 12) } : undefined}
+            // No billboard on a phone: only the status bar's room (and the gear where it lives).
+            style={bare ? { height: frame.top + (c.gear ? 56 : 12) } : undefined}
           >
-            {large ? null : billboard}
+            {bare ? null : billboard}
             {c.gear ? (
               <View style={{ position: 'absolute', top: frame.top + 6, right: u.gutter, flexDirection: 'row' }}>
                 <ChromeButton
