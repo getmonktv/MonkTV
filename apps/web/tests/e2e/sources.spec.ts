@@ -98,7 +98,12 @@ test('S1b. a source’s form shows its link and sign-in, copies each of them, an
   expect(await copied()).toBe(PASS);
   await page.getByTestId('add-copy').click();
   expect(await copied()).toBe(panelLink());
+  // On a phone the word for it never covers Save.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('add-user-copy').click();
+  const said = await page.getByText('Copied').boundingBox();
+  const save = await page.getByTestId('add-go').boundingBox();
+  expect(said!.y + said!.height).toBeLessThan(save!.y);
   await shot(page, 'S1b-edit-phone');
   // Saved as it is: the same source, still working.
   await page.getByTestId('add-go').click();

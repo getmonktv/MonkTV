@@ -33,7 +33,9 @@ interface ToastItem {
 /** A message's exit, a tip's too. */
 const EXIT_MS = 200;
 
-const store = createStore<{ items: ToastItem[] }>(() => ({ items: [] }));
+/** `lift`: the height of a form's bar at the bottom of the screen, which messages stay above. */
+const store = createStore<{ items: ToastItem[]; lift: number }>(() => ({ items: [], lift: 0 }));
+export const liftToasts = (lift: number): void => store.setState({ lift });
 let seq = 0;
 const SHOW_MS = 4000;
 
@@ -179,6 +181,7 @@ export const Toasts = memo(function Toasts({ bottom, hold }: { bottom: number; h
   const u = useUi();
   const st = styles(u);
   const items = useStore(store, (s) => s.items);
+  const lift = useStore(store, (s) => s.lift);
   const covered = useLayerOpen();
   const t = useStore(tips);
   const tip = tipShown(t, hold || covered);
@@ -191,7 +194,7 @@ export const Toasts = memo(function Toasts({ bottom, hold }: { bottom: number; h
   return (
     <SafeAreaView
       edges={SIDES}
-      style={[pe.boxNone, st.box, { bottom: bottom + u.size(12, 48) }]}
+      style={[pe.boxNone, st.box, { bottom: Math.max(bottom, lift) + u.size(12, 48) }]}
       accessibilityLiveRegion="polite"
     >
       {items.map((x) => (

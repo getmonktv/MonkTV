@@ -1,6 +1,6 @@
 // Settings pieces: a pushed page (header and its scrolling column), a full-screen form, a phone form's key bar and the
 // button to the app. The dialogs and section captions every screen uses are the kit's (ui/Dialogs, ui/Group).
-import { type ReactElement, type ReactNode } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { Linking, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { config } from '../../config';
@@ -17,6 +17,7 @@ import {
   ringRoom,
   useUi,
   type HeaderProps,
+  liftToasts,
   type Ui,
 } from '../../ui';
 import { strings as playerStrings } from '../player/strings';
@@ -105,12 +106,14 @@ export function FormPage({
 }
 
 /** A phone form's main action at the bottom, on the keyboard when it shows: the page fill with a hairline top edge,
- *  clear of the home indicator. Inside a KeyboardRoom. */
+ *  clear of the home indicator; messages show above it. Inside a KeyboardRoom. */
 export function KeyBar({ children }: { children: ReactNode }): ReactElement {
   const u = useUi();
   const insets = useSafeAreaInsets();
+  useEffect(() => () => liftToasts(0), []);
   return (
     <View
+      onLayout={(e) => liftToasts(e.nativeEvent.layout.height)}
       style={{
         paddingHorizontal: u.gutter,
         paddingTop: 12,

@@ -598,7 +598,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   included) and TVs it is a panel inside the right edge
   (the player's panels, a title's sources); a menu or a setting's choices, a centred dialog. **Rail opened to
   labels**: a surface panel over cover.
-- **Toast**: surface pill + line edge; success and error carry the small mark; it goes by itself and takes no touch.
+- **Toast**: surface pill + line edge; success and error carry the small mark; it goes by itself and takes no touch. Over a phone form it stays above the form's bar.
   **Tip** (Told once): a card at the bottom, surface, line2 edge, radius panel (92 % wide on phones): the
   text-coloured bulb, the text, a text2 ✕, and at its foot a 2 px Progress line that drains to the left over its 8 s.
   The whole card is one button ("Tip. …", hint "Close").
