@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       ref: { description: 'What to build (default: this branch)', type: string }
+      runner:
+        { description: 'Which Mac (another when GitHub has none free: macos-15)', type: string, default: xcode-27 }
   workflow_call:
     inputs:
       ref: { description: 'What to build (a release: its tag)', type: string }
@@ -12,11 +14,11 @@ permissions: { contents: read }
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.ref }}', fetch-depth: 0 } # the build number counts the commits
-      # The newest Xcode on the runner (the app is built with Xcode 27: older ones cannot resolve its packages).
+      # The newest Xcode on the runner (Xcode 16 cannot resolve the app's packages).
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
