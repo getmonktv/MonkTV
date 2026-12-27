@@ -124,7 +124,7 @@ jobs:
         with: { name: MonkTV-android, path: out }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: logs-android, path: .build/*.log, include-hidden-files: true }
+        with: { name: logs-android, path: .build/*.log, include-hidden-files: true, overwrite: true }
 
   apple:
     needs: prepare
@@ -160,7 +160,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: 'MonkTV-{apple,macos}', path: files, merge-multiple: true }
+        with: { pattern: 'MonkTV-{ios,tvos,macos}', path: files, merge-multiple: true }
       - env:
           {
             GH_TOKEN: '${{ github.token }}',

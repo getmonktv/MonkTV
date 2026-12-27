@@ -47,3 +47,4 @@ jobs:
             screen.png
             app.log
           if-no-files-found: ignore
+          overwrite: true

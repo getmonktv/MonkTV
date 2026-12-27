@@ -1,12 +1,11 @@
-# The iPhone/iPad and Apple TV apps, as unsigned IPAs. On GitHub's Macs with Xcode 27, the Xcode the app is built with by
-# hand. Started by hand, and by every release (release.yml).
+# The iPhone/iPad and Apple TV apps, as unsigned IPAs. On GitHub's Intel Macs: the arm64 ones often have none free, and
+# Expo needs Xcode 26.4 or later, which macOS 15 does not have. They are slow (half an hour an app), so each app has its
+# own. Started by hand, and by every release (release.yml).
 name: apple
 on:
   workflow_dispatch:
     inputs:
       ref: { description: 'What to build (default: this branch)', type: string }
-      runner:
-        { description: 'Which Mac (another when GitHub has none free: macos-15)', type: string, default: xcode-27 }
   workflow_call:
     inputs:
       ref: { description: 'What to build (a release: its tag)', type: string }
@@ -14,7 +13,8 @@ permissions: { contents: read }
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    strategy: { fail-fast: false, matrix: { app: [ios, tvos] } }
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.ref }}', fetch-depth: 0 } # the build number counts the commits
@@ -25,17 +25,17 @@ jobs:
         with: { node-version: 26, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       # A Mac that has just started may not answer yet ("Unable to connect to simulator").
-      - run: |
+      - if: matrix.app == 'tvos'
+        run: |
           for n in 1 2 3; do xcodebuild -downloadPlatform tvOS && exit 0; sleep 30; done
           exit 1
-      - name: IPAs
+      - name: IPA
         env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}', WORKERS: 3 }
         run: |
           mkdir -p out
-          bash apps/native/scripts/ipa.sh out/MonkTV-ios-unsigned.ipa
-          bash apps/native/scripts/tvos.sh out/MonkTV-tvos-unsigned.ipa
+          bash apps/native/scripts/${{ matrix.app == 'ios' && 'ipa' || 'tvos' }}.sh out/MonkTV-${{ matrix.app }}-unsigned.ipa
       - uses: actions/upload-artifact@v4
-        with: { name: MonkTV-apple, path: out }
+        with: { name: 'MonkTV-${{ matrix.app }}', path: out }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: logs-apple, path: .build/*.log, include-hidden-files: true }
+        with: { name: 'logs-${{ matrix.app }}', path: .build/*.log, include-hidden-files: true, overwrite: true }
