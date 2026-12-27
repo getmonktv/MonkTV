@@ -33,16 +33,7 @@ import {
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { LeavingContext, useLatest } from '../nav/keys';
-import {
-  focusScrolls,
-  keyRest,
-  noteHover,
-  pointerLeft,
-  pointerMoves,
-  pointerOver,
-  underPointer,
-  useShowFocus,
-} from './keyRest';
+import { focusScrolls, noteHover, pointerLeft, pointerOver, onPointerTakes, useShowFocus } from './keyRest';
 import { MotionView, heldTo, moves, useFrom, useLift } from './motion';
 import { BRAND, color, motion, pe, usePalette, useUi, type Ui } from './theme';
 
@@ -502,27 +493,18 @@ export interface FocusableProps extends PressOptions {
   onAction?(name: string): void;
 }
 
-/** A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md) and counts
- *  as the user's move (keyRest's userMoves). Pair it with `pointerLeft` on the way out. */
+/** A TV's pointer (LG's Magic Remote, a mouse) over the control with `key`: the move that brought it there gives it the
+ *  remote's focus (docs/platforms.md), which counts as the user's move (keyRest's userMoves). Pair it with
+ *  `pointerLeft` on the way out. */
 export function hoverFocus(key: string): void {
-  if (!platform.isTV) return;
-  pointerOver(key);
-  if (pointerMoves()) focusUnder(key);
+  if (platform.isTV) pointerOver(key);
 }
 
-function focusUnder(key: string): void {
+onPointerTakes((key) => {
   if (getCurrentFocusKey() === key || !doesFocusableExist(key)) return;
   noteHover();
   void setFocus(key);
-}
-
-// The pointer shows after the hover that brought it (the browser reports what is under it before the move, webOS its
-// cursorStateChange later still): what it is on takes the focus then.
-if (platform.isTV)
-  keyRest.subscribe((s, was) => {
-    const key = underPointer();
-    if (s.pointer && !was.pointer && key) focusUnder(key);
-  });
+});
 
 /** A list cell's pointer, for cells that register their focus themselves (FocusList, PosterGrid, the guide): hovering
  *  takes the focus, and a click presses unless it is the twin of the OK that already did. Spread on its Pressable. */

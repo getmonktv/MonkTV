@@ -1001,9 +1001,10 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   Cyrillic seen drawn), so every web build ships the release's WOFF2 only, unchanged. A subset or
   re-encoded file must pass the three snapshots again. Never seen on a TV; the OTFs never seen on iOS, Android, Apple
   TV or Vega (Vega configures no font until then).
-- A TV's pointer: the browser reports what is under the pointer (`onHoverIn`) before the move that shows it, and webOS
-  its `cursorStateChange` later still, so the control under it takes the focus when the pointer shows
-  (`ui/press.tsx`), not only on hover. Chromium also sends a `mousemove` when the page scrolls under a still pointer
+- A TV's pointer: the browser reports what is under the pointer (`onHoverIn`) before the move that brought it, and webOS
+  its `cursorStateChange` later still, so a hover only notes the control and the move gives it the focus
+  (`ui/keyRest.ts`). It also reports it when the page changes under a still pointer: no move, no focus (after Add was
+  pressed the form closed, and the Settings tab that came under the pointer opened its section). Chromium also sends a `mousemove` when the page scrolls under a still pointer
   (a key's scroll): `watchPointer` counts a move only when the position changed, else a key's scroll would bring the
   pointer mode back. Tested in a browser (`pnpm e2e:vidaa` V10); never with a Magic Remote.
 - Fire TV ignores the Android TV launcher banner; its store listing sets one.

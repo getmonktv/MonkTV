@@ -21,14 +21,21 @@ export const keyRest = createStore<{ resting: boolean; keys: boolean; held: bool
 /** A TV's pointer is shown, so what it hovers takes the focus. */
 export const pointerMoves = (): boolean => platform.isTV && keyRest.getState().pointer;
 
-/** The focus key of the control under a TV's pointer (`hoverFocus`), if any. */
+/** The focus key of the control under a TV's pointer, if any. */
 let under: string | undefined;
-/** The pointer is over the control with `key`: hovering moves the focus there. */
+/** It came under the pointer since the pointer's last move. */
+let fresh = false;
+let take: (key: string) => void = () => undefined;
+/** `f` gives the focus to the control the pointer moved onto. */
+export function onPointerTakes(f: (key: string) => void): void {
+  take = f;
+}
+/** The pointer is over the control with `key`: its next move takes the focus there. The browser reports what is under
+ *  the pointer before each move, and also when the page changes under a still one, which is no wish of the user's. */
 export function pointerOver(key: string | undefined): void {
   under = key;
+  fresh = key !== undefined;
 }
-/** The focus key of the control under a TV's pointer, if any. */
-export const underPointer = (): string | undefined => under;
 /** The pointer left the control with `key`. */
 export function pointerLeft(key: string): void {
   if (under === key) under = undefined;
@@ -83,7 +90,11 @@ export function startKeyRest(): void {
     if (e.type === 'down') notePress(e.key);
   });
   platform.watchPointer?.((visible) => {
-    if (keyRest.getState().pointer !== visible) keyRest.setState({ pointer: visible });
+    const was = keyRest.getState().pointer;
+    if (was !== visible) keyRest.setState({ pointer: visible });
+    if (!visible || under === undefined || (was && !fresh)) return;
+    fresh = false;
+    take(under);
   });
   // A mouse or a finger in a browser or on the desktop: no ring until the next key (`:focus-visible`).
   platform.watchPointerPress?.(() => {
