@@ -481,7 +481,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Play** (`Button` primary with the Play glyph, `ActionPill` Play): touch solid, Play glyph Seal; TV raised, line
   edge, text label, Play glyph Seal · Seal fill, onAccent label and glyph, ring, ×1.03.
 - **Primary / Secondary** (`Button`): touch solid / surface + line2 edge; TV raised + line2 / line edge · solid,
-  ring, ×1.03 · selected (the title page's season pills): as a selected chip.
+  ring, ×1.03 · selected (the title page's season pills; a lone season is its name as a heading): as a selected chip.
 - **Danger** (`Confirm`): its action is a primary, never red; its words say what is lost.
 - **Icon button**: touch surface disc + line edge; over video a scrim disc · solid disc, ring · on: text glyph on
   washHi (the player's button whose panel is open). A player button's label says what plays: "Audio · Italiano 5.1".
@@ -704,8 +704,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   the list and the card. Continue watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are
   the user's. Continue watching is every title in progress, the most recent first, drawn as Home's row: 16:9 cards
   (`WideCell`, card rules) with the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a
-  held card has Home's menu; no Filters (its order is the point); empty: its own quiet line ("Nothing to continue").
-  Home keeps its row.
+  held card has Home's menu; no filters (its order is the point); empty: its own quiet line ("Nothing to continue").
+  Home keeps its row. The other sections have two chips, Type and Sort, as Browse's. An open list has its name, a pencil
+  for its menu (Rename, Delete) and, but on a TV, the way back.
 - **Hide unavailable** (Settings › Sources, a switch under the Play order, parted from it, once there is a source, "Hide unavailable titles"; per
   profile, off by default, on every device): catalog lists leave out the titles the device knows none of the sources
   has, wherever titles show (Home's rows and billboard, Movies and Series with View all and the filtered grid, Search

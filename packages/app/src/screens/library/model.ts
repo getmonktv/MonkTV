@@ -5,6 +5,7 @@ import type { Title } from '@monktv/catalog';
  *  Oldest release (by year: the saved snapshot has no release date). */
 export type LibrarySort = 'added' | 'title' | 'rating' | 'newest' | 'oldest';
 export type LibraryKind = 'all' | 'movie' | 'series';
+export const KINDS: readonly LibraryKind[] = ['all', 'movie', 'series'];
 export const SORTS: readonly LibrarySort[] = ['added', 'title', 'rating', 'newest', 'oldest'];
 
 export interface LibraryView {

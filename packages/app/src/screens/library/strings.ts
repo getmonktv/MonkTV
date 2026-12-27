@@ -17,7 +17,9 @@ export const strings: Dict<{
   emptyFavBody: string;
   noLists: string;
   listEmpty: string;
-  filters: string;
+  type: string;
+  sort: string;
+  edit: string;
   all: string;
   movies: string;
   series: string;
@@ -41,7 +43,9 @@ export const strings: Dict<{
     emptyFavBody: 'Use Lists on a title’s page.',
     noLists: 'No lists yet',
     listEmpty: 'No titles yet',
-    filters: 'Filters',
+    type: 'Type',
+    sort: 'Sort',
+    edit: 'Edit list',
     all: 'All',
     movies: 'Movies',
     series: 'Series',
@@ -71,7 +75,9 @@ export const strings: Dict<{
     emptyFavBody: 'Usa «Liste» nella pagina di un titolo.',
     noLists: 'Ancora nessuna lista',
     listEmpty: 'Ancora nessun titolo',
-    filters: 'Filtri',
+    type: 'Tipo',
+    sort: 'Ordina',
+    edit: 'Modifica lista',
     all: 'Tutti',
     movies: 'Film',
     series: 'Serie',

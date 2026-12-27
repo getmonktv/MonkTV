@@ -1151,11 +1151,11 @@ const CastCard = memo(function CastCard({
         </View>
         <Ring u={u} radius={w / 2} on={focused} />
       </MotionView>
-      <Text variant="caption" numberOfLines={2}>
+      <Text variant="caption" numberOfLines={2} style={{ textAlign: 'center' }}>
         {c.name}
       </Text>
       {c.director || c.role ? (
-        <Text variant="caption" tone="ash" numberOfLines={2}>
+        <Text variant="caption" tone="ash" numberOfLines={2} style={{ textAlign: 'center' }}>
           {c.director ? t.director : c.role}
         </Text>
       ) : null}

@@ -84,7 +84,8 @@ export const sizes = themed((u) => ({
   /** The inset of what starts a row: its number, the day, the category's name over the guide. */
   pad: u.px(12),
   badge: u.px(36),
-  video: { width: u.px(608), height: u.px(294) },
+  /** 16:9, as what plays in it. */
+  video: { width: u.px(523), height: u.px(294) },
 }));
 
 export const rowKey = (pos: number): string => `tv-row-${pos}`;
@@ -307,7 +308,8 @@ export const GuideRow = memo(function GuideRow({
           <View style={[cellBox(u), { left: 0, right: 0 }]}>
             <View style={[cellFill(u), { backgroundColor: color.wash, borderWidth: 1, borderColor: color.hairline }]}>
               {progs ? (
-                <Text variant="caption" numberOfLines={1}>
+                // After the now line, where the guide opens.
+                <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginLeft: sz.lead }}>
                   {lt.noGuide}
                 </Text>
               ) : (
@@ -391,7 +393,8 @@ const Cell = memo(function Cell({
   if (r <= l) return null;
   const px = (r - l) * pps;
   const titled = px >= u.size(24, 48);
-  const timed = px >= u.size(96, 240);
+  // Half an hour has room for its times.
+  const timed = px >= u.size(96, 200);
   const marked = keep && px >= u.size(60, 150);
   const faded = when === 'past' && !keep && !on;
   return (

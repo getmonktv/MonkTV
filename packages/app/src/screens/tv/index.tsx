@@ -1705,17 +1705,18 @@ function PhoneTv(p: {
       {head}
       {mini}
       <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: rows.length ? 0 : bottom }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 40 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 44 }}>
           <Text variant="caption" tone="ash" style={{ flex: 1 }}>
             {plural(p.rows.length, lang, p.lt.channels)}
           </Text>
           <Pressable
             onPress={() => p.setAsGuide(!p.asGuide)}
             accessibilityRole="button"
-            style={{ paddingVertical: 8, paddingLeft: 12 }}
+            style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingLeft: 16 }}
             testID="tv-view"
           >
-            <Text variant="caption" style={font('700')}>
+            <Icon name={p.asGuide ? 'list' : 'calendar'} size={18} color={color.bone} />
+            <Text variant="caption" style={[font('700'), { marginLeft: 6 }]}>
               {p.asGuide ? p.t.showList : p.t.showGuide}
             </Text>
           </Pressable>
@@ -1838,7 +1839,7 @@ function ChannelMenu({
         />
       ) : null}
       <Line
-        icon={fav ? 'star' : 'star-on'}
+        icon={fav ? 'star-on' : 'star'}
         label={fav ? lt.removeFavourite : lt.addFavourite}
         onPress={() => {
           toggleFavourite(row);
@@ -1862,6 +1863,7 @@ function ChannelMenu({
         <Line
           icon="eye-off"
           label={t.menu.hideGroup}
+          value={row.channel.group}
           onPress={() => {
             settings.editGroups(row.source.entry.id, (g) => toggleHidden(g, row.channel.group!));
             onClose();

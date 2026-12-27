@@ -240,7 +240,7 @@ function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactE
       </Text>
       {onAir ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(3, 4) }}>
-          <View style={{ width: u.size(64, 160) }}>
+          <View style={{ width: u.size(64, 90) }}>
             <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
           </View>
           {next ? (

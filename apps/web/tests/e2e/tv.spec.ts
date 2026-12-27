@@ -707,7 +707,7 @@ test.describe('TV', () => {
     expect(drawer.width).toBeGreaterThan(440);
     expect(drawer.width).toBeLessThan(480);
     expect(preview.x + preview.width).toBeGreaterThan(1860);
-    expect(Math.round(preview.width)).toBe(608);
+    expect(Math.round(preview.width)).toBe(523);
     expect(Math.round(preview.height)).toBe(294);
     expect(ruler.y).toBeGreaterThan(preview.y + preview.height);
     expect(ch.x).toBeGreaterThan(drawer.x + drawer.width);

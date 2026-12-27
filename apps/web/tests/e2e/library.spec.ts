@@ -164,6 +164,24 @@ test.describe('TV size', () => {
     expect(await focusedTestId(page)).toBe('library-cell-1');
     await expect(page.getByTestId('library-spotlight')).toContainText(names[1]!);
     await shot(page, 'L2-tv-watchlist');
+    // The chips say what is set; the × takes it away.
+    await focusTo(page, 'library-watchlist', 'ArrowUp');
+    await focusTo(page, 'library-f-sort', 'ArrowRight');
+    await press(page, 'Enter', 1, 400);
+    expect(await focusedTestId(page)).toBe('library-sort-added');
+    await press(page, 'ArrowDown', 1, 200);
+    await press(page, 'Enter', 1, 300);
+    await press(page, 'Escape', 1, 400);
+    await expect.poll(() => focusedTestId(page)).toBe('library-f-sort');
+    await expect(page.getByTestId('library-f-sort')).toHaveText('Title A–Z');
+    await shot(page, 'L2-tv-sorted');
+    await focusTo(page, 'library-f-clear', 'ArrowLeft');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('library-f-clear')).toHaveCount(0);
+    await expect(page.getByTestId('library-f-sort')).toHaveText('Sort');
+    await expect.poll(() => focusedTestId(page)).toBe('library-f-kind');
+    await press(page, 'ArrowDown', 1, 400);
+    await focusTo(page, 'library-cell-1', 'ArrowLeft');
     // A title, and Back to the same poster.
     await press(page, 'Enter', 1, 600);
     await expect(page.getByTestId('title-name')).toBeVisible();
@@ -186,6 +204,19 @@ test.describe('TV size', () => {
     // Back again: the menu.
     await press(page, 'Escape', 1, 400);
     expect(await focusedTestId(page)).toBe('menu-library');
+    // An open list's menu, over its titles: deleted there, the lists again.
+    await focusTo(page, 'library-list-0', 'ArrowRight');
+    await press(page, 'Enter', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toBe('library-cell-0');
+    await press(page, 'ArrowUp', 1, 300);
+    expect(await focusedTestId(page)).toBe('library-edit');
+    await press(page, 'Enter', 1, 400);
+    await focusTo(page, 'list-delete', 'ArrowDown');
+    await press(page, 'Enter', 1, 400);
+    await focusTo(page, 'list-delete-confirm', 'ArrowRight');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('library-empty')).toContainText('No lists yet');
+    await expect.poll(() => focusedTestId(page)).toBe('library-new-empty');
   });
 
   test('L5. TV keys: a new list in the Library, a title added from its page, in the list and not on Home', async ({

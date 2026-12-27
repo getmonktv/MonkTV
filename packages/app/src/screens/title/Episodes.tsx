@@ -140,9 +140,10 @@ const EpisodeRow = memo(function EpisodeRow({
       >
         {ep.name}
       </Text>
-      {watched ? (
-        <View style={{ marginLeft: u.size(6, 12) }} testID={`title-ep-${pos}-done`} accessibilityLabel={t.watched}>
-          <Icon name="check" size={u.size(16, 26)} color={color.bone} />
+      {/* Wide screens: the button beside it says so. */}
+      {watched && u.stacked ? (
+        <View style={{ marginLeft: 6 }} testID={`title-ep-${pos}-done`} accessibilityLabel={t.watched}>
+          <Icon name="check" size={16} color={color.bone} />
         </View>
       ) : null}
     </View>
@@ -346,9 +347,21 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   const shown = episodes ? episodes.slice(0, mountLimit) : [];
   const skeletons = Math.min(6, seasons.find((s) => s.number === season)?.episodeCount ?? 4);
   const still = stillSize(u);
+  const seasonName = (s: Season): string =>
+    s.name || (s.number === 0 ? t.specials : t.season.replace('{n}', String(s.number)));
   return (
     <View testID="title-episodes">
-      {seasons.length ? (
+      {seasons.length === 1 ? (
+        // Nothing to choose: its name, in the buttons' place.
+        <View
+          style={{ height: u.button + 2 * pillPad(u), justifyContent: 'center', paddingHorizontal: u.gutter }}
+          testID="title-season"
+        >
+          <Text variant="heading" numberOfLines={1}>
+            {seasonName(seasons[0]!)}
+          </Text>
+        </View>
+      ) : seasons.length ? (
         <FocusGroup focusKey="title-seasons" preferred={seasonKey(selectedAt)}>
           <ScrollView
             ref={pills}
@@ -379,7 +392,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
                 }}
               >
                 <Button
-                  label={s.name || (s.number === 0 ? t.specials : t.season.replace('{n}', String(s.number)))}
+                  label={seasonName(s)}
                   selected={s.number === season}
                   focusKey={seasonKey(i)}
                   testID={`title-season-${s.number}`}

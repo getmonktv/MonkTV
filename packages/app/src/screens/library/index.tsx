@@ -3,7 +3,7 @@
 // covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
 // on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
 // grid under it; phones: the title, the sections and the grid. The remote
-// starts on the first card; Up from the grid goes to the sections (or the open list's way back). Back closes an open
+// starts on the first card; Up from the grid goes to the sections (or the open list's menu). Back closes an open
 // list, then leaves; the section, the list and the poster come back with the nav entry. A held cover (or Menu) renames
 // or deletes its list. Searching is Search's: a phone's page pulled down from its top (any section, empty or not, the
 // lists too) opens it scoped to My library (shell/scope.ts, shell/pull.tsx).
@@ -18,6 +18,7 @@ import {
   PageTitle,
   Button,
   EmptyState,
+  FilterChip,
   FocusGroup,
   HeroArt,
   Icon,
@@ -53,7 +54,7 @@ import { openSearch } from '../../shell/sections';
 import { useWatched } from '../browse/data';
 import { gridFit, gridRowH, posterGrid } from '../browse/model';
 import { useStartTitle } from '../home/page';
-import { DEFAULT_VIEW, SORTS, isDefault, viewTitles, type LibraryKind, type LibraryView } from './model';
+import { DEFAULT_VIEW, KINDS, SORTS, isDefault, viewTitles, type LibraryView } from './model';
 import { strings } from './strings';
 
 type Section = 'continue' | 'watchlist' | 'favourites' | 'lists';
@@ -69,6 +70,7 @@ interface LibrarySaved {
 
 const SECTIONS = 'library-sections';
 const BACK = 'library-back';
+const EDIT = 'library-edit';
 const CELL = 'library-cell';
 const COVER = 'library-list';
 
@@ -107,9 +109,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const opened = section === 'lists' && open ? mine.find((l) => l.list.id === open) : undefined;
   const listId = section === 'watchlist' ? WATCHLIST : section === 'favourites' ? FAVOURITES : opened?.list.id;
-  // Filters (sort, Movies / Series).
+  // Filters (sort, Movies / Series), and the one whose choices are open.
   const [view, setView] = useState<LibraryView>(saved?.view ?? DEFAULT_VIEW);
-  const [filters, setFilters] = useState(false);
+  const [filter, setFilter] = useState<keyof LibraryView | undefined>();
 
   // ── What shows: a list's titles or the lists' covers ──
   const covers = section === 'lists' && !opened;
@@ -141,7 +143,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const focus = useMemo(() => createListFocus(CELL), []);
   const coverFocus = useMemo(() => createListFocus(COVER), []);
   const toSections = useCallback(() => {
-    const key = opened ? BACK : `${SECTIONS}-${section}`;
+    const key = opened ? EDIT : `${SECTIONS}-${section}`;
     if (doesFocusableExist(key)) void setFocus(key);
   }, [opened, section]);
   const onExit = useCallback(
@@ -192,7 +194,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [startTitle],
   );
 
-  // A list opened: its first poster takes the focus, else its way back.
+  // A list opened: its first poster takes the focus, else its menu.
   const toGrid = useRef(false);
   const pressCover = useCallback(
     (l: Cover) => {
@@ -207,7 +209,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     if (!toGrid.current || !items) return;
     toGrid.current = false;
     if (items.length) focus.want(0);
-    else if (doesFocusableExist(BACK)) void setFocus(BACK);
+    else if (doesFocusableExist(EDIT)) void setFocus(EDIT);
   }, [items, focus]);
   const closeList = useCallback(() => {
     const at = mine.findIndex((l) => l.list.id === open);
@@ -304,7 +306,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const clearAll = useCallback(() => setView(DEFAULT_VIEW), []);
   // Back: an open list closes; then the shell (the menu, the exit prompt).
   useBack(() => {
-    if (filters || !opened) return false;
+    if (filter || !opened) return false;
     closeList();
     return true;
   });
@@ -323,21 +325,13 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     if (!shownTitles) return;
     arrived.current = true;
     if (saved?.pos !== undefined && shownTitles.length) focus.want(Math.min(saved.pos, shownTitles.length - 1));
-    else setFirst(shownTitles.length ? `${CELL}-0` : opened ? BACK : `${SECTIONS}-${section}`);
+    else setFirst(shownTitles.length ? `${CELL}-0` : opened ? EDIT : `${SECTIONS}-${section}`);
   }, [covers, shownTitles, mine, saved, focus, coverFocus, opened, section]);
   useInitialFocus(first, !!first);
 
   const pull = usePullSearch({ top });
 
   // ── Drawing ──
-  const kindOptions = useMemo<SegmentedOption<LibraryKind>[]>(
-    () => [
-      { id: 'all', label: t.all, testID: 'library-kind-all' },
-      { id: 'movie', label: t.movies, testID: 'library-kind-movie' },
-      { id: 'series', label: t.series, testID: 'library-kind-series' },
-    ],
-    [t],
-  );
   const sectionOptions = useMemo<SegmentedOption<Section>[]>(
     () => [
       { id: 'continue', label: t.continueWatching, testID: 'library-continue' },
@@ -522,64 +516,81 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
   const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} hug />;
-  // Not over a single title: there is nothing to sort or leave out.
-  const filtersButton =
+  // Not over a single title: there is nothing to sort or leave out. Only the button's room is taken, not the chips' own.
+  const kind = view.kind === 'all' ? undefined : t[view.kind === 'movie' ? 'movies' : 'series'];
+  const chips =
     covers || resuming || !raw || (raw.length < 2 && isDefault(view)) ? null : (
-      <Button
-        label={t.filters}
-        selected={!isDefault(view)}
-        focusKey="library-filters"
-        testID="library-filters"
-        onPress={() => setFilters(true)}
-      />
+      <View style={{ flexDirection: 'row', marginRight: -u.size(8, 10), marginBottom: -u.size(0, 10) }}>
+        {isDefault(view) ? null : (
+          <FilterChip
+            id="library-f-clear"
+            icon="close"
+            a11y={t.clear}
+            onPress={() => {
+              if (!u.stacked) void setFocus('library-f-kind');
+              clearAll();
+            }}
+          />
+        )}
+        <FilterChip
+          id="library-f-kind"
+          label={kind ?? t.type}
+          a11y={kind ? `${t.type}: ${kind}` : t.type}
+          on={!!kind}
+          chevron
+          onPress={() => setFilter('kind')}
+        />
+        <FilterChip
+          id="library-f-sort"
+          label={view.sort === DEFAULT_VIEW.sort ? t.sort : t.sorts[view.sort]}
+          a11y={`${t.sort}: ${t.sorts[view.sort]}`}
+          on={view.sort !== DEFAULT_VIEW.sort}
+          chevron
+          onPress={() => setFilter('sort')}
+        />
+      </View>
     );
   const newButton =
     covers && mine.length ? (
       <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
     ) : null;
-  const filtersSheet = filters ? (
+  const set = (v: Partial<LibraryView>): void => {
+    setView((was) => ({ ...was, ...v }));
+    // On touch, a choice closes it.
+    if (u.stacked) setFilter(undefined);
+  };
+  const filterSheet = filter ? (
     <MenuOverlay
-      title={t.filters}
-      focusKey="library-filters-sheet"
-      onClose={() => setFilters(false)}
-      testID="library-filters-sheet"
+      title={filter === 'kind' ? t.type : t.sort}
+      focusKey="library-filter"
+      initialFocus={`library-${filter}-${view[filter]}`}
+      onClose={() => setFilter(undefined)}
+      testID="library-filter"
     >
-      <View style={{ marginBottom: u.size(12, 24) }}>
-        <Segmented
-          options={kindOptions}
-          value={view.kind}
-          onChange={(kind) => setView((v) => ({ ...v, kind }))}
-          focusKey="library-kind"
-        />
-      </View>
-      {SORTS.map((id) => (
-        <Line
-          key={id}
-          label={t.sorts[id]}
-          selected={view.sort === id}
-          focusKey={`library-sort-${id}`}
-          testID={`library-sort-${id}`}
-          onPress={() => {
-            setView((v) => ({ ...v, sort: id }));
-            // On touch, a choice closes it.
-            if (u.stacked) setFilters(false);
-          }}
-        />
-      ))}
-      {isDefault(view) ? null : (
-        <Line
-          icon="restart"
-          label={t.clear}
-          focusKey="library-reset"
-          testID="library-reset"
-          onPress={() => {
-            setView(DEFAULT_VIEW);
-            setFilters(false);
-          }}
-        />
-      )}
+      {filter === 'kind'
+        ? KINDS.map((id) => (
+            <Line
+              key={id}
+              label={id === 'all' ? t.all : t[id === 'movie' ? 'movies' : 'series']}
+              selected={view.kind === id}
+              focusKey={`library-kind-${id}`}
+              testID={`library-kind-${id}`}
+              onPress={() => set({ kind: id })}
+            />
+          ))
+        : SORTS.map((id) => (
+            <Line
+              key={id}
+              label={t.sorts[id]}
+              selected={view.sort === id}
+              focusKey={`library-sort-${id}`}
+              testID={`library-sort-${id}`}
+              onPress={() => set({ sort: id })}
+            />
+          ))}
     </MenuOverlay>
   ) : null;
+  // An open list's name, its way back (a TV has the remote's) and its menu.
   const back = opened ? (
     <View
       style={{
@@ -589,10 +600,21 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         marginBottom: u.size(8, 12),
       }}
     >
-      <IconButton icon="chevron-left" label={t.lists} focusKey={BACK} testID={BACK} onPress={closeList} />
-      <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.size(12, 24) }}>
+      {u.tv ? null : (
+        <View style={{ marginRight: u.size(12, 24) }}>
+          <IconButton icon="chevron-left" label={t.lists} focusKey={BACK} testID={BACK} onPress={closeList} />
+        </View>
+      )}
+      <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1, marginRight: u.size(12, 24) }}>
         {opened.list.name}
       </Text>
+      <IconButton
+        icon="edit"
+        label={t.edit}
+        focusKey={EDIT}
+        testID={EDIT}
+        onPress={() => setListMenu({ list: opened.list, pos: mine.indexOf(opened) })}
+      />
     </View>
   ) : null;
 
@@ -608,16 +630,16 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           <PageTitle title={t.title} />
         </View>
         <View style={{ marginBottom: 12, paddingHorizontal: u.gutter }}>{sections}</View>
-        {(newButton ?? filtersButton) ? (
+        {back}
+        {(newButton ?? chips) ? (
           <View style={{ flexDirection: 'row', paddingHorizontal: u.gutter, marginBottom: 8 }}>
-            {newButton ?? filtersButton}
+            {newButton ?? chips}
           </View>
         ) : null}
-        {back}
         {body}
         {pull.cue}
         {menu}
-        {filtersSheet}
+        {filterSheet}
       </View>
     );
   }
@@ -638,14 +660,14 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       >
         {sections}
         <View style={{ flex: 1 }} />
-        {filtersButton ? <View style={{ marginLeft: u.px(24) }}>{filtersButton}</View> : null}
+        {chips ? <View style={{ marginLeft: u.px(24) }}>{chips}</View> : null}
         {newButton ? <View style={{ marginLeft: u.px(24) }}>{newButton}</View> : null}
       </View>
       {back}
       {!covers && shown ? <Spotlight title={shown} width={u.width - frame.rail} height={spotH} u={u} /> : null}
       {body}
       {menu}
-      {filtersSheet}
+      {filterSheet}
     </View>
   );
 }
