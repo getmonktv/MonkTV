@@ -1,0 +1,49 @@
+# The Mac app (Apple silicon). Homebrew's Qt, mpv and FFmpeg run only on the macOS they were built for or a newer one, so
+# it is made on the oldest macOS Homebrew still builds for (docs/platforms.md › macOS). Started by hand, and by every
+# release (release.yml).
+name: mac
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: 'What to build (default: this branch)', type: string }
+  workflow_call:
+    inputs:
+      ref: { description: 'What to build (a release: its tag)', type: string }
+permissions: { contents: read }
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.ref }}' }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: brew install cmake ninja pkgconf mpv qtbase qtdeclarative qtwebengine qtwebchannel
+      # The TMDB key is the repository's secret, given to the build only (never printed).
+      - run: bash apps/desktop/scripts/app.sh mac
+        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}' }
+      # Without Homebrew's copies, as on a Mac that has none: it starts, and is still there after a while.
+      - name: It opens
+        run: |
+          sudo mv "$(brew --prefix)/opt" "$(brew --prefix)/opt.away"
+          sudo mv "$(brew --prefix)/Cellar" "$(brew --prefix)/Cellar.away"
+          mac/MonkTV.app/Contents/MacOS/MonkTV > app.log 2>&1 &
+          sleep 25
+          screencapture -x screen.png || true
+          kill -0 $! || { cat app.log; exit 1; }
+          pgrep -fl QtWebEngineProcess || { cat app.log; exit 1; }
+          sw_vers -productVersion
+      - run: mkdir -p out && ditto -c -k --keepParent mac/MonkTV.app out/MonkTV-macos.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: MonkTV-macos, path: out }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-opened
+          path: |
+            screen.png
+            app.log
+          if-no-files-found: ignore

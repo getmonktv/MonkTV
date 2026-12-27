@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# macOS app: scripts/app.sh <output dir> → <output dir>/MonkTV.app (this Mac's architecture; ad-hoc signed, so it runs
-# here; other Macs need a Developer ID signature and notarization). Needs Homebrew: cmake ninja pkgconf mpv qtbase
+# macOS app: scripts/app.sh <output dir> → <output dir>/MonkTV.app (this Mac's architecture and macOS or newer; ad-hoc
+# signed, so it runs here; other Macs need a Developer ID signature and notarization; .github/workflows/mac.yml makes the
+# release's, on an older macOS). Needs Homebrew: cmake ninja pkgconf mpv qtbase
 # qtdeclarative qtwebengine qtwebchannel. Windows and Linux: .github/workflows/desktop.yml.
 set -euo pipefail
 D=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$D/../.." && pwd)
@@ -32,5 +33,10 @@ install_name_tool -add_rpath @executable_path/../Frameworks "$H/MacOS/QtWebEngin
 if otool -L "$APP/Contents/MacOS/MonkTV" "$H/MacOS/QtWebEngineProcess" "$APP"/Contents/Frameworks/*.dylib | grep -q "$BREW/"; then
   echo "the app still links to $BREW" >&2; exit 1
 fi
+# The oldest macOS it runs on: the newest any of its files asks for. macOS then says so, instead of the app crashing.
+MIN=$(find "$APP" -type f \( -perm +111 -o -name '*.dylib' \) -exec vtool -show-build {} 2> /dev/null \; |
+  awk '$1 == "minos" { print $2 }' | sort -V | tail -1)
+[ -n "$MIN" ] || { echo "no minimum macOS found" >&2; exit 1; }
+plutil -replace LSMinimumSystemVersion -string "$MIN" "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP" > /dev/null 2>&1
-du -sh "$APP" | cut -f1
+echo "$(du -sh "$APP" | cut -f1 | tr -d ' '), macOS $MIN or later"

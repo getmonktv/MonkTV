@@ -1,4 +1,4 @@
-# Desktop app for Windows (x64 zip) and Linux (x86_64 AppImage); macOS is built locally (apps/desktop/scripts/app.sh).
+# Desktop app for Windows (x64 zip) and Linux (x86_64 AppImage); macOS: mac.yml.
 # Started by hand, and by every release (release.yml).
 name: desktop
 on:

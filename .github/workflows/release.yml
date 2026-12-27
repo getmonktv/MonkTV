@@ -6,7 +6,7 @@
 #   Android: the TV APK (it installs on phones too) and the phone APK, debug-signed (apk.sh), and the FFmpeg source they
 #   hold (LGPL).
 #   iPhone/iPad and Apple TV: unsigned IPAs (ipa.sh, tvos.sh): sign them before installing.
-#   macOS, Windows, Linux: the desktop app (app.sh, desktop.yml).
+#   macOS (mac.yml), Windows, Linux (desktop.yml): the desktop app.
 #   LG webOS: the IPK (ipk.sh). Samsung Tizen and VIDAA: their web bundles (a Tizen package is signed with the publisher's
 #   certificates, so it is made from that bundle by hand: wgt.sh). The web app: its static files.
 # Not here: Fire TV (Vega needs Amazon's SDK, not on these runners).
@@ -67,6 +67,12 @@ jobs:
   desktop:
     needs: prepare
     uses: ./.github/workflows/desktop.yml
+    with: { ref: '${{ needs.prepare.outputs.ref }}' }
+    secrets: inherit
+
+  mac:
+    needs: prepare
+    uses: ./.github/workflows/mac.yml
     with: { ref: '${{ needs.prepare.outputs.ref }}' }
     secrets: inherit
 
@@ -142,12 +148,6 @@ jobs:
           mkdir -p out
           bash apps/native/scripts/ipa.sh out/MonkTV-ios-unsigned.ipa
           bash apps/native/scripts/tvos.sh out/MonkTV-tvos-unsigned.ipa
-      - name: macOS app
-        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}' }
-        run: |
-          brew install cmake ninja pkgconf mpv qtbase qtdeclarative qtwebengine qtwebchannel
-          bash apps/desktop/scripts/app.sh mac
-          (cd mac && ditto -c -k --keepParent MonkTV.app ../out/MonkTV-macos.zip)
       - uses: actions/upload-artifact@v4
         with: { name: MonkTV-apple, path: out }
       - uses: actions/upload-artifact@v4
@@ -176,12 +176,12 @@ jobs:
   # The README's links go to the latest release: this one only once it has every file.
   publish-apple:
     if: inputs.version != ''
-    needs: [prepare, publish, apple]
+    needs: [prepare, publish, apple, mac]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: MonkTV-apple, path: files }
+        with: { pattern: 'MonkTV-{apple,macos}', path: files, merge-multiple: true }
       - env:
           {
             GH_TOKEN: '${{ github.token }}',
