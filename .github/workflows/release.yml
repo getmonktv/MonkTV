@@ -124,7 +124,7 @@ jobs:
         with: { name: MonkTV-android, path: out }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: logs-android, path: .build/*.log }
+        with: { name: logs-android, path: .build/*.log, include-hidden-files: true }
 
   apple:
     needs: prepare

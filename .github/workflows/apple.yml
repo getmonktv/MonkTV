@@ -38,4 +38,4 @@ jobs:
         with: { name: MonkTV-apple, path: out }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: logs-apple, path: .build/*.log }
+        with: { name: logs-apple, path: .build/*.log, include-hidden-files: true }

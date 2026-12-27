@@ -21,7 +21,7 @@ cd "$N" && nice -n 15 npx expo prebuild -p ios --clean --no-install > "$OUT/tvos
 cd ios && nice -n 15 pod install > "$OUT/tvos-pods.log" 2>&1 || { tail -15 "$OUT/tvos-pods.log" | cut -c1-200; exit 1; }
 nice -n 15 xcodebuild -workspace MonkTV.xcworkspace -scheme MonkTV -configuration Release -sdk "$SDK" -destination "$DEST" \
   -derivedDataPath "$OUT/tvos-derived" -jobs "$WORKERS" "${ARGS[@]}" COMPILER_INDEX_STORE_ENABLE=NO build \
-  > "$OUT/tvos-xcode.log" 2>&1 || { grep -E "error:|Undefined symbol|duplicate symbol" "$OUT/tvos-xcode.log" | cut -c1-220 | sort -u | head; exit 1; }
+  > "$OUT/tvos-xcode.log" 2>&1 || { grep -E "error:|Undefined symbol|duplicate symbol" "$OUT/tvos-xcode.log" | sed "s|.*/node_modules/||" | cut -c1-300 | sort -u | head; exit 1; }
 APP=$OUT/tvos-derived/Build/Products/Release-$SDK/MonkTV.app
 echo "built: $(du -sh "$APP" | cut -f1), $(lipo -archs "$APP/MonkTV")"
 # Only what an Apple TV runs: AVPlayer and mpv (with its root certificates); no react-native-video, web engines, web

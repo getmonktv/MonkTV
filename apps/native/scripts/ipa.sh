@@ -15,7 +15,7 @@ cd "$N" && nice -n 15 npx expo prebuild -p ios --clean --no-install > "$OUT/ipa-
 cd ios && nice -n 15 pod install > "$OUT/ipa-pods.log" 2>&1 || { tail -15 "$OUT/ipa-pods.log" | cut -c1-200; exit 1; }
 nice -n 15 xcodebuild -workspace MonkTV.xcworkspace -scheme MonkTV -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
   -derivedDataPath "$OUT/derived" -jobs "$WORKERS" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build > "$OUT/ipa-xcode.log" 2>&1 \
-  || { grep -E "error:|Undefined symbol|duplicate symbol" "$OUT/ipa-xcode.log" | cut -c1-220 | sort -u | head; exit 1; }
+  || { grep -E "error:|Undefined symbol|duplicate symbol" "$OUT/ipa-xcode.log" | sed "s|.*/node_modules/||" | cut -c1-300 | sort -u | head; exit 1; }
 APP=$OUT/derived/Build/Products/Release-iphoneos/MonkTV.app
 echo "built: $(du -sh "$APP" | cut -f1), $(lipo -archs "$APP/MonkTV")"
 # Only the iOS engine (mpv, with its root certificates): no react-native-video, web engines or test switches; no
