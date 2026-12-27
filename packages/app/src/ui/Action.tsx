@@ -48,7 +48,7 @@ const styles = themed((u) => ({
     paddingHorizontal: 12,
     borderWidth: 1,
   },
-  // Half the row, more when its words need it ("Riproduci S1 E1" on one line); the other takes the rest.
+  // Half the row, more when its words need it; the other takes the rest.
   pillMain: { minWidth: '48.6%' as const, maxWidth: '60%' as const },
   pillOther: { flex: 1 },
   pillIcon: 22,
@@ -76,14 +76,14 @@ const styles = themed((u) => ({
 export interface ActionProps {
   icon: IconName;
   label: string;
-  /** What a screen reader says, where a tile's label is cut short ("Lists"). */
+  /** What a screen reader says, where the label is short ("Lists", "S2 E5" beside the Play glyph). */
   a11y?: string;
   onPress(): void;
   focusKey: string;
   testID: string;
   /** A toggle that is on (Watched, Watchlist): the caller passes its "on" icon and label. */
   on?: boolean;
-  /** Nothing to do here (no trailer): text2, still focusable, a press does nothing. */
+  /** Nothing to do here (no trailer, an episode still to air): text2, still focusable, a press does nothing. */
   off?: boolean;
   /** It starts watching (Play, Resume): the Play glyph, a Seal fill under the focus. An icon 'play' implies it. */
   play?: boolean;
@@ -100,6 +100,7 @@ function Slide({ children }: { children: ReactElement }): ReactElement {
 export const ActionButton = memo(function ActionButton({
   icon,
   label,
+  a11y,
   onPress,
   focusKey,
   testID,
@@ -150,7 +151,7 @@ export const ActionButton = memo(function ActionButton({
       onHoverIn={hoverIn}
       onHoverOut={hoverOut}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={a11y ?? label}
       aria-pressed={on}
       aria-disabled={off}
       testID={testID}
@@ -165,7 +166,7 @@ export const ActionButton = memo(function ActionButton({
       />
       {/* A view of its own: a bare svg paints under the fill on the DOM. */}
       <View>
-        <Icon name={watch ? 'seal' : icon} size={st.keyIcon} color={glyph} />
+        <Icon name={watch && !off ? 'seal' : icon} size={st.keyIcon} color={glyph} />
       </View>
       {open ? (
         <Slide>
@@ -184,21 +185,25 @@ export const ActionButton = memo(function ActionButton({
 export const ActionPill = memo(function ActionPill({
   icon,
   label,
+  a11y,
   onPress,
   focusKey,
   testID,
+  off,
   primary,
-}: Omit<ActionProps, 'on' | 'off'> & { primary?: boolean }): ReactElement {
+}: Omit<ActionProps, 'on'> & { primary?: boolean }): ReactElement {
   const u = useUi();
   const p = usePalette();
   const st = styles(u);
   const { ref, focused, pressed, onPressIn, onPressOut, press, onHoverIn, onHoverOut } = usePress({
-    onPress,
+    onPress: () => {
+      if (!off) onPress();
+    },
     focusKey,
     holds: true,
   });
-  const moved = useLift(u, focused, pressed);
-  const look = buttonLook(u.tv, p, { play: primary, focused, pressed });
+  const moved = useLift(u, focused, pressed && !off);
+  const look = buttonLook(u.tv, p, { play: primary, disabled: off, focused, pressed });
   return (
     <MotionPressable
       ref={ref}
@@ -209,7 +214,8 @@ export const ActionPill = memo(function ActionPill({
       onPressOut={onPressOut}
       ripple="bounded"
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={a11y ?? label}
+      aria-disabled={off}
       testID={testID}
       style={[
         st.pill,
@@ -218,7 +224,7 @@ export const ActionPill = memo(function ActionPill({
         moved as object,
       ]}
     >
-      <Icon name={primary ? 'seal' : icon} size={st.pillIcon} color={look.glyph} />
+      <Icon name={primary && !off ? 'seal' : icon} size={st.pillIcon} color={look.glyph} />
       <Text variant="button" numberOfLines={2} style={[st.pillLabel, { color: look.fg }]}>
         {label}
       </Text>

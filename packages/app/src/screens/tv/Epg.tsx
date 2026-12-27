@@ -9,7 +9,7 @@ import { View, type GestureResponderEvent } from 'react-native';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
 import type { Guide, Programme } from '@monktv/sources';
-import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18n';
+import { formatDay, formatSpan, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import {
   tabular,
   Chip,
@@ -127,7 +127,6 @@ export const GuideRow = memo(function GuideRow({
   const u = useUi();
   const sz = sizes(u);
   const lang = useLang();
-  const t = useStrings(strings);
   const lt = useStrings(liveStrings);
   const show = useShowFocus();
   const from = useStore(ctx.store, (s) => s.from);
@@ -194,7 +193,7 @@ export const GuideRow = memo(function GuideRow({
     channel.onHoverIn();
   };
   const cells: ReactElement[] = [];
-  const common = { store: ctx.store, from, pps: ctx.pps, pos, lang, archive: t.archive };
+  const common = { store: ctx.store, from, pps: ctx.pps, pos, lang };
   if (progs) {
     for (let j = 0; j < progs.length; j++) {
       const p = progs[j]!;
@@ -309,7 +308,7 @@ export const GuideRow = memo(function GuideRow({
             <View style={[cellFill(u), { backgroundColor: color.wash, borderWidth: 1, borderColor: color.hairline }]}>
               {progs ? (
                 <Text variant="caption" numberOfLines={1}>
-                  {lt.noGuideShort}
+                  {lt.noGuide}
                 </Text>
               ) : (
                 <Pulse style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
@@ -359,7 +358,7 @@ const GAP_S = 5 * 60;
 
 /** One programme, cut to the window: its title at the top, its times at the bottom when there is room, the one on air
  *  on a lighter fill, past ones that are not kept faded, kept ones with an
- *  archive badge. A sliver too narrow for a word shows no title. */
+ *  catch-up mark. A sliver too narrow for a word shows no title. */
 const Cell = memo(function Cell({
   p,
   store,
@@ -370,7 +369,6 @@ const Cell = memo(function Cell({
   keep,
   pos,
   lang,
-  archive,
   filler,
 }: {
   p: Programme;
@@ -385,7 +383,6 @@ const Cell = memo(function Cell({
   keep: boolean;
   pos: number;
   lang: Lang;
-  archive: string;
 }): ReactElement | null {
   const u = useUi();
   const sz = sizes(u);
@@ -395,7 +392,7 @@ const Cell = memo(function Cell({
   const px = (r - l) * pps;
   const titled = px >= u.size(24, 48);
   const timed = px >= u.size(96, 240);
-  const badge = keep && px >= u.size(120, 300);
+  const marked = keep && px >= u.size(60, 150);
   const faded = when === 'past' && !keep && !on;
   return (
     <View
@@ -419,19 +416,10 @@ const Cell = memo(function Cell({
       >
         {titled ? (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {badge ? (
-              <View
-                style={{
-                  paddingHorizontal: u.size(3, 6),
-                  marginRight: u.size(4, 10),
-                  borderRadius: u.size(2, 4),
-                  backgroundColor: color.cardFocus,
-                }}
-              >
-                <Text variant="label" style={{ fontSize: u.size(9, 18), color: on ? color.onSolid : color.bone }}>
-                  {archive}
-                </Text>
-              </View>
+            {marked ? (
+              <Text variant="caption" tone={on ? 'ink' : 'ash'} style={{ marginRight: u.size(4, 8) }}>
+                ↺
+              </Text>
             ) : null}
             <Text
               variant={u.stacked ? 'caption' : 'body'}
@@ -460,7 +448,7 @@ const Cell = memo(function Cell({
               lineHeight: u.size(13, 20),
             }}
           >
-            {`${formatTime(p.start, lang)} - ${formatTime(p.end, lang)}`}
+            {formatSpan(p.start, p.end, lang)}
           </Text>
         ) : null}
         <Ring u={u} radius={sz.radius} on={on} />
@@ -539,7 +527,7 @@ export const Ruler = memo(function Ruler({
       <View style={{ flex: 1, height: sz.ruler, marginRight: sz.edge, overflow: 'hidden' }}>
         {ticks.map((tick) => {
           const x = ((tick - start) / win) * width;
-          return x < 0 || covered(x) ? null : (
+          return x < 0 || x + labelW > width || covered(x) ? null : (
             <View
               key={tick}
               style={{

@@ -1,17 +1,18 @@
-// What a title is, in one line of separate items with space between them (no separators): the IMDb badge, year,
-// runtime or seasons, the certification as a chip, then genres in ash. One line always: what does not fit is left out
+// What a title is, in one line of separate items with space between them (no separators): the IMDb badge, year (the
+// day of a release still to come), runtime or seasons, the certification as a chip, then genres in ash. One line always: what does not fit is left out
 // (genres first), so the line never grows. The rating is IMDb's only, and nothing in the line is replaced: it
 // shows once the detail is there (or after a short wait), fading in, and the badge's place is kept until IMDb answers.
 // The billboard and the title page show the same facts.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
-import { formatNumber, formatRuntime, plural, useLang, type Dict } from '../i18n';
+import { formatNumber, formatRuntime, plural, upcomingDate, useLang, type Dict } from '../i18n';
 import { genreName } from '../i18n/genres';
 import { Chip } from './Chip';
+import { Icon } from './Icon';
 import { MotionView, useSettled, useTo } from './motion';
 import { Text } from './Text';
-import { font, tabular, motion, useUi } from './theme';
+import { color, font, tabular, motion, useUi } from './theme';
 
 const SEASONS: Dict<{ one: string; other: string }> = {
   en: { one: '{n} season', other: '{n} seasons' },
@@ -37,7 +38,9 @@ export const Facts = memo(function Facts({
   const u = useUi();
   const lang = useLang();
   const parts: string[] = [];
-  if (title.year) parts.push(String(title.year));
+  // Still to come: the day, as a card says it, in the year's place.
+  const date = upcomingDate(title.released, lang);
+  if (title.year && !date) parts.push(String(title.year));
   if (detail?.runtime && title.type === 'movie') parts.push(formatRuntime(detail.runtime));
   const seasons = (detail?.seasons ?? []).filter((s) => s.number > 0 && s.episodeCount > 0).length;
   if (seasons) parts.push(plural(seasons, lang, SEASONS[lang]));
@@ -88,6 +91,14 @@ export const Facts = memo(function Facts({
             {formatNumber(imdb ?? 0, lang, 1)}
           </Text>
         </MotionView>
+      ) : null}
+      {date ? (
+        <View style={[item, { flexDirection: 'row', alignItems: 'center' }]} testID="facts-upcoming">
+          <Icon name="calendar" size={u.size(14, 24)} color={color.ash} />
+          <Text variant="caption" style={{ marginLeft: u.size(5, 8) }}>
+            {date}
+          </Text>
+        </View>
       ) : null}
       {parts.map((p) => (
         <Text key={p} variant="caption" style={item}>

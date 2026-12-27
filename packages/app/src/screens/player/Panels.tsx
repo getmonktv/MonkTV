@@ -17,7 +17,7 @@ import {
   type Track,
 } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
-import { formatNumber, useLang, useStrings, type Lang } from '../../i18n';
+import { formatNumber, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { controls, playback, subtitleLanguages, usePlayback } from '../../play';
 import { videoBox } from '../../shell/video';
 import { settings, useSettings } from '../../state';
@@ -134,7 +134,7 @@ export function useTrackValues(): { audio?: string; subtitles?: string; speed?: 
 
 // ── Phones: the chips under the bar ──
 
-/** Phones (and touch tablets), under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Subtitles off")
+/** Phones (and touch tablets), under the bar: the audio ("Italiano 5.1"), the subtitles ("Inglese", "Off")
  *  and the speed that play, each opening its own panel. */
 export const TrackChips = memo(function TrackChips({
   onAudio,
@@ -149,11 +149,15 @@ export const TrackChips = memo(function TrackChips({
   const lang = useLang();
   const s = usePlayback(trackState, sameTracks);
   const speed = usePlayback(speedOf);
-  const chips: { key: string; icon: IconName; text: string; onPress(): void }[] = [];
+  const chips: { key: string; icon: IconName; text: string; said?: string; onPress(): void }[] = [];
   const audio = audioLabel(s, lang, t);
   if (audio) chips.push({ key: 'player-audio', icon: 'sound', text: audio, onPress: onAudio });
   if (s.text.length)
-    chips.push({ key: 'player-subtitles', icon: 'tracks', text: subtitleLabel(s, lang, t), onPress: onSubtitles });
+    chips.push(
+      s.text.some((x) => x.id === s.textId)
+        ? { key: 'player-subtitles', icon: 'tracks', text: subtitleLabel(s, lang, t), onPress: onSubtitles }
+        : { key: 'player-subtitles', icon: 'tracks', text: t.off, said: t.subtitlesOff, onPress: onSubtitles },
+    );
   if (speed !== undefined)
     chips.push({ key: 'player-speed', icon: 'speed', text: speedText(speed, lang), onPress: onSpeed });
   if (!chips.length) return null;
@@ -167,7 +171,7 @@ export const TrackChips = memo(function TrackChips({
           <Pressable
             onPress={c.onPress}
             accessibilityRole="button"
-            accessibilityLabel={c.text}
+            accessibilityLabel={c.said ?? c.text}
             testID={c.key}
             focusable={false}
             style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, flexShrink: 1 }}
@@ -235,6 +239,7 @@ function TrackList({
 }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
+  const lang = useLang();
   const sz = rowSizes(u);
   const room = ringRoom(u);
   const focus = useMemo(() => createListFocus(prefix), [prefix]);
@@ -308,7 +313,7 @@ function TrackList({
           <FilterChip
             id="player-fresh"
             icon="plus"
-            label={t.fresh.replace('{n}', String(fresh))}
+            label={plural(fresh, lang, t.fresh)}
             onPress={() => {
               merged.current = true;
               onFresh();
@@ -557,7 +562,7 @@ export function AudioSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
         label={t.delay}
         value={delay}
         steps={AUDIO_DELAY}
-        text={delayText(delay)}
+        text={delayText(delay, lang)}
         onChange={(v) => {
           playback.adjust({ audioDelay: v });
           onUse();
@@ -687,7 +692,7 @@ export function SubtitlesSheet({ onClose, onUse, pass }: PanelProps): ReactEleme
           label={t.delay}
           value={delay}
           steps={TEXT_DELAY}
-          text={delayText(delay)}
+          text={delayText(delay, lang)}
           onChange={(v) => {
             playback.adjust({ textDelay: v });
             onUse();
@@ -762,9 +767,15 @@ export function SpeedSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
   );
 }
 
-/** The gear's panel, the rest: the picture (until the app restarts), the next episode and skipping (the same settings
- *  as Settings › Playback). */
-export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElement {
+/** The gear's panel, the rest: the picture (until the app restarts), and the settings of Settings › Playback that
+ *  change what plays: the next episode for an episode, skipping for a film or an episode. */
+export function PlaybackSheet({
+  onClose,
+  onUse,
+  pass,
+  title,
+  episode,
+}: PanelProps & { title: boolean; episode: boolean }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
   const st = useStrings(settingsStrings);
@@ -792,8 +803,8 @@ export function PlaybackSheet({ onClose, onUse, pass }: PanelProps): ReactElemen
               onUse();
             }}
           />
-          <SettingSwitch name="autoplayNext" label={st.autoplay} id="player-autoplay" />
-          <SettingSwitch name="autoSkip" label={st.autoSkip} id="player-auto-skip" />
+          {episode ? <SettingSwitch name="autoplayNext" label={st.autoplay} id="player-autoplay" /> : null}
+          {title ? <SettingSwitch name="autoSkip" label={st.autoSkip} id="player-auto-skip" /> : null}
         </ScrollPage>
       </View>
     </Sheet>

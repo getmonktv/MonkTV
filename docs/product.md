@@ -7,7 +7,7 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - **Menu** on wide screens and TVs: Search, Home, Movies, Series, TV, Sport, Library, Settings. On phones: Home, Browse (Movies
   and Series on one page, switched only by tapping the words, never by a sideways swipe), TV (TV | Sport, the same way), Library, and Search as a
   round button at the bar's end. Settings is Home's gear on phones.
-- **One search**, started where it was opened: a removable chip (Movies, Series, Channels, My library) scopes it, "Also
+- **One search**, started where it was opened: a removable chip (Movies, Series, Channels, Library) scopes it, "Also
   in" shows the rest. No page keeps its own search; on phones pulling a page down from its top opens it. The empty
   search offers Movies | Series | Anime | Channels (Channels only when a source has live channels). A typed query sets
   the filters aside, because the catalog's text search cannot filter.

@@ -460,6 +460,7 @@ test.describe('TV', () => {
     await openSection(page, 'sports');
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
     await press(page, 'ArrowRight', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^sports-row-/);
     for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'sports-row-0'; i++) await press(page, 'ArrowUp', 1, 200);
     await expect.poll(() => focusedTestId(page)).toBe('sports-row-0');
     await holdOk(page);
@@ -475,7 +476,7 @@ test.describe('TV', () => {
     await expect(page.getByTestId('match-pitch')).toContainText('Granito · 4-3-3');
     await expect(page.getByTestId('match-stat').first()).toContainText('Possession');
     await expect(page.getByTestId('match-moment').nth(0)).toContainText('assist Abete');
-    await expect(page.getByTestId('match-moment').nth(2)).toContainText('for Salice');
+    await expect(page.getByTestId('match-moment').nth(2)).toContainText('↓ Salice');
     await expect(page.getByTestId('match-table-row')).toHaveCount(20);
     await expect.poll(() => focusedTestId(page)).toBe('match-watch-0');
     await shot(page, 'T21-match');
@@ -572,7 +573,7 @@ test.describe('TV', () => {
     const row = page.locator('[data-testid^="sports-row-"]', { hasText: 'Mirto' });
     await expect(row.locator('[data-testid^="sports-channel-of-"]')).toBeVisible({ timeout: 30_000 });
     await row.click();
-    await expect(page.getByTestId('match-how')).toHaveText('Salvia win 5–4 on penalties');
+    await expect(page.getByTestId('match-how')).toHaveText('4–5 on penalties');
     await shot(page, 'T24-ended');
     await resetStats();
     await page.getByTestId('match-again').click();
@@ -792,7 +793,7 @@ test.describe('TV', () => {
     // Done, then OK.
     await press(page, 'Enter', 1, 300);
     await press(page, 'Enter', 1, 400);
-    await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
+    await expect(page.getByTestId('pin-dialog')).toContainText('Wrong PIN');
     await shot(page, 'T16-pin');
     await page.getByTestId('pin-input').fill('2468');
     await press(page, 'Enter', 1, 300);
@@ -947,11 +948,10 @@ test.describe('TV', () => {
       await shot(page, 'L22-live-controls');
       await press(page, 'Enter', 1, 400);
       expect(await paused()).toBe(true);
-      await expect(page.getByTestId('player-behind')).toContainText('behind live', { timeout: 5000 });
-      await expect(page.getByTestId('player-behind')).toContainText(/0:1\d behind live/, { timeout: 20_000 });
+      await expect(page.getByTestId('player-behind')).toHaveText(/^−0:/, { timeout: 5000 });
+      await expect(page.getByTestId('player-behind')).toHaveText(/^−0:1\d$/, { timeout: 20_000 });
       await expect(page.getByTestId('player-tolive')).toBeVisible();
-      // The mock sends 4× faster than the picture: the buffer filled and the stream waits on the server, still open.
-      await expect(page.getByTestId('player-full')).toBeVisible();
+      // The stream waits on the server, still open.
       const s = await stats();
       expect(s.inFlight.streams).toBe(1);
       expect(await opens()).toBe(0);

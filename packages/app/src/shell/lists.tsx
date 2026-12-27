@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
-import { Confirm, Line, MenuOverlay, NameDialog, toast } from '../ui';
+import { Confirm, Line, MenuOverlay, NameDialog } from '../ui';
 
 const strings = {
   en: {
@@ -13,15 +13,13 @@ const strings = {
     watchlist: 'Watchlist',
     favourites: 'Favourites',
     newList: 'New list',
-    added: 'Added to {name}',
-    removed: 'Removed from {name}',
     name: 'Name',
     save: 'Save',
     create: 'Create',
     rename: 'Rename',
     renameTitle: 'Rename the list',
     delete: 'Delete',
-    deleteTitle: 'Delete “{name}”?',
+    deleteTitle: 'Delete {name}?',
     deleteBody: 'Only the list goes: its titles stay in your other lists.',
   },
   it: {
@@ -29,15 +27,13 @@ const strings = {
     watchlist: 'Da guardare',
     favourites: 'Preferiti',
     newList: 'Nuova lista',
-    added: 'Aggiunto alla lista {name}',
-    removed: 'Tolto dalla lista {name}',
     name: 'Nome',
     save: 'Salva',
     create: 'Crea',
     rename: 'Rinomina',
     renameTitle: 'Rinomina la lista',
     delete: 'Elimina',
-    deleteTitle: 'Eliminare “{name}”?',
+    deleteTitle: 'Eliminare {name}?',
     deleteBody: 'Sparisce solo la lista: i suoi titoli restano nelle altre liste.',
   },
 };
@@ -72,7 +68,7 @@ export function ListPicker({ id, title, onClose }: { id: string; title: Title; o
               selected={on}
               focusKey={`${id}-list-${n}`}
               testID={`${id}-list-${n}`}
-              onPress={() => toast((lists.toggle(l.id, title) ? t.added : t.removed).replace('{name}', name))}
+              onPress={() => lists.toggle(l.id, title)}
             />
           );
         })}

@@ -169,7 +169,7 @@ export function ProfilePicker(): ReactElement {
                     numberOfLines={2}
                     style={{ marginTop: u.size(10, 20), textAlign: 'center' }}
                   >
-                    {t.add}
+                    {t.addShort}
                   </Text>
                 </>
               )}

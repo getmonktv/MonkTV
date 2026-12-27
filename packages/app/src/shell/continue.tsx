@@ -3,43 +3,36 @@
 // page, a series' on that episode's season), the Watchlist, watched, lists, and taking it off Continue watching. A tap
 // plays it (the screen's `useStartTitle`).
 import { useMemo, type ReactElement } from 'react';
-import { episodeCode, formatRuntime, useStrings } from '../i18n';
+import { episodeCode, timeLeft, useLang } from '../i18n';
 import { minutesLeft, user, type ContinueEntry, type UserEntry } from '../state';
 import type { CardItem } from '../ui';
 import { CardMenu } from './CardMenu';
-
-const strings = {
-  en: { nextEpisode: 'Next episode', left: '{t} left' },
-  it: { nextEpisode: 'Prossimo episodio', left: 'Mancano {t}' },
-};
 
 /** "S2 E5" for an episode. */
 export const episodeLabel = (e: UserEntry): string | undefined =>
   e.season !== undefined && e.episode !== undefined ? episodeCode(e.season, e.episode) : undefined;
 
 /** The cards of `cont`, in its order: the backdrop (`large`: the poster, the backdrop once opened), the logo, "S2 E5 ·
- *  23 min left" (a next episode: "Next episode") and the progress. */
+ *  23 min left" (a next episode: "S2 E6" alone) and the progress. */
 export function useContinueCards(cont: readonly ContinueEntry[], large = false): CardItem[] {
-  const t = useStrings(strings);
+  const lang = useLang();
   return useMemo(
     () =>
       cont.map((e): CardItem => {
         const x = e.title!;
-        const left = minutesLeft(e.position, e.duration);
+        const left = e.upNext ? undefined : minutesLeft(e.position, e.duration);
+        const ep = episodeLabel(e);
         return {
           id: e.key,
           title: x.name,
           image: large ? (x.poster ?? x.backdrop) : (x.backdrop ?? x.poster),
           backdrop: large ? x.backdrop : undefined,
           mark: x.logo,
-          sub:
-            [episodeLabel(e), e.upNext ? t.nextEpisode : left ? t.left.replace('{t}', formatRuntime(left)) : undefined]
-              .filter(Boolean)
-              .join(' · ') || undefined,
+          sub: [ep, left && timeLeft(left, lang, !ep)].filter(Boolean).join(' · ') || undefined,
           progress: e.duration && e.position ? e.position / e.duration : undefined,
         };
       }),
-    [cont, t, large],
+    [cont, lang, large],
   );
 }
 

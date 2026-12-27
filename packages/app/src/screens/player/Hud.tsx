@@ -6,13 +6,12 @@ import { StyleSheet, View, type GestureResponderEvent, type HostInstance } from 
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { Episode, Season, Segment, Title } from '@monktv/catalog';
-import { clock, episodeCode, formatRuntime, formatTime, useLang, useStrings } from '../../i18n';
+import { clock, episodeCode, formatRuntime, formatTime, timeLeft, upcomingDate, useLang, useStrings } from '../../i18n';
 import { usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
-import { getCatalog } from '../../state';
+import { getCatalog, stillToAir } from '../../state';
 import type { EpisodeRef } from '../../play';
 import { orderedSeasons } from '../title/logic';
-import { strings as liveStrings } from '../../live/strings';
 import { strings as titleStrings } from '../title/strings';
 import {
   tabular,
@@ -38,6 +37,7 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
+  color,
   lineStyles,
   media,
   setFocus,
@@ -350,7 +350,7 @@ export const HudIcon = memo(function HudIcon({
   );
 });
 
-/** "Ends at 22:47": when a paused film or episode ends if played on from where a seek is going or the position.
+/** "Ends 22:47": when a paused film or episode ends if played on from where a seek is going or the position.
  *  Mounted only while paused: its one timer wakes when that minute turns, so playing costs nothing. */
 export const EndsAt = memo(function EndsAt({ variant }: { variant: AppTextProps['variant'] }): ReactElement | null {
   const t = useStrings(strings);
@@ -383,6 +383,7 @@ const inSheet = (k: string | undefined): k is string => !!k && (k.indexOf(`${EP}
 const EpisodeCell = memo(function EpisodeCell({
   n,
   label,
+  airs,
   playing,
   focused,
   height,
@@ -390,6 +391,8 @@ const EpisodeCell = memo(function EpisodeCell({
 }: {
   n: number;
   label: string;
+  /** Still to air: its day, in the ash of what does not play. */
+  airs: string | undefined;
   playing: boolean;
   focused: boolean;
   height: number;
@@ -402,9 +405,22 @@ const EpisodeCell = memo(function EpisodeCell({
       <View style={{ marginRight: st.check.marginLeft }}>
         <SealNumber n={n} size={u.size(28, 44)} sealed={playing} testID={testID} />
       </View>
-      <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, ...font('500') }}>
+      <Text
+        variant="body"
+        {...(airs ? { tone: 'ash' as const } : {})}
+        numberOfLines={1}
+        style={{ flex: 1, minWidth: 0, ...font('500') }}
+      >
         {label}
       </Text>
+      {airs ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginLeft: u.size(10, 20) }}>
+          <Icon name="calendar" size={u.size(14, 24)} color={color.ash} />
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginLeft: u.size(4, 8) }}>
+            {airs}
+          </Text>
+        </View>
+      ) : null}
     </LineBox>
   );
 });
@@ -507,15 +523,21 @@ export function EpisodesSheet({
         n={item.episode}
         // The season is the line above (or the show has one): the number says the episode.
         label={item.name || episodeCode(item.season, item.episode)}
+        airs={upcomingDate(item.airDate, lang)}
         playing={item.season === at.season && item.episode === at.episode}
         focused={focused}
         height={rowH}
         testID={`${EP}-n-${pos}`}
       />
     ),
-    [at.season, at.episode, rowH],
+    [at.season, at.episode, rowH, lang],
   );
-  const pick = useCallback((e: Episode) => onPick({ season: e.season, episode: e.episode }), [onPick]);
+  const pick = useCallback(
+    (e: Episode) => {
+      if (!stillToAir(e.airDate)) onPick({ season: e.season, episode: e.episode });
+    },
+    [onPick],
+  );
   const rows = choosing ? seasons.length : (list ? Math.max(1, list.length) : 2) + (multi ? 1 : 0);
   const phoneH = Math.min(Math.round(u.height * 0.6), rows * (rowH + gap) + gap);
   return (
@@ -618,8 +640,6 @@ interface UpNextProps {
   ep: NextEpisode;
   /** The episode's still, else the show's backdrop. */
   art: string | undefined;
-  /** The show's name. */
-  show: string;
   /** Count down from UP_NEXT_S and play at 0 (Settings › Playback › Next episode automatically). */
   countdown: boolean;
   onPlay(): void;
@@ -655,9 +675,9 @@ export function useNextCountdown(on: boolean, done: () => void): number {
   return left;
 }
 
-/** The next episode, Play now and Cancel, counting down (useNextCountdown) when `countdown`. The screen makes Play and
+/** The next episode, Play and Cancel, counting down (useNextCountdown) when `countdown`. The screen makes Play and
  *  Cancel happen once. */
-export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextProps): ReactElement {
+export function UpNext({ ep, art, countdown, onPlay, onCancel }: UpNextProps): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
   const left = useNextCountdown(countdown, onPlay);
@@ -701,15 +721,15 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text variant="label" style={{ color: media.bone }} numberOfLines={1}>
-              {t.next}
+            <Text variant="label" style={{ color: media.bone, flexShrink: 1 }} numberOfLines={1}>
+              {t.upNext}
             </Text>
             {countdown ? (
               <Text
                 variant="caption"
                 tone="ash"
                 numberOfLines={1}
-                style={{ marginLeft: u.size(8, 14) }}
+                style={{ marginLeft: u.size(8, 14), flexShrink: 0, ...tabular }}
                 testID="player-upnext-countdown"
               >
                 {t.startsIn.replace('{n}', String(left))}
@@ -717,10 +737,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
             ) : null}
           </View>
           <Text variant="heading" numberOfLines={2} style={{ marginTop: u.size(4, 8) }} testID="player-upnext-name">
-            {ep.name ? `${code}   ${ep.name}` : code}
-          </Text>
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(2, 6) }}>
-            {show}
+            {ep.name ? `${code} · ${ep.name}` : code}
           </Text>
         </View>
       </View>
@@ -740,21 +757,26 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
 
 // ── Live ──
 
-/** "Live", or how far behind it plays once paused or 10 s behind. */
+/** "Live", or how far behind it plays ("−0:42") once paused or 10 s behind. */
 export const LiveBadge = memo(function LiveBadge(): ReactElement {
   const t = useStrings(strings);
   const behind = usePlayback((s) => (s.status === 'paused' || s.behind >= LIVE_GAP_S ? Math.floor(s.behind) : -1));
   return behind < 0 ? (
     <Chip label={t.live} tone="live" testID="player-live" />
   ) : (
-    <Text variant="caption" style={{ ...font('700'), ...tabular }} testID="player-behind">
-      {t.behind.replace('{t}', clock(behind))}
+    <Text
+      variant="caption"
+      style={{ ...font('700'), ...tabular }}
+      accessibilityLabel={t.behind.replace('{t}', clock(behind))}
+      testID="player-behind"
+    >
+      {`−${clock(behind)}`}
     </Text>
   );
 });
 
-/** The programme on air where the picture is (behind live counted): its line and "33 min left". Moves every 10 s
- *  while `on`. */
+/** The programme on air where the picture is (behind live counted): its line and "−33 min", as a film's bar. Moves every
+ *  10 s while `on`. */
 export const LiveLine = memo(function LiveLine({
   start,
   end,
@@ -765,7 +787,7 @@ export const LiveLine = memo(function LiveLine({
   on: boolean;
 }): ReactElement {
   const u = useUi();
-  const t = useStrings(liveStrings);
+  const lang = useLang();
   const behind = usePlayback((s) => Math.floor(s.behind));
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
@@ -776,6 +798,7 @@ export const LiveLine = memo(function LiveLine({
   }, [on]);
   const total = Math.max(1, end - start);
   const at = Math.max(0, Math.min(total, now - behind - start));
+  const left = Math.max(1, Math.ceil((total - at) / 60));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ flex: 1 }}>
@@ -785,24 +808,13 @@ export const LiveLine = memo(function LiveLine({
         variant="caption"
         tone="ash"
         style={{ marginLeft: u.size(10, 20), ...tabular }}
+        accessibilityLabel={timeLeft(left, lang, true)}
         testID="player-programme-time"
       >
-        {t.left.replace('{t}', formatRuntime(Math.max(1, Math.ceil((total - at) / 60))))}
+        {`−${formatRuntime(left)}`}
       </Text>
     </View>
   );
-});
-
-/** A paused live stream whose buffer is full says so: the provider holds the rest, or closes the stream. */
-export const LiveFull = memo(function LiveFull(): ReactElement | null {
-  const u = useUi();
-  const t = useStrings(strings);
-  const full = usePlayback((s) => s.live && s.full && s.status === 'paused');
-  return full ? (
-    <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(6, 10) }} testID="player-full">
-      {t.full}
-    </Text>
-  ) : null;
 });
 
 // ── Skip ──

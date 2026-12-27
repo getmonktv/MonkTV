@@ -28,7 +28,6 @@ const strings: Dict<{
   network: string;
   starting: string;
   failed: string;
-  received: string;
   nothing: string;
   expired: string;
   page: PhoneForm['texts'];
@@ -36,41 +35,31 @@ const strings: Dict<{
   en: {
     button: 'Type on your phone',
     title: 'Type on your phone',
-    steps: ['Scan the code with your phone’s camera.', 'Fill in the page.', 'Tap Send: the fields fill in here.'],
-    network:
-      'Your phone must be on the same network as this TV, not on a guest network or a VPN. The page’s address must be:',
+    steps: ['Scan the code', 'Fill it in', 'Tap Send'],
+    network: 'Same network as the TV, no VPN. Page address:',
     starting: 'Starting…',
-    failed: 'This TV is not on a local network. Connect it to Wi-Fi or Ethernet, or type here.',
-    received: 'Filled in from your phone',
-    nothing: 'Nothing was typed on the phone',
-    expired: 'The phone code expired',
+    failed: 'Connect the TV to a network, or type here.',
+    nothing: 'Nothing from the phone',
+    expired: 'Code expired',
     page: {
-      hint: 'Type here, then tap Send: the fields fill in on the TV.',
       send: 'Send to the TV',
-      sent: 'Sent. Check the TV.',
-      failed: 'Not sent: the code on the TV is closed. Open it again.',
+      sent: 'Sent',
+      failed: 'Not sent. Open the code on the TV again.',
     },
   },
   it: {
     button: 'Scrivi dal telefono',
     title: 'Scrivi dal telefono',
-    steps: [
-      'Inquadra il codice con la fotocamera del telefono.',
-      'Compila la pagina.',
-      'Tocca Invia: i campi si riempiono qui.',
-    ],
-    network:
-      'Il telefono deve essere sulla stessa rete di questa TV, non su una rete ospiti o una VPN. L’indirizzo della pagina deve essere:',
+    steps: ['Inquadra il codice', 'Compila', 'Tocca Invia'],
+    network: 'Stessa rete della TV, senza VPN. Indirizzo della pagina:',
     starting: 'Avvio…',
-    failed: 'Questa TV non è su una rete locale. Collegala al Wi-Fi o via cavo, oppure scrivi qui.',
-    received: 'Compilato dal telefono',
-    nothing: 'Dal telefono non è arrivato niente',
-    expired: 'Il codice per il telefono è scaduto',
+    failed: 'Collega la TV alla rete, o scrivi qui.',
+    nothing: 'Nessun dato dal telefono',
+    expired: 'Codice scaduto',
     page: {
-      hint: 'Scrivi qui, poi tocca Invia: i campi si riempiono sulla TV.',
       send: 'Invia alla TV',
-      sent: 'Inviato. Guarda la TV.',
-      failed: 'Non inviato: il codice sulla TV è chiuso. Riaprilo.',
+      sent: 'Inviato',
+      failed: 'Non inviato. Riapri il codice sulla TV.',
     },
   },
 };
@@ -118,8 +107,9 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
         if (!live) return;
         // The code took its one answer either way; one that filled nothing changes nothing here.
         if (Object.keys(values).length === 0) return done(latest.current.t.nothing);
+        // The fields fill as the dialog goes: that says it.
         latest.current.p.onValues(values);
-        done(latest.current.t.received);
+        latest.current.p.onClose();
       })
       .then(
         (x) => {

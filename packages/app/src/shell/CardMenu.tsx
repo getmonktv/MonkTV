@@ -1,6 +1,6 @@
 // A title card's actions: a finger or OK held on a card, or the remote's Menu key, opens them over Home's rows and the
-// Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Watchlist on or off, watched on or off
-// (films: a series is watched episode by episode), Add to list (the list picker, over them), and on Continue watching,
+// Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Watchlist and Watched, each
+// ticked while on (films: a series is watched episode by episode), Lists (the list picker, over them), and on Continue watching,
 // whose tap plays, playing it from the start, More info (its title page, second in the menu) and taking the title off
 // the row. A tap or OK on the card still opens or plays it, so neither is repeated here.
 import { useEffect, useState, type ReactElement } from 'react';
@@ -10,36 +10,33 @@ import { lookupHas, useUser, user } from '../state';
 import { Line, MenuOverlay, toast, useUi } from '../ui';
 import { useHintToast } from './hints';
 import { ListPicker } from './lists';
-import { useWatchlist } from './watchlist';
 
 const strings = {
   en: {
-    add: 'Add to Watchlist',
-    remove: 'Remove from Watchlist',
-    watched: 'Mark as watched',
-    unwatched: 'Mark as not watched',
-    markedWatched: 'Marked as watched',
-    markedUnwatched: 'Marked as not watched',
-    dismiss: 'Remove from Continue watching',
+    watchlist: 'Watchlist',
+    added: 'Added to Watchlist',
+    removed: 'Removed from Watchlist',
+    watched: 'Watched',
+    dismiss: 'Remove from here',
+    dismissSaid: 'Remove from Continue watching',
     startOver: 'Start over',
     info: 'More info',
-    lists: 'Add to list…',
-    hint: 'Hold a title for more options',
-    hintTv: 'Hold OK on a title for more options',
+    lists: 'Lists',
+    hint: 'Hold for more options',
+    hintTv: 'Hold OK for more options',
   },
   it: {
-    add: 'Aggiungi alla lista Da guardare',
-    remove: 'Togli dalla lista Da guardare',
-    watched: 'Segna come visto',
-    unwatched: 'Segna come non visto',
-    markedWatched: 'Segnato come visto',
-    markedUnwatched: 'Segnato come non visto',
-    dismiss: 'Togli da Continua a guardare',
+    watchlist: 'Da guardare',
+    added: 'Aggiunto a «Da guardare»',
+    removed: 'Tolto da «Da guardare»',
+    watched: 'Visto',
+    dismiss: 'Togli da qui',
+    dismissSaid: 'Togli da Continua a guardare',
     startOver: 'Dall’inizio',
     info: 'Altre info',
-    lists: 'Aggiungi a una lista…',
-    hint: 'Tieni premuto un titolo per altre opzioni',
-    hintTv: 'Tieni premuto OK su un titolo per altre opzioni',
+    lists: 'Liste',
+    hint: 'Tieni premuto per altre opzioni',
+    hintTv: 'Tieni premuto OK per altre opzioni',
   },
 };
 
@@ -74,7 +71,6 @@ export function CardMenu({
   onDone?(what: 'watchlist' | 'watched' | 'lists'): void;
 }): ReactElement {
   const t = useStrings(strings);
-  const toggle = useWatchlist();
   const entry = useUser((s) => s.entries[title.id]);
   const fav = !!entry?.fav;
   const watched = !!entry?.watched;
@@ -132,25 +128,26 @@ export function CardMenu({
         ) : null}
         <Line
           icon={fav ? 'bookmark-on' : 'bookmark'}
-          label={fav ? t.remove : t.add}
+          label={t.watchlist}
+          selected={fav}
           focusKey={`${id}-watchlist`}
           testID={`${id}-watchlist`}
           onPress={() => {
             onClose();
-            toggle(title);
+            toast(user.toggleFavourite(title.id, { title }) ? t.added : t.removed);
             onDone?.('watchlist');
           }}
         />
         {title.type === 'movie' ? (
           <Line
-            icon={watched ? 'eye-off' : 'check'}
-            label={watched ? t.unwatched : t.watched}
+            icon="eye"
+            label={t.watched}
+            selected={watched}
             focusKey={`${id}-watched`}
             testID={`${id}-watched`}
             onPress={() => {
               onClose();
               user.setWatched(title.id, !watched, { title });
-              toast(watched ? t.markedUnwatched : t.markedWatched);
               onDone?.('watched');
             }}
           />
@@ -164,8 +161,9 @@ export function CardMenu({
         />
         {onDismiss ? (
           <Line
-            icon="eye-off"
+            icon="close"
             label={t.dismiss}
+            a11y={t.dismissSaid}
             focusKey={`${id}-dismiss`}
             testID={`${id}-dismiss`}
             onPress={onDismiss}

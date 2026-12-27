@@ -5,9 +5,8 @@ import { View } from 'react-native';
 import { communityAddons, foldText, type CommunityAddon } from '@monktv/sources';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { EmptyState, Group, Line, Text, TextField, useUi } from '../../ui';
+import { EmptyState, Group, Line, Pulse, Skel, Text, TextField, setFocus, useUi } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
-import { reasonOf } from '../../state/sources';
 import { Page } from './controls';
 import { strings } from './strings';
 
@@ -18,15 +17,17 @@ export function CommunityPage(): ReactElement {
   const t = useStrings(strings);
   const u = useUi();
   const [list, setList] = useState<CommunityAddon[] | undefined>();
-  const [failed, setFailed] = useState<string | undefined>();
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [query, setQuery] = useState('');
   useEffect(() => {
     const ctl = new AbortController();
-    communityAddons(ctl.signal).then(setList, (e: unknown) => {
-      if (!ctl.signal.aborted) setFailed(t.errors[reasonOf(e)]);
+    setFailed(false);
+    communityAddons(ctl.signal).then(setList, () => {
+      if (!ctl.signal.aborted) setFailed(true);
     });
     return () => ctl.abort();
-  }, [t]);
+  }, [tries]);
   useInitialFocus('community-search');
   // Every word typed, in its name or what it says of itself.
   const shown = useMemo(() => {
@@ -51,13 +52,29 @@ export function CommunityPage(): ReactElement {
         {t.communityNote}
       </Text>
       {failed ? (
-        <Text variant="body" testID="community-error">
-          {failed}
-        </Text>
+        <EmptyState
+          icon="addon"
+          title={t.communityFailed}
+          action={{
+            label: t.retry,
+            focusKey: 'community-retry',
+            testID: 'community-retry',
+            onPress: () => {
+              // The button goes: the remote waits on the search.
+              void setFocus('community-search');
+              setTries((n) => n + 1);
+            },
+          }}
+          inline
+          small
+          testID="community-error"
+        />
       ) : !list ? (
-        <Text variant="body" tone="ash">
-          {t.checking}
-        </Text>
+        <Pulse testID="community-loading">
+          {[0, 1, 2].map((i) => (
+            <Skel key={i} w="100%" h={u.size(64, 104)} r={u.radius.panel} style={{ marginBottom: u.size(8, 12) }} />
+          ))}
+        </Pulse>
       ) : shown.length ? (
         <Group>
           {shown.map((a, i) => (
@@ -65,6 +82,7 @@ export function CommunityPage(): ReactElement {
               key={a.url}
               label={a.name}
               note={a.description}
+              noteLines={2}
               value={a.setup ? t.tags.setup : undefined}
               chevron
               focusKey={`community-${i}`}

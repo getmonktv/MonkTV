@@ -379,11 +379,12 @@ export function Gestures({
             ]}
           >
             <Icon name="forward" size={18} color={media.bone} />
-            <Text variant="caption" style={styles.pillText}>
-              {fast === 'kept' ? t.fastKept : t.fast}
+            <Text variant="caption" style={[styles.pillText, { marginRight: 8 }]}>
+              2×
             </Text>
+            <Icon name={fast === 'kept' ? 'close' : 'chevron-up'} size={16} color={media.ash} />
             {fast === 'held' ? (
-              <Text variant="caption" tone="ash" style={{ marginLeft: 8 }}>
+              <Text variant="caption" tone="ash" style={{ marginLeft: 4 }}>
                 {t.fastHint}
               </Text>
             ) : null}
@@ -442,8 +443,8 @@ function Ripple({ size, children }: { size: number; children: ReactElement[] }):
 }
 
 /** The gestures, told once: over the first video this profile plays on a touch screen, until a tap. Labelled as a tip
- *  that shows only this once; each side is drawn as the area a vertical slide uses (where the device lets the app set
- *  that level), the middle says what taps and sideways moves do. */
+ *  that shows only this once; each side is drawn as the area a vertical slide uses, between its two arrows (where the
+ *  device lets the app set that level), the middle says what taps and sideways moves do. */
 export function GestureGuide({
   live,
   seekable,
@@ -470,9 +471,6 @@ export function GestureGuide({
           <Icon name={icon} size={26} color={media.bone} />
         </View>
         <Text variant="label">{label}</Text>
-        <Text variant="caption" tone="ash" style={{ marginTop: 4, textAlign: 'center' }}>
-          {g.slide}
-        </Text>
         <View style={{ marginTop: 8 }}>
           <Icon name="chevron-down" size={18} color={media.ash} />
         </View>
@@ -520,9 +518,6 @@ export function GestureGuide({
         </View>
         <View style={{ alignItems: 'center' }}>
           <Text variant="label">{g.ok}</Text>
-          <Text variant="caption" tone="ash" style={{ marginTop: 2 }}>
-            {sh.tipOnce}
-          </Text>
         </View>
       </Pressable>
     </MotionView>

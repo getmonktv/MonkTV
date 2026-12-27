@@ -1,5 +1,5 @@
 // A short list whose rows the user puts in order, in place (sources' Play order, Home's rows). Each row is numbered.
-// Remote: OK held lifts the focused row ("Moving"), Up and Down carry it (the numbers follow), OK or Back drops it where
+// Remote: OK held lifts the focused row (two chevrons at its end), Up and Down carry it (the numbers follow), OK or Back drops it where
 // it is. Touch: a row held lifts and follows the finger; its number is a grip that drags at once; while a row is carried
 // the page scrolls only at its edges. One `onMove` per drop, never per step. Rows are keyed and focus-keyed by position
 // (`<prefix>-<pos>`), so a carried row's focus follows it to each new position. The rows are one block (ui/Group.tsx);
@@ -13,8 +13,8 @@ import { MotionView, useTo } from './motion';
 import { Rule, blockStyle, useRowFrame } from './Group';
 import { Focusable, setFocus } from './press';
 import { PageScrollContext } from './ScrollPage';
+import { Icon } from './Icon';
 import { SealNumber } from './SealNumber';
-import { Text } from './Text';
 import { color, motion, surface, useUi } from './theme';
 
 export interface ReorderListProps<T> {
@@ -30,7 +30,8 @@ export interface ReorderListProps<T> {
   onPress(item: T, pos: number): void;
   /** The row was dropped at `to` (a new position). */
   onMove(item: T, to: number): void;
-  words: { moving: string; up: string; down: string };
+  /** What assistive technology calls the two moves. */
+  words: { up: string; down: string };
   /** A row is dimmed (switched off): it keeps its place. */
   dim?(item: T): boolean;
   testID?: string;
@@ -288,10 +289,12 @@ function ReorderRowImpl<T>({
           <SealNumber n={pos + 1} size={badge} sealed={lifted} dim={dim} testID={`${key}-n`} />
         </View>
         <View style={{ flex: 1, minWidth: 0, paddingRight: pad }}>{p.renderBody(item, pos)}</View>
-        {lifted ? (
-          <Text variant="caption" tone="ash" style={{ marginRight: pad }} testID={`${key}-moving`}>
-            {p.words.moving}
-          </Text>
+        {/* A remote's keys while it is carried; a finger sees the row lift. */}
+        {lifted && !u.stacked ? (
+          <View style={{ marginRight: pad }} testID={`${key}-moving`}>
+            <Icon name="chevron-up" size={u.size(18, 28)} color={color.ash} />
+            <Icon name="chevron-down" size={u.size(18, 28)} color={color.ash} />
+          </View>
         ) : null}
       </Focusable>
       {p.renderAside?.(item, pos)}

@@ -194,7 +194,7 @@ test.describe('TV size', () => {
     await openApp(page);
     await openSection(page, 'library');
     await page.getByTestId('library-watchlist').click();
-    await expect(page.getByTestId('library-empty')).toContainText('Your Watchlist is empty');
+    await expect(page.getByTestId('library-empty')).toContainText('No titles yet');
     // My lists: none yet; New list asks a name in a centred dialog.
     await page.getByTestId('library-lists').click();
     await expect(page.getByTestId('library-empty')).toContainText('No lists yet');
@@ -223,7 +223,6 @@ test.describe('TV size', () => {
     await expect(line).toContainText('Sunday films');
     await focusTo(page, 'title-picker-list-2', 'ArrowDown');
     await press(page, 'Enter', 1, 300);
-    await expect(page.getByText('Added to Sunday films')).toBeVisible();
     await expect(line).toHaveAttribute('aria-selected', 'true');
     await shot(page, 'L5-tv-picker');
     await press(page, 'Escape', 1, 400);
@@ -263,7 +262,7 @@ test.describe('TV size', () => {
     await shot(page, 'L6-tv-continue');
     // OK plays, as on Home (here: no source yet, so it says so).
     await press(page, 'Enter');
-    await expect(page.getByText('Add a source in Settings to watch.')).toBeVisible();
+    await expect(page.getByText('Add a source first')).toBeVisible();
     await expect(page.getByTestId('library-card-actions')).toHaveCount(0);
     // Menu: Home's menu, More info second; it opens the series on the episode's season.
     await press(page, 'm', 1, 400);
@@ -327,7 +326,7 @@ test.describe('phone', () => {
     await shot(page, 'L7-phone-continue');
     // A tap plays (no source yet: it says so).
     await page.getByTestId('library-cell-1').click();
-    await expect(page.getByText('Add a source in Settings to watch.')).toBeVisible();
+    await expect(page.getByText('Add a source first')).toBeVisible();
     // Held: More info opens the film's page; Back to the Library.
     await holdTouch(page, 'library-cell-1');
     await expect(page.getByTestId('library-card-details')).toBeVisible();
@@ -340,7 +339,7 @@ test.describe('phone', () => {
     // Pulled down from its top: Search on My library, which finds what is in progress.
     await page.waitForTimeout(800);
     await pullDown(page, 400, 560);
-    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await expect(page.getByTestId('search-scope')).toHaveText('Library');
     await page.getByTestId('search-input').fill(names.film.slice(0, 6));
     await expect(page.getByTestId('card-search-row-lib-0')).toBeVisible();
     await page.getByTestId('menu-library').click();

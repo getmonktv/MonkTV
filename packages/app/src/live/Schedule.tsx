@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react
 import { useLatest } from '../nav/keys';
 import { ScrollView, View } from 'react-native';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
-import { formatDay, formatTime, useLang, useStrings, type Lang } from '../i18n';
+import { formatDay, formatSpan, formatTime, timeLeft, useLang, useStrings, type Lang } from '../i18n';
 import { useUser } from '../state';
 import {
   tabular,
@@ -286,9 +286,7 @@ function Panel({
   if (guide === undefined)
     return (
       <View style={box}>
-        <Text variant="body" tone="ash">
-          {t.guideLoading}
-        </Text>
+        <LineBar width="60%" />
       </View>
     );
   const onAir = !!p && p.start <= now && p.end > now;
@@ -304,16 +302,16 @@ function Panel({
         ? t.schedule.catchup
         : t.schedule.watchLive;
   const icon = onAir && playing ? 'expand' : keep ? 'recall' : 'play';
-  const when = p ? `${formatTime(p.start, lang)}–${formatTime(p.end, lang)}` : '';
+  const when = p ? formatSpan(p.start, p.end, lang) : '';
   const note = !p
     ? none
       ? t.noGuide
       : ''
     : onAir
-      ? `${when} · ${t.schedule.left.replace('{n}', String(programmeMinutesLeft(p, now)))}`
+      ? `${when} · ${timeLeft(programmeMinutesLeft(p, now), lang)}`
       : past
         ? `${when} · ${t.schedule.ended}`
-        : t.schedule.startsAt.replace('{time}', formatTime(p.start, lang));
+        : when;
   return (
     <View style={box} testID="schedule-panel">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -332,12 +330,6 @@ function Panel({
       {p && description ? (
         <Text variant="body" tone="ash" numberOfLines={4} style={{ marginTop: u.size(4, 8) }}>
           {description}
-        </Text>
-      ) : null}
-      {past && !keep ? (
-        <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
-          {/* The guide goes back a little further than what the channel still keeps. */}
-          {(row.channel.catchupDays ?? 0) > 0 ? t.schedule.gone : t.schedule.noCatchup}
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', marginTop: s.gap }}>

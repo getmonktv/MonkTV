@@ -215,8 +215,8 @@ test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSub
   await addSource(page, `${stremio()}/catalog/manifest.json`);
   await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · 1 Home row', { timeout: 30_000 });
   await expect(page.getByTestId('src-1')).toHaveCount(0);
-  await expect(page.getByTestId('ext-0-status')).toContainText('Built-in · Subtitles');
-  await expect(page.getByTestId('ext-0-on')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('ext-0')).toContainText('Built-in · Subtitles');
+  await expect(page.getByTestId('ext-0')).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'S9-sources-builtin');
   await playFromSources(page);
   await expectVideoPlays(page, 1);
@@ -232,8 +232,8 @@ test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSub
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
   // Switched off: kept, and nothing more is asked of it.
   await openSources(page);
-  await page.getByTestId('ext-0-on').click();
-  await expect(page.getByTestId('ext-0-on')).toHaveAttribute('aria-checked', 'false');
+  await page.getByTestId('ext-0').click();
+  await expect(page.getByTestId('ext-0')).toHaveAttribute('aria-checked', 'false');
   await expect.poll(() => getKv(page, 'app:addons')).toEqual({ 'builtin-opensubtitles': false });
   const before = subs.length;
   // The same title again: its last used stream heads the Sources panel.
@@ -322,7 +322,7 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   await expect(page.getByTestId('pin-dialog')).toBeVisible();
   await page.getByTestId('pin-input').fill('1111');
   await page.getByTestId('pin-ok').click();
-  await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
+  await expect(page.getByTestId('pin-dialog')).toContainText('Wrong PIN');
   await shot(page, 'S7-pin-wrong');
   await page.getByTestId('pin-input').fill('2468');
   await page.getByTestId('pin-ok').click();
@@ -359,6 +359,13 @@ test('S8. before its first sync a panel is never "not found": the title page say
   // Play: nothing to open yet, and the player says why.
   await page.getByTestId('title-play').click();
   await expect(page.getByTestId('player-error')).toContainText('Your source is still loading');
+  // To search again is offered first.
+  await expect(
+    page
+      .locator('[data-testid^="player-"][role="button"]')
+      .filter({ hasText: /Try again|Other sources/ })
+      .first(),
+  ).toHaveText('Try again');
   await shot(page, 'S8-play-not-ready');
   await page.getByTestId('player-other').click();
   await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
@@ -503,16 +510,16 @@ test('S12. Sources: no sources, Extras still shown; only extras on, Play says to
   await openApp(page);
   await openSources(page);
   await expect(page.getByTestId('src-play-empty')).toContainText('No sources yet');
-  await expect(page.getByTestId('ext-0-status')).toContainText('Built-in · Subtitles');
+  await expect(page.getByTestId('ext-0')).toContainText('Built-in · Subtitles');
   await shot(page, 'S12-empty-tv');
   // A subtitles-only add-on joins Extras: Play still has nothing to play from.
   await addSource(page, `${stremio()}/opensubs/manifest.json`);
   await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · Subtitles', { timeout: 30_000 });
-  await expect(page.getByText('Added to Extras · Subtitles')).toBeVisible();
+  await expect(page.getByText('Source added')).toBeVisible();
   await expect(page.getByTestId('src-play-empty')).toBeVisible();
   await page.getByTestId('menu-home').click();
   await page.getByTestId('home-play').click();
-  await expect(page.getByText('Add a source in Settings to watch.')).toBeVisible();
+  await expect(page.getByText('Add a source first')).toBeVisible();
   expect((await stats()).streamOpens).toBe(0);
 });
 
@@ -532,7 +539,7 @@ test('S13. TV: OK held lifts a Play order row, Down carries it, Back drops it th
   await page.keyboard.down('Enter');
   await page.waitForTimeout(800);
   await page.keyboard.up('Enter');
-  await expect(page.getByTestId('src-0-moving')).toContainText('Moving');
+  await expect(page.getByTestId('src-0-moving')).toBeVisible();
   await press(page, 'ArrowDown', 1, 300);
   await expect.poll(() => focusedTestId(page)).toBe('src-1');
   await expect(page.getByTestId('src-1-moving')).toBeVisible();
@@ -565,7 +572,7 @@ test('S15. an add-on to set up first: Set up instead of its switch, its page ope
 }) => {
   await openApp(page);
   await addSource(page, `${stremio()}/config/manifest.json`);
-  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Needs setup', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Movies · Series', { timeout: 30_000 });
   const setUp = page.getByTestId('src-0-on');
   await expect(setUp).toContainText('Set up');
   await setUp.click();
@@ -597,7 +604,7 @@ test('S16. a big panel syncing says how far it is: count and percentage on its r
   await addSource(page, panelLink('scale=huge;drip=1500'));
   await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
   await openSources(page);
-  const counted = /Channels \d{1,3}(,\d{3})+ · \d+%/;
+  const counted = /\d+% · Channels \d{1,3}(,\d{3})+/;
   await expect(page.getByTestId('src-0-status')).toHaveText(counted, { timeout: 60_000 });
   const first = await page.getByTestId('src-0-status').innerText();
   await expect(page.getByTestId('src-0-status-bar')).toBeVisible();
@@ -673,21 +680,22 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   // A panel: its own guide (xmltv.php), some channels of all.
   await waitSynced(page, 0);
   await openSourcePage(page, 0);
-  await expect(status).toHaveText(/^From the provider · [\d,]+ of [\d,]+ channels · until \w{3} \d+ \w{3}$/);
-  await expect(page.getByTestId('src-guide')).toContainText('Automatic');
+  await expect(status).toHaveText(/^[\d,]+\/[\d,]+ channels · until \w{3} \d+ \w{3}$/);
+  await expect(page.getByTestId('src-guide')).toContainText('Provider');
   await shot(page, 'S17-guide-panel');
   // A playlist with url-tvg in its header.
   await addSource(page, `${mock()}/lists/bom-crlf.m3u`);
   await waitSynced(page, 1);
   await openSourcePage(page, 1);
-  await expect(status).toHaveText(/^From the playlist · /);
+  await expect(status).toHaveText(/ channels? · until /);
+  await expect(page.getByTestId('src-guide')).toContainText('Playlist');
   // A playlist without any guide: its page and its row say so.
   await addSource(page, `${mock()}/lists/plain.m3u`);
   await waitSynced(page, 2);
   await expect(page.getByTestId('src-2-status')).toContainText('No guide');
   await shot(page, 'S17-rows');
   await openSourcePage(page, 2);
-  await expect(status).toHaveText('This playlist has no guide');
+  await expect(status).toHaveText('No guide');
   await expect(page.getByTestId('src-guide')).toContainText('None');
   await shot(page, 'S17-guide-none');
   // A link of the user's that is not there: why, and the link row says it is the user's.
@@ -695,8 +703,8 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await expect(page.getByTestId('guide-reset')).toHaveCount(0);
   await page.getByTestId('guide-input').fill(`${mock()}/lists/missing.xml`);
   await page.getByTestId('guide-save').click();
-  await expect(status).toHaveText('Your guide link: nothing at that address', { timeout: 60_000 });
-  await expect(page.getByTestId('src-guide')).toContainText('Custom');
+  await expect(status).toHaveText('Link not found', { timeout: 60_000 });
+  await expect(page.getByTestId('src-guide')).toContainText('Yours');
   await shot(page, 'S17-guide-broken');
   // With only that playlist on, TV says its guide did not load and takes the remote to its guide link.
   for (const pos of [0, 1]) {
@@ -705,14 +713,14 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
     await page.getByTestId('src-use').click();
   }
   await page.getByTestId('menu-tv').click();
-  await expect(page.getByTestId('tv-no-guide')).toContainText('The programme guide of Mock Plain TV did not load.');
+  await expect(page.getByTestId('tv-no-guide')).toContainText('Guide not loaded');
   await shot(page, 'S17-tv-banner', false);
   // By remote: from the categories into the guide, then Up reaches the banner's button.
   await quiet(page);
   await press(page, 'ArrowRight', 1, 300);
   for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'tv-open-sources'; i++) await press(page, 'ArrowUp', 1, 300);
   expect(await focusedTestId(page)).toBe('tv-open-sources');
-  await expect(page.getByTestId('tv-open-sources')).toContainText('See why');
+  await expect(page.getByTestId('tv-open-sources')).toContainText('Details');
   await press(page, 'Enter', 1, 400);
   await expect(page.getByTestId('src-page')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe('src-guide');
@@ -722,7 +730,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   // A phone shows it over a category's channels.
   await page.getByTestId('menu-tv').click();
   await page.getByText('All channels').first().click();
-  await expect(page.getByTestId('tv-no-guide')).toContainText('did not load');
+  await expect(page.getByTestId('tv-no-guide')).toContainText('Guide not loaded');
   await shot(page, 'S17-tv-banner-phone', false);
   expect((await stats()).streamOpens).toBe(0);
 });
@@ -758,10 +766,11 @@ for (const mode of ['light', 'dark'] as const) {
       await saveSettings(page, { mode }, ['app:home:heroes']);
       await expect(page.getByTestId('home-play')).toBeVisible();
       await addPanel(page);
-      await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+      await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
       await resetStats();
       await openSourcesSheet(page, device === 'tv');
       // What the panel says of its films (get_vod_info): API calls only, no stream.
+      await expect(page.getByTestId('title-src-0-0')).toBeVisible();
       const s = await stats();
       expect(s.apiByAction.get_vod_info ?? 0).toBeGreaterThan(0);
       expect(s.streamOpens).toBe(0);
@@ -804,7 +813,7 @@ for (const mode of ['light', 'dark'] as const) {
       });
       await addSource(page, `${stremio()}/simple/manifest.json`);
       await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-      await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+      await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
       await playFromSources(page);
       await expectVideoPlays(page, 1);
       await page.evaluate(() => document.querySelector('video')!.pause());
@@ -899,7 +908,7 @@ for (const device of ['phone', 'tv'] as const) {
     });
     await addSource(page, `${stremio()}/releases/manifest.json`);
     await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-    await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
     await playFromSources(page);
     await expectVideoPlays(page, 1);
     await page.evaluate(() => document.querySelector('video')!.pause());
@@ -962,7 +971,7 @@ test('S22. phone: the Subtitles panel stays where the finger leaves it: scrolled
   });
   await addSource(page, `${stremio()}/simple/manifest.json`);
   await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-  await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
   await playFromSources(page);
   await expectVideoPlays(page, 1);
   await page.evaluate(() => document.querySelector('video')!.pause());
@@ -1006,7 +1015,7 @@ for (const device of ['phone', 'tv'] as const) {
       });
       await addSource(page, `${stremio()}/simple/manifest.json`);
       await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-      await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+      await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
       await playFromSources(page);
       await expectVideoPlays(page, 1);
       await page.evaluate(() => document.querySelector('video')!.pause());
@@ -1062,7 +1071,7 @@ for (const device of ['phone', 'tv'] as const) {
       await expect(page.getByTestId('settings-subtitles')).toContainText('Italian');
       const second = page.getByTestId('settings-subtitles-second');
       await expect(second).toContainText('Second subtitle language');
-      await expect(second).toContainText('Used when the first is missing.');
+      await expect(second).toContainText('Used when the first is missing');
       await expect(second).toContainText('English');
       await expect(page.getByTestId('settings-subtitle-filter')).toContainText('Only my languages');
       await shot(page, `S23-settings-${day}`);
@@ -1072,11 +1081,11 @@ for (const device of ['phone', 'tv'] as const) {
       await expect(page.getByTestId('choice-it')).toHaveCount(0);
       await page.getByTestId('choice-fr').click();
       await expect(second).toContainText('French');
-      // Off: no subtitles, so no second language either.
+      // Off: no subtitles, so no second language and nothing to filter.
       await page.getByTestId('settings-subtitles').click();
       await page.getByTestId('choice-off').click();
       await expect(second).toHaveCount(0);
-      await expect(page.getByTestId('settings-subtitle-filter')).toBeVisible();
+      await expect(page.getByTestId('settings-subtitle-filter')).toHaveCount(0);
     });
   }
 }
@@ -1094,7 +1103,7 @@ test('S24. phone: only my languages with none of them answered shows every langu
   });
   await addSource(page, `${stremio()}/simple/manifest.json`);
   await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-  await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
   await playFromSources(page);
   await expectVideoPlays(page, 1);
   await page.evaluate(() => document.querySelector('video')!.pause());
@@ -1136,7 +1145,7 @@ test.describe('a touch tablet', () => {
     await openApp(page);
     await addSource(page, `${stremio()}/subtitles/manifest.json`);
     await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-    await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
     await playFromSources(page);
     await expectVideoPlays(page, 1);
     await page.evaluate(() => document.querySelector('video')!.pause());
@@ -1166,7 +1175,7 @@ for (const device of ['phone', 'tv'] as const) {
     await openApp(page);
     await addSource(page, `${stremio()}/subtitles/manifest.json`);
     await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
-    await expect(page.getByText(/^Added · /)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByText('Source added')).toHaveCount(0, { timeout: 10_000 });
     await playFromSources(page);
     await expectVideoPlays(page, 1);
     await page.evaluate(() => document.querySelector('video')!.pause());
@@ -1188,7 +1197,7 @@ for (const device of ['phone', 'tv'] as const) {
     // Subtitles: the stream's own files; tracks the file shows later (the engine finds them as it reads) arrive
     // while the panel is open and move nothing.
     await showHud(page);
-    if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('Subtitles off');
+    if (device === 'phone') await expect(page.getByTestId('player-subtitles')).toHaveText('Off');
     await page.getByTestId('player-subtitles').click();
     const subs = page.getByTestId('player-subtitles-sheet');
     await expect(page.getByTestId('player-sub-lang-1')).toContainText('English');
@@ -1209,7 +1218,7 @@ for (const device of ['phone', 'tv'] as const) {
       ])
         v.addTextTrack('subtitles', label, lang);
     });
-    await expect(page.getByTestId('player-fresh')).toHaveText('3 new · Show');
+    await expect(page.getByTestId('player-fresh')).toHaveText('3 new');
     expect(await rows()).toEqual(before);
     await shot(page, name('subtitles-new'));
     await page.getByTestId('player-fresh').click();
@@ -1263,8 +1272,9 @@ for (const device of ['phone', 'tv'] as const) {
     await page.getByTestId('player-playback').click();
     const gear = page.getByTestId('player-playback-sheet');
     await expect(page.getByTestId('player-fit')).toBeVisible();
-    await expect(page.getByTestId('player-autoplay')).toBeVisible();
     await expect(page.getByTestId('player-auto-skip')).toBeVisible();
+    // A film has no next episode.
+    await expect(page.getByTestId('player-autoplay')).toHaveCount(0);
     await expect(gear).not.toContainText('Speed');
     await expect(
       gear.locator('[data-testid^="player-speed"], [data-testid*="delay"], [data-testid^="player-sub"]'),

@@ -65,7 +65,7 @@ test.describe('pages', () => {
       // and the catalog has no such title either.
       await expect(page.getByTestId('search-scope')).toHaveCount(0);
       await page.getByTestId('search-input').fill('Sport');
-      await expect(page.getByTestId('search-note')).toHaveText('No results for “Sport”.', { timeout: 20_000 });
+      await expect(page.getByTestId('search-note')).toHaveText('No results', { timeout: 20_000 });
     };
     await check();
     await shot(page, 'SET8b-search-hidden');
@@ -128,7 +128,7 @@ test.describe('pages', () => {
       new RegExp(browseNext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     );
     await page.getByTestId('search-input').fill('Quartz');
-    await expect(page.getByTestId('search-note')).toHaveText('No results for “Quartz”.', { timeout: 20_000 });
+    await expect(page.getByTestId('search-note')).toHaveText('No results', { timeout: 20_000 });
     await expect(page.locator(quartzCards)).toHaveCount(0);
     await shot(page, 'SET20-phone-search');
     await page.getByTestId('search-input').fill('');

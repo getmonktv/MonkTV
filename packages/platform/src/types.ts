@@ -409,8 +409,8 @@ export interface Speech {
 export interface PhoneForm {
   title: string;
   fields: readonly { id: string; label: string; secret?: boolean; url?: boolean }[];
-  /** The page's wording: what to do, its button, and what it says once the TV has the values or not. */
-  texts: { hint: string; send: string; sent: string; failed: string };
+  /** The page's wording: its button, and what it says once the TV has the values or not. */
+  texts: { send: string; sent: string; failed: string };
 }
 
 /** The phone side of a form, open: its address (the app shows it as a QR code). */

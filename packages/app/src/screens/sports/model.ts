@@ -349,6 +349,12 @@ function sideOf(pos = ''): number {
   return 2;
 }
 
+/** "Postponed", "Cancelled"…: what an event with no result is, in the words for a game or for a race. */
+export const offOf = (
+  e: SportEvent,
+  t: Record<'off' | 'offAlone', Record<NonNullable<SportEvent['off']>, string>>,
+): string | undefined => e.off && (e.home ? t.off : t.offAlone)[e.off];
+
 export interface Spot {
   player: Player;
   /** 0 the team's own goal line, 1 the halfway line. */
@@ -385,11 +391,11 @@ export function spots(l: Lineup): Spot[] {
   const out: Spot[] = keeper ? [{ player: keeper, depth: 0.06, across: 0.5, room: 0.5 }] : [];
   lines.forEach((line, k) => {
     const depth = lines.length === 1 ? 0.55 : 0.28 + (k / (lines.length - 1)) * (0.87 - 0.28);
-    const room = 1 / (line.length + 1);
+    const room = 1 / line.length;
     line
       .slice()
       .sort((a, b) => sideOf(a.p.pos) - sideOf(b.p.pos) || a.i - b.i)
-      .forEach((f, j) => out.push({ player: f.p, depth, across: (j + 1) * room, room }));
+      .forEach((f, j) => out.push({ player: f.p, depth, across: (j + 0.5) * room, room }));
   });
   return out;
 }

@@ -9,7 +9,7 @@ import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type Scrol
 import type { Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
-import { episodeCode, formatRuntime, useLang } from '../../i18n';
+import { episodeCode, timeLeft, upcomingDate, useLang } from '../../i18n';
 import { nav, useKey, useLatest, type Params } from '../../nav';
 import { lru, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
@@ -74,7 +74,6 @@ import {
 import { showTitle, useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { ListPicker } from '../../shell/lists';
-import { useWatchlist } from '../../shell/watchlist';
 import { Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
 import { Header } from './Header';
 import {
@@ -416,7 +415,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     setSheet({
       kind: 'sources',
       ep,
-      subtitle: ep ? `${episodeCode(ep.season, ep.episode)}${name ? `  ${name}` : ''}` : undefined,
+      subtitle: ep ? `${episodeCode(ep.season, ep.episode)}${name ? ` · ${name}` : ''}` : undefined,
     });
   }, []);
   const pick = useCallback(
@@ -465,11 +464,10 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     if (b) user.setWatched(b.id, !user.get(b.id)?.watched, { title: b });
   }, []);
   const fav = !!entries[id]?.fav;
-  const toggleWatchlist = useWatchlist();
   const onFav = useCallback(() => {
     const b = latest.current.base;
-    if (b) toggleWatchlist(b);
-  }, [toggleWatchlist]);
+    if (b) user.toggleFavourite(b.id, { title: b });
+  }, []);
   const [picking, setPicking] = useState(false);
   const onLists = useCallback(() => setPicking(true), []);
   const onEpisodeWatched = useCallback((ep: EpisodeRef) => {
@@ -510,16 +508,19 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     return () => ctl.abort();
   }, [catalog, sagaId]);
   const sagaTitles = saga && saga.id === sagaId ? saga.titles : undefined;
-  // How big the saga is and when it ran, from its films already asked: "3 films · 2001–2003".
-  const sagaNote = useMemo(() => {
+  // The saga's name without TMDB's "Collection", then its size and years from its films already asked: "Harry Potter ·
+  // 8 films · 2001–2011" (a phone's line has no room for the years).
+  const sagaName = detail?.collection?.name.replace(/\s*[-–(]?\s*(collezione|collection)\)?$/i, '');
+  const sagaTitle = useMemo(() => {
     const years = (sagaTitles ?? []).map((x) => x.year).filter((y): y is number => !!y);
-    if (!sagaTitles || sagaTitles.length < 2 || !years.length) return undefined;
+    if (!sagaTitles || sagaTitles.length < 2 || !years.length) return sagaName ?? '';
     const from = Math.min(...years),
       to = Math.max(...years);
-    return t.sagaNote
+    const note = (u.stacked ? t.sagaSize : t.sagaNote)
       .replace('{n}', String(sagaTitles.length))
       .replace('{years}', from === to ? String(from) : `${from}–${to}`);
-  }, [sagaTitles, t]);
+    return `${sagaName} · ${note}`;
+  }, [sagaName, sagaTitles, u.stacked, t]);
   // Without the titles none of the sources has (Hide unavailable): a row shows once its answers are known.
   const avail = useAvailable();
   const sagaShown = sagaTitles && avail.shown(sagaTitles);
@@ -562,9 +563,9 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const r = target.resume;
     const left = r ? minutesLeft(r.position, r.duration) : undefined;
     return r && r.duration && left !== undefined
-      ? { fraction: r.position / r.duration, text: t.left.replace('{t}', formatRuntime(left)) }
+      ? { fraction: r.position / r.duration, text: timeLeft(left, lang, true) }
       : undefined;
-  }, [target, t]);
+  }, [target, lang]);
 
   // ── Drawing ──
   // Touch screens have no Back key on iOS. Phones: the button over the art, under the status bar, where it stays as the
@@ -627,12 +628,21 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
 
   // What Play plays ("Resume", "Resume S1 E2", "Play S1 E3"); the line above it says how much is left.
   const resume = target.resume;
+  const code = series && target.ep ? episodeCode(target.ep.season, target.ep.episode) : undefined;
   const playLabel =
     series && target.ep
-      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', episodeCode(target.ep.season, target.ep.episode))
+      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', code!)
       : resume
         ? t.continue
         : t.play;
+  // Everything out was seen: the next episode's day, in Play's place.
+  const airs =
+    target.ep &&
+    upcomingDate(
+      episodes?.find((e) => e.season === target.ep!.season && e.episode === target.ep!.episode)?.airDate ??
+        target.airDate,
+      lang,
+    );
   const castLoading = !detail && !failed;
   // The art: the card's backdrop until the detail answers (the same URL, warmed when the card was rested on or opened).
   // A poster only when the title has no backdrop: never a poster swapped for a backdrop once shown.
@@ -693,6 +703,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   frame={frame}
                   box={box}
                   playLabel={playLabel}
+                  code={code}
+                  airs={airs}
                   sources={count?.id === id ? count.n : undefined}
                   resume={resumeShown}
                   watched={watched}
@@ -781,7 +793,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   <Row
                     id="collection"
                     focusPrefix="title-collection"
-                    title={sagaNote ? `${detail.collection.name} · ${sagaNote}` : detail.collection.name}
+                    title={sagaTitle}
                     shape="poster"
                     items={sagaItems}
                     inset={u.gutter}

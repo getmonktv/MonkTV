@@ -179,7 +179,8 @@ export const TitleNote = memo(function TitleNote({
   const rested = focused || held;
   const none = useNone(date ? undefined : of, rested);
   useWarm(of, rested);
-  const label = date ?? (none ? t.none : undefined);
+  // Watched: the tick has its place, and says more.
+  const label = date ?? (none && !watched ? t.none : undefined);
   if (!label) return null;
   const { s, pad } = tickOf(u);
   const tick = watched ? s + pad : 0;

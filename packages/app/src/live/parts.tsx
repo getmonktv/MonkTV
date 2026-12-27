@@ -72,7 +72,7 @@ import {
   type RailEntry,
   type Rows,
 } from './model';
-import { strings } from './strings';
+import { strings, type LiveStrings } from './strings';
 
 export const sizes = themed((u) => ({
   /** Channel cell height (without u.focusRoom). */
@@ -537,7 +537,7 @@ export function GroupSheet({
       ) : (
         <View style={{ flex: 1 }}>
           <Text variant="body" tone="ash" testID="group-none">
-            {t.noCategoryMatch.replace('{q}', q.trim())}
+            {t.noCategoryMatch}
           </Text>
           <Pressable
             onPress={() => {
@@ -573,19 +573,14 @@ export function GroupSheet({
 }
 
 /** No channels: what to do, under the monk Still with his red Play (not an error); while a source syncs (its first
- *  channels are not stored yet), how far it is. */
+ *  channels are not stored yet), how far it is. With every category `hidden` (the source's id), where to show them. */
 export function EmptyLive({
-  title,
-  body,
-  addSource,
-  loading,
+  t,
+  hidden,
   testID,
 }: {
-  title: string;
-  body?: string | undefined;
-  addSource: string;
-  /** The title while a source syncs. */
-  loading: string;
+  t: LiveStrings;
+  hidden: string | undefined;
   testID: string;
 }): ReactElement {
   const { u, top, bottom } = useFrame();
@@ -607,9 +602,6 @@ export function EmptyLive({
         }}
         testID={testID}
       >
-        <Text variant="title" accessibilityRole="header" style={{ textAlign: 'center', marginBottom: u.size(16, 32) }}>
-          {loading}
-        </Text>
         <SyncNote testID="live-sync" />
       </View>
     );
@@ -625,17 +617,16 @@ export function EmptyLive({
     >
       <EmptyState
         mood="still"
-        title={title}
-        {...(body ? { body } : {})}
+        title={hidden ? t.allHidden : t.emptyTitle}
         {...(kids
           ? {}
           : {
               action: {
-                label: addSource,
-                icon: 'plus' as const,
+                label: hidden ? t.show : t.addSource,
+                icon: hidden ? ('eye' as const) : ('plus' as const),
                 focusKey: 'live-add',
                 testID: 'live-add',
-                onPress: () => openSettings({ page: 'add' }),
+                onPress: () => openSettings(hidden ? { page: 'groups', id: hidden } : { page: 'add' }),
               },
             })}
       />
@@ -807,11 +798,8 @@ export function MiniPlayer({
                     </Text>
                   </Pressable>
                 ) : (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                  <View style={{ marginTop: 14 }}>
                     <Busy size={u.size(40, 64)} disc after={0} />
-                    <Text variant="caption" tone="ash" style={{ marginLeft: 10 }}>
-                      {t.opening.replace('{name}', channelLabel(item.channel).name)}
-                    </Text>
                   </View>
                 )}
               </>
@@ -826,6 +814,11 @@ export function MiniPlayer({
             testID={`${testID}-video`}
           />
         )}
+        {plays && shown ? (
+          <View style={[{ position: 'absolute', left: 12, top: 10 }, pe.none]}>
+            <Chip label={t.live} tone="live" />
+          </View>
+        ) : null}
         {preview.waiting && plays ? (
           <View style={{ position: 'absolute', top: 10, alignSelf: 'center' }} testID={`${testID}-waiting`}>
             <Chip label={t.waiting} tone="note" />
@@ -837,7 +830,6 @@ export function MiniPlayer({
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 }}>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Chip label={t.live} tone="live" style={{ marginRight: 8 }} />
                   {num !== undefined ? (
                     <Text variant="body" tone="ash" style={{ marginRight: 6 }}>
                       {String(num)}
@@ -846,13 +838,11 @@ export function MiniPlayer({
                   <ChannelName name={item.channel.name} bold />
                 </View>
                 {onAir ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                    <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, marginRight: 8 }}>
+                  <View style={{ marginTop: 4 }}>
+                    <Text variant="caption" numberOfLines={1} style={{ marginBottom: 4 }}>
                       {onAir.title}
                     </Text>
-                    <View style={{ width: 56 }}>
-                      <Progress value={progressOf(onAir, now)} height={2} />
-                    </View>
+                    <Progress value={progressOf(onAir, now)} height={2} />
                   </View>
                 ) : null}
               </View>
@@ -979,7 +969,7 @@ export function NumberOverlay({
     name = found && found.digits === digits ? found.name : '';
   } else if (missing) {
     big = missing;
-    name = t.noNumber.replace('{n}', missing);
+    name = t.noNumber;
   } else if (zapping) {
     big = zapping.channel.number !== undefined ? String(zapping.channel.number) : '';
     name = channelLabel(zapping.channel).name;

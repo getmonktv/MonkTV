@@ -28,6 +28,8 @@ const styles = themed((u) => ({
 
 export interface ButtonProps extends PressOptions {
   label: string;
+  /** What a screen reader says, where the label is short ("S2 E5" beside the Play glyph). */
+  a11y?: string;
   icon?: IconName;
   /** Starts watching (Play, Resume, Play now): the Play glyph in the accent; Seal-filled under the remote's focus. */
   play?: boolean;
@@ -72,6 +74,7 @@ export function buttonLook(
 
 export const Button = memo(function Button({
   label,
+  a11y,
   icon,
   play,
   primary,
@@ -116,7 +119,7 @@ export const Button = memo(function Button({
       onPressOut={onPressOut}
       ripple="bounded"
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={a11y ?? label}
       testID={testID}
       aria-selected={selected}
       aria-disabled={disabled}
@@ -133,7 +136,7 @@ export const Button = memo(function Button({
           <Icon name={glyph} size={st.iconSize} color={look.glyph} />
         </View>
       ) : null}
-      <Text variant="button" numberOfLines={1} style={{ color: look.fg }}>
+      <Text variant="button" numberOfLines={1} style={{ color: look.fg, flexShrink: 1 }}>
         {label}
       </Text>
       <Ring u={u} radius={u.radius.control} on={focused} />

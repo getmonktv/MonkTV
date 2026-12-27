@@ -138,6 +138,8 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
     if (d) items[r.key] = cards(d);
   }
   const failed = ROWS.every((r) => data[r.key] === null);
+  // Every row answered and none has a title to show (Hide unavailable).
+  const none = ROWS.every((r) => data[r.key] === null || items[r.key]?.length === 0);
   // The first row with titles, once the rows before it answered (a failed one is skipped).
   const firstAt = firstRow(ROWS.length, (i) => (data[ROWS[i]!.key] === null ? [] : items[ROWS[i]!.key]));
   const first = firstAt >= 0 ? ROWS[firstAt]!.key : undefined;
@@ -199,6 +201,15 @@ export default function ServiceScreen({ params, saved, save }: ScreenProps<Param
             />
           </FocusGroup>
         </View>
+      ) : none ? (
+        <Text
+          variant="body"
+          tone="ash"
+          style={{ paddingHorizontal: u.gutter, marginTop: u.size(20, 40) }}
+          testID="service-empty"
+        >
+          {t.none}
+        </Text>
       ) : (
         ROWS.map((r) =>
           data[r.key] === null || (items[r.key] && !items[r.key]!.length) ? null : (

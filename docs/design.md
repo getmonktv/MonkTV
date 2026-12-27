@@ -383,9 +383,9 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   motion, Animations off and old TVs: a cut from off to Awake, then the fade
 - **First run** (`Setup.tsx`): three questions, then in. A new device opens on it, with no
   "Who's watching?", and every profile added later (from the picker or Settings › Profiles) answers the same: **Name**
-  ("What should I call you?", an added one "Who's joining?": the big field, Continue), **Avatar** ("Pick your
-  picture": the chosen picture large with the name under it, stamped as it changes, 1.15 → 1; the avatar rows) and
-  **List** ("Add your first source", or "Add one of your own" with "Already here: {names}" when global sources play:
+  ("What should I call you?", an added one "Who's joining?": the big field, Continue), **Avatar** ("Pick an avatar":
+  the chosen picture large with the name under it, stamped as it changes, 1.15 → 1; the avatar rows) and
+  **List** ("Add a source", with "Already here: {names}" when global sources play:
   the kind chooser's lines as Settings has them, then Later, or Start watching when sources are there). A kids
   profile has no List. One question a page, on the page ground (grain on Paper), no card around the answer, one
   primary button (a phone's in the bar on the keyboard). The monk 88/160 over each question: his ensō drawn by thirds
@@ -401,26 +401,27 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   without one, Drawing 64/112, "Opening"
 - **Trying the next source** (player, between candidates (`not-found`, `unsupported`, no answer)): One eye open with the
   ring turning, 29/48 (`trying-next`, no Play while the ring turns, so no Stone Play on the backdrop where it would
-  fall under 3), "{source} didn't play this. Trying {next}…" (Italian
-  in `strings.ts`). The next candidate opens at once; the line stays up to 3.5 s and is replaced by the next result.
+  fall under 3), "Trying {next}…" (Italian in `strings.ts`). The next candidate opens at once; the line stays up to
+  3.5 s and is replaced by the next result.
   After 3.5 s with the next one still opening: "Opening" and Drawing, the Play hidden at once. Never for `refused`,
   `unknown`, `busy` or `offline`: the walk stops there. The play store's `retry` (`{ from, at }`: the candidate that did not play
   and when the next started) says it; a `network` failure (no answer) moves the walk to the next source the same way
-- **Searching sources** (title's Sources sheet): the ring 40/64 over "Searching your sources: 2 of 5 done"; a group's
-  own Drawing 14/24
+- **Searching sources** (title's Sources sheet): the ring 40/64 over "2 of 5" (nothing with one source); a group's own
+  Drawing 14/24, no words
 - **Nothing found** (Search; Sources sheet; Browse grid): Search: the line only. Sheet: Still 48/72 with the
   red Play (not an error, as No sources) over the line. Grid: the line and [Reset], no mark
-- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before the line
+- **Catalogue failed** (Home and Browse's `catalogFailed` line): One eye open 29/48, Stone Play, before the line, then
+  [Try again]
 - **Buffering** (player): the ring only, Paper, 40/72, on a scrim disc 1.6 × the ring (64 pt / 116 px), the phone's
-  tap target kept; after 3 s "Waiting for the stream…" on the scrim
-- **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: the refused line, no mark
+  tap target kept; after 3 s "Waiting…" on the scrim
+- **MiniPlayer** (TV preview): opening: the ring only, 40/64, on the scrim disc; failed: its short line, no mark
 - **Busy lists** (`EpisodesSheet`, the profile being opened and every other wait not named here): the ring (`Busy`:
   the same ensō and arc, no face, as over video) 24/40, after 400 ms
 - **Playback error** (player failure card): One eye open 64/112, Stone Play; no red; the focused action fills as
   usual
 - **Account in use** (`InUseDialog`): One eye open 48/72, Stone Play, in its head
 - **Playing** (first frame): the opening mark (if shown) wakes and the Play stamps as the card fades
-- **Up Next** (`UpNext` card): no mark; Play now is Seal-filled when focused, with the Play glyph
+- **Up Next** (`UpNext` card): no mark; Play is Seal-filled when focused, with the Play glyph
 - **Success toast** ("Source added", "Row added", "PIN saved"): Awake 29/48 beside the text
 - **No-sources toast** (Home's Play with no source that can play, `no-sources`): Still 29/48 with the red Play, not
   an error
@@ -571,7 +572,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   4 px Paper edge, no tilt, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to
   live**: raised · solid, ring.
 - **SkipPill**: scrim pill, Paper label · solid; countdown fill: the label colour at 24 %.
-- **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Tap to unlock"): scrim pills,
+- **Touch gestures** (seek ripples, 2× pill, brightness and volume bars, scrub preview, "Unlock"): scrim pills,
   Paper text, line2 edges. **Number entry** (`NumberOverlay`): Allo 700 at display size, Paper on the scrim.
 - **Sheet / dialog**: surface + line edge, its title after the icon of the button that opens it (text colour; not on a page inside it), radius panel (sheets 24, iOS 26 glass 34), cover behind; under the title, in text2, what it acts on when that is one thing (Sources "For S2 E5 · Pilot", Episodes the series, Add to the title); the player's side
   sheets on wide screens and TVs have none (Sources included), so the picture shows what a choice does (iOS 26's glass keeps it); its channel list is the same panel inside the left edge, glass on iOS 26 too. A list of choices or a menu too long for it is cut through the middle of its last row
@@ -618,17 +619,18 @@ What each component adds to that model (rest · focus · selected; pressed and d
   periods; no boxes. Table: the two sides in text 700, the others text2.
 - **Person page** (a pushed page): the photo (radius poster, line edge; the whole 2:3 portrait on wide screens, a square
   on phones, its initial on stone without one), the name, the job in text colour (Actor, Director, by their department
-  and gender), then in text2 the dates and age ("12 March 1960 · 66 years old"; for someone who died both dates and
+  and gender), then in text2 the dates and age ("12 Mar 1960 · 66 years old"; for someone who died both dates and
   "aged 80", a date never broken inside) and the place of birth. Wide: the portrait on the left; beside it the name as
   the page's title (display), the job, dates, age and birthplace on one line, then up to 8 lines of the biography with
   no heading; name and photo are there while the rest loads. Phones: stacked and centred, the biography under its
   heading. Its first sentence in text colour, the rest text2. Then Known for and every title, newest first, as wide
   card rows.
 - **Saga row**: the title page's collection row's title is its name, then its size and years once its films are known
-  ("The Lord of the Rings · 3 films · 2001–2003"); sentence case, never spaced capitals.
+  ("The Lord of the Rings · 3 films · 2001–2003", no years on a phone; without the catalog's "Collection"); sentence
+  case, never spaced capitals.
 - **Type on your phone** (TV dialog, `PhoneInput`): the QR code on white left; on its right three numbered steps (Seal
-  numbers at rest: scan, fill in, tap Send), a caption that the phone must be on the TV's network (not a guest network
-  or a VPN), and the TV's address as an outline chip to compare with the page's.
+  numbers at rest: scan, fill in, tap Send), one caption ("Same network as the TV, no VPN. Page address:"), and the
+  TV's address as an outline chip to compare with the page's.
 - **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start
   big (bold tabular, a quarter of the art's height; "112–108" a size down) between the two crests, and under it the
   minute, the "PM" or the session; Live as the live chip; the caption is the sides over the competition · the channel
@@ -667,7 +669,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   phones. A dialog's buttons (`DialogActions`): on wide screens a row at the right, the main one last, under the
   field's right corner, where the remote's Down goes (centred when the monk speaks: the account in use, leaving); on
   phones one under the other, full width, the main one on top. The title page puts Play first, then the other actions; on touch Play and Sources
-  share a row, half each unless Play's words need more ("Riproduci S1 E1" stays on one line).
+  share a row, half each: Play's is the glyph and the episode's code ("▶ S1 E1"); an episode still to air puts a
+  calendar and its day there, with nothing to press.
 - **The title page opens complete**. Its first frame draws, in their final places, all that is known: the card's
   backdrop, the logo (or the name, decided once: never a name then a logo), the facts, Play and the actions; what comes
   later has a skeleton of its size (seasons, episodes, cast) or a reserved slot it fades into (the logo), so nothing
@@ -684,9 +687,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Card menus** (a held card, a held OK or the Menu key): a sheet on phones, a centred dialog elsewhere, titled with
   the title's name and year ("Dune · 2021"); what the card's tap does is not repeated. A Continue watching card (Home's row, the Library's
   section), whose tap plays: Start over (when it resumes), More info (the info icon and the billboard's words; second in
-  the menu; the title page complete, a series' on that episode's season), Watchlist, watched (films), Add to list…,
-  Remove from Continue watching (focused first on a remote). Every other title card, whose tap opens the title page:
-  Watchlist, watched, Add to list…. Search's results have no menu. Back from what the menu opened comes to the held
+  the menu; the title page complete, a series' on that episode's season), Watchlist, Watched (films), Lists, Remove
+  from here (focused first on a remote). Watchlist and Watched keep their name and are ticked while on. Every other
+  title card, whose tap opens the title page:
+  Watchlist, Watched, Lists. Search's results have no menu. Back from what the menu opened comes to the held
   card.
 - **Library**: the sections Watching, Watchlist, Favourites and Lists as a Segmented, short names that fit a phone's
   width whole (never scrolled sideways); it opens on Continue watching, and the nav entry keeps the section,
@@ -706,7 +710,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   user's order, its name a heading (the pinned copy's source too, once when its group follows), each in the order Play
   tries it (the source's best first: resolution, release, size; the last used, then a format the
   device only may play, then one it cannot): the list's order is the retry order, so no row is marked as the one Play
-  opens first. A row is the release name, then `Chip`s: Last used or Playing (strong), Maybe another title (outline), then the source's details (outline), always in this order:
+  opens first. A row is the release name, then `Chip`s: Last used or Playing (strong), Maybe another title (outline),
+  Not playable under a file this device cannot play (a press says why), then the source's details (outline), always in
+  this order:
   resolution, release, HDR or DV, video codec, audio and channels, languages, subtitles, container, size, bitrate.
   Only what the source says without opening a stream; nothing is guessed. Same rows on phones and TVs (the focus
   moves row by row). Settings › Playback's automatic pick ("When you press Play": lowest and highest quality, largest file; none by default)
@@ -714,14 +720,16 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **The player's panels** (`screens/player/Panels.tsx`): what
   plays has three controls, each opening only its own panel, and the gear the rest; each control lives in one place.
   On phones, under the bar, three text chips with an icon: the audio ("Italiano 5.1": its language and channels, shown
-  once any track is known, one too), the subtitles (the language that plays, else "Subtitles off"; once there are
-  some) and the speed ("1×", files of known length where the engine has it). On wide screens and TVs, three buttons in
+  once any track is known, one too), the subtitles (the language that plays, else "Off" beside the icon; once there
+  are some) and the speed ("1×", files of known length where the engine has it). On wide screens and TVs, three
+  buttons in
   the controls' row (Audio, Subtitles, Speed) open the same panels on the right, after a wider gap that parts what moves
   in time (play/pause) from what opens something; a touch tablet, which focuses no button
   to show its label, has the phone's chips under the bar instead. A panel's title says what it is and
   stays while its rows scroll; audio and subtitles are never in one list. **Its list is still while it is open**: the
   rows are taken when it opens, and tracks found later (mpv adds the file's and the add-ons' one by one) wait behind a
-  pill at the bottom, "3 new · Show", which takes them in; opening it again shows everything. It stays where the finger leaves it: only a key or a TV scrolls it. The focus and the check
+  pill at the bottom, "3 new", which takes them in; opening it again shows everything. It stays where the finger
+  leaves it: only a key or a TV scrolls it. The focus and the check
   start on what plays; only the rows in view are mounted (`FocusList`). A pick plays it and closes the panel.
   Rows (`screens/player/tracks.ts`): Lines with a note joined by " · ", named by their language in the app's
   language ("Italiano", "Inglese"), with the region or script that reads differently in brackets, so it sorts next to
@@ -763,8 +771,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
     look or delay.
 - **Settings › Audio and subtitles** (in place of Languages): Languages (Audio language, Subtitle language: the
   languages a video starts with, each a choice sheet; once subtitles have a language, Second subtitle language, "Used
-  when the first is missing", None or a language other than the first; with one, the switch Show both at once, which
-  shows it as a second line above the first where the device can; then the switch Only my languages), then Subtitle appearance: a sample line over the backdrop of the
+  when the first is missing", None or a language other than the first; with one, the switch Both languages at once,
+  which shows it as a second line above the first where the device can; then the switch Only my languages; both
+  switches only while subtitles have a language), then Subtitle appearance: a sample line over the backdrop of the
   last title Home showed, then size, colour, background and position (only those the engine can change). The app's
   language is in Appearance; Playback keeps the episodes, the stream check, trailers, the automatic pick and the quality filters.
 
@@ -830,19 +839,21 @@ What each component adds to that model (rest · focus · selected; pressed and d
   pressed state). No fixed waits; nothing heavy while a key is held. Nothing waits for an animation (`docs/motion.md`).
 - **A sync says how far it is** (with counts): wherever the app says a source is updating
   (its row in Sources, its page, TV before its channels, a title's Sources while its lists are not stored), one line
-  "Channels 120,345 / 300,000 · 40%" (the total only when known; bytes for the guide) over a thin progress bar, with
+  "40% · Channels 120,345" (bytes for the guide), the same while it downloads and while it is stored, over a thin
+  progress bar, with
   the turning ring beside the source's name, or beside the line on its page, whose title is the name
   (`ui/SyncProgress.tsx`).
-- **The guide says where it comes from.** A source's page says, in one line, whose guide it uses (the provider's, the
-  playlist's, the user's link), how many channels have programmes and until when, or that it has none, or why the
-  link failed. Adding a source never asks for a guide link: the source's own comes
+- **The guide says where it comes from.** A source's page says, in one line, how many channels have programmes and
+  until when ("25/294 channels · until Mon 28 Dec"), "No guide", or why the link failed ("Link not found"); whose
+  guide it is stands in the Guide link's value (Provider, Playlist, Yours). Adding a source never asks for a guide
+  link: the source's own comes
   by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
   its guide link.
 - **The next episode never interrupts.** Over an episode's credits (from the segment databases, else, or when theirs
   end past the file's end, its last 15 s when it lasts 5 min or more) it plays on, and a Next episode pill stands in
   Skip's place: alone and focused for 15 s with the HUD hidden (OK plays the next episode, Back hides it, every other
   key works as usual), then only with the HUD. Pressed, the episode left counts as watched. An episode still to air is
-  never offered. The Up Next card (Play now, the 10 s countdown, Cancel) opens only
+  never offered. The Up Next card (Play, the 10 s countdown, Cancel) opens only
   once the episode has ended, and only while it stays ended: played again later, it starts with no card.
 - **Picture in picture**: a button beside Playback (a phone's header, a wide screen's icon row) where the
   build can float the picture, never by itself, never on TVs. It toggles. In the browser the browser's own window,
@@ -852,7 +863,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   window's), back to the full window (also Esc) and stop at the top right; a press on the picture moves it, its
   bottom-right corner sizes it. Skipping and the next episode come there too, without the pointer: over an intro, a
   recap or the credits a compact Skip pill at the bottom right (beside the bar under the pointer; Next episode over
-  credits with a next one), and at the end Next episode in the middle with "Starts in 10 s"; the window stays small
+  credits with a next one), and at the end Next episode in the middle with "10 s"; the window stays small
   and the next episode plays in it. The browser's window has no room for
   it: the end brings the page back for the card.
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
@@ -861,16 +872,22 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 ## Words
 
-- Short, plain, in the user's language (English and Italian). Say what happened and what to do, never a code.
+- Short, plain, in the user's language (English and Italian). Say what happened, and what to do only when it is not
+  obvious; never a code.
+- **A symbol, a date or one word before a sentence.** "10 Jan" beside a calendar, not "Coming on 10 January"; "−37
+  min", "Off", "3 new", "40%"; a state is named ("Not updated", "Expired", "Wrong PIN"), not told. Nothing is said
+  twice in one view (a kind under a source of that name, a state beside its own switch). A line that must fit fits in
+  Italian at 360 dp, with room for real numbers; a date has its year only when it is another year's. A one-line text
+  has no full stop. What is drawn short is read whole by a screen reader (`a11y`)
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
 - A new state brings its line in both languages.
 - **Settings say what they do in their name**: a row's title names what it does in a few words ("Skip intros automatically",
   "Max quality", "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice
   opens a dialog. No note repeats what the name says. A note stays only for what the name cannot say and the user would
-  not guess: "Used when the first is missing." (second subtitle language), "It turns off again at every start." (adult
-  content with a PIN), "A source you pick yourself ignores these limits." (the automatic pick's section), "No adult
-  content and no settings." (kids profile). No hints under pickers or filters, no taglines, no "what this page is".
+  not guess: "Used when the first is missing" (second subtitle language), "Turns off at every start" (adult content
+  with a PIN), "A source you pick yourself ignores these limits" (the automatic pick's section), "No adult content, no
+  settings" (kids profile). No hints under pickers or filters, no taglines, no "what this page is".
   An empty state has its title and, only when it is not obvious, how to fill it in a few words ("Use the bookmark on a
   title's page."). A dialog keeps one line only where its action deletes something or is truly not obvious ("Its lists
   and sign-in are deleted from this device."). A credit the data's terms require is "Data: JustWatch". A setting has

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Credit, PersonDetail } from '@monktv/catalog';
-import { formatDate, plural, useLang, useStrings, type Lang } from '../../i18n';
+import { formatShortDate, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { useLatest, type Params } from '../../nav';
 import { lru } from '../../platform';
 import { perCatalog, useAvailable, useCatalog } from '../../state';
@@ -31,8 +31,8 @@ const keptOf = perCatalog(() => lru<number, PersonDetail>(10));
 /** Wide screens: the lines of the biography, which with the name end level with the portrait. */
 const BIO_LINES = 8;
 
-/** "12 May 1970" from an ISO date, kept on one line. */
-const day = (iso: string, lang: Lang): string => formatDate(iso, lang).replace(/ /g, '\u00a0');
+/** "12 Mar 1970" from an ISO date, kept on one line. */
+const day = (iso: string, lang: Lang): string => formatShortDate(iso, lang).replace(/ /g, '\u00a0');
 
 /** Whole years from one ISO date to another (today when `to` is missing). */
 function years(from: string, to?: string): number {
@@ -113,10 +113,10 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
 
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
-  // "12 March 1960 · 66 years old"; for someone who died, both dates and the age they reached ("aged 80").
+  // "12 Mar 1960 · 66 years old"; for someone who died, both dates and the age they reached ("aged 80").
   const life = person?.birthday
     ? person.deathday
-      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath[person.female ? 1 : 0])}`
+      ? `${day(person.birthday, lang)} – ${day(person.deathday, lang)} · ${plural(years(person.birthday, person.deathday), lang, t.agedAtDeath)}`
       : `${day(person.birthday, lang)} · ${plural(years(person.birthday), lang, t.age)}`
     : undefined;
   const job = person?.department ? t.departments[person.department]?.[person.female ? 1 : 0] : undefined;
@@ -195,7 +195,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
         {heading}
         {jobLine}
         {life ? (
-          <Text variant="caption" tone="ash" style={{ marginTop: 4 }} testID="person-born">
+          <Text variant="caption" tone="ash" style={{ marginTop: 4, textAlign: 'center' }} testID="person-born">
             {life}
           </Text>
         ) : null}

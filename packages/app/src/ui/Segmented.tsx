@@ -89,7 +89,8 @@ export function Segmented<T extends string>({
                     flex: 1,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    paddingHorizontal: hug ? u.size(14, 28) : u.size(4, 8),
+                    // The narrowest phones (320): the Library's four sections still fit whole.
+                    paddingHorizontal: hug ? (u.stacked && u.width < 360 ? 9 : u.size(14, 28)) : u.size(4, 8),
                     borderRadius: u.radius.control,
                   }}
                 >

@@ -16,7 +16,8 @@ From `@monktv/sources`:
 
 - `addSource(input, signal, replaceId?, twins?)`: detects and probes the link (API or playlist endpoints only) and
   saves it: `{ entry }`, `{ needs }` for what the user must still type, or `{ twin }` (nothing saved) when one of
-  `twins` is the same source behind another link (an add-on's manifest id, `entry.key`)
+  `twins` is the same source behind another link (an add-on's manifest id, `entry.key`). With `replaceId` the source keeps
+  its id, the user's guide link (unless the input has one) and their guide shift
 - `openSource(entry)`: the `Source` of a saved entry (loads its kind's code lazily)
 - `removeSource(id)`: stops its sync, wipes its secrets and stored data
 - `offersOf(entry)`: what it gives (video, channels, subtitles, rows…), with no request

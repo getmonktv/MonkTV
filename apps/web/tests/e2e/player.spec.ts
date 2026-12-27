@@ -63,7 +63,7 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
   expect((await stats()).inFlight.streams).toBe(1);
   // 3 s into the wait the user is told why the picture stands still.
   await expect(page.getByTestId('player-waiting')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId('player-waiting')).toHaveText('Waiting for the stream…');
+  await expect(page.getByTestId('player-waiting')).toHaveText('Waiting…');
   await shot(page, 'player-waiting');
 
   // 20 s without a picture: the stream is closed and the user is told, with Try again ready for OK.
@@ -134,15 +134,15 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await addPanel(page);
   // The mock's first series has two episodes.
   await playFirstEpisode(page, true);
-  // The end: the card, with Play now focused (no key spent on showing the HUD), counting from 10.
+  // The end: the card, with Play focused (no key spent on showing the HUD), counting from 10.
   const second = await endEpisode(page);
   const shownAt = Date.now();
   await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
-  await expect(page.getByTestId('player-upnext-countdown')).toHaveText(/^Starts in (10|9) s$/);
-  await expect(page.getByTestId('player-upnext')).toContainText('Next episode');
+  await expect(page.getByTestId('player-upnext-countdown')).toHaveText(/^(10|9) s$/);
+  await expect(page.getByTestId('player-upnext')).toContainText('Next');
   await expect(page.getByTestId('player-hud')).toHaveCount(0);
   await shot(page, 'player-upnext');
-  await expect(page.getByTestId('player-upnext-countdown')).toHaveText('Starts in 7 s', { timeout: 5000 });
+  await expect(page.getByTestId('player-upnext-countdown')).toHaveText('7 s', { timeout: 5000 });
   // At 0 it plays, never before.
   const opens = (await stats()).streamOpens;
   await expectEpisode(page, second);
@@ -272,12 +272,10 @@ test('Over the credits the episode plays on: Next episode in Skip’s place, not
 
 // ── Continue watching after an episode ends ──
 
-/** The first Continue watching card's caption line: "S1 E2 · Next episode" (no minutes left: it starts from 0). */
+/** The first Continue watching card offers `code`, the next episode (no minutes left: it starts from 0). */
 async function expectNextCard(page: Page, code: string): Promise<void> {
   const card = page.getByTestId('card-home-continue-0');
-  await expect(card.locator('div[dir="auto"]', { hasText: 'Next episode' }).last()).toHaveText(
-    `${code} · Next episode`,
-  );
+  await expect(card.locator('div[dir="auto"]', { hasText: code }).last()).toHaveText(code);
 }
 
 /** Back from a playing episode: the first press hides the HUD when it shows, the next reaches Home. */
@@ -366,7 +364,7 @@ test('Continue watching by remote: an ended episode leaves its next one, played 
   await press(page, 'ArrowDown', 1, 400);
   expect(await focusedTestId(page)).toBe('card-home-continue-0');
   // The hero follows the card: Play, not Resume, the next episode.
-  await expect(page.getByTestId('home-play')).toContainText(`Play · ${second}`);
+  await expect(page.getByTestId('home-play')).toContainText(`Play ${second}`);
   await shot(page, 'continue-next-tv');
   // OK plays it from its start, with one stream.
   let opens = (await stats()).streamOpens;
@@ -382,7 +380,7 @@ test('Continue watching by remote: an ended episode leaves its next one, played 
   // The hero's Play plays it from its start too.
   await press(page, 'ArrowUp', 1, 400);
   await expect.poll(() => focusedTestId(page)).toBe('home-play');
-  await expect(page.getByTestId('home-play')).toContainText(`Play · ${second}`);
+  await expect(page.getByTestId('home-play')).toContainText(`Play ${second}`);
   opens = (await stats()).streamOpens;
   await press(page, 'Enter', 1, 0);
   await expectEpisode(page, second);
@@ -452,7 +450,7 @@ test.describe('Player gestures on a phone', () => {
     await touch('touchStart', W / 2, H / 2);
     await expect.poll(async () => (await video()).rate).toBe(2);
     for (let i = 1; i <= 4; i++) await touch('touchMove', W / 2, H / 2 - 20 * i);
-    await expect(page.getByTestId('player-fast')).toContainText('2× kept');
+    await expect(page.getByTestId('player-fast')).toHaveAttribute('aria-label', /kept/);
     await touch('touchEnd');
     await page.waitForTimeout(300);
     expect((await video()).rate).toBe(2);

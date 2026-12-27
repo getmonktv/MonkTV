@@ -74,12 +74,11 @@ test('P1. TV keys: Xtream typed on the phone fills the form, Add adds it; the co
   await p.page.getByLabel('Username').fill(USER);
   await p.page.getByLabel('Password').fill(PASS);
   await p.page.getByRole('button', { name: 'Send to the TV' }).tap();
-  await expect(p.page.getByRole('status')).toHaveText('Sent. Check the TV.');
+  await expect(p.page.getByRole('status')).toHaveText('Sent');
   await shot(p.page, 'P1-phone-sent');
 
   // The TV: the dialog has gone, the fields are filled, Add has the focus; nothing was added yet.
   await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
-  await expect(page.getByText('Filled in from your phone')).toBeVisible();
   await expect(page.getByTestId('add-url')).toHaveValue(mock());
   await expect(page.getByTestId('add-user')).toHaveValue(USER);
   await expect(page.getByTestId('add-pass')).toHaveValue(PASS);

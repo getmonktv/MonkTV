@@ -15,7 +15,6 @@ import {
   filterGroups,
   groupRows,
   guideLine,
-  guideLink,
   isAddKind,
   noGuide,
   rowState,
@@ -38,7 +37,6 @@ describe('settings model', () => {
     expect(guideLine(undefined)).toBeUndefined();
     expect(guideLine({ from: 'panel', own: true, guide })).toEqual({
       key: 'ok',
-      from: 'panel',
       matched: 1240,
       channels: 1500,
       until: 2_000_000,
@@ -46,18 +44,13 @@ describe('settings model', () => {
     expect(guideLine({ from: 'none', own: false })).toEqual({ key: 'none' });
     expect(guideLine({ from: 'user', own: true, error: 'timeout', guide })).toEqual({
       key: 'failed',
-      from: 'user',
       error: 'timeout',
       kept: 5,
     });
     expect(guideLine({ from: 'user', own: false, error: 'not-found' })).toEqual({
       key: 'failed',
-      from: 'user',
       error: 'not-found',
     });
-    expect(guideLink({ from: 'user', own: true, guide })).toBe('user');
-    expect(guideLink({ from: 'panel', own: true, error: 'format' })).toBe('own');
-    expect(guideLink({ from: 'none', own: false })).toBe('none');
     expect(
       [undefined, { from: 'none', own: false } as const, { from: 'panel', own: true, guide } as const].map(noGuide),
     ).toEqual([false, true, false]);
@@ -167,10 +160,10 @@ describe('settings model', () => {
   it('labels the guide time shift', () => {
     expect(shiftLabel(0, 'Nessuno')).toBe('Nessuno');
     expect(shiftLabel(30, 'None')).toBe('+30 min');
-    expect(shiftLabel(-30, 'None')).toBe('-30 min');
+    expect(shiftLabel(-30, 'None')).toBe('−30 min');
     expect(shiftLabel(60, 'None')).toBe('+1 h');
     expect(shiftLabel(90, 'None')).toBe('+1 h 30 min');
-    expect(shiftLabel(-720, 'None')).toBe('-12 h');
+    expect(shiftLabel(-720, 'None')).toBe('−12 h');
     expect(SHIFT_STEPS.length).toBe(49);
     expect(SHIFT_STEPS[0]).toBe(-720);
     expect(SHIFT_STEPS[24]).toBe(0);

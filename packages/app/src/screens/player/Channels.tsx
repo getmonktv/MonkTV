@@ -17,6 +17,7 @@ import { useKey, useLatest } from '../../nav';
 import { player } from '../../play';
 import { useFrame } from '../../shell/screen';
 import {
+  Busy,
   font,
   FocusGroup,
   FocusList,
@@ -248,7 +249,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
 
   const label = entry?.label ?? t.viewChannels;
   const list = !data.loaded ? (
-    <Note text={t.loading} />
+    <Waiting />
   ) : rows.length ? (
     <FocusList
       key={railId}
@@ -437,6 +438,13 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   );
 }
 
+/** What a list still loads. */
+const Waiting = (): ReactElement => (
+  <View style={{ alignItems: 'center', paddingTop: 24 }}>
+    <Busy size={40} />
+  </View>
+);
+
 function Note({ text }: { text: string }): ReactElement {
   const u = useUi();
   return (
@@ -590,7 +598,7 @@ function Programmes({
         </View>
         <View style={{ flex: 1, marginLeft: u.px(12) }}>
           {guide === undefined ? (
-            <Note text={t.guideLoading} />
+            <Waiting />
           ) : none ? (
             <Note text={t.noGuide} />
           ) : !progs.length ? (

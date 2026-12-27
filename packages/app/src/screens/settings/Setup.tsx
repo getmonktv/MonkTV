@@ -167,9 +167,7 @@ export function SetupPage({
         : s.nameTitle
       : step === 'avatar'
         ? s.avatarTitle
-        : shared.length
-          ? s.listTitleMore
-          : s.listTitle;
+        : s.listTitle;
   const help =
     step === 'list' && shared.length
       ? s.listShared.replace('{names}', shared.map((e) => e.name).join(' · '))

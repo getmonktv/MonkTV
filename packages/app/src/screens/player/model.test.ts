@@ -112,15 +112,17 @@ describe('error actions', () => {
     expect(actionsFor('unknown', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
     expect(actionsFor('unknown-shared', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
   });
-  it('an account in use offers an explicit retry and other sources', () => {
-    expect(actionsFor('in-use', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
+  it('a search that did not finish offers to search again first', () => {
+    expect(actionsFor('not-ready', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
+    expect(actionsFor('not-searched', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
   });
   it('an unsupported format only offers other sources', () => {
     expect(actionsFor('unsupported', { other: true, retry: true })).toEqual(['other', 'back']);
     expect(actionsFor('unsupported', { other: false, retry: true })).toEqual(['back']);
   });
-  it('without sources it goes to settings', () => {
-    expect(actionsFor('no-sources', { other: false, retry: false })).toEqual(['settings', 'back']);
+  it('without a source that has it, one can be added', () => {
+    expect(actionsFor('no-sources', { other: false, retry: false })).toEqual(['add', 'back']);
+    expect(actionsFor('nothing-found', { other: true, retry: true })).toEqual(['add', 'back']);
   });
   it('a channel that is gone can be tried again', () => {
     expect(actionsFor('not-found', { other: false, retry: true })).toEqual(['retry', 'back']);
@@ -263,9 +265,9 @@ describe('Playback sheet steppers', () => {
     expect(step(-10, -1, AUDIO_DELAY)).toBe(-10);
   });
   it('shows delays with a sign', () => {
-    expect(delayText(0)).toBe('0 s');
-    expect(delayText(0.3)).toBe('+0.3 s');
-    expect(delayText(-1.25)).toBe('−1.25 s');
+    expect(delayText(0, 'en')).toBe('0 s');
+    expect(delayText(0.3, 'en')).toBe('+0.3 s');
+    expect(delayText(-1.25, 'it')).toBe('−1,25 s');
   });
 });
 

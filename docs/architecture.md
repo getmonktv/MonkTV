@@ -624,7 +624,7 @@ versions.
   the field (`scope`, `cat`, `catName` params; never `type`, which names a stack); Search's button (the rail's, the
   bar's, the system's search tab: `openSection`) and `openSearch` by default start it on everything; pressed on a
   scoped Search the button drops the scope and keeps the query (`unscopeSearch`, which Search registers with
-  `useUnscope`). A page's scope is `entryScope` (Library: My library; TV: Channels; Movies / Series / a phone's
+  `useUnscope`). A page's scope is `entryScope` (Library: Library; TV: Channels; Movies / Series / a phone's
   Browse: the type; anything else everything); a page publishes a finer one with `useSearchScope` (Browse's side, a
   phone's TV category page), read from
   `nav.top()` by `scopeHere` (the pull-down). Every search runs whatever the scope (catalog, people, channels,
@@ -642,7 +642,8 @@ versions.
   hero art); on a phone it runs under the status bar with Back over it, a TV has no Back button. The actions are
   `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills solid (Seal for what plays) and
   shows its name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
-  label says what it plays ("Resume S2 E5", "Play S1 E3").
+  label says what it plays ("Resume S2 E5", "Play S1 E3"; a phone draws the code alone beside the glyph), or the day
+  the next episode comes out.
 - **Opening a title** (drawn from what is in memory, then merged): `state/app.ts` `warmTitle` is
   called for the title the user rests on (`ui/Poster.tsx` `TitleNote`: a card focused at rest, or held by a finger
   80 ms, `HeldCell` in grids; a fling never) and by `openTitle` at the press, which every screen reaches through
@@ -684,13 +685,13 @@ versions.
   the kit's created `pe` (`ui/theme.ts`), as the menu, the player and the guide do.
 - **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
-  are Settings' Home rows). "Add to list" (`shell/lists.tsx`) ticks every list holding the
+  are Settings' Home rows). "Lists" (`shell/lists.tsx`) ticks every list holding the
   title and stays open; from the title page and the card actions.
 - **Library** (`screens/library`): Continue watching (first, the section it opens on), Watchlist, Favourites and My
   lists (covers; held or Menu: Rename, Delete). No request. Continue watching is `user.continueWatching(Infinity)`
   drawn as Home's row (`shell/continue.tsx`: its cards, `ContinueMenu`; `ui` `WideCell` in the grid); a tap plays
   (`useStartTitle`). Sort and Movies / Series work on the other sections' titles (`model.ts`); they live in the nav
-  entry. Its search is Search's My library scope (`libraryMatches` in `search/model.ts`: every word typed, over
+  entry. Its search is Search's Library scope (`libraryMatches` in `search/model.ts`: every word typed, over
   Continue watching and every list).
 - **Card actions** (`shell/CardMenu.tsx`): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over

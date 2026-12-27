@@ -38,7 +38,7 @@ import {
   type Programme,
   type Source,
 } from '@monktv/sources';
-import { formatNumber, formatRuntime, formatTime, plural, useLang, useStrings } from '../../i18n';
+import { formatNumber, formatSpan, formatTime, plural, timeLeft, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, useLatest, type Params } from '../../nav';
 import { cannotPlay, player, playStrings, usePlay } from '../../play';
 import { platform } from '../../platform';
@@ -95,6 +95,7 @@ import {
 } from '../../ui';
 import {
   nowSec,
+  favouriteKeys,
   playLive,
   playsAlready,
   startLive,
@@ -147,6 +148,7 @@ import {
   BAR_H,
   RowCell,
   EmptyLive,
+  LineBar,
   LogoPlate,
   MiniPlayer,
   NumberOverlay,
@@ -925,7 +927,7 @@ function Channels({
         />
       ) : lockAsk ? (
         <PinDialog
-          title={t.lock[lockAsk.kind]}
+          title={t.lock.enter}
           check={profiles.now().pin ?? ''}
           onClose={() => setLockAsk(undefined)}
           onDone={() => {
@@ -1040,15 +1042,7 @@ function Channels({
   }
   if (!rail.length) {
     const hidden = data.sources.find((d) => d.list.count && !all.of.get(d.source.entry.id)?.count);
-    return (
-      <EmptyLive
-        title={lt.emptyTitle}
-        body={hidden ? lt.allHidden.replace('{source}', hidden.source.entry.name) : undefined}
-        addSource={lt.addSource}
-        loading={lt.loading}
-        testID="screen-tv"
-      />
-    );
+    return <EmptyLive t={lt} hidden={hidden?.source.entry.id} testID="screen-tv" />;
   }
 
   const noGuide = data.sources.length > 0 && data.sources.every((d) => d.guide === null);
@@ -1169,7 +1163,6 @@ function Channels({
           box={videoBox}
           x0={frame.rail + (drawer ? sz.drawer : 0)}
           top={bandTop}
-          t={t}
           lt={lt}
         />
         <View style={{ flex: 1, paddingHorizontal: sz.side, paddingBottom: sz.bottom, backgroundColor: color.ink }}>
@@ -1261,7 +1254,7 @@ function NoGuide({
       testID="tv-no-guide"
     >
       <Text variant="body" tone="ash" style={{ flex: 1, marginRight: wide ? u.px(20) : 8 }}>
-        {own ? (failed ? t.noGuideFailed : t.noGuideOne).replace('{name}', own.entry.name) : t.noGuideAny}
+        {own && failed ? t.noGuideFailed : t.noGuide}
       </Text>
       {onOpen ? (
         <Button
@@ -1358,7 +1351,6 @@ function Band({
   box,
   x0,
   top,
-  t,
   lt,
 }: {
   rows: Rows;
@@ -1369,7 +1361,6 @@ function Band({
   /** Where the band starts, in app coordinates (after the menu and the drawer). */
   x0: number;
   top: number;
-  t: TvStrings;
   lt: LiveStrings;
 }): ReactElement {
   const u = useUi();
@@ -1442,7 +1433,7 @@ function Band({
           </View>
         ) : (
           <View style={[{ position: 'absolute', left: u.px(20), top: u.px(20) }, pe.none]}>
-            <Chip label={t.liveBug} tone="live" testID="tv-live-bug" />
+            <Chip label={lt.live} tone="live" testID="tv-live-bug" />
           </View>
         )}
         {preview.waiting ? (
@@ -1474,18 +1465,17 @@ function Band({
           <Text variant="title" numberOfLines={2} style={{ marginTop: u.px(8) }} testID="tv-title">
             {on ? on.title : name}
           </Text>
-          <Text variant="body" tone="ash" numberOfLines={1} style={[tabular, { marginTop: u.px(8) }]}>
-            {on
-              ? [
-                  `${formatTime(on.start, lang)} – ${formatTime(on.end, lang)}`,
-                  live ? lt.left.replace('{t}', formatRuntime(programmeMinutesLeft(on, now))) : '',
-                ]
-                  .filter(Boolean)
-                  .join('  ·  ')
-              : progs
-                ? lt.noGuide
-                : lt.guideLoading}
-          </Text>
+          {on ? (
+            <Text variant="body" tone="ash" numberOfLines={1} style={[tabular, { marginTop: u.px(8) }]}>
+              {[formatSpan(on.start, on.end, lang), live ? timeLeft(programmeMinutesLeft(on, now), lang) : '']
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          ) : progs ? null : (
+            <View style={{ marginTop: u.px(14) }}>
+              <LineBar width="60%" />
+            </View>
+          )}
           {live ? (
             <View style={{ width: u.px(440), marginTop: u.px(10) }}>
               <Progress value={progressOf(on, now)} height={Math.max(3, u.px(6))} />
@@ -1768,6 +1758,35 @@ function PhoneTv(p: {
   );
 }
 
+/** Move to the top, up and down in a list of `count`: only the ways it can go from `at`. */
+function MoveLines({
+  at,
+  count,
+  t,
+  id,
+  onMove,
+}: {
+  at: number;
+  count: number;
+  t: TvStrings;
+  id: string;
+  onMove(to: 'top' | 1 | -1): void;
+}): ReactElement {
+  return (
+    <>
+      {at > 0 ? (
+        <>
+          <Line icon="chevron-up" label={t.menu.top} onPress={() => onMove('top')} testID={`${id}-top`} />
+          <Line icon="chevron-up" label={t.menu.up} onPress={() => onMove(-1)} testID={`${id}-up`} />
+        </>
+      ) : null}
+      {at < count - 1 ? (
+        <Line icon="chevron-down" label={t.menu.down} onPress={() => onMove(1)} testID={`${id}-down`} />
+      ) : null}
+    </>
+  );
+}
+
 /** A channel's menu: watch the programme on now from its start (catch-up), its next show, favourite, hide its category.
  *  A centred dialog. */
 function ChannelMenu({
@@ -1791,8 +1810,10 @@ function ChannelMenu({
   onNext(p: Programme): void;
 }): ReactElement {
   const u = useUi();
+  const lang = useLang();
   const now = nowSec();
   const fav = useUser((s) => !!s.entries[row.key]?.fav);
+  const favs = favouriteKeys();
   useGuideFor(guide, row.channel.id);
   const [onAir, after] = guide?.nowNext(row.channel.id, now) ?? [];
   const next = after && after.start < now + 12 * 3600 ? after : undefined;
@@ -1809,7 +1830,12 @@ function ChannelMenu({
         <Line icon="restart" label={t.menu.restart} onPress={() => onRestart(restart)} testID="tv-menu-restart" />
       ) : null}
       {next ? (
-        <Line icon="info" label={`${t.menu.next}: ${next.title}`} onPress={() => onNext(next)} testID="tv-menu-next" />
+        <Line
+          icon="calendar"
+          label={`${formatTime(next.start, lang)}  ${next.title}`}
+          onPress={() => onNext(next)}
+          testID="tv-menu-next"
+        />
       ) : null}
       <Line
         icon={fav ? 'star' : 'star-on'}
@@ -1820,26 +1846,18 @@ function ChannelMenu({
         }}
         testID="tv-menu-fav"
       />
-      {fav && inFavourites
-        ? (
-            [
-              ['top', t.menu.top, 'tv-menu-top'],
-              [-1, t.menu.up, 'tv-menu-up'],
-              [1, t.menu.down, 'tv-menu-down'],
-            ] as const
-          ).map(([to, label, id]) => (
-            <Line
-              key={id}
-              icon={to === 1 ? 'chevron-down' : 'chevron-up'}
-              label={label}
-              onPress={() => {
-                user.moveFavouriteChannel(row.key, to);
-                onClose();
-              }}
-              testID={id}
-            />
-          ))
-        : null}
+      {fav && inFavourites ? (
+        <MoveLines
+          at={favs.indexOf(row.key)}
+          count={favs.length}
+          t={t}
+          id="tv-menu"
+          onMove={(to) => {
+            user.moveFavouriteChannel(row.key, to);
+            onClose();
+          }}
+        />
+      ) : null}
       {row.channel.group ? (
         <Line
           icon="eye-off"
@@ -1874,8 +1892,8 @@ function CategoryMenu({
 }): ReactElement {
   const u = useUi();
   const sid = entry.sourceId ?? '';
+  const order = rail.filter((e) => e.kind === 'group' && e.sourceId === sid).map((e) => e.group!);
   const move = (to: 'top' | 1 | -1): void => {
-    const order = rail.filter((e) => e.kind === 'group' && e.sourceId === sid).map((e) => e.group!);
     settings.editGroups(sid, (g) => ({ ...g, order: moveName(order, entry.group!, to) }));
     onClose();
   };
@@ -1895,9 +1913,7 @@ function CategoryMenu({
       ) : (
         <Line icon="lock" label={t.menu.lock} onPress={() => onLock('lock')} testID="tv-cat-menu-lock" />
       )}
-      <Line icon="chevron-up" label={t.menu.top} onPress={() => move('top')} testID="tv-cat-menu-top" />
-      <Line icon="chevron-up" label={t.menu.up} onPress={() => move(-1)} testID="tv-cat-menu-up" />
-      <Line icon="chevron-down" label={t.menu.down} onPress={() => move(1)} testID="tv-cat-menu-down" />
+      <MoveLines at={order.indexOf(entry.group!)} count={order.length} t={t} id="tv-cat-menu" onMove={move} />
     </Dialog>
   );
 }
@@ -1907,9 +1923,6 @@ function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void
   const st = useStrings(shellStrings);
   return (
     <Dialog title={t.lock.noPinTitle} focusKey="tv-nopin" onClose={onClose} testID="tv-nopin">
-      <Text variant="body" tone="ash">
-        {t.lock.noPin}
-      </Text>
       <DialogActions>
         <Button primary label={t.lock.setPin} focusKey="tv-nopin-set" testID="tv-nopin-set" onPress={onSettings} />
         <Button label={st.cancel} focusKey="tv-nopin-cancel" testID="tv-nopin-cancel" onPress={onClose} />

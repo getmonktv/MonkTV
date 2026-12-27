@@ -18,14 +18,9 @@ export interface TitleStrings {
   continue: string;
   /** {ep}: the episode code. */
   continueEpisode: string;
-  /** {t}: a duration. */
-  left: string;
   sources: string;
-  markWatched: string;
-  markUnwatched: string;
   watched: string;
   addWatchlist: string;
-  inWatchlist: string;
   addToList: string;
   /** The same on a touch tile, whose words fit one line. */
   lists: string;
@@ -42,21 +37,23 @@ export interface TitleStrings {
   cast: string;
   /** The saga's row: "3 films · 2001–2003". */
   sagaNote: string;
+  /** The same on a phone, where the years do not fit. */
+  sagaSize: string;
   director: string;
   similar: string;
-  /** {date} */
-  /** Read aloud only: the row shows a calendar and the day. */
+  /** {date}. Read aloud only: a calendar and the day are drawn. */
   airs: string;
-  /** {ep}: the episode code and name. */
-  sourcesFor: string;
   /** {done}, {total} */
   searching: string;
-  searchingOne: string;
+  /** The same, drawn under the ring. */
+  count: string;
   notHere: string;
   lastUsed: string;
   /** The player's Sources panel: the candidate that plays. */
   playingNow: string;
   possible: string;
+  /** Under a file the device cannot play; a press says why. */
+  notPlayable: string;
   /** A source's state on the user's download service, and a torrent's seeders ({n}). */
   ready: string;
   waits: string;
@@ -67,7 +64,6 @@ export interface TitleStrings {
   cannotPlayThis: string;
   showMore: Plural;
   none: string;
-  noneHint: string;
   addSource: string;
   addTitle: string;
   errors: Record<SourceErrorReason, string>;
@@ -79,35 +75,32 @@ export const strings: Dict<TitleStrings> = {
     playEpisode: 'Play {ep}',
     continue: 'Resume',
     continueEpisode: 'Resume {ep}',
-    left: '{t} left',
     sources: 'Sources',
-    markWatched: 'Mark as watched',
-    markUnwatched: 'Mark as not watched',
     watched: 'Watched',
     addWatchlist: 'Watchlist',
-    inWatchlist: 'In Watchlist',
     addToList: 'Add to list',
     lists: 'Lists',
     streamsOn: 'Streams on {names}',
     justWatch: 'Data: JustWatch',
     season: 'Season {n}',
-    episodesFailed: 'Could not load the episodes. Check the connection and try again.',
-    holdEpisode: 'Hold an episode for more options',
+    episodesFailed: 'Episodes not loaded',
+    holdEpisode: 'Hold for more options',
     retry: 'Try again',
-    loadFailed: 'Could not load this title. Check the connection and try again.',
-    missing: 'This title is not available.',
+    loadFailed: 'Title not loaded',
+    missing: 'Title not available',
     cast: 'Cast',
     sagaNote: '{n} films · {years}',
+    sagaSize: '{n} films',
     director: 'Director',
     similar: 'More like this',
     airs: 'Coming {date}',
-    sourcesFor: 'For {ep}',
     searching: 'Searching your sources: {done} of {total} done',
-    searchingOne: 'Searching',
-    notHere: 'Not found here',
+    count: '{done} of {total}',
+    notHere: 'Not found',
     lastUsed: 'Last used',
     playingNow: 'Playing',
-    possible: 'May be a different title',
+    possible: 'Maybe another title',
+    notPlayable: 'Not playable',
     ready: 'Cached',
     waits: 'Downloads first',
     seedersOne: '{n} seeder',
@@ -115,81 +108,76 @@ export const strings: Dict<TitleStrings> = {
     cannotPlay: 'This device cannot play {format} files',
     cannotPlayThis: 'This device cannot play this video',
     showMore: { one: 'Show 1 more', other: 'Show {n} more' },
-    none: 'None of your sources has this title',
-    noneHint: 'Add another source, or check back later.',
-    addSource: 'Add a source',
+    none: 'No source has it',
+    addSource: 'Add source',
     addTitle: 'No sources yet',
     errors: {
-      auth: 'Sign-in failed. Check this source in Settings.',
-      expired: 'The subscription has expired.',
-      unreachable: 'Did not answer. Try again later.',
-      'not-a-source': 'This source does not work. Check it in Settings.',
-      'blocked-here': 'This device cannot reach this source.',
-      'app-only': 'This source does not work in this version of the app.',
-      'not-ready': 'Its list has not loaded yet.',
+      auth: 'Wrong sign-in details',
+      expired: 'Subscription expired',
+      unreachable: 'No answer',
+      'not-a-source': 'Not a valid link',
+      'blocked-here': 'Not reachable from here',
+      'app-only': 'Not available here',
+      'not-ready': 'List not ready yet',
     },
     specials: 'Specials',
     trailer: 'Trailer',
     closeTrailer: 'Close the trailer',
-    trailerFailed: 'This trailer cannot play here.',
+    trailerFailed: 'The trailer won’t play',
   },
   it: {
     play: 'Riproduci',
     playEpisode: 'Riproduci {ep}',
     continue: 'Riprendi',
     continueEpisode: 'Riprendi {ep}',
-    left: 'Mancano {t}',
     sources: 'Fonti',
-    markWatched: 'Segna come visto',
-    markUnwatched: 'Segna come non visto',
     watched: 'Visto',
     addWatchlist: 'Da guardare',
-    inWatchlist: 'Nella lista',
     addToList: 'Aggiungi a una lista',
     lists: 'Liste',
     streamsOn: 'In streaming su {names}',
     justWatch: 'Dati: JustWatch',
     season: 'Stagione {n}',
-    episodesFailed: 'Impossibile caricare gli episodi. Controlla la connessione e riprova.',
-    holdEpisode: 'Tieni premuto un episodio per altre opzioni',
+    episodesFailed: 'Episodi non caricati',
+    holdEpisode: 'Tieni premuto per altre opzioni',
     retry: 'Riprova',
-    loadFailed: 'Impossibile caricare questo titolo. Controlla la connessione e riprova.',
-    missing: 'Questo titolo non è disponibile.',
+    loadFailed: 'Titolo non caricato',
+    missing: 'Titolo non disponibile',
     cast: 'Cast',
     sagaNote: '{n} film · {years}',
+    sagaSize: '{n} film',
     director: 'Regia',
-    similar: 'Altri titoli simili',
+    similar: 'Titoli simili',
     airs: 'Esce il {date}',
-    sourcesFor: 'Per {ep}',
     searching: 'Ricerca nelle tue fonti: {done} di {total} completate',
-    searchingOne: 'Ricerca in corso',
-    notHere: 'Non trovato qui',
-    lastUsed: 'Usato di recente',
+    count: '{done} di {total}',
+    notHere: 'Non trovato',
+    lastUsed: 'Ultima usata',
     playingNow: 'In riproduzione',
-    possible: 'Potrebbe essere un altro titolo',
+    possible: 'Forse un altro titolo',
+    notPlayable: 'Non riproducibile',
     ready: 'In cache',
     waits: 'Da scaricare',
     seedersOne: '{n} seeder',
     seedersOther: '{n} seeder',
-    cannotPlay: 'Questo dispositivo non riproduce i file {format}',
-    cannotPlayThis: 'Questo dispositivo non può riprodurre questo video',
+    cannotPlay: 'Il dispositivo non legge i file {format}',
+    cannotPlayThis: 'Il dispositivo non legge questo video',
     showMore: { one: 'Mostra 1 altro', other: 'Mostra altri {n}' },
-    none: 'Nessuna delle tue fonti ha questo titolo',
-    noneHint: 'Aggiungi un’altra fonte o riprova più tardi.',
-    addSource: 'Aggiungi una fonte',
+    none: 'Nessuna fonte ce l’ha',
+    addSource: 'Aggiungi fonte',
     addTitle: 'Ancora nessuna fonte',
     errors: {
-      auth: 'Accesso non riuscito. Controlla questa fonte nelle Impostazioni.',
-      expired: 'L’abbonamento è scaduto.',
-      unreachable: 'Non ha risposto. Riprova più tardi.',
-      'not-a-source': 'Questa fonte non funziona. Controllala nelle Impostazioni.',
-      'blocked-here': 'Questo dispositivo non raggiunge questa fonte.',
-      'app-only': 'Questa fonte non funziona in questa versione dell’app.',
-      'not-ready': 'Il suo elenco non è ancora pronto.',
+      auth: 'Dati di accesso errati',
+      expired: 'Abbonamento scaduto',
+      unreachable: 'Non risponde',
+      'not-a-source': 'Link non valido',
+      'blocked-here': 'Non raggiungibile da qui',
+      'app-only': 'Non disponibile qui',
+      'not-ready': 'Elenco non ancora pronto',
     },
     specials: 'Speciali',
     trailer: 'Trailer',
     closeTrailer: 'Chiudi il trailer',
-    trailerFailed: 'Questo trailer non si può riprodurre qui.',
+    trailerFailed: 'Il trailer non parte',
   },
 };

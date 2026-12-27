@@ -136,7 +136,7 @@ export function Timeline({ moments }: { moments: readonly Moment[] }): ReactElem
                   }}
                 >
                   <Text variant="body" numberOfLines={1} style={[score ? font('700') : null, tabular]}>
-                    {[surname(m.who), score].filter(Boolean).join(' ')}
+                    {[m.kind === 'sub' ? '↑' : '', surname(m.who), score].filter(Boolean).join(' ')}
                   </Text>
                   {more ? (
                     <Text

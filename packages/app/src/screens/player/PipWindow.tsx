@@ -105,7 +105,7 @@ export function PipWindow(p: PipWindowProps): ReactElement {
           </View>
           <View style={[fill, styles.center, { flexDirection: 'row' }]} pointerEvents="box-none">
             {p.failure ? (
-              <Text variant="caption" numberOfLines={2} style={{ textAlign: 'center', paddingHorizontal: 48 }}>
+              <Text variant="caption" numberOfLines={3} style={{ textAlign: 'center', paddingHorizontal: 16 }}>
                 {p.failure}
               </Text>
             ) : ended && p.end ? (

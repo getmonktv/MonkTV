@@ -1,7 +1,6 @@
 import type { Dict } from '../../i18n';
 import type { Catalog, MediaType } from '@monktv/catalog';
-import type { GuideError, SourceKind } from '@monktv/sources';
-import type { SyncFailure } from '../../state/sources';
+import type { GuideError, GuideFrom, SourceKind } from '@monktv/sources';
 import type { AddErrorKey, AddKind } from './model';
 import type { GroundId, PigmentId } from '../../ui/theme';
 
@@ -16,7 +15,6 @@ interface ProfilesStrings {
   avatar: string;
   kids: string;
   kidsNote: string;
-  kidsInUse: string;
   remove: string;
   removeTitle: string;
   removeBody: string;
@@ -47,11 +45,8 @@ export interface SettingsStrings {
   tags: { channels: string; films: string; series: string; subtitles: string; builtin: string; setup: string };
   rowsOne: string;
   rowsOther: string;
-  moving: string;
   holdHint: string;
   holdHintTv: string;
-  addedPlay: string;
-  addedExtras: string;
   /** "1st", "2nd"… ({n}: the number). */
   nth: (n: number) => string;
   orderOf: string;
@@ -60,14 +55,11 @@ export interface SettingsStrings {
   orderHere: string;
   setUp: string;
   setUpTitle: string;
-  setUpBody: string;
   setUpBodyTv: string;
   setUpOpen: string;
   setUpLink: string;
-  update: string;
   updated: string;
   homeRows: string;
-  kinds: Record<SourceKind, string>;
   kindsShort: Record<SourceKind, string>;
   rowSyncing: string;
   rowFailed: string;
@@ -78,12 +70,8 @@ export interface SettingsStrings {
   useLabel: string;
   // A source
   use: string;
-  useOff: string;
-  syncing: string;
   syncedToday: string;
-  synced: string;
   syncFailed: string;
-  syncErrors: Record<SyncFailure, string>;
   expires: string;
   expired: string;
   connection: string;
@@ -94,20 +82,13 @@ export interface SettingsStrings {
   renameTitle: string;
   editLink: string;
   guideSection: string;
-  /** The guide in use: where it came from, its channels with programmes, the day most of them reach. */
-  guideFrom: { user: string; panel: string; playlist: string };
-  guideCoverOne: string;
-  guideCoverOther: string;
-  guideCoverAll: string;
+  guideCover: string;
   guideUntil: string;
-  /** No guide: a playlist's, any other source's. */
-  guideNone: { playlist: string; other: string };
-  /** Whose link gave nothing, and why; the guide still in use. */
-  guideWho: { user: string; panel: string; playlist: string };
+  /** Why its link gave nothing; the guide still in use. */
   guideWhy: Record<GuideError, string>;
   guideKept: string;
   guideLink: string;
-  guideLinkValue: { user: string; own: string; none: string };
+  guideLinkValue: Record<GuideFrom, string>;
   guideDialog: string;
   guideReset: string;
   guideRemove: string;
@@ -115,9 +96,6 @@ export interface SettingsStrings {
   shift: string;
   shiftNone: string;
   groups: string;
-  groupsOne: string;
-  groupsOther: string;
-  groupsHidden: string;
   moveUp: string;
   moveDown: string;
   moveTop: string;
@@ -137,6 +115,8 @@ export interface SettingsStrings {
   communitySearch: string;
   communityNote: string;
   communityNone: string;
+  communityFailed: string;
+  retry: string;
   link: string;
   editNote: string;
   user: string;
@@ -145,7 +125,6 @@ export interface SettingsStrings {
   needsNote: string;
   guideAdd: string;
   guide: string;
-  guideEditNote: string;
   addGo: string;
   checking: string;
   scopeLabel: string;
@@ -159,7 +138,6 @@ export interface SettingsStrings {
     nameNeeded: string;
     avatarTitle: string;
     listTitle: string;
-    listTitleMore: string;
     listShared: string;
     later: string;
     next: string;
@@ -181,14 +159,12 @@ export interface SettingsStrings {
   groupsFilter: string;
   channelsOne: string;
   channelsOther: string;
-  tagHidden: string;
   hide: string;
   show: string;
   resetAll: string;
   resetAllTitle: string;
   resetAllBody: string;
   groupsEmpty: string;
-  groupsNone: string;
   groupsError: string;
   // Playback
   autoplay: string;
@@ -223,11 +199,7 @@ export interface SettingsStrings {
   profiles: ProfilesStrings;
   // About
   version: string;
-  /** Where sources update, in a build that can sync in a worker: `{where}` is one of the two below. */
-  privacy: string;
   privacyPolicy: string;
-  /** On a TV, over the privacy page's QR code. */
-  privacyScan: string;
   catalogSection: string;
   tmdbKey: string;
   tmdbBuiltIn: string;
@@ -236,7 +208,6 @@ export interface SettingsStrings {
   tmdbNoteNoBundled: string;
   clearKey: string;
   keySaved: string;
-  keyCleared: string;
   keyRejected: string;
   keyUnchecked: string;
   credits: string;
@@ -284,16 +255,11 @@ export interface SettingsStrings {
   /** The filter's presets, in FILTER_PRESETS order. */
   presets: [string, string, string];
   // Home rows
-  homeValue: string;
-  homeValueOwn: string;
   addRow: string;
   yours: string;
-  hideRow: string;
-  showRow: string;
   hiddenRow: string;
   editRow: string;
   removeRow: string;
-  removeRowAsk: string;
   resetOrder: string;
   rowsNeedTmdb: string;
   rowsMax: string;
@@ -330,7 +296,6 @@ export interface SettingsStrings {
   linkBad: string;
   linkMdbHere: string;
   linkNotList: string;
-  linkSite: string;
   linkGone: string;
   addRowGo: string;
   rowAdded: string;
@@ -338,7 +303,6 @@ export interface SettingsStrings {
   // Add a source: the kind first
   kindName: Record<AddKind, string>;
   kindNote: Partial<Record<AddKind, string>>;
-  appOnly: string;
   server: string;
   portal: string;
   playlist: string;
@@ -369,7 +333,7 @@ export const strings: Dict<SettingsStrings> = {
     hideMissing: 'Hide unavailable titles',
     torrServer: 'TorrServer',
     torrServerOff: 'Off',
-    torrServerNote: 'Plays the torrents of your add-ons. Leave it empty to turn torrents off.',
+    torrServerNote: 'For your add-ons’ torrents',
     extras: 'Extras',
     tags: {
       channels: 'Channels',
@@ -381,11 +345,8 @@ export const strings: Dict<SettingsStrings> = {
     },
     rowsOne: '1 Home row',
     rowsOther: '{n} Home rows',
-    moving: 'Moving',
-    holdHint: 'Hold a row to move it',
+    holdHint: 'Hold to move',
     holdHintTv: 'Hold OK to move',
-    addedPlay: 'Added · {nth} in Play order',
-    addedExtras: 'Added to Extras',
     nth: (n) => {
       const ten = n % 100 >= 11 && n % 100 <= 13;
       return `${n}${ten ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
@@ -396,86 +357,54 @@ export const strings: Dict<SettingsStrings> = {
     orderHere: '{nth}',
     setUp: 'Set up',
     setUpTitle: 'Set up {name}',
-    setUpBody: 'Choose its options on its page, then paste the new link.',
-    setUpBodyTv: 'Scan the code, choose its options, then send the new link.',
+    setUpBodyTv: 'Scan the code, then enter the new link here.',
     setUpOpen: 'Open its page',
     setUpLink: 'New link',
-    update: 'Update',
     updated: 'Updated: {name}',
     homeRows: 'Home rows',
-    kinds: {
-      xtream: 'Xtream panel',
-      m3u: 'Playlist',
-      stalker: 'Portal',
-      jellyfin: 'Jellyfin server',
-      stremio: 'Stremio add-on',
-    },
     kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Add-on' },
     rowSyncing: 'Updating…',
-    rowFailed: 'Update failed',
-    rowExpired: 'Subscription expired',
+    rowFailed: 'Not updated',
+    rowExpired: 'Expired',
     rowNoGuide: 'No guide',
     rowExpires: 'Expires {date}',
     useLabel: 'Use {name}',
     use: 'Enabled',
-    useOff: 'Not in use',
-    syncing: 'Updating now…',
-    syncedToday: 'Updated today at {time}',
-    synced: 'Updated on {date}',
-    syncFailed: 'Update failed: {why}',
-    syncErrors: {
-      auth: 'the sign-in was not accepted. Fix it in “Link and sign-in”.',
-      expired: 'the account has expired.',
-      unreachable: 'the server did not answer.',
-      'not-a-source': 'the link no longer works. Fix it in “Link and sign-in”.',
-      'blocked-here': 'this device cannot reach the server.',
-      'app-only': 'this kind of source does not work in this version of the app.',
-      other: 'something went wrong.',
-    },
-    expires: 'Expires on {date}',
-    expired: 'Expired on {date}',
-    connection: '1 stream at a time',
-    connections: '{n} streams at a time',
-    refresh: 'Update now',
+    syncedToday: 'Today {time}',
+    syncFailed: 'Not updated · {why}',
+    expires: 'Expires {date}',
+    expired: 'Expired {date}',
+    connection: 'max 1 stream',
+    connections: 'max {n} streams',
+    refresh: 'Update',
     refreshPlaying: 'Stop the video to update',
     name: 'Name',
     renameTitle: 'Rename',
     editLink: 'Link and sign-in',
     guideSection: 'TV guide',
-    guideFrom: { user: 'From your link', panel: 'From the provider', playlist: 'From the playlist' },
-    guideCoverOne: '{n} of {total} channels',
-    guideCoverOther: '{n} of {total} channels',
-    guideCoverAll: 'all {total} channels',
+    guideCover: '{n}/{total} channels',
     guideUntil: 'until {day}',
-    guideNone: {
-      playlist: 'This playlist has no guide',
-      other: 'This source has no guide',
-    },
-    guideWho: { user: 'Your guide link', panel: 'The provider’s guide', playlist: 'The playlist’s guide' },
     guideWhy: {
-      'not-found': 'nothing at that address',
-      refused: 'the server refuses access',
-      unreachable: 'the server cannot be reached',
-      timeout: 'the server is too slow',
-      blocked: 'this browser cannot reach it: use the app',
-      format: 'not an XMLTV guide',
-      empty: 'no programmes in it',
-      unmatched: 'its channels are not this source’s',
-      old: 'only past programmes',
+      'not-found': 'Link not found',
+      refused: 'Access refused',
+      unreachable: 'The server does not answer',
+      timeout: 'Server too slow',
+      blocked: 'Not reachable from here',
+      format: 'Not an XMLTV guide',
+      empty: 'Empty guide',
+      unmatched: 'No channel matches',
+      old: 'Only past programmes',
     },
-    guideKept: 'still showing the one from {date}',
+    guideKept: 'using the one from {date}',
     guideLink: 'Guide link',
-    guideLinkValue: { user: 'Custom', own: 'Automatic', none: 'None' },
+    guideLinkValue: { user: 'Yours', panel: 'Provider', playlist: 'Playlist', none: 'None' },
     guideDialog: 'Guide link (XMLTV)',
-    guideReset: 'Use the source’s guide',
+    guideReset: 'Reset',
     guideRemove: 'Remove link',
-    guideBad: 'Type a link that starts with http:// or https://.',
+    guideBad: 'The link must start with http:// or https://',
     shift: 'Shift guide times',
     shiftNone: 'No shift',
-    groups: 'Channel categories',
-    groupsOne: '1 category',
-    groupsOther: '{n} categories',
-    groupsHidden: ' · {h} hidden',
+    groups: 'TV categories',
     moveUp: 'Move up',
     moveDown: 'Move down',
     moveTop: 'Move to top',
@@ -484,15 +413,17 @@ export const strings: Dict<SettingsStrings> = {
     removeBody: 'Its lists and sign-in are deleted from this device.',
     removeGo: 'Remove',
     removed: 'Source removed: {name}',
-    gone: 'This source is no longer here.',
+    gone: 'Source removed',
     save: 'Save',
     cancel: 'Cancel',
     addTitle: 'Add source',
     browse: 'Browse add-ons',
     community: 'Community add-ons',
     communitySearch: 'Search add-ons',
-    communityNote: 'Made by other people, listed by the Stremio community. Add only the ones you trust.',
+    communityNote: 'Add only the ones you trust',
     communityNone: 'No add-on matches',
+    communityFailed: 'List not available',
+    retry: 'Try again',
     link: 'Link',
     editNote: 'Favourites and history stay',
     user: 'Username',
@@ -501,7 +432,6 @@ export const strings: Dict<SettingsStrings> = {
     needsNote: 'Sign-in needed',
     guideAdd: 'Add guide link',
     guide: 'Guide link (XMLTV)',
-    guideEditNote: 'Type your guide link again, if any',
     addGo: 'Add',
     checking: 'Checking…',
     scopeLabel: 'Available to',
@@ -511,54 +441,51 @@ export const strings: Dict<SettingsStrings> = {
       nameTitle: 'What should I call you?',
       nameTitleAdded: 'Who’s joining?',
       namePlaceholder: 'Your name',
-      nameNeeded: 'Type a name.',
-      avatarTitle: 'Pick your picture',
-      listTitle: 'Add your first source',
-      listTitleMore: 'Add one of your own',
+      nameNeeded: 'Enter a name',
+      avatarTitle: 'Pick an avatar',
+      listTitle: 'Add a source',
       listShared: 'Already here: {names}',
       later: 'Later',
       next: 'Continue',
       start: 'Start watching',
       step: 'Step {n} of {of}',
     },
-    playlistAsk: 'Is this link a list of channels?',
-    playlistYes: 'Yes, a playlist',
-    playlistNo: 'No, something else',
-    twinAsk: '{name} is already added. Replace it with this link, or keep both?',
-    twinReplace: 'Replace it',
+    playlistAsk: 'Is it a playlist?',
+    playlistYes: 'Yes',
+    playlistNo: 'No',
+    twinAsk: '{name} is already here',
+    twinReplace: 'Replace',
     twinBoth: 'Keep both',
-    added: 'Source added: {name}',
+    added: 'Source added',
     saved: 'Source saved: {name}',
     errors: {
-      empty: 'Type or paste a link first.',
-      missing: 'Fill in every field to sign in.',
-      auth: 'The sign-in was not accepted. Check it and try again.',
-      expired: 'This account has expired. Renew it with your provider.',
-      unreachable: 'The server did not answer. Check the link and your connection.',
-      'not-a-source': 'This is not a link to a playlist, panel, portal, server or add-on.',
-      'blocked-here': 'This server does not answer browsers. The MonkTV app connects to it directly.',
-      'app-only': 'Stalker portals do not work in this version of the app.',
-      other: 'Something went wrong. Try again.',
+      empty: 'Enter a link',
+      missing: 'Required',
+      auth: 'Wrong sign-in details',
+      expired: 'Subscription expired',
+      unreachable: 'The server does not answer',
+      'not-a-source': 'Not a valid link',
+      'blocked-here': 'Cannot reach this server from here',
+      'app-only': 'Not available here',
+      other: 'Something went wrong',
       notKind: {
-        xtream: 'No Xtream panel answers at this address.',
-        m3u: 'This link is not a playlist.',
-        stalker: 'No portal answers at this address.',
-        jellyfin: 'No Jellyfin server answers at this address.',
-        stremio: 'This is not a Stremio add-on link.',
+        xtream: 'Not an Xtream panel',
+        m3u: 'Not a playlist',
+        stalker: 'Not a Stalker portal',
+        jellyfin: 'Not a Jellyfin server',
+        stremio: 'Not a Stremio add-on',
       },
     },
     groupsFilter: 'Find a category',
     channelsOne: '1 channel',
     channelsOther: '{n} channels',
-    tagHidden: 'hidden',
     hide: 'Hide',
     show: 'Show',
     resetAll: 'Reset',
     resetAllTitle: 'Reset the categories of {name}?',
     resetAllBody: 'Their order and the hidden ones go back to the provider’s.',
-    groupsEmpty: 'This source has no channel categories.',
-    groupsNone: 'No category matches “{q}”.',
-    groupsError: 'The channels of this source could not be read. Update it and try again.',
+    groupsEmpty: 'No categories',
+    groupsError: 'Channels not available',
     autoplay: 'Next episode automatically',
     autoSkip: 'Skip intros automatically',
     checkInUse: 'Warn if the account is in use',
@@ -568,14 +495,14 @@ export const strings: Dict<SettingsStrings> = {
     audioLanguage: 'Audio language',
     subtitleLanguage: 'Subtitle language',
     secondSubtitleLanguage: 'Second subtitle language',
-    secondSubtitleNote: 'Used when the first is missing.',
-    bothSubtitles: 'Show both at once',
+    secondSubtitleNote: 'Used when the first is missing',
+    bothSubtitles: 'Both languages at once',
     secondNone: 'None',
     subtitleFilter: 'Only my languages',
     subtitlesOff: 'Off',
-    deviceLanguage: 'Device language',
+    deviceLanguage: 'Automatic',
     showAdult: 'Show adult content',
-    showAdultPinNote: 'It turns off again at every start.',
+    showAdultPinNote: 'Turns off at every start',
     pinSet: 'Set PIN',
     pinChange: 'Change PIN',
     pinRemove: 'Remove PIN',
@@ -590,31 +517,27 @@ export const strings: Dict<SettingsStrings> = {
       name: 'Name',
       avatar: 'Avatar',
       kids: 'Kids profile',
-      kidsNote: 'No adult content and no settings.',
-      kidsInUse: 'Change it from another profile',
+      kidsNote: 'No adult content, no settings',
       remove: 'Remove profile',
       removeTitle: 'Remove {name}?',
       removeBody: 'Its history and Watchlist are deleted from this device.',
     },
     version: 'Version {v}',
-    privacy: 'Your sources, sign-ins and links stay on this device.',
     privacyPolicy: 'Privacy policy',
-    privacyScan: 'Scan it with your phone to read it there.',
     catalogSection: 'Catalogue',
     tmdbKey: 'TMDB key',
     tmdbBuiltIn: 'Built-in',
     tmdbOwn: 'Yours',
     tmdbNone: 'None (Cinemeta)',
     tmdbNoteNoBundled: 'For posters in your language',
-    clearKey: 'Use built-in key',
+    clearKey: 'Built-in key',
     keySaved: 'Key saved',
-    keyCleared: 'Using the built-in key',
-    keyRejected: 'TMDB did not accept this key. Check it and try again.',
-    keyUnchecked: 'TMDB did not answer. Check your connection and try again.',
+    keyRejected: 'Key not valid',
+    keyUnchecked: 'TMDB is not answering. Try again.',
     credits: 'Credits',
     attribution: {
-      tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.',
-      cinemeta: 'Data from Cinemeta, a free community service run for Stremio, in English only.',
+      tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.\nData: JustWatch',
+      cinemeta: 'Data: Cinemeta (English only)',
     },
     licences: 'Licences',
     licenceList: 'Allo typeface by Josh Puckett: SIL Open Font License 1.1 (OFL.txt ships with the app)',
@@ -632,7 +555,7 @@ export const strings: Dict<SettingsStrings> = {
     animations: 'Animations',
     trailers: 'Automatic trailers',
     autoPick: 'When you press Play',
-    autoPickNote: 'A source you pick yourself ignores these limits.',
+    autoPickNote: 'A source you pick yourself ignores these limits',
     minQuality: 'Min quality',
     maxQuality: 'Max quality',
     maxSize: 'Max file size',
@@ -642,7 +565,7 @@ export const strings: Dict<SettingsStrings> = {
     addFilter: 'Add filter',
     editFilter: 'Filter',
     filterName: 'Name',
-    filterPattern: 'Pattern (regex)',
+    filterPattern: 'Regex',
     filterBad: 'Not a valid regex',
     filterOn: 'On',
     filterOff: 'Off',
@@ -650,19 +573,14 @@ export const strings: Dict<SettingsStrings> = {
     turnOff: 'Turn off',
     deleteFilter: 'Delete',
     presets: ['Below 1080p', 'All but 1080p', 'Below 720p'],
-    homeValue: '{n} rows',
-    homeValueOwn: '{n} rows · {k} yours',
     addRow: 'Add row',
     yours: 'Yours',
-    hideRow: 'Hide from Home',
-    showRow: 'Show on Home',
     hiddenRow: 'Hidden',
     editRow: 'Edit',
     removeRow: 'Remove',
-    removeRowAsk: 'Remove “{name}” from Home?',
     resetOrder: 'Reset order',
-    rowsNeedTmdb: 'Needs a TMDB key (About)',
-    rowsMax: 'Up to {n} rows of your own',
+    rowsNeedTmdb: 'Needs a TMDB key',
+    rowsMax: 'Up to {n}',
     newRow: 'New row',
     editRowTitle: 'Edit row',
     rowFilters: 'Filters',
@@ -681,7 +599,7 @@ export const strings: Dict<SettingsStrings> = {
     sortPopular: 'Most popular',
     sortRated: 'Top rated',
     sortNewest: 'Newest',
-    cards: 'Cards',
+    cards: 'Shape',
     posters: 'Posters',
     wide: 'Wide',
     rowName: 'Name',
@@ -700,18 +618,17 @@ export const strings: Dict<SettingsStrings> = {
       },
     },
     preview: 'Preview',
-    previewEmpty: 'Nothing matches these choices.',
-    previewFailed: 'The preview did not load. Check the connection.',
+    previewEmpty: 'No titles',
+    previewFailed: 'Preview not loaded',
     listLink: 'Link',
     listNote: 'TMDB or MDBList link',
     listNoteWeb: 'TMDB link (MDBList in the apps)',
-    linkBad: 'This is not a TMDB or MDBList link.',
-    linkMdbHere: 'MDBList lists do not work here. Paste a TMDB link instead.',
-    linkNotList: 'This {site} page is not a list.',
-    linkSite: 'MonkTV cannot read {site} lists. Paste a TMDB or MDBList link instead.',
-    linkGone: 'Nothing was found at this link, or the list is private.',
+    linkBad: 'Use a TMDB or MDBList link',
+    linkMdbHere: 'Use a TMDB link here',
+    linkNotList: 'This link is not a list',
+    linkGone: 'List not found or private',
     addRowGo: 'Add row',
-    rowAdded: 'Row added: {name}',
+    rowAdded: 'Row added',
     langNames: {
       it: 'Italian',
       en: 'English',
@@ -739,7 +656,6 @@ export const strings: Dict<SettingsStrings> = {
       jellyfin: 'Server and account',
       stremio: 'manifest.json link',
     },
-    appOnly: 'Not available here',
     server: 'Server address',
     portal: 'Portal address',
     playlist: 'Playlist link',
@@ -768,7 +684,7 @@ export const strings: Dict<SettingsStrings> = {
     hideMissing: 'Nascondi titoli non disponibili',
     torrServer: 'TorrServer',
     torrServerOff: 'Disattivato',
-    torrServerNote: 'Riproduce i torrent dei tuoi add-on. Lascialo vuoto per disattivarli.',
+    torrServerNote: 'Per i torrent degli add-on',
     extras: 'Extra',
     tags: {
       channels: 'Canali',
@@ -780,11 +696,8 @@ export const strings: Dict<SettingsStrings> = {
     },
     rowsOne: '1 riga nella Home',
     rowsOther: '{n} righe nella Home',
-    moving: 'In spostamento',
-    holdHint: 'Tieni premuta una riga per spostarla',
+    holdHint: 'Tieni premuto per spostare',
     holdHintTv: 'Tieni premuto OK per spostare',
-    addedPlay: 'Aggiunta · {nth} nell’ordine',
-    addedExtras: 'Aggiunta agli Extra',
     nth: (n) => `${n}ª`,
     orderOf: '{i} di {n}',
     orderBefore: '{nth} · prima di {name}',
@@ -792,86 +705,54 @@ export const strings: Dict<SettingsStrings> = {
     orderHere: '{nth}',
     setUp: 'Configura',
     setUpTitle: 'Configura {name}',
-    setUpBody: 'Scegli le opzioni nella sua pagina, poi incolla il nuovo link.',
-    setUpBodyTv: 'Inquadra il codice, scegli le opzioni, poi invia il nuovo link.',
+    setUpBodyTv: 'Inquadra il codice e copia qui il nuovo link.',
     setUpOpen: 'Apri la pagina',
     setUpLink: 'Nuovo link',
-    update: 'Aggiorna',
     updated: 'Aggiornata: {name}',
     homeRows: 'Righe della Home',
-    kinds: {
-      xtream: 'Pannello Xtream',
-      m3u: 'Playlist',
-      stalker: 'Portale',
-      jellyfin: 'Server Jellyfin',
-      stremio: 'Add-on Stremio',
-    },
     kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Add-on' },
     rowSyncing: 'Aggiornamento…',
-    rowFailed: 'Aggiornamento non riuscito',
-    rowExpired: 'Abbonamento scaduto',
-    rowNoGuide: 'Senza guida',
-    rowExpires: 'Scade il {date}',
+    rowFailed: 'Non aggiornata',
+    rowExpired: 'Scaduto',
+    rowNoGuide: 'Nessuna guida',
+    rowExpires: 'Scade {date}',
     useLabel: 'Usa {name}',
     use: 'Attiva',
-    useOff: 'Non in uso',
-    syncing: 'Aggiornamento in corso…',
-    syncedToday: 'Aggiornata oggi alle {time}',
-    synced: 'Aggiornata il {date}',
-    syncFailed: 'Aggiornamento non riuscito: {why}',
-    syncErrors: {
-      auth: 'dati di accesso errati. Correggili in «Link e accesso».',
-      expired: 'l’abbonamento è scaduto.',
-      unreachable: 'il server non ha risposto.',
-      'not-a-source': 'il link non funziona più. Correggilo in «Link e accesso».',
-      'blocked-here': 'questo dispositivo non raggiunge il server.',
-      'app-only': 'questo tipo di fonte non funziona in questa versione dell’app.',
-      other: 'qualcosa è andato storto.',
-    },
-    expires: 'Scade il {date}',
-    expired: 'Scaduto il {date}',
-    connection: '1 stream alla volta',
-    connections: '{n} stream alla volta',
-    refresh: 'Aggiorna ora',
+    syncedToday: 'Oggi {time}',
+    syncFailed: 'Non aggiornata · {why}',
+    expires: 'Scade {date}',
+    expired: 'Scaduto {date}',
+    connection: 'max 1 stream',
+    connections: 'max {n} stream',
+    refresh: 'Aggiorna',
     refreshPlaying: 'Ferma il video per aggiornare',
     name: 'Nome',
     renameTitle: 'Rinomina',
     editLink: 'Link e accesso',
     guideSection: 'Guida TV',
-    guideFrom: { user: 'Dal tuo link', panel: 'Dal provider', playlist: 'Dalla playlist' },
-    guideCoverOne: '{n} canale su {total}',
-    guideCoverOther: '{n} canali su {total}',
-    guideCoverAll: 'tutti i {total} canali',
+    guideCover: '{n}/{total} canali',
     guideUntil: 'fino a {day}',
-    guideNone: {
-      playlist: 'Questa playlist non ha la guida',
-      other: 'Questa fonte non ha la guida',
-    },
-    guideWho: { user: 'Il tuo link della guida', panel: 'La guida del provider', playlist: 'La guida della playlist' },
     guideWhy: {
-      'not-found': 'a quell’indirizzo non c’è niente',
-      refused: 'il server nega l’accesso',
-      unreachable: 'il server non è raggiungibile',
-      timeout: 'il server è troppo lento',
-      blocked: 'questo browser non può raggiungerla: usa l’app',
-      format: 'non è una guida XMLTV',
-      empty: 'senza programmi',
-      unmatched: 'i suoi canali non sono quelli di questa fonte',
-      old: 'solo programmi già passati',
+      'not-found': 'Link non trovato',
+      refused: 'Accesso negato',
+      unreachable: 'Il server non risponde',
+      timeout: 'Server troppo lento',
+      blocked: 'Non raggiungibile da qui',
+      format: 'Non è una guida XMLTV',
+      empty: 'Guida vuota',
+      unmatched: 'Nessun canale corrisponde',
+      old: 'Solo programmi passati',
     },
-    guideKept: 'resta quella del {date}',
+    guideKept: 'in uso quella del {date}',
     guideLink: 'Link guida',
-    guideLinkValue: { user: 'Personalizzato', own: 'Automatico', none: 'Nessuno' },
+    guideLinkValue: { user: 'Tuo', panel: 'Provider', playlist: 'Playlist', none: 'Nessuno' },
     guideDialog: 'Link guida (XMLTV)',
-    guideReset: 'Usa la guida della fonte',
+    guideReset: 'Ripristina',
     guideRemove: 'Rimuovi link',
     guideBad: 'Il link deve iniziare con http:// o https://',
     shift: 'Sposta orari guida',
     shiftNone: 'Nessuno',
-    groups: 'Categorie dei canali',
-    groupsOne: '1 categoria',
-    groupsOther: '{n} categorie',
-    groupsHidden: ' · {h} nascoste',
+    groups: 'Categorie TV',
     moveUp: 'Sposta su',
     moveDown: 'Sposta giù',
     moveTop: 'Sposta in cima',
@@ -880,15 +761,17 @@ export const strings: Dict<SettingsStrings> = {
     removeBody: 'Liste e dati di accesso vengono cancellati da questo dispositivo.',
     removeGo: 'Rimuovi',
     removed: 'Fonte rimossa: {name}',
-    gone: 'Questa fonte non c’è più.',
+    gone: 'Fonte rimossa',
     save: 'Salva',
     cancel: 'Annulla',
     addTitle: 'Aggiungi fonte',
     browse: 'Sfoglia gli add-on',
     community: 'Add-on della comunità',
     communitySearch: 'Cerca add-on',
-    communityNote: 'Fatti da altre persone, elencati dalla comunità di Stremio. Aggiungi solo quelli di cui ti fidi.',
+    communityNote: 'Aggiungi solo quelli di cui ti fidi',
     communityNone: 'Nessun add-on trovato',
+    communityFailed: 'Elenco non disponibile',
+    retry: 'Riprova',
     link: 'Link',
     editNote: 'Preferiti e cronologia restano',
     user: 'Nome utente',
@@ -897,7 +780,6 @@ export const strings: Dict<SettingsStrings> = {
     needsNote: 'Serve l’accesso',
     guideAdd: 'Aggiungi link guida',
     guide: 'Link guida (XMLTV)',
-    guideEditNote: 'Riscrivi il tuo link guida, se c’era',
     addGo: 'Aggiungi',
     checking: 'Controllo…',
     scopeLabel: 'Disponibile per',
@@ -907,54 +789,51 @@ export const strings: Dict<SettingsStrings> = {
       nameTitle: 'Come ti chiami?',
       nameTitleAdded: 'Chi si aggiunge?',
       namePlaceholder: 'Il tuo nome',
-      nameNeeded: 'Scrivi un nome.',
-      avatarTitle: 'Scegli la tua immagine',
-      listTitle: 'Aggiungi la prima fonte',
-      listTitleMore: 'Aggiungine una tua',
+      nameNeeded: 'Scrivi un nome',
+      avatarTitle: 'Scegli un avatar',
+      listTitle: 'Aggiungi una fonte',
       listShared: 'Già qui: {names}',
       later: 'Più tardi',
       next: 'Continua',
       start: 'Inizia a guardare',
       step: 'Passo {n} di {of}',
     },
-    playlistAsk: 'Questo link è un elenco di canali?',
-    playlistYes: 'Sì, è una playlist',
-    playlistNo: 'No, è altro',
-    twinAsk: '{name} è già aggiunto. Lo sostituisci con questo link o li tieni entrambi?',
+    playlistAsk: 'È una playlist?',
+    playlistYes: 'Sì',
+    playlistNo: 'No',
+    twinAsk: '{name} c’è già',
     twinReplace: 'Sostituisci',
-    twinBoth: 'Tienili entrambi',
-    added: 'Fonte aggiunta: {name}',
+    twinBoth: 'Tieni entrambi',
+    added: 'Fonte aggiunta',
     saved: 'Fonte salvata: {name}',
     errors: {
-      empty: 'Scrivi o incolla prima un link.',
-      missing: 'Compila tutti i campi per accedere.',
-      auth: 'Accesso non riuscito. Controlla i dati e riprova.',
-      expired: 'Questo abbonamento è scaduto. Rinnovalo con il tuo provider.',
-      unreachable: 'Il server non ha risposto. Controlla il link e la connessione.',
-      'not-a-source': 'Questo non è il link di una playlist, un pannello, un portale, un server o un add-on.',
-      'blocked-here': 'Questo server non risponde ai browser. L’app MonkTV si collega direttamente.',
-      'app-only': 'I portali Stalker non funzionano in questa versione dell’app.',
-      other: 'Qualcosa è andato storto. Riprova.',
+      empty: 'Manca il link',
+      missing: 'Obbligatorio',
+      auth: 'Dati di accesso errati',
+      expired: 'Abbonamento scaduto',
+      unreachable: 'Il server non risponde',
+      'not-a-source': 'Link non valido',
+      'blocked-here': 'Server non raggiungibile da qui',
+      'app-only': 'Non disponibile qui',
+      other: 'Qualcosa è andato storto',
       notKind: {
-        xtream: 'A questo indirizzo non risponde nessun pannello Xtream.',
-        m3u: 'Questo link non è una playlist.',
-        stalker: 'A questo indirizzo non risponde nessun portale.',
-        jellyfin: 'A questo indirizzo non risponde nessun server Jellyfin.',
-        stremio: 'Questo non è il link di un add-on Stremio.',
+        xtream: 'Non è un pannello Xtream',
+        m3u: 'Non è una playlist',
+        stalker: 'Non è un portale Stalker',
+        jellyfin: 'Non è un server Jellyfin',
+        stremio: 'Non è un add-on Stremio',
       },
     },
     groupsFilter: 'Cerca una categoria',
     channelsOne: '1 canale',
     channelsOther: '{n} canali',
-    tagHidden: 'nascosta',
     hide: 'Nascondi',
     show: 'Mostra',
     resetAll: 'Ripristina',
     resetAllTitle: 'Ripristinare le categorie di {name}?',
     resetAllBody: 'Ordine e categorie nascoste tornano come li dà il provider.',
-    groupsEmpty: 'Questa fonte non ha categorie di canali.',
-    groupsNone: 'Nessuna categoria corrisponde a «{q}».',
-    groupsError: 'Impossibile leggere i canali di questa fonte. Aggiornala e riprova.',
+    groupsEmpty: 'Nessuna categoria',
+    groupsError: 'Canali non disponibili',
     autoplay: 'Prossimo episodio in automatico',
     autoSkip: 'Salta le sigle in automatico',
     checkInUse: 'Avvisa se l’account è già in uso',
@@ -964,14 +843,14 @@ export const strings: Dict<SettingsStrings> = {
     audioLanguage: 'Lingua audio',
     subtitleLanguage: 'Lingua sottotitoli',
     secondSubtitleLanguage: 'Seconda lingua sottotitoli',
-    secondSubtitleNote: 'Usata se manca la prima.',
-    bothSubtitles: 'Mostrale insieme',
+    secondSubtitleNote: 'Usata se manca la prima',
+    bothSubtitles: 'Due lingue insieme',
     secondNone: 'Nessuna',
     subtitleFilter: 'Solo le mie lingue',
     subtitlesOff: 'Disattivati',
-    deviceLanguage: 'Lingua del dispositivo',
+    deviceLanguage: 'Automatica',
     showAdult: 'Mostra contenuti per adulti',
-    showAdultPinNote: 'Si disattiva a ogni avvio.',
+    showAdultPinNote: 'Si disattiva a ogni avvio',
     pinSet: 'Imposta PIN',
     pinChange: 'Cambia PIN',
     pinRemove: 'Rimuovi PIN',
@@ -986,31 +865,27 @@ export const strings: Dict<SettingsStrings> = {
       name: 'Nome',
       avatar: 'Avatar',
       kids: 'Profilo bambini',
-      kidsNote: 'Senza contenuti per adulti e senza impostazioni.',
-      kidsInUse: 'Si cambia da un altro profilo',
+      kidsNote: 'Senza contenuti per adulti né impostazioni',
       remove: 'Rimuovi profilo',
       removeTitle: 'Rimuovere {name}?',
       removeBody: 'Cronologia e lista Da guardare vengono cancellate da questo dispositivo.',
     },
     version: 'Versione {v}',
-    privacy: 'Fonti, dati di accesso e link restano su questo dispositivo.',
     privacyPolicy: 'Informativa sulla privacy',
-    privacyScan: 'Inquadralo con il telefono per leggerla lì.',
     catalogSection: 'Catalogo',
     tmdbKey: 'Chiave TMDB',
     tmdbBuiltIn: 'Inclusa',
     tmdbOwn: 'Personale',
     tmdbNone: 'Nessuna (Cinemeta)',
     tmdbNoteNoBundled: 'Per locandine nella tua lingua',
-    clearKey: 'Usa la chiave inclusa',
+    clearKey: 'Chiave inclusa',
     keySaved: 'Chiave salvata',
-    keyCleared: 'Ora si usa la chiave inclusa',
-    keyRejected: 'TMDB non ha accettato questa chiave. Controllala e riprova.',
-    keyUnchecked: 'TMDB non ha risposto. Controlla la connessione e riprova.',
+    keyRejected: 'Chiave non valida',
+    keyUnchecked: 'TMDB non risponde. Riprova.',
     credits: 'Crediti',
     attribution: {
-      tmdb: 'Questo prodotto usa l’API di TMDB ma non è approvato né certificato da TMDB. Dove si guardano i titoli: dati di JustWatch.',
-      cinemeta: 'Dati da Cinemeta, un servizio gratuito della comunità di Stremio, solo in inglese.',
+      tmdb: 'Questo prodotto usa l’API di TMDB ma non è approvato né certificato da TMDB.\nDati: JustWatch',
+      cinemeta: 'Dati: Cinemeta (in inglese)',
     },
     licences: 'Licenze',
     licenceList: 'Carattere Allo di Josh Puckett: SIL Open Font License 1.1 (OFL.txt è incluso nell’app)',
@@ -1028,7 +903,7 @@ export const strings: Dict<SettingsStrings> = {
     animations: 'Animazioni',
     trailers: 'Trailer automatici',
     autoPick: 'Quando premi Riproduci',
-    autoPickNote: 'Una fonte scelta da te ignora questi limiti.',
+    autoPickNote: 'Una fonte scelta da te ignora questi limiti',
     minQuality: 'Qualità minima',
     maxQuality: 'Qualità massima',
     maxSize: 'Dimensione massima',
@@ -1038,7 +913,7 @@ export const strings: Dict<SettingsStrings> = {
     addFilter: 'Aggiungi filtro',
     editFilter: 'Filtro',
     filterName: 'Nome',
-    filterPattern: 'Schema (regex)',
+    filterPattern: 'Regex',
     filterBad: 'Regex non valida',
     filterOn: 'Attivo',
     filterOff: 'Disattivato',
@@ -1046,19 +921,14 @@ export const strings: Dict<SettingsStrings> = {
     turnOff: 'Disattiva',
     deleteFilter: 'Elimina',
     presets: ['Sotto 1080p', 'Tutto tranne 1080p', 'Sotto 720p'],
-    homeValue: '{n} righe',
-    homeValueOwn: '{n} righe · {k} tue',
     addRow: 'Aggiungi riga',
     yours: 'Tua',
-    hideRow: 'Nascondi dalla Home',
-    showRow: 'Mostra nella Home',
     hiddenRow: 'Nascosta',
     editRow: 'Modifica',
     removeRow: 'Rimuovi',
-    removeRowAsk: 'Rimuovere «{name}» dalla Home?',
     resetOrder: 'Ripristina ordine',
-    rowsNeedTmdb: 'Serve una chiave TMDB (Info)',
-    rowsMax: 'Massimo {n} righe tue',
+    rowsNeedTmdb: 'Serve una chiave TMDB',
+    rowsMax: 'Massimo {n}',
     newRow: 'Nuova riga',
     editRowTitle: 'Modifica riga',
     rowFilters: 'Filtri',
@@ -1077,7 +947,7 @@ export const strings: Dict<SettingsStrings> = {
     sortPopular: 'Più popolari',
     sortRated: 'Più votati',
     sortNewest: 'Più recenti',
-    cards: 'Schede',
+    cards: 'Formato',
     posters: 'Locandine',
     wide: 'Orizzontali',
     rowName: 'Nome',
@@ -1096,18 +966,17 @@ export const strings: Dict<SettingsStrings> = {
       },
     },
     preview: 'Anteprima',
-    previewEmpty: 'Nessun titolo con queste scelte.',
-    previewFailed: 'L’anteprima non si è caricata. Controlla la connessione.',
+    previewEmpty: 'Nessun titolo',
+    previewFailed: 'Anteprima non caricata',
     listLink: 'Link',
     listNote: 'Link TMDB o MDBList',
     listNoteWeb: 'Link TMDB (MDBList nelle app)',
-    linkBad: 'Questo non è un link di TMDB o MDBList.',
-    linkMdbHere: 'Le liste MDBList qui non funzionano. Incolla un link TMDB.',
-    linkNotList: 'Questa pagina di {site} non è una lista.',
-    linkSite: 'MonkTV non può leggere le liste di {site}. Incolla invece un link di TMDB o MDBList.',
-    linkGone: 'Non c’è niente a questo link, oppure la lista è privata.',
+    linkBad: 'Serve un link TMDB o MDBList',
+    linkMdbHere: 'Qui serve un link TMDB',
+    linkNotList: 'Questo link non è una lista',
+    linkGone: 'Lista non trovata o privata',
     addRowGo: 'Aggiungi riga',
-    rowAdded: 'Riga aggiunta: {name}',
+    rowAdded: 'Riga aggiunta',
     langNames: {
       it: 'Italiano',
       en: 'Inglese',
@@ -1135,11 +1004,10 @@ export const strings: Dict<SettingsStrings> = {
       jellyfin: 'Server e account',
       stremio: 'Link manifest.json',
     },
-    appOnly: 'Non disponibile qui',
     server: 'Indirizzo del server',
     portal: 'Indirizzo del portale',
     playlist: 'Link della playlist',
     addon: 'Link dell’add-on',
-    optional: '{label} (facoltativo)',
+    optional: '{label} (opzionale)',
   },
 };

@@ -1,19 +1,20 @@
-// What the user reads when playing stops, in one table: the player's error screen (a title, then what to do) and the
-// one line a toast shows off the player (Home, TV, Search, a live preview).
+// What the user reads when playing stops, in one table: the player's error screen (a title, and a line only when it
+// adds something) and the few words a toast shows off the player (Home, TV, Search, a live preview).
 import type { Dict } from '../i18n';
 import type { PlayMessage } from './controller';
 
 export interface Failure {
   title: string;
-  body: string;
+  /** Only what the title and the buttons under it do not say. */
+  body?: string;
 }
 
 export interface PlayStrings {
-  /** Each message on the player: a title, then what to do. */
-  failures: Record<PlayMessage, Failure>;
+  /** Each message on the player ('in-use' has none: it is the user's own Cancel, and the player closes). */
+  failures: Record<Exclude<PlayMessage, 'in-use'>, Failure>;
   /** A channel cannot pick another source: on the player these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
-  /** One line off the player: a channel that did not play (a toast, TV's preview), and Play with no source at all. */
+  /** A few words off the player: a channel that did not play (a toast, TV's preview), and Play with no source at all. */
   toasts: Partial<Record<PlayMessage, string>> & { unknown: string };
   /** 'unsupported' when the format that failed is known: the player's title, {name} its short name ('MPEG-2'). */
   cannotPlay: Record<'video' | 'audio', string>;
@@ -22,199 +23,91 @@ export interface PlayStrings {
 export const playStrings: Dict<PlayStrings> = {
   en: {
     failures: {
-      refused: {
-        title: 'The server refused this video',
-        body: 'Pick another source, or try again later.',
-      },
+      refused: { title: 'The server refused this video' },
       'refused-shared': {
         title: 'Your provider refused the stream',
-        body: 'Your account may be in use on another device, or still closing the last stream. Try again in a few seconds.',
+        body: 'Your account may be in use elsewhere.',
       },
-      unknown: {
-        title: 'This video did not play',
-        body: 'The format may not be supported, or the server refused it. Pick another source, or try again later.',
-      },
-      'unknown-shared': {
-        title: 'This stream did not play',
-        body: 'The format may not be supported, or your account may be in use on another device. Pick another source, or try again in a few seconds.',
-      },
-      busy: {
-        title: 'MonkTV is playing in another window',
-        body: 'Close the other tab or window, then try again.',
-      },
-      offline: { title: 'You are offline', body: 'Check the connection, then try again.' },
-      network: { title: 'Your provider did not answer', body: 'Try again in a moment, or pick another source.' },
-      'not-found': {
-        title: 'This video is no longer available',
-        body: 'Your provider removed it. Pick another source.',
-      },
-      unsupported: {
-        title: 'This device cannot play this format',
-        body: 'Pick another source for this title.',
-      },
-      torrserver: {
-        title: 'TorrServer did not answer',
-        body: 'Check that it is running, and its address in Settings › Sources.',
-      },
-      'no-peers': {
-        title: 'Nobody is sharing this torrent',
-        body: 'Pick another source, or try again later.',
-      },
-      'no-sources': { title: 'Add a source to watch', body: 'Sources are added in Settings.' },
-      'nothing-found': {
-        title: 'None of your sources has this title',
-        body: 'Add another source, or check back later.',
-      },
-      unsure: {
-        title: 'This may be a different title',
-        body: 'Your sources have something similar. If it is the right one, pick it on the title page.',
-      },
-      limits: {
-        title: 'Outside your quality limits',
-        body: 'Your sources have it, but not within the limits in Settings › Playback. Pick a source on the title page.',
-      },
-      'not-ready': {
-        title: 'Your source is still loading',
-        body: 'Its movies and series are not here yet. Try again in a moment.',
-      },
-      'not-searched': {
-        title: 'Your sources could not be searched',
-        body: 'The title page shows why. Try again in a moment.',
-      },
-      'in-use': {
-        title: 'Your account is in use',
-        body: 'Stop the stream on the other device, or try again in a few seconds.',
-      },
+      unknown: { title: 'This video did not play' },
+      'unknown-shared': { title: 'This video did not play', body: 'Your account may be in use elsewhere.' },
+      busy: { title: 'Already playing in another window', body: 'Close it, then try again.' },
+      offline: { title: 'You are offline' },
+      network: { title: 'Your provider did not answer' },
+      'not-found': { title: 'This video is no longer available' },
+      unsupported: { title: 'This device cannot play this format' },
+      torrserver: { title: 'TorrServer did not answer', body: 'Check that it is running, and its address.' },
+      'no-peers': { title: 'Nobody shares this torrent' },
+      'no-sources': { title: 'Add a source to watch' },
+      'nothing-found': { title: 'None of your sources has this title' },
+      unsure: { title: 'Maybe another title', body: 'If it is the right one, pick it in the sources.' },
+      limits: { title: 'No source within your quality limits' },
+      'not-ready': { title: 'Your source is still loading' },
+      'not-searched': { title: 'Your sources could not be searched' },
     },
     channelFailures: {
-      refused: { title: 'This channel did not play', body: 'Try again later, or pick another channel.' },
-      'not-found': {
-        title: 'This channel is no longer available',
-        body: 'Your provider removed it. Pick another channel.',
-      },
-      unsupported: { title: 'This device cannot play this format', body: 'Pick another channel.' },
-      network: { title: 'Your provider did not answer', body: 'Try again in a moment.' },
-      unknown: {
-        title: 'This channel did not play',
-        body: 'The format may not be supported, or the server refused it. Try again later, or pick another channel.',
-      },
-      'unknown-shared': {
-        title: 'This channel did not play',
-        body: 'The format may not be supported, or your account may be in use on another device. Try again in a few seconds, or pick another channel.',
-      },
+      refused: { title: 'This channel did not play' },
+      'not-found': { title: 'This channel is no longer available' },
+      unknown: { title: 'This channel did not play' },
+      'unknown-shared': { title: 'This channel did not play', body: 'Your account may be in use elsewhere.' },
     },
     toasts: {
-      unknown: 'This channel did not play. Try again later.',
-      'unknown-shared': 'It did not play: your account may be in use elsewhere.',
-      'refused-shared': 'It did not play: your account may be in use elsewhere.',
-      busy: 'Another MonkTV window is playing. Close it and try again.',
-      offline: 'You are offline. Check the connection and try again.',
-      network: 'The provider did not answer. Try again in a moment.',
-      'not-found': 'The provider no longer has this channel.',
-      unsupported: 'This device cannot play this channel.',
-      'in-use': 'Account in use. Stop the other stream, or try again in a few seconds.',
-      'no-sources': 'Add a source in Settings to watch.',
+      unknown: 'This channel did not play',
+      'unknown-shared': 'Your account may be in use elsewhere',
+      'refused-shared': 'Your account may be in use elsewhere',
+      busy: 'Already playing in another window',
+      offline: 'You are offline',
+      network: 'The provider did not answer',
+      'not-found': 'Channel no longer available',
+      unsupported: 'This device cannot play this channel',
+      'in-use': 'Account in use',
+      'no-sources': 'Add a source first',
     },
     cannotPlay: { video: 'This device cannot play {name} video', audio: 'This device cannot play {name} audio' },
   },
   it: {
     failures: {
-      refused: {
-        title: 'Il server ha rifiutato questo video',
-        body: 'Scegli un’altra fonte o riprova più tardi.',
-      },
+      refused: { title: 'Il server ha rifiutato questo video' },
       'refused-shared': {
         title: 'Il provider ha rifiutato lo stream',
-        body: 'Forse l’account è in uso su un altro dispositivo o sta ancora chiudendo l’ultimo stream. Riprova tra qualche secondo.',
+        body: 'Forse l’account è in uso altrove.',
       },
-      unknown: {
-        title: 'Questo video non è partito',
-        body: 'Forse il formato non è supportato o il server lo ha rifiutato. Scegli un’altra fonte o riprova più tardi.',
-      },
-      'unknown-shared': {
-        title: 'Questo stream non è partito',
-        body: 'Forse il formato non è supportato o l’account è in uso su un altro dispositivo. Scegli un’altra fonte o riprova tra qualche secondo.',
-      },
-      busy: {
-        title: 'MonkTV è in riproduzione in un’altra finestra',
-        body: 'Chiudi l’altra scheda o finestra, poi riprova.',
-      },
-      offline: { title: 'Sei offline', body: 'Controlla la connessione, poi riprova.' },
-      network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco o scegli un’altra fonte.' },
-      'not-found': {
-        title: 'Questo video non è più disponibile',
-        body: 'Il provider lo ha rimosso. Scegli un’altra fonte.',
-      },
-      unsupported: {
-        title: 'Questo dispositivo non può riprodurre questo formato',
-        body: 'Scegli un’altra fonte per questo titolo.',
-      },
-      torrserver: {
-        title: 'TorrServer non ha risposto',
-        body: 'Controlla che sia acceso e il suo indirizzo in Impostazioni › Fonti.',
-      },
-      'no-peers': {
-        title: 'Nessuno sta condividendo questo torrent',
-        body: 'Scegli un’altra fonte o riprova più tardi.',
-      },
-      'no-sources': { title: 'Aggiungi una fonte per guardare', body: 'Le fonti si aggiungono nelle Impostazioni.' },
-      'nothing-found': {
-        title: 'Nessuna delle tue fonti ha questo titolo',
-        body: 'Aggiungi un’altra fonte o riprova più tardi.',
-      },
-      unsure: {
-        title: 'Potrebbe essere un altro titolo',
-        body: 'Le tue fonti hanno qualcosa di simile. Se è quello giusto, sceglilo nella pagina del titolo.',
-      },
-      limits: {
-        title: 'Fuori dai tuoi limiti di qualità',
-        body: 'Le tue fonti lo hanno, ma non entro i limiti in Impostazioni › Riproduzione. Scegli una fonte nella pagina del titolo.',
-      },
-      'not-ready': {
-        title: 'La fonte sta ancora caricando',
-        body: 'I suoi film e le sue serie non ci sono ancora. Riprova tra poco.',
-      },
-      'not-searched': {
-        title: 'Non è stato possibile cercare nelle tue fonti',
-        body: 'La pagina del titolo mostra perché. Riprova tra poco.',
-      },
-      'in-use': {
-        title: 'L’account è in uso',
-        body: 'Ferma lo stream sull’altro dispositivo o riprova tra qualche secondo.',
-      },
+      unknown: { title: 'Questo video non è partito' },
+      'unknown-shared': { title: 'Questo video non è partito', body: 'Forse l’account è in uso altrove.' },
+      busy: { title: 'Stai già guardando in un’altra finestra', body: 'Chiudila, poi riprova.' },
+      offline: { title: 'Sei offline' },
+      network: { title: 'Il provider non ha risposto' },
+      'not-found': { title: 'Questo video non è più disponibile' },
+      unsupported: { title: 'Il dispositivo non legge questo formato' },
+      torrserver: { title: 'TorrServer non ha risposto', body: 'Controlla che sia acceso e il suo indirizzo.' },
+      'no-peers': { title: 'Nessuno condivide questo torrent' },
+      'no-sources': { title: 'Aggiungi una fonte per guardare' },
+      'nothing-found': { title: 'Nessuna delle tue fonti ha questo titolo' },
+      unsure: { title: 'Forse un altro titolo', body: 'Se è quello giusto, sceglilo tra le fonti.' },
+      limits: { title: 'Nessuna fonte entro i tuoi limiti di qualità' },
+      'not-ready': { title: 'La fonte sta ancora caricando' },
+      'not-searched': { title: 'Ricerca nelle fonti non riuscita' },
     },
     channelFailures: {
-      refused: { title: 'Questo canale non è partito', body: 'Riprova più tardi o scegli un altro canale.' },
-      'not-found': {
-        title: 'Questo canale non è più disponibile',
-        body: 'Il provider lo ha rimosso. Scegli un altro canale.',
-      },
-      unsupported: { title: 'Questo dispositivo non può riprodurre questo formato', body: 'Scegli un altro canale.' },
-      network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco.' },
-      unknown: {
-        title: 'Questo canale non è partito',
-        body: 'Forse il formato non è supportato o il server lo ha rifiutato. Riprova più tardi o scegli un altro canale.',
-      },
-      'unknown-shared': {
-        title: 'Questo canale non è partito',
-        body: 'Forse il formato non è supportato o l’account è in uso su un altro dispositivo. Riprova tra qualche secondo o scegli un altro canale.',
-      },
+      refused: { title: 'Questo canale non è partito' },
+      'not-found': { title: 'Questo canale non è più disponibile' },
+      unknown: { title: 'Questo canale non è partito' },
+      'unknown-shared': { title: 'Questo canale non è partito', body: 'Forse l’account è in uso altrove.' },
     },
     toasts: {
-      unknown: 'Il canale non è partito. Riprova più tardi.',
-      'unknown-shared': 'Non è partito: forse l’account è in uso altrove.',
-      'refused-shared': 'Non è partito: forse l’account è in uso altrove.',
-      busy: 'Un’altra finestra di MonkTV è in riproduzione. Chiudila e riprova.',
-      offline: 'Sei offline. Controlla la connessione e riprova.',
-      network: 'Il provider non ha risposto. Riprova tra poco.',
-      'not-found': 'Il provider non ha più questo canale.',
-      unsupported: 'Questo dispositivo non può riprodurre questo canale.',
-      'in-use': 'Account in uso. Ferma l’altro stream o riprova tra qualche secondo.',
-      'no-sources': 'Aggiungi una fonte nelle Impostazioni per guardare.',
+      unknown: 'Il canale non è partito',
+      'unknown-shared': 'Forse l’account è in uso altrove',
+      'refused-shared': 'Forse l’account è in uso altrove',
+      busy: 'Stai già guardando in un’altra finestra',
+      offline: 'Sei offline',
+      network: 'Il provider non ha risposto',
+      'not-found': 'Canale non più disponibile',
+      unsupported: 'Il dispositivo non legge questo canale',
+      'in-use': 'Account in uso',
+      'no-sources': 'Prima aggiungi una fonte',
     },
     cannotPlay: {
-      video: 'Questo dispositivo non può riprodurre il video {name}',
-      audio: 'Questo dispositivo non può riprodurre l’audio {name}',
+      video: 'Il dispositivo non legge il video {name}',
+      audio: 'Il dispositivo non legge l’audio {name}',
     },
   },
 };

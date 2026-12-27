@@ -8,7 +8,7 @@ import { formatDay, formatTime, useLang, useStrings, type Lang } from '../../i18
 import { ChannelName, LogoPlate, sizes } from '../../live/parts';
 import { Crest, Inverted, MotionView, Ring, Text, color, font, tabular, useLift, useUi, type Ui } from '../../ui';
 import type { ProgrammeResult } from '../search/model';
-import { clockParts, localClock, loser, scorers, startParts, surname } from './model';
+import { clockParts, localClock, loser, offOf, scorers, startParts, surname } from './model';
 import { teamName } from './names';
 import { strings } from './strings';
 
@@ -28,21 +28,22 @@ function timeOf(
   const hour = startParts(full);
   const round = e.round && (t.rounds[e.round] ?? e.round);
   const legs = e.home?.agg !== undefined && e.away?.agg !== undefined && pair(t.aggRow, e.home.agg, e.away.agg);
+  const off = offOf(e, t);
   if (e.state === 'in') {
     // A fight card has no clock.
-    if (!e.clock) return { big: hour.big, small: e.off ? t.off[e.off] : hour.small };
+    if (!e.clock) return { big: hour.big, small: off ?? hour.small };
     const { big, small } = clockParts(e.clock);
     const half = /^(HT|Half ?time)$/i.test(big);
     return {
       big: half ? t.halftime : localClock(big, lang),
-      small: e.off ? t.off[e.off] : small ? localClock(small, lang) : legs || round,
+      small: off ? off : small ? localClock(small, lang) : legs || round,
     };
   }
   if (e.state === 'post') {
-    const how = e.off ? t.off[e.off] : e.how === 'pens' ? t.how.pens : legs || (e.how ? t.how[e.how] : round);
+    const how = off ? off : e.how === 'pens' ? t.how.pens : legs || (e.how ? t.how[e.how] : round);
     return { big: when === 'today' || e.end ? t.final : full, small: how, quiet: true };
   }
-  if (e.off) return { big: full, small: t.off[e.off], quiet: true };
+  if (off) return { big: full, small: off, quiet: true };
   if (e.end) return { big: formatDay(start, lang, 'day'), quiet: true };
   if (e.tbd) return { big: t.tbd, quiet: true };
   if (when === 'next') return { big: formatDay(start, lang, 'day'), small: full };
@@ -125,22 +126,29 @@ export const SportRow = memo(function SportRow({
         >
           {teamName(s, lang)}
         </Text>
-        <View
-          style={{
-            width: u.size(s.pens === undefined ? 34 : 54, 100),
-            flexDirection: 'row',
-            alignItems: 'baseline',
-            justifyContent: 'flex-end',
-          }}
-        >
-          {s.pens === undefined ? null : (
-            <Text variant="caption" tone="ash" style={{ marginRight: u.size(4, 8), ...tabular }}>{`(${s.pens})`}</Text>
-          )}
-          {/* One line however the rows around it differ: a game to come has no score. */}
-          <Text variant={variant} tone={tone} style={[font('700'), tabular]} testID={`sports-score-${which}-${pos}`}>
-            {s.score ?? ''}
-          </Text>
-        </View>
+        {/* A phone keeps no place for the score of a game to come: long names need it. */}
+        {u.stacked && e.state === 'pre' ? null : (
+          <View
+            style={{
+              width: u.size(s.pens === undefined ? 34 : 54, 100),
+              flexDirection: 'row',
+              alignItems: 'baseline',
+              justifyContent: 'flex-end',
+            }}
+          >
+            {s.pens === undefined ? null : (
+              <Text
+                variant="caption"
+                tone="ash"
+                style={{ marginRight: u.size(4, 8), ...tabular }}
+              >{`(${s.pens})`}</Text>
+            )}
+            {/* One line however the rows around it differ: a game to come has no score. */}
+            <Text variant={variant} tone={tone} style={[font('700'), tabular]} testID={`sports-score-${which}-${pos}`}>
+              {s.score ?? ''}
+            </Text>
+          </View>
+        )}
         {u.stacked ? null : (
           <View style={{ flex: 1, marginLeft: u.px(32) }}>
             <Detail s={s} u={u} periods={fit} />
@@ -149,11 +157,12 @@ export const SportRow = memo(function SportRow({
       </View>
     );
   };
+  const ch = found?.[0];
   const leaders = e.order
-    ?.slice(0, 3)
+    // A phone's channel leaves room for two names.
+    ?.slice(0, u.stacked && ch ? 2 : 3)
     .map((o, i) => [e.end ? '' : i + 1, surname(o.who), o.score].filter(Boolean).join(' '))
     .join(e.end ? ', ' : ' · ');
-  const ch = found?.[0];
   return (
     <MotionView
       style={[
@@ -220,7 +229,7 @@ export const SportRow = memo(function SportRow({
               </View>
             )}
           </View>
-        ) : plates && u.stacked ? (
+        ) : plates && u.stacked && e.home ? (
           <View style={{ width: sz.logo.width }} />
         ) : null}
       </Inverted.Provider>

@@ -22,6 +22,8 @@ export const strings: Dict<{
   votes: string;
   /** A score range: {from} and {to}. */
   range: string;
+  /** The chip with votes set: at least {n}. */
+  votesOver: string;
   year: string;
   /** A decade: {n} is its first year. */
   decade: string;
@@ -40,7 +42,6 @@ export const strings: Dict<{
   retry: string;
   loadMore: string;
   catalogFailed: string;
-  empty: string;
   noMatch: string;
   failed: string;
 }> = {
@@ -48,7 +49,7 @@ export const strings: Dict<{
     trending: 'Trending',
     popular: 'Popular',
     newReleases: 'New releases',
-    airing: 'Airing now',
+    airing: 'On the air',
     rated: 'Top rated',
     viewAll: 'View all',
     kinds: { movie: 'Movies', series: 'Series', anime: 'Anime', channels: 'Channels' },
@@ -61,7 +62,8 @@ export const strings: Dict<{
     from: 'From',
     to: 'Up to',
     votes: 'Minimum votes',
-    range: '{from} – {to}',
+    range: '{from}–{to}',
+    votesOver: '{n}+ votes',
     year: 'Year',
     decade: '{n}s',
     decadeLabel: 'Decade',
@@ -82,19 +84,18 @@ export const strings: Dict<{
     clear: 'Clear filters',
     any: 'Any',
     atLeast: '{n}+',
-    retry: 'Could not load titles · Retry',
+    retry: 'Try again',
     loadMore: 'Load more',
-    catalogFailed: 'The catalogue did not answer. Check the connection, then open this page again.',
-    empty: 'This list is empty.',
-    noMatch: 'No titles match these filters. Change or clear them.',
-    failed: 'This list did not load. Check the connection, then open it again.',
+    catalogFailed: 'Catalogue not loaded',
+    noMatch: 'No titles',
+    failed: 'Titles not loaded',
   },
   it: {
     trending: 'Di tendenza',
     popular: 'Popolari',
     newReleases: 'Nuove uscite',
-    airing: 'In onda ora',
-    rated: 'I più votati',
+    airing: 'In onda',
+    rated: 'Più votati',
     viewAll: 'Vedi tutti',
     kinds: { movie: 'Film', series: 'Serie', anime: 'Anime', channels: 'Canali' },
     sort: 'Ordina',
@@ -106,7 +107,8 @@ export const strings: Dict<{
     from: 'Da',
     to: 'Fino a',
     votes: 'Voti minimi',
-    range: '{from} – {to}',
+    range: '{from}–{to}',
+    votesOver: '{n}+ voti',
     year: 'Anno',
     decade: 'Anni {n}',
     decadeLabel: 'Decennio',
@@ -125,13 +127,12 @@ export const strings: Dict<{
     },
     hideWatched: 'Nascondi visti',
     clear: 'Azzera filtri',
-    any: 'Tutti',
+    any: 'Qualsiasi',
     atLeast: '{n}+',
-    retry: 'Titoli non caricati · Riprova',
+    retry: 'Riprova',
     loadMore: 'Carica altri',
-    catalogFailed: 'Il catalogo non ha risposto. Controlla la connessione, poi riapri questa pagina.',
-    empty: 'Questo elenco è vuoto.',
-    noMatch: 'Nessun titolo con questi filtri. Cambiali o azzerali.',
-    failed: 'Questo elenco non si è caricato. Controlla la connessione, poi riaprilo.',
+    catalogFailed: 'Catalogo non caricato',
+    noMatch: 'Nessun titolo',
+    failed: 'Titoli non caricati',
   },
 };

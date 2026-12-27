@@ -165,11 +165,8 @@ function CrashScreen({ onRestart }: { onRestart(): void }): ReactElement {
       <View style={{ marginBottom: u.size(24, 48) }}>
         <Mark mood="one-eye-open" size={u.size(88, 176)} />
       </View>
-      <Text variant="title" style={{ textAlign: 'center' }}>
+      <Text variant="title" style={{ textAlign: 'center', marginBottom: u.size(24, 48) }}>
         {t.title}
-      </Text>
-      <Text variant="body" tone="ash" style={{ textAlign: 'center', marginTop: 8, marginBottom: u.size(24, 48) }}>
-        {t.body}
       </Text>
       <Button primary label={t.restart} focusKey="crash-restart" testID="crash-restart" onPress={onRestart} />
     </View>

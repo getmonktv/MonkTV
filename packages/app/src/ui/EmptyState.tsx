@@ -110,19 +110,24 @@ export function EmptyState({
 export function Notice({
   mood,
   text,
+  retry,
+  onRetry,
   style,
   testID,
 }: {
   mood: Mood;
   text: string;
+  /** The button under it, and what it does. */
+  retry: string;
+  onRetry(): void;
   style?: StyleProp<ViewStyle>;
-  testID?: string;
+  testID: string;
 }): ReactElement {
   const u = useUi();
   return (
-    <View
-      style={[
-        {
+    <View style={style} testID={testID}>
+      <View
+        style={{
           flexDirection: 'row',
           alignItems: 'center',
           alignSelf: 'flex-start',
@@ -132,17 +137,24 @@ export function Notice({
           paddingRight: u.size(16, 32),
           borderRadius: u.radius.panel,
           ...surface(),
-        },
-        style,
-      ]}
-      testID={testID}
-    >
-      <View style={{ marginRight: u.size(10, 16) }}>
-        <Mark mood={mood} size={u.size(29, 48)} />
+        }}
+      >
+        <View style={{ marginRight: u.size(10, 16) }}>
+          <Mark mood={mood} size={u.size(29, 48)} />
+        </View>
+        <Text variant="body" style={{ flexShrink: 1 }}>
+          {text}
+        </Text>
       </View>
-      <Text variant="body" style={{ flexShrink: 1 }}>
-        {text}
-      </Text>
+      <FocusGroup style={{ flexDirection: 'row', marginTop: u.size(12, 24) }}>
+        <Button
+          icon="refresh"
+          label={retry}
+          focusKey={`${testID}-retry`}
+          testID={`${testID}-retry`}
+          onPress={onRetry}
+        />
+      </FocusGroup>
     </View>
   );
 }

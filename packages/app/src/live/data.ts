@@ -202,7 +202,7 @@ export const useSourceGuide = (sourceId: string | undefined): Guide | null | und
   useStore(liveData, (s) => (sourceId ? s.sources.find((d) => d.source.entry.id === sourceId)?.guide : undefined));
 
 /** Favourite channel keys in the order they were added. */
-function favouriteKeys(): string[] {
+export function favouriteKeys(): string[] {
   return user.favouriteChannels().map((e) => e.key);
 }
 
@@ -319,7 +319,9 @@ export function playLive(
   on?: ScreenId,
 ): void {
   void player.playChannel(source, channel, opt).then((out) => {
-    if (out.ok || !('message' in out) || (on !== undefined && nav.top().screen !== on)) return;
+    // 'in-use' is the user's own Cancel in the dialog that said so.
+    if (out.ok || !('message' in out) || out.message === 'in-use' || (on !== undefined && nav.top().screen !== on))
+      return;
     const { toasts } = playStrings[currentLang()] ?? playStrings.en;
     toast(toasts[out.message] ?? toasts.unknown, messageTone(out.message));
   });

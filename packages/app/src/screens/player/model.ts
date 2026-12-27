@@ -8,6 +8,7 @@
 import type { Segment } from '@monktv/catalog';
 import type { PlaybackState } from '@monktv/player/types';
 import type { Channel, Programme } from '@monktv/sources';
+import { formatNumber, type Lang } from '../../i18n';
 
 /** Seconds per press, then while held for 1.5 s and 4 s. */
 const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [
@@ -156,8 +157,8 @@ export function untilNextMinute(end: number): number {
 // ── The error screen ──
 
 /** What the error screen offers. 'other': the title page, where every source found is listed; 'app': the MonkTV app
- *  for this device, where a browser cannot do what the app can. */
-export type FailAction = 'app' | 'retry' | 'other' | 'settings' | 'back';
+ *  for this device, where a browser cannot do what the app can; 'add': the form that adds a source. */
+export type FailAction = 'app' | 'retry' | 'other' | 'add' | 'settings' | 'back';
 
 /** The actions after a failure, the first one focused. Retry is only ever the user's own press: nothing retries alone.
  *  `other`: the title page can list other sources; `retry`: what failed is known, so it can be opened again. */
@@ -174,8 +175,9 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
     case 'refused-shared':
     case 'unknown':
     case 'unknown-shared':
-    case 'in-use':
     case 'network':
+    case 'not-ready':
+    case 'not-searched':
       retry();
       other();
       break;
@@ -186,20 +188,18 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
     case 'unsupported':
     case 'unsure':
     case 'limits':
-    case 'not-ready':
-    case 'not-searched':
       other();
       break;
     case 'not-found':
       if (can.other) other();
       else retry();
       break;
+    // Every source answered and none has it: only another source could.
     case 'no-sources':
-    case 'torrserver':
-      out.push('settings');
-      break;
     case 'nothing-found':
-      other();
+      out.push('add');
+      break;
+    case 'torrserver':
       out.push('settings');
       break;
     default:
@@ -321,9 +321,9 @@ export function step(v: number, dir: 1 | -1, s: Steps): number {
 /** Whether a step towards `dir` changes `v`. */
 export const canStep = (v: number, dir: 1 | -1, s: Steps): boolean => step(v, dir, s) !== v;
 
-/** A delay as the sheet shows it: "0 s", "+0.25 s", "−1.5 s". */
-export function delayText(seconds: number): string {
+/** A delay as the sheet shows it, with the language's decimals: "0 s", "+0.25 s", "−1,5 s". */
+export function delayText(seconds: number, lang: Lang): string {
   if (Math.abs(seconds) < 0.001) return '0 s';
-  const t = String(Math.round(Math.abs(seconds) * 1000) / 1000);
-  return `${seconds > 0 ? '+' : '−'}${t} s`;
+  const t = Math.round(Math.abs(seconds) * 1000) / 1000;
+  return `${seconds > 0 ? '+' : '−'}${formatNumber(t, lang, String(t).split('.')[1]?.length)} s`;
 }

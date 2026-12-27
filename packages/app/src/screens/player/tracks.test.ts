@@ -104,7 +104,7 @@ describe('the Audio panel', () => {
     const list = audioRows({ audio: [audio[0]!, ac4], text: [] }, 'en', en);
     expect(rows(list)).toEqual([
       ['', 'Italian', '5.1 · E-AC3', 1, true],
-      ['', 'Romanian', 'Not playable on this device · AC-4', 1, false],
+      ['', 'Romanian', 'Not playable · AC-4', 1, false],
     ]);
     expect(list[1]!.id).toBeNull();
   });

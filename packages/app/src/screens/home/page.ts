@@ -8,9 +8,11 @@ import { nav, useLatest } from '../../nav';
 import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { canPlay, rememberHero, sources, type ContinueEntry } from '../../state';
+import { episodeLabel } from '../../shell/continue';
 import { showTitle } from '../../shell/screen';
 import { atRest, focusScrolls, glides, keyRest, motion, noteScroll, toast } from '../../ui';
 import { mountedRows } from './model';
+import { strings } from './strings';
 
 /** The billboard's hero: on a phone the page swiped to, on a wide screen the title focused at rest (`rest`; a button's
  *  focus `hold`s it), else the visit's pick (the first page), else `fallback`; none when `off`. Its detail (logo,
@@ -194,6 +196,22 @@ export function useStartTitle(leave: () => void) {
       void player.playTitle(title, ep, prefer, fromStart);
     },
     [leave, pt],
+  );
+}
+
+/** What the billboard's Play says ("Play", "Resume", "Resume S2 E5"; a next episode "Play S1 E2"), and the episode's code
+ *  alone, which a phone draws beside the Play glyph. */
+export function usePlayLabel(e: ContinueEntry | undefined): { label: string; code?: string } {
+  const t = useStrings(strings);
+  const code = e && episodeLabel(e);
+  const next = e?.upNext;
+  // One object while it says the same: the billboard is memoized.
+  return useMemo(
+    () =>
+      code
+        ? { label: (next ? t.playEp : t.resumeEp).replace('{ep}', code), code }
+        : { label: next === undefined ? t.play : t.resume },
+    [code, next, t],
   );
 }
 

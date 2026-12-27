@@ -17,15 +17,12 @@ export const strings: Dict<{
   emptyFavBody: string;
   noLists: string;
   listEmpty: string;
-  listEmptyBody: string;
   filters: string;
   all: string;
   movies: string;
   series: string;
   sorts: Record<'added' | 'title' | 'rating' | 'newest' | 'oldest', string>;
-  reset: string;
   noMatch: string;
-  noMatchBody: string;
   clear: string;
 }> = {
   en: {
@@ -37,14 +34,13 @@ export const strings: Dict<{
     lists: 'Lists',
     titles: { one: '{n} title', other: '{n} titles' },
     newList: 'New list',
-    emptyWatch: 'Your Watchlist is empty',
+    emptyWatch: 'No titles yet',
     emptyWatchBody: 'Use the bookmark on a title’s page.',
     find: 'Find something',
     emptyFav: 'No favourites yet',
-    emptyFavBody: 'Use the list button on a title’s page, or hold its card.',
+    emptyFavBody: 'Use Lists on a title’s page.',
     noLists: 'No lists yet',
-    listEmpty: 'This list is empty',
-    listEmptyBody: 'Use the list button on a title’s page, or hold its card.',
+    listEmpty: 'No titles yet',
     filters: 'Filters',
     all: 'All',
     movies: 'Movies',
@@ -56,10 +52,8 @@ export const strings: Dict<{
       newest: 'Newest release',
       oldest: 'Oldest release',
     },
-    reset: 'Reset',
-    noMatch: 'Nothing matches',
-    noMatchBody: 'Try other filters.',
-    clear: 'Clear the filters',
+    noMatch: 'No titles',
+    clear: 'Clear filters',
   },
   it: {
     title: 'Libreria',
@@ -70,14 +64,13 @@ export const strings: Dict<{
     lists: 'Liste',
     titles: { one: '{n} titolo', other: '{n} titoli' },
     newList: 'Nuova lista',
-    emptyWatch: 'La lista Da guardare è vuota',
+    emptyWatch: 'Ancora nessun titolo',
     emptyWatchBody: 'Usa il segnalibro nella pagina di un titolo.',
     find: 'Trova qualcosa',
     emptyFav: 'Ancora nessun preferito',
-    emptyFavBody: 'Usa il pulsante delle liste nella pagina di un titolo, o tieni premuta la sua scheda.',
+    emptyFavBody: 'Usa «Liste» nella pagina di un titolo.',
     noLists: 'Ancora nessuna lista',
-    listEmpty: 'Questa lista è vuota',
-    listEmptyBody: 'Usa il pulsante delle liste nella pagina di un titolo, o tieni premuta la sua scheda.',
+    listEmpty: 'Ancora nessun titolo',
     filters: 'Filtri',
     all: 'Tutti',
     movies: 'Film',
@@ -89,9 +82,7 @@ export const strings: Dict<{
       newest: 'Uscita più recente',
       oldest: 'Uscita meno recente',
     },
-    reset: 'Ripristina',
-    noMatch: 'Nessun risultato',
-    noMatchBody: 'Prova altri filtri.',
-    clear: 'Azzera i filtri',
+    noMatch: 'Nessun titolo',
+    clear: 'Azzera filtri',
   },
 };

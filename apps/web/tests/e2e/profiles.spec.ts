@@ -301,7 +301,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('pin-dialog')).toContainText('Luca’s PIN');
     await page.getByTestId('pin-input').fill('1111');
     await page.getByTestId('pin-ok').click();
-    await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
+    await expect(page.getByTestId('pin-dialog')).toContainText('Wrong PIN');
     await shot(page, 'P2-pin-wrong');
     await page.getByTestId('pin-cancel').click();
     await expect(page.getByTestId('profile-picker')).toBeVisible();

@@ -339,7 +339,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('library-cell-0')).toBeVisible();
     await page.waitForTimeout(800);
     await pullDown(page, 400, 560);
-    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await expect(page.getByTestId('search-scope')).toHaveText('Library');
     await page.getByTestId('search-input').fill(LIST_WORD.value);
     await expect(page.getByTestId('card-search-row-lib-0')).toBeVisible();
     await expect(page.getByTestId('search-also-movie')).toBeVisible();
@@ -354,14 +354,14 @@ test.describe('phone', () => {
     await expect(page.getByTestId('library-empty')).toBeVisible();
     await shot(page, 'N17-phone-library-empty');
     await pullDown(page, 400, 560);
-    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await expect(page.getByTestId('search-scope')).toHaveText('Library');
     await shot(page, 'N17-phone-search-from-empty');
     await page.getByTestId('menu-library').click();
     await page.getByTestId('library-lists').click();
     await expect(page.getByTestId('library-list-0')).toBeVisible();
     await page.waitForTimeout(800);
     await pullDown(page, 400, 560);
-    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await expect(page.getByTestId('search-scope')).toHaveText('Library');
   });
 
   test('N3. a phone page pulled down from its top opens Search, scoped to it; told once', async ({ page }) => {
@@ -370,7 +370,7 @@ test.describe('phone', () => {
     await saveSettings(page, { hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys'] });
     await expect(page.getByTestId('home-play')).toBeVisible();
     const tip = page.getByTestId('toast-tip');
-    await expect(tip).toContainText('Pull a page down from its top to search.');
+    await expect(tip).toContainText('Pull down to search');
     await shot(page, 'N3-phone-pull-hint', false);
     // Within its 8 s it takes the tap: nothing under it opens. Seen only then, never again.
     expect(((await getKv<{ hints: string[] }>(page, 'app:settings'))?.hints ?? []).includes('pull-search')).toBe(false);
@@ -450,7 +450,7 @@ test.describe('TV', () => {
     });
     await openApp(page);
     await openSection(page, 'movies');
-    await expect.poll(() => focusedTestId(page)).toBe('browse-play');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^browse-(play|info)$/); // More info where the title is still to come
     // The header: the name and the chips, no Filters button; the Sort chip unset.
     await expect(page.getByTestId('browse-f-sort')).toHaveText('Sort');
     await shot(page, 'N11-tv-rows');
@@ -510,7 +510,7 @@ test.describe('TV', () => {
   }) => {
     await openApp(page);
     await openSection(page, 'movies');
-    await expect.poll(() => focusedTestId(page)).toBe('browse-play');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^browse-(play|info)$/); // More info where the title is still to come
     await expect(page.getByTestId('browse-search')).toHaveCount(0);
     await openSection(page, 'search');
     await expect(page.getByTestId('screen-search')).toBeVisible();
@@ -618,7 +618,7 @@ test.describe('TV', () => {
     await page.waitForTimeout(500);
     expect(await focusedTestId(page)).toBe('menu-movies');
     release();
-    await expect.poll(() => focusedTestId(page), { intervals: [20] }).toBe('browse-play');
+    await expect.poll(() => focusedTestId(page), { intervals: [20] }).toMatch(/^browse-(play|info)$/); // More info where the title is still to come
     await press(page, 'ArrowDown', 2);
     await press(page, 'ArrowRight', 2);
     expect(await focusedTestId(page)).toBe('card-browse-popular-2');

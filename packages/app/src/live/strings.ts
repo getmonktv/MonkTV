@@ -7,14 +7,11 @@ export interface LiveStrings {
   allChannels: string;
   channels: { one: string; other: string };
   emptyTitle: string;
-  addSource: string;
-  loading: string;
-  emptyGroup: string;
   allHidden: string;
+  show: string;
+  addSource: string;
+  emptyGroup: string;
   noGuide: string;
-  noGuideShort: string;
-  guideLoading: string;
-  left: string;
   full: string;
   stop: string;
   resume: string;
@@ -22,7 +19,6 @@ export interface LiveStrings {
   waiting: string;
   addFavourite: string;
   removeFavourite: string;
-  opening: string;
   noNumber: string;
   live: string;
   viewChannels: string;
@@ -39,13 +35,9 @@ export interface LiveStrings {
   schedule: {
     onNow: string;
     ended: string;
-    startsAt: string;
-    left: string;
     watch: string;
     watchLive: string;
     catchup: string;
-    noCatchup: string;
-    gone: string;
     dayEmpty: string;
     now: string;
   };
@@ -58,31 +50,27 @@ export const strings: Dict<LiveStrings> = {
     allChannels: 'All channels',
     channels: { one: '{n} channel', other: '{n} channels' },
     emptyTitle: 'No live channels yet',
-    addSource: 'Add a source',
-    loading: 'Loading channels',
-    emptyGroup: 'No channels here.',
-    allHidden: 'Every category of {source} is hidden.',
-    noGuide: 'No guide for this channel',
-    noGuideShort: 'No guide',
-    guideLoading: 'Loading the guide',
-    left: '{t} left',
+    allHidden: 'All categories hidden',
+    show: 'Show',
+    addSource: 'Add source',
+    emptyGroup: 'No channels',
+    noGuide: 'No guide',
     full: 'Full screen',
     stop: 'Stop',
     resume: 'Play again',
     tryAgain: 'Try again',
-    waiting: 'Waiting for the stream…',
+    waiting: 'Waiting…',
     addFavourite: 'Add to favourites',
     removeFavourite: 'Remove from favourites',
-    opening: 'Starting {name}',
-    noNumber: 'No channel {n}',
+    noNumber: 'No channel',
     live: 'Live',
     viewChannels: 'Channels',
     everywhere: 'Search everywhere for “{q}”',
     lastChannel: 'Last channel',
     categories: 'Categories',
     filterCategories: 'Filter categories',
-    noCategoryMatch: 'No category matches “{q}”.',
-    manageGroups: 'Hide or reorder categories',
+    noCategoryMatch: 'No category',
+    manageGroups: 'Edit categories',
     programmes: 'Schedule',
     today: 'Today',
     tomorrow: 'Tomorrow',
@@ -90,14 +78,10 @@ export const strings: Dict<LiveStrings> = {
     schedule: {
       onNow: 'On now',
       ended: 'Ended',
-      startsAt: 'Starts at {time}',
-      left: '{n} min left',
       watch: 'Watch',
       watchLive: 'Watch live',
       catchup: 'Watch again',
-      noCatchup: 'This channel does not keep past programmes.',
-      gone: 'No longer available.',
-      dayEmpty: 'Nothing listed for this day.',
+      dayEmpty: 'No programmes',
       now: 'Now',
     },
     categoryA11y: '{category}, {count}',
@@ -108,31 +92,27 @@ export const strings: Dict<LiveStrings> = {
     allChannels: 'Tutti i canali',
     channels: { one: '{n} canale', other: '{n} canali' },
     emptyTitle: 'Ancora nessun canale',
-    addSource: 'Aggiungi una fonte',
-    loading: 'Caricamento dei canali',
-    emptyGroup: 'Nessun canale qui.',
-    allHidden: 'Tutte le categorie di {source} sono nascoste.',
-    noGuide: 'Nessuna guida per questo canale',
-    noGuideShort: 'Nessuna guida',
-    guideLoading: 'Guida in caricamento',
-    left: 'Mancano {t}',
+    allHidden: 'Categorie tutte nascoste',
+    show: 'Mostra',
+    addSource: 'Aggiungi fonte',
+    emptyGroup: 'Nessun canale',
+    noGuide: 'Nessuna guida',
     full: 'Schermo intero',
     stop: 'Interrompi',
     resume: 'Riprendi',
     tryAgain: 'Riprova',
-    waiting: 'In attesa dello stream…',
+    waiting: 'In attesa…',
     addFavourite: 'Aggiungi ai preferiti',
     removeFavourite: 'Rimuovi dai preferiti',
-    opening: 'Avvio di {name}',
-    noNumber: 'Nessun canale {n}',
+    noNumber: 'Nessun canale',
     live: 'Diretta',
     viewChannels: 'Canali',
     everywhere: 'Cerca «{q}» ovunque',
     lastChannel: 'Ultimo canale',
     categories: 'Categorie',
     filterCategories: 'Filtra le categorie',
-    noCategoryMatch: 'Nessuna categoria corrisponde a «{q}».',
-    manageGroups: 'Nascondi o riordina le categorie',
+    noCategoryMatch: 'Nessuna categoria',
+    manageGroups: 'Modifica categorie',
     programmes: 'Programmi',
     today: 'Oggi',
     tomorrow: 'Domani',
@@ -140,14 +120,10 @@ export const strings: Dict<LiveStrings> = {
     schedule: {
       onNow: 'In onda',
       ended: 'Finito',
-      startsAt: 'Inizia alle {time}',
-      left: 'mancano {n} min',
       watch: 'Guarda',
       watchLive: 'Guarda in diretta',
       catchup: 'Rivedi',
-      noCatchup: 'Questo canale non conserva i programmi passati.',
-      gone: 'Non più disponibile.',
-      dayEmpty: 'Nessun programma in guida per questo giorno.',
+      dayEmpty: 'Nessun programma',
       now: 'Adesso',
     },
     categoryA11y: '{category}, {count}',

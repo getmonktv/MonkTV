@@ -6,7 +6,6 @@ import {
   type Account,
   type ChannelList,
   type GuideError,
-  type GuideFrom,
   type GuideStatus,
   type SourceEntry,
   type SourceInput,
@@ -136,27 +135,21 @@ export function accountLine(
   return { expires: a.expires, expired: !!a.expires && a.expires * 1000 < now, connections: a.connections };
 }
 
-/** What a source's Guide section says from its last sync: the guide in use (where it came from, its channels with
+/** What a source's Guide section says from its last sync: the guide in use (its channels with
  *  programmes, the day most of them reach), no guide at all, or why its links gave none (`kept`: when the guide still
  *  in use was stored). Undefined before a sync said. */
 export type GuideLine =
-  | { key: 'ok'; from: Exclude<GuideFrom, 'none'>; matched: number; channels: number; until: number }
+  | { key: 'ok'; matched: number; channels: number; until: number }
   | { key: 'none' }
-  | { key: 'failed'; from: Exclude<GuideFrom, 'none'>; error: GuideError; kept?: number };
+  | { key: 'failed'; error: GuideError; kept?: number };
 
 export function guideLine(s: GuideStatus | undefined): GuideLine | undefined {
   if (!s) return undefined;
   if (s.from === 'none') return { key: 'none' };
-  if (s.error) return { key: 'failed', from: s.from, error: s.error, kept: s.guide?.at };
+  if (s.error) return { key: 'failed', error: s.error, kept: s.guide?.at };
   if (!s.guide) return { key: 'none' };
   const { matched, channels, until } = s.guide;
-  return { key: 'ok', from: s.from, matched, channels, until };
-}
-
-/** Whose guide link a source uses: the user's, the source's own, or none (unknown before a sync said). */
-export function guideLink(s: GuideStatus | undefined): 'user' | 'own' | 'none' | undefined {
-  if (!s) return undefined;
-  return s.from === 'user' ? 'user' : s.own ? 'own' : 'none';
+  return { key: 'ok', matched, channels, until };
 }
 
 /** No guide in use after a sync: a source row says so. */
@@ -165,9 +158,9 @@ export const noGuide = (s: GuideStatus | undefined): boolean => !!s && !s.guide;
 /** The guide time shifts offered, in minutes: −12 h to +12 h in steps of 30 minutes. */
 export const SHIFT_STEPS: readonly number[] = Array.from({ length: 49 }, (_, i) => (i - 24) * 30);
 
-/** "+1 h 30 min", "-30 min", "+2 h"; `none` for 0. */
+/** "+1 h 30 min", "−30 min", "+2 h"; `none` for 0. */
 export function shiftLabel(minutes: number, none: string): string {
-  return minutes ? (minutes < 0 ? '-' : '+') + formatRuntime(Math.abs(minutes)) : none;
+  return minutes ? (minutes < 0 ? '−' : '+') + formatRuntime(Math.abs(minutes)) : none;
 }
 
 /** Focus key and test id of "Add a source". */

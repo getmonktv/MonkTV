@@ -41,10 +41,10 @@ export {
   isAdding,
 } from './app';
 export { MAX_CUSTOM, moveName, type CustomRow, type HomePrefs, type OpenGroups, type Settings } from './settings';
-export { minutesLeft, titleKey, type ContinueEntry, type UserEntry } from './user';
+export { minutesLeft, stillToAir, titleKey, type ContinueEntry, type UserEntry } from './user';
 export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { canPlay, playable } from './sources';
-export { countHas, lookupHas, shownList, useAvailable } from './available';
+export { countHas, knownHas, lookupHas, shownList, useAvailable } from './available';
 export type { Entry as SourceItem } from './sources';
 export {
   AVATAR_COLORS,

@@ -35,14 +35,16 @@ describe('addSource', () => {
     expect((await add({ url: `${m.url}/lists/catalog.m3u` })).name).toBe('Playlist');
   });
 
-  it("a new link for a source keeps its id and the user's guide shift", async () => {
-    const a = await add({ url: `${m.url}/lists/plain.m3u` });
+  it("a new link for a source keeps its id, the user's guide link and their guide shift", async () => {
+    const epg = `${m.url}/xmltv.php`;
+    const a = await add({ url: `${m.url}/lists/plain.m3u`, epg });
     await (
       await openSource(a)
     ).setGuideShift!(90);
     const r = await addSource({ url: `${m.url}/lists/catalog.m3u` }, signal(), a.id);
     expect('entry' in r && r.entry.id).toBe(a.id);
     expect(await (await openSource(a)).guideShift!()).toBe(90);
+    expect(await platform.secrets.get(`source:${a.id}`)).toContain(epg);
     await removeSource(a.id);
     expect(await platform.kv.get(`src:${a.id}:guideShift`)).toBeUndefined();
   });

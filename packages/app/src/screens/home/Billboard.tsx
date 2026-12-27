@@ -4,8 +4,8 @@
 import { memo, useLayoutEffect, useRef, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
-import { useImdbRating } from '../../state';
-import { useLang } from '../../i18n';
+import { knownHas, useImdbRating } from '../../state';
+import { upcomingDate, useLang } from '../../i18n';
 import {
   Appear,
   Button,
@@ -34,7 +34,7 @@ interface BillboardProps {
   title: Title | undefined;
   detail: TitleDetail | undefined;
   frame: Frame;
-  playLabel: string;
+  playLabel: { label: string; code?: string };
   onPlay(): void;
   onInfo(): void;
   /** A button has the focus: the title stays. */
@@ -65,7 +65,8 @@ export const Billboard = memo(function Billboard({
   onPage,
 }: BillboardProps): ReactElement {
   const u = frame.u;
-  const t = strings[useLang()];
+  const lang = useLang();
+  const t = strings[lang];
   const d = detail && title && detail.id === title.id ? detail : undefined;
   const imdb = useImdbRating(d ?? title);
   const logo = d?.logo;
@@ -82,6 +83,8 @@ export const Billboard = memo(function Billboard({
   ) : null;
   // The buttons keep full strength while the remote is in the rows: at rest they are the Button's rest state (raised
   // with full-contrast labels on a TV), never a half-opacity step-back (docs/design.md).
+  // Still to come, and in none of the sources as far as the device knows: nothing to play yet (the facts say the day).
+  const soon = !!title && !!upcomingDate((d ?? title).released, lang) && knownHas(title) !== true;
   const { ref, focusKey } = useFocusable({ focusKey: `${id}-billboard`, saveLastFocusedChild: true });
   // The group's node exists from the first render (norigin measures it); the buttons come with the title.
   const buttons = (
@@ -89,20 +92,28 @@ export const Billboard = memo(function Billboard({
       <MotionView ref={ref} style={{ flexDirection: 'row', justifyContent: u.stacked ? 'center' : 'flex-start' }}>
         {title ? (
           <>
+            {soon ? null : (
+              <>
+                <Button
+                  primary
+                  icon="play"
+                  label={(u.stacked && playLabel.code) || playLabel.label}
+                  a11y={playLabel.label}
+                  focusKey={`${id}-play`}
+                  onPress={onPlay}
+                  onFocus={onHold}
+                  testID={`${id}-play`}
+                />
+                <View style={{ width: u.size(10, 20) }} />
+              </>
+            )}
             <Button
-              primary
-              icon="play"
-              label={playLabel}
-              focusKey={`${id}-play`}
-              onPress={onPlay}
-              onFocus={onHold}
-              testID={`${id}-play`}
-            />
-            <View style={{ width: u.size(10, 20) }} />
-            <Button
+              // Alone, it stands where Play does: the focus comes to it.
+              key={soon ? 'only' : 'info'}
+              primary={soon}
               icon="info"
               label={t.moreInfo}
-              focusKey={`${id}-info`}
+              focusKey={soon ? `${id}-play` : `${id}-info`}
               onPress={onInfo}
               onFocus={onHold}
               testID={`${id}-info`}

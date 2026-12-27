@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { ScrollView, View } from 'react-native';
 import type { MediaType, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
+import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useLatest, type Params } from '../../nav';
 import { platform } from '../../platform';
@@ -38,8 +39,7 @@ import { usePullSearch } from '../../shell/pull';
 import { useSearchScope } from '../../shell/scope';
 import { Billboard, BillboardArt } from '../home/Billboard';
 import { firstRow, heroPages, heroPool, pickHero, shortOverview } from '../home/model';
-import { useBillboardActions, useHero, useRowWindow } from '../home/page';
-import { strings as homeStrings } from '../home/strings';
+import { useBillboardActions, useHero, usePlayLabel, useRowWindow } from '../home/page';
 import { discoverRow, pageRows, useGenres, useGridList, useRowPages, useWatched, type PageRow } from './data';
 import { FilterChips, FilterDialog, type FilterId } from './Filters';
 import Grid, { GridArea, usePosterCell, type GridSaved } from './Grid';
@@ -204,7 +204,6 @@ function Rows({
   const frame = useFrame();
   const { u } = frame;
   const t = useStrings(strings);
-  const ht = useStrings(homeStrings);
   const shell = useStrings(shellStrings);
   const lang = useLang();
   const catalog = useCatalog();
@@ -241,7 +240,10 @@ function Rows({
   const rows = useMemo(() => pageRows(catalog, type, genres), [catalog, type, genres]);
   const named = useCallback(
     (r: PageRow): string | undefined => {
-      if (r.genre) return genres?.names?.find((g) => g.id === r.genre)?.name;
+      if (r.genre) {
+        const name = genres?.names?.find((g) => g.id === r.genre)?.name;
+        return name && genreName(name, lang);
+      }
       const own: Record<string, string> = {
         trending: t.trending,
         popular: t.popular,
@@ -399,7 +401,7 @@ function Rows({
     [t, openGrid],
   );
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
-  const playLabel = resumeOf ? ht.resume : ht.play;
+  const playLabel = usePlayLabel(resumeOf);
   const { onPlay, onInfo } = useBillboardActions(heroNow, details, latest, leave);
   const onPressCell = useCallback(
     (x: Title, pos: number) => {
@@ -477,6 +479,8 @@ function Rows({
         <Notice
           mood="one-eye-open"
           text={t.catalogFailed}
+          retry={t.retry}
+          onRetry={() => rows.forEach((r) => lists.retry(r.row))}
           style={{ marginHorizontal: u.gutter }}
           testID="browse-failed"
         />

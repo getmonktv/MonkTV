@@ -85,7 +85,7 @@ export const Pitch = memo(function Pitch({
   const w = width,
     h = Math.round(along ? width / PITCH_RATIO : (width * long(false)) / WIDE);
   const disc = u.size(26, 40);
-  const label = u.size(70, 108);
+  const label = u.size(70, 130);
   // A disc and the name under it.
   const cell = disc + 2 + (u.type.caption.lineHeight as number);
   const teams: { lineup: Lineup; side: 'home' | 'away' }[] = [

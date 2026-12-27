@@ -26,7 +26,7 @@ import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { findSegments, type Segment } from '@monktv/catalog';
 import { channelLabel, type Candidate, type Programme, type Source } from '@monktv/sources';
-import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
+import { episodeCode, formatSpan, formatTime, localTag, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, useLatest, type Params } from '../../nav';
 import {
@@ -51,6 +51,7 @@ import { useFrame, useMinute, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../../live/data';
 import { createNumberEntry, findByNumber, readRow } from '../../live/model';
+import { strings as liveStrings } from '../../live/strings';
 import { ChannelName, LogoPlate, NumberOverlay } from '../../live/parts';
 import {
   tabular,
@@ -90,7 +91,6 @@ import {
   EpisodesSheet,
   HudIcon,
   LiveBadge,
-  LiveFull,
   LiveLine,
   Position,
   SeekStrip,
@@ -120,7 +120,7 @@ const HUD_MS = 5000;
 const HUD_TOUCH_MS = 3400;
 /** The bar alone (keys seeking with the HUD hidden) goes this long after the last press. */
 const STRIP_MS = 2200;
-/** "Tap to unlock" stays this long. */
+/** The Unlock button stays this long. */
 const UNLOCK_MS = 2500;
 /** After a tap shows the HUD, its controls ignore touches this long. */
 const REVEAL_TAP_MS = 350;
@@ -222,11 +222,12 @@ function failureText(
   browser?: BrowserLimit,
   codec?: string,
 ): Failure {
-  if (browser) return t.browser[browser];
-  const m = message as PlayMessage;
+  if (browser)
+    return appLink(browser) ? { title: t.browser[browser] } : { title: t.browser[browser], body: t.needsApp };
+  const m = message as Exclude<PlayMessage, 'in-use'>;
   const text = (!title && pt.channelFailures[m]) || pt.failures[m] || pt.failures.network;
   const named = m === 'unsupported' ? cannotPlay(pt, codec) : undefined;
-  return named ? { title: named, body: text.body } : text;
+  return named ? { title: named } : text;
 }
 
 /** The MonkTV app for this device, where the browser cannot play what it can (web builds only). */
@@ -238,6 +239,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const { u } = frame;
   const t = useStrings(strings);
   const pt = useStrings(playStrings);
+  const lt = useStrings(liveStrings);
   const lang = useLang();
   const autoplay = useSettings((s) => s.autoplayNext);
   const autoSkip = useSettings((s) => s.autoSkip);
@@ -260,8 +262,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const small = floating && typeof pip === 'object' ? pip : undefined;
   const full = useFull();
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
+  /** The user's own Cancel in the dialog that said the account is in use: the player closes, with nothing to add. */
+  const cancelled = playFailure?.message === 'in-use';
   const failure: { message: string; browser?: BrowserLimit; codec?: string } | undefined =
-    playFailure ??
+    (cancelled ? undefined : playFailure) ??
     (!working && playing && dropped
       ? { message: player.message(dropped.reason), browser: dropped.browser, codec: dropped.codec }
       : undefined);
@@ -590,6 +594,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     [seeker],
   );
   const leave = useCallback(() => quit(false), [quit]);
+  useEffect(() => {
+    if (cancelled) leave();
+  }, [cancelled, leave]);
 
   /** Leaves for the show's title page: the one below, else one in the player's place. */
   const toTitle = useCallback(() => {
@@ -675,11 +682,21 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const actions: FailAction[] = failure
     ? actionsFor(failure.message, {
         other: !!otherId && (!!playFailure?.request || isTitle || !shown),
-        retry: !!last.current,
+        retry: !!last.current || !!playFailure?.request,
         app: !!appLink(failure.browser),
       })
     : [];
   const retry = useCallback(() => {
+    // Nothing opened for this title: it is searched for again. Else what failed opens again.
+    const { request, item } = player.getState().failure ?? {};
+    if (request && !item) {
+      const { season, episode } = request;
+      void player.playTitle(
+        request.title,
+        season !== undefined && episode !== undefined ? { season, episode } : undefined,
+      );
+      return;
+    }
     const p = last.current;
     if (!p) return;
     void sources.get(p.sourceId).then((source) => {
@@ -720,17 +737,24 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       nav.save(nav.top().key, { sources: ep });
     }
   }, [otherId, titleBelow]);
-  const settingsAction = useCallback(() => {
-    void player.stop();
-    openSettings(undefined, { gear });
-  }, [gear]);
+  /** Leaves for Settings, or the form that adds a source. */
+  const toSettings = useCallback(
+    (page?: 'add') => {
+      setSheet(undefined);
+      void player.stop();
+      openSettings(page && { page }, { gear });
+    },
+    [gear],
+  );
+  const addSource = useCallback(() => toSettings('add'), [toSettings]);
   const doAction = (a: FailAction): void => {
     if (a === 'app') {
       const url = appLink(failure?.browser);
       if (url) void Linking.openURL(url).catch(() => undefined);
     } else if (a === 'retry') retry();
     else if (a === 'other') other();
-    else if (a === 'settings') settingsAction();
+    else if (a === 'add') addSource();
+    else if (a === 'settings') toSettings();
     else leave();
   };
   const firstAction = failure ? `player-${actions[0]}` : undefined;
@@ -799,11 +823,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       p.candidate.key === candidate.key;
     if (!same) void player.playCandidate(source, candidate, a.title, ep);
   }, []);
-  const addSource = useCallback(() => {
-    setSheet(undefined);
-    void player.stop();
-    openSettings({ page: 'add' }, { gear });
-  }, [gear]);
   const pinned = useMemo(
     () =>
       playing && playing.kind === 'title' && playing.userKey === targetKey
@@ -1077,8 +1096,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (on) setHud(false);
     void playback.pip(on).then((now) => {
       if (!on || now === true) return;
-      // The system's reason and its codes (phones), so a bug report says what failed.
-      toast(now ? `${t.pipWhy[now.why]}${now.detail ? ` (${now.detail})` : ''}` : t.pipRefused, 'error');
+      // The system's reason and its codes are for a bug report, never on the screen.
+      if (now) console.warn('Picture in picture:', now.why, now.detail ?? '');
+      toast(now && (now.why === 'unsupported' || now.why === 'backgroundMode') ? t.pipNone : t.pipFailed, 'error');
     });
   }, [t]);
 
@@ -1117,7 +1137,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const ep = epInfo && shown && epInfo.key === shown.userKey ? epInfo : undefined;
   const sub =
     shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined
-      ? `${episodeCode(shown.season, shown.episode)}${ep && ep.name ? `   ${ep.name}` : ''}`
+      ? `${episodeCode(shown.season, shown.episode)}${ep && ep.name ? ` · ${ep.name}` : ''}`
       : undefined;
   const release = shown && shown.kind === 'title' ? shown.candidate : undefined;
   // A phone has no room for what does not change the picture or the sound: the container and the size.
@@ -1195,7 +1215,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     tags.length && !failure ? (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: u.size(4, 12) }} testID="player-tags">
         {tags.map((t) => (
-          <Chip key={t} label={t} tone="outline" style={{ marginRight: u.size(6, 12) }} />
+          <Chip key={t} label={localTag(t, lang)} tone="outline" style={{ marginRight: u.size(6, 12) }} />
         ))}
       </View>
     ) : null;
@@ -1351,7 +1371,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         <LiveBadge />
         {prog.now && !zapping ? (
           <Text variant="caption" tone="ash" style={[tabular, { marginLeft: u.size(8, 16) }]}>
-            {`${formatTime(prog.now.start, lang)} – ${formatTime(prog.now.end, lang)}`}
+            {formatSpan(prog.now.start, prog.now.end, lang)}
           </Text>
         ) : null}
       </View>
@@ -1361,7 +1381,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         </Text>
       ) : (
         <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.size(6, 14) }}>
-          {prog.known && !zapping ? t.noGuide : ' '}
+          {prog.known && !zapping ? lt.noGuide : ' '}
         </Text>
       )}
       {prog.now && !zapping ? (
@@ -1369,10 +1389,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <LiveLine start={prog.now.start} end={prog.now.end} on={visible} />
         </View>
       ) : null}
-      <LiveFull />
       {prog.next && !zapping ? (
         <Text variant="caption" tone="ash" numberOfLines={1} style={[tabular, { marginTop: u.size(6, 12) }]}>
-          {`${t.nextAt.replace('{t}', formatTime(prog.next.start, lang))}   `}
+          {`${formatTime(prog.next.start, lang)}  `}
           <Text variant="caption">{prog.next.title}</Text>
         </Text>
       ) : null}
@@ -1382,11 +1401,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1}>
         {shown.catchup.title}
       </Text>
-      <Text
-        variant="caption"
-        tone="ash"
-        style={[tabular, { marginTop: u.size(4, 8) }]}
-      >{`${formatTime(shown.catchup.start, lang)} – ${formatTime(shown.catchup.end, lang)}`}</Text>
+      <Text variant="caption" tone="ash" style={[tabular, { marginTop: u.size(4, 8) }]}>
+        {formatSpan(shown.catchup.start, shown.catchup.end, lang)}
+      </Text>
     </View>
   ) : null;
 
@@ -1431,6 +1448,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       else void player.playChannel(source, p.channel);
     });
   }, [show, t]);
+  /** Says what it does: the programme from its start, or the channel opened again. */
+  const restartButton = canRestart
+    ? icon(RESTART, 'restart', t.restart, restart)
+    : icon(RESTART, 'refresh', t.reload, restart);
   const zapBy = useCallback(
     (dir: 1 | -1) => {
       player.zap(dir);
@@ -1472,7 +1493,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   ) : null;
   const liveTransport = live
     ? [
-        icon(RESTART, 'restart', t.restart, restart),
+        restartButton,
         <View key="gap" style={{ width: gapX * 2 }} />,
         icon(PREV_CH, 'previous', t.chDown, zapDown),
         canBack ? icon(BACK_10, 'rewind', t.rewind, liveBack) : null,
@@ -1589,24 +1610,22 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     <>
       {toLiveButton ? <View style={{ alignItems: 'flex-end', marginBottom: 12 }}>{toLiveButton}</View> : null}
       {programme}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          {shown && shown.kind === 'title' && sub ? (
-            <>
-              <Text variant="label" tone="ash" numberOfLines={1} testID="player-name">
-                {name}
-              </Text>
-              <Text variant="heading" numberOfLines={1} style={{ marginTop: 2 }} testID="player-episode">
-                {sub}
-              </Text>
-            </>
-          ) : (
-            nameLine
-          )}
-          {info}
-        </View>
+      {shown && shown.kind === 'title' && sub ? (
+        <>
+          <Text variant="label" tone="ash" numberOfLines={1} testID="player-name">
+            {name}
+          </Text>
+          <Text variant="heading" numberOfLines={1} style={{ marginTop: 2 }} testID="player-episode">
+            {sub}
+          </Text>
+        </>
+      ) : (
+        nameLine
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>{info}</View>
         <FocusGroup focusKey="player-buttons" style={{ flexDirection: 'row' }}>
-          {live ? icon(RESTART, 'restart', t.restart, restart) : null}
+          {live ? restartButton : null}
           {panelIcons}
         </FocusGroup>
       </View>
@@ -1753,7 +1772,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               key={upNext}
               ep={nextEp}
               art={nextEp.still ?? shown.title.backdrop}
-              show={shown.title.name}
               countdown={autoplay}
               onPlay={playUpNext}
               onCancel={cancelUpNext}
@@ -1810,9 +1828,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     {failText.title}
                   </Text>
                   {/* The player's detail is an English diagnostic: never shown. */}
-                  <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
-                    {failText.body}
-                  </Text>
+                  {failText.body ? (
+                    <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
+                      {failText.body}
+                    </Text>
+                  ) : null}
                   <FocusGroup
                     focusKey="player-actions"
                     style={{
@@ -1914,7 +1934,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             onAddSource={addSource}
           />
         ) : sheet === 'playback' ? (
-          <PlaybackSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
+          <PlaybackSheet
+            title={isTitle}
+            episode={!!targetEp}
+            onClose={closePanel}
+            onUse={() => show(false)}
+            pass={live ? CH : NO_KEYS}
+          />
         ) : null}
       </View>
     </OnMedia.Provider>
@@ -1933,8 +1959,8 @@ const LATE_MS = 400;
 
 /** What the player shows while it works (docs/design.md › Moods and states): opening, after 400 ms only the title's
  *  logo pulsing, or without one the monk Drawing over "Opening"; a candidate that did not play, the small monk with
- *  one eye open while his ring turns, over what happened, for up to 3.5 s; buffering, the bare ring on its scrim disc
- *  and after 3 s "Waiting for the stream…". At the first frame the opening monk wakes (his Play stamps) as he fades. */
+ *  one eye open while his ring turns, over what opens now, for up to 3.5 s; buffering, the bare ring on its scrim disc
+ *  and after 3 s "Waiting…". At the first frame the opening monk wakes (his Play stamps) as he fades. */
 function Working({
   working,
   buffering,
@@ -1989,7 +2015,7 @@ function Working({
       <View style={[center, { paddingHorizontal: u.gutter }]} testID="player-trying">
         <Mark mood="trying-next" size={u.size(29, 48)} blink={retry.at} />
         <Text variant="body" style={{ marginTop: u.size(12, 24), textAlign: 'center' }}>
-          {t.tryingNext.replace('{source}', retry.from.sourceName).replace('{next}', next)}
+          {t.tryingNext.replace('{next}', next)}
         </Text>
       </View>
     );
@@ -2035,7 +2061,9 @@ function ActionButton({
   primary: boolean;
   onPress(): void;
 }): ReactElement {
-  const label = { app: t.useApp, retry: t.retry, other: t.other, settings: t.settings, back: t.back }[action];
+  const label = { app: t.useApp, retry: t.retry, other: t.other, add: t.add, settings: t.settings, back: t.back }[
+    action
+  ];
   return (
     <Button
       primary={primary}

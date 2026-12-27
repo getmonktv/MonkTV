@@ -5,7 +5,7 @@ import { memo, useCallback, useRef, useState, type ReactElement } from 'react';
 import { useLatest } from '../../nav';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
-import { episodeCode, formatDate, formatRuntime, upcomingDate, useLang } from '../../i18n';
+import { episodeCode, formatRuntime, formatShortDate, upcomingDate, useLang } from '../../i18n';
 import {
   SideArrows,
   useSideArrows,
@@ -35,6 +35,7 @@ import {
   offsetToShow,
 } from '../../ui';
 import type { EpisodeRef } from '../../play';
+import { stillToAir } from '../../state';
 import { useHintToast } from '../../shell/hints';
 import { strings } from './strings';
 
@@ -102,7 +103,7 @@ const EpisodeRow = memo(function EpisodeRow({
   const airs = upcomingDate(ep.airDate, lang);
   const fact = airs ?? (ep.runtime ? formatRuntime(ep.runtime) : '');
   // No overview: the air date fills its place.
-  const about = ep.overview || (ep.airDate && !airs ? formatDate(ep.airDate, lang) : '');
+  const about = ep.overview || (ep.airDate && !airs ? formatShortDate(ep.airDate, lang) : '');
   const pad = u.size(6, 10);
   const art = (focused: boolean): ReactElement => (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
@@ -112,7 +113,7 @@ const EpisodeRow = memo(function EpisodeRow({
         <SealNumber n={ep.episode} size={u.size(22, 40)} sealed={sealed} on="art" testID={`title-ep-${pos}-n`} />
       </View>
       {/* Focused, OK plays: the Play glyph at its bottom left, on the still's own bottom scrim. */}
-      {focused ? (
+      {focused && !airs ? (
         <>
           <Fade edge="bottom" to="scrim" size={still.height * 0.4} />
           <View
@@ -172,22 +173,27 @@ const EpisodeRow = memo(function EpisodeRow({
         testID={`title-ep-${pos}-sources`}
       />
       <View style={{ width: u.px(16) }} />
-      <IconButton
-        icon={watched ? 'check' : 'eye'}
-        label={watched ? t.watched : t.markWatched}
-        hint
-        on={watched}
-        focusKey={`${episodeKey(pos)}-w`}
-        onPress={() => onWatched(pos)}
-        testID={`title-ep-${pos}-watched`}
-      />
+      {airs ? null : (
+        <IconButton
+          icon={watched ? 'check' : 'eye'}
+          label={t.watched}
+          hint
+          on={watched}
+          focusKey={`${episodeKey(pos)}-w`}
+          onPress={() => onWatched(pos)}
+          testID={`title-ep-${pos}-watched`}
+        />
+      )}
     </View>
   );
   // The still, its ring and the text beside it: what OK and a tap press.
   const row = (
     <Focusable
       focusKey={episodeKey(pos)}
-      onPress={() => onPlay(pos)}
+      onPress={() => {
+        // Its day may be wrong: Sources stays, in its button or its menu.
+        if (!airs) onPlay(pos);
+      }}
       onLongPress={u.stacked ? () => onMenu(pos) : undefined}
       onFocus={focus}
       label={`${ep.episode}. ${ep.name}${airs ? `, ${t.airs.replace('{date}', airs)}` : ''}`}
@@ -469,16 +475,19 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
               onSources(held);
             }}
           />
-          <Line
-            icon={marks[held]?.watched ? 'eye-off' : 'check'}
-            label={marks[held]?.watched ? t.markUnwatched : t.markWatched}
-            focusKey="title-ep-menu-watched"
-            testID="title-ep-menu-watched"
-            onPress={() => {
-              setHeld(undefined);
-              onWatched(held);
-            }}
-          />
+          {stillToAir(heldEp.airDate) ? null : (
+            <Line
+              icon="eye"
+              label={t.watched}
+              selected={!!marks[held]?.watched}
+              focusKey="title-ep-menu-watched"
+              testID="title-ep-menu-watched"
+              onPress={() => {
+                setHeld(undefined);
+                onWatched(held);
+              }}
+            />
+          )}
         </MenuOverlay>
       ) : null}
     </View>

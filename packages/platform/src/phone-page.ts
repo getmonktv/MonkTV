@@ -21,7 +21,6 @@ export function phonePage(form: PhoneForm): string {
 body{margin:0;background:#0F0D0B;color:#F2EBDD;font:16px/1.4 -apple-system,system-ui,Roboto,sans-serif}
 main{max-width:520px;margin:0 auto;padding:24px 16px 40px}
 h1{font-size:22px;margin:0 0 6px}
-p{margin:0 0 20px;color:#A39A8E}
 label{display:block;font-size:14px;color:#A39A8E;margin:16px 0 6px}
 input{box-sizing:border-box;width:100%;padding:12px 14px;border:2px solid rgba(242,235,221,.12);border-radius:14px;background:#2A241F;color:#F2EBDD;font-size:16px}
 input:focus{outline:none;border-color:#F2EBDD}
@@ -29,12 +28,11 @@ button{box-sizing:border-box;width:100%;margin-top:24px;padding:14px;border:0;bo
 button:disabled{opacity:.5}
 #msg{margin-top:16px;min-height:22px}
 </style></head><body><main>
-<h1 id="title"></h1><p id="hint"></p><form id="form" autocomplete="off"></form><div id="msg" role="status"></div>
+<h1 id="title"></h1><form id="form" autocomplete="off"></form><div id="msg" role="status"></div>
 </main><script>
 var C=${json};
 var form=document.getElementById('form'),msg=document.getElementById('msg');
 document.getElementById('title').textContent=C.title;
-document.getElementById('hint').textContent=C.texts.hint;
 var inputs=C.fields.map(function(f,i){
   var l=document.createElement('label'),el=document.createElement('input');
   el.id='f'+i;l.htmlFor=el.id;l.textContent=f.label;

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactElement, type RefObject } from '
 import { View } from 'react-native';
 import { kindAvailable } from '@monktv/sources';
 import { platform } from '../../platform';
-import { plural, useLang, useStrings, type Lang } from '../../i18n';
+import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import { playable, profiles, sources, useProfiles, useSources, type SourceItem } from '../../state';
 import {
@@ -29,7 +29,7 @@ import type { IconName, TextFieldHandle } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
 import { reasonOf } from '../../state/sources';
 import { AppButton, FormPage, Page, after } from './controls';
-import { GonePage, givesText } from './Sources';
+import { GonePage } from './Sources';
 import {
   ADD_BLOCKS,
   KIND_FORM,
@@ -41,25 +41,17 @@ import {
   type Asked,
   type Need,
 } from './model';
-import { strings, type SettingsStrings } from './strings';
+import { strings } from './strings';
 
 const NEED_ORDER: readonly Need[] = ['user', 'pass', 'mac'];
 
-/** Where a new source went: "Added · 3rd in Play order · 2 Home rows" or "Added to Extras · Subtitles", and its row. */
-function addedPlace(id: string, t: SettingsStrings, lang: Lang): { text: string; row: string } {
+/** The row of the source just added: in Play order, or in Extras. */
+function addedRow(id: string): string {
   const { entries, builtins } = sources.getState();
   const e = entries.find((x) => x.id === id);
-  if (!e) return { text: t.addedExtras, row: 'settings-add' };
-  if (playable(e)) {
-    const at = entries.filter(playable).indexOf(e);
-    const rows = e.offers?.rows ? plural(e.offers.rows, lang, { one: t.rowsOne, other: t.rowsOther }) : '';
-    return {
-      text: [t.addedPlay.replace('{nth}', t.nth(at + 1)), rows].filter(Boolean).join(' · '),
-      row: `src-${at}`,
-    };
-  }
-  const at = builtins.length + entries.filter((x) => !playable(x)).indexOf(e);
-  return { text: [t.addedExtras, givesText(e.offers, t, lang)].filter(Boolean).join(' · '), row: `ext-${at}` };
+  if (!e) return 'settings-add';
+  if (playable(e)) return `src-${entries.filter(playable).indexOf(e)}`;
+  return `ext-${builtins.length + entries.filter((x) => !playable(x)).indexOf(e)}`;
 }
 const EMPTY: AddForm = { url: '', user: '', pass: '', mac: '', epg: '' };
 type Field = 'url' | Need | 'epg';
@@ -110,7 +102,7 @@ export function KindList({
     const off = k !== 'link' && !kindAvailable(k);
     const key = `add-kind-${k}`;
     // Why it is dimmed: on the right where there is room, else in place of the note.
-    const why = !off ? { chevron: true } : u.stacked ? { note: t.appOnly } : { value: t.appOnly };
+    const why = !off ? { chevron: true } : u.stacked ? { note: t.errors['app-only'] } : { value: t.errors['app-only'] };
     return (
       <Line
         key={k}
@@ -139,7 +131,6 @@ export function KindList({
 export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url?: string }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
-  const lang = useLang();
   const entry = useSources((s) => (id === undefined ? undefined : s.entries.find((e) => e.id === id)));
   /** Whose source it is matters only with more than one profile. */
   const several = useProfiles((s) => s.list.length > 1);
@@ -272,12 +263,12 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
           done();
           return;
         }
-        // Where it went (Play order or Extras), and the focus on its row.
-        const went = addedPlace(r.entry.id, t, lang);
-        toast(went.text, 'success');
+        toast(t.added, 'success');
+        // The focus on its row, where the list shows it.
+        const row = addedRow(r.entry.id);
         done();
         after(() => {
-          if (doesFocusableExist(went.row)) void setFocus(went.row);
+          if (doesFocusableExist(row)) void setFocus(row);
         });
       },
       (e: unknown) => {
@@ -296,9 +287,13 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
   const message =
     error === 'not-a-source' && !link
       ? t.errors.notKind[k]
-      : error && error !== 'empty' && (error !== 'missing' || !missing)
-        ? t.errors[error]
-        : undefined;
+      : error === 'missing'
+        ? missing
+          ? undefined
+          : t.errors.auth
+        : error && error !== 'empty'
+          ? t.errors[error]
+          : undefined;
   const gap = u.size(12, 24);
   const go = (
     <Button
@@ -326,9 +321,10 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
       </Actions>
     </View>
   );
-  // The source's own guide comes by itself: a link of the user's is an extra, below the main action.
+  // The source's own guide comes by itself: a link of the user's is an extra, below the main action (a source already
+  // added keeps its own, changed on its page).
   const guideAdd =
-    guides || !spec.guide || question ? null : (
+    entry || guides || !spec.guide || question ? null : (
       <View testID="add-guide-extra" style={{ marginTop: gap * 2, alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
         <Button
           label={t.guideAdd}
@@ -451,7 +447,6 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
           then={main}
           focusKey="add-epg"
           testID="add-epg"
-          note={entry ? t.guideEditNote : undefined}
         />
       ) : null}
       {ask ? (

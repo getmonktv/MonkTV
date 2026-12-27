@@ -8,6 +8,7 @@ export const strings: Dict<{
   ratedSeries: string;
   ratedMovies: string;
   failed: string;
+  none: string;
   retry: string;
   source: string;
 }> = {
@@ -18,7 +19,8 @@ export const strings: Dict<{
     newMovies: 'New movies',
     ratedSeries: 'Top rated series',
     ratedMovies: 'Top rated movies',
-    failed: 'This page did not load. Check the connection and try again.',
+    failed: 'Page not loaded',
+    none: 'No titles',
     retry: 'Try again',
     source: 'Data: JustWatch',
   },
@@ -29,7 +31,8 @@ export const strings: Dict<{
     newMovies: 'Nuovi film',
     ratedSeries: 'Serie più votate',
     ratedMovies: 'Film più votati',
-    failed: 'Questa pagina non si è caricata. Controlla la connessione e riprova.',
+    failed: 'Pagina non caricata',
+    none: 'Nessun titolo',
     retry: 'Riprova',
     source: 'Dati: JustWatch',
   },

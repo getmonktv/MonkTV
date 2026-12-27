@@ -388,7 +388,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     <EmptyState
       icon="search"
       title={t.noMatch}
-      body={t.noMatchBody}
       action={{ label: t.clear, focusKey: 'library-clear', testID: 'library-clear', onPress: clearAll }}
       testID="library-empty"
     />
@@ -472,7 +471,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       ) : section === 'favourites' ? (
         <EmptyState icon="star" title={t.emptyFav} body={t.emptyFavBody} testID="library-empty" />
       ) : (
-        <EmptyState icon="list" title={t.listEmpty} body={t.listEmptyBody} testID="library-empty" />
+        <EmptyState icon="list" title={t.listEmpty} body={t.emptyFavBody} testID="library-empty" />
       ),
     );
   } else {
@@ -570,7 +569,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       {isDefault(view) ? null : (
         <Line
           icon="restart"
-          label={t.reset}
+          label={t.clear}
           focusKey="library-reset"
           testID="library-reset"
           onPress={() => {

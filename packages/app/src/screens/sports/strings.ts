@@ -15,6 +15,8 @@ export const strings: Dict<{
   /** A row's half time, where there is room for a minute. */
   halftime: string;
   off: Record<NonNullable<SportEvent['off']>, string>;
+  /** The same of a race or a tournament, with no two sides (Italian agrees with what it says it of). */
+  offAlone: Record<NonNullable<SportEvent['off']>, string>;
   /** Under "Final" in a row: how it was won, and the two legs' goals. */
   how: Record<NonNullable<SportEvent['how']>, string>;
   aggRow: string;
@@ -36,8 +38,6 @@ export const strings: Dict<{
   /** The one-time tip on the page: what a held OK (a held finger) does. */
   hint: string;
   hintTv: string;
-  /** The match page. */
-  watchOn: string;
   watchAgain: string;
   /** The channel of a game not on yet. */
   airsOn: string;
@@ -48,6 +48,7 @@ export const strings: Dict<{
   starHint: string;
   gone: string;
   lineups: string;
+  /** The hour they usually come out ({t}). */
   noLineups: string;
   moments: string;
   stats: string;
@@ -96,9 +97,10 @@ export const strings: Dict<{
     tbd: 'Time not set',
     halftime: 'HT',
     off: { postponed: 'Postponed', canceled: 'Cancelled', suspended: 'Suspended', delayed: 'Delayed' },
+    offAlone: { postponed: 'Postponed', canceled: 'Cancelled', suspended: 'Suspended', delayed: 'Delayed' },
     how: { aet: 'AET', pens: 'On pens', ot: 'Overtime', so: 'Shoot-out', ret: 'Retired', wo: 'Walkover' },
     aggRow: 'Agg. {a}–{b}',
-    wonOnPens: '{team} win {a}–{b} on penalties',
+    wonOnPens: '{a}–{b} on penalties',
     howLong: {
       aet: 'After extra time',
       pens: 'On penalties',
@@ -122,23 +124,22 @@ export const strings: Dict<{
     },
     leagues: {},
     more: '+{n}',
-    hint: 'Hold a game for its details',
-    hintTv: 'Hold OK on a game for its details',
-    watchOn: 'Watch on {channel}',
-    watchAgain: 'Watch again on {channel}',
+    hint: 'Hold for details',
+    hintTv: 'Hold OK for details',
+    watchAgain: 'Watch again',
     airsOn: 'On {channel}',
     findChannel: 'Find a channel',
     follow: 'Follow {team}',
     unfollow: 'Stop following {team}',
-    starHint: 'Star a team and its games come first',
-    gone: 'This game is no longer listed.',
+    starHint: 'Starred teams come first',
+    gone: 'No longer available',
     lineups: 'Line-ups',
-    noLineups: 'The line-ups come out about an hour before kick-off.',
+    noLineups: 'Line-ups around {t}',
     moments: 'Timeline',
     stats: 'Stats',
     kinds: { penalty: 'penalty', 'own-goal': 'own goal', yellow: 'booked', red: 'sent off' },
     assist: 'assist {name}',
-    inFor: 'for {name}',
+    inFor: '↓ {name}',
     statNames: {
       possession: 'Possession',
       shots: 'Shots',
@@ -152,17 +153,17 @@ export const strings: Dict<{
     },
     table: 'Table',
     heads: ['P', 'GD', 'Pts'],
-    periods: 'By period',
+    periods: 'Periods',
     sets: 'Sets',
     result: 'Result',
     positions: 'Positions',
     fights: 'Fights',
     leaders: 'Top players',
     best: { points: 'Points', rebounds: 'Rebounds', assists: 'Assists' },
-    matchFailed: 'The details of this game did not load.',
-    empty: 'No games on this day.',
-    noFootball: 'Football did not load.',
-    failed: 'The results did not load. Check the connection and try again.',
+    matchFailed: 'Details not loaded',
+    empty: 'No events',
+    noFootball: 'Football not loaded',
+    failed: 'Results not loaded',
     retry: 'Try again',
     credit: 'Results: ESPN',
   },
@@ -184,14 +185,15 @@ export const strings: Dict<{
     },
     yours: 'Le tue squadre',
     next: 'Prossime',
-    final: 'Finita',
+    final: 'Fine',
     night: 'notte',
     tbd: 'Orario da definire',
     halftime: 'Int.',
     off: { postponed: 'Rinviata', canceled: 'Annullata', suspended: 'Sospesa', delayed: 'In ritardo' },
+    offAlone: { postponed: 'Rinviato', canceled: 'Annullato', suspended: 'Sospeso', delayed: 'In ritardo' },
     how: { aet: 'D.t.s.', pens: 'Ai rigori', ot: 'Suppl.', so: 'Rigori', ret: 'Ritiro', wo: 'Walkover' },
     aggRow: 'Tot. {a}–{b}',
-    wonOnPens: '{team} vince {a}–{b} ai rigori',
+    wonOnPens: '{a}–{b} ai rigori',
     howLong: {
       aet: 'Dopo i supplementari',
       pens: 'Ai rigori',
@@ -247,23 +249,22 @@ export const strings: Dict<{
       'rugby/164205': 'Coppa del Mondo di rugby',
     },
     more: '+{n}',
-    hint: 'Tieni premuta una partita per i dettagli',
-    hintTv: 'Tieni premuto OK su una partita per i dettagli',
-    watchOn: 'Guarda su {channel}',
-    watchAgain: 'Rivedi su {channel}',
+    hint: 'Tieni premuto per i dettagli',
+    hintTv: 'Tieni premuto OK per i dettagli',
+    watchAgain: 'Rivedi',
     airsOn: 'Su {channel}',
     findChannel: 'Cerca un canale',
     follow: 'Segui {team}',
     unfollow: 'Non seguire più {team}',
-    starHint: 'Metti la stella a una squadra: le sue partite vengono prima',
-    gone: 'Questa partita non è più in elenco.',
+    starHint: 'Le squadre con la stella vengono prima',
+    gone: 'Non più disponibile',
     lineups: 'Formazioni',
-    noLineups: 'Le formazioni escono circa un’ora prima del calcio d’inizio.',
+    noLineups: 'Formazioni verso le {t}',
     moments: 'Cronaca',
     stats: 'Statistiche',
     kinds: { penalty: 'su rigore', 'own-goal': 'autogol', yellow: 'ammonizione', red: 'espulsione' },
     assist: 'assist {name}',
-    inFor: 'per {name}',
+    inFor: '↓ {name}',
     statNames: {
       possession: 'Possesso palla',
       shots: 'Tiri',
@@ -277,17 +278,17 @@ export const strings: Dict<{
     },
     table: 'Classifica',
     heads: ['G', 'DR', 'Pt'],
-    periods: 'Per periodo',
+    periods: 'Parziali',
     sets: 'Set',
     result: 'Classifica',
     positions: 'Posizioni',
     fights: 'Incontri',
     leaders: 'I migliori',
     best: { points: 'Punti', rebounds: 'Rimbalzi', assists: 'Assist' },
-    matchFailed: 'I dettagli della partita non si sono caricati.',
-    empty: 'Nessuna partita in questo giorno.',
-    noFootball: 'Il calcio non si è caricato.',
-    failed: 'I risultati non si sono caricati. Controlla la connessione e riprova.',
+    matchFailed: 'Dettagli non caricati',
+    empty: 'Nessun evento',
+    noFootball: 'Calcio non caricato',
+    failed: 'Risultati non caricati',
     retry: 'Riprova',
     credit: 'Risultati: ESPN',
   },

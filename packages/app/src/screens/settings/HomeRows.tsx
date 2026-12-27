@@ -42,6 +42,7 @@ import {
   type ChoiceOption,
 } from '../../ui';
 import { useInitialFocus } from '../../shell/screen';
+import { genreName } from '../../i18n/genres';
 import { strings as homeStrings } from '../home/strings';
 import { SERVICES_ROW, builtInRows, homeOrder, orderWith } from '../home/model';
 import { defaultRowName, yearChoices, yearsLabel, type Years } from './model';
@@ -126,9 +127,11 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
   const [open, setOpen] = useState<number | undefined>();
   const [removing, setRemoving] = useState<HomeRow | undefined>();
   const own = rows.filter((r) => r.custom).length;
-  const can = catalog.supports('discover') && own < MAX_CUSTOM;
+  // Without a TMDB key its line leads to it (About).
+  const keyed = catalog.supports('discover');
+  const full = keyed && own >= MAX_CUSTOM;
   const row = open === undefined ? undefined : rows[open];
-  const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
+  const words = useMemo(() => ({ up: t.moveUp, down: t.moveDown }), [t]);
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, rows.length > 1);
 
   // The sheet closes, and the focus follows the row to its new place.
@@ -156,15 +159,13 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
       <Line
         icon="plus"
         label={t.addRow}
-        note={
-          can ? undefined : catalog.supports('discover') ? t.rowsMax.replace('{n}', String(MAX_CUSTOM)) : t.rowsNeedTmdb
-        }
-        dim={!can}
-        chevron
+        note={!keyed ? t.rowsNeedTmdb : full ? t.rowsMax.replace('{n}', String(MAX_CUSTOM)) : undefined}
+        dim={full}
+        chevron={!full}
         focusKey="settings-home-add"
         testID="settings-home-add"
         onPress={() => {
-          if (can) go({ page: 'row' }, 'settings-home-add');
+          if (!full) go({ page: keyed ? 'row' : 'about' }, 'settings-home-add');
         }}
       />
       {/* Numbered and moved in place (held OK, a drag); a row opens its sheet. */}
@@ -202,7 +203,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
           ) : null}
           {row.custom ? null : (
             <Line
-              label={row.hidden ? t.showRow : t.hideRow}
+              label={row.hidden ? t.show : t.hide}
               focusKey="home-hide"
               testID="home-hide"
               onPress={() => {
@@ -241,7 +242,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
       {removing ? (
         <Confirm
           id="home-remove"
-          title={t.removeRowAsk.replace('{name}', removing.name)}
+          title={t.removeTitle.replace('{name}', removing.name)}
           confirm={t.removeRow}
           onConfirm={() => remove(removing)}
           onClose={() => setRemoving(undefined)}
@@ -284,11 +285,10 @@ function readLink(
 ): { def?: Exclude<RowDef, { kind: 'discover' }>; error?: string } {
   if (!text.trim()) return {};
   const link = parseListLink(text);
-  if (!link) return { error: t.linkBad };
-  if ('def' in link) return supports(link.def.kind) ? { def: link.def } : { error: t.linkMdbHere };
+  if (link && 'def' in link) return supports(link.def.kind) ? { def: link.def } : { error: t.linkMdbHere };
   // A page of a site it reads that is not a list, or a site it cannot read.
-  const why = link.site === 'TMDB' || link.site === 'MDBList' ? t.linkNotList : t.linkSite;
-  return { error: why.replace(/\{site\}/g, link.site) };
+  const reads = link?.site === 'TMDB' || link?.site === 'MDBList';
+  return { error: reads ? t.linkNotList : t.linkBad };
 }
 
 function discoverDef(f: Filters, region: string | undefined): RowDef {
@@ -347,7 +347,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
     catalog.genres(filters.type, ctl.signal).then(
       (g) => {
         if (ctl.signal.aborted) return;
-        setGenres(g);
+        setGenres(g.map((x) => ({ ...x, name: genreName(x.name, lang) })));
         // A genre of the other type does not exist here.
         setFilters((f) => (f.genre === undefined || g.some((x) => x.id === f.genre) ? f : { ...f, genre: undefined }));
       },
@@ -361,7 +361,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
         () => undefined,
       );
     return () => ctl.abort();
-  }, [catalog, filters.type]);
+  }, [catalog, filters.type, lang]);
 
   const def = kind === 'discover' ? discoverDef(filters, catalog.region) : checked;
   const key = def ? JSON.stringify(def) : '';
@@ -416,12 +416,12 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
 
   const shown = preview && preview.key === key ? preview : undefined;
   const ready = shown && shown.state === 'ready' && shown.titles.length > 0;
-  const genreName = genres.find((g) => g.id === filters.genre)?.name;
+  const genre = genres.find((g) => g.id === filters.genre)?.name;
   const providerName = providers.find((p) => p.id === filters.provider)?.name;
   const fallback = def
     ? defaultRowName(
         def,
-        { genre: genreName, provider: providerName, list: shown?.state === 'ready' ? shown.name : undefined },
+        { genre, provider: providerName, list: shown?.state === 'ready' ? shown.name : undefined },
         lang,
       )
     : '';
@@ -449,7 +449,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
         row.id,
       );
       saveHome({ custom: list.concat(row), order });
-      toast(t.rowAdded.replace('{name}', row.name), 'success');
+      toast(t.rowAdded, 'success');
     }
     nav.back();
   };
@@ -533,7 +533,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
           />
           <View style={{ height: gap }} />
           <Group>
-            {line('genre', t.genre, genreName ?? t.any)}
+            {line('genre', t.genre, genre ?? t.any)}
             {line('years', t.years, filters.years ? yearsLabel(filters.years, lang) : t.any)}
             {line(
               'language',

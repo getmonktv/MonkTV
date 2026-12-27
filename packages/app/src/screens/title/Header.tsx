@@ -72,6 +72,10 @@ export interface HeaderProps {
   box: HeroBox;
   /** Play's label, with what it plays ("Resume S2 E5", "Play S1 E1"). */
   playLabel: string;
+  /** The episode it plays ("S2 E5"): all a phone's button draws beside the Play glyph. */
+  code?: string;
+  /** The day that episode comes out, when it is still to air: shown in Play's place, with nothing to press. */
+  airs?: string;
   /** How many of the user's sources have it, once every one answered ("Sources · 3"). */
   sources?: number;
   /** 0..1 and "12 min left", when Play continues. */
@@ -108,9 +112,13 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const overview = detail?.overview || title.overview;
   // Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state. A tile's words fit
   // one line: its icon and fill say whether it is on.
+  const { code, airs } = p;
   const play: ActionProps = {
-    icon: 'play',
-    label: playLabel,
+    icon: airs ? 'calendar' : 'play',
+    play: true,
+    off: !!airs,
+    label: airs ? (touch ? airs : `${code} · ${airs}`) : (touch && code) || playLabel,
+    a11y: airs ? `${code}, ${t.airs.replace('{date}', airs)}` : playLabel,
     onPress: p.onPlay,
     focusKey: 'title-play',
     testID: 'title-play',
@@ -136,8 +144,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       ? [
           {
             icon: watched ? 'check' : 'eye',
-            label: watched || touch ? t.watched : t.markWatched,
-            a11y: watched ? t.watched : t.markWatched,
+            label: t.watched,
             on: !!watched,
             onPress: p.onWatched,
             focusKey: 'title-watched',
@@ -147,7 +154,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       : []),
     {
       icon: fav ? 'bookmark-on' : 'bookmark',
-      label: fav ? t.inWatchlist : t.addWatchlist,
+      label: t.addWatchlist,
       on: fav,
       onPress: p.onFav,
       focusKey: 'title-fav',
@@ -155,7 +162,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     },
     {
       icon: 'list-add',
-      label: touch ? t.lists : t.addToList,
+      label: t.lists,
       a11y: t.addToList,
       onPress: p.onLists,
       focusKey: 'title-lists',

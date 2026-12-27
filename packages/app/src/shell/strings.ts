@@ -3,7 +3,7 @@ import type { Dict } from '../i18n';
 /** `sections`: the menus' names (the phone tabs' and Search's too). `back` and `close`: the header buttons (a11y).
  *  `sheetHint`: a sheet's grabber (a11y hint). `crash`: the screen when a part of the app failed. `tip`: a one-time
  *  hint's label. `save` and `cancel`: the kit's dialogs (ui/Dialogs). `voice`: the search field's microphone. `inUse`:
- *  the account-in-use dialog (`recent` and `other` take {source}, `other` {active} and {max} too). `profiles`: the profile picker (`enter`
+ *  the account-in-use dialog (`other` takes {source}, {active} and {max}). `profiles`: the profile picker (`enter`
  *  takes {name}). `pin`: the PIN dialog. `rowBack` and `rowOn`: a row's arrows for a TV's pointer (a11y). */
 const en = {
   sections: {
@@ -27,25 +27,23 @@ const en = {
   close: 'Close',
   rowBack: 'Previous',
   rowOn: 'Next',
-  crash: { title: 'Something went wrong', body: 'What was playing has stopped.', restart: 'Back to Home' },
+  crash: { title: 'Something went wrong', restart: 'Back to Home' },
   tip: 'Tip',
-  tipOnce: 'Shown only this once',
-  pullSearch: 'Pull a page down from its top to search.',
+  pullSearch: 'Pull down to search',
   sheetHint: 'Swipe down to close',
   showPassword: 'Show the password',
   hidePassword: 'Hide the password',
   voice: {
     label: 'Search by voice',
     listening: 'Speak now…',
-    denied: 'The microphone is not allowed. Allow it in the settings of the device or browser.',
-    noSpeech: 'Nothing was heard. Press the microphone and speak.',
-    failed: 'Voice search is not available now.',
+    denied: 'Allow the microphone in the settings',
+    noSpeech: 'Nothing heard',
+    failed: 'Voice search not available',
   },
   inUse: {
     title: 'Your account seems to be in use',
-    recent: '{source} still counts your last stream. This one starts by itself as soon as it can.',
-    other:
-      'Someone may be watching on another device: {source} has {active} of {max} streams in use. Opening anyway may stop them.',
+    recent: 'The last stream is closing. This one starts by itself.',
+    other: '{source}: {active} of {max} streams in use. Opening may stop whoever is watching.',
     retry: 'Try again',
     open: 'Open anyway',
     cancel: 'Cancel',
@@ -57,6 +55,7 @@ const en = {
     locked: 'Locked with a PIN',
     enter: '{name}’s PIN',
     add: 'Add profile',
+    addShort: 'Add',
     name: 'Name',
     cancel: 'Cancel',
     categories: { animals: 'Animals', media: 'Cinema', nature: 'Nature' },
@@ -85,10 +84,10 @@ const en = {
     yours: 'Yours',
     initial: 'Initial',
     photo: 'Photo',
-    noPicker: 'Photos cannot be picked on this device. Choose an avatar.',
-    photoFailed: 'No photo could be opened. Choose an avatar instead.',
+    noPicker: 'Photos not available here',
+    photoFailed: 'Photo not opened',
   },
-  pin: { label: 'PIN', ok: 'OK', cancel: 'Cancel', wrong: 'That PIN is not right.', shape: 'Use 4 to 8 digits.' },
+  pin: { label: 'PIN', ok: 'OK', cancel: 'Cancel', wrong: 'Wrong PIN', shape: 'Use 4 to 8 digits.' },
 };
 
 export const shellStrings: Dict<typeof en> = {
@@ -115,29 +114,23 @@ export const shellStrings: Dict<typeof en> = {
     close: 'Chiudi',
     rowBack: 'Precedenti',
     rowOn: 'Successivi',
-    crash: {
-      title: 'Qualcosa è andato storto',
-      body: 'Quello che stavi guardando si è fermato.',
-      restart: 'Torna alla Home',
-    },
+    crash: { title: 'Qualcosa è andato storto', restart: 'Torna alla Home' },
     tip: 'Suggerimento',
-    tipOnce: 'Lo vedi solo questa volta',
-    pullSearch: 'Tira giù una pagina dalla cima per cercare.',
+    pullSearch: 'Tira giù per cercare',
     sheetHint: 'Scorri verso il basso per chiudere',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',
     voice: {
       label: 'Cerca con la voce',
       listening: 'Parla ora…',
-      denied: 'Il microfono non è consentito. Consentilo nelle impostazioni del dispositivo o del browser.',
-      noSpeech: 'Non si è sentito nulla. Premi il microfono e parla.',
-      failed: 'La ricerca vocale non è disponibile ora.',
+      denied: 'Consenti il microfono nelle impostazioni',
+      noSpeech: 'Non ho sentito nulla',
+      failed: 'Ricerca vocale non disponibile',
     },
     inUse: {
       title: 'L’account sembra già in uso',
-      recent: '{source} conta ancora lo stream precedente. Questo parte da solo appena possibile.',
-      other:
-        'Forse qualcuno sta guardando da un altro dispositivo: {source} ha {active} stream su {max} in uso. Se apri comunque, potresti interromperlo.',
+      recent: 'Lo stream precedente si sta chiudendo. Questo parte da solo.',
+      other: '{source}: {active} stream su {max} in uso. Se apri, potresti interrompere chi guarda.',
       retry: 'Riprova',
       open: 'Apri comunque',
       cancel: 'Annulla',
@@ -149,6 +142,7 @@ export const shellStrings: Dict<typeof en> = {
       locked: 'Protetto da PIN',
       enter: 'PIN di {name}',
       add: 'Aggiungi profilo',
+      addShort: 'Aggiungi',
       name: 'Nome',
       cancel: 'Annulla',
       categories: { animals: 'Animali', media: 'Cinema', nature: 'Natura' },
@@ -173,12 +167,12 @@ export const shellStrings: Dict<typeof en> = {
         bonsai: 'Bonsai',
       },
       avatar: 'Avatar',
-      yours: 'Le tue',
+      yours: 'I tuoi',
       initial: 'Iniziale',
       photo: 'Foto',
-      noPicker: 'Su questo dispositivo non si possono scegliere foto. Scegli un avatar.',
-      photoFailed: 'Non è stato possibile aprire una foto. Scegli un avatar.',
+      noPicker: 'Foto non disponibili qui',
+      photoFailed: 'Foto non aperta',
     },
-    pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'PIN errato.', shape: 'Usa da 4 a 8 cifre.' },
+    pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'PIN errato', shape: 'Usa da 4 a 8 cifre.' },
   },
 };

@@ -131,7 +131,11 @@ function PlainSwitch({ on }: { on: boolean }): ReactElement {
 
 export interface LineProps {
   label: string;
+  /** What a screen reader says, where the label is short. */
+  a11y?: string;
   note?: string;
+  /** The note's lines at most (all of it otherwise). */
+  noteLines?: number;
   /** Before the label. */
   icon?: IconName;
   /** Shown on the right (a choice). */
@@ -161,7 +165,9 @@ const toggled =
 
 export const Line = memo(function Line({
   label,
+  a11y,
   note,
+  noteLines,
   icon,
   value,
   attention,
@@ -176,7 +182,6 @@ export const Line = memo(function Line({
   const u = useUi();
   const st = lineStyles(u);
   const frame = useRowFrame();
-  const a11y = value && checked === undefined ? `${label}: ${value}` : label;
   const fills = u.tv && !dim;
   return (
     <Focusable
@@ -187,7 +192,7 @@ export const Line = memo(function Line({
       lift={false}
       style={frame.band ? [st.line, frame.band] : st.line}
       focusStyle={fills ? (frame.band ? st.filledRaised : st.focused) : frame.raised}
-      label={a11y}
+      label={a11y ?? (value && checked === undefined ? `${label}: ${value}` : label)}
       role={checked !== undefined ? 'switch' : 'button'}
       checked={checked}
       selected={selected}
@@ -197,7 +202,7 @@ export const Line = memo(function Line({
       {(focused) => (
         <Inverted.Provider value={fills && focused}>
           {frame.rule ? <Rule inset={st.line.paddingHorizontal} hidden={focused} /> : null}
-          <LineBody {...{ label, note, icon, value, attention, chevron, dim, checked, selected }} />
+          <LineBody {...{ label, note, noteLines, icon, value, attention, chevron, dim, checked, selected }} />
         </Inverted.Provider>
       )}
     </Focusable>
@@ -233,7 +238,7 @@ export const LineLook = memo(function LineLook({
   focused,
   height,
   ...body
-}: Omit<LineProps, 'onPress' | 'focusKey' | 'testID' | 'checked'> & {
+}: Omit<LineProps, 'a11y' | 'onPress' | 'focusKey' | 'testID' | 'checked'> & {
   focused: boolean;
   height: number;
 }): ReactElement {
@@ -247,6 +252,7 @@ export const LineLook = memo(function LineLook({
 function LineBody({
   label,
   note,
+  noteLines,
   icon,
   value,
   attention,
@@ -255,7 +261,7 @@ function LineBody({
   checked,
   selected,
   oneLine,
-}: Omit<LineProps, 'onPress' | 'focusKey' | 'testID'> & { oneLine?: boolean }): ReactElement {
+}: Omit<LineProps, 'a11y' | 'onPress' | 'focusKey' | 'testID'> & { oneLine?: boolean }): ReactElement {
   const u = useUi();
   const p = usePalette();
   const st = lineStyles(u);
@@ -274,7 +280,7 @@ function LineBody({
           <Text
             variant="caption"
             tone="ash"
-            numberOfLines={oneLine ? 1 : undefined}
+            numberOfLines={oneLine ? 1 : noteLines}
             style={{ marginTop: u.size(2, 4) }}
           >
             {note}

@@ -39,7 +39,7 @@ import type { SettingsStrings } from './strings';
 
 export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep(focus: string): void }): ReactElement {
   const p = t.profiles;
-  const main = useStrings(shellStrings).profiles.main;
+  const shell = useStrings(shellStrings).profiles;
   const list = useProfiles((s) => s.list);
   const me = useProfile();
   // The new profile's first run, in its place (state's startProfile); Back on its Name comes back here, on Add.
@@ -71,8 +71,8 @@ export function ProfilesBody({ t, go, keep }: { t: SettingsStrings; go: Go; keep
               <ProfileRow
                 key={x.id}
                 profile={x}
-                name={profileName(x, main)}
-                state={x.id === me.id ? p.inUse : x.kids ? p.kids : ''}
+                name={profileName(x, shell.main)}
+                state={x.id === me.id ? p.inUse : x.kids ? shell.kids : ''}
                 onPress={() => go({ page: 'profile', id: x.id }, `settings-profile-${x.id}`)}
               />
             ))}
@@ -126,7 +126,7 @@ function ProfileRow({
             {name}
           </Text>
           {profile.pin ? <Icon name="lock" size={st.chevron} color={color.ash} /> : null}
-          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginLeft: st.gap }}>
+          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginHorizontal: st.gap / 2 }}>
             {state}
           </Text>
           <Icon name="chevron-right" size={st.chevron} color={color.ash} />
@@ -176,17 +176,17 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
           testID="settings-profile-avatar"
           onPress={() => setAsk('avatar')}
         />
-        <Line
-          label={p.kids}
-          note={inUse ? p.kidsInUse : p.kidsNote}
-          checked={!!profile.kids}
-          dim={inUse}
-          focusKey="settings-profile-kids"
-          testID="settings-profile-kids"
-          onPress={() => {
-            if (!inUse) profiles.edit(id, { kids: !profile.kids });
-          }}
-        />
+        {/* Never the one in use: a kids profile could not turn itself back. */}
+        {inUse ? null : (
+          <Line
+            label={p.kids}
+            note={p.kidsNote}
+            checked={!!profile.kids}
+            focusKey="settings-profile-kids"
+            testID="settings-profile-kids"
+            onPress={() => profiles.edit(id, { kids: !profile.kids })}
+          />
+        )}
         <Line
           label={profile.pin ? t.pinChange : t.pinSet}
           focusKey="settings-profile-pin"

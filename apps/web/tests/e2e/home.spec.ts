@@ -216,7 +216,7 @@ test.describe('phone', () => {
     // Remove asks first.
     await page.getByTestId('home-row-4').click();
     await page.getByTestId('home-remove').click();
-    await expect(page.getByTestId('home-remove-dialog')).toContainText('Remove “Comedies I like” from Home?');
+    await expect(page.getByTestId('home-remove-dialog')).toContainText('Remove Comedies I like?');
     await page.getByTestId('home-remove-confirm').click();
     await expect(page.getByTestId('home-remove-dialog')).toHaveCount(0);
     await expect(rowLine(page, 'Comedies I like')).toHaveCount(0);
@@ -282,13 +282,12 @@ test.describe('phone', () => {
     await touchDrag(page, 200, from, from + 2 * step, {
       hold: 800,
       held: async () => {
-        await expect(page.getByTestId('home-row-6-moving')).toBeVisible();
+        await expect.poll(async () => (await names())[6]).toBe(before[4]);
         await shot(page, 'H12-phone-carried');
       },
     });
     expect(await top()).toBe(150);
     expect((await moves()).every(Boolean)).toBe(true);
-    await expect(page.getByTestId('home-row-6-moving')).toHaveCount(0);
     expect(await names()).toEqual(carried(before, 4, 6));
 
     // The number drags at once: back up two places, the page still.
@@ -305,7 +304,6 @@ test.describe('phone', () => {
         await expect.poll(top).toBeGreaterThan(250);
       },
     });
-    await expect(page.locator('[data-testid$="-moving"]')).toHaveCount(0);
     expect((await names())[8]).not.toBe(before[8]);
     await moves();
 
@@ -358,7 +356,7 @@ test.describe('TV size', () => {
     expect(await focusedTestId(page)).toBe('card-home-continue-0');
     // A short OK still plays (here: no source yet).
     await press(page, 'Enter');
-    await expect(page.getByText('Add a source in Settings to watch.')).toBeVisible();
+    await expect(page.getByText('Add a source first')).toBeVisible();
     await expect(page.getByTestId('home-actions')).toHaveCount(0);
     // Held: the actions, with the focus on Remove. Back closes them and keeps the title.
     await holdOk(page);

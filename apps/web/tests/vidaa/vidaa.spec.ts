@@ -129,7 +129,7 @@ test('V3. a VIDAA remote: Xtream typed on a phone through the computer serving t
   await p.getByLabel('Username').fill(USER);
   await p.getByLabel('Password').fill(PASS);
   await p.getByRole('button', { name: 'Send to the TV' }).tap();
-  await expect(p.getByRole('status')).toHaveText('Sent. Check the TV.');
+  await expect(p.getByRole('status')).toHaveText('Sent');
   await shot(p, 'V3-phone-sent');
 
   await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
@@ -253,7 +253,7 @@ test('V7. the live keys’ tip comes once a channel plays full screen and stays 
   await press(page, 'Enter', 1, 300);
   await expect(page.getByTestId('screen-player')).toBeVisible();
   const tip = page.getByTestId('toast-tip');
-  await expect(tip).toContainText('Left opens the channel list');
+  await expect(tip).toContainText('Left: channels');
   // The same card all along: marked, it is never taken away and brought in again.
   await tip.evaluate((el) => el.setAttribute('data-e2e', 'first'));
   const video = (what: 'waiting' | 'playing' | 'pause' | 'play') =>

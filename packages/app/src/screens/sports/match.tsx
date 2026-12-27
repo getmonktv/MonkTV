@@ -7,7 +7,7 @@ import { useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import type { Side, SportEvent } from '@monktv/catalog';
-import { nameAndQuality } from '@monktv/sources';
+import { channelLabel, nameAndQuality } from '@monktv/sources';
 import { formatDay, formatTime, useLang, useStrings } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { playLive, useNow } from '../../live/data';
@@ -36,7 +36,7 @@ import type { ProgrammeResult } from '../search/model';
 import { BestPlayers, Fights, Periods, Result, Stats, Stop, Table, Timeline } from './Blocks';
 import { useChannels } from './channels';
 import { eventOf, sportsDays, useMatch, useSportsDay } from './data';
-import { inDay, localClock, loser, onIt, scorers, sportDay, startParts, surname, teamKey } from './model';
+import { inDay, localClock, loser, offOf, onIt, scorers, sportDay, startParts, surname, teamKey } from './model';
 import { meetingName, teamName } from './names';
 import { PITCH_RATIO, Pitch } from './Pitch';
 import { strings } from './strings';
@@ -117,36 +117,31 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
     e.league.sport === 'mma' ? e.name : e.venue,
   ];
   const isToday = inDay(e, today, true);
+  // Today's game to come: the hour its line-ups usually do, until then.
+  const out = start - 3600;
+  const lineupsAt = match && e.state === 'pre' && !off && !e.tbd && isToday && now < out ? formatTime(out, lang) : '';
   const hour = e.tbd ? t.tbd : e.end ? '' : formatTime(start, lang);
   // On phones the score lies between the two crests, so each name has half the width; an hour's "PM" is small.
   const laid = u.stacked && !!(home?.logo || away?.logo);
   const parted = startParts(hour);
   const status =
     e.off && e.off !== 'delayed'
-      ? t.off[e.off]
+      ? offOf(e, t)
       : e.state === 'in'
         ? localClock(e.clock ?? '', lang)
         : ended
           ? [t.final, isToday || e.end ? '' : date].filter(Boolean).join(' · ')
-          : [e.off ? t.off[e.off] : '', isToday && !e.end ? '' : date, home && !e.tbd ? '' : hour]
-              .filter(Boolean)
-              .join(' · ');
+          : [offOf(e, t), isToday && !e.end ? '' : date, home && !e.tbd ? '' : hour].filter(Boolean).join(' · ');
+  const goals = home?.score && away?.score ? `${home.score}–${away.score}` : '–';
   const score = (
     <Text
-      variant="display"
+      // "112–108" a size down between a phone's crests.
+      variant={laid && e.state !== 'pre' && goals.length > 5 ? 'title' : 'display'}
       numberOfLines={1}
       style={[font('700'), { marginHorizontal: u.size(12, 40), textAlign: 'center', ...tabular }]}
       testID="match-score"
     >
-      {e.state !== 'pre'
-        ? home?.score && away?.score
-          ? `${home.score}–${away.score}`
-          : '–'
-        : off || e.tbd
-          ? '–'
-          : laid
-            ? parted.big
-            : hour}
+      {e.state !== 'pre' ? goals : off || e.tbd ? '–' : laid ? parted.big : hour}
       {laid && e.state === 'pre' && !off && !e.tbd && parted.small ? (
         <Text variant="caption" tone="ash">{` ${parted.small}`}</Text>
       ) : null}
@@ -209,10 +204,10 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
             style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: u.size(16, 32) }}
           >
             {watch.map((r, i) => (
-              <View key={r.row.key} style={{ margin: u.size(4, 8) }}>
+              <View key={r.row.key} style={{ margin: u.size(4, 8), maxWidth: '100%' }}>
                 <Button
-                  label={t.watchOn.replace('{channel}', channelOf(r))}
-                  play={i === 0}
+                  label={channelOf(r)}
+                  play
                   primary={i === 0}
                   focusKey={`match-watch-${i}`}
                   testID={`match-watch-${i}`}
@@ -225,7 +220,7 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
             ))}
             {again ? (
               <Button
-                label={t.watchAgain.replace('{channel}', channelOf(again))}
+                label={t.watchAgain}
                 play
                 primary
                 focusKey="match-again"
@@ -271,14 +266,14 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
               {s.body}
             </View>
           ))}
-          {soccer && !sections.length && (failed || (match && e.state === 'pre' && !off)) ? (
+          {soccer && !sections.length && (failed || lineupsAt) ? (
             <Text
               variant="body"
               tone="ash"
               style={{ marginTop: u.size(28, 52), textAlign: 'center' }}
               testID="match-no-lineups"
             >
-              {failed ? t.matchFailed : t.noLineups}
+              {failed ? t.matchFailed : t.noLineups.replace('{t}', lineupsAt)}
             </Text>
           ) : null}
         </View>
@@ -320,13 +315,10 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
   /** How it was won when not in the normal time, and the score over two legs. */
   function howWon({ how, home, away }: SportEvent): string[] {
     if (!home || !away) return [];
-    const won = home.winner ? home : away,
-      lost = home.winner ? away : home;
     const with2 = (text: string, a: unknown, b: unknown): string => text.replace('{a}', `${a}`).replace('{b}', `${b}`);
     return [
-      how === 'pens' && won.pens !== undefined
-        ? with2(t.wonOnPens, won.pens, lost.pens).replace('{team}', teamName(won, lang))
-        : how && t.howLong[how],
+      // In the order of the score over it; the loser is the ash one.
+      how === 'pens' && home.pens !== undefined ? with2(t.wonOnPens, home.pens, away.pens) : how && t.howLong[how],
       home.agg !== undefined && away.agg !== undefined && with2(t.aggregate, home.agg, away.agg),
     ].filter((x): x is string => !!x);
   }
@@ -348,7 +340,7 @@ export default function MatchScreen({ params, top }: ScreenProps<Params>): React
   }
 }
 
-const channelOf = (r: ProgrammeResult): string => nameAndQuality(r.row.channel.name).name;
+const channelOf = (r: ProgrammeResult): string => nameAndQuality(channelLabel(r.row.channel).name).name;
 
 /** What Search looks for when no guide names the game: its first side as people call it, or the competition. */
 const firstWord = (e: SportEvent): string =>

@@ -1,6 +1,5 @@
 import type { Dict } from '../../i18n';
-import type { BrowserLimit, PipRefusal } from '@monktv/player/types';
-import type { Failure } from '../../play/strings';
+import type { BrowserLimit } from '@monktv/player/types';
 
 export interface PlayerStrings {
   play: string;
@@ -15,7 +14,7 @@ export interface PlayerStrings {
   subtitlesOff: string;
   /** The Audio panel of a file with one track. */
   /** A panel's list is still while it is open: the tracks found since ({n}), and a press shows them. */
-  fresh: string;
+  fresh: { one: string; other: string };
   /** The gear's panel (its button and title; its switches take Settings' names and notes); the subtitles' look (a page
    *  of the Subtitles panel). */
   playback: string;
@@ -37,8 +36,9 @@ export interface PlayerStrings {
   /** a11y of a stepper's buttons ({name}: the row). */
   less: string;
   more: string;
-  /** The Up Next card: its heading, its buttons and its countdown ({n} seconds). */
   next: string;
+  /** The Up Next card: its heading, its buttons and its countdown ({n} seconds). */
+  upNext: string;
   prevEpisode: string;
   playNow: string;
   cancel: string;
@@ -48,17 +48,14 @@ export interface PlayerStrings {
   back: string;
   live: string;
   opening: string;
-  /** A source's candidate did not play and the next one opens ({source}: the one that did not play; {next}: what
-   *  opens now, its source and first tag). */
+  /** A source's candidate did not play and the next one opens ({next}: its source and first tag). */
   tryingNext: string;
   paused: string;
   /** a11y of the time at the bar's end: what it shows now (a tap switches). */
   remaining: string;
   length: string;
-  nextAt: string;
   /** While a film or an episode is paused: the clock time it ends if played on. */
   endsAt: string;
-  noGuide: string;
   sourceGone: string;
   rewind: string;
   forward: string;
@@ -80,6 +77,7 @@ export interface PlayerStrings {
   retry: string;
   other: string;
   settings: string;
+  add: string;
   /** The stream opened but sends nothing yet (after 3 s). */
   waiting: string;
   /** a11y of the touch zap buttons; `previous` takes {name}. */
@@ -89,20 +87,20 @@ export interface PlayerStrings {
   /** Touch gestures: a double tap's seconds ({n}, signed), the held speed, the slides, the lock. */
   seconds: string;
   fast: string;
-  /** While 2× is held: how to keep it; kept: how to end it. */
+  /** While 2× is held: slide up to keep it; a11y once kept. */
   fastHint: string;
   fastKept: string;
   brightness: string;
   volume: string;
   /** The gestures' one-time guide over the first video on a touch screen. */
-  guide: { slide: string; seek: string; hold: string; scrub: string; zap: string; ok: string };
+  guide: { seek: string; hold: string; scrub: string; zap: string; ok: string };
   lock: string;
   unlock: string;
-  /** Picture in picture: its button, why it did not start (in general, and as the system said), and in the desktop's
-   *  small window: back to the full window, stop. */
+  /** Picture in picture: its button, the device has none, it did not start; in the desktop's small
+   *  window: back to the full window, stop. */
   pip: string;
-  pipRefused: string;
-  pipWhy: Record<PipRefusal['why'], string>;
+  pipNone: string;
+  pipFailed: string;
   pipExpand: string;
   pipStop: string;
   /** Where the app is a window (desktop, a page with a mouse): its full screen, on and off. */
@@ -111,18 +109,20 @@ export interface PlayerStrings {
   /** The live channel list over the picture: its button, and the a11y of its close button. */
   channels: string;
   closeChannels: string;
-  /** In a browser, what it cannot do that the app can: these replace the failure's words. */
-  browser: Record<BrowserLimit, Failure>;
+  /** In a browser, what it cannot do that the app can: these replace the failure's words; `needsApp` under them where
+   *  this device has no link to the app. */
+  browser: Record<BrowserLimit, string>;
+  needsApp: string;
   /** The button to the MonkTV app for this device. */
   useApp: string;
   /** The one-time hint for a live channel full screen with a remote. */
   liveKeysHint: string;
-  /** Live controls: the programme on air from its start (catch-up), and why it cannot; back to the live
-   *  edge; how far behind it plays ({t}); a paused stream whose buffer is full. */
+  /** Live controls: the programme on air from its start (catch-up), or without
+   *  it the channel opened again; back to the live edge; a11y of how far behind it plays ({t}). */
   restart: string;
+  reload: string;
   toLive: string;
   behind: string;
-  full: string;
 }
 
 export const strings: Dict<PlayerStrings> = {
@@ -135,7 +135,7 @@ export const strings: Dict<PlayerStrings> = {
     subtitles: 'Subtitles',
     off: 'Off',
     subtitlesOff: 'Subtitles off',
-    fresh: '{n} new · Show',
+    fresh: { one: '{n} new', other: '{n} new' },
     playback: 'Playback',
     look: 'Appearance',
     sample: 'Subtitles will look like this',
@@ -153,22 +153,21 @@ export const strings: Dict<PlayerStrings> = {
     less: 'Less: {name}',
     more: 'More: {name}',
     next: 'Next episode',
+    upNext: 'Next',
     prevEpisode: 'Previous episode',
-    playNow: 'Play now',
+    playNow: 'Play',
     cancel: 'Cancel',
-    startsIn: 'Starts in {n} s',
+    startsIn: '{n} s',
     skip: { intro: 'Skip intro', recap: 'Skip recap', credits: 'Skip credits' },
     back: 'Back',
     live: 'Live',
     opening: 'Opening',
-    tryingNext: '{source} did not play this. Trying {next}…',
+    tryingNext: 'Trying {next}…',
     paused: 'Paused',
     remaining: 'Time left',
     length: 'Length',
-    nextAt: 'Next at {t}',
-    endsAt: 'Ends at {t}',
-    noGuide: 'No programme information',
-    sourceGone: 'This source was removed. Add it again in Settings.',
+    endsAt: 'Ends {t}',
+    sourceGone: 'Source removed',
     rewind: 'Back 10 seconds',
     forward: 'Forward 10 seconds',
     track: 'Track {n}',
@@ -176,7 +175,7 @@ export const strings: Dict<PlayerStrings> = {
     forced: 'Forced',
     sdh: 'SDH',
     commentary: 'Commentary',
-    cannotDecode: 'Not playable on this device',
+    cannotDecode: 'Not playable',
     mono: 'Mono',
     stereo: 'Stereo',
     file: 'File {n}',
@@ -185,59 +184,43 @@ export const strings: Dict<PlayerStrings> = {
     controls: 'Show or hide the controls',
     retry: 'Try again',
     useApp: 'Use the MonkTV app',
-    liveKeysHint: 'Left opens the channel list, Right goes back to the last channel',
+    liveKeysHint: 'Left: channels · Right: last channel',
     restart: 'Start over',
+    reload: 'Reload',
     toLive: 'Back to live',
     behind: '{t} behind live',
-    full: 'Your provider may close the paused channel',
     browser: {
-      insecure: {
-        title: 'This stream is not secure (HTTP)',
-        body: 'Browsers block it on this page. The MonkTV app plays it.',
-      },
-      cors: {
-        title: 'Your provider does not let browsers play it',
-        body: 'Or its server is not answering. The MonkTV app connects to it directly.',
-      },
-      format: {
-        title: 'The browser cannot read this video or audio format',
-        body: 'The MonkTV app plays it.',
-      },
-      headers: { title: 'This provider needs the app', body: 'A browser cannot connect to it.' },
+      insecure: 'Browsers block this stream (HTTP)',
+      cors: 'Your provider does not answer browsers',
+      format: 'The browser cannot play this format',
+      headers: 'This provider needs the app',
     },
+    needsApp: 'It needs the MonkTV app.',
     other: 'Other sources',
-    settings: 'Open settings',
-    waiting: 'Waiting for the stream…',
+    settings: 'Settings',
+    add: 'Add source',
+    waiting: 'Waiting…',
     chUp: 'Next channel',
     chDown: 'Previous channel',
     previous: 'Back to {name}',
     seconds: '{n} s',
     fast: '2× speed',
-    fastHint: 'Slide up to keep',
-    fastKept: '2× kept · tap to end',
+    fastHint: 'Keep',
+    fastKept: '2× speed kept: tap to end',
     brightness: 'Brightness',
     volume: 'Volume',
     guide: {
-      slide: 'Slide up or down',
-      seek: 'Double tap a side: 10 s back or forward',
-      hold: 'Hold: 2× speed',
-      scrub: 'Drag sideways: move through the video',
-      zap: 'Swipe sideways: another channel',
-      ok: 'Tap to start',
+      seek: 'Double tap: ±10 s',
+      hold: 'Hold: 2×',
+      scrub: 'Drag: back and forward',
+      zap: 'Swipe: change channel',
+      ok: 'Tap to close',
     },
     lock: 'Lock the screen',
-    unlock: 'Tap to unlock',
+    unlock: 'Unlock',
     pip: 'Picture in picture',
-    pipRefused: 'Picture in picture is not available for this video',
-    pipWhy: {
-      unsupported: 'This device has no picture in picture',
-      backgroundMode: 'Picture in picture is missing from this build (background audio)',
-      audioSession: 'Picture in picture did not start: the app could not take the sound',
-      notShown: 'Picture in picture did not start: the video is not on screen',
-      noPicture: 'Picture in picture did not start: the video had no picture to show yet',
-      notPossible: 'Picture in picture is not possible now: another app may be using it',
-      failed: 'Picture in picture did not start: the system refused it',
-    },
+    pipNone: 'Picture in picture is not available',
+    pipFailed: 'Picture in picture did not start',
     pipExpand: 'Back to the full window',
     fullScreen: 'Full screen',
     exitFullScreen: 'Exit full screen',
@@ -254,7 +237,7 @@ export const strings: Dict<PlayerStrings> = {
     subtitles: 'Sottotitoli',
     off: 'Disattivati',
     subtitlesOff: 'Sottotitoli disattivati',
-    fresh: '{n} nuove · Mostra',
+    fresh: { one: '{n} nuovo', other: '{n} nuovi' },
     playback: 'Riproduzione',
     look: 'Aspetto',
     sample: 'I sottotitoli saranno così',
@@ -272,22 +255,21 @@ export const strings: Dict<PlayerStrings> = {
     less: 'Meno: {name}',
     more: 'Più: {name}',
     next: 'Prossimo episodio',
+    upNext: 'Prossimo',
     prevEpisode: 'Episodio precedente',
-    playNow: 'Riproduci ora',
+    playNow: 'Riproduci',
     cancel: 'Annulla',
-    startsIn: 'Inizia tra {n} s',
-    skip: { intro: 'Salta la sigla', recap: 'Salta il riassunto', credits: 'Salta i titoli di coda' },
+    startsIn: '{n} s',
+    skip: { intro: 'Salta la sigla', recap: 'Salta il riassunto', credits: 'Salta i titoli' },
     back: 'Indietro',
     live: 'Diretta',
-    opening: 'Avvio in corso',
-    tryingNext: '{source} non ha riprodotto questo titolo. Provo {next}…',
+    opening: 'Avvio',
+    tryingNext: 'Provo {next}…',
     paused: 'In pausa',
     remaining: 'Tempo rimanente',
     length: 'Durata',
-    nextAt: 'Dopo, alle {t}',
-    endsAt: 'Finisce alle {t}',
-    noGuide: 'Nessuna informazione sul programma',
-    sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo nelle Impostazioni.',
+    endsAt: 'Fine {t}',
+    sourceGone: 'Fonte rimossa',
     rewind: 'Indietro di 10 secondi',
     forward: 'Avanti di 10 secondi',
     track: 'Traccia {n}',
@@ -295,7 +277,7 @@ export const strings: Dict<PlayerStrings> = {
     forced: 'Forzati',
     sdh: 'Per non udenti',
     commentary: 'Commento',
-    cannotDecode: 'Non riproducibile su questo dispositivo',
+    cannotDecode: 'Non riproducibile',
     mono: 'Mono',
     stereo: 'Stereo',
     file: 'File {n}',
@@ -304,59 +286,43 @@ export const strings: Dict<PlayerStrings> = {
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
     useApp: 'Usa l’app MonkTV',
-    liveKeysHint: 'Sinistra apre l’elenco dei canali, Destra torna all’ultimo canale',
+    liveKeysHint: 'Sinistra: canali · Destra: ultimo canale',
     restart: 'Dall’inizio',
+    reload: 'Ricarica',
     toLive: 'Torna in diretta',
-    behind: '{t} dietro la diretta',
-    full: 'Il provider potrebbe chiudere il canale in pausa',
+    behind: '{t} di ritardo sulla diretta',
     browser: {
-      insecure: {
-        title: 'Questo stream non è protetto (HTTP)',
-        body: 'I browser lo bloccano. L’app MonkTV lo riproduce.',
-      },
-      cors: {
-        title: 'Il provider non permette la visione dal browser',
-        body: 'Oppure non risponde. L’app MonkTV si collega direttamente.',
-      },
-      format: {
-        title: 'Il browser non legge questo formato video o audio',
-        body: 'L’app MonkTV lo riproduce.',
-      },
-      headers: { title: 'Questo provider richiede l’app', body: 'Il browser non può collegarsi.' },
+      insecure: 'Il browser blocca questo stream (HTTP)',
+      cors: 'Il provider non risponde al browser',
+      format: 'Il browser non legge questo formato',
+      headers: 'Questo provider richiede l’app',
     },
+    needsApp: 'Serve l’app MonkTV.',
     other: 'Altre fonti',
-    settings: 'Apri le impostazioni',
-    waiting: 'In attesa dello stream…',
+    settings: 'Impostazioni',
+    add: 'Aggiungi fonte',
+    waiting: 'In attesa…',
     chUp: 'Canale successivo',
     chDown: 'Canale precedente',
     previous: 'Torna a {name}',
     seconds: '{n} s',
     fast: 'Velocità 2×',
-    fastHint: 'Scorri su per mantenerla',
-    fastKept: '2× fissa · tocca per disattivarla',
+    fastHint: 'Mantieni',
+    fastKept: 'Velocità 2× fissa: tocca per disattivarla',
     brightness: 'Luminosità',
     volume: 'Volume',
     guide: {
-      slide: 'Scorri su o giù',
-      seek: 'Doppio tocco ai lati: 10 s indietro o avanti',
-      hold: 'Tieni premuto: velocità 2×',
-      scrub: 'Trascina di lato: muoviti nel video',
-      zap: 'Scorri di lato: cambia canale',
-      ok: 'Tocca per iniziare',
+      seek: 'Doppio tocco: ±10 s',
+      hold: 'Tieni premuto: 2×',
+      scrub: 'Trascina: avanti e indietro',
+      zap: 'Scorri: cambia canale',
+      ok: 'Tocca per chiudere',
     },
     lock: 'Blocca lo schermo',
-    unlock: 'Tocca per sbloccare',
+    unlock: 'Sblocca',
     pip: 'Picture in picture',
-    pipRefused: 'Picture in picture non disponibile per questo video',
-    pipWhy: {
-      unsupported: 'Questo dispositivo non ha il picture in picture',
-      backgroundMode: 'Picture in picture assente da questa build (audio in background)',
-      audioSession: 'Picture in picture non avviato: l’app non ha potuto prendere l’audio',
-      notShown: 'Picture in picture non avviato: il video non è sullo schermo',
-      noPicture: 'Picture in picture non avviato: il video non aveva ancora un fotogramma da mostrare',
-      notPossible: 'Picture in picture non possibile ora: forse lo usa un’altra app',
-      failed: 'Picture in picture non avviato: il sistema lo ha rifiutato',
-    },
+    pipNone: 'Picture in picture non disponibile',
+    pipFailed: 'Picture in picture non riuscito',
     pipExpand: 'Torna alla finestra intera',
     fullScreen: 'Schermo intero',
     exitFullScreen: 'Esci dallo schermo intero',

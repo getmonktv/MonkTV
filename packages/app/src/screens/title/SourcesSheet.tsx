@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { support as supportOf } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
-import { plural, useLang } from '../../i18n';
+import { localTag, plural, useLang } from '../../i18n';
 import { sources as sourcesStore, user, titleKey, useSettings, useSources } from '../../state';
 import {
   Busy,
@@ -106,13 +106,13 @@ const Item = memo(function Item({
                   <Chip key={s} label={s} tone="outline" style={chip} />
                 ))}
                 {(c.tags ?? []).map((tag, i) => (
-                  <Chip key={`${i}${tag}`} label={tag} tone="outline" style={chip} />
+                  <Chip key={`${i}${tag}`} label={localTag(tag, lang)} tone="outline" style={chip} />
                 ))}
               </View>
             ) : null}
             {reason ? (
               <Text variant="caption" tone="ash" style={{ marginTop: u.size(6, 10) }}>
-                {reason}
+                {t.notPlayable}
               </Text>
             ) : null}
           </View>
@@ -142,12 +142,11 @@ function GroupView({
 }): ReactElement {
   const lang = useLang();
   const { id, name } = g.source.entry;
-  // Its lists on their way: their line says it all.
   const syncing = useSources((s) => s.syncing === id) && g.state === 'error' && g.error === 'not-ready';
-  const status = syncing
-    ? undefined
-    : g.state === 'pending'
-      ? t.searchingOne
+  // Still asked, or its lists on their way: the ring says it.
+  const status =
+    syncing || g.state === 'pending'
+      ? undefined
       : g.state === 'error'
         ? t.errors[g.error ?? 'unreachable']
         : g.total
@@ -215,7 +214,7 @@ function GroupView({
 interface SourcesSheetProps {
   title: Title | TitleDetail;
   ep?: EpisodeRef;
-  /** "S1 E3 Name" for an episode. */
+  /** "S1 E3 · Name" for an episode. */
   subtitle?: string;
   onClose(): void;
   onPick(source: Source, candidate: Candidate, ep?: EpisodeRef): void;
@@ -266,6 +265,7 @@ export function SourcesSheet({
   );
   const total = list ? list.length : 0;
   const pending = !list || panel.answered < total;
+  const counted = (s: string): string => s.replace('{done}', String(panel.answered)).replace('{total}', String(total));
   const empty = !!list && !pending && panel.found === 0 && panel.failed === 0;
   useEffect(() => {
     if (!panel.waiting) return undefined;
@@ -301,7 +301,7 @@ export function SourcesSheet({
     <Sheet
       title={t.sources}
       icon="sources"
-      subtitle={subtitle && t.sourcesFor.replace('{ep}', subtitle)}
+      subtitle={subtitle}
       overVideo={overVideo}
       focusKey={SHEET}
       onClose={onClose}
@@ -310,15 +310,18 @@ export function SourcesSheet({
       {pending ? (
         <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
           <Busy size={u.size(40, 64)} />
-          <Text
-            variant="caption"
-            tone="ash"
-            style={{ marginTop: u.size(8, 16) }}
-            testID="title-src-progress"
-            accessibilityLiveRegion="polite"
-          >
-            {t.searching.replace('{done}', String(panel.answered)).replace('{total}', String(total || '…'))}
-          </Text>
+          {total > 1 ? (
+            <Text
+              variant="caption"
+              tone="ash"
+              style={{ marginTop: u.size(8, 16) }}
+              testID="title-src-progress"
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={counted(t.searching)}
+            >
+              {counted(t.count)}
+            </Text>
+          ) : null}
         </View>
       ) : null}
       <ScrollPage fit>
@@ -329,7 +332,6 @@ export function SourcesSheet({
             small
             inline
             title={t.none}
-            body={t.noneHint}
             action={{
               label: t.addSource,
               icon: 'plus',

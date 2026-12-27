@@ -98,7 +98,7 @@ export function createCinemeta(): Provider {
     return [
       row(`popular-${type}`, `Popular ${name}`, type, 'top'),
       top10(`top10-${type}`, `Top 10 ${name}`, (s) => list(catalog(type, 'top', [], 1), type, s)),
-      row(`featured-${type}`, `Highly rated ${name}`, type, 'imdbRating'),
+      row(`featured-${type}`, `Top rated ${name}`, type, 'imdbRating'),
       row(`new-${type}`, `New ${name}`, type, 'year', year),
     ];
   };

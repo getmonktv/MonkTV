@@ -6,7 +6,8 @@
 // after a page's name); phones scroll them sideways.
 import type { ReactElement } from 'react';
 import { ScrollView, View } from 'react-native';
-import { useStrings } from '../../i18n';
+import { useLang, useStrings } from '../../i18n';
+import { genreName } from '../../i18n/genres';
 import { useCatalog } from '../../state';
 import { Button, FocusGroup, MenuOverlay, setFocus, useUi, FilterChip, Segmented, Section } from '../../ui';
 import { useGenres } from './data';
@@ -78,9 +79,11 @@ function useChoices(kind: Kind): { genres: { id: number; name: string }[]; certs
   const catalog = useCatalog();
   // Anime's genres are numbered as the films': their names too.
   const names = useGenres(catalog, kind === 'series' ? 'series' : 'movie')?.names ?? [];
+  const lang = useLang();
   const genres = GENRES[kind]
     .map((id) => names.find((g) => g.id === id))
-    .filter((g): g is { id: number; name: string } => !!g);
+    .filter((g): g is { id: number; name: string } => !!g)
+    .map((g) => ({ id: g.id, name: genreName(g.name, lang) }));
   return { genres, certs: kind === 'movie' && catalog.region ? (CERTS[catalog.region] ?? []) : [] };
 }
 
@@ -91,7 +94,6 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   const { genres, certs } = useChoices(kind);
   const year = new Date().getFullYear();
   const gap = u.size(8, 10);
-  const any = t.any;
 
   // A chip opens its filter's dialog (a chevron), unless it does `press` itself.
   const chip = (
@@ -100,12 +102,13 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     value: string | undefined,
     on: boolean,
     press?: () => void,
+    said = value,
   ): ReactElement => (
     <FilterChip
       key={id}
       id={`${prefix}-f-${id}`}
       label={on && value ? value : label}
-      a11y={on && value ? `${label}: ${value}` : label}
+      a11y={on && said ? `${label}: ${said}` : label}
       on={on}
       chevron={!press}
       onPress={press ?? (() => p.onOpen(id as FilterId))}
@@ -113,17 +116,26 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
   );
 
   const rating = f.min || f.max || f.votes;
-  const ratingValue = `${t.range.replace('{from}', f.min ? String(f.min) : any).replace('{to}', f.max ? String(f.max) : any)}${f.votes ? ` · ${t.atLeast.replace('{n}', String(f.votes))}` : ''}`;
+  // Only what is set: "7+", "6–8", "Up to 6", "7+ · 100+ votes".
+  const score =
+    f.min && f.max
+      ? f.min === f.max
+        ? String(f.min)
+        : t.range.replace('{from}', String(f.min)).replace('{to}', String(f.max))
+      : f.min
+        ? t.atLeast.replace('{n}', String(f.min))
+        : f.max && `${t.to} ${f.max}`;
+  const ratingValue = [score, f.votes && t.votesOver.replace('{n}', String(f.votes))].filter(Boolean).join(' · ');
   const set = filtersSet(f);
+  const picked = f.genres.map((id) => genres.find((g) => g.id === id)?.name).filter(Boolean);
   const chips: ReactElement[] = [
     chip(
       'genre',
       t.genre,
-      f.genres
-        .map((id) => genres.find((g) => g.id === id)?.name)
-        .filter(Boolean)
-        .join(', '),
+      picked.length > 1 ? `${picked[0]} +${picked.length - 1}` : picked[0],
       f.genres.length > 0,
+      undefined,
+      picked.join(', '),
     ),
     chip('sort', t.sort, f.sort && t.sorts[f.sort], !!f.sort),
     chip('rating', t.rating, ratingValue, !!rating),

@@ -77,6 +77,8 @@ export function initials(name: string): string {
 /** What the primary action plays. `resume` when it continues where the user stopped. */
 interface Target {
   ep?: EpisodeRef;
+  /** The day `ep` comes out, as it was known when the one before it ended. */
+  airDate?: string;
   resume?: { position: number; duration?: number };
 }
 
@@ -125,7 +127,10 @@ export function targetOf(
     const last = mine.sort((a, b) => b.at - a.at)[0];
     return { ep: last ? refOf(last) : first };
   }
-  if ('done' in on) return { ep: on.next ? { season: on.next.season, episode: on.next.episode } : first };
+  if ('done' in on)
+    return on.next
+      ? { ep: { season: on.next.season, episode: on.next.episode }, airDate: on.next.airDate }
+      : { ep: first };
   const at = resumeAt(on.going.key);
   return {
     ep: refOf(on.going),

@@ -5,12 +5,12 @@ import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } fr
 import { Linking, View } from 'react-native';
 import type { Account, ChannelList, GuideStatus, Offers, Source, SourceEntry } from '@monktv/sources';
 import {
-  formatDate,
   formatDay,
   formatNumber,
   formatShortDate,
   formatTime,
   plural,
+  upcomingDate,
   useLang,
   useStrings,
   type Lang,
@@ -28,6 +28,7 @@ import {
   useSources,
   type SourceItem,
 } from '../../state';
+import { isoDay } from '../../state/user';
 import { moveName, resetGroups, toggleHidden } from '../../state/settings';
 import {
   tabular,
@@ -82,7 +83,6 @@ import {
   accountLine,
   filterGroups,
   guideLine,
-  guideLink,
   noGuide,
   type GuideLine,
   groupRows,
@@ -151,20 +151,19 @@ const readAccount = (s: Source): Promise<Account | undefined> | undefined => s.a
 /** What each source's last sync found of its guide. */
 const readGuide = (s: Source): Promise<GuideStatus | undefined> | undefined => s.guideStatus?.();
 
-/** A source's guide status in words: the guide in use, none, or why its link gave none. */
-function guideText(g: GuideLine, t: SettingsStrings, lang: Lang, kind: SourceEntry['kind']): string {
-  if (g.key === 'none') return t.guideNone[kind === 'm3u' ? 'playlist' : 'other'];
+/** A source's guide status in words: the guide in use, none, or why its link gave none (whose guide it is stands in
+ *  the Guide link's value). */
+function guideText(g: GuideLine, t: SettingsStrings, lang: Lang): string {
+  if (g.key === 'none') return t.rowNoGuide;
   if (g.key === 'failed') {
     const kept = g.kept ? ` · ${t.guideKept.replace('{date}', formatDay(g.kept / 1000, lang, 'short'))}` : '';
-    return `${t.guideWho[g.from]}: ${t.guideWhy[g.error]}${kept}`;
+    return t.guideWhy[g.error] + kept;
   }
-  const total = formatNumber(g.channels, lang);
   const cover =
-    g.matched >= g.channels && g.channels > 1
-      ? t.guideCoverAll.replace('{total}', total)
-      : plural(g.matched, lang, { one: t.guideCoverOne, other: t.guideCoverOther }).replace('{total}', total);
-  const until = t.guideUntil.replace('{day}', formatDay(g.until, lang, 'short'));
-  return [t.guideFrom[g.from], cover, until].join(' · ');
+    g.matched >= g.channels
+      ? plural(g.channels, lang, { one: t.channelsOne, other: t.channelsOther })
+      : t.guideCover.replace('{n}', formatNumber(g.matched, lang)).replace('{total}', formatNumber(g.channels, lang));
+  return `${cover} · ${t.guideUntil.replace('{day}', formatDay(g.until, lang, 'short'))}`;
 }
 
 /** The root's Sources value: "None", how many play, or "{n} to check" in ember. */
@@ -190,6 +189,10 @@ export function givesText(o: Offers | undefined, t: SettingsStrings, lang: Lang)
   return out.join(' · ');
 }
 
+/** The day a subscription ends: "26 apr", with its year when it is another one. */
+const dayText = (seconds: number, lang: Lang): string =>
+  upcomingDate(isoDay(new Date(seconds * 1000)), lang) ?? formatShortDate(seconds, lang);
+
 /** A row's second line; `sync`: it shows the sync's progress instead. */
 type RowLine = { text: string; tone: 'ash' | 'bone'; sync?: boolean };
 
@@ -213,21 +216,19 @@ function rowLine(
   // A source still named after its kind says it once.
   const head = [kind === entry.name ? '' : kind, entry.owner ? t.scopeMe : ''];
   const join = (...more: string[]): string => head.concat(more).filter(Boolean).join(' · ') || kind;
-  if (entry.offers?.setup && !entry.enabled) return { text: join(t.tags.setup), tone: 'bone' };
   const urgent: Partial<Record<typeof state.key, string>> = {
     syncing: t.rowSyncing,
     failed: t.rowFailed,
     expired: t.rowExpired,
   };
   const now = urgent[state.key];
-  if (now) return { text: join(now), tone: state.tone, sync: state.key === 'syncing' };
-  // The end date and a missing guide before what it gives, which a phone's line has no room for after them.
+  // What needs a look, alone on a phone: its line has no room for more.
+  if (now) return { text: s.phone ? now : join(now), tone: state.tone, sync: state.key === 'syncing' };
   const parts: string[] = [];
-  if (state.key === 'expires' && state.date)
-    parts.push(t.rowExpires.replace('{date}', formatShortDate(state.date, lang)));
+  if (state.key === 'expires' && state.date) parts.push(t.rowExpires.replace('{date}', dayText(state.date, lang)));
   if (s.noGuide) parts.push(t.rowNoGuide);
-  if (!s.phone || !parts.length) parts.push(givesText(entry.offers, t, lang));
-  return { text: join(...parts), tone: 'ash' };
+  if (s.phone && parts.length) return { text: parts.join(' · '), tone: 'ash' };
+  return { text: join(...parts, givesText(entry.offers, t, lang)), tone: 'ash' };
 }
 
 // ── The list ──
@@ -248,7 +249,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   const builtinIds = useMemo(() => new Set(builtins.map((b) => b.id)), [builtins]);
   const add = (): void => go({ page: 'add' }, ADD_KEY);
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
-  const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
+  const words = useMemo(() => ({ up: t.moveUp, down: t.moveDown }), [t]);
   const [setting, setSetting] = useState<SourceEntry | undefined>();
   const [editing, setEditing] = useState(false);
   const torrServer = useSettings((s) => s.torrServer);
@@ -290,25 +291,34 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
       ) : null}
       <Section label={t.extras} testID="src-extras" />
       <Group>
-        {extras.map((e, i) => (
-          <ExtraRow
-            key={i}
-            pos={i}
-            entry={e}
-            line={rowLine(e, t, lang, {
-              syncing: syncing === e.id,
-              failed: !!failed[e.id],
-              account: undefined,
-              builtin: builtinIds.has(e.id),
-            })}
-            t={t}
-            go={go}
-            onSetUp={setSetting}
-          />
-        ))}
+        {extras.map((e, i) => {
+          const builtin = builtinIds.has(e.id);
+          const line = rowLine(e, t, lang, {
+            syncing: syncing === e.id,
+            failed: !!failed[e.id],
+            account: undefined,
+            builtin,
+            phone: u.stacked,
+          });
+          // A built-in has nothing to set but its switch: no page.
+          return builtin ? (
+            <Line
+              key={i}
+              label={e.name}
+              note={line.text}
+              checked={e.enabled}
+              focusKey={`ext-${i}`}
+              testID={`ext-${i}`}
+              onPress={() => sources.setEnabled(e.id, !e.enabled)}
+            />
+          ) : (
+            <ExtraRow key={i} pos={i} entry={e} line={line} t={t} go={go} onSetUp={setSetting} />
+          );
+        })}
         <Line
           label={t.torrServer}
-          value={torrServer || t.torrServerOff}
+          // Without its scheme: the port is what one checks, and a phone's row would cut it.
+          value={torrServer.replace(/^https?:\/\//i, '').replace(/\/$/, '') || t.torrServerOff}
           chevron
           focusKey="src-torrserver"
           testID="src-torrserver"
@@ -518,9 +528,8 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const t = useStrings(strings);
   const lang = useLang();
   const entries = useSources((s) => s.entries);
-  const builtin = useSources((s) => s.builtins.find((b) => b.id === id));
   const several = useProfiles((s) => s.list.length > 1);
-  const entry: SourceItem | undefined = entries.find((e) => e.id === id) ?? builtin;
+  const entry = entries.find((e) => e.id === id);
   const plays = useMemo(() => entries.filter(playable), [entries]);
   const pos = plays.findIndex((e) => e.id === id);
   const syncing = useSources((s) => s.syncing === id);
@@ -538,21 +547,18 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   useInitialFocus(entry ? (focus ?? 'src-use') : 'gone-back');
   if (!entry) return <GonePage t={t} />;
 
-  const sync: { text: string; tone: 'ash' | 'bone' } | undefined = !entry.enabled
-    ? { text: t.useOff, tone: 'ash' }
-    : syncing
-      ? { text: t.syncing, tone: 'ash' }
-      : failed
-        ? { text: t.syncFailed.replace('{why}', t.syncErrors[failed]), tone: 'bone' }
-        : last
-          ? {
-              text:
-                nearDay(last / 1000, Date.now() / 1000) === 'today'
-                  ? t.syncedToday.replace('{time}', formatTime(last / 1000, lang))
-                  : t.synced.replace('{date}', formatDate(last / 1000, lang)),
-              tone: 'bone',
-            }
-          : undefined;
+  // An account that has ended says so by itself, below.
+  const wrong =
+    entry.enabled && !syncing && failed && !(failed === 'expired' && account?.expired)
+      ? failed === 'other'
+        ? t.rowFailed
+        : t.syncFailed.replace('{why}', t.errors[failed])
+      : undefined;
+  const updated =
+    last &&
+    (nearDay(last / 1000, Date.now() / 1000) === 'today'
+      ? t.syncedToday.replace('{time}', formatTime(last / 1000, lang))
+      : formatShortDate(last / 1000, lang));
   const update = (): void => {
     if (updating) return;
     setUpdating(true);
@@ -572,23 +578,28 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
     if (!sources.refresh(id)) toast(t.refreshPlaying);
   };
   const hidden = groups.rows.filter((g) => g.hidden).length;
+  const total = formatNumber(groups.rows.length, lang);
   const groupsValue =
-    groups.state === 'ready'
-      ? plural(groups.rows.length, lang, { one: t.groupsOne, other: t.groupsOther }) +
-        (hidden ? t.groupsHidden.replace('{h}', String(hidden)) : '')
-      : undefined;
+    groups.state !== 'ready'
+      ? undefined
+      : hidden
+        ? t.orderOf.replace('{i}', formatNumber(groups.rows.length - hidden, lang)).replace('{n}', total)
+        : total;
   const gap = u.size(4, 8);
   const close = (): void => setOverlay(undefined);
   const gives = givesText(entry.offers, t, lang);
-  const said = guide && guideText(guide, t, lang, entry.kind);
-  // A built-in add-on: only its switch.
-  const own = !builtin;
+  const said = guide && guideText(guide, t, lang);
+  const kind = t.kindsShort[entry.kind];
+  // As in the list: a source still named after its kind says it once.
+  const what = [kind === entry.name ? '' : kind, gives].filter(Boolean).join(' · ');
   return (
     <Page header={{ title: entry.name }} testID="src-page">
       <View style={{ marginBottom: u.size(16, 32) }}>
-        <Text variant="caption" tone="ash" testID="src-page-kind">
-          {[builtin ? t.tags.builtin : (t.kinds[entry.kind] ?? entry.kind), gives].filter(Boolean).join(' · ')}
-        </Text>
+        {what ? (
+          <Text variant="caption" tone="ash" testID="src-page-kind">
+            {what}
+          </Text>
+        ) : null}
         {syncing && entry.enabled ? (
           // The name is the page's title: the ring is beside the line.
           <View
@@ -601,12 +612,12 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           >
             <SyncRing />
             <View style={{ flex: 1, marginLeft: u.size(8, 12) }}>
-              <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
+              <SyncLine id={id} fallback={t.rowSyncing} variant="body" tone="bone" testID="src-page-sync" />
             </View>
           </View>
-        ) : sync ? (
-          <Text variant="body" tone={sync.tone} style={[tabular, { marginTop: gap }]} testID="src-page-sync">
-            {sync.text}
+        ) : wrong ? (
+          <Text variant="body" style={{ marginTop: gap }} testID="src-page-sync">
+            {wrong}
           </Text>
         ) : null}
         {failed === 'blocked-here' || failed === 'app-only' ? (
@@ -615,18 +626,21 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           </View>
         ) : null}
         {account ? (
-          <View testID="src-page-account">
-            {account.expires ? (
-              <Text variant="body" style={{ marginTop: gap }}>
-                {(account.expired ? t.expired : t.expires).replace('{date}', formatDate(account.expires, lang))}
-              </Text>
-            ) : null}
-            {account.connections ? (
-              <Text variant="body" style={{ marginTop: gap }}>
-                {plural(account.connections, lang, { one: t.connection, other: t.connections })}
-              </Text>
-            ) : null}
-          </View>
+          <Text
+            variant="caption"
+            tone={account.expired ? 'bone' : 'ash'}
+            style={{ marginTop: gap }}
+            testID="src-page-account"
+          >
+            {[
+              account.expires
+                ? (account.expired ? t.expired : t.expires).replace('{date}', dayText(account.expires, lang))
+                : '',
+              account.connections ? plural(account.connections, lang, { one: t.connection, other: t.connections }) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
         ) : null}
       </View>
       <Group>
@@ -637,7 +651,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           testID="src-use"
           onPress={() => sources.setEnabled(id, !entry.enabled)}
         />
-        {own && (several || entry.owner) ? (
+        {several || entry.owner ? (
           <ChoiceLine
             label={t.scopeLabel}
             shown={entry.owner ? t.scopeMe : t.scopeAll}
@@ -650,19 +664,20 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             onPick={(v) => sources.setOwner(id, v === 'me' ? profiles.now().id : undefined)}
           />
         ) : null}
-        {own && source?.sync ? (
+        {source?.sync ? (
           <Line
             label={t.refresh}
+            value={updated || undefined}
             dim={!entry.enabled || syncing}
             focusKey="src-refresh"
             testID="src-refresh"
             onPress={refresh}
           />
         ) : null}
-        {own && entry.offers?.configurable ? (
+        {entry.offers?.configurable ? (
           <Line label={t.setUp} chevron focusKey="src-setup" testID="src-setup" onPress={() => setOverlay('setup')} />
         ) : null}
-        {own && entry.offers?.rows ? (
+        {entry.offers?.rows ? (
           <Line
             label={t.homeRows}
             value={String(entry.offers.rows)}
@@ -672,29 +687,25 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             onPress={() => go({ page: 'home' }, 'src-rows')}
           />
         ) : null}
-        {own && source?.update ? (
-          <Line label={t.update} dim={updating} focusKey="src-update" testID="src-update" onPress={update} />
+        {source?.update ? (
+          <Line label={t.refresh} dim={updating} focusKey="src-update" testID="src-update" onPress={update} />
         ) : null}
-        {own ? (
-          <Line
-            label={t.name}
-            value={entry.name}
-            chevron
-            focusKey="src-rename"
-            testID="src-rename"
-            onPress={() => setOverlay('rename')}
-          />
-        ) : null}
-        {own ? (
-          <Line
-            label={t.editLink}
-            chevron
-            focusKey="src-edit"
-            testID="src-edit"
-            onPress={() => go({ page: 'edit', id }, 'src-edit')}
-          />
-        ) : null}
-        {own && pos >= 0 && plays.length > 1 ? (
+        <Line
+          label={t.name}
+          value={entry.name}
+          chevron
+          focusKey="src-rename"
+          testID="src-rename"
+          onPress={() => setOverlay('rename')}
+        />
+        <Line
+          label={t.editLink}
+          chevron
+          focusKey="src-edit"
+          testID="src-edit"
+          onPress={() => go({ page: 'edit', id }, 'src-edit')}
+        />
+        {pos >= 0 && plays.length > 1 ? (
           <ChoiceLine
             label={t.order}
             shown={t.orderOf.replace('{i}', String(pos + 1)).replace('{n}', String(plays.length))}
@@ -710,66 +721,57 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           />
         ) : null}
       </Group>
-      {builtin ? null : (
-        <>
-          {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
-          {source?.setGuide && said ? (
-            <Text
-              variant="body"
-              tone="bone"
-              style={{ marginBottom: u.size(6, 10), marginHorizontal: u.size(4, 8) }}
-              testID="src-guide-status"
-            >
-              {said}
-            </Text>
-          ) : null}
-          <Group>
-            {source?.setGuide ? (
-              <Line
-                label={t.guideLink}
-                value={guideStatus && t.guideLinkValue[guideLink(guideStatus)!]}
-                chevron
-                focusKey="src-guide"
-                testID="src-guide"
-                onPress={() => setOverlay('guide')}
-              />
-            ) : null}
-            {source?.setGuideShift ? (
-              <ChoiceLine
-                label={t.shift}
-                shown={shiftLabel(shift, t.shiftNone)}
-                id="src-shift"
-                options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone) }))}
-                value={String(shift)}
-                onPick={(v) => {
-                  setShift(Number(v));
-                  void sources.setGuideShift(id, Number(v)).catch(() => undefined);
-                }}
-              />
-            ) : null}
-          </Group>
-          {source?.channels ? (
-            <View style={{ marginTop: u.size(16, 32) }}>
-              <Line
-                label={t.groups}
-                value={groupsValue}
-                chevron
-                focusKey="src-groups"
-                testID="src-groups"
-                onPress={() => go({ page: 'groups', id }, 'src-groups')}
-              />
-            </View>
-          ) : null}
-          <View style={{ marginTop: u.size(24, 48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
-            <Button
-              label={t.removeSource}
-              focusKey="src-remove"
-              testID="src-remove"
-              onPress={() => setOverlay('remove')}
-            />
-          </View>
-        </>
-      )}
+      {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
+      {source?.setGuide && said ? (
+        <Text
+          variant="body"
+          tone="bone"
+          style={{ marginBottom: u.size(6, 10), marginHorizontal: u.size(4, 8) }}
+          testID="src-guide-status"
+        >
+          {said}
+        </Text>
+      ) : null}
+      <Group>
+        {source?.setGuide ? (
+          <Line
+            label={t.guideLink}
+            value={guideStatus && t.guideLinkValue[guideStatus.from]}
+            chevron
+            focusKey="src-guide"
+            testID="src-guide"
+            onPress={() => setOverlay('guide')}
+          />
+        ) : null}
+        {source?.setGuideShift ? (
+          <ChoiceLine
+            label={t.shift}
+            shown={shiftLabel(shift, t.shiftNone)}
+            id="src-shift"
+            options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone) }))}
+            value={String(shift)}
+            onPick={(v) => {
+              setShift(Number(v));
+              void sources.setGuideShift(id, Number(v)).catch(() => undefined);
+            }}
+          />
+        ) : null}
+      </Group>
+      {source?.channels ? (
+        <View style={{ marginTop: u.size(16, 32) }}>
+          <Line
+            label={t.groups}
+            value={groupsValue}
+            chevron
+            focusKey="src-groups"
+            testID="src-groups"
+            onPress={() => go({ page: 'groups', id }, 'src-groups')}
+          />
+        </View>
+      ) : null}
+      <View style={{ marginTop: u.size(24, 48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+        <Button label={t.removeSource} focusKey="src-remove" testID="src-remove" onPress={() => setOverlay('remove')} />
+      </View>
       {overlay === 'rename' ? (
         <NameDialog
           id="rename"
@@ -876,9 +878,11 @@ function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceE
       onClose={onClose}
       testID="setup-dialog"
     >
-      <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
-        {tv ? t.setUpBodyTv : t.setUpBody}
-      </Text>
+      {tv ? (
+        <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
+          {t.setUpBodyTv}
+        </Text>
+      ) : null}
       {tv && page ? (
         <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
           <QrCode text={page} side={side} label={t.setUpOpen} testID="setup-qr" />
@@ -1139,8 +1143,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
         </View>
       </View>
     );
-  else if (!groups.rows.length) body = line(t.groupsEmpty);
-  else if (!shown.length) body = line(t.groupsNone.replace('{q}', q.trim()));
+  else if (!shown.length) body = line(t.groupsEmpty);
   else
     body = (
       <FocusList
@@ -1247,7 +1250,7 @@ const GroupCell = memo(function GroupCell({
           {item.name}
         </Text>
         <Text variant="caption" tone="ash" numberOfLines={1}>
-          {item.hidden ? `${count} · ${t.tagHidden}` : count}
+          {count}
         </Text>
       </View>
       <View style={{ marginLeft: lineStyles(u).gap }}>

@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { trailers } from '@monktv/player';
 import { ScrollView, View } from 'react-native';
 import type { Catalog, Row as CatalogRow, Option, SportEvent, Title } from '@monktv/catalog';
-import { nameAndQuality, type Channel } from '@monktv/sources';
+import { channelLabel, nameAndQuality, type Channel } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
@@ -56,7 +56,7 @@ import {
 } from '../../ui';
 import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
-import { ContinueMenu, episodeLabel, useContinueCards } from '../../shell/continue';
+import { ContinueMenu, useContinueCards } from '../../shell/continue';
 import { useAddonRows } from './addons';
 import { watchedIds } from '../browse/model';
 import { openSettings } from '../../shell/sections';
@@ -89,7 +89,7 @@ import {
   withoutFailed,
   type RowData,
 } from './model';
-import { useBillboardActions, useHero, useRowWindow, useStartTitle } from './page';
+import { useBillboardActions, useHero, usePlayLabel, useRowWindow, useStartTitle } from './page';
 import { strings } from './strings';
 
 const ROW_LIMIT = 30;
@@ -270,7 +270,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
             : e.meeting
               ? meetingName(e.meeting, lang)
               : e.name,
-        sub: ch ? `${league} · ${nameAndQuality(ch.row.channel.name).name}` : league,
+        sub: ch ? `${league} · ${nameAndQuality(channelLabel(ch.row.channel).name).name}` : league,
         face: {
           ...(e.state === 'in' ? onNow(e) : startOf(e)),
           ...(e.home?.logo && e.away?.logo ? { home: e.home.logo, away: e.away.logo } : {}),
@@ -371,10 +371,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         title: e.channel!.name,
         logo: true,
         mono: monogram(e.channel!.name),
-        badge: t.live,
         image: e.channel!.logo,
       })),
-    [favs, t],
+    [favs],
   );
   // Films the user watched (their tick), by a key that changes only when the set does.
   const seenKey = useMemo(() => watchedIds(entries, true), [entries]);
@@ -753,12 +752,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   );
 
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
-  const resumeEp = resumeOf ? episodeLabel(resumeOf) : undefined;
-  const playLabel = resumeEp
-    ? (resumeOf!.upNext ? t.playEp : t.resumeEp).replace('{ep}', resumeEp)
-    : resumeOf
-      ? t.resume
-      : t.play;
+  const playLabel = usePlayLabel(resumeOf);
   const { onPlay, onInfo } = useBillboardActions(heroNow, details, latest, leave);
   const onSettings = useCallback(() => {
     leave();
@@ -818,6 +812,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         <Notice
           mood="one-eye-open"
           text={t.catalogFailed}
+          retry={t.retry}
+          onRetry={() => setState((s) => ({ ...s, rows: withoutFailed(s.rows) }))}
           style={{ marginLeft: inset, marginRight: u.gutter }}
           testID="home-failed"
         />

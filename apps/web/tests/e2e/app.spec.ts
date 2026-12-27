@@ -316,7 +316,7 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await page.waitForTimeout(2000);
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('inuse-dialog')).toContainText('Xtream still counts your last stream');
+    await expect(page.getByTestId('inuse-dialog')).toContainText('The last stream is closing');
     await expect.poll(() => focusedTestId(page)).toBe('inuse-open');
     expect((await stats()).streamOpens).toBe(1);
     await shot(page, '11a-inuse-dialog');
@@ -491,14 +491,15 @@ test('11g. a title on an account someone else uses: the dialog says so; Cancel s
     await expect.poll(() => focusedTestId(page)).toBe('title-play');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('inuse-dialog')).toContainText('Someone may be watching on another device');
+    await expect(page.getByTestId('inuse-dialog')).toContainText('Opening may stop whoever is watching');
     await expect.poll(() => focusedTestId(page)).toBe('inuse-retry');
     expect((await stats()).streamOpens).toBe(1);
     await shot(page, '11g-inuse-title');
     await press(page, 'Escape', 1, 300);
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
-    await expect(page.getByTestId('screen-player')).toContainText('Your account is in use');
-    await expect.poll(() => focusedTestId(page)).toBe('player-retry');
+    // The dialog said it all: the player closes, back on Play.
+    await expect(page.getByTestId('screen-player')).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).toBe('title-play');
     expect((await stats()).streamOpens).toBe(1);
   } finally {
     other.release();

@@ -45,7 +45,7 @@ for (const rate of RATES)
     await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 120_000 });
     await openSources(page);
     await openSourcePage(page, 0);
-    await expect(page.getByTestId('src-page-sync')).toContainText(/Updated|Aggiornata/, { timeout: 600_000 });
+    await expect(page.getByTestId('src-refresh')).toContainText(/Today|Oggi/, { timeout: 600_000 });
     const t1 = await page.evaluate(() => performance.now());
     const tasks = (await page.evaluate(() => window.__tasks)).filter(([s]) => s >= t0);
     const r = {

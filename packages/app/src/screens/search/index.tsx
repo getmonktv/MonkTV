@@ -21,7 +21,7 @@ import { useStore } from 'zustand';
 import type { Catalog, MediaType, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
-import { formatTime, plural, useLang, useStrings } from '../../i18n';
+import { formatSpan, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, useBack, useKey, usePushed, useLatest, type Params } from '../../nav';
 import {
@@ -57,6 +57,7 @@ import { nearDay } from '../../live/grid';
 import { discoverRow, useGridList, useRowPages, useWatched } from '../browse/data';
 import { FilterChips, FilterDialog, rowNext, type FilterId } from '../browse/Filters';
 import { GridArea, usePosterCell } from '../browse/Grid';
+import { strings as browseStrings } from '../browse/strings';
 import {
   DISCOVER_ROWS,
   NO_FILTERS,
@@ -229,6 +230,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const { u } = frame;
   const t = useStrings(strings);
   const lt = useStrings(liveStrings);
+  const bt = useStrings(browseStrings);
   const lang = useLang();
   const catalog = useCatalog();
   const discover = catalog.supports('discover');
@@ -702,7 +704,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
               logo: true,
               mono: monogram(ch.name),
               image: ch.logo,
-              sub: p && t.nowLine.replace('{title}', p.title),
+              sub: p?.title,
               progress: p && progressOf(p, now),
             };
           }),
@@ -721,7 +723,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         return {
           id: `${r.row.key}|${p.start}`,
           title: on ? p.title : `${when} · ${p.title}`,
-          sub: on ? `${ch} · ${t.until.replace('{time}', formatTime(p.end, lang))}` : ch,
+          // Its hours first: a long channel name is what the card may cut.
+          sub: on ? `${formatSpan(p.start, p.end, lang)} · ${ch}` : ch,
           logo: true,
           mono: monogram(r.row.channel.name),
           image: r.row.channel.logo,
@@ -1040,13 +1043,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     x.kind === 'channels' && x.cat ? t.inCategory.replace('{cat}', x.catName ?? '') : t.scopes[x.kind];
   const scoped = scope.kind !== 'all';
   const note =
-    scoped && query && inScope === 0
-      ? t.noneIn.replace('{scope}', scopeName(scope)).replace('{q}', query)
-      : !scoped && nothing
-        ? t.noResults.replace('{q}', query)
-        : failed && scope.kind !== 'channels' && scope.kind !== 'library'
-          ? t.catalogDown
-          : undefined;
+    (scoped && query && inScope === 0) || (!scoped && nothing)
+      ? t.noResults
+      : failed && scope.kind !== 'channels' && scope.kind !== 'library'
+        ? t.catalogDown
+        : undefined;
   // Channels is the type switch's choice while it shows: its chip only once something is typed.
   const onSwitch = !!chips && scope.kind === 'channels' && !scope.cat;
   const scopeChip =
@@ -1141,7 +1142,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         onPress={onPressCell}
         onExit={onExit}
         onEndReached={grid.onEndReached}
-        emptyText={grid.failed ? t.catalogDown : t.noTitles}
+        emptyText={grid.failed ? bt.failed : bt.noMatch}
         onReset={() => onFilters(NO_FILTERS)}
         more={grid.more}
         onMore={grid.onMore}

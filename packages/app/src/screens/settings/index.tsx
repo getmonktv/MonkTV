@@ -217,23 +217,19 @@ function PhoneRoot({
   const src = useSourcesValue(t);
   const adult = useSettings((s) => s.showAdult);
   const themeId = useSettings((s) => s.theme);
-  const modeId = useSettings((s) => s.mode);
   const accentId = useSettings((s) => s.accent);
   const rows = useHomeRows();
-  const own = rows.filter((r) => r.custom).length;
   const deep = usePushed();
   const profile = useProfile();
   const main = useStrings(shellStrings).profiles.main;
   useInitialFocus(saved?.focus ?? `settings-go-${shown[0]}`);
   const values: Record<CategoryId, string | undefined> = {
     sources: src.text,
-    home: (own ? t.homeValueOwn : t.homeValue)
-      .replace('{n}', String(rows.filter((r) => !r.hidden).length))
-      .replace('{k}', String(own)),
+    home: String(rows.filter((r) => !r.hidden).length),
     playback: undefined,
     tracks: undefined,
     appearance: t.appearanceValue
-      .replace('{theme}', `${t.themes[themeId] ?? t.themes.warm} · ${t.modes[modeId]}`)
+      .replace('{theme}', t.themes[themeId] ?? t.themes.warm)
       .replace('{accent}', t.accents[accentId] ?? t.accents.vermilion),
     adult: adult ? t.adultShown : t.adultHidden,
     profiles: profileName(profile, main),
@@ -583,7 +579,9 @@ function TracksBody({ t }: { t: SettingsStrings }): ReactElement {
         {text !== 'off' && second && controls.secondText ? (
           <SettingSwitch name="bothSubtitles" label={t.bothSubtitles} id="settings-subtitles-both" />
         ) : null}
-        <SettingSwitch name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
+        {text === 'off' ? null : (
+          <SettingSwitch name="subtitleFilter" label={t.subtitleFilter} id="settings-subtitle-filter" />
+        )}
       </Group>
       <Section label={t.lookSection} />
       <SubtitleLook id="settings-sub" art={art} />
@@ -706,11 +704,8 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       <View style={{ marginBottom: u.size(12, 24) }}>
         <Lockup height={u.size(40, 44)} />
       </View>
-      <Text variant="heading" style={{ marginBottom: u.size(4, 8) }}>
+      <Text variant="heading" style={{ marginBottom: u.size(12, 24) }}>
         {t.version.replace('{v}', VERSION)}
-      </Text>
-      <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
-        {t.privacy}
       </Text>
       <Line
         label={t.privacyPolicy}
@@ -740,9 +735,6 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
       {qr ? (
         <Dialog title={t.privacyPolicy} focusKey="privacy-dialog" onClose={() => setQr(false)} testID="privacy-dialog">
-          <Text variant="body" tone="ash" style={{ marginBottom: u.size(12, 24) }}>
-            {t.privacyScan}
-          </Text>
           <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
             <QrCode text={privacy} side={u.size(160, 240)} label={t.privacyPolicy} testID="privacy-qr" />
           </View>
@@ -765,7 +757,6 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
   useEffect(() => () => ctl.current?.abort(), []);
   const drop = (): void => {
     settings.update({ tmdbKey: '' });
-    if (config.tmdbKey) toast(t.keyCleared);
     onClose();
   };
   const submit = (): void => {

@@ -14,8 +14,6 @@ export const strings: Dict<{
   /** "Also in": the other scopes that found something. */
   alsoIn: string;
   library: string;
-  /** Nothing in the scope (`{q}`), maybe elsewhere. */
-  noneIn: string;
   recent: string;
   clearRecent: string;
   rows: Record<DiscoverRowKey, string>;
@@ -32,28 +30,24 @@ export const strings: Dict<{
   categories: string;
   onNow: string;
   later: string;
-  until: string;
-  nowLine: string;
   channelCount: { one: string; other: string };
   noResults: string;
   catalogDown: string;
-  noTitles: string;
 }> = {
   en: {
     title: 'Search',
     placeholder: 'Movies, series, people, channels',
-    scopes: { all: 'Everything', movie: 'Movies', series: 'Series', channels: 'Channels', library: 'My library' },
+    scopes: { all: 'Everything', movie: 'Movies', series: 'Series', channels: 'Channels', library: 'Library' },
     inCategory: 'Channels · {cat}',
     placeholders: {
       movie: 'Search movies',
       series: 'Search series',
       channels: 'Channels, numbers, programmes',
-      library: 'Search your library',
+      library: 'Search the library',
     },
     removeScope: 'Search everything instead of {scope}',
     alsoIn: 'Also in',
-    library: 'My library',
-    noneIn: 'Nothing in {scope} for “{q}”.',
+    library: 'Library',
     recent: 'Recent',
     clearRecent: 'Clear',
     rows: {
@@ -73,34 +67,30 @@ export const strings: Dict<{
     categories: 'Categories',
     onNow: 'On now',
     later: 'Later',
-    until: 'until {time}',
-    nowLine: 'Now: {title}',
     channelCount: { one: '{n} channel', other: '{n} channels' },
-    noResults: 'No results for “{q}”.',
-    catalogDown: 'Movies and series did not load. Check the connection.',
-    noTitles: 'No titles match these filters.',
+    noResults: 'No results',
+    catalogDown: 'Movies and series not loaded',
   },
   it: {
     title: 'Cerca',
     placeholder: 'Film, serie, persone, canali',
-    scopes: { all: 'Tutto', movie: 'Film', series: 'Serie', channels: 'Canali', library: 'La mia libreria' },
+    scopes: { all: 'Tutto', movie: 'Film', series: 'Serie', channels: 'Canali', library: 'Libreria' },
     inCategory: 'Canali · {cat}',
     placeholders: {
       movie: 'Cerca film',
       series: 'Cerca serie',
       channels: 'Canali, numeri, programmi',
-      library: 'Cerca nella tua libreria',
+      library: 'Cerca nella libreria',
     },
     removeScope: 'Cerca ovunque invece che in {scope}',
     alsoIn: 'Anche in',
-    library: 'La mia libreria',
-    noneIn: 'Niente in {scope} per «{q}».',
+    library: 'Libreria',
     recent: 'Recenti',
     clearRecent: 'Cancella',
     rows: {
       trending: 'Di tendenza',
       year: 'Popolari quest’anno',
-      rated: 'I più votati',
+      rated: 'Più votati',
       new: 'Nuove uscite',
       gems: 'Gemme nascoste',
     },
@@ -112,13 +102,10 @@ export const strings: Dict<{
     series: 'Serie',
     channels: 'Canali',
     categories: 'Categorie',
-    onNow: 'In onda ora',
+    onNow: 'In onda',
     later: 'Più tardi',
-    until: 'fino alle {time}',
-    nowLine: 'Ora: {title}',
     channelCount: { one: '{n} canale', other: '{n} canali' },
-    noResults: 'Nessun risultato per «{q}».',
-    catalogDown: 'Film e serie non caricati. Controlla la connessione.',
-    noTitles: 'Nessun titolo con questi filtri.',
+    noResults: 'Nessun risultato',
+    catalogDown: 'Film e serie non caricati',
   },
 };

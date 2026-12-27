@@ -1,7 +1,7 @@
 // @monktv/sources: add, open and search sources. Kinds load lazily; the app never branches on a kind.
 import { kinds } from './core/registry';
 import type { Claim, Probed } from './core/registry';
-import { GUIDE_SHIFT, kvGet, kvSet, wipe } from './core/store';
+import { GUIDE_SHIFT, kvGet, kvSet, secretGet, wipe } from './core/store';
 import { normalizeInputUrl, parseUrl, validHost } from './core/url';
 import { abortError, childController, isAbort, randomId } from './core/util';
 import { StreamError } from '@monktv/player/types';
@@ -52,6 +52,11 @@ export async function addSource(
   const url = normalizeInputUrl(input.url);
   const u = parseUrl(url);
   if (!u || !validHost(u)) throw new SourceError('not-a-source', 'This is not a link.');
+  // A new link replaces the data, not the user's choices: their guide link and their guide shift stay.
+  if (replaceId && !input.epg) {
+    const epg = (await secretGet<{ epg?: string }>(replaceId))?.epg;
+    if (epg) input = { ...input, epg };
+  }
   let claims: Claim[] = [];
   for (const k of Object.keys(kinds) as Array<keyof typeof kinds>) {
     const kind = kinds[k];
@@ -95,7 +100,6 @@ export async function addSource(
     // The server answered. Saving is the device's part: its failure (a keychain that refuses) is not the server's and
     // no other kind would fare better, so it is thrown as it is.
     const id = replaceId ?? randomId('src_', 12);
-    // A new link replaces the data, not the user's choices: the guide shift stays.
     const shift = replaceId ? await kvGet<number>(replaceId, GUIDE_SHIFT) : undefined;
     if (replaceId) await wipe(replaceId, true);
     await probed.save(id);

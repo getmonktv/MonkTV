@@ -78,6 +78,10 @@ export function formatNumber(n: number, lang: Lang, digits = 0): string {
   return dec ? grouped + (lang === 'it' ? ',' : '.') + dec : grouped;
 }
 
+/** A source's detail ("4.4 Mbps", "12.3 GB") with the language's own decimals. */
+export const localTag = (tag: string, lang: Lang): string =>
+  lang === 'it' ? tag.replace(/^(\d+)\.(\d+) (GB|Mbps)$/, '$1,$2 $3') : tag;
+
 /** 'one' or 'other' (the forms English and Italian need). */
 export function plural(n: number, lang: Lang, forms: { one: string; other: string }): string {
   const rules = intl(`p|${lang}`, () => new Intl.PluralRules(lang));
@@ -168,6 +172,16 @@ export function formatRuntime(minutes: number): string {
     m = minutes % 60;
   return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
+
+/** What is left to watch: "23 min left" / "ancora 23 min" ("Ancora 23 min" where it `starts` the line). */
+export function timeLeft(minutes: number, lang: Lang, starts = false): string {
+  const t = formatRuntime(minutes);
+  return lang === 'it' ? `${starts ? 'Ancora' : 'ancora'} ${t}` : `${t} left`;
+}
+
+/** The hours of a programme: "20:45–21:30". */
+export const formatSpan = (start: number, end: number, lang: Lang): string =>
+  `${formatTime(start, lang)}–${formatTime(end, lang)}`;
 
 /** A position: "1:02:03" or "2:03". */
 export function clock(seconds: number): string {

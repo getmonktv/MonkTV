@@ -454,7 +454,7 @@ export async function waitSynced(page: Page, pos = 0): Promise<void> {
   await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
   await openSources(page);
   await openSourcePage(page, pos);
-  await expect(page.getByTestId('src-page-sync')).toContainText(/Updated|Aggiornata/, { timeout: 60_000 });
+  await expect(page.getByTestId('src-refresh')).toContainText(/Today|Oggi/, { timeout: 60_000 });
   await openSources(page);
 }
 

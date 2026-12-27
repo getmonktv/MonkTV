@@ -9,7 +9,7 @@ const form: PhoneForm = {
     { id: 'user', label: 'User' },
     { id: 'pass', label: 'Password', secret: true },
   ],
-  texts: { hint: 'Type', send: 'Send', sent: 'Sent', failed: 'Not sent' },
+  texts: { send: 'Send', sent: 'Sent', failed: 'Not sent' },
 };
 
 describe('phone page', () => {

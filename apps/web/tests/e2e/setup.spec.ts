@@ -111,7 +111,7 @@ test.describe('first run', () => {
     await press(page, 'Enter', 1, 400);
 
     // List: the ring whole, still no Play; the chooser as Settings has it, from Paste any link.
-    await expect(page.getByTestId('setup-step-list')).toContainText('Add your first source');
+    await expect(page.getByTestId('setup-step-list')).toContainText('Add a source');
     await expect(page.getByTestId('mark-drawn-3')).toBeVisible();
     await expect(page.getByTestId('setup-next')).toContainText('Later');
     expect(await questionLines(page)).toBe(1);
@@ -140,7 +140,7 @@ test.describe('first run', () => {
     await expect(page.getByTestId('setup-step-list')).toHaveCount(0);
     await expect.poll(handoff).toBe(true);
     await expect(page.getByTestId('setup-handoff')).toHaveCount(0);
-    await expect(page.getByText(/Added/).first()).toBeVisible();
+    await expect(page.getByText('Source added').first()).toBeVisible();
     await shot(page, 'G1-home', false);
     const saved = (await profilesKv(page))!;
     expect(saved.list).toHaveLength(1);
@@ -235,7 +235,7 @@ test.describe('first run', () => {
     await page.getByTestId('setup-next').click();
     await page.getByTestId('setup-next').click();
     // List: Marco's source for every profile is already here; his own is not.
-    await expect(page.getByTestId('setup-step-list')).toContainText('Add one of your own');
+    await expect(page.getByTestId('setup-step-list')).toContainText('Add a source');
     await expect(page.getByTestId('setup-help')).toContainText(`Already here: ${global.name}`);
     await expect(page.getByTestId('setup-help')).not.toContainText('Marco only');
     await shot(page, 'G4-list-shared');
@@ -363,7 +363,7 @@ for (const [w, h] of [
         // An empty name: One eye open and the line, not a move.
         await page.getByTestId('setup-next').tap();
         await expect(page.getByTestId('mark-one-eye-open')).toBeVisible();
-        await expect(page.getByText('Type a name.')).toBeVisible();
+        await expect(page.getByText('Enter a name')).toBeVisible();
         await expect(page.getByTestId('setup-step-name')).toBeVisible();
         await shot(page, `G2-name-empty-${w}x${h}-${look}`);
         await page.getByTestId('setup-name').fill('Marco');

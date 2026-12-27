@@ -153,7 +153,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         renderCell={renderCell}
         onPress={onPress}
         onEndReached={grid.onEndReached}
-        emptyText={missing || grid.failed ? t.failed : t.empty}
+        emptyText={missing || grid.failed ? t.failed : t.noMatch}
         more={grid.more}
         onMore={grid.onMore}
       />
