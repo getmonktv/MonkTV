@@ -935,6 +935,22 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   named) updates the mock panel in the sync worker beside a WebM film (the snapshots have no H.264) and prints the
   film's time beside it; `MONKTV_OLD_DIST` runs another TV build, e.g. VIDAA's on 68.
 
+- **Blood measured and not adopted** (27 Dec 2026, blood-lang.org 0.0.25). The XMLTV ingest was ported with the same
+  output, byte for byte, on the mock's `user` guide (9.8 MB, 36k programmes), Mac M2 Pro, median ms:
+
+  | Engine                                    | Today | Tuned TypeScript | Blood |
+  | ----------------------------------------- | ----- | ---------------- | ----- |
+  | Hermes (the app's version, on the Mac)    | 1745  | 611              | 17    |
+  | Chromium 159, CPU 6× slower (WebAssembly) | 1163  | 378              | 195   |
+  | The same, WebAssembly lowered for old TVs | 1163  | 378              | 277   |
+
+  Tuned TypeScript is a scanner for XMLTV's few tags in place of htmlparser2. Hermes ran without text decoding, Blood
+  without the bridge; no phone or TV was measured. Why not a rewrite: no 32-bit Android target (we ship `armeabi-v7a`,
+  and `armv7` on Vega), WebAssembly does not exist on webOS 3 and 4 (Chromium 38, 53) and Blood's needs lowering
+  (`wasm-opt`) below Chromium 75, its UI has no tvOS host, and it is a pre-alpha (seven releases in its first five
+  days, no compatibility before 1.0, an ownership checker with known gaps). Look again when it has armv7 and a stable
+  release, and then for the parsers on Hermes only.
+
 ## Traps
 
 **Connections**
