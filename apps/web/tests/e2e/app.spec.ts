@@ -240,7 +240,8 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   // Movies: the featured title, then rows; a poster, Back to the same poster.
   await openSection(page, 'movies');
   await expect(page.getByTestId('screen-browse')).toBeVisible();
-  await expect.poll(() => focusedTestId(page)).toBe('browse-play');
+  // A featured title still to come has no Play: More info alone.
+  await expect.poll(() => focusedTestId(page)).toMatch(/^browse-(play|info)$/);
   await press(page, 'ArrowDown', 2, 400);
   await press(page, 'ArrowRight', 2, 250);
   const poster = await focusedTestId(page);

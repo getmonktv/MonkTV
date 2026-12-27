@@ -370,7 +370,7 @@ test('S8. before its first sync a panel is never "not found": the title page say
   await page.getByTestId('player-other').click();
   await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
   // The line of its sync says it, not a sentence too.
-  await expect(page.getByTestId('title-src-group-0')).toContainText('Channels');
+  await expect(page.getByTestId('title-src-group-0')).toContainText(/% · (Channels|Movies)/);
   await expect(page.getByTestId('title-src-group-0')).not.toContainText('Its list has not loaded yet');
   await expect(page.getByTestId('title-src-empty')).toHaveCount(0);
   await shot(page, 'S8-sources-not-ready');

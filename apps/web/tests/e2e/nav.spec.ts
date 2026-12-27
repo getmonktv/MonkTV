@@ -467,7 +467,7 @@ test.describe('TV', () => {
     for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'browse-genre-28'; i++) await press(page, 'ArrowRight');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('browse-genre-28')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('browse-play')).toHaveCount(0);
+    await expect(page.getByTestId('browse-info')).toHaveCount(0);
     await shot(page, 'N11-tv-filters');
     // Back closes the dialog, on its chip, which shows the genre; then Sort: Top rated.
     await press(page, 'Escape', 1, 400);
@@ -499,7 +499,7 @@ test.describe('TV', () => {
     for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'browse-f-clear'; i++) await press(page, 'ArrowLeft');
     expect(await focusedTestId(page)).toBe('browse-f-clear');
     await press(page, 'Enter', 1, 600);
-    await expect(page.getByTestId('browse-play')).toBeVisible();
+    await expect(page.getByTestId('browse-info')).toBeVisible();
     await expect(page.getByTestId('browse-cell-0')).toHaveCount(0);
     await expect(page.getByTestId('browse-f-sort')).toHaveText('Sort');
     await expect.poll(() => focusedTestId(page)).toBe('browse-f-genre');

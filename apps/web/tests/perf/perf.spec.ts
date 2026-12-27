@@ -533,7 +533,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   // ── Movies: its grid (Up to the chips, Left to Genre, Right to Sort, OK, OK on Popular: the page is the grid; the
   //    remote's Back closes the dialog (webOS has no Escape), on Sort; Down) ──
   await openSection(page, 'movies');
-  await waitOwner(page, /^browse-play$/, 120_000);
+  await waitOwner(page, /^browse-(play|info)$/, 120_000);
   await step(page, 'ArrowUp');
   while ((await owner(page)) !== 'browse-f-genre') if (!(await step(page, 'ArrowLeft', 2000))) break;
   for (const key of ['ArrowRight', 'Enter']) await step(page, key);
