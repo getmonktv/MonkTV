@@ -322,8 +322,10 @@ function Channels({
   const wide = !u.stacked;
 
   // ── Layout: the drawer pushes the screen; the timeline keeps its scale and shows less time ──
-  // Wide: open on a fresh visit that asked no category; closed when coming back (from full screen).
-  const [drawer, setDrawer] = useState(() => wide && !saved && !params.cat);
+  // Wide: open on a fresh visit that asked no category; closed when coming back (from full screen), and where it would
+  // leave the guide too little room (a small tablet).
+  const roomy = u.width - frame.rail - sz.drawer >= u.px(1080);
+  const [drawer, setDrawer] = useState(() => wide && roomy && !saved && !params.cat);
   const [page, setPage] = useState(() => !!saved?.page || !!asked);
   useEffect(() => onPage(page), [page, onPage]);
   /** A phone's band under the status bar: the words' over the categories, else the bar with Back and the name. */
@@ -1384,6 +1386,8 @@ function Band({
   const description = useDescription(g, row?.channel.id, on);
   const plate = !preview.video || preview.working;
   const pvLeft = box.left - x0;
+  /** Little room beside the preview: the programme's words take fewer lines. */
+  const narrow = pvLeft < u.px(640);
   const grid = sizes(u);
   /** The channel on the plate: the one that plays, else the focused one. */
   const plated = item ? item.channel : row?.channel;
@@ -1462,7 +1466,12 @@ function Band({
               {on ? `${row.num}  ${name}` : String(row.num)}
             </Text>
           </View>
-          <Text variant="title" numberOfLines={2} style={{ marginTop: u.px(8) }} testID="tv-title">
+          <Text
+            variant="title"
+            numberOfLines={pvLeft < u.px(400) ? 1 : 2}
+            style={{ marginTop: u.px(8) }}
+            testID="tv-title"
+          >
             {on ? on.title : name}
           </Text>
           {on ? (
@@ -1482,7 +1491,7 @@ function Band({
             </View>
           ) : null}
           {on && description ? (
-            <Text variant="body" numberOfLines={3} style={{ marginTop: u.px(10) }} testID="tv-description">
+            <Text variant="body" numberOfLines={narrow ? 2 : 3} style={{ marginTop: u.px(10) }} testID="tv-description">
               {description}
             </Text>
           ) : null}

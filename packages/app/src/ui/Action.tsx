@@ -64,9 +64,9 @@ const styles = themed((u) => ({
   disc: { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const },
   tileIcon: 22,
   tileLabel: { marginTop: 6, fontSize: 12, lineHeight: 16, textAlign: 'center' as const },
-  // The block: at most 560 wide and centred (tablets); the pills 10 apart, the tiles 10 below and 4 apart, what
+  // The block: at most 560 wide, from the left as the text over it (tablets); the pills 10 apart, the tiles 10 below and 4 apart, what
   // follows 18 below.
-  rows: { width: '100%' as const, maxWidth: 560, alignSelf: 'center' as const, marginBottom: 18 },
+  rows: { width: '100%' as const, maxWidth: 560, marginBottom: 18 },
   row: { flexDirection: 'row' as const },
   pillGap: { width: 10 },
   tiles: { flexDirection: 'row' as const, marginTop: 10 },

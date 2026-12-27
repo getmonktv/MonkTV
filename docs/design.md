@@ -121,6 +121,17 @@ the numeral on page. Never: Seal text on Ink (4.25) or on Paper (3.54); Ink on S
 or washHi fill; Ash in the player (3.88 on a scrim over a white frame); Stone text under 24 px; Paper on Seal (3.54)
 except icons and labels of 19 px bold and up.
 
+### Which layout
+
+- **Under 900 px wide or 560 high** (phones, a tablet held upright, a small window; never a TV): the phone's page
+  (`u.stacked`): the bar at the bottom, one column, 44 pt targets. On a tablet the posters are larger (136 × 204), the
+  bar is at most 440 wide in the middle, a sheet 640, a dialog and a tip 480, a title's actions 560 from the left.
+- **Everything else**: the TV's layout, scaled (Type). A tablet turned over changes from one to the other where it is.
+- **Little room on a wide screen** (under 1080 px of the TV's scale beside the categories): TV opens with its
+  categories closed; a title's picture gives way to its text, which keeps 600.
+- **A phone on its side**: a title's picture takes two fifths of the height, with no preview in it, so its name and Play
+  show without scrolling.
+
 ### Type
 
 | Variant | TV px (1080p) | Phone pt | Allo weight  | Line height TV / phone | Tracking   | Notes                                             |
@@ -141,7 +152,8 @@ except icons and labels of 19 px bold and up.
   on TV panels and over the grain); 800 and 900 are not shipped: Top 10 numerals, number entry and the IMDb badge use 700. The wordmark alone is not Allo (Shippori Mincho as outlines, Mark).
 - **TV text never goes under 20 px**, except the guide's programme cells, which keep title 20/26 and time 18/22 in
   their 64 px row, and its archive badge at 18 px. **tvOS**: no text under 23 pt (label and caption 23, body 26), as
-  `docs/platforms.md` asks. Wide screens other than TVs use the TV scale scaled to the viewport: `WIDE` in
+  `docs/platforms.md` asks. Wide screens other than TVs use the TV scale scaled to the viewport, never under 0.7 (body
+  17 px, a button 45: what a hand's distance and a finger need): `WIDE` in
   `ui/theme.ts` is shared by TVs, web and desktop, so the new sizes reach those builds too.
 - **Boxes keep their size**: text that does not fit is ellipsised, never grows its container.
 - **iOS** has a 15 pt body: a deliberate exception to the 17 pt advice, logged
@@ -578,7 +590,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Sheet / dialog**: surface + line edge, its title after the icon of the button that opens it (text colour; not on a page inside it), radius panel (sheets 24, iOS 26 glass 34), cover behind; under the title, in text2, what it acts on when that is one thing (Sources "For S2 E5 · Pilot", Episodes the series, Add to the title); the player's side
   sheets on wide screens and TVs have none (Sources included), so the picture shows what a choice does (iOS 26's glass keeps it); its channel list is the same panel inside the left edge, glass on iOS 26 too. A list of choices or a menu too long for it is cut through the middle of its last row
   shown (no fade), so a remote's user sees there is more before pressing Down; measured again when the screen's size changes. On phones
-  (narrow screens: `u.stacked`) a sheet touches the left, right and bottom edges, rounded only at the top, its content
+  (narrow screens: `u.stacked`, Which layout) a sheet touches the left, right and bottom edges, rounded only at the top, its content
   inside the safe area (the home indicator; the Dynamic Island on either side in landscape); never floating, iOS 26's glass
   too. On wide screens (tablets
   included) and TVs it is a panel inside the right edge
@@ -594,7 +606,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   their last row rests above it (a list's `end`, the frame's `bottom`); an empty state is centred above it. **iOS 26+
   system tab bar** (Liquid Glass, with its search tab): native glass, never replaced by the dock; the system draws the selection, tinted with the text colour (Ink by
   day, Paper by night); no stroke, no `tab.svg`, never red.
-- **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button.
+- **Cards layout top bar**: pills as chips, the active one selected; the clock text2; the gear an icon button. Where the
+  words do not all fit (a tablet, a small window), only the active one has its own.
 - **Billboard dots**: text current as a capsule three dots wide, line2 others.
 - **Days** (Sport): words at heading size with no stroke, the chosen one text 700, the others text2: beside the page's
   title on wide screens, their own row above the chips on phones. Yesterday, Today, Tomorrow by name, the others "Sat 26".
@@ -639,7 +652,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Type on your phone** (TV dialog, `PhoneInput`; beside Save wherever a link or a key is typed): the QR code on white left; on its right three numbered steps (Seal
   numbers at rest: scan, fill in, tap Send), one caption ("Same network as the TV, no VPN. Page address:"), and the
   TV's address as an outline chip to compare with the page's.
-- **Sport card** (Home's Sport row, wide or large as the row's others): no art; on media stone the score or the start
+- **Sport card** (Home's Sport row, wide in the Cards layout too: a score between two crests needs it): no art; on media stone the score or the start
   big (bold tabular, a quarter of the art's height; "112–108" a size down) between the two crests, and under it the
   minute, the "PM" or the session; Live as the live chip; the caption is the sides over the competition · the channel
   that airs it.

@@ -403,7 +403,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       sports: {
         kind: 'sports',
         title: sportsT.title,
-        shape: large ? 'card' : 'wide',
+        // A score between two crests needs the width in the Cards layout too.
+        shape: 'wide',
         items: wantSports ? sportsItems : [],
       },
     };

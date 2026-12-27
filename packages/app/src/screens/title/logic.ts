@@ -13,8 +13,9 @@ import type { Ui } from '../../ui';
 export const REST_MS = 2000;
 
 /** The media box (backdrop, the muted preview) on screen when the page is not scrolled. Phones: full width from the
- *  top edge, under the status bar, 16:9 below it. Wide screens: 16:9, 60 % of the screen's box, top-right and flush;
- *  `column` is the text's width on its left. */
+ *  top edge, under the status bar, 16:9 below it, at most two fifths of a screen on its side (the name and Play
+ *  show under it). Wide screens: 16:9, 60 % of the screen's box, less where the text on its left (`column`) would be too
+ *  narrow, top-right and flush. */
 export interface HeroBox {
   left: number;
   width: number;
@@ -26,14 +27,19 @@ export function heroBox(u: Ui, frame: Frame): HeroBox {
     return {
       left: 0,
       width: u.width,
-      height: frame.top + Math.round((u.width * 9) / 16),
+      height: frame.top + Math.round(Math.min((u.width * 9) / 16, u.width > u.height ? u.height * 0.4 : Infinity)),
       column: u.width - 2 * u.gutter,
     };
   }
-  const width = Math.round((u.width - frame.rail) * 0.6);
+  const area = u.width - frame.rail;
+  // Never under the 200 px of height YouTube asks of an embedded player.
+  const width = Math.round(Math.max((200 * 16) / 9, Math.min(area * 0.6, area - u.gutter - u.px(48 + 600))));
   const left = u.width - frame.rail - width;
   return { left, width, height: Math.round((width * 9) / 16), column: left - u.gutter - u.px(48) };
 }
+
+/** Where the text beside the media box may start on wide screens: under the back button, which a TV has not. */
+export const headTop = (u: Ui, frame: Frame): number => frame.top + Math.max(u.px(48), u.tv ? 0 : 56);
 
 /** What the muted preview in the media box needs to go on. */
 interface TrailerGate {

@@ -45,8 +45,9 @@ interface BillboardProps {
   onPage(page: number): void;
 }
 
-/** The phone billboard's height. */
-const phoneHeight = (u: Ui): number => Math.round(Math.min(u.width * 1.05, u.height * 0.5));
+/** The phone billboard's height: half the screen, and never less than the name and the buttons need under Browse's
+ *  words (a phone on its side). */
+const phoneHeight = (u: Ui): number => Math.round(Math.max(250, Math.min(u.width * 1.05, u.height * 0.5)));
 
 /** The hero's text takes no touches; it fades in whenever the hero changes (an Appear keyed by the title). */
 const passThrough = { pointerEvents: 'none' } as const;
@@ -158,7 +159,7 @@ export const Billboard = memo(function Billboard({
                   uri={logo}
                   pending={!d}
                   width={u.width - 2 * u.gutter}
-                  height={90}
+                  height={u.height < 500 ? 56 : 90}
                   logoWidth={u.width * 0.7}
                   center
                 >

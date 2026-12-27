@@ -110,9 +110,9 @@ const styles = themed((u) => {
 
 /** A large poster at rest (Cards layout). */
 const largeSize = (u: Ui): { width: number; height: number } => {
-  // A phone: two and a bit per screen, so the next one shows and invites the swipe.
+  // A phone: two and a bit per screen, so the next one shows and invites the swipe; a tablet shows more of them.
   if (u.stacked) {
-    const width = Math.round(u.width * 0.42);
+    const width = Math.round(Math.min(u.width * 0.42, 210));
     return { width, height: Math.round(width * 1.5) };
   }
   return { width: u.px(272), height: u.px(408) };

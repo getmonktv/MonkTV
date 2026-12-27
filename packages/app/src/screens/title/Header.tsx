@@ -25,7 +25,7 @@ import {
   type Ui,
 } from '../../ui';
 import type { Frame } from '../../shell/screen';
-import type { HeroBox } from './logic';
+import { headTop, type HeroBox } from './logic';
 import { strings } from './strings';
 
 /** Where the title streams in the catalog's region: up to 4 service logos with JustWatch's credit (its terms ask for
@@ -212,7 +212,14 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     return (
       <View style={{ paddingTop: box.height + 12, paddingHorizontal: u.gutter }} testID="title-header">
         <View style={{ marginBottom: 10 }}>
-          <Logo key={title.id} uri={logo} pending={!detail} width={box.column} height={84} logoWidth={u.width * 0.66}>
+          <Logo
+            key={title.id}
+            uri={logo}
+            pending={!detail}
+            width={box.column}
+            height={u.height < 500 ? 44 : 84}
+            logoWidth={u.width * 0.66}
+          >
             {name}
           </Logo>
         </View>
@@ -233,7 +240,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         style={{
           width: box.column,
           minHeight: box.height,
-          paddingTop: frame.top + u.px(48),
+          paddingTop: headTop(u, frame),
           justifyContent: 'flex-end',
         }}
       >

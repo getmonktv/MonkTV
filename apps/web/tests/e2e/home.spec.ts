@@ -11,6 +11,7 @@ import {
   aSeriesWithSeason2,
   expectVideoPlays,
   resetStats,
+  saveSettings,
   stats,
   focusedTestId,
   getKv,
@@ -438,6 +439,15 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('card-home-sports-1')).toContainText('104–98');
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'H15-home-sports');
+    // In the Cards layout the score and the crests keep a wide card.
+    await saveSettings(page, { layout: 'cards' });
+    const card = page.getByTestId('card-home-sports-0');
+    await expect(card).toContainText('Granito – Ebano', { timeout: 30_000 });
+    const box = (await card.boundingBox())!;
+    expect(box.width).toBeGreaterThan(box.height);
+    await shot(page, 'H15-home-sports-cards');
+    await saveSettings(page, { layout: 'monktv' });
+    await expect(card).toContainText('Granito – Ebano', { timeout: 30_000 });
     // No guide names the NBA game: its page opens.
     await page.getByTestId('card-home-sports-1').click();
     await expect(page.getByTestId('screen-match')).toBeVisible();

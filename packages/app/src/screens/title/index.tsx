@@ -84,6 +84,7 @@ import {
   orderedSeasons,
   targetOf,
   trailerMayRun,
+  headTop,
   type HeroBox,
 } from './logic';
 import type { EpisodeRef } from '../../play';
@@ -327,7 +328,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const gate = { top, overlay, inView: boxSeen && (!keys || inside), busy };
   const auto = autoplayAllowed({
     ...gate,
-    device: trailers,
+    // A phone on its side has no room for it.
+    device: trailers && !(u.stacked && u.width > u.height),
     setting: autoOn,
     ids: ids?.length ?? 0,
     played: played.has(id),
@@ -934,7 +936,7 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
       <Pulse testID="title-loading">
         <Skel w={box.width} h={box.height} r={0} />
         <View style={{ paddingTop: 12, paddingHorizontal: u.gutter }}>
-          <View style={{ height: 84, justifyContent: 'flex-end', marginBottom: 10 }}>
+          <View style={{ height: u.height < 500 ? 44 : 84, justifyContent: 'flex-end', marginBottom: 10 }}>
             <Skel w={220} h={28} />
           </View>
           <View style={{ height: 22, justifyContent: 'center', marginBottom: 16 }}>
@@ -955,7 +957,7 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
         style={{
           width: box.column,
           minHeight: box.height,
-          paddingTop: frame.top + u.px(48),
+          paddingTop: headTop(u, frame),
           justifyContent: 'flex-end',
         }}
       >

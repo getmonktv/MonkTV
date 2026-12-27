@@ -57,6 +57,56 @@ async function seedLibraryList(page: Page): Promise<void> {
   );
 }
 
+test.describe('tablet', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+
+  /** The buttons in view smaller than a finger (40 px on their short side). */
+  const small = (page: Page): Promise<string[]> =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('[role=button],[role=tab]'))
+        .map((e) => ({ id: e.dataset.testid ?? e.ariaLabel ?? '?', r: e.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && Math.max(r.width, r.height) < 40)
+        .map(({ id, r }) => `${id} ${Math.round(r.width)}x${Math.round(r.height)}`),
+    );
+
+  test('N18. a tablet on its side has the rail, upright the phone bar, where it was; nothing is too small to touch', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await expect(page.getByTestId('menu-movies')).toBeVisible();
+    expect(await small(page)).toEqual([]);
+    const play = (await page.getByTestId('home-play').boundingBox())!;
+    expect(play.height).toBeGreaterThanOrEqual(44);
+    await page.getByTestId('menu-movies').click();
+    await expect(page.getByTestId('screen-browse')).toBeVisible();
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.getByTestId('menu-browse')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('screen-browse')).toBeVisible();
+    await shot(page, 'N18-tablet-upright');
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.getByTestId('menu-movies')).toHaveAttribute('aria-selected', 'true');
+    // A title: its text ends before its picture starts.
+    await page.getByTestId('menu-home').click();
+    await page.getByTestId('home-info').click();
+    const text = (await page.getByTestId('title-overview').boundingBox())!;
+    const art = (await page.getByTestId('title-box').boundingBox())!;
+    expect(text.x + text.width).toBeLessThanOrEqual(art.x);
+    await shot(page, 'N18-tablet-title');
+  });
+
+  test('N19. a phone on its side shows a title’s name and Play without scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openApp(page);
+    await page.getByTestId('home-info').click();
+    const play = page.getByTestId('title-play');
+    await expect(play).toBeVisible();
+    const bar = (await page.getByTestId('tabs').boundingBox())!;
+    const box = (await play.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    await shot(page, 'N19-title-landscape');
+  });
+});
+
 test.describe('phone', () => {
   test.use(PHONE);
 

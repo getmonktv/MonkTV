@@ -122,7 +122,7 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const job = person?.department ? t.departments[person.department]?.[person.female ? 1 : 0] : undefined;
   const stacked = u.stacked;
   // A wide screen has the room for the whole portrait (2:3), as tall as the text beside it; a phone keeps the square.
-  const side = stacked ? Math.round(u.width * 0.36) : u.px(300);
+  const side = stacked ? Math.round(Math.min(u.width, u.height) * 0.36) : u.px(300);
   const tall = stacked ? side : Math.round(side * 1.5);
   const bodyLine = u.type.body.lineHeight as number;
   const captionLine = u.type.caption.lineHeight as number;

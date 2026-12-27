@@ -42,13 +42,15 @@ function TopBar({ active }: { active: SectionId | undefined }): ReactElement {
     ...(active ? { preferredChildFocusKey: menuKey(active) } : {}),
   });
   const h = topBarHeight(u);
+  // Where the words do not all fit between the avatar and the clock, only the section shown has its own.
+  const narrow = u.width < u.px(1800);
   const item = (sec: Section): ReactElement => (
     <BarItem
       key={sec.id}
       section={sec}
       label={t.sections[sec.id]}
       active={sec.id === active}
-      iconOnly={sec.place === 'end'}
+      iconOnly={sec.place === 'end' || (narrow && sec.id !== active)}
     />
   );
   return (
@@ -478,6 +480,7 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
         right: 0,
         bottom: 0,
         flexDirection: 'row',
+        justifyContent: 'center',
         paddingHorizontal: 16,
         paddingBottom: inset || DOCK_EDGE,
         zIndex: 10,
@@ -487,6 +490,8 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
       <View
         style={{
           flex: 1,
+          // On a tablet the thumbs reach the whole of it.
+          maxWidth: 440,
           height: h,
           flexDirection: 'row',
           borderRadius: h / 2,

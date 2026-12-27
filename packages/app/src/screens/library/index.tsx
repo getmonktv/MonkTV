@@ -132,10 +132,13 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   // ── Sizes ──
   const area = u.width - frame.rail - u.gutter * 2;
   const posters = posterGrid(u, frame.rail);
-  const boxes = useMemo(() => gridFit(area, u.stacked ? area : u.px(440), u.gap), [area, u]);
+  const boxes = useMemo(() => gridFit(area, u.stacked ? Math.min(area, 340) : u.px(440), u.gap), [area, u]);
   const coverH = Math.round(boxes.cell / 2.2);
   const coverRow = gridRowH(u, coverH);
-  const wides = useMemo(() => gridFit(area, u.stacked ? 160 : u.wide.width, u.gap), [area, u]);
+  const wides = useMemo(
+    () => gridFit(area, u.stacked ? Math.round(u.wide.width * 0.73) : u.wide.width, u.gap),
+    [area, u],
+  );
   const wideRow = gridRowH(u, wideCellHeight(u, wides.cell));
   const spotH = u.px(330);
 

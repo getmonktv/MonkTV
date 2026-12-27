@@ -153,7 +153,7 @@ const styles = themed((u) => ({
   tipRow: { alignSelf: 'stretch' as const, alignItems: 'center' as const },
   tip: {
     justifyContent: 'center' as const,
-    ...(u.stacked ? { width: '92%' as const } : { maxWidth: u.px(1100) }),
+    ...(u.stacked ? { width: '92%' as const, maxWidth: 480 } : { maxWidth: u.px(1100) }),
     marginTop: u.size(8, 12),
     minHeight: u.size(52, 88),
     paddingVertical: u.size(12, 20),

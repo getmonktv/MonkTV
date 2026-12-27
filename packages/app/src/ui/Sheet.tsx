@@ -62,6 +62,7 @@ const styles = themed((u) => ({
     marginTop: 'auto' as const,
     marginBottom: 'auto' as const,
     width: u.stacked ? ('88%' as const) : u.px(860),
+    maxWidth: u.stacked ? 480 : undefined,
   },
   title: { marginBottom: u.size(12, 24) },
   actions: { marginTop: u.size(12, 24) },
@@ -275,7 +276,15 @@ function SheetBody(p: SheetProps): ReactElement {
   const room = u.stacked
     ? { justifyContent: 'flex-end' as const, paddingTop: full ? 0 : 24 }
     : { alignItems: 'flex-end' as const, padding: inset };
-  const frame = u.stacked ? (full ? { flex: 1 } : { flexShrink: 1 }) : { flex: 1, width: u.px(720) };
+  // On a tablet held upright it is no wider than a line of text reads well, in the middle.
+  const frame = u.stacked
+    ? {
+        ...(full ? { flex: 1 } : { flexShrink: 1 }),
+        width: '100%' as const,
+        maxWidth: 640,
+        alignSelf: 'center' as const,
+      }
+    : { flex: 1, width: u.px(720) };
   const box = !u.stacked
     ? [st.side, c.glass ? { borderWidth: 0 } : null, { borderRadius: r }]
     : [

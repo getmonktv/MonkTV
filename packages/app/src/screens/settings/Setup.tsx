@@ -356,7 +356,8 @@ function Frame({
             onLayout={onGuide}
             style={{
               width: u.px(720),
-              flexShrink: 1,
+              // A narrow window takes it from here first: the answers need their room.
+              flexShrink: 3,
               paddingTop: Math.max(safe, Math.round(tall / 2 - markSize - u.px(16))),
             }}
           >

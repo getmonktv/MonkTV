@@ -348,7 +348,8 @@ export interface Size {
 export interface Ui {
   width: number;
   height: number;
-  /** Small viewport: one page that scrolls, bottom tabs, its own size table. */
+  /** Small viewport (a phone, a tablet held upright, a small window): one page that scrolls, bottom tabs, its own size
+   *  table. */
   stacked: boolean;
   tv: boolean;
   /** Slow device: no animations. */
@@ -388,9 +389,15 @@ export interface Ui {
 /** The system's smallest text per role, where it has one (`look.minText`). */
 const FLOOR: Partial<Record<TypeName, number>> = platform.look.minText ?? {};
 
+/** A wide layout that is not a TV's never goes under this: a button is 45 px, what a finger needs, and text is read
+ *  from a hand's distance (a small tablet, a small window). */
+const MIN_SCALE = 0.7;
+
 function build(width: number, height: number, tv: boolean, low: boolean): Ui {
-  const stacked = !tv && (width < 700 || height < 560);
-  const k = stacked ? 1 : Math.max(0.5, Math.min(1.5, width / 1920, height / 1080));
+  const stacked = !tv && (width < 900 || height < 560);
+  const k = stacked ? 1 : Math.max(tv ? 0.5 : MIN_SCALE, Math.min(1.5, width / 1920, height / 1080));
+  // A tablet held upright: a phone's page, with larger posters.
+  const roomy = stacked && width >= 700 && height >= 700;
   const px = (n: number): number => Math.round(n * k);
   const type = {} as Ui['type'];
   for (const name of Object.keys(WIDE) as TypeName[]) {
@@ -436,8 +443,16 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     ringGap,
     lift,
     focusRoom: ring + ringGap + lift,
-    poster: stacked ? { width: 108, height: 162 } : { width: px(200), height: px(300) },
-    wide: stacked ? { width: 220, height: 124 } : { width: px(400), height: px(225) },
+    poster: roomy
+      ? { width: 136, height: 204 }
+      : stacked
+        ? { width: 108, height: 162 }
+        : { width: px(200), height: px(300) },
+    wide: roomy
+      ? { width: 272, height: 153 }
+      : stacked
+        ? { width: 220, height: 124 }
+        : { width: px(400), height: px(225) },
     rank: stacked ? 44 : px(96),
     gap: stacked ? 10 : px(20),
     billboard: stacked ? 0 : px(520),
