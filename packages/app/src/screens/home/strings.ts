@@ -1,6 +1,6 @@
-import type { Dict } from '../../i18n';
+import { dict } from '../../i18n/dict';
 
-export const strings: Dict<{
+export const strings = dict<{
   play: string;
   resume: string;
   moreInfo: string;
@@ -15,37 +15,19 @@ export const strings: Dict<{
   resumeEp: string;
   playEp: string;
   heroPage: string;
-}> = {
-  en: {
-    play: 'Play',
-    resume: 'Resume',
-    moreInfo: 'More info',
-    continueWatching: 'Continue watching',
-    favouriteChannels: 'Favourite channels',
-    myList: 'Watchlist',
-    services: 'Streaming services',
-    live: 'Live',
-    catalogFailed: 'Catalogue not loaded',
-    retry: 'Try again',
-    sourceGone: 'Source removed',
-    resumeEp: 'Resume {ep}',
-    playEp: 'Play {ep}',
-    heroPage: 'Title {n} of {total}',
-  },
-  it: {
-    play: 'Riproduci',
-    resume: 'Riprendi',
-    moreInfo: 'Altre info',
-    continueWatching: 'Continua a guardare',
-    favouriteChannels: 'Canali preferiti',
-    myList: 'Da guardare',
-    services: 'Servizi di streaming',
-    live: 'Diretta',
-    catalogFailed: 'Catalogo non caricato',
-    retry: 'Riprova',
-    sourceGone: 'Fonte rimossa',
-    resumeEp: 'Riprendi {ep}',
-    playEp: 'Riproduci {ep}',
-    heroPage: 'Titolo {n} di {total}',
-  },
-};
+}>('home', {
+  play: 'Play',
+  resume: 'Resume',
+  moreInfo: 'More info',
+  continueWatching: 'Continue watching',
+  favouriteChannels: 'Favourite channels',
+  myList: 'Watchlist',
+  services: 'Streaming services',
+  live: 'Live',
+  catalogFailed: 'Catalogue not loaded',
+  retry: 'Try again',
+  sourceGone: 'Source removed',
+  resumeEp: 'Resume {ep}',
+  playEp: 'Play {ep}',
+  heroPage: 'Title {n} of {total}',
+});

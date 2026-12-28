@@ -388,6 +388,10 @@ final class AvPlayerView: ExpoView, OpenStream {
         list.append(t)
       }
     }
+    let size = it.presentationSize
+    if size.width > 0, size.height > 0 {
+      list.append(["id": "v0", "type": "video", "selected": true, "demux-w": Int(size.width), "demux-h": Int(size.height)])
+    }
     add(audible, "audio", "a")
     add(legible, "sub", "t")
     guard let data = try? JSONSerialization.data(withJSONObject: list) else { return }

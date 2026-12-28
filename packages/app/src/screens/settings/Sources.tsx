@@ -731,9 +731,9 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         {source?.setGuideShift ? (
           <ChoiceLine
             label={t.shift}
-            shown={shiftLabel(shift, t.shiftNone)}
+            shown={shiftLabel(shift, t.shiftNone, lang)}
             id="src-shift"
-            options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone) }))}
+            options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone, lang) }))}
             value={String(shift)}
             onPick={(v) => {
               setShift(Number(v));

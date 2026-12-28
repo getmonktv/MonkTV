@@ -11,6 +11,9 @@ platform's **Store**). Listings follow three rules, the ones player listings tha
 
 ## Text
 
+The app speaks nine languages (README); the listing is written in English and Italian, and the stores show the English
+one elsewhere.
+
 **Name**: MonkTV. **Category**: Entertainment on LG, Apple and Amazon; Video Players & Editors on Google Play; Video
 on Samsung. **Age rating**: the questionnaires' answers are all "no" (the app has no content of its own); a source can
 hold adult channels, which the parental PIN locks.

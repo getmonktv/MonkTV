@@ -175,7 +175,8 @@ except icons and labels of 19 px bold and up.
     variable font, no `#font` split by build: in the Chromium 38, 53 and 68 snapshots (`scripts/old-engines.ts`'s
     engines) the release's WOFF2 and OTF draw all four weights, Italian accents and Cyrillic, where
     fontsource's WOFF2 fails in 38. No subset or re-encoding: a changed file must pass the three
-    snapshots again. `fontsReady` waits for the four weights, within its 1 s.
+    snapshots again. Allo has no Chinese, Japanese or Korean: those texts are drawn by the device's own font, and Korean
+    breaks lines between words on the web (`apps/web/index.html`). `fontsReady` waits for the four weights, within its 1 s.
   - iOS, Android, Apple TV: the four `Allo-<Weight>.otf` through the `expo-font` config plugin's plain `fonts` list,
     embedded at build (no wait at start). `expo-font` becomes a direct dependency of `apps/native`.
   - Vega: the same four OTFs and `OFL.txt` in `apps/vega/assets/fonts` (`docs/platforms.md`), copied there by its
@@ -505,8 +506,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   title once every one answered ("Sources · 3"; nothing while one cannot tell). **Action tile** (touch): wash disc + caption · on:
   solid disc, onSolid icon.
 - **Chip / filter**: wash, raised on wide screens and TVs (it may lie over art) · solid, ring · selected: 1.5 px text edge + washHi, its value as label ("Top
-  rated"). **Quality / certification chip**: line2 edge, caption, text2; the player's title shows what the chosen
-  release says (1080p, H264, AAC 2.0, ENG) as these chips, on phones without the container and the size. Paused, the
+  rated"). **Quality / certification chip**: line2 edge, caption, text2; the player's title shows the
+  quality of the picture that plays (measured, not what a name says: 4K, 1080p, 720p, SD) and what else the chosen
+  release says (H264, AAC 2.0, ENG) as these chips, on phones without the container and the size. Paused, the
   synopsis shows too, but not on a phone on its side, where it would lie over the picture. **Schedule day chip**: as a
   chip.
 - **LIVE and NOW stamps**: label variant at 700, tracking 8 %, padding 0.32 em 0.45 em, radius 2, −2°. LIVE at the
@@ -557,7 +559,8 @@ What each component adds to that model (rest · focus · selected; pressed and d
   channel's number in the player. A channel that keeps past programmes shows ↺ (text2) before its star, in the lists
   and the guide's channel cells. A name's trailing quality marks (FHD, UHD, HEVC…) leave the name for an outline chip,
   as its country prefix does, wherever the name shows (lists, the guide grid; plain text drops them): the quality,
-  then the country; a chip that would cut the name is left out.
+  then the country; a chip that would cut the name is left out. The channel that
+  plays shows the picture's own quality there (the player, the preview, its row), also when its name says none.
 - **Segmented**: track wash + line edge · option solid, ring · chosen: surface pill + 1.5 px text edge, others text2.
 - **Word switch** (`WordSwitch`, Browse's Movies | Series, a phone's TV | Sport):
   the pages' names as big words (title type) side by side at the page's top, the chosen one text with `word.svg` under
@@ -901,16 +904,16 @@ What each component adds to that model (rest · focus · selected; pressed and d
 
 ## Words
 
-- Short, plain, in the user's language (English and Italian). Say what happened, and what to do only when it is not
+- Short, plain, in the user's language (nine: `docs/architecture.md`). Say what happened, and what to do only when it is not
   obvious; never a code.
 - **A symbol, a date or one word before a sentence.** "10 Jan" beside a calendar, not "Coming on 10 January"; "−37
   min", "Off", "3 new", "40%"; a state is named ("Not updated", "Expired", "Wrong PIN"), not told. Nothing is said
   twice in one view (a kind under a source of that name, a state beside its own switch). A line that must fit fits in
-  Italian at 360 dp, with room for real numbers; a date has its year only when it is another year's. A one-line text
+  every language at 360 dp (German and French are the longest), with room for real numbers; a date has its year only when it is another year's. A one-line text
   has no full stop. What is drawn short is read whole by a screen reader (`a11y`)
 - Name things the way the user does: "playlist", "source", "profile". The product is "MonkTV".
 - Errors say it in words, never in red. The one-stream rule in plain help: "One stream at a time."
-- A new state brings its line in both languages.
+- A new state brings its line in every language.
 - **Settings say what they do in their name**: a row's title names what it does in a few words ("Skip intros automatically",
   "Max quality", "Subtitle language"), the value on the right ("No limit", "Italiano", "Warm") or a switch, and a choice
   opens a dialog. No note repeats what the name says. A note stays only for what the name cannot say and the user would
@@ -920,5 +923,6 @@ What each component adds to that model (rest · focus · selected; pressed and d
   An empty state has its title and, only when it is not obvious, how to fill it in a few words ("Use the bookmark on a
   title's page."). A dialog keeps one line only where its action deletes something or is truly not obvious ("Its lists
   and sign-in are deleted from this device."). A credit the data's terms require is "Data: JustWatch". A setting has
-  the same name wherever it shows (Settings, the player's gear). Buttons one or two words ("Save", "Remove"). Italian
-  is written as Italian ("Salta sigle in automatico", "Qualità massima", "Lingua sottotitoli"), not translated.
+  the same name wherever it shows (Settings, the player's gear). Buttons one or two words ("Save", "Remove"). Each
+  language is written as its speakers write it ("Salta sigle in automatico", "Qualità massima"), not translated word
+  for word.

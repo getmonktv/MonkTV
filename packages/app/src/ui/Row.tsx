@@ -342,6 +342,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       ref={scroll}
       horizontal
       showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       scrollEventThrottle={64}
       contentContainerStyle={[
         shape === 'card' ? st.railLarge : st.rail,

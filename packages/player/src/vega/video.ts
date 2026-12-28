@@ -75,6 +75,8 @@ function Video(p: VideoProps) {
           loaded = true;
           if (s.startAt && !s.live) player.currentTime = s.startAt;
           const d = player.duration;
+          const { videoWidth: width, videoHeight: height } = player;
+          if (width && height) ev({ type: 'size', size: { width, height } });
           ev({
             type: 'ready',
             duration: Number.isFinite(d) ? d : 0,

@@ -1,11 +1,11 @@
 // Live TV pieces shared by TV, Search and the player: the logo plate, the channel name with its provider tag, the
 // channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box under the header), the
 // last-channel card and the number overlay.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement } from 'react';
 import { View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { channelLabel, nameAndQuality } from '@monktv/sources';
+import { channelLabel, nameAndQuality, qualityOf } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../i18n';
 import { nav } from '../nav';
 import {
@@ -150,6 +150,7 @@ const MONO = {
  *  second line, which is clipped. */
 export const ChannelName = memo(function ChannelName({
   name,
+  quality,
   tag = true,
   variant = 'body',
   tone = 'bone',
@@ -157,6 +158,8 @@ export const ChannelName = memo(function ChannelName({
   style,
 }: {
   name: string;
+  /** The playing picture's own, instead of the one written in the name. */
+  quality?: string | undefined;
   tag?: boolean;
   variant?: 'title' | 'heading' | 'body' | 'caption';
   tone?: Tone;
@@ -173,7 +176,7 @@ export const ChannelName = memo(function ChannelName({
   );
   // The quality first: where one chip fits, it is the one that tells two channels of a name apart.
   // Once when a provider's prefix is the quality too ("HD| Rai 1 HD").
-  const chips = tag ? [...new Set([shown.quality, l.tag])].filter(Boolean) : [];
+  const chips = tag ? [...new Set([quality ?? shown.quality, l.tag])].filter(Boolean) : [];
   if (!chips.length) return text;
   const height = Math.max(u.chip, u.type[variant].lineHeight as number);
   return (
@@ -185,6 +188,15 @@ export const ChannelName = memo(function ChannelName({
     </View>
   );
 });
+
+/** The quality of the picture now playing. */
+export const usePictureQuality = (): string | undefined =>
+  usePlayback((s) => (s.size ? qualityOf(s.size.width, s.size.height) : undefined));
+
+/** The name of the channel that plays: its picture's own quality, once known. */
+export function PlayingName(p: Omit<ComponentProps<typeof ChannelName>, 'quality'>): ReactElement {
+  return <ChannelName {...p} quality={usePictureQuality()} />;
+}
 
 /** A phone's header line's height. */
 export const BAR_H = 52;
@@ -326,6 +338,7 @@ const ChannelCell = memo(function ChannelCell({
     if (ends && ends <= now) epg.want(row);
   }, [epg, row, ends, now]);
   const moved = useLift(u, focused, false) as object;
+  const Name = playing ? PlayingName : ChannelName;
   return (
     <MotionView
       style={[
@@ -349,7 +362,7 @@ const ChannelCell = memo(function ChannelCell({
         <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
         <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.size(4, 12) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
+            <Name name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
           </View>
           <View style={{ marginTop: u.size(2, 2) }} testID={`live-epg-${pos}`}>
             <EpgLines nn={nn} now={now} />
@@ -845,7 +858,7 @@ export function MiniPlayer({
                       {String(num)}
                     </Text>
                   ) : null}
-                  <ChannelName name={item.channel.name} bold />
+                  <PlayingName name={item.channel.name} bold />
                 </View>
                 {onAir ? (
                   <View style={{ marginTop: 4 }}>

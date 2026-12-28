@@ -332,6 +332,9 @@ export function domPlatform(t: DomTarget) {
     imageFailed,
     noteImageFailed,
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
+    setLanguage: (tag: string) => {
+      if (hasDom) document.documentElement.lang = tag;
+    },
     ...(t.isTV ? {} : { systemScheme: systemScheme() }),
     ...(t.speech ? { speech: t.speech } : {}),
     ...(t.copy ? { copy: t.copy } : {}),

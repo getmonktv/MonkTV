@@ -26,9 +26,10 @@ import {
 import { config } from '../config';
 // The palette alone (a leaf module): whether logos show.
 import { color } from '../ui/theme';
+import { localeFor, showLang } from '../i18n/dict';
 import { createProfiles, draftOf, dropOldAccounts, listsKey, settingsKey, userKey } from './profiles';
 import { createLists } from './lists';
-import { createSettings, orderNames, type OpenGroups, type Settings } from './settings';
+import { createSettings, orderNames, type OpenGroups } from './settings';
 import { createSources } from './sources';
 import { withAddonTitles } from './addon-titles';
 import { createSavedPages, withSavedPages } from './saved';
@@ -53,7 +54,10 @@ setTorrServer(settings.getState().torrServer);
 setYouTube(youtube);
 settings.subscribe((s, was) => {
   if (s.torrServer !== was.torrServer) setTorrServer(s.torrServer);
+  if (s.language !== was.language) void showLang(s.language);
 });
+// The device's language, most often the one wanted: read while the stores are.
+void showLang(settings.getState().language);
 export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
 /** Calls `f` when adult content starts or stops showing (the switch, a kids profile). */
 export function onAdultShown(f: (shown: boolean) => void): void {
@@ -87,11 +91,6 @@ export const sources = createSources(
     removed: (id) => settings.forgetSource(id),
   },
 );
-
-function localeFor(language: Settings['language']): string {
-  if (language === 'auto') return platform.locale || 'en';
-  return (platform.locale || '').toLowerCase().indexOf(language) === 0 ? platform.locale : language;
-}
 
 /** The catalog's first pages, kept between runs (one kv value; the catalog owns its format). Read at boot beside the
  *  other stores, so the catalog made after the settings finds it in memory. */
@@ -170,6 +169,14 @@ async function freshDevice(): Promise<boolean> {
   return saved.every((v) => v === undefined || v === null);
 }
 
+/** A profile's stores, and the texts in its language. */
+const openProfile = (id: string): Promise<unknown> =>
+  Promise.all([
+    settings.open(settingsKey(id)).then(() => showLang(settings.getState().language)),
+    user.open(userKey(id)),
+    lists.open(listsKey(id)),
+  ]);
+
 let started: Promise<void> | undefined;
 /** Loads the stores (the catalog's first pages among them), starts Home's first requests, the sync schedule and the
  *  launcher's Continue watching row (where the device has one). Once per app. */
@@ -183,7 +190,7 @@ export function startApp(): Promise<void> {
         void dropOldAccounts(platform.kv, platform.secrets, ids);
         const id = profiles.getState().current;
         sources.setProfile(id);
-        return Promise.all([settings.open(settingsKey(id)), user.open(userKey(id)), lists.open(listsKey(id))]);
+        return openProfile(id);
       }),
       loadHeroes(),
     ]);
@@ -226,7 +233,7 @@ export async function switchProfile(id: string, restart?: () => void, picking?: 
     if (settings.getState().pin && settings.getState().showAdult) settings.update({ showAdult: false });
     openGroups.setState(() => ({}), true);
   }
-  await Promise.all([user.open(userKey(id)), settings.open(settingsKey(id)), lists.open(listsKey(id))]);
+  await openProfile(id);
   sources.setProfile(id);
   restart?.();
   profiles.use(id, picking);

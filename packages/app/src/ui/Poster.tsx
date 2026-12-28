@@ -1,6 +1,7 @@
 // A poster as a grid shows it: 2:3 art on stone with the name as a fallback, an optional rank, no shadow, radius 6, the
 // ring and a slight lift when focused. The grid cell around it is the focusable; this only shows. `children` go under
 // the art (captions).
+import { dict } from '../i18n/dict';
 import { createContext, memo, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { useLatest } from '../nav/keys';
 import { View } from 'react-native';
@@ -45,10 +46,11 @@ export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
   );
 });
 
-const noteStrings = {
-  en: { none: 'No source', noneSaid: 'None of your sources has it', out: 'Out {date}' },
-  it: { none: 'Nessuna fonte', noneSaid: 'Nessuna delle tue fonti ce l’ha', out: 'Esce il {date}' },
-};
+export const noteStrings = dict('poster', {
+  none: 'No source',
+  noneSaid: 'None of your sources has it',
+  out: 'Out {date}',
+});
 
 /** Whether none of the user's sources has the title (state/available): from the device once the keys rest, while
  *  mounted; a known answer shows at once, and one the title gets later (it was rested on) when it comes. Focused at

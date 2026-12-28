@@ -14,6 +14,7 @@ import {
   openSection,
   openSettings,
   panelLink,
+  pictureQuality,
   press,
   quiet,
   resetStats,
@@ -215,6 +216,8 @@ test('4. the title page lists the mock candidates; Play and a picked candidate b
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
   await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+  // The quality is the picture's own.
+  await expect(page.getByTestId('player-tags')).toContainText(await pictureQuality(page));
   await shot(page, '04-video-play');
   expect((await stats()).maxStreams).toBe(1);
 });

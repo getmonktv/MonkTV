@@ -52,7 +52,7 @@ import { getCatalog, sources, titleKey, useSettings, useSources } from '../../st
 import { liveNow, nowSec, startLive, useLoadedGuide, useSourceGuide } from '../../live/data';
 import { createNumberEntry, findByNumber, readRow } from '../../live/model';
 import { strings as liveStrings } from '../../live/strings';
-import { ChannelName, LogoPlate, NumberOverlay } from '../../live/parts';
+import { ChannelName, LogoPlate, NumberOverlay, usePictureQuality } from '../../live/parts';
 import {
   tabular,
   font,
@@ -125,6 +125,8 @@ const STRIP_MS = 2200;
 const UNLOCK_MS = 2500;
 /** After a tap shows the HUD, its controls ignore touches this long. */
 const REVEAL_TAP_MS = 350;
+/** A release's chip that names its quality. */
+const RESOLUTION = /^(4K|\d{3,4}p|SD)$/;
 const BAR = 'player-bar';
 const PLAYPAUSE = 'player-playpause';
 /** A button's label with what it plays now: "Audio · Italiano 5.1". */
@@ -260,6 +262,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const seekable = usePlayback((s) => !s.live && s.duration > 0);
   /** Picture in picture: the picture floats (in the browser's window, or in this window turned small on a desktop). */
   const floating = usePlayback((s) => s.pip);
+  const quality = usePictureQuality();
   const small = floating && typeof pip === 'object' ? pip : undefined;
   const full = useFull();
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
@@ -1143,7 +1146,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       : undefined;
   const release = shown && shown.kind === 'title' ? shown.candidate : undefined;
   // A phone has no room for what does not change the picture or the sound: the container and the size.
-  const tags = (release?.tags ?? [])
+  // The quality is the playing picture's own once known: what a release's name says may be missing or wrong.
+  const tags = [...(quality ? [quality] : []), ...(release?.tags ?? []).filter((x) => !quality || !RESOLUTION.test(x))]
     .filter((x) => !u.stacked || (x !== release?.container && !/ [MG]B$/.test(x)))
     .slice(0, 4);
   const heading = zapping ? '' : name;
@@ -1208,7 +1212,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             {String(number)}
           </Text>
         ) : null}
-        <ChannelName name={name} variant="title" />
+        <ChannelName name={name} variant="title" quality={zapping ? undefined : quality} />
       </View>
     ) : (
       <Text variant="title" numberOfLines={1} testID="player-name">
@@ -1216,7 +1220,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       </Text>
     );
   const info =
-    tags.length && !failure ? (
+    isTitle && tags.length && !failure ? (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }} testID="player-tags">
         {tags.map((t) => (
           <Chip

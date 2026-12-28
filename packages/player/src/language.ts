@@ -1,6 +1,6 @@
 // What a track's language is and its name, the same on every engine: Hermes and old TVs have no Intl.DisplayNames, so
-// both come from CLDR's data (cldr.ts, written by scripts/languages.ts), read once on first use.
-import { ALIASES, ENDONYMS, LANGUAGES, NAMES, REGIONS, SCRIPTS, SCRIPT_OF } from './cldr';
+// both come from CLDR's data (cldr.ts and names/, written by scripts/languages.ts), read once on first use.
+import { ALIASES, EN, ENDONYMS, LANGUAGES, REGIONS, SCRIPTS, SCRIPT_OF } from './cldr';
 
 /** OpenSubtitles' own codes (opensubtitles.org/addons/export_languages.php: its three- and two-letter columns) and
  *  fansubs' chs/cht, as the tags they mean. Some are other languages' ISO 639-3 codes ('pob', 'spl'): add-ons mean
@@ -61,20 +61,45 @@ interface Data {
   names: Record<string, Names>;
 }
 let data: Data | undefined;
+type Packed = typeof EN;
+/** The names in the app's other languages: each read when the app shows it. */
+const FILES: Record<string, () => Promise<{ default: Packed }>> = {
+  it: () => import('./names/it'),
+  fr: () => import('./names/fr'),
+  es: () => import('./names/es'),
+  de: () => import('./names/de'),
+  pt: () => import('./names/pt'),
+  zh: () => import('./names/zh'),
+  ja: () => import('./names/ja'),
+  ko: () => import('./names/ko'),
+};
+const unpack = (n: Packed): Names => ({
+  languages: zip(LANGUAGES, n.languages),
+  scripts: zip(SCRIPTS, n.scripts),
+  regions: zip(REGIONS, n.regions),
+});
+/** A language written as its name ("English", "Italiano", "Deutsch"). */
+const known = (byName: Map<string, string>, map: Map<string, string>): void =>
+  map.forEach((n, c) => {
+    if (n && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), c);
+  });
+
+/** Reads the languages' names in `lang`: `languageName` answers in English before. */
+export async function loadLanguageNames(lang: string): Promise<void> {
+  const file = FILES[lang];
+  const d = cldr();
+  if (!file || d.names[lang]) return;
+  const n = (d.names[lang] = unpack((await file()).default));
+  known(d.byName, n.languages);
+}
+
 function cldr(): Data {
   if (data) return data;
-  const names: Record<string, Names> = {};
-  for (const [l, n] of Object.entries(NAMES))
-    names[l] = {
-      languages: zip(LANGUAGES, n.languages),
-      scripts: zip(SCRIPTS, n.scripts),
-      regions: zip(REGIONS, n.regions),
-    };
+  const names = { en: unpack(EN) };
   const own = new Map(ENDONYMS.split('|').map((p) => p.split('=') as [string, string]));
-  // A language written as its name, in English, Italian or itself ("English", "Italiano", "Deutsch").
   const byName = new Map<string, string>();
-  for (const map of [...Object.values(names).map((n) => n.languages), own])
-    for (const [c, n] of map) if (n && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), c);
+  known(byName, names.en.languages);
+  known(byName, own);
   data = { alias: pairs(ALIASES), script: pairs(SCRIPT_OF), byName, own, names };
   return data;
 }
@@ -117,7 +142,7 @@ export function languageTag(l: string | undefined): string {
  *  '' when it names none. */
 export const languageKey = (l: string | undefined): string => languageTag(l).split('-')[0]!;
 
-/** A language's name in `lang` (the app's: 'en' or 'it'; English for others), capitalised, with its script or region
+/** A language's name in `lang` (one read by `loadLanguageNames`; English for others), capitalised, with its script or region
  *  when its tag has one: "Italiano", "Portoghese (Brasile)", "Cinese (tradizionale)". A code CLDR has no name for is
  *  itself in capitals ("ISV"). Undefined when it names no language. */
 export function languageName(code: string | undefined, lang: string): string | undefined {
@@ -132,6 +157,13 @@ export function languageName(code: string | undefined, lang: string): string | u
   const quals = rest.map((p) => of(p.length === 4 ? 'scripts' : 'regions', p));
   const n = of('languages', l!) + (quals.length ? ` (${quals.join(', ')})` : '');
   return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
+/** A country's name in `lang` from its English one ("Germany": "Germania"), when both are known. */
+export function countryName(english: string, lang: string): string | undefined {
+  const { names } = cldr();
+  for (const [code, n] of names.en!.regions) if (n === english) return names[lang]?.regions.get(code) || undefined;
+  return undefined;
 }
 
 /** A language's name in itself ("Deutsch", "Italiano"), when CLDR has it. */

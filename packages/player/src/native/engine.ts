@@ -12,6 +12,7 @@ import type {
   Stream,
   SubtitleStyle,
   Support,
+  Size,
   Track,
   VideoSurfaceProps,
 } from '../types';
@@ -33,6 +34,7 @@ export type NativeEvent =
   /** `controls`: what the engine can change with the track now shown, where it differs (Vega: the video's own captions
    *  take no delay). */
   | { type: 'tracks'; audio?: Track[]; text?: Track[]; audioId?: string; controls?: Controls }
+  | { type: 'size'; size: Size }
   | { type: 'seeked' }
   | { type: 'ended' }
   | { type: 'error'; error: StreamError };
@@ -188,6 +190,7 @@ export function createNativeEngine({ Video, allow, closeAll, support, controls, 
                   ...(e.audioId !== undefined ? { audioId: e.audioId } : {}),
                   ...(e.controls ? { controls: e.controls } : {}),
                 });
+              else if (e.type === 'size') state({ size: e.size });
               else emit({ type: 'seeked' });
             },
           },

@@ -565,6 +565,9 @@ export interface Platform {
   /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
    *  theme. Re-applied after immersive(false). */
   setAppearance(a: Appearance): void;
+  /** The language of the texts shown (BCP 47), where the page says it (browsers and TVs): it picks the glyphs of Chinese,
+   *  Japanese and Korean, the hyphenation and a screen reader's voice. */
+  setLanguage?(tag: string): void;
   /** The device's appearance, where it reports one (phones, tablets, browsers, desktops; not TVs, which are dark). */
   readonly systemScheme?: SystemScheme;
   /** Speech to text; absent where the device has none (TVs' web builds, a browser without the Web Speech API or on

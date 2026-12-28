@@ -183,7 +183,7 @@ export function withMax(f: Filters, max: number | undefined): Filters {
 }
 
 /** Original languages offered, in the order they are shown. */
-export const LANGUAGES: readonly string[] = ['ja', 'ko', 'hi', 'it', 'en', 'es', 'fr'];
+export const LANGUAGES: readonly string[] = ['ja', 'ko', 'hi', 'zh', 'it', 'en', 'es', 'fr', 'de', 'pt'];
 
 /** Each country's age ratings, mildest first. A country missing here gets no age-rating filter. */
 export const CERTS: Readonly<Record<string, readonly string[]>> = {

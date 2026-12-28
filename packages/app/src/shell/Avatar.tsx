@@ -217,6 +217,7 @@ function AvatarRow({
           ref={scroll}
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           scrollEventThrottle={64}
           onLayout={(e) => {
             view.current.w = e.nativeEvent.layout.width;

@@ -37,6 +37,7 @@ export type EngineEvent =
           | 'ahead'
           | 'full'
           | 'controls'
+          | 'size'
         >
       >;
     }

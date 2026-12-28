@@ -3,6 +3,7 @@ import { LANGS, formatDate, formatDay, formatNumber, formatShortDate } from '../
 import { createCatalog } from '@monktv/catalog';
 import { genreName } from '../src/i18n/genres';
 import { rowTitle } from '../src/i18n/rows';
+import type { Words } from '../src/i18n/words';
 import { atRest, keyRest } from '../src/ui/keyRest';
 
 /** Local noon, so the day is the same in every time zone the tests run in. */
@@ -23,11 +24,30 @@ describe('i18n', () => {
   });
 
   it('declares every app language once, with its own name and speech tag', () => {
-    expect(Object.keys(LANGS)).toEqual(['en', 'it']);
+    expect(Object.keys(LANGS)).toEqual(['en', 'it', 'fr', 'es', 'de', 'pt', 'zh', 'ja', 'ko']);
     expect(LANGS.it).toEqual({ endonym: 'Italiano', speech: 'it-IT' });
     expect(genreName('Action', 'it')).toBe('Azione');
     expect(genreName('Action', 'en')).toBe('Action');
     expect(genreName('Unknown', 'it')).toBe('Unknown');
+  });
+
+  it('keeps every placeholder of the English text in every language', async () => {
+    const texts = (x: unknown, at = ''): [string, string][] =>
+      typeof x === 'string'
+        ? [[at, x]]
+        : x && typeof x === 'object'
+          ? Object.entries(x).flatMap(([k, v]) => texts(v, `${at}.${k}`))
+          : [];
+    const holes = (s: string): string => [...new Set(s.match(/\{\w+\}/g))].sort().join();
+    const words = async (l: string): Promise<[string, string][]> =>
+      texts(((await import(`../src/i18n/langs/${l}.ts`)) as { default: Words }).default);
+    const italian = new Map(await words('it'));
+    for (const l of Object.keys(LANGS).filter((x) => x !== 'en'))
+      for (const [at, text] of await words(l)) {
+        expect([l, at, text.trim()]).not.toContain('');
+        const it_ = italian.get(at);
+        if (it_ !== undefined) expect([l, at, holes(text)]).toEqual([l, at, holes(it_)]);
+      }
   });
 
   it("names every built-in row of both catalogs, in English as the catalog's fallback does", () => {
@@ -63,6 +83,11 @@ describe('i18n', () => {
     expect(formatDate('2026-12-25', 'en')).toBe('25 December 2026');
     expect(formatShortDate(day(2027, 8, 21), 'it')).toBe('21 ago 2027');
     expect(formatShortDate(day(2027, 8, 21), 'en')).toBe('21 Aug 2027');
+    // The other languages write their own; Portuguese's short one without its "de".
+    expect(formatShortDate(day(2027, 8, 21), 'pt')).toBe('21 ago 2027');
+    expect(formatDate(day(2027, 8, 21), 'pt')).toBe('21 de agosto de 2027');
+    expect(formatDate(day(2027, 4, 1), 'fr')).toBe('1 avril 2027');
+    expect(formatDate(day(2027, 4, 1), 'ja')).toBe('2027年4月1日');
   });
 });
 

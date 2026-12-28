@@ -5,9 +5,9 @@ import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import { Dimensions, PixelRatio, StyleSheet, View } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError, liveWindow } from '../gate';
-import { sidecarTracks, type Size } from '../subtitles';
+import { sidecarTracks } from '../subtitles';
 import { Captions, useLines } from '../captions';
-import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
+import { type Fit, type Format, type Size, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 import { nativePip, nativeSystem, type PipModule } from './pip';
 
@@ -184,6 +184,7 @@ function Video(p: VideoProps) {
     onLoad: (e) => {
       if (e.naturalSize?.width && e.naturalSize.height) {
         setNatural(e.naturalSize);
+        ev({ type: 'size', size: e.naturalSize });
         pipModule?.aspect(Math.round(e.naturalSize.width), Math.round(e.naturalSize.height));
       }
       ev({
@@ -193,6 +194,11 @@ function Video(p: VideoProps) {
         audio: tracks(e.audioTracks),
         text: own(e.textTracks),
       });
+    },
+    // After each part of an HLS stream: the only event that tells when Media3 moved to another quality.
+    reportBandwidth: true,
+    onBandwidthUpdate: ({ width, height }) => {
+      if (width && height) ev({ type: 'size', size: { width, height } });
     },
     onPlaybackStateChanged: (e) => {
       playing.current = e.isPlaying;

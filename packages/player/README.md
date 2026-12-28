@@ -61,6 +61,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
   `adjust`, `pip`, `setNowPlaying` (what the system's own controls show and do: the lock screen and Control Center on
   Apple devices, a browser's media session and picture-in-picture window, media keys; the title, a second line, the
   artwork, and the app's "next" and "previous"), `state`, `subscribe`, `lend`,
+  `state().size` (the playing picture's pixels as its decoder says them, absent until known: never probed),
   `volume` (a `Volume`, or undefined where none can be set: iOS browsers, Node): `kind` `'device'` on phones and
   tablets (the device's own media volume, its buttons' level; `watch` follows their changes, and while it does iOS
   draws no indicator of its own) or `'video'` elsewhere (the video's own, kept across opens); `get`, `set`, `watch`
@@ -89,10 +90,11 @@ Also from the root, and from `@monktv/player/types` without engine code (what `@
 import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
 `Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `Pip`, `PipWindow`, `PipRefusal`, `Volume`, `Episodes`, `TrailerProps`, `VideoSurfaceProps`, `mediaTrack`,
 `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`, and the languages (`src/language.ts`, CLDR's data in
-`src/cldr.ts`, written by `scripts/languages.ts`; the same on every engine, none has to have `Intl.DisplayNames`):
+`src/cldr.ts` and `src/names/`, written by `scripts/languages.ts`; the same on every engine, none has to have `Intl.DisplayNames`):
 `languageTag` (one canonical tag for any way a language is written: `'ger'`, `'ces'`, `'pob'` → `'pt-BR'`,
 `'zh-TW'` → `'zh-Hant'`, `'English'`; `''` for none), `languageKey` (its language alone: `'pt'`), `languageName`
 (`'pob'`, `'it'` → "Portoghese (Brasile)"; an unnamed code in capitals) and `languageEndonym` ("Deutsch").
+The names in an app language other than English come once `loadLanguageNames(lang)` read them.
 
 A second subtitle line in another language, just above the first: `playback.selectText2(id)` (`state().text2Id`), only
 where `controls.secondText` and `secondAllowed(controls, first, track)` (two of any tracks, or at most one of the

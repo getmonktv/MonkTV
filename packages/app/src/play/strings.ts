@@ -1,6 +1,6 @@
 // What the user reads when playing stops, in one table: the player's error screen (a title, and a line only when it
 // adds something) and the few words a toast shows off the player (Home, TV, Search, a live preview).
-import type { Dict } from '../i18n';
+import { dict } from '../i18n/dict';
 import type { PlayMessage } from './controller';
 
 export interface Failure {
@@ -20,97 +20,49 @@ export interface PlayStrings {
   cannotPlay: Record<'video' | 'audio', string>;
 }
 
-export const playStrings: Dict<PlayStrings> = {
-  en: {
-    failures: {
-      refused: { title: 'The server refused this video' },
-      'refused-shared': {
-        title: 'Your provider refused the stream',
-        body: 'Your account may be in use elsewhere.',
-      },
-      unknown: { title: 'This video did not play' },
-      'unknown-shared': { title: 'This video did not play', body: 'Your account may be in use elsewhere.' },
-      busy: { title: 'Already playing in another window', body: 'Close it, then try again.' },
-      offline: { title: 'You are offline' },
-      network: { title: 'Your provider did not answer' },
-      'not-found': { title: 'This video is no longer available' },
-      unsupported: { title: 'This device cannot play this format' },
-      torrserver: { title: 'TorrServer did not answer', body: 'Check that it is running, and its address.' },
-      'no-peers': { title: 'Nobody shares this torrent' },
-      'no-sources': { title: 'Add a source to watch' },
-      'nothing-found': { title: 'None of your sources has this title' },
-      unsure: { title: 'Maybe another title', body: 'If it is the right one, pick it in the sources.' },
-      limits: { title: 'No source within your quality limits' },
-      'not-ready': { title: 'Your source is still loading' },
-      'not-searched': { title: 'Your sources could not be searched' },
+export const playStrings = dict<PlayStrings>('play', {
+  failures: {
+    refused: { title: 'The server refused this video' },
+    'refused-shared': {
+      title: 'Your provider refused the stream',
+      body: 'Your account may be in use elsewhere.',
     },
-    channelFailures: {
-      refused: { title: 'This channel did not play' },
-      'not-found': { title: 'This channel is no longer available' },
-      unknown: { title: 'This channel did not play' },
-      'unknown-shared': { title: 'This channel did not play', body: 'Your account may be in use elsewhere.' },
-    },
-    toasts: {
-      unknown: 'This channel did not play',
-      'unknown-shared': 'Your account may be in use elsewhere',
-      'refused-shared': 'Your account may be in use elsewhere',
-      busy: 'Already playing in another window',
-      offline: 'You are offline',
-      network: 'The provider did not answer',
-      'not-found': 'Channel no longer available',
-      unsupported: 'This device cannot play this channel',
-      'in-use': 'Account in use',
-      'no-sources': 'Add a source first',
-    },
-    cannotPlay: { video: 'This device cannot play {name} video', audio: 'This device cannot play {name} audio' },
+    unknown: { title: 'This video did not play' },
+    'unknown-shared': { title: 'This video did not play', body: 'Your account may be in use elsewhere.' },
+    busy: { title: 'Already playing in another window', body: 'Close it, then try again.' },
+    offline: { title: 'You are offline' },
+    network: { title: 'Your provider did not answer' },
+    'not-found': { title: 'This video is no longer available' },
+    unsupported: { title: 'This device cannot play this format' },
+    torrserver: { title: 'TorrServer did not answer', body: 'Check that it is running, and its address.' },
+    'no-peers': { title: 'Nobody shares this torrent' },
+    'no-sources': { title: 'Add a source to watch' },
+    'nothing-found': { title: 'None of your sources has this title' },
+    unsure: { title: 'Maybe another title', body: 'If it is the right one, pick it in the sources.' },
+    limits: { title: 'No source within your quality limits' },
+    'not-ready': { title: 'Your source is still loading' },
+    'not-searched': { title: 'Your sources could not be searched' },
   },
-  it: {
-    failures: {
-      refused: { title: 'Il server ha rifiutato questo video' },
-      'refused-shared': {
-        title: 'Il provider ha rifiutato lo stream',
-        body: 'Forse l’account è in uso altrove.',
-      },
-      unknown: { title: 'Questo video non è partito' },
-      'unknown-shared': { title: 'Questo video non è partito', body: 'Forse l’account è in uso altrove.' },
-      busy: { title: 'Stai già guardando in un’altra finestra', body: 'Chiudila, poi riprova.' },
-      offline: { title: 'Sei offline' },
-      network: { title: 'Il provider non ha risposto' },
-      'not-found': { title: 'Questo video non è più disponibile' },
-      unsupported: { title: 'Il dispositivo non legge questo formato' },
-      torrserver: { title: 'TorrServer non ha risposto', body: 'Controlla che sia acceso e il suo indirizzo.' },
-      'no-peers': { title: 'Nessuno condivide questo torrent' },
-      'no-sources': { title: 'Aggiungi una fonte per guardare' },
-      'nothing-found': { title: 'Nessuna delle tue fonti ha questo titolo' },
-      unsure: { title: 'Forse un altro titolo', body: 'Se è quello giusto, sceglilo tra le fonti.' },
-      limits: { title: 'Nessuna fonte entro i tuoi limiti di qualità' },
-      'not-ready': { title: 'La fonte sta ancora caricando' },
-      'not-searched': { title: 'Ricerca nelle fonti non riuscita' },
-    },
-    channelFailures: {
-      refused: { title: 'Questo canale non è partito' },
-      'not-found': { title: 'Questo canale non è più disponibile' },
-      unknown: { title: 'Questo canale non è partito' },
-      'unknown-shared': { title: 'Questo canale non è partito', body: 'Forse l’account è in uso altrove.' },
-    },
-    toasts: {
-      unknown: 'Il canale non è partito',
-      'unknown-shared': 'Forse l’account è in uso altrove',
-      'refused-shared': 'Forse l’account è in uso altrove',
-      busy: 'Stai già guardando in un’altra finestra',
-      offline: 'Sei offline',
-      network: 'Il provider non ha risposto',
-      'not-found': 'Canale non più disponibile',
-      unsupported: 'Il dispositivo non legge questo canale',
-      'in-use': 'Account in uso',
-      'no-sources': 'Prima aggiungi una fonte',
-    },
-    cannotPlay: {
-      video: 'Il dispositivo non legge il video {name}',
-      audio: 'Il dispositivo non legge l’audio {name}',
-    },
+  channelFailures: {
+    refused: { title: 'This channel did not play' },
+    'not-found': { title: 'This channel is no longer available' },
+    unknown: { title: 'This channel did not play' },
+    'unknown-shared': { title: 'This channel did not play', body: 'Your account may be in use elsewhere.' },
   },
-};
+  toasts: {
+    unknown: 'This channel did not play',
+    'unknown-shared': 'Your account may be in use elsewhere',
+    'refused-shared': 'Your account may be in use elsewhere',
+    busy: 'Already playing in another window',
+    offline: 'You are offline',
+    network: 'The provider did not answer',
+    'not-found': 'Channel no longer available',
+    unsupported: 'This device cannot play this channel',
+    'in-use': 'Account in use',
+    'no-sources': 'Add a source first',
+  },
+  cannotPlay: { video: 'This device cannot play {name} video', audio: 'This device cannot play {name} audio' },
+});
 
 /** Formats by the MIME type an engine names (PlayFailure.codec), spelled as the Audio panel spells them. */
 const FORMATS: Readonly<Record<string, { kind: 'video' | 'audio'; name: string }>> = {

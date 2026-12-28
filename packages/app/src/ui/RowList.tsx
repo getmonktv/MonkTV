@@ -213,6 +213,7 @@ export const RowList = forwardRef<RowListRef, RowListProps>(function RowList(p, 
       onLayout={onLayout}
       testID={p.testID}
       scrollEnabled={p.scrollEnabled}
+      keyboardShouldPersistTaps="handled"
       {...p.scrollProps}
       onScroll={onScroll}
     >

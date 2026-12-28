@@ -1,7 +1,7 @@
 // Subtitle files next to a video (an add-on's, a Jellyfin server's), listed as x0…xN and turned into WebVTT, and the
 // lines drawn from them or from a player's own tracks. A subtitle file is not the stream: the one-connection rule does
 // not apply to it.
-import { type Fit, type Subtitle, type SubtitleStyle, SUBTITLE_RGB, type Track } from './types';
+import { type Fit, type Size, type Subtitle, type SubtitleStyle, SUBTITLE_RGB, type Track } from './types';
 
 export const SUB_MAX = 5 * 1024 * 1024;
 
@@ -201,8 +201,6 @@ export interface Lines {
 }
 export const NO_LINES: Lines = { first: '', second: '' };
 export const sameLines = (a: Lines, b: Lines): boolean => a.first === b.first && a.second === b.second;
-
-export type Size = { width: number; height: number };
 
 /** The part of the box the picture shows (fit; `natural`: the picture's size, unknown before it plays). */
 function pictureRect(box: Size, fit: Fit, natural?: Size): Size & { x: number; y: number } {

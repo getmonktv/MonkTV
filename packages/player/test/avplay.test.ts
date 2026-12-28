@@ -402,13 +402,17 @@ describe('AVPlay engine', () => {
     });
     const t = setup();
     t.av.tracks = [{ index: 1, type: 'AUDIO', extra_info: '{"language":"ita"}' }];
-    t.av.current = [{ index: 1, type: 'AUDIO', extra_info: '{}' }];
+    t.av.current = [
+      { index: 0, type: 'VIDEO', extra_info: '{"Width":"1920","Height":"800"}' },
+      { index: 1, type: 'AUDIO', extra_info: '{}' },
+    ];
     const p = t.open({ ...film, subtitles: [{ url: 'http://s/a.srt', label: 'A', language: 'en', format: 'srt' }] });
     t.av.ready();
     await p;
     expect(t.events).toContainEqual({
       type: 'state',
       patch: {
+        size: { width: 1920, height: 800 },
         audio: [{ id: '1', label: '', language: 'ita' }],
         text: [{ id: 'x0', label: 'A', language: 'en', from: '' }],
         audioId: '1',

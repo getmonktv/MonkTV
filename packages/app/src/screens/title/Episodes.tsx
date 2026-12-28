@@ -108,7 +108,7 @@ const EpisodeRow = memo(function EpisodeRow({
   const saved = downloadLabel(mine, downloadStrings[lang], lang);
   // Still to air: its day alone, as on a poster ("10 Jan"), beside a calendar.
   const airs = upcomingDate(ep.airDate, lang);
-  const fact = airs ?? (ep.runtime ? formatRuntime(ep.runtime) : '');
+  const fact = airs ?? (ep.runtime ? formatRuntime(ep.runtime, lang) : '');
   // No overview: the air date fills its place.
   const about = ep.overview || (ep.airDate && !airs ? formatShortDate(ep.airDate, lang) : '');
   const pad = u.size(6, 10);

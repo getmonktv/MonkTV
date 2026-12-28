@@ -177,8 +177,8 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   language (`languageTag`: ISO 639-1, 639-2 B and T, 639-3, BCP 47, OpenSubtitles' own codes such as `pob`/`spl`/`zht`
   and two-letter `pb`/`ea`/`sx`, a name such as "English"), its language alone (`languageKey`: what preferences and
   the automatic pick compare) and its name in the app's language (`languageName`). Hermes and old TV engines have no
-  `Intl.DisplayNames`, so nothing uses it: the codes CLDR replaces and the names (en, it) come from CLDR itself,
-  packed into `cldr.ts` by `node scripts/languages.ts` (devDependencies `cldr-core`, `cldr-localenames-full`, pinned;
+  `Intl.DisplayNames`, so nothing uses it: the codes CLDR replaces and the names in every app language come from CLDR itself,
+  packed into `cldr.ts` (English) and `names/<language>.ts` (read by `loadLanguageNames` with the app's own texts) by `node scripts/languages.ts` (devDependencies `cldr-core`, `cldr-localenames-full`, pinned;
   run it after bumping them). Every engine shows the same names, and unit tests see what a phone shows. A tag keeps a
   script only when it is not the language's usual one (`zh-Hant`, `sr-Latn`) and a region only where it reads
   differently (`pt-BR`, `es-419`, `fr-CA`; `en-US` is `en`, `es-ES` is `es`); a region of Chinese says its script.
@@ -782,12 +782,22 @@ did not answer stopped is asked for again after 30 s, then less often, and at on
 ## App
 
 `packages/app/src`: `ui/` (theme, motion and shared components), `nav/` (a stack per section, Back ladder, `useBack`,
-`useKey`, `useLatest`), `i18n/` (`LANGS`, the app languages; `useStrings({ en, it })`), `state/`, `play/`, `live/` (the
+`useKey`, `useLatest`), `i18n/` (the app's languages, below), `state/`, `play/`, `live/` (the
 live-TV layer TV, the player, Search, Browse and Settings share: channel store and guides, rows, grid, Schedule, shared
 cells; not a route), `shell/` (root, menu, routes, screen contract, video box), `screens/<id>/` (one per route). A piece
 two screens need lives in `ui/` (components) or a domain folder (`live/`, `play/`, `state/`). Known exceptions, left for
 later: some screens still import another screen's module (`home/page`, `browse/model`, `title/SourcesSheet`,
 `player/Panels`' SubtitleLook).
+
+**The app's languages** (`packages/app/src/i18n`): English is written beside each screen (`dict('title', { … })` in its
+`strings.ts`, `useStrings(strings)` in the screen); every other language is one file, `langs/<language>.ts`, whose shape
+`Words` (`words.ts`) takes from those English texts, so a text missing in a language does not compile. A file is read
+only when its language is shown (`showLang`: the setting, else the device's), with the player's names of languages;
+until then, and where nothing matches, English. `test/i18n.test.ts` checks that every language keeps each text's
+`{placeholders}`. Numbers, dates and hours: `index.ts`, `Intl` where the device has it, else written by hand (old TV engines).
+`pt` is Brazil's and `zh` the simplified one, also in what is asked of TMDB (`tmdb.ts` `dialect`: a bare `pt` answers
+Portugal's titles). To add a language: `LANGS` and `FILES` (`dict.ts`), its file, `scripts/languages.ts`, and
+`apps/native/locales.ts` (what iPhone and Apple TV ask in their own prompts).
 
 - **Screens** default-export `(props: ScreenProps)` (`shell/screen.ts`): `params`, `saved`, `save(state)` (restore
   state lives in the nav entry) and `top`. Only the top screen is mounted, except with the iOS edge swipe, where the page

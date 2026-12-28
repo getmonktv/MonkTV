@@ -144,6 +144,8 @@ export interface Track {
   matches?: boolean;
 }
 
+export type Size = { width: number; height: number };
+
 export interface PlaybackState {
   status: Status;
   /** Seconds. */
@@ -158,6 +160,9 @@ export interface PlaybackState {
   /** The second subtitle line (Playback.selectText2); absent or null: none. */
   text2Id?: string | null;
   failure?: PlayFailure;
+  /** The size in pixels of the picture now playing, as its decoder says it: the stream's real quality, never probed. A
+   *  playlist of several qualities changes it as it plays. Absent until known, and for sound alone. */
+  size?: Size;
   /** This stream's adjustments (`adjust`): every open starts from NO_ADJUSTMENTS. */
   adjustments: Adjustments;
   /** Live only (0 otherwise): seconds behind the live edge, from the wall clock against the picture's clock since the
@@ -483,7 +488,7 @@ export interface PlayerEntry {
   downloads: Downloads | undefined;
 }
 
-export { languageEndonym, languageKey, languageName, languageTag } from './language';
+export { countryName, languageEndonym, languageKey, languageName, languageTag, loadLanguageNames } from './language';
 export { fetchSubtitle, savedText } from './subtitles';
 
 /** What an HTML media track's `kind` says: captions are for the deaf and hard of hearing; a commentary or a described

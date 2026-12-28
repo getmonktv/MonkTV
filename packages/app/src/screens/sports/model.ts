@@ -17,7 +17,10 @@ import {
 import { kept } from '../../live/grid';
 import { shows, type LiveIndex, type SourceLive } from '../../live/model';
 import { programmeHits, type ProgrammeResult } from '../search/model';
-import { TEAMS_IT } from './names';
+import { loadLanguageNames } from '@monktv/player/types';
+import { currentLang, type Lang } from '../../i18n';
+import { localName } from './names';
+import { strings } from './strings';
 
 const HOUR = 3600;
 const HOUR_MS = 3600_000;
@@ -70,7 +73,7 @@ export function espnDays(from: number, to: number): string[] {
 /** "G. Di Lorenzo" is "Di Lorenzo". */
 export const surname = (name: string): string => name.replace(/^\S{1,3}\.\s+/, '');
 
-/** The names a guide calls a side by, besides ESPN's and TEAMS_IT's: short ones, mostly. Folded. */
+/** The names a guide calls a side by, besides ESPN's and names.ts's: short ones, mostly. Folded. */
 const ALIASES: Readonly<Record<string, readonly string[]>> = {
   internazionale: ['inter'],
   'ac milan': ['milan'],
@@ -96,11 +99,12 @@ const ALIASES: Readonly<Record<string, readonly string[]>> = {
 /** A guide's title for something that is not the game itself as it plays. */
 const NOT_LIVE = /\b(replica|differita|highlights?|sintesi|rewind|repeat|replay|preview|anteprima|magazine)\b/;
 
-/** Every name a guide may use for a side, folded, longest first (the most telling word wins the search). */
-export function sideNames(s: Side): string[] {
+/** Every name a guide may use for a side, folded, longest first (the most telling word wins the search): ESPN's, and
+ *  the app's language's. Italian too, whatever the app's: many who use it in English have Italian guides. */
+export function sideNames(s: Side, lang: Lang = currentLang()): string[] {
   const base = [s.name, s.short].map(foldText);
-  const it = TEAMS_IT[s.name];
-  const all = base.concat(it ? foldText(it) : [], ...base.map((n) => ALIASES[n] ?? []));
+  const local = [localName(s.name, lang), localName(s.name, 'it')].filter((n) => !!n).map((n) => foldText(n!));
+  const all = base.concat(local, ...base.map((n) => ALIASES[n] ?? []));
   return all.filter((n, i) => n.length >= 3 && all.indexOf(n) === i).sort((a, b) => b.length - a.length);
 }
 
@@ -153,6 +157,8 @@ export async function channelsFor(
   now: number,
   signal: AbortSignal,
 ): Promise<ProgrammeResult[]> {
+  // Countries as Italian guides write them (sideNames).
+  await loadLanguageNames('it').catch(() => undefined);
   const out: ProgrammeResult[] = [];
   const seen = new Set<string>();
   for (const q of eventQueries(e)) {
@@ -188,19 +194,23 @@ export function startParts(time: string): { big: string; small?: string } {
   return m ? { big: m[1]!, small: m[2]! } : { big: time };
 }
 
-/** ESPN's clock in Italian: "Halftime" and "HT" are "Intervallo", "End of 3rd" "Fine 3°", "Top 5th" "Alto 5°",
- *  "Lap 31/58" "Giro 31/58"; a minute or a time stays. English as ESPN writes it. */
-export function localClock(clock: string, lang: string): string {
-  if (lang !== 'it') return clock;
-  if (/^(HT|Half ?time)$/i.test(clock)) return 'Intervallo';
-  return clock
-    .replace(/^Top\b/, 'Alto')
-    .replace(/^Bot(tom)?\b/, 'Basso')
-    .replace(/^Mid\b/, 'Metà')
-    .replace(/^End( of)?\b/, 'Fine')
-    .replace(/^Lap\b/, 'Giro')
-    .replace(/^OT\b/, 'Suppl.')
-    .replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1°');
+const CLOCK = {
+  top: /^Top (\S+)/,
+  bottom: /^Bot(?:tom)? (\S+)/,
+  middle: /^Mid (\S+)/,
+  close: /^End (\d\S*)/,
+  end: /^End of (\S+)/,
+};
+/** ESPN's clock in the app's language: "Halftime" and "HT" are "Intervallo", "End of 3rd" "Fine 3°", "Top 5th"
+ *  "Alto 5°", "Lap 31/58" "Giro 31/58"; an inning ("End 5th") and a period ("End of 3rd") have their own words; a minute or a time stays. English as ESPN writes it. */
+export function localClock(clock: string, lang: Lang): string {
+  if (lang === 'en') return clock;
+  const t = strings[lang].clock;
+  if (/^(HT|Half ?time)$/i.test(clock)) return t.half;
+  let out = clock.replace(/^Lap (\S+)/, (_, n: string) => t.lap.replace('{n}', n)).replace(/^OT\b/, t.ot);
+  for (const k of ['top', 'bottom', 'middle', 'close', 'end'] as const)
+    out = out.replace(CLOCK[k], (_, n: string) => t[k].replace('{n}', /^\d+/.exec(n)?.[0] ?? n));
+  return out.replace(/(\d+)(st|nd|rd|th)\b/g, (_, n: string) => t.nth.replace('{n}', n));
 }
 
 const STATE = { in: 0, pre: 1, post: 2 } as const;

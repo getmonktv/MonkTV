@@ -1,12 +1,13 @@
 import { platform } from '@monktv/platform';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { createPlayback } from '../gate';
-import { NO_LINES, type Size } from '../subtitles';
+import { NO_LINES } from '../subtitles';
 import {
   DEFAULT_SUBTITLE_STYLE,
   type Downloads,
   type Pip,
   type Playback,
+  type Size,
   type TrailerProps,
   type VideoSurfaceProps,
   type YouTubeStream,

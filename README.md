@@ -49,6 +49,7 @@ add-ons) and it turns them into one library of movies, series and channels. It d
 - Home rows you choose, from TMDB, MDBList or your add-ons; a watchlist, favourites and your own lists.
 - Stremio add-ons install from their site or from the list in the app; torrents play through your own TorrServer.
 - Profiles, each with its own history and languages, kids profiles and a PIN.
+- In English, Italian, French, Spanish, German, Portuguese (Brazil), Chinese (simplified), Japanese and Korean.
 - One connection: the old stream is closed before the next one opens, since providers count every open stream.
 - No ads, no tracking, no account. Your sources and passwords stay on your device.
 
@@ -136,7 +137,6 @@ and what you saw, even if everything worked. Never paste a playlist link, a serv
 - **An optional MonkTV account**: your profiles, progress, lists and sources in sync on every device you use.
 - **The stores**: App Store, Google Play, Amazon, LG and Samsung, once each build has been tried on real devices.
 - **Windows and Linux** tried on real PCs, and live channels on Hisense TVs.
-- **More languages** than English and Italian.
 
 ## Build it
 

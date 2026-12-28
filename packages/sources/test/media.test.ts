@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   best,
   chipsOf,
+  qualityOf,
   described,
   fromMediaSource,
   fromProbe,
@@ -103,6 +104,15 @@ describe('metadata', () => {
 });
 
 describe('chips and order', () => {
+  it('names a playing picture by its lines, a wide film by its width', () => {
+    expect([qualityOf(3840, 1600), qualityOf(1920, 800), qualityOf(1280, 720), qualityOf(720, 576)]).toEqual([
+      '4K',
+      '1080p',
+      '720p',
+      'SD',
+    ]);
+  });
+
   it('draws chips in one fixed order; metadata wins over the name', () => {
     const c = described(
       { key: 'm:1.mkv', label: 'Film 1080p', sure: true } as Candidate,

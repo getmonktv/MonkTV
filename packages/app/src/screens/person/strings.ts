@@ -1,6 +1,6 @@
-import type { Dict } from '../../i18n';
+import { dict } from '../../i18n/dict';
 
-export const strings: Dict<{
+export const strings = dict<{
   biography: string;
   knownFor: string;
   filmography: string;
@@ -12,43 +12,22 @@ export const strings: Dict<{
   age: { one: string; other: string };
   /** The age a person who died reached. */
   agedAtDeath: { one: string; other: string };
-}> = {
-  en: {
-    biography: 'Biography',
-    knownFor: 'Known for',
-    filmography: 'Filmography',
-    director: 'Director',
-    failed: 'Page not loaded',
-    retry: 'Try again',
-    departments: {
-      Acting: ['Actor', 'Actor'],
-      Directing: ['Director', 'Director'],
-      Writing: ['Writer', 'Writer'],
-      Production: ['Producer', 'Producer'],
-      Sound: ['Composer', 'Composer'],
-      Camera: ['Cinematographer', 'Cinematographer'],
-      Editing: ['Editor', 'Editor'],
-    },
-    age: { one: '{n} year old', other: '{n} years old' },
-    agedAtDeath: { one: 'aged {n}', other: 'aged {n}' },
+}>('person', {
+  biography: 'Biography',
+  knownFor: 'Known for',
+  filmography: 'Filmography',
+  director: 'Director',
+  failed: 'Page not loaded',
+  retry: 'Try again',
+  departments: {
+    Acting: ['Actor', 'Actor'],
+    Directing: ['Director', 'Director'],
+    Writing: ['Writer', 'Writer'],
+    Production: ['Producer', 'Producer'],
+    Sound: ['Composer', 'Composer'],
+    Camera: ['Cinematographer', 'Cinematographer'],
+    Editing: ['Editor', 'Editor'],
   },
-  it: {
-    biography: 'Biografia',
-    knownFor: 'Titoli più noti',
-    filmography: 'Filmografia',
-    director: 'Regia',
-    failed: 'Pagina non caricata',
-    retry: 'Riprova',
-    departments: {
-      Acting: ['Attore', 'Attrice'],
-      Directing: ['Regista', 'Regista'],
-      Writing: ['Sceneggiatore', 'Sceneggiatrice'],
-      Production: ['Produttore', 'Produttrice'],
-      Sound: ['Compositore', 'Compositrice'],
-      Camera: ['Direttore della fotografia', 'Direttrice della fotografia'],
-      Editing: ['Montatore', 'Montatrice'],
-    },
-    age: { one: '{n} anno', other: '{n} anni' },
-    agedAtDeath: { one: '{n} anno', other: '{n} anni' },
-  },
-};
+  age: { one: '{n} year old', other: '{n} years old' },
+  agedAtDeath: { one: 'aged {n}', other: 'aged {n}' },
+});

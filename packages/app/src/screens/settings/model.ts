@@ -12,6 +12,7 @@ import {
   type SourceKind,
 } from '@monktv/sources';
 import type { RowDef } from '@monktv/catalog';
+import { languageName } from '@monktv/player/types';
 import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
 import type { SyncFailure } from '../../state/sources';
 import { groupMatch } from '../../live/model';
@@ -159,8 +160,8 @@ export const noGuide = (s: GuideStatus | undefined): boolean => !!s && !s.guide;
 export const SHIFT_STEPS: readonly number[] = Array.from({ length: 49 }, (_, i) => (i - 24) * 30);
 
 /** "+1 h 30 min", "−30 min", "+2 h"; `none` for 0. */
-export function shiftLabel(minutes: number, none: string): string {
-  return minutes ? (minutes < 0 ? '−' : '+') + formatRuntime(Math.abs(minutes)) : none;
+export function shiftLabel(minutes: number, none: string, lang: Lang): string {
+  return minutes ? (minutes < 0 ? '−' : '+') + formatRuntime(Math.abs(minutes), lang) : none;
 }
 
 /** Focus key and test id of "Add a source". */
@@ -237,7 +238,7 @@ export function filterGroups(rows: readonly GroupRow[], q: string): readonly Gro
 }
 
 /** Languages offered for audio and subtitles (BCP 47 primary tags). */
-export const MEDIA_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt'] as const;
+export const MEDIA_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ja', 'ko'] as const;
 
 /** '' is the device language. */
 export const audioChoice = (s: Pick<Settings, 'audioLanguages'>): string => s.audioLanguages[0] ?? '';
@@ -309,12 +310,11 @@ export function defaultRowName(
     const slug = (def.path.split('/')[1] || def.path).replace(/[-_]+/g, ' ').trim();
     return slug.charAt(0).toUpperCase() + slug.slice(1);
   }
-  const langs: Record<string, string> = strings[lang].langNames;
   const parts = [
     names.provider,
     names.genre,
     def.years ? yearsLabel(def.years, lang) : undefined,
-    def.language ? (langs[def.language] ?? def.language) : undefined,
+    def.language ? (languageName(def.language, lang) ?? def.language) : undefined,
   ].filter((x): x is string => !!x);
   if (!parts.length) return strings[lang].sortedRow[def.type][def.sort];
   // "Comedy" alone could be films or series.

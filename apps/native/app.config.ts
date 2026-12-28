@@ -11,6 +11,7 @@ import {
   withSettingsGradle,
 } from 'expo/config-plugins';
 import { execFileSync } from 'node:child_process';
+import { locales } from './locales.ts';
 import { version } from './package.json';
 
 /** Expo's config, with plugins as Expo applies them (withPlugins): its ExpoConfig type leaves function plugins out. */
@@ -161,6 +162,7 @@ export default (): AppConfig => ({
   // An add-on site's Install button opens a stremio:// link: the app takes it and offers to add the add-on.
   scheme: 'stremio',
   userInterfaceStyle: tv ? 'dark' : 'automatic',
+  locales,
   backgroundColor: NIGHT,
   android: {
     // The mark in its safe circle on the Night tile; the one-colour mark for themed icons (Android 13+).

@@ -3,9 +3,17 @@
 import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { httpError, liveWindow } from './gate';
-import { fetchSubtitle, fileIndex, isFile, type Lines, NO_LINES, sidecarTracks, type Size } from './subtitles';
+import { fetchSubtitle, fileIndex, isFile, type Lines, NO_LINES, sidecarTracks } from './subtitles';
 import { Captions, useLines } from './captions';
-import { type Adjustments, type Controls, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from './types';
+import {
+  type Adjustments,
+  type Controls,
+  type Size,
+  StreamError,
+  SUBTITLE_RGB,
+  type SubtitleStyle,
+  type Track,
+} from './types';
 import type { NativeVideo, VideoProps } from './native/engine';
 
 export interface MpvRef {
@@ -162,6 +170,7 @@ export function Video(
     audio: [] as Track[],
     text: sidecarTracks(s.subtitles),
     audioId: undefined as string | undefined,
+    size: undefined as Size | undefined,
     /** Live: the part of the stream mpv holds. */
     range: undefined as { start: number; end: number } | undefined,
   }));
@@ -339,7 +348,11 @@ export function Video(
       const pic = all.find((t) => t.type === 'video' && t.selected);
       const w = pic?.['demux-w'],
         h = pic?.['demux-h'];
-      if (w && h) setNatural((n) => (n?.width === w && n.height === h ? n : { width: w, height: h }));
+      if (w && h && !(now.size?.width === w && now.size.height === h)) {
+        now.size = { width: w, height: h };
+        setNatural(now.size);
+        ev({ type: 'size', size: now.size });
+      }
       const sel = all.find((t) => t.type === 'audio' && t.selected);
       now.audioId = sel && String(sel.id);
       if (now.loaded) ev({ type: 'tracks', audio: now.audio, text: now.text, audioId: now.audioId });

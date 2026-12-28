@@ -2,12 +2,13 @@
 // opens a dialog with a QR code; the page's server runs only while the dialog is open, and the dialog closes when the
 // phone has sent the fields (they fill the form, the user still confirms on the TV), after 10 minutes, when the app is
 // hidden, or on Back.
+import { dict } from '../i18n/dict';
 import { useEffect, useState, type ReactElement } from 'react';
 import { useLatest } from '../nav/keys';
 import { View } from 'react-native';
 import type { PhoneForm, PhoneSession } from '@monktv/platform/types';
 import { platform } from '../platform';
-import { useStrings, type Dict } from '../i18n';
+import { useStrings } from '../i18n';
 import { shellStrings } from '../shell/strings';
 import { Button } from './Button';
 import { Chip } from './Chip';
@@ -21,7 +22,7 @@ import { useUi } from './theme';
 
 const OPEN_FOR = 10 * 60_000;
 
-const strings: Dict<{
+export const strings = dict<{
   button: string;
   title: string;
   steps: [string, string, string];
@@ -31,38 +32,21 @@ const strings: Dict<{
   nothing: string;
   expired: string;
   page: PhoneForm['texts'];
-}> = {
-  en: {
-    button: 'Type on your phone',
-    title: 'Type on your phone',
-    steps: ['Scan the code', 'Fill it in', 'Tap Send'],
-    network: 'Same network as the TV, no VPN. Page address:',
-    starting: 'Starting…',
-    failed: 'Connect the TV to a network, or type here.',
-    nothing: 'Nothing from the phone',
-    expired: 'Code expired',
-    page: {
-      send: 'Send to the TV',
-      sent: 'Sent',
-      failed: 'Not sent. Open the code on the TV again.',
-    },
+}>('phone', {
+  button: 'Type on your phone',
+  title: 'Type on your phone',
+  steps: ['Scan the code', 'Fill it in', 'Tap Send'],
+  network: 'Same network as the TV, no VPN. Page address:',
+  starting: 'Starting…',
+  failed: 'Connect the TV to a network, or type here.',
+  nothing: 'Nothing from the phone',
+  expired: 'Code expired',
+  page: {
+    send: 'Send to the TV',
+    sent: 'Sent',
+    failed: 'Not sent. Open the code on the TV again.',
   },
-  it: {
-    button: 'Scrivi dal telefono',
-    title: 'Scrivi dal telefono',
-    steps: ['Inquadra il codice', 'Compila', 'Tocca Invia'],
-    network: 'Stessa rete della TV, senza VPN. Indirizzo della pagina:',
-    starting: 'Avvio…',
-    failed: 'Collega la TV alla rete, o scrivi qui.',
-    nothing: 'Nessun dato dal telefono',
-    expired: 'Codice scaduto',
-    page: {
-      send: 'Invia alla TV',
-      sent: 'Inviato',
-      failed: 'Non inviato. Riapri il codice sulla TV.',
-    },
-  },
-};
+});
 
 export interface PhoneInputProps {
   /** The page's title on the phone (the form's). */

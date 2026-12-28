@@ -108,6 +108,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   must fetch it (listed last, never played on its own); a torrent says its seeders.
 - **In each source, the releases in the user's audio language come first** (Settings › Audio language, else the
   device's), then the best picture; a torrent no one seeds comes last, and among the same quality the most seeded.
+- **The player says the real quality** (4K, 1080p, 720p, SD) beside the title or the channel: the playing picture's own,
+  since names are often missing or wrong.
 - **A source's link and sign-in stay readable**: its page opens them in the form they were typed in, filled in (the
   password behind the eye), to change or, on phones, tablets, browsers and the desktop, to copy; an Xtream panel's also
   as one playlist link. A Jellyfin password is not kept, so it is typed again to save a change.
@@ -124,6 +126,8 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 - "Who's watching?" adds profiles too, except when there is a kids profile and every other one has a PIN: then only
   Settings › Profiles does, or a child could make a profile that sees everything.
 - Avatars are MonkTV's own brush drawings.
+- The app speaks the device's language (English, Italian, French, Spanish, German, Brazilian Portuguese, simplified
+  Chinese, Japanese, Korean; English for the others), or the one chosen in Settings › Appearance.
 - Every setting has a clear name in every language, the same in Settings and in the player; a note appears only where
   the name cannot say something the user would not guess.
 

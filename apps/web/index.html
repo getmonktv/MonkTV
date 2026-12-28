@@ -25,6 +25,10 @@
         color: #f2ebdd;
         overflow: hidden;
       }
+      /* Korean breaks lines between words, not inside them. */
+      :lang(ko) {
+        word-break: keep-all;
+      }
       #root {
         display: flex;
         flex-direction: column;

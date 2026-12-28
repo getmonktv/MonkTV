@@ -1,48 +1,34 @@
-// Strings live next to each screen (screens/<name>/strings.ts) as { en: {...}, it: {...} }. The language comes from
-// Settings, else the device; English is the fallback. Numbers, dates and plurals use Intl where the device has it.
+// Texts live next to each screen (screens/<name>/strings.ts) in English, and in langs/<language>.ts in every other one
+// (dict.ts). The language comes from Settings, else the device; English is the fallback. Numbers, dates and plurals use
+// Intl where the device has it.
 import { useStore } from 'zustand';
-import { platform } from '../platform';
-import { settings } from '../state/app';
 import { isoDay } from '../state/user';
+import { dict, localeFor, shown, type Dict, type Lang } from './dict';
 
-/** The app's languages: each one's own name (Settings › App language) and the tag speech recognizers know. */
-export const LANGS = {
-  en: { endonym: 'English', speech: 'en-US' },
-  it: { endonym: 'Italiano', speech: 'it-IT' },
-} as const;
-export type Lang = keyof typeof LANGS;
-const ALL = Object.keys(LANGS) as Lang[];
-
-/** Every language has every key: a missing translation is a type error. */
-export type Dict<T> = { readonly [L in Lang]: T };
-
-function langOf(locale: string | undefined): Lang {
-  const l = (locale || '').toLowerCase().split(/[-_]/)[0];
-  return ALL.indexOf(l as Lang) >= 0 ? (l as Lang) : 'en';
-}
-/** The device's language, fixed for the session (platform.locale never changes): not parsed again on every render. */
-const DEVICE: Lang = langOf(platform.locale);
-/** A language setting: 'auto' is the device's. */
-const resolve = (l: Lang | 'auto'): Lang => (l === 'auto' ? DEVICE : l);
+export { LANGS, type Lang } from './dict';
 
 /** The app language now (outside React). */
-export function currentLang(): Lang {
-  return resolve(settings.getState().language);
-}
+export const currentLang = (): Lang => shown.getState().lang;
+/** The same, as Intl and the catalog want it. */
+export const currentLocale = (): string => localeFor(currentLang());
 
-/** BCP 47 for Intl and the catalog: the device locale when it matches the language (keeps the region), else the language. */
-export function currentLocale(): string {
-  const lang = currentLang();
-  return DEVICE === lang ? platform.locale : lang;
-}
+export const useLang = (): Lang => useStore(shown, (s) => s.lang);
+export const useStrings = <T>(d: Dict<T>): T => d[useLang()];
 
-export function useLang(): Lang {
-  return resolve(useStore(settings, (s) => s.language));
-}
-
-export function useStrings<T>(dict: Dict<T>): T {
-  return dict[useLang()] ?? dict.en;
-}
+/** Units, and durations as the catalog and the player say them. */
+export const units = dict('units', {
+  kb: '{n} KB',
+  mb: '{n} MB',
+  gb: '{n} GB',
+  h: '{h} h',
+  hm: '{h} h {m} min',
+  m: '{m} min',
+  left: '{t} left',
+  /** The same where it starts the line. */
+  leftStarts: '{t} left',
+});
+/** The languages that write decimals with a comma. */
+const COMMA: readonly Lang[] = ['it', 'fr', 'es', 'de', 'pt'];
 
 const hasIntl = typeof Intl !== 'undefined';
 const formats = new Map<string, unknown>();
@@ -69,27 +55,34 @@ export function formatNumber(n: number, lang: Lang, digits = 0): string {
     () => new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
   );
   if (f) return f.format(n);
-  // No Intl: grouped by hand, as the language does (Italian from 10.000 on).
+  // No Intl: grouped by hand, as the language does (Italian and Spanish from 10.000 on).
   const [int, dec] = n.toFixed(digits).split('.') as [string, string | undefined];
+  const comma = COMMA.indexOf(lang) >= 0;
   const grouped =
-    lang === 'it' && int.replace('-', '').length < 5
+    (lang === 'it' || lang === 'es') && int.replace('-', '').length < 5
       ? int
-      : int.replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'it' ? '.' : ',');
-  return dec ? grouped + (lang === 'it' ? ',' : '.') + dec : grouped;
+      : int.replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'fr' ? '\u202f' : comma ? '.' : ',');
+  return dec ? grouped + (comma ? ',' : '.') + dec : grouped;
 }
 
-/** A source's detail ("4.4 Mbps", "12.3 GB") with the language's own decimals. */
-export const localTag = (tag: string, lang: Lang): string =>
-  lang === 'it' ? tag.replace(/^(\d+)\.(\d+) (GB|Mbps)$/, '$1,$2 $3') : tag;
+/** A source's detail ("4.4 Mbps", "12.3 GB") with the language's own decimals and unit. */
+export const localTag = (tag: string, lang: Lang): string => {
+  const m = COMMA.indexOf(lang) >= 0 ? /^(\d+)\.(\d+) (GB|MB|Mbps)$/.exec(tag) : null;
+  return m ? `${m[1]},${m[2]} ${lang === 'fr' ? m[3]!.replace(/B$/, 'o') : m[3]}` : tag;
+};
 
 /** A file's size: "840 MB", "12.3 GB". */
-export const formatSize = (bytes: number, lang: Lang): string =>
-  bytes < 999.5e6 ? `${formatNumber(Math.round(bytes / 1e6), lang)} MB` : `${formatNumber(bytes / 1e9, lang, 1)} GB`;
+export const formatSize = (bytes: number, lang: Lang): string => {
+  const { mb, gb } = units[lang];
+  return bytes < 999.5e6
+    ? mb.replace('{n}', formatNumber(Math.round(bytes / 1e6), lang))
+    : gb.replace('{n}', formatNumber(bytes / 1e9, lang, 1));
+};
 
-/** 'one' or 'other' (the forms English and Italian need). */
+/** 'one' or 'other' (the forms the app's languages need). */
 export function plural(n: number, lang: Lang, forms: { one: string; other: string }): string {
   const rules = intl(`p|${lang}`, () => new Intl.PluralRules(lang));
-  const cat = rules ? (rules.select(n) === 'one' ? 'one' : 'other') : n === 1 ? 'one' : 'other';
+  const cat = rules ? rules.select(n) : n === 1 || (n === 0 && lang === 'fr') ? 'one' : 'other';
   return (cat === 'one' ? forms.one : forms.other).replace('{n}', formatNumber(n, lang));
 }
 
@@ -109,14 +102,21 @@ export function formatTime(epochSeconds: number, lang: Lang): string {
   return f ? f.format(d) : `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/** The parts of a date in our own order and spacing ("Wed 2 Dec", "1° aprile 2027"), whatever the locale's order. */
+/** A date in English and Italian in our own order and spacing ("Wed 2 Dec", "1° aprile 2027"); in the other languages
+ *  as each writes it ("1er avril 2027", "2027年4月1日"), except Portuguese's short ones, which would fill a card
+ *  ("12 mar 2027", not "12 de mar. de 2027"). */
 function dateParts(d: Date, lang: Lang, key: string, opts: Intl.DateTimeFormatOptions, order: string[]): string {
+  const own = lang === 'en' || lang === 'it';
   const f = intl(`${key}|${lang}`, () => {
     const x = new Intl.DateTimeFormat(lang, opts);
-    if (typeof x.formatToParts !== 'function') throw new Error('no formatToParts');
+    if (typeof x.formatToParts !== 'function' && own) throw new Error('no formatToParts');
     return x;
   });
   if (!f) return d.toDateString();
+  if (!own)
+    return lang === 'pt' && opts.month !== 'long'
+      ? f.format(d).replace(/ de /g, ' ').replace(/[.,]/g, '')
+      : f.format(d);
   const p: Record<string, string> = {};
   for (const x of f.formatToParts(d)) if (x.type !== 'literal') p[x.type] = x.value;
   // Italian writes the first day of a month as an ordinal.
@@ -171,16 +171,16 @@ export function formatDay(epochSeconds: number, lang: Lang, size: 'long' | 'shor
 }
 
 /** "1 h 58 min" / "58 min". */
-export function formatRuntime(minutes: number): string {
+export function formatRuntime(minutes: number, lang: Lang): string {
   const h = Math.floor(minutes / 60),
     m = minutes % 60;
-  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+  const u = units[lang];
+  return (h ? (m ? u.hm : u.h) : u.m).replace('{h}', String(h)).replace('{m}', String(m));
 }
 
 /** What is left to watch: "23 min left" / "ancora 23 min" ("Ancora 23 min" where it `starts` the line). */
 export function timeLeft(minutes: number, lang: Lang, starts = false): string {
-  const t = formatRuntime(minutes);
-  return lang === 'it' ? `${starts ? 'Ancora' : 'ancora'} ${t}` : `${t} left`;
+  return units[lang][starts ? 'leftStarts' : 'left'].replace('{t}', formatRuntime(minutes, lang));
 }
 
 /** The hours of a programme: "20:45–21:30". */

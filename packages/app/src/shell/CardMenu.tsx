@@ -3,6 +3,7 @@
 // ticked while on (films: a series is watched episode by episode), Lists (the list picker, over them), and on Continue watching,
 // whose tap plays, playing it from the start, More info (its title page, second in the menu) and taking the title off
 // the row. A tap or OK on the card still opens or plays it, so neither is repeated here.
+import { dict } from '../i18n/dict';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
@@ -11,34 +12,19 @@ import { Line, MenuOverlay, toast, useUi } from '../ui';
 import { useHintToast } from './hints';
 import { ListPicker } from './lists';
 
-const strings = {
-  en: {
-    watchlist: 'Watchlist',
-    added: 'Added to Watchlist',
-    removed: 'Removed from Watchlist',
-    watched: 'Watched',
-    dismiss: 'Remove from here',
-    dismissSaid: 'Remove from Continue watching',
-    startOver: 'Start over',
-    info: 'More info',
-    lists: 'Lists',
-    hint: 'Hold for more options',
-    hintTv: 'Hold OK for more options',
-  },
-  it: {
-    watchlist: 'Da guardare',
-    added: 'Aggiunto a «Da guardare»',
-    removed: 'Tolto da «Da guardare»',
-    watched: 'Visto',
-    dismiss: 'Togli da qui',
-    dismissSaid: 'Togli da Continua a guardare',
-    startOver: 'Dall’inizio',
-    info: 'Altre info',
-    lists: 'Liste',
-    hint: 'Tieni premuto per altre opzioni',
-    hintTv: 'Tieni premuto OK per altre opzioni',
-  },
-};
+export const strings = dict('card', {
+  watchlist: 'Watchlist',
+  added: 'Added to Watchlist',
+  removed: 'Removed from Watchlist',
+  watched: 'Watched',
+  dismiss: 'Remove from here',
+  dismissSaid: 'Remove from Continue watching',
+  startOver: 'Start over',
+  info: 'More info',
+  lists: 'Lists',
+  hint: 'Hold for more options',
+  hintTv: 'Hold OK for more options',
+});
 
 /** The held card's hint, once per profile, the first time a screen with title cards shows (`when`). */
 export function useCardHint(when: boolean): void {

@@ -16,7 +16,7 @@ From `@monktv/platform`:
 
 - `platform`: the device: `isTV`, `lowEnd`, `look`, `locale`, `webSecurity`, `cors`, `fetch`, `kv`, `secrets`, `onKey`
   (newest first; `onKey(h, { layer: true })`: an overlay's, before every other handler), `watchKeys`, visibility and
-  network, `keepAwake`, `immersive`, `rootBack`, images, `setAppearance`, `ready`, and the optional features below
+  network, `keepAwake`, `immersive`, `rootBack`, images, `setAppearance`, `setLanguage`, `ready`, and the optional features below
 - `platform.look`: how the device draws: `idiom`, `material`, `edgeSwipe`, `systemTabs`, and where the system asks
   for them (tvOS) `cardFocus` (a focused card's shadow instead of the ring) and `minText` (the smallest text per role)
 - `Root`: wraps the app: safe area, key delivery, focus engine

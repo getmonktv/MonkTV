@@ -273,7 +273,9 @@ export function createTmdb(key: string, language: string): Provider {
   // BCP 47 may carry a script or a numeric region ('zh-Hant-TW', 'es-419'); TMDB takes only ISO 639-1 + ISO 3166-1.
   const lang = (language.split(/[-_]/)[0] || 'en').toLowerCase();
   const country = regionOf(language) || (lang === 'zh' && /-hant/i.test(language) ? 'TW' : '');
-  const lp = `language=${country ? `${lang}-${country}` : lang}`;
+  // Titles' language. The app's Portuguese is Brazil's: TMDB answers a bare 'pt' with Portugal's.
+  const dialect = country || (lang === 'pt' ? 'BR' : '');
+  const lp = `language=${dialect ? `${lang}-${dialect}` : lang}`;
   const region = country ? `&region=${country}` : '';
   // Where streaming services are looked up: the language's country, else the device's, else the US (TMDB needs one).
   const watch = country || regionOf(platform.locale) || 'US';
@@ -427,7 +429,7 @@ export function createTmdb(key: string, language: string): Provider {
       const all = tr.filter((x) => x.iso_639_1 === l && x.data);
       return (
         (
-          (l === lang && country ? all.find((x) => x.iso_3166_1 === country) : undefined) ||
+          (l === lang && dialect ? all.find((x) => x.iso_3166_1 === dialect) : undefined) ||
           (l === 'en' ? all.find((x) => x.iso_3166_1 === 'US') : undefined) ||
           all[0]
         )?.data || {}

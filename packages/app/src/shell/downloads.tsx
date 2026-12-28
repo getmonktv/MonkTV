@@ -1,8 +1,9 @@
 // A download, wherever it shows (a title's page, its episodes, Sources, the Library): the words of its state, the menu
 // of one, and what a title's page offers. The queue itself is play/downloads.ts.
+import { dict } from '../i18n/dict';
 import { useState, type ReactElement } from 'react';
 import type { Episode, Title } from '@monktv/catalog';
-import { episodeCode, formatNumber, formatSize, useLang, useStrings, type Dict, type Lang } from '../i18n';
+import { episodeCode, formatNumber, formatSize, useLang, useStrings, type Lang } from '../i18n';
 import { downloads, useDownloadsState, useTitleDownloads, type Download, type DownloadStop } from '../play';
 import { settings, stillToAir } from '../state';
 import { Confirm, Line, MenuOverlay } from '../ui';
@@ -36,72 +37,38 @@ interface DownloadStrings {
   delete: string;
 }
 
-export const downloadStrings: Dict<DownloadStrings> = {
-  en: {
-    download: 'Download',
-    downloaded: 'Downloaded',
-    episode: 'Download {ep}',
-    season: 'Download season {n}',
-    queued: 'Queued',
-    waits: { stream: 'Waits while you watch', offline: 'Waits for a connection', wifi: 'Waits for Wi-Fi' },
-    paused: 'Paused',
-    stopped: 'Stopped',
-    starting: 'Starting',
-    of: '{done} of {size}',
-    why: {
-      refused: 'Refused by the provider',
-      'not-found': 'File not found',
-      'not-a-file': 'This source only streams it',
-      network: 'No answer, will try again',
-      'no-space': 'Not enough space',
-      browser: 'The browser cannot download from this source',
-      'no-source': 'No source found',
-      'no-file': 'No file to download',
-      'in-use': 'Account in use on another device',
-    },
-    pause: 'Pause',
-    resume: 'Resume',
-    retry: 'Try again',
-    mobile: 'Use mobile data',
-    info: 'More info',
-    remove: 'Delete download',
-    removeSeries: 'Delete all its episodes',
-    removeSeriesTitle: 'Delete the downloads of {name}?',
-    delete: 'Delete',
+export const downloadStrings = dict<DownloadStrings>('downloads', {
+  download: 'Download',
+  downloaded: 'Downloaded',
+  episode: 'Download {ep}',
+  season: 'Download season {n}',
+  queued: 'Queued',
+  waits: { stream: 'Waits while you watch', offline: 'Waits for a connection', wifi: 'Waits for Wi-Fi' },
+  paused: 'Paused',
+  stopped: 'Stopped',
+  starting: 'Starting',
+  of: '{done} of {size}',
+  why: {
+    refused: 'Refused by the provider',
+    'not-found': 'File not found',
+    'not-a-file': 'This source only streams it',
+    network: 'No answer, will try again',
+    'no-space': 'Not enough space',
+    browser: 'The browser cannot download from this source',
+    'no-source': 'No source found',
+    'no-file': 'No file to download',
+    'in-use': 'Account in use on another device',
   },
-  it: {
-    download: 'Scarica',
-    downloaded: 'Scaricato',
-    episode: 'Scarica {ep}',
-    season: 'Scarica la stagione {n}',
-    queued: 'In coda',
-    waits: { stream: 'Aspetta mentre guardi', offline: 'Aspetta la connessione', wifi: 'Aspetta il Wi-Fi' },
-    paused: 'In pausa',
-    stopped: 'Interrotto',
-    starting: 'Si avvia',
-    of: '{done} di {size}',
-    why: {
-      refused: 'Rifiutato dal provider',
-      'not-found': 'File non trovato',
-      'not-a-file': 'Questa fonte non dà un file',
-      network: 'Nessuna risposta, riproverà',
-      'no-space': 'Spazio insufficiente',
-      browser: 'Il browser non può scaricare da questa fonte',
-      'no-source': 'Nessuna fonte trovata',
-      'no-file': 'Nessun file da scaricare',
-      'in-use': 'Account in uso su un altro dispositivo',
-    },
-    pause: 'Metti in pausa',
-    resume: 'Riprendi',
-    retry: 'Riprova',
-    mobile: 'Usa i dati mobili',
-    info: 'Altre info',
-    remove: 'Elimina download',
-    removeSeries: 'Elimina tutti gli episodi',
-    removeSeriesTitle: 'Eliminare i download di {name}?',
-    delete: 'Elimina',
-  },
-};
+  pause: 'Pause',
+  resume: 'Resume',
+  retry: 'Try again',
+  mobile: 'Use mobile data',
+  info: 'More info',
+  remove: 'Delete download',
+  removeSeries: 'Delete all its episodes',
+  removeSeriesTitle: 'Delete the downloads of {name}?',
+  delete: 'Delete',
+});
 
 /** 0..1, once its size is known. */
 export const downloadFraction = (x: Download): number | undefined =>

@@ -13,6 +13,7 @@ import {
   mock,
   openApp,
   openSection,
+  pictureQuality,
   press,
   pullDown,
   putKv,
@@ -995,7 +996,10 @@ test.describe('TV', () => {
     await expectVideoPlays(page, 1);
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('screen-player')).toBeVisible();
+    // A channel's quality is its picture's own, whatever its name says.
+    await expect(page.getByTestId('player-name')).toContainText(await pictureQuality(page));
     const first = (await page.getByTestId('player-name').innerText()).trim();
+    await shot(page, 'L16-quality', false);
     await resetStats();
     // The new channel's stream answers late: while it opens, the name line is already the new channel's, its logo too.
     await page.route(/\/live\/.*\.(ts|m3u8)/, async (r) => {

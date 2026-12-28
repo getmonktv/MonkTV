@@ -18,6 +18,7 @@ import type {
   SubtitleStyle,
   YouTubeStream,
   Support,
+  Size,
   Track,
   TrailerProps,
   VideoSurfaceProps,
@@ -88,6 +89,13 @@ const json = (v: unknown): Record<string, unknown> => {
   } catch {
     return {};
   }
+};
+/** The playing picture's size. */
+const sizeOf = (playing: AvTrack[]): Size | undefined => {
+  const v = json(playing.find((t) => t.type === 'VIDEO')?.extra_info);
+  const width = Number(v.Width),
+    height = Number(v.Height);
+  return width > 0 && height > 0 ? { width, height } : undefined;
 };
 const str = (o: Record<string, unknown>, k: string): string => (typeof o[k] === 'string' ? (o[k] as string) : '');
 /** A codec or demuxer name as AVPlay gives it, or '' for anything that does not look like one. */
@@ -268,8 +276,11 @@ export function createAvplayEngine(av: AvPlay | undefined) {
   const tracks = (o: Open) => {
     if (!av) return;
     const { audio, text: own } = avTracks(read(() => av.getTotalTrackInfo(), []));
-    const now = read(() => av.getCurrentStreamInfo(), []).find((t) => t.type === 'AUDIO');
+    const playing = read(() => av.getCurrentStreamInfo(), []);
+    const now = playing.find((t) => t.type === 'AUDIO');
+    const size = sizeOf(playing);
     state(o, {
+      ...(size ? { size } : {}),
       audio,
       text: own.concat(sidecarTracks(o.stream.subtitles)),
       ...(now && now.index >= 0 ? { audioId: String(now.index) } : {}),
@@ -438,9 +449,8 @@ export function createAvplayEngine(av: AvPlay | undefined) {
         // An "already connected" video served for a live channel is not caught here yet: AVPlay shows neither its bytes
         // nor its Content-Type, and whether a real live stream reports no length is unmeasured.
         o.ready = true;
-        const info = read(() => av.getCurrentStreamInfo(), []).find((t) => t.type === 'VIDEO');
-        const v = json(info?.extra_info);
-        o.aspect = Number(v.Width) > 0 && Number(v.Height) > 0 ? Number(v.Width) / Number(v.Height) : 0;
+        const size = sizeOf(read(() => av.getCurrentStreamInfo(), []));
+        o.aspect = size ? size.width / size.height : 0;
         show();
         resolve();
         const play = () => {

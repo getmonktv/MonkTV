@@ -16,7 +16,7 @@
 // Channels scope (no filters, no Discover rows); Movies, Series or Anime picked from it search everything again.
 // Remote: Down goes field → scope → recents → filters → results → Also in, Up back; Back goes to the field.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStore } from 'zustand';
 import type { Catalog, MediaType, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
@@ -561,6 +561,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 
   // ── Actions ──
   const leave = useCallback(() => {
+    Keyboard.dismiss();
     const focus = getCurrentFocusKey();
     ruleNow.current.remember(textNow.current, foundNow.current());
     save({
@@ -1008,6 +1009,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           testID={RECENT}
           contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: 4, alignItems: 'center' }}
         >
@@ -1169,7 +1171,14 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       />
     ) : undefined;
   const rowsArea = (
-    <ScrollView ref={scroll} style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      ref={scroll}
+      style={{ flex: 1 }}
+      showsVerticalScrollIndicator={false}
+      // With the keyboard open, a tap on a result opens it and a scroll puts the keyboard away.
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       {u.stacked ? (
         <View
           onLayout={(e) => {

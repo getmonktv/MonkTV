@@ -158,12 +158,12 @@ describe('settings model', () => {
   });
 
   it('labels the guide time shift', () => {
-    expect(shiftLabel(0, 'Nessuno')).toBe('Nessuno');
-    expect(shiftLabel(30, 'None')).toBe('+30 min');
-    expect(shiftLabel(-30, 'None')).toBe('−30 min');
-    expect(shiftLabel(60, 'None')).toBe('+1 h');
-    expect(shiftLabel(90, 'None')).toBe('+1 h 30 min');
-    expect(shiftLabel(-720, 'None')).toBe('−12 h');
+    expect(shiftLabel(0, 'Nessuno', 'en')).toBe('Nessuno');
+    expect(shiftLabel(30, 'None', 'en')).toBe('+30 min');
+    expect(shiftLabel(-30, 'None', 'en')).toBe('−30 min');
+    expect(shiftLabel(60, 'None', 'en')).toBe('+1 h');
+    expect(shiftLabel(90, 'None', 'en')).toBe('+1 h 30 min');
+    expect(shiftLabel(-720, 'None', 'en')).toBe('−12 h');
     expect(SHIFT_STEPS.length).toBe(49);
     expect(SHIFT_STEPS[0]).toBe(-720);
     expect(SHIFT_STEPS[24]).toBe(0);

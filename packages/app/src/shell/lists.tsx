@@ -1,42 +1,27 @@
 // The user's lists on screen (state/lists.ts): "Add to list" (every list, ticked where the title is; a choice adds or
 // takes it off and the picker stays open; New list at the end), the name dialog that makes or renames one, and a list's
 // own menu (Rename, Delete) for the Library. Centred dialogs; sheets on phones.
+import { dict } from '../i18n/dict';
 import { useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
 import { Confirm, Line, MenuOverlay, NameDialog } from '../ui';
 
-const strings = {
-  en: {
-    addTo: 'Add to list',
-    watchlist: 'Watchlist',
-    favourites: 'Favourites',
-    newList: 'New list',
-    name: 'Name',
-    save: 'Save',
-    create: 'Create',
-    rename: 'Rename',
-    renameTitle: 'Rename the list',
-    delete: 'Delete',
-    deleteTitle: 'Delete {name}?',
-    deleteBody: 'Only the list goes: its titles stay in your other lists.',
-  },
-  it: {
-    addTo: 'Aggiungi a una lista',
-    watchlist: 'Da guardare',
-    favourites: 'Preferiti',
-    newList: 'Nuova lista',
-    name: 'Nome',
-    save: 'Salva',
-    create: 'Crea',
-    rename: 'Rinomina',
-    renameTitle: 'Rinomina la lista',
-    delete: 'Elimina',
-    deleteTitle: 'Eliminare {name}?',
-    deleteBody: 'Sparisce solo la lista: i suoi titoli restano nelle altre liste.',
-  },
-};
+export const strings = dict('listMenu', {
+  addTo: 'Add to list',
+  watchlist: 'Watchlist',
+  favourites: 'Favourites',
+  newList: 'New list',
+  name: 'Name',
+  save: 'Save',
+  create: 'Create',
+  rename: 'Rename',
+  renameTitle: 'Rename the list',
+  delete: 'Delete',
+  deleteTitle: 'Delete {name}?',
+  deleteBody: 'Only the list goes: its titles stay in your other lists.',
+});
 
 /** "Add to list" for one title. `id`: the overlay is `<id>-lists`, its lines `<id>-list-<n>` (n: the list's place) and
  *  `<id>-list-new`. */

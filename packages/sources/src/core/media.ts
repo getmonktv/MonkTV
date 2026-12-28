@@ -250,6 +250,9 @@ export function fromMediaSource(ms: J): MediaInfo {
   return out;
 }
 
+/** The quality of a playing picture, named as the chips of a release name it. */
+export const qualityOf = (width: number, height: number): string => resName(stepOf(width, height) ?? 480);
+
 const resName = (r: number): string => (r >= 2160 ? '4K' : r >= 720 ? `${r}p` : 'SD');
 const sizeName = (b: number): string =>
   b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`;

@@ -462,9 +462,14 @@ export function createWebEngine({ pipeline, addOn, controls: own }: Extra = { pi
       on(v, 'pause', report);
       const duration = () =>
         state({ duration: stream.live || run?.lengthless || !isFinite(v.duration) ? 0 : v.duration });
+      const size = () => {
+        if (v.videoWidth) state({ size: { width: v.videoWidth, height: v.videoHeight } });
+      };
+      on(v, 'resize', size); // a playlist's other quality
       on(v, 'loadedmetadata', () => {
         if (loaded || done) return;
         loaded = true;
+        size();
         duration(); // VIDAA's guide lists durationchange as unsupported
         if (stream.startAt && !run) v.currentTime = stream.startAt;
         play(v, () => state({ status: 'paused' })); // autoplay refused: the app resumes after a gesture

@@ -394,6 +394,13 @@ export async function resetStats(): Promise<void> {
 }
 
 /** The <video> plays: its time moves on by at least `seconds`, and the player no longer says it is opening. */
+/** How the player names the quality of the picture now playing. */
+export const pictureQuality = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const h = document.querySelector('video')!.videoHeight;
+    return h >= 2160 ? '4K' : h >= 720 ? `${h}p` : 'SD';
+  });
+
 export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => document.querySelector('video')?.currentTime ?? 0), { timeout: 30_000 })

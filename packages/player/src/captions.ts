@@ -2,8 +2,8 @@
 // cannot take one.
 import { createElement, useEffect, useState, useSyncExternalStore } from 'react';
 import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
-import { FileLine, fileIndex, isFile, type Lines, lineLayout, type Size, subtitleRoom } from './subtitles';
-import { type Fit, SUBTITLE_BOX, SUBTITLE_SHADOW, type SubtitleStyle } from './types';
+import { FileLine, fileIndex, isFile, type Lines, lineLayout, subtitleRoom } from './subtitles';
+import { type Fit, type Size, SUBTITLE_BOX, SUBTITLE_SHADOW, type SubtitleStyle } from './types';
 import type { VideoProps } from './native/engine';
 
 /** Both lines for an engine that shows one track of its own and leaves subtitle files to the app (`files`). */

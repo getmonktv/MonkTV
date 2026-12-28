@@ -6,6 +6,7 @@
 // after a page's name); phones scroll them sideways, those set first, right after Clear (there its × alone).
 import { useRef, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { languageName } from '@monktv/player/types';
 import { useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { useCatalog } from '../../state';
@@ -92,6 +93,7 @@ const isOn = (chip: ReactElement): boolean | undefined => (chip.props as { on?: 
 export function FilterChips(p: FilterChipsProps): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
+  const lang = useLang();
   const { kind, filters: f, onChange, prefix } = p;
   const { genres, certs } = useChoices(kind);
   const year = new Date().getFullYear();
@@ -150,7 +152,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
     ),
     // Films only, where the catalog's country rates them.
     ...(certs.length ? [chip('cert', t.age, f.cert, !!f.cert)] : []),
-    chip('lang', t.languageChip, f.lang ? (t.languages[f.lang] ?? f.lang) : undefined, !!f.lang),
+    chip('lang', t.languageChip, f.lang ? (languageName(f.lang, lang) ?? f.lang) : undefined, !!f.lang),
     chip('hide', t.hideWatched, undefined, !!f.hide, () =>
       onChange(f.hide ? without(f, 'hide') : { ...f, hide: true }),
     ),
@@ -199,6 +201,7 @@ export function FilterChips(p: FilterChipsProps): ReactElement {
           ref={strip}
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: 4 }}
         >
           {type}
@@ -250,6 +253,7 @@ export function FilterDialog({
 }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
+  const lang = useLang();
   const { genres, certs } = useChoices(kind);
   const year = new Date().getFullYear();
   let first: string | undefined;
@@ -349,7 +353,7 @@ export function FilterDialog({
     body = [
       wrap(
         [choice('any', t.any, !f.lang, without(f, 'lang'))].concat(
-          LANGUAGES.map((l) => choice(l, t.languages[l] ?? l, f.lang === l, { ...f, lang: l })),
+          LANGUAGES.map((l) => choice(l, languageName(l, lang) ?? l, f.lang === l, { ...f, lang: l })),
         ),
       ),
     ];

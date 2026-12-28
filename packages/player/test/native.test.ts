@@ -234,6 +234,21 @@ describe('native engine', () => {
     expect(t.playback.state().textId).toBeNull();
   });
 
+  it("the picture's size is the open stream's: the next one starts without it", async () => {
+    const t = await setup();
+    for (const n of [1, 2]) {
+      const r = t.playback.open(async () => ch(n));
+      await tick();
+      await tick();
+      expect(t.playback.state().size).toBeUndefined();
+      const view = t.views.get(`${n}.ts`)!;
+      view.onEvent({ type: 'size', size: { width: 1280, height: 720 } });
+      view.onEvent({ type: 'ready', duration: 0, position: 0, audio: [], text: [] });
+      await r;
+      expect(t.playback.state().size).toEqual({ width: 1280, height: 720 });
+    }
+  });
+
   it('a live stream that ends has dropped', async () => {
     const t = await setup();
     const r = t.playback.open(async () => ch(1));

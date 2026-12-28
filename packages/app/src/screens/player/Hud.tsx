@@ -816,7 +816,7 @@ export const LiveLine = memo(function LiveLine({
         accessibilityLabel={timeLeft(left, lang, true)}
         testID="player-programme-time"
       >
-        {`−${formatRuntime(left)}`}
+        {`−${formatRuntime(left, lang)}`}
       </Text>
     </View>
   );

@@ -231,6 +231,32 @@ test.describe('pages', () => {
     await expect(page.getByTestId('settings-profile-pin-remove')).toHaveCount(0);
   });
 
+  test('SET25. @phone the app changes language at once, and starts in it', async ({ page }) => {
+    await openApp(page);
+    await openSettings(page);
+    await page.getByTestId('settings-go-appearance').click();
+    for (const [endonym, tag, home] of [
+      ['Português (Brasil)', 'pt-BR', 'Início'],
+      ['日本語', 'ja', 'ホーム'],
+    ] as const) {
+      await page.getByTestId('settings-lang').click();
+      await page.getByText(endonym, { exact: true }).last().click();
+      await expect(page.getByTestId('settings-lang')).toContainText(endonym);
+      await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${tag}`));
+      await expect(page.getByTestId('menu-home')).toContainText(home);
+    }
+    await restartWith(page, async () => undefined);
+    await expect(page.getByTestId('menu-home')).toContainText('ホーム');
+    // A film: it has the most buttons.
+    await page.getByTestId('menu-browse').click();
+    await page.getByTestId('card-browse-movie-trending-0').click();
+    // Its widest label, on one line.
+    const label = page.getByTestId('title-download').getByText('ダウンロード');
+    expect((await label.boundingBox())!.height).toBeLessThan(20);
+    await quiet(page);
+    await shot(page, 'SET25-phone-title-ja');
+  });
+
   test('SET23. @phone About: Privacy policy opens the website’s privacy page in the browser', async ({ page }) => {
     await openApp(page);
     await openSettings(page);

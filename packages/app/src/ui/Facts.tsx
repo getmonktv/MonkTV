@@ -3,10 +3,11 @@
 // (genres first), so the line never grows. The rating is IMDb's only, and nothing in the line is replaced: it
 // shows once the detail is there (or after a short wait), fading in, and the badge's place is kept until IMDb answers.
 // The billboard and the title page show the same facts.
+import { dict } from '../i18n/dict';
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
-import { formatNumber, formatRuntime, plural, upcomingDate, useLang, type Dict } from '../i18n';
+import { formatNumber, formatRuntime, plural, upcomingDate, useLang } from '../i18n';
 import { genreName } from '../i18n/genres';
 import { Chip } from './Chip';
 import { Icon } from './Icon';
@@ -14,10 +15,7 @@ import { MotionView, useSettled, useTo } from './motion';
 import { Text } from './Text';
 import { color, font, tabular, motion, useUi } from './theme';
 
-const SEASONS: Dict<{ one: string; other: string }> = {
-  en: { one: '{n} season', other: '{n} seasons' },
-  it: { one: '{n} stagione', other: '{n} stagioni' },
-};
+export const SEASONS = dict<{ one: string; other: string }>('seasons', { one: '{n} season', other: '{n} seasons' });
 
 export const Facts = memo(function Facts({
   title,
@@ -41,7 +39,7 @@ export const Facts = memo(function Facts({
   // Still to come: the day, as a card says it, in the year's place.
   const date = upcomingDate(title.released, lang);
   if (title.year && !date) parts.push(String(title.year));
-  if (detail?.runtime && title.type === 'movie') parts.push(formatRuntime(detail.runtime));
+  if (detail?.runtime && title.type === 'movie') parts.push(formatRuntime(detail.runtime, lang));
   const seasons = (detail?.seasons ?? []).filter((s) => s.number > 0 && s.episodeCount > 0).length;
   if (seasons) parts.push(plural(seasons, lang, SEASONS[lang]));
   const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres).map((g) => genreName(g, lang));

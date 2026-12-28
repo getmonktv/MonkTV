@@ -15,6 +15,7 @@ import {
   type RowDef,
   type Title,
 } from '@monktv/catalog';
+import { languageName } from '@monktv/player/types';
 import { useLang } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav } from '../../nav';
@@ -61,7 +62,7 @@ import { AsideSwitch, FormPage, after } from './controls';
 import { useAddonRows } from '../home/addons';
 import { useHintToast } from '../../shell/hints';
 import { ORDER_HINT, type Go } from './Sources';
-import type { RowLang, SettingsStrings } from './strings';
+import type { SettingsStrings } from './strings';
 
 interface HomeRow {
   id: string;
@@ -276,7 +277,8 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
 
 // ── The row form ──
 
-const ROW_LANGS: readonly RowLang[] = ['it', 'en', 'es', 'fr', 'de', 'ja', 'ko', 'hi', 'zh', 'pt', 'tr'];
+/** Original languages a custom row can filter by (ISO 639-1). */
+const ROW_LANGS: readonly string[] = ['it', 'en', 'es', 'fr', 'de', 'ja', 'ko', 'hi', 'zh', 'pt', 'tr'];
 const SORTS = ['popular', 'rated', 'newest'] as const;
 type Sort = (typeof SORTS)[number];
 const ANY = 'any';
@@ -497,7 +499,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
         })),
     },
     language: {
-      options: [any, ...ROW_LANGS.map((l) => ({ value: l, label: t.langNames[l] }))],
+      options: [any, ...ROW_LANGS.map((l) => ({ value: l, label: languageName(l, lang) ?? l }))],
       value: filters.language ?? ANY,
       onPick: (v) => setFilters((f) => ({ ...f, language: v === ANY ? undefined : v })),
     },
@@ -560,7 +562,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
             {line(
               'language',
               t.language,
-              filters.language ? (t.langNames[filters.language as RowLang] ?? filters.language) : t.any,
+              filters.language ? (languageName(filters.language, lang) ?? filters.language) : t.any,
             )}
             {catalog.region ? line('service', t.service, providerName ?? t.any) : null}
             {line('order', t.order, sortName(t, filters.sort))}
