@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog, Row, Title } from '@monktv/catalog';
-import type { CustomRow } from '../../state/settings';
+import { rowHidden, toggleRow, type CustomRow } from '../../state/settings';
 import {
   OWN_ROWS,
   WALK,
@@ -238,4 +238,12 @@ describe('cachedRows', () => {
     const kept = { a };
     expect(onlyRows(kept, new Set(['a']))).toBe(kept);
   });
+});
+
+it('Sport is off Home until turned on; another row shows until hidden', () => {
+  expect([rowHidden({}, 'sports'), rowHidden({}, 'list')]).toEqual([true, false]);
+  const on = toggleRow({ hidden: ['list'] }, 'sports');
+  expect(on).toEqual({ hidden: ['list'], shown: ['sports'] });
+  expect([rowHidden(on, 'sports'), rowHidden(on, 'list')]).toEqual([false, true]);
+  expect(toggleRow(toggleRow(on, 'sports'), 'list')).toEqual({});
 });

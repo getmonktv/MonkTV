@@ -55,7 +55,7 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   - Results come from ESPN's public scoreboards, asked from the device only while the page shows (a game on: every 30
     seconds). The games show at once; their channels fill in as the guides answer. Guides reach four days ahead, so the
     last days of the row have no channels yet.
-  - Home has a **Sport row** too (after Favourite channels, moved or hidden in Settings like any row), for users with a
+  - Sport stays in its section: a **Sport row on Home** is off until turned on in Settings › Home, for users with a
     source of channels: what plays and what starts within 12 hours, the followed teams' games first, then those the
     user's channels air; OK does as in Sport.
 

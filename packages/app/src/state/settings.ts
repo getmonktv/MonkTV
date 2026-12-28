@@ -82,6 +82,22 @@ export interface HomePrefs {
   custom?: CustomRow[];
   /** Rows the user hid from Home (built-in ones and add-ons' lists). */
   hidden?: string[];
+  /** Rows off until asked for (`OFF_ROWS`) that the user turned on. */
+  shown?: string[];
+}
+
+/** Home's rows that show only once turned on in Settings: Sport has its own section. */
+const OFF_ROWS: readonly string[] = ['sports'];
+
+export const rowHidden = (home: HomePrefs, id: string): boolean =>
+  OFF_ROWS.includes(id) ? !home.shown?.includes(id) : !!home.hidden?.includes(id);
+
+/** Home's prefs once a row is hidden, or shown again. */
+export function toggleRow(home: HomePrefs, id: string): HomePrefs {
+  const key = OFF_ROWS.includes(id) ? 'shown' : 'hidden';
+  const { [key]: was = [], ...rest } = home;
+  const now = was.includes(id) ? was.filter((x) => x !== id) : was.concat(id);
+  return now.length ? { ...rest, [key]: now } : rest;
 }
 
 /** Rows of the user's own, at most. */

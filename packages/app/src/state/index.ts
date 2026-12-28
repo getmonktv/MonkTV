@@ -40,7 +40,16 @@ export {
   cancelProfile,
   isAdding,
 } from './app';
-export { MAX_CUSTOM, moveName, type CustomRow, type HomePrefs, type OpenGroups, type Settings } from './settings';
+export {
+  MAX_CUSTOM,
+  moveName,
+  rowHidden,
+  toggleRow,
+  type CustomRow,
+  type HomePrefs,
+  type OpenGroups,
+  type Settings,
+} from './settings';
 export { minutesLeft, stillToAir, titleKey, type ContinueEntry, type UserEntry } from './user';
 export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { canPlay, playable } from './sources';

@@ -423,11 +423,18 @@ test.describe('TV size', () => {
     await expect.poll(() => focusedTestId(page)).toBe('card-home-continue-1');
   });
 
-  test("H15. Sport's row: the games on now and to come, the one the user's guide airs first with its channel; OK plays it, a game no guide names opens its page", async ({
+  test("H15. Sport's row, off until Settings turns it on: the games on now and to come, the one the user's guide airs first with its channel; OK plays it, a game no guide names opens its page", async ({
     page,
   }) => {
     await openApp(page);
     await addPanel(page);
+    await openHomeRows(page);
+    const line = rowLine(page, /Sport$/);
+    await expect(line).toHaveCount(1);
+    const on = page.getByTestId(`${await line.getAttribute('data-testid')}-on`);
+    await expect(on).toHaveAttribute('aria-checked', 'false');
+    await on.click();
+    await expect(on).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('menu-home').click();
     const row = page.getByTestId('row-sports');
     await expect(row).toBeVisible({ timeout: 30_000 });

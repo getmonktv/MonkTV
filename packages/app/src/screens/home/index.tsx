@@ -25,6 +25,7 @@ import { platform } from '../../platform';
 import {
   canPlay,
   recentHeroes,
+  rowHidden,
   shownList,
   sources,
   useAvailable,
@@ -177,12 +178,13 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const addonRows = useAddonRows();
   const addons = useMemo(() => new Map(addonRows.map((r) => [r.id, r])), [addonRows]);
   const addonsNow = useLatest(addons);
-  const order = useMemo(() => {
-    const hidden = home.hidden ?? [];
-    return homeOrder(builtInRows(catalog).concat([...addons.keys()]), home.custom ?? [], home.order).filter(
-      (e) => hidden.indexOf(e.id) < 0,
-    );
-  }, [catalog, addons, home]);
+  const order = useMemo(
+    () =>
+      homeOrder(builtInRows(catalog).concat([...addons.keys()]), home.custom ?? [], home.order).filter(
+        (e) => !rowHidden(home, e.id),
+      ),
+    [catalog, addons, home],
+  );
 
   // ── Streaming services, asked once per catalog ──
   const [services, setServices] = useState(() => ({ catalog, list: servicesOf.get(catalog) }));

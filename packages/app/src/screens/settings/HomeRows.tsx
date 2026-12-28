@@ -18,7 +18,17 @@ import {
 import { useLang } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav } from '../../nav';
-import { MAX_CUSTOM, moveName, settings, useCatalog, useSettings, type CustomRow, type HomePrefs } from '../../state';
+import {
+  MAX_CUSTOM,
+  moveName,
+  rowHidden,
+  settings,
+  toggleRow,
+  useCatalog,
+  useSettings,
+  type CustomRow,
+  type HomePrefs,
+} from '../../state';
 import {
   font,
   Button,
@@ -78,12 +88,11 @@ export function useHomeRows(): HomeRow[] {
       [SERVICES_ROW, h.services],
     ]);
     for (const r of rows.concat(addons)) names.set(r.id, rowTitle(r, lang));
-    const hidden = home.hidden ?? [];
     return homeOrder(builtInRows(catalog).concat(addons.map((r) => r.id)), home.custom ?? [], home.order).map((e) => ({
       id: e.id,
       name: e.custom ? e.custom.name : names.get(e.id)!,
       custom: !!e.custom,
-      hidden: hidden.indexOf(e.id) >= 0,
+      hidden: rowHidden(home, e.id),
     }));
   }, [lang, catalog, home, addons]);
 }
@@ -147,11 +156,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
     saveHome({ order });
     after(() => void setFocus(`home-row-${order.indexOf(r.id)}`));
   };
-  const toggle = (r: HomeRow): void => {
-    const was = settings.getState().home.hidden ?? [];
-    const hidden = r.hidden ? was.filter((x) => x !== r.id) : was.concat(r.id);
-    saveHome({ hidden: hidden.length ? hidden : undefined });
-  };
+  const toggle = (r: HomeRow): void => settings.update({ home: toggleRow(settings.getState().home, r.id) });
   const remove = (r: HomeRow): void => {
     const home = settings.getState().home;
     saveHome({

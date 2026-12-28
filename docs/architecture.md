@@ -603,7 +603,7 @@ versions.
     ~400 KB, asked on open and every minute while the game plays); the others' numbers are in the day's answer. A part
     is one stop of the remote (`Stop`: focus and no press), in pieces when taller than most of the screen. `spots`
     places a line-up: the keeper at the goal, the others in the formation's lines by how far up their position plays.
-  - Home's Sport row (an own row, `OWN_ROWS`) uses the same day and channels, searched once its keys rest. Both start
+  - Home's Sport row (an own row, off until turned on: `rowHidden`) uses the same day and channels, searched once its keys rest. Both start
     the live data (`startLive`) themselves: the guides are not loaded until something needs them.
   - The mock serves these answers around the real clock (`tests/iptv-mock`, `espnEvents`); its guide airs the live game,
     and last evening's cup game on a channel with an archive.
