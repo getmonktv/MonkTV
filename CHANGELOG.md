@@ -2,6 +2,15 @@
 
 <!-- releases -->
 
+## [0.4.3-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.2-alpha...v0.4.3-alpha) - 2026-12-28
+
+- Sport is no longer a row on Home: it stays in its own section, and who wants the row turns it on in Settings › Home by @orls0xF ([2544fdd](https://github.com/getmonktv/MonkTV/commit/2544fdd30af2ced5f17cb8691c853b3106f24a29))
+- In Sport, the row of sports stays the same whatever is chosen: one press goes from a sport to another, and its competitions come in a second row under it by @orls0xF ([77c4830](https://github.com/getmonktv/MonkTV/commit/77c4830bd5b6318561e27ce4697f854ed8d2af7d))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.4.2-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.1-alpha...v0.4.2-alpha) - 2026-12-28
 
 - The Mac's file joins a release as soon as it is ready, without waiting for the iPhone and Apple TV ones by @orls0xF ([2db64af](https://github.com/getmonktv/MonkTV/commit/2db64af74082d8aacf58234b0e9dadd826329605))
