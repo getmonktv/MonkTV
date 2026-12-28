@@ -207,6 +207,7 @@ export interface SettingsStrings {
   // About
   version: string;
   privacyPolicy: string;
+  communityPage: string;
   catalogSection: string;
   tmdbKey: string;
   tmdbBuiltIn: string;
@@ -536,6 +537,7 @@ export const strings = dict<SettingsStrings>('settings', {
   },
   version: 'Version {v}',
   privacyPolicy: 'Privacy policy',
+  communityPage: 'Community',
   catalogSection: 'Catalogue',
   tmdbKey: 'TMDB key',
   tmdbBuiltIn: 'Built-in',

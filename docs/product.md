@@ -142,8 +142,8 @@ dark, vermilion only for Play, pressed and live. Details in `docs/design.md`; th
 To release: GitHub › Actions › release › Run workflow, with the version (`gh workflow run release.yml -f version=0.2.0`).
 `.github/workflows/release.yml` checks the code, writes the version in every build and the changelog, tags, builds and
 publishes. The changelog is each commit's first sentence (up to a semicolon) since the last release, with its author
-(`cliff.toml`), so that sentence is written for users; commits that start with README, Docs, docs/, Store or CI are left
-out.
+(`cliff.toml`), so that sentence is written for users; the GitHub Release's text also ends with a link to r/MonkTV, which
+is in Settings › About too. Commits that start with README, Docs, docs/, Store or CI are left out.
 
 Every release has a file for every device. A Tizen package is signed with the owners' certificates and Fire TV is built
 with Amazon's SDK, both by hand. Each release is the latest one (never a pre-release, whatever its name says), so the

@@ -975,6 +975,7 @@ export default {
     },
     version: 'バージョン{v}',
     privacyPolicy: 'プライバシーポリシー',
+    communityPage: 'コミュニティ',
     catalogSection: 'カタログ',
     tmdbKey: 'TMDBキー',
     tmdbBuiltIn: '内蔵',

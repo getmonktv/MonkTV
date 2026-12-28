@@ -257,7 +257,7 @@ test.describe('pages', () => {
     await shot(page, 'SET25-phone-title-ja');
   });
 
-  test('SET23. @phone About: Privacy policy opens the website’s privacy page in the browser', async ({ page }) => {
+  test('SET23. @phone About: Privacy policy and Community open their pages in the browser', async ({ page }) => {
     await openApp(page);
     await openSettings(page);
     await page.getByTestId('settings-go-about').click();
@@ -267,6 +267,9 @@ test.describe('pages', () => {
     const asked = page.context().waitForEvent('request', (r) => r.url().includes('getmonktv.github.io'));
     await page.getByTestId('settings-privacy').click();
     expect((await asked).url()).toBe('https://getmonktv.github.io/website/privacy/');
+    const community = page.context().waitForEvent('request', (r) => r.url().includes('reddit.com'));
+    await page.getByTestId('settings-community').click();
+    expect((await community).url()).toBe('https://www.reddit.com/r/MonkTV/');
     await expect(page.getByTestId('settings-about')).toBeVisible();
   });
 });

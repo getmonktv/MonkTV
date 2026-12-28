@@ -970,6 +970,7 @@ export default {
     },
     version: 'Versión {v}',
     privacyPolicy: 'Política de privacidad',
+    communityPage: 'Comunidad',
     catalogSection: 'Catálogo',
     tmdbKey: 'Clave de TMDB',
     tmdbBuiltIn: 'Integrada',

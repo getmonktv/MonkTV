@@ -24,7 +24,8 @@
   <a href="#get-it">Get it</a> ·
   <a href="#build-it">Build it</a> ·
   <a href="docs/architecture.md">How it works</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="CONTRIBUTING.md">Contribute</a> ·
+  <a href="https://www.reddit.com/r/MonkTV/">Community</a>
 </p>
 
 <p align="center">
@@ -131,6 +132,8 @@ yet. You can also [build it](#build-it) yourself.
 
 If you try MonkTV on a device, [open an issue](https://github.com/getmonktv/MonkTV/issues/new/choose) with its model
 and what you saw, even if everything worked. Never paste a playlist link, a server address or a password.
+
+Questions, ideas and news: [r/MonkTV](https://www.reddit.com/r/MonkTV/) on Reddit.
 
 ## Roadmap
 

@@ -971,6 +971,7 @@ export default {
     },
     version: 'Versione {v}',
     privacyPolicy: 'Informativa sulla privacy',
+    communityPage: 'Community',
     catalogSection: 'Catalogo',
     tmdbKey: 'Chiave TMDB',
     tmdbBuiltIn: 'Inclusa',

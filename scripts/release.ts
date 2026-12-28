@@ -3,7 +3,7 @@
 // on a clone. Run by .github/workflows/release.yml, with GITHUB_TOKEN (the authors' @handles) and NOTES (the file that
 // takes the section alone, the GitHub Release's text).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -41,7 +41,11 @@ const cliff = (...args: string[]): void => {
   const all = ['dlx', 'git-cliff@2.14.2', ...offline, '--unreleased', '--tag', tag, ...args];
   execFileSync('pnpm', all, { cwd: root, stdio: 'inherit' });
 };
-if (process.env.NOTES) cliff('--strip', 'all', '--output', process.env.NOTES);
+if (process.env.NOTES) {
+  cliff('--strip', 'all', '--output', process.env.NOTES);
+  const community = '[r/MonkTV](https://www.reddit.com/r/MonkTV/)';
+  appendFileSync(process.env.NOTES, `\nTried it? Tell us on which device, and what you would add: ${community}\n`);
+}
 cliff('--prepend', 'CHANGELOG.md');
 const oxfmt = resolve(root, 'node_modules/.bin/oxfmt');
 if (existsSync(oxfmt)) execFileSync(oxfmt, ['CHANGELOG.md'], { cwd: root, stdio: 'inherit' });

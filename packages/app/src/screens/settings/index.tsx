@@ -697,13 +697,42 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
 /** The privacy page on the website, in the app's language (the stores want it reachable from inside the app). */
 const privacyUrl = (lang: Lang): string => `https://getmonktv.github.io/website/${lang === 'it' ? 'it/' : ''}privacy/`;
 
+const COMMUNITY = 'https://www.reddit.com/r/MonkTV/';
+
+/** A page on the web. A TV has no browser to hand it to: its address goes to the phone as a QR code. */
+function PageLine({ id, label, value, url }: { id: string; label: string; value?: string; url: string }): ReactElement {
+  const u = useUi();
+  const [qr, setQr] = useState(false);
+  return (
+    <>
+      <Line
+        label={label}
+        value={value}
+        chevron
+        focusKey={`settings-${id}`}
+        testID={`settings-${id}`}
+        onPress={() => (platform.isTV ? setQr(true) : void Linking.openURL(url).catch(() => undefined))}
+      />
+      {qr ? (
+        <Dialog title={label} focusKey={`${id}-dialog`} onClose={() => setQr(false)} testID={`${id}-dialog`}>
+          <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
+            <QrCode text={url} side={u.size(160, 240)} label={label} testID={`${id}-qr`} />
+          </View>
+          <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
+            {url.replace('https://', '')}
+          </Text>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
 function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const u = useUi();
   const catalog = useCatalog();
   const own = useSettings((s) => s.tmdbKey);
-  const privacy = privacyUrl(useLang());
+  const lang = useLang();
   const [open, setOpen] = useState(false);
-  const [qr, setQr] = useState(false);
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
   return (
     <View testID="settings-about">
@@ -713,14 +742,8 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       <Text variant="heading" style={{ marginBottom: u.size(12, 24) }}>
         {t.version.replace('{v}', VERSION)}
       </Text>
-      <Line
-        label={t.privacyPolicy}
-        chevron
-        focusKey="settings-privacy"
-        testID="settings-privacy"
-        // A TV has no browser to hand the page to: its address goes to the phone as a QR code.
-        onPress={() => (platform.isTV ? setQr(true) : void Linking.openURL(privacy).catch(() => undefined))}
-      />
+      <PageLine id="privacy" label={t.privacyPolicy} url={privacyUrl(lang)} />
+      <PageLine id="community" label={t.communityPage} value="r/MonkTV" url={COMMUNITY} />
       <Section label={t.catalogSection} />
       <Line
         label={t.tmdbKey}
@@ -739,16 +762,6 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
         {[t.licenceList, ...licences].join('\n')}
       </Text>
       {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
-      {qr ? (
-        <Dialog title={t.privacyPolicy} focusKey="privacy-dialog" onClose={() => setQr(false)} testID="privacy-dialog">
-          <View style={{ alignItems: 'center', marginBottom: u.size(12, 24) }}>
-            <QrCode text={privacy} side={u.size(160, 240)} label={t.privacyPolicy} testID="privacy-qr" />
-          </View>
-          <Text variant="body" tone="ash" style={{ textAlign: 'center' }}>
-            {privacy.replace('https://', '')}
-          </Text>
-        </Dialog>
-      ) : null}
     </View>
   );
 }

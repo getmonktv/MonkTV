@@ -305,7 +305,9 @@ test("V8. Settings by a TV's remote: a section's rows are one block, a focused r
   await shot(page, 'V8-settings-block-last');
 });
 
-test('V9. About by a remote: Privacy policy shows the page as a QR code; Back closes it', async ({ page }) => {
+test('V9. About by a remote: Privacy policy and Community show their pages as a QR code; Back closes it', async ({
+  page,
+}) => {
   await openApp(page, '/');
   await openSection(page, 'settings');
   await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
@@ -320,6 +322,13 @@ test('V9. About by a remote: Privacy policy shows the page as a QR code; Back cl
   await remote(page, BACK, 1, 500);
   await expect(page.getByTestId('privacy-dialog')).toHaveCount(0);
   expect(await focusedTestId(page)).toBe('settings-privacy');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('settings-community');
+  await press(page, 'Enter', 1, 500);
+  await expect(page.getByTestId('community-dialog')).toContainText('reddit.com/r/MonkTV');
+  await shot(page, 'V9-community-qr');
+  await remote(page, BACK, 1, 500);
+  expect(await focusedTestId(page)).toBe('settings-community');
 });
 
 test('V10. a TV pointer: hover takes the focus and shows it, rows stay put and turn by their arrows, OK and its click press once, a key hides the pointer and a move brings it back', async ({
