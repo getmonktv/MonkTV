@@ -55,7 +55,7 @@ import {
   type CardShape,
   useChrome,
 } from '../../ui';
-import { showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { refocus, showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { ContinueMenu, useContinueCards } from '../../shell/continue';
 import { useAddonRows } from './addons';
@@ -142,6 +142,13 @@ function visitOf(
   const pages = heroPages(pool, pick);
   visitHeroes.set(catalog, pages);
   return pages;
+}
+
+/** A card that left its row: the row, the card's place, the row's. */
+interface Gone {
+  row: string;
+  pos: number;
+  at: number;
 }
 
 export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved>): ReactElement {
@@ -705,9 +712,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     onLongPressItem(m[1]!, Number(m[2]));
     return true;
   });
-  const refocus = useRef<{ row: string; pos: number; at: number } | undefined>(undefined);
+  const gone = useRef<Gone | undefined>(undefined);
   const removed = useCallback(() => {
-    if (actions?.remote) refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
+    if (actions?.remote) gone.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
   }, [actions, ids]);
   const playEntry = useCallback(
     (e: ContinueEntry, fromStart: boolean) => startTitle(e.title!, e, fromStart),
@@ -721,20 +728,19 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     [leave],
   );
   const onAction = useCallback(
-    (what: 'watchlist' | 'watched' | 'lists') => {
-      // Off the Watchlist: its row loses the card.
-      if (actions?.remote && actions.row === 'list' && what === 'watchlist')
-        refocus.current = { row: 'list', pos: actions.pos, at: ids.indexOf('list') };
+    (what: 'watched' | 'lists') => {
+      // Off the Watchlist: its row lost the card while its lists showed.
+      if (actions?.remote && actions.row === 'list' && what === 'lists') {
+        const from = { row: 'list', pos: actions.pos, at: ids.indexOf('list') };
+        refocus('home-card', () => keyAfter.current(from));
+      }
       // A film marked watched leaves Continue watching.
       if (actions?.remote && actions.row === 'continue' && what === 'watched' && actions.title.type === 'movie')
-        refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
+        gone.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
     },
     [actions, ids],
   );
-  useEffect(() => {
-    const r = refocus.current;
-    if (!r) return;
-    refocus.current = undefined;
+  const keyAfter = useLatest((r: Gone): string => {
     let to = 'home-play';
     const left = r.row === 'continue' ? contItems.length : mineItems.length;
     if (left) to = `home-${r.row}-${Math.min(r.pos, left - 1)}`;
@@ -745,6 +751,13 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       const i = near.find((k) => mounted.has(k) && !!blocks[k]!.items?.length);
       if (i !== undefined) to = `row-${blocks[i]!.id}`;
     }
+    return to;
+  });
+  useEffect(() => {
+    const r = gone.current;
+    if (!r) return;
+    gone.current = undefined;
+    const to = keyAfter.current(r);
     if (doesFocusableExist(to)) void setFocus(to);
   }, [contItems, mineItems, blocks, mounted]);
   const onEndReached = useCallback(
@@ -882,7 +895,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       {pull.cue}
       {actions?.entry ? (
         <ContinueMenu
-          id="home"
+          id="home-card"
           entry={actions.entry}
           play={playEntry}
           open={openEntry}
@@ -891,7 +904,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           onRemove={removed}
         />
       ) : actions ? (
-        <CardMenu id="home" title={actions.title} onClose={() => setActions(undefined)} onDone={onAction} />
+        <CardMenu id="home-card" title={actions.title} onClose={() => setActions(undefined)} onDone={onAction} />
       ) : null}
     </View>
   );

@@ -33,11 +33,13 @@ export function usePullSearch(o: {
   leave?(): void;
   /** What covers the page's top (Browse's words): the cue shows under it. Default: the status bar. */
   below?: number | undefined;
+  /** A page pushed over its section's root that pulls as the root does (the Library's lists). */
+  within?: boolean;
 }): { handlers: object; area(el: ReactElement): ReactElement; cue: ReactElement | null } {
   const { u, top: inset } = useFrame();
   const t = useStrings(shellStrings);
   const pushed = usePushed();
-  const on = u.stacked && !u.tv && o.top && !pushed && !!platform.usePullDown;
+  const on = u.stacked && !u.tv && o.top && (!pushed || !!o.within) && !!platform.usePullDown;
   const [armed, setArmed] = useState(false);
   const { leave } = o;
   const onArm = useCallback((a: boolean) => {

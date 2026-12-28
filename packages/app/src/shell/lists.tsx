@@ -1,15 +1,17 @@
-// The user's lists on screen (state/lists.ts): "Add to list" (every list, ticked where the title is; a choice adds or
-// takes it off and the picker stays open; New list at the end), the name dialog that makes or renames one, and a list's
+// The user's lists on screen (state/lists.ts): Save, the one action that keeps a title, and what it opens (every list,
+// ticked where the title is; a choice adds or takes it off and the picker stays open; New list at the end), the name dialog that makes or renames one, and a list's
 // own menu (Rename, Delete) for the Library. Centred dialogs; sheets on phones.
 import { dict } from '../i18n/dict';
 import { useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { FAVOURITES, lists, useLists, useUser, WATCHLIST, type ListInfo } from '../state';
-import { Confirm, Line, MenuOverlay, NameDialog } from '../ui';
+import { Confirm, Line, MenuOverlay, NameDialog, type IconName } from '../ui';
 
 export const strings = dict('listMenu', {
-  addTo: 'Add to list',
+  addTo: 'Save to',
+  keep: 'Save',
+  kept: 'Saved',
   watchlist: 'Watchlist',
   favourites: 'Favourites',
   newList: 'New list',
@@ -23,14 +25,26 @@ export const strings = dict('listMenu', {
   deleteBody: 'Only the list goes: its titles stay in your other lists.',
 });
 
-/** "Add to list" for one title. `id`: the overlay is `<id>-lists`, its lines `<id>-list-<n>` (n: the list's place) and
+/** Save, as every title says it: on once a list has it. */
+export function useSave(id: string): { icon: IconName; label: string; on: boolean } {
+  const t = useStrings(strings);
+  const watch = useUser((s) => !!s.entries[id]?.fav);
+  const listed = useLists((s) => s.lists.some((l) => l.items.some((x) => x.title.id === id)));
+  const on = watch || listed;
+  return { icon: on ? 'bookmark-on' : 'bookmark', label: on ? t.kept : t.keep, on };
+}
+
+/** The lists Save opens, for one title. `id`: the overlay is `<id>-lists`, its lines `<id>-list-<n>` (n: the list's place) and
  *  `<id>-list-new`. */
 export function ListPicker({ id, title, onClose }: { id: string; title: Title; onClose(): void }): ReactElement {
   const t = useStrings(strings);
   // Every list, re-rendering when one changes (the Watchlist with the user data).
   useLists((s) => s.lists);
   useUser((s) => s.entries[title.id]?.fav);
-  const all = lists.all();
+  // The order it opened with (a tick would bring its list first, under the finger); one made here goes last.
+  const [order] = useState(() => new Map(lists.all().map((l, i) => [l.id, i])));
+  const at = (l: ListInfo): number => order.get(l.id) ?? order.size;
+  const all = lists.all().sort((a, b) => at(a) - at(b));
   const [making, setMaking] = useState(false);
   return (
     <>

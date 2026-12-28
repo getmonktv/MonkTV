@@ -4,6 +4,7 @@
 // held. On a TV its focused poster can open at rest into a wide card, and in the Cards layout its focused large poster
 // into a 16:9 card that plays the trailer (Card, `opens`); there every row keeps room under its cards for what the
 // focused row says of its title (`footer`).
+import { formatNumber, useLang } from '../i18n';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
@@ -15,7 +16,7 @@ import { Icon } from './Icon';
 import { MotionView, Pulse, Skel, useFrom, useLift } from './motion';
 import { noteScroll, useInView } from './Poster';
 import { Pressable, Ring, doesFocusableExist, getCurrentFocusKey, setFocus, useNextChild, usePress } from './press';
-import { font, color, motion, themed, useUi, veil, type Ui } from './theme';
+import { font, color, motion, tabular, themed, useUi, veil, type Ui } from './theme';
 import { SideArrows, useSideArrows } from './SideArrows';
 import { Text } from './Text';
 
@@ -41,6 +42,7 @@ export const rowHeight = (u: Ui, shape: CardShape, headed = true): number =>
 
 const styles = themed((u) => ({
   head: { height: headH(u), justifyContent: 'flex-end' as const },
+  title: { flexDirection: 'row' as const, alignItems: 'center' as const, alignSelf: 'flex-start' as const },
   rail: { paddingTop: railPad(u), paddingBottom: railPad(u) },
   railLarge: { paddingTop: railPad(u, 'card'), paddingBottom: railPad(u, 'card') },
   skeleton: { flexDirection: 'row' as const, overflow: 'hidden' as const },
@@ -139,6 +141,10 @@ export interface RowProps {
   trailer?: { id: string; ids: readonly string[] } | undefined;
   /** Large posters: what shows under the cards (the focused row's title), in room every such row keeps. */
   footer?: ReactNode;
+  /** How many titles the whole list has, beside the heading. */
+  count?: number;
+  /** The heading opens the whole list, for a finger or a mouse (a remote has the last tile). */
+  onTitle?(rowId: string): void;
   /** A last tile that opens the row's whole list, at position `items.length`. */
   viewAll?: { label: string; onPress(rowId: string): void };
 }
@@ -182,6 +188,7 @@ const ViewAll = memo(function ViewAll({
       testID={`card-${focusKey}`}
       style={{
         width: art.width,
+        alignSelf: 'flex-start',
         marginRight: u.gap,
         marginLeft: shape === 'top10' ? cardSize(u, shape).width - art.width : 0,
       }}
@@ -390,20 +397,55 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       ) : null}
     </ScrollView>
   ) : null;
+  const { count: total, onTitle } = p;
+  const lang = useLang();
+  const name = (
+    <Text
+      variant="heading"
+      numberOfLines={1}
+      accessibilityRole="header"
+      tone={u.tv && p.active === false ? 'ash' : 'bone'}
+      style={[{ flexShrink: 1 }, shape === 'card' ? font('500') : undefined]}
+    >
+      {title}
+    </Text>
+  );
+  const more = (
+    <>
+      {total === undefined ? null : (
+        <Text variant="body" tone="ash" style={[tabular, { marginLeft: u.size(8, 14) }]}>
+          {formatNumber(total, lang)}
+        </Text>
+      )}
+      {onTitle && !u.tv ? (
+        <View style={{ marginLeft: u.size(2, 6) }}>
+          <Icon name="chevron-right" size={u.size(18, 28)} color={color.ash} />
+        </View>
+      ) : null}
+    </>
+  );
   return (
     <FocusContext.Provider value={focusKey}>
       <View ref={ref} style={{ height: rowHeight(u, shape, !!title) }} testID={`row-${id}`}>
         {title ? (
-          <View style={[st.head, { paddingLeft: inset }]}>
-            <Text
-              variant="heading"
-              numberOfLines={1}
-              accessibilityRole="header"
-              tone={u.tv && p.active === false ? 'ash' : 'bone'}
-              style={shape === 'card' ? font('500') : undefined}
-            >
-              {title}
-            </Text>
+          <View style={[st.head, { paddingLeft: inset, paddingRight: inset }]}>
+            {onTitle && !u.tv ? (
+              <Pressable
+                onPress={() => onTitle(id)}
+                accessibilityRole="button"
+                accessibilityLabel={title}
+                testID={`row-${id}-all`}
+                style={st.title}
+              >
+                {name}
+                {more}
+              </Pressable>
+            ) : (
+              <View style={st.title}>
+                {name}
+                {more}
+              </View>
+            )}
           </View>
         ) : null}
         {cards ? (

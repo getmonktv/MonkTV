@@ -36,6 +36,10 @@ export default function SystemTabs(p: TabsProps): ReactNode {
   );
   const request = useMemo(() => ({ selectedScreenKey: p.selected, baseProvenance: base }), [p.selected, base]);
   const search = p.tabs.find((t) => t.search)?.id;
+  const appearance = useMemo(() => {
+    const badge = { tabBarItemBadgeBackgroundColor: p.tint };
+    return { stacked: { normal: badge, selected: badge } };
+  }, [p.tint]);
   const ios = useMemo(
     () => ({
       tabBarTintColor: p.tint,
@@ -62,11 +66,14 @@ export default function SystemTabs(p: TabsProps): ReactNode {
           tabBarItemTestID={t.testID}
           tabBarItemAccessibilityLabel={t.label}
           specialEffects={EFFECTS}
+          // No digit: a dot in the tint (an empty string is no badge at all).
+          badgeValue={t.dot ? ' ' : undefined}
           ios={{
             // The search tab: the system's magnifier item (UISearchTab), detached at the bar's end.
             ...(t.search
               ? { systemItem: 'search' as const, role: 'search' as const }
               : { icon: { type: 'sfSymbol' as const, name: t.symbol } }),
+            standardAppearance: appearance,
             // The app keeps clear of the bars itself (React Native's 'never'); UIKit's 'automatic' would add them twice.
             overrideScrollViewContentInsetAdjustmentBehavior: false,
           }}

@@ -38,6 +38,7 @@ import {
   useAvailable,
   user,
 } from '../../state';
+import { useDownloads } from '../../play';
 import { liveChoice, nowSec, playLive, startLive, useLive, useNow } from '../../live/data';
 import {
   matchGroups,
@@ -479,10 +480,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     return f ? (m: ChannelMatch) => f(m.row.source.entry.id, m.row.channel.group) : undefined;
   }, [scope]);
   const channels = useMemo(() => scopeChannels(channelsFound, inCat).slice(0, CHANNEL_LIMIT), [channelsFound, inCat]);
-  // My library: the titles of Continue watching and the user's lists whose name has every word typed (as the Library's
-  // own filter did).
+  // My library: the titles of Continue watching, the downloads and the user's lists whose name has every word typed.
   const entries = useUser((s) => s.entries);
   const stored = useLists((s) => s.lists);
+  const kept = useDownloads();
   const libraryHits = useMemo(() => {
     if (!query) return NONE;
     const seen = new Set<string>();
@@ -493,11 +494,12 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       mine.push(x);
     };
     for (const e of user.continueWatching(Infinity)) add(e.title!);
+    for (const x of kept) add(x.title);
     for (const id of [WATCHLIST, FAVOURITES].concat(stored.map((l) => l.id)))
       for (const x of userLists.titles(id)) add(x);
     return libraryMatches(query, mine);
     // `entries`: Continue watching and the Watchlist follow the user data.
-  }, [query, entries, stored]);
+  }, [query, entries, stored, kept]);
   const searchingChannels = !!query && !none && (!live.data.loaded || !chans || chans.q !== query);
   const categories = useMemo(
     () =>

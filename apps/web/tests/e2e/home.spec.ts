@@ -123,18 +123,18 @@ test.describe('phone', () => {
     let name = '';
     await restartWith(page, async () => (name = await seedContinue(page)));
     await holdTouch(page, 'card-home-continue-0');
-    const sheet = page.getByTestId('home-actions');
+    const sheet = page.getByTestId('home-card-actions');
     await expect(sheet).toContainText(name);
     const lines = await sheet
       .locator('[data-testid^="home-"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(lines.filter((x) => x !== 'home-actions' && x !== 'home-actions-panel').slice(0, 2)).toEqual([
-      'home-restart',
-      'home-details',
+    expect(lines.filter((x) => x !== 'home-card-actions' && x !== 'home-card-actions-panel').slice(0, 2)).toEqual([
+      'home-card-restart',
+      'home-card-details',
     ]);
-    await expect(page.getByTestId('home-details')).toContainText('More info');
+    await expect(page.getByTestId('home-card-details')).toContainText('More info');
     await shot(page, 'H10-phone-actions');
-    await page.getByTestId('home-details').click();
+    await page.getByTestId('home-card-details').click();
     await expect(page.getByTestId('title-name')).toContainText(name);
     await expect(page.getByTestId('title-season-2')).toHaveAttribute('aria-selected', 'true');
     await shot(page, 'H10-phone-info');
@@ -347,7 +347,7 @@ test.describe('phone', () => {
     await card.dispatchEvent('touchcancel', { touches: [], targetTouches: [], changedTouches: [t] });
     await expect(seal).toHaveCount(0);
     await expect(page.getByTestId('screen-home')).toBeVisible();
-    await expect(page.getByTestId('home-actions')).toHaveCount(0);
+    await expect(page.getByTestId('home-card-actions')).toHaveCount(0);
   });
 });
 
@@ -368,12 +368,12 @@ test.describe('TV size', () => {
     // A short OK still plays (here: no source yet).
     await press(page, 'Enter');
     await expect(page.getByText('Add a source first')).toBeVisible();
-    await expect(page.getByTestId('home-actions')).toHaveCount(0);
+    await expect(page.getByTestId('home-card-actions')).toHaveCount(0);
     // Held: the actions, with the focus on Remove. Back closes them and keeps the title.
     await holdOk(page);
-    const sheet = page.getByTestId('home-actions');
+    const sheet = page.getByTestId('home-card-actions');
     await expect(sheet).toContainText(names.series);
-    expect(await focusedTestId(page)).toBe('home-dismiss');
+    expect(await focusedTestId(page)).toBe('home-card-dismiss');
     await shot(page, 'H9-tv-actions');
     await press(page, 'Escape');
     await expect(sheet).toHaveCount(0);
@@ -381,7 +381,7 @@ test.describe('TV size', () => {
     await expect(row).toContainText(names.series);
     // Removed: the film takes its place and the focus.
     await holdOk(page);
-    await expect(page.getByTestId('home-dismiss')).toBeVisible();
+    await expect(page.getByTestId('home-card-dismiss')).toBeVisible();
     await press(page, 'Enter');
     await expect(sheet).toHaveCount(0);
     await expect(row).not.toContainText(names.series);
@@ -390,7 +390,7 @@ test.describe('TV size', () => {
     await shot(page, 'H9-tv-removed');
     // The last one, a film half watched: Start over is offered too. The row goes, the focus moves to the row below.
     await holdOk(page);
-    await expect(page.getByTestId('home-restart')).toBeVisible();
+    await expect(page.getByTestId('home-card-restart')).toBeVisible();
     await press(page, 'Enter');
     await expect(row).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toMatch(/^card-home-(?!continue)[\w-]+-0$/);
@@ -411,10 +411,11 @@ test.describe('TV size', () => {
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('card-home-continue-1');
     await press(page, 'm', 1, 400);
-    await expect(page.getByTestId('home-actions')).toContainText(names.film);
-    await expect(page.getByTestId('home-details')).toBeVisible();
-    for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'home-details'; i++) await press(page, 'ArrowUp', 1, 200);
-    expect(await focusedTestId(page)).toBe('home-details');
+    await expect(page.getByTestId('home-card-actions')).toContainText(names.film);
+    await expect(page.getByTestId('home-card-details')).toBeVisible();
+    for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'home-card-details'; i++)
+      await press(page, 'ArrowUp', 1, 200);
+    expect(await focusedTestId(page)).toBe('home-card-details');
     await shot(page, 'H11-tv-info-focused');
     await press(page, 'Enter', 1, 600);
     await expect(page.getByTestId('title-name')).toContainText(names.film);
@@ -486,11 +487,11 @@ test.describe('TV size', () => {
     await expect.poll(() => seal.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
     await shot(page, 'H14-tv-top10-pressed', false);
     expect(await next.boundingBox()).toEqual(before);
-    await expect(page.getByTestId('home-actions')).toBeVisible();
+    await expect(page.getByTestId('home-card-actions')).toBeVisible();
     await expect(seal).toHaveCount(0);
     await page.keyboard.up('Enter');
     await press(page, 'Escape', 1, 400);
-    await expect(page.getByTestId('home-actions')).toHaveCount(0);
+    await expect(page.getByTestId('home-card-actions')).toHaveCount(0);
     expect(await focusedTestId(page)).toBe('card-home-top10-movie-0');
     // A short OK: sealed while down, plain from its release, which opens the title.
     await page.keyboard.down('Enter');

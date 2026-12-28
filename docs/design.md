@@ -585,7 +585,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   line2 at rest, text focused · the ring round the field and its line, 20 px / 12 pt clear of the type on each side
   and 8 / 4 above and below (the type has no padding of its own), no fill flip (as cards), on TVs and with a
   keyboard; none on touch. Its error is a body line in the text colour under the line, nudged in (Wrong PIN's).
-- **Progress** (resume, sync, Up Next): text-coloured fill with `cap.svg` on line2.
+- **Progress** (resume, sync, Up Next, a download): text-coloured fill with `cap.svg` on line2. In a Line, between the
+  label and the note. A button whose work has a measure (Download) wears a ring instead: a 2 pt line2 circle round its
+  icon, filled in the text colour from the top, and its label is the percent.
 - **Seek bar**: on the bottom scrim; Paper on line2, buffered Paper 35 % · the knob (focused only): a round Seal disc,
   4 px Paper edge, no tilt, the time above it. **Live progress**: Paper fill, a 5 px Seal tick at now. **Back to
   live**: raised · solid, ring.
@@ -663,8 +665,6 @@ What each component adds to that model (rest · focus · selected; pressed and d
   big (bold tabular, a quarter of the art's height; "112–108" a size down) between the two crests, and under it the
   minute, the "PM" or the session; Live as the live chip; the caption is the sides over the competition · the channel
   that airs it.
-- **List cover** (Library › Lists): the art of its newest title with the list's name and how many titles it holds in the
-  scrim band; one or two flat plates (raised, line2 edge) peek above it as a stack, never shadows or turns.
 - **Pull-to-search cue**: a washHi disc with a line2 edge, the search icon in text colour.
 - **Reorder row**: a band of its list's block (Group), its number a Seal number (28 pt / 48 px) · held: sealed, the row
   washHi with all four corners rounded, over the others (×1.02 and a Seal edge under a finger): it lifts out of the
@@ -677,7 +677,7 @@ What each component adds to that model (rest · focus · selected; pressed and d
   `bare`: no square at rest (a Top 10 numeral, which its card draws): pressed, the Seal box fills the rank's visible
   part (0.86 of it, 4 pt / 8 px clear of the poster), the numeral hidden. Only for what plays now or what is pressed
   (One red): never for a chosen language, season or filter.
-- **Library Spotlight, CoverCard and WideCell**: card rules. **Looks tiles** (ThemePage, LayoutTiles): card rules; chosen: a
+- **Library Spotlight and WideCell**: card rules. **Looks tiles** (ThemePage, LayoutTiles): card rules; chosen: a
   1.5 px text edge.
 - **Skeleton**: raised boxes, one pulse per group.
 
@@ -715,27 +715,38 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Card menus** (a held card, a held OK or the Menu key): a sheet on phones, a centred dialog elsewhere, titled with
   the title's name and year ("Dune · 2021"); what the card's tap does is not repeated. A Continue watching card (Home's row, the Library's
   section), whose tap plays: Start over (when it resumes), More info (the info icon and the billboard's words; second in
-  the menu; the title page complete, a series' on that episode's season), Watchlist, Watched (films), Lists, Remove
-  from here (focused first on a remote). Watchlist and Watched keep their name and are ticked while on. Every other
-  title card, whose tap opens the title page:
-  Watchlist, Watched, Lists. Search's results have no menu. Back from what the menu opened comes to the held
+  the menu; the title page complete, a series' on that episode's season), Save, Watched (films), Remove
+  from here (focused first on a remote). Watched keeps its name and is ticked while on. Every other
+  title card, whose tap opens the title page: Save, Watched. Search's results have no menu. Back from what the menu opened comes to the held
   card.
-- **Library**: the sections Watching, Watchlist, Favourites, Lists and, where the device keeps files, Downloads as a
-  Segmented, which on a phone scrolls sideways when it is wider than the screen, the chosen one always whole in view; it
-  opens on Continue watching (on Downloads with no network), and the nav entry keeps the section, the list and the card.
-  Downloads is a list of rows (the 16:9 art, the name, one line: "1.2 GB of 2.9 GB", "Waits for Wi-Fi", why it
-  stopped) under a line with the space used and free and Manage; a tap plays a whole file and opens
-  the menu of another (Pause or Resume, More info, Delete), as holding does. Continue watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are
-  the user's. Continue watching is every title in progress, the most recent first, drawn as Home's row: 16:9 cards
-  (`WideCell`, card rules) with the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a
-  held card has Home's menu; no filters (its order is the point); empty: its own quiet line ("Nothing to continue").
-  Home keeps its row. The other sections have two chips, Type and Sort, as Browse's. An open list has its name, a pencil
-  for its menu (Rename, Delete) and, but on a TV, the way back.
+- **Save** is the one way to keep a title, the same on its page and in a card's menu: a bookmark that opens "Save to",
+  every list at once with a tick on those that hold it (Watchlist first, Favourites, the user's, New list). While a
+  list holds the title the bookmark is filled and says Saved. The Watchlist never has a button of its own beside it.
+- **Library**: one page of rows, each drawn as Home's: Continue watching, Downloads (where the device keeps files), then
+  the lists, the Watchlist, Favourites and the user's told apart by nothing but their name. A row's heading has how many
+  titles it holds and a chevron: it opens the row's page (on a remote, the View all tile at its end). Only rows with
+  something in them show; New list and the user's empty lists are lines under them, and a Library with nothing at all
+  is one empty state. No tabs.
+  - **However much it holds** the page stays short: a row shows the first 30, its page draws only what is in view, and
+    of the user's lists the five used last have a row, the others a line with their name and count. The user's lists
+    go by last use everywhere (the Library, "Save to"), never moving while they are looked at.
+  - **A row's page** has its name, the way back and, for a list, the chips Type and Sort, as Browse's; the user's own
+    lists a pencil too (Rename, Delete). Continue watching has no filters (its order is the point). It closes by itself
+    when its last title goes; a list of the user's stays.
+  - Continue watching is every title in progress, the most recent first: 16:9 cards (`WideCell`, card rules) with the
+    progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a held card has Home's menu.
+  - Downloads is a card per title (a series once, "2 episodes") with the progress on the art. Its page is a list of
+    titles too: a series with several episodes has a chevron and how many are whole ("3/20") and opens a page of its
+    own, their rows under its name (the 16:9 art, the name, one line: "1.2 GB of 2.9 GB", "Waits for Wi-Fi", why it stopped, over a progress bar)
+    under a line with the space used and free and Manage; a tap plays a whole file and opens the menu of another
+    (Pause or Resume, More info, Delete), as holding does.
+- **A download shows wherever it is**: on the title page the button's ring and percent and, under the actions, a line
+  with the size, the bar and "Library › Downloads", which opens it; the episode's own line; the Library's row; and a dot
+  on Library in the menu while anything downloads.
 - **Hide unavailable** (Settings › Sources, a switch under the Play order, parted from it, once there is a source, "Hide unavailable titles"; per
   profile, off by default, on every device): catalog lists leave out the titles the device knows none of the sources
   has, wherever titles show (Home's rows and billboard, Movies and Series with View all and the filtered grid, Search
-  and Discover, a person, a service, the title page's saga and More like this), never the Library, My list or Continue
-  watching. A list keeps its skeleton until its titles are known, then shows without them: no card appears and then
+  and Discover, a person, a service, the title page's saga and More like this), never the Library. A list keeps its skeleton until its titles are known, then shows without them: no card appears and then
   goes, nothing moves under the focus; a row left empty is not shown; a grid loads pages until the view is full.
   Titles a source cannot tell about from the device (an add-on, a server, no source yet, before a first sync) stay.
 - **Sources sheet** (title page, the player's Sources panel): one group per source in the
@@ -833,9 +844,9 @@ What each component adds to that model (rest · focus · selected; pressed and d
   only; its chip shows once something is typed): the switch stays, the filters and Discover rows go. Movies, Series or Anime picked from Channels
   search everything again.
 - **Pull down to search** (phones): a section's page pulled down from its top searches inside it (the only way in that
-  scopes it): every page of a section's root, empty or not (an empty Library tab, My lists, a TV category's channels
-  or guide), with the device's own overscroll (iOS's rubber band and a tick at the threshold, Android's stretch).
-  Never in a pushed page, the player, a sheet or a dialog, and no search field or button at the top of pages. TVs and
+  scopes it): every page of a section's root, empty or not (an empty Library, a TV category's channels
+  or guide) and the pages of the Library's rows, with the device's own overscroll (iOS's rubber band and a tick at the threshold, Android's stretch).
+  Never in another pushed page, the player, a sheet or a dialog, and no search field or button at the top of pages. TVs and
   wide screens have no pull-down: their Search is everything's. The keyboard opens with it. Told once.
 
 ## Interaction

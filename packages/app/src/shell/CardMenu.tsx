@@ -1,6 +1,6 @@
 // A title card's actions: a finger or OK held on a card, or the remote's Menu key, opens them over Home's rows and the
-// Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Watchlist and Watched, each
-// ticked while on (films: a series is watched episode by episode), Lists (the list picker, over them), and on Continue watching,
+// Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Save (the lists, over them), Watched,
+// ticked while on (films: a series is watched episode by episode), and on Continue watching,
 // whose tap plays, playing it from the start, More info (its title page, second in the menu) and taking the title off
 // the row. A tap or OK on the card still opens or plays it, so neither is repeated here.
 import { dict } from '../i18n/dict';
@@ -8,20 +8,16 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
 import { lookupHas, useUser, user } from '../state';
-import { Line, MenuOverlay, toast, useUi } from '../ui';
+import { Line, MenuOverlay, useUi } from '../ui';
 import { useHintToast } from './hints';
-import { ListPicker } from './lists';
+import { ListPicker, useSave } from './lists';
 
 export const strings = dict('card', {
-  watchlist: 'Watchlist',
-  added: 'Added to Watchlist',
-  removed: 'Removed from Watchlist',
   watched: 'Watched',
   dismiss: 'Remove from here',
   dismissSaid: 'Remove from Continue watching',
   startOver: 'Start over',
   info: 'More info',
-  lists: 'Lists',
   hint: 'Hold for more options',
   hintTv: 'Hold OK for more options',
 });
@@ -33,8 +29,8 @@ export function useCardHint(when: boolean): void {
   useHintToast('home-hold', u.tv ? t.hintTv : t.hint, when);
 }
 
-/** `id`: the overlay is `<id>-actions`, its lines `<id>-restart`, `<id>-details`, `<id>-watchlist`, `<id>-watched`,
- *  `<id>-dismiss`, `<id>-add-list` (then the picker is `<id>-lists`, see ListPicker). `onDismiss`: a Continue watching
+/** `id`: the overlay is `<id>-actions`, its lines `<id>-restart`, `<id>-details`, `<id>-save` (then the picker is
+ *  `<id>-lists`, see ListPicker), `<id>-watched`, `<id>-dismiss`. `onDismiss`: a Continue watching
  *  card (its line has the focus first). `onStartOver`: one that resumes (the title page's Play resumes too; this is the
  *  way to the start). `onInfo`: a card whose tap plays (Continue watching): its title page, after the way to play. */
 export function CardMenu({
@@ -52,14 +48,13 @@ export function CardMenu({
   onDismiss?(): void;
   onStartOver?(): void;
   onInfo?(): void;
-  /** After a change (the Watchlist, watched, the lists once the picker closes), so the screen can move the focus from
+  /** After a change (watched, the lists once the picker closes), so the screen can move the focus from
    *  a card that left its row. */
-  onDone?(what: 'watchlist' | 'watched' | 'lists'): void;
+  onDone?(what: 'watched' | 'lists'): void;
 }): ReactElement {
   const t = useStrings(strings);
-  const entry = useUser((s) => s.entries[title.id]);
-  const fav = !!entry?.fav;
-  const watched = !!entry?.watched;
+  const watched = useUser((s) => !!s.entries[title.id]?.watched);
+  const save = useSave(title.id);
   const [picking, setPicking] = useState(false);
   // A held card (touch): whether a source has it, asking the sources that must be asked too, while the menu is open.
   useEffect(() => {
@@ -113,16 +108,12 @@ export function CardMenu({
           />
         ) : null}
         <Line
-          icon={fav ? 'bookmark-on' : 'bookmark'}
-          label={t.watchlist}
-          selected={fav}
-          focusKey={`${id}-watchlist`}
-          testID={`${id}-watchlist`}
-          onPress={() => {
-            onClose();
-            toast(user.toggleFavourite(title.id, { title }) ? t.added : t.removed);
-            onDone?.('watchlist');
-          }}
+          icon={save.icon}
+          label={save.label}
+          chevron
+          focusKey={`${id}-save`}
+          testID={`${id}-save`}
+          onPress={() => setPicking(true)}
         />
         {title.type === 'movie' ? (
           <Line
@@ -138,13 +129,6 @@ export function CardMenu({
             }}
           />
         ) : null}
-        <Line
-          icon="list-add"
-          label={t.lists}
-          focusKey={`${id}-add-list`}
-          testID={`${id}-add-list`}
-          onPress={() => setPicking(true)}
-        />
         {onDismiss ? (
           <Line
             icon="close"

@@ -10,6 +10,7 @@ import { Icon, type IconName } from './Icon';
 import { MotionView, moves, useFrom, useLift, useTo } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
 import { buttonLook } from './Button';
+import { ProgressRing } from './Progress';
 import { font, motion, themed, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
@@ -32,6 +33,8 @@ const styles = themed((u) => ({
     borderRadius: u.px(24),
   },
   keyIcon: u.px(40),
+  keyGlyph: { alignItems: 'center' as const, justifyContent: 'center' as const },
+  keyRing: u.px(64),
   keyLabel: {
     marginLeft: u.px(16),
     fontSize: u.px(24),
@@ -90,6 +93,8 @@ export interface ActionProps {
   testID: string;
   /** A toggle that is on (Watched, Watchlist): the caller passes its "on" icon and label. */
   on?: boolean;
+  /** 0..1: what it started goes on (a download): a ring around its icon. */
+  progress?: number;
   /** Nothing to do here (no trailer, an episode still to air): text2, still focusable, a press does nothing. */
   off?: boolean;
   /** It starts watching (Play, Resume): the Play glyph, a Seal fill under the focus. An icon 'play' implies it. */
@@ -112,6 +117,7 @@ export const ActionButton = memo(function ActionButton({
   focusKey,
   testID,
   on,
+  progress,
   off,
   play,
 }: ActionProps): ReactElement {
@@ -172,7 +178,8 @@ export const ActionButton = memo(function ActionButton({
         ]}
       />
       {/* A view of its own: a bare svg paints under the fill on the DOM. */}
-      <View>
+      <View style={st.keyGlyph}>
+        {progress === undefined ? null : <ProgressRing value={progress} size={st.keyRing} color={fg} />}
         <Icon name={watch && !off ? 'seal' : icon} size={st.keyIcon} color={glyph} />
       </View>
       {open ? (
@@ -250,6 +257,7 @@ export const ActionTile = memo(function ActionTile({
   focusKey,
   testID,
   on,
+  progress,
   off,
 }: ActionProps): ReactElement {
   const u = useUi();
@@ -280,6 +288,7 @@ export const ActionTile = memo(function ActionTile({
       style={[st.tile, moved as object]}
     >
       <View style={[st.disc, { backgroundColor: off ? p.card : on ? p.solid : p.wash }]}>
+        {progress === undefined ? null : <ProgressRing value={progress} size={st.disc.width} color={p.bone} />}
         <Icon name={icon} size={st.tileIcon} color={off ? p.ash : on ? p.onSolid : p.bone} />
       </View>
       <Text variant="caption" tone={on && !off ? 'bone' : 'ash'} numberOfLines={2} style={st.tileLabel}>

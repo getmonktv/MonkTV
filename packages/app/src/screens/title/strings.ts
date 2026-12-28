@@ -20,10 +20,7 @@ export interface TitleStrings {
   continueEpisode: string;
   sources: string;
   watched: string;
-  addWatchlist: string;
-  addToList: string;
   /** The same on a touch tile, whose words fit one line. */
-  lists: string;
   streamsOn: string;
   justWatch: string;
   /** {n}: the season number. */
@@ -76,9 +73,6 @@ export const strings = dict<TitleStrings>('title', {
   continueEpisode: 'Resume {ep}',
   sources: 'Sources',
   watched: 'Watched',
-  addWatchlist: 'Watchlist',
-  addToList: 'Add to list',
-  lists: 'Lists',
   streamsOn: 'Streams on {names}',
   justWatch: 'Data: JustWatch',
   season: 'Season {n}',

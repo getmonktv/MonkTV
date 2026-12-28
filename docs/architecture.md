@@ -321,7 +321,9 @@ file, one per platform). A download counts as a stream, so the queue is part of 
 `release()` when the player closes; a saved file opens through the same `playback.open` with `saved`, which needs no
 network, takes no tab slot and leaves the download running. A download asks for its link as Play does (after a sync has
 stopped, with the account check) and goes to another file only when one is not there or is no file. What a server that
-did not answer stopped is asked for again after 30 s, then less often, and at once when the network changes.
+did not answer stopped is asked for again after 30 s, then less often, and at once when the network changes. Screens
+read it through `shell/downloads.tsx` (`sumDownloads`: a title's files as one; the words for each state) and
+`useDownloading` (whether anything downloads: the menu's dot, `Tab.dot` on the system's bar).
 
 - Writers go on from the byte reached (`Range`), send a panel one redirect per file as films do, and never take a
   playlist or a page for a film. A file counts as whole only when its length says so.
@@ -731,23 +733,28 @@ did not answer stopped is asked for again after 30 s, then less often, and at on
   the kit's created `pe` (`ui/theme.ts`), as the menu, the player and the guide do.
 - **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
-  are Settings' Home rows). "Lists" (`shell/lists.tsx`) ticks every list holding the
-  title and stays open; from the title page and the card actions.
-- **Library** (`screens/library`): Continue watching (first, the section it opens on), Watchlist, Favourites and My
-  lists (covers; held or Menu: Rename, Delete). No request. Continue watching is `user.continueWatching(Infinity)`
-  drawn as Home's row (`shell/continue.tsx`: its cards, `ContinueMenu`; `ui` `WideCell` in the grid); a tap plays
-  (`useStartTitle`). Sort and Movies / Series work on the other sections' titles (`model.ts`); they live in the nav
+  are Settings' Home rows). "Save to" (`shell/lists.tsx`: `ListPicker`, and
+  `useSave`, the button's icon and word) ticks every list holding the title and stays open; from the title page and the
+  card actions.
+- **Library** (`screens/library`): a page of rows (`index.tsx`), each `ui/Row` with `count` and `onTitle`, at most 30
+  cards; the user's lists past the fifth (`lists.all()` gives them by last use) are lines. The heading and View all push `shelf` (`shelf.tsx`, param `id`: `continue`, `downloads`, `watchlist`,
+  `favourites` or a list's id; `title`: one series' downloads; `names.ts` has the fixed ones' names), one page for all of them, which leaves by itself
+  once it holds nothing (never a list of the user's). No request. Continue watching is
+  `user.continueWatching(Infinity)` drawn as Home's row (`shell/continue.tsx`: its cards, `ContinueMenu`; `ui`
+  `WideCell` in the grid); a tap plays (`useStartTitle`). Sort and Movies / Series (`model.ts`) live in the shelf's nav
   entry. Its search is Search's Library scope (`libraryMatches` in `search/model.ts`: every word typed, over
-  Continue watching and every list).
+  Continue watching, the downloads and every list).
 - **Card actions** (`shell/CardMenu.tsx`): a held title card (touch, OK) or the Menu key
-  on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
+  on Home's rows, the Library's and its pages: Save, watched (films), off Continue watching, and Start over
   on a Continue watching card that resumes (the title page's Play resumes; it has no Start over). A Continue
   watching card (its tap plays) also has More info, second: it opens complete with `showTitle(e.title, e.season)`, a
   series' on the episode's season (`params.season`); its lines are `<id>-details`, since `home-info` is the
   billboard's. Leaving from the menu saves the held card, not the menu's line, for Back. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
-  focus goes back to the card.
-- **Held presses** (every `onLongPress`: card actions, a phone's episodes, Library covers, channels and categories, a Play
+  focus goes back to the card. When the menu takes its own card off the row, `refocus` (`shell/screen.ts`) waits until
+  the overlay's focus key is gone, then goes to the card that took its place: asked sooner, the closing overlay takes
+  the focus with it. Focus keys are global, so a menu's `id` is never a row's (`home-card`, not `home`).
+- **Held presses** (every `onLongPress`: card actions, a phone's episodes, channels and categories, a Play
   order row's lift) go through `ui/press.tsx`'s `Pressable`, as each device's apps do them (docs/platforms.md). iOS: the held view
   sinks to 0.95 over the hold (`heldTo`; none with Animations off or reduced motion), then an impact haptic and the
   menu; released early it comes back. Android: the bounded ripple, the `LONG_PRESS` haptic, the sheet. A browser's
@@ -811,7 +818,7 @@ Portugal's titles). To add a language: `LANGS` and `FILES` (`dict.ts`), its file
   menu: M3 bar (Android), dock (web, older iPhones): the tabs and a round Search apart; rail or the Cards layout's top
   bar (wide screens, TVs). `phoneTab` marks Browse for a Movies or Series stack (a rotation).
 - **Pull-down to Search** (`shell/pull.tsx` over `platform.usePullDown`, touch builds): a phone section's root
-  (Home, Browse's sides, every Library tab and its lists, TV's categories and a category's list or guide) pulled down
+  (Home, Browse's sides, the Library and its rows' pages, `within`, TV's categories and a category's list or guide) pulled down
   from its top opens Search scoped to it; what has no scroll view (an empty state) gets one of its size (`area`), and
   a list that tracks its own scroll calls the pull's `onScroll` after its own (`RowList.scrollProps`). iOS
   reads the rubber band's negative offset (−72 pt arms it: a selection haptic and a magnifier cue; letting go there

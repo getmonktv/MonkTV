@@ -36,7 +36,7 @@ import {
 } from '../../ui';
 import { downloads, useDownload, type EpisodeRef } from '../../play';
 import { stillToAir, titleKey } from '../../state';
-import { downloadLabel, downloadStrings } from '../../shell/downloads';
+import { downloadFraction, downloadLabel, downloadStrings } from '../../shell/downloads';
 import { useHintToast } from '../../shell/hints';
 import { strings } from './strings';
 
@@ -106,6 +106,8 @@ const EpisodeRow = memo(function EpisodeRow({
   const still = stillSize(u);
   const mine = useDownload(titleKey({ id: titleId }, ep.season, ep.episode));
   const saved = downloadLabel(mine, downloadStrings[lang], lang);
+  /** How far it is, until it is whole. */
+  const saving = mine && mine.state !== 'done' && mine.state !== 'failed' ? (downloadFraction(mine) ?? 0) : undefined;
   // Still to air: its day alone, as on a poster ("10 Jan"), beside a calendar.
   const airs = upcomingDate(ep.airDate, lang);
   const fact = airs ?? (ep.runtime ? formatRuntime(ep.runtime, lang) : '');
@@ -155,8 +157,8 @@ const EpisodeRow = memo(function EpisodeRow({
       ) : null}
     </View>
   );
-  // Phones: a download is told here; wide screens have its button.
-  const kept = mine && u.stacked;
+  // A whole one is told here on phones; on wide screens its button says it.
+  const kept = mine && (u.stacked || mine.state !== 'done');
   const meta =
     fact || kept ? (
       <View
@@ -173,13 +175,19 @@ const EpisodeRow = memo(function EpisodeRow({
         </Text>
         {kept ? (
           <View
-            style={{ flexDirection: 'row', alignItems: 'center', marginLeft: fact ? 10 : 0 }}
+            style={{ flexDirection: 'row', alignItems: 'center', marginLeft: fact ? u.size(10, 20) : 0 }}
             testID={`title-ep-${pos}-saved`}
           >
-            <Icon name="download" size={14} color={color.ash} />
-            <Text variant="caption" tone="ash" style={{ marginLeft: 4 }}>
+            <Icon name="download" size={u.size(14, 24)} color={color.ash} />
+            <Text variant="caption" tone="ash" style={{ marginLeft: u.size(4, 8) }}>
               {saved}
             </Text>
+            {/* None before it starts: a season waiting its turn would be a column of empty bars. */}
+            {!saving && mine.state !== 'saving' ? null : (
+              <View style={{ width: u.size(72, 200), marginLeft: u.size(8, 16) }}>
+                <Progress value={saving ?? 0} />
+              </View>
+            )}
           </View>
         ) : null}
       </View>
@@ -200,7 +208,8 @@ const EpisodeRow = memo(function EpisodeRow({
             icon="download"
             label={saved}
             hint
-            on={!!mine}
+            on={mine?.state === 'done'}
+            progress={saving}
             focusKey={`${episodeKey(pos)}-dl`}
             onPress={() => onDownload(pos)}
             testID={`title-ep-${pos}-download`}

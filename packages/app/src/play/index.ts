@@ -168,6 +168,13 @@ export function useDownload(key: string): Download | undefined {
   const profile = useStore(profiles, (s) => s.current);
   return useDownloadsState((s) => find(s.items, key, profile));
 }
+/** Whether something is on its way, or waits its turn, in the profile in use. */
+export function useDownloading(): boolean {
+  const profile = useStore(profiles, (s) => s.current);
+  return useDownloadsState((s) =>
+    s.items.some((x) => x.profile === profile && (x.state === 'saving' || x.state === 'queued')),
+  );
+}
 /** Those of one title, its episodes in order. */
 export function useTitleDownloads(titleId: string): readonly Download[] {
   const items = useDownloads();

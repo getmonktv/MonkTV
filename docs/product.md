@@ -18,8 +18,13 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
 
 ## Home, titles and the library
 
-- Home's rows are set in Settings (a switch each, the user's own too); the Library's lists are the user's own (Continue watching first, Watchlist,
-  Favourites, lists they make) and never appear on Home.
+- Home's rows are set in Settings (a switch each, the user's own too); the Library's lists are the user's own (Watchlist,
+  Favourites, those they make) and never appear on Home.
+- **One Save** on a title's page and in a card's menu says which lists hold it, the Watchlist among them: two buttons for
+  the same thing would leave the user to guess which is which.
+- **The Library is rows**, as Home: what is in progress, the downloads, then every list, the app's and the user's alike.
+  A row's heading opens all of it. It is made for a great deal: thousands of titles, tens of lists, whole series
+  downloaded. Tabs would mix the app's fixed sections with lists the user names.
 - A Continue watching card plays on tap; its held menu has More info for the title page.
 - **Hide unavailable** (Settings › Sources, per profile, off by default) hides catalog titles none of the sources has (a search that finds only those says "Not in your sources"),
   everywhere but the Library. Titles whose availability cannot be known stay visible.
@@ -37,7 +42,10 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
     connection closed first; it goes on from there when the player closes. What is already downloaded plays while
     another downloads, since it asks the provider nothing. It goes on while the app is not on screen, waits for Wi-Fi
     on phones (Settings › Playback lets it use mobile data) and starts again by itself when the network comes back.
-  - **Library › Downloads** lists them with what each is doing, the space used and the space free. Hold one, or its
+  - **Where it is and how far** is said where the download was asked for: the button shows the percent, and a line under
+    it the size and Library › Downloads, which it opens. Library has a dot in the menu while something downloads.
+  - **Library › Downloads** lists them by title, a series opening its episodes, with what each is doing, the space
+    used and the space free. Hold one, or its
     menu: pause, go on, delete. Manage deletes the watched ones or all. Nothing is ever deleted by itself, and
     500 MB of the device always stay free.
   - **With no network** the app opens on Library › Downloads; a downloaded title's page, its episodes, its art and

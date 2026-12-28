@@ -56,9 +56,9 @@ per input. Screens only compose them.
   (`scrim()`, `fade()`, `veil()`) stays inside the kit: screens use the roles and `Fade`
 - `Button` (`play`, `primary`, secondary, `selected`, `disabled`, `stays`), `IconButton`, `ActionButton` /
   `ActionPill` / `ActionTile`, `Chip` (`outline`, `strong`, `live`, `behind`, `note`) and `FilterChip` (a
-  chip row's), `Segmented` (`hug`: each option its label's width, in a chip row and the Library), `WordSwitch` and its `WordPage` (pages told by their names: Browse), `Line` and `Switch`, `SettingSwitch` (a Line bound to an on/off setting), `Group` (a Settings section's rows in one block with hairlines between them; a row of a screen's own joins through `useRowFrame` and `Rule`) and `Section` (the caption over one, `note`: a line on what applies to all of them), `TextField` (`next`: Return reads Next; `then`:
+  chip row's), `Segmented` (`hug`: each option its label's width, in a chip row), `WordSwitch` and its `WordPage` (pages told by their names: Browse), `Line` and `Switch`, `SettingSwitch` (a Line bound to an on/off setting), `Group` (a Settings section's rows in one block with hairlines between them; a row of a screen's own joins through `useRowFrame` and `Rule`) and `Section` (the caption over one, `note`: a line on what applies to all of them), `TextField` (`next`: Return reads Next; `then`:
   the last field's Done gives the remote's focus to the main button; `onSearch`; Return never submits; a `url` field
-  cleans and wraps a link; `big`: a page's one answer in the display type over the brush rule), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row`, `Sheet` / `Dialog`
+  cleans and wraps a link; `big`: a page's one answer in the display type over the brush rule), `Card` / `Poster` (`CardFocus`: the ring, tvOS's shadow), `WideCell` (a wide card in a grid), `Row` (`count` beside its title; `onTitle`: the title opens the whole row), `Sheet` / `Dialog`
   (`mark`: the monk in its head; `actions`: buttons kept under the scroll, above the keyboard; a sheet's `onBack`: a
   page inside it, Back and a ‹ before its title go back; a sheet slides up from below the screen and off it),
   `MenuOverlay` (a menu or a choice: a sheet on phones, a centred dialog elsewhere), in `Portal` (the layer; `exitMs`: the overlay plays its own exit; `KeyboardRoom`: the room the keyboard leaves, above
@@ -68,7 +68,7 @@ per input. Screens only compose them.
   avatar by id, from `ui/avatars/`), `Toast` (`info`, `success`,
   `error`, `still`; a one-time tip, `wantTip`, goes when closed or after `TIP_S` on screen: the shell's `useHintToast`), `EmptyState` (a `mood` or a list's `icon`; `small` in a sheet) and `Notice` (one line with the
   small monk), `PageTitle` (the brush rule under it), `Fade` (a picture's fade into the page, or the scrim over
-  video), `Progress`, `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `SealNumber` (a number in a square, `sealed`: the Seal box for what plays or is pressed; `on="art"`, `bare`), `ReorderList`, `Focusable` and `Ring`;
+  video), `Progress` and `ProgressRing` (a button's `progress` draws it round the icon; a `Line`'s is a bar), `SyncLine` / `SyncNote`, `Brush`, `Img` and `Grain`, `Icon` and `LiveBars`, `SealNumber` (a number in a square, `sealed`: the Seal box for what plays or is pressed; `on="art"`, `bare`), `ReorderList`, `Focusable` and `Ring`;
   a pressable under a mouse shows a wash
 - `Mark` (`mood`: `still`, `drawing`, `one-eye-open`, `trying-next`, `awake`; `size` only scales the one drawing; `drawn`: the first run's ensō by thirds, 1 to 3, no Play; `bare`: the ring
   alone) and `Busy` (work running: the bare ring after 400 ms, on a scrim disc over a picture): the monk, from
@@ -97,7 +97,7 @@ export function TitleActions({ play, saved }: { play(): void; saved: boolean }):
     <Actions>
       <Button play label="Resume S1 E3" focusKey="title-play" onPress={play} />
       <Button
-        label="Watchlist"
+        label={saved ? 'Saved' : 'Save'}
         icon="bookmark"
         selected={saved}
         stays

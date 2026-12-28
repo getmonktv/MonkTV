@@ -371,11 +371,14 @@ for (const [w, h] of [
       await page.getByTestId('settings-profile-main').click();
       await page.getByTestId('settings-profile-avatar').click();
       await expect(page.getByTestId('profile-avatar-dialog')).toBeVisible();
-      const rows = (await page.getByTestId('profile-avatar-dialog').getByTestId('profile-avatars').boundingBox())!;
       const tiles = page.getByTestId('profile-avatars').locator('[data-testid^="profile-avatar-"]');
       expect(await tiles.count()).toBeGreaterThanOrEqual(20);
-      for (const b of await tiles.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right)))
-        expect(b).toBeLessThanOrEqual(rows.x + rows.width + 0.5);
+      // The tiles take their width once the dialog's is known, a frame after it opens.
+      await expect(async () => {
+        const rows = (await page.getByTestId('profile-avatar-dialog').getByTestId('profile-avatars').boundingBox())!;
+        for (const b of await tiles.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right)))
+          expect(b).toBeLessThanOrEqual(rows.x + rows.width + 0.5);
+      }).toPass({ timeout: 5000 });
       await shot(page, `P4-avatar-dialog-${w}`);
     });
   });

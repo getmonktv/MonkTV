@@ -69,6 +69,8 @@ export interface Tab {
   symbol: string;
   /** The system's search tab: set apart at the bar's end (iOS 26.1+). */
   search?: boolean;
+  /** Something goes on there: a dot on its icon. */
+  dot?: boolean;
   testID: string;
 }
 

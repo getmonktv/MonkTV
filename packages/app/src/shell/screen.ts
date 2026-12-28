@@ -146,6 +146,21 @@ export function useInitialFocus(key: string | undefined, ready = true): void {
   }, [key, ready]);
 }
 
+/** Once the overlay `id` (its keys start with it) has left and given the focus back: a focus left on nothing, since what
+ *  opened it is gone, goes to `to()`'s key. Nothing when the focus is on something of the page. */
+export function refocus(id: string, to: () => string): void {
+  let frames = 0;
+  const tick = (): void => {
+    const cur = getCurrentFocusKey();
+    const on = !!cur && doesFocusableExist(cur);
+    if (on && cur.indexOf(id) !== 0) return;
+    const key = on ? undefined : to();
+    if (key && doesFocusableExist(key)) void setFocus(key);
+    else if (++frames < 60) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 /** Pushes a screen after saving this one's restore state. */
 export function pushFrom<S>(save: (s: S) => void, state: S, ...to: Parameters<typeof nav.push>): void {
   save(state);

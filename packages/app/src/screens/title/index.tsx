@@ -452,6 +452,11 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     if (!series) download();
     else if (!noSource()) setSheet({ kind: 'download' });
   }, [series, download]);
+  const onDownloads = useCallback(() => {
+    leave();
+    const b = latest.current.base;
+    nav.push('shelf', b && series ? { id: 'downloads', title: b.id } : { id: 'downloads' });
+  }, [leave, series]);
   const downloadFile = useCallback((source: Source, candidate: Candidate, ep?: EpisodeRef) => {
     const b = latest.current.base;
     if (!b) return;
@@ -493,13 +498,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const b = latest.current.base;
     if (b) user.setWatched(b.id, !user.get(b.id)?.watched, { title: b });
   }, []);
-  const fav = !!entries[id]?.fav;
-  const onFav = useCallback(() => {
-    const b = latest.current.base;
-    if (b) user.toggleFavourite(b.id, { title: b });
-  }, []);
   const [picking, setPicking] = useState(false);
-  const onLists = useCallback(() => setPicking(true), []);
+  const onSave = useCallback(() => setPicking(true), []);
   const onEpisodeWatched = useCallback((ep: EpisodeRef) => {
     const b = latest.current.base;
     if (!b) return;
@@ -740,14 +740,13 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   resume={resumeShown}
                   watched={watched}
                   onWatched={series ? undefined : onWatched}
-                  fav={fav}
                   trailer={!!ids?.length}
                   onTrailer={onTrailer}
                   onDownload={onDownload}
+                  onDownloads={onDownloads}
                   onPlay={onPlay}
                   onSources={onSources}
-                  onFav={onFav}
-                  onLists={onLists}
+                  onSave={onSave}
                   onActions={setInside}
                 />
                 {/* After the header, so nothing of it lies over the box. */}
@@ -870,7 +869,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
         />
       ) : sheet?.kind === 'download' ? (
         downloading ? (
-          <DownloadMenu id="title-dl" item={downloading} onClose={closeSheet} />
+          <DownloadMenu id="title-dl" items={[downloading]} onClose={closeSheet} />
         ) : sheet.id ? null : (
           <SeriesDownloadMenu
             id="title-dl"

@@ -132,10 +132,9 @@ test.describe('pages', () => {
     await expect(page.locator(quartzCards)).toHaveCount(0);
     await shot(page, 'SET20-phone-search');
     await page.getByTestId('search-input').fill('');
-    // The Library (it opens on Continue watching): the user's own list keeps it.
+    // The Library: the user's own list keeps it.
     await page.getByTestId('menu-library').click();
-    await page.getByTestId('library-watchlist').click();
-    await expect(page.getByTestId('library-grid')).toContainText('Quartz Meridian');
+    await expect(page.getByTestId('card-library-watchlist-0')).toHaveAttribute('aria-label', 'Quartz Meridian');
     await shot(page, 'SET20-phone-library');
   });
 

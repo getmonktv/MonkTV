@@ -48,6 +48,24 @@ describe('lists store', () => {
     expect(lists.all().map((l) => l.id)).toEqual([WATCHLIST, FAVOURITES, b]);
   });
 
+  it('gives the user lists by use: the one a title went into last first', async () => {
+    const kv = testKv();
+    const list = (id: string, at: number[], made?: number) => ({
+      id,
+      name: id,
+      items: at.map((t, i) => ({ title: { ...got, id: `tmdb:tv:${i}` }, at: t })),
+      ...(made ? { made } : {}),
+    });
+    await kv.set('app:lists', [list('old', [10, 5]), list(FAVOURITES, []), list('new', [], 20), list('used', [30, 1])]);
+    const lists = createLists(kv, createUser(kv));
+    await lists.open('app:lists');
+    expect(lists.all().map((l) => l.id)).toEqual([WATCHLIST, FAVOURITES, 'used', 'new', 'old']);
+    expect(lists.count('old')).toBe(2);
+    expect(lists.titles('old', 1)).toHaveLength(1);
+    lists.toggle('old', matrix);
+    expect(lists.all()[2]!.id).toBe('old');
+  });
+
   it('toggles titles, newest first, with the Watchlist kept in the user data', async () => {
     const { lists, user } = await make();
     const a = lists.create('Mine')!;
@@ -103,7 +121,7 @@ describe('lists store', () => {
     const opening = lists.open('app:lists');
     const n = lists.create('Early')!;
     await opening;
-    expect(lists.all().map((l) => l.name)).toEqual(['', '', 'Old', 'Early']);
-    expect(lists.all()[3]!.id).toBe(n);
+    expect(lists.all().map((l) => l.name)).toEqual(['', '', 'Early', 'Old']);
+    expect(lists.all()[2]!.id).toBe(n);
   });
 });

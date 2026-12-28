@@ -1,6 +1,6 @@
 // Continue watching, wherever it shows (Home's row, the Library's section): one card per title in progress (the
 // episode, the minutes left, the progress) and its held card's menu (CardMenu): from the start, More info (the title
-// page, a series' on that episode's season), the Watchlist, watched, lists, and taking it off Continue watching. A tap
+// page, a series' on that episode's season), Save, watched, and taking it off Continue watching. A tap
 // plays it (the screen's `useStartTitle`).
 import { useMemo, type ReactElement } from 'react';
 import { episodeCode, timeLeft, useLang } from '../i18n';
@@ -53,7 +53,7 @@ export function ContinueMenu({
   play(e: ContinueEntry, fromStart: boolean): void;
   open(e: ContinueEntry): void;
   onClose(): void;
-  onDone?(what: 'watchlist' | 'watched' | 'lists'): void;
+  onDone?(what: 'watched' | 'lists'): void;
   onRemove?(): void;
 }): ReactElement {
   return (

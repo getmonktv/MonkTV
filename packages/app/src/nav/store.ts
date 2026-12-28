@@ -8,6 +8,7 @@ export type ScreenId =
   | 'home'
   | 'browse'
   | 'library'
+  | 'shelf'
   | 'title'
   | 'person'
   | 'service'

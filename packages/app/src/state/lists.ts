@@ -23,6 +23,8 @@ interface StoredList {
   id: string;
   name: string;
   items: readonly ListItem[];
+  /** When it was made, epoch ms (not in the first versions' lists). */
+  made?: number;
 }
 
 export interface ListsState {
@@ -41,10 +43,12 @@ export interface ListInfo {
 export interface ListsStore extends StoreApi<ListsState> {
   /** Another profile's lists (its kv key). */
   open(key: string): Promise<void>;
-  /** Every list: the Watchlist, Favourites, then the user's. */
+  /** Every list: the Watchlist, Favourites, then the user's, the one a title went into last (or made last) first. */
   all(): ListInfo[];
-  /** A list's titles, newest first. */
-  titles(id: string): Title[];
+  /** A list's titles, newest first; at most `limit`. */
+  titles(id: string, limit?: number): Title[];
+  /** How many titles it has. */
+  count(id: string): number;
   has(id: string, titleId: string): boolean;
   /** Adds the title or takes it off; true when it is in the list now. */
   toggle(id: string, title: Title): boolean;
@@ -59,6 +63,8 @@ export interface ListsStore extends StoreApi<ListsState> {
 }
 
 const fixedList = (): StoredList => ({ id: FAVOURITES, name: '', items: [] });
+/** When a list was last used. */
+const used = (l: StoredList): number => Math.max(l.made ?? 0, l.items[0]?.at ?? 0);
 const clean = (name: string): string => name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
 
 export function createLists(kv: Kv, user: UserStore): ListsStore {
@@ -120,13 +126,25 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
     },
     all() {
       return [{ id: WATCHLIST, name: '', fixed: true }].concat(
-        store.getState().lists.map((l) => ({ id: l.id, name: l.name, fixed: fixed(l.id) })),
+        store
+          .getState()
+          .lists.map((l, i) => ({ l, i }))
+          .sort((a, b) => Number(fixed(b.l.id)) - Number(fixed(a.l.id)) || used(b.l) - used(a.l) || a.i - b.i)
+          .map(({ l }) => ({ id: l.id, name: l.name, fixed: fixed(l.id) })),
       );
     },
-    titles(id) {
-      if (id === WATCHLIST) return user.favouriteTitles().map((e) => e.title!);
+    titles(id, limit = Infinity) {
+      if (id === WATCHLIST)
+        return user
+          .favouriteTitles()
+          .slice(0, limit)
+          .map((e) => e.title!);
       const l = store.getState().lists.find((x) => x.id === id);
-      return l ? l.items.map((x) => x.title) : [];
+      return l ? l.items.slice(0, limit).map((x) => x.title) : [];
+    },
+    count(id) {
+      if (id === WATCHLIST) return user.favouriteTitles().length;
+      return store.getState().lists.find((x) => x.id === id)?.items.length ?? 0;
     },
     has(id, titleId) {
       if (id === WATCHLIST) return !!user.get(titleId)?.fav;
@@ -152,7 +170,7 @@ export function createLists(kv: Kv, user: UserStore): ListsStore {
       const n = clean(name);
       if (!n) return undefined;
       const id = `l${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-      set(store.getState().lists.concat([{ id, name: n, items: [] }]));
+      set(store.getState().lists.concat([{ id, name: n, items: [], made: Date.now() }]));
       return id;
     },
     rename(id, name) {

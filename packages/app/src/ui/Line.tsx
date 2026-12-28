@@ -10,6 +10,7 @@ import { settings, useSettings, type Settings } from '../state';
 import { Rule, useRowFrame } from './Group';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
+import { Progress } from './Progress';
 import { Focusable, Ring } from './press';
 import { Inverted, color, font, surface, themed, useChrome, usePalette, useUi } from './theme';
 import { Text } from './Text';
@@ -136,6 +137,8 @@ export interface LineProps {
   note?: string;
   /** The note's lines at most (all of it otherwise). */
   noteLines?: number;
+  /** 0..1: a bar between the label and the note (a download). */
+  progress?: number;
   /** Before the label. */
   icon?: IconName;
   /** In the icon's place: an avatar. */
@@ -172,6 +175,7 @@ export const Line = memo(function Line({
   a11y,
   note,
   noteLines,
+  progress,
   icon,
   lead,
   tail,
@@ -209,7 +213,21 @@ export const Line = memo(function Line({
         <Inverted.Provider value={fills && focused}>
           {frame.rule ? <Rule inset={st.line.paddingHorizontal} hidden={focused} /> : null}
           <LineBody
-            {...{ label, note, noteLines, icon, lead, tail, value, attention, chevron, dim, checked, selected }}
+            {...{
+              label,
+              note,
+              noteLines,
+              progress,
+              icon,
+              lead,
+              tail,
+              value,
+              attention,
+              chevron,
+              dim,
+              checked,
+              selected,
+            }}
           />
         </Inverted.Provider>
       )}
@@ -261,6 +279,7 @@ function LineBody({
   label,
   note,
   noteLines,
+  progress,
   icon,
   lead,
   tail,
@@ -287,6 +306,11 @@ function LineBody({
         <Text variant="body" tone={dim ? 'ash' : 'bone'} numberOfLines={oneLine ? 1 : 2} style={font('500')}>
           {label}
         </Text>
+        {progress === undefined ? null : (
+          <View style={{ marginVertical: u.size(4, 8) }}>
+            <Progress value={progress} />
+          </View>
+        )}
         {note ? (
           <Text
             variant="caption"

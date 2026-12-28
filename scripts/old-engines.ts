@@ -342,7 +342,7 @@ const TOURS = new Map(
     browse: ['movies', 'down*7', 'right*12', 'up*7'],
     grid: ['movies', 'up', 'right', 'ok', 'ok', 'back', 'down', 'right*3', 'down*4'],
     search: ['search', 'down*6'],
-    library: ['library', 'down*3', 'right*3'],
+    library: ['library', 'right*3', 'down*3', 'up*3'],
     tv: ['tv', 'right', 'down*12', 'right', 'down*3', 'left*2'],
     // A channel full screen (the snapshots have no H.264: the player says it cannot play), its HUD and the list over it.
     player: ['tv', 'right', 'down*2', 'ok', 'ok', 'left', 'down*3', 'back', 'back'],

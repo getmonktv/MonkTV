@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { buttonLook } from './Button';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
+import { ProgressRing } from './Progress';
 import { MotionPressable, Ring, usePress } from './press';
 import { usePalette, useUi, media } from './theme';
 import { Text } from './Text';
@@ -18,6 +19,8 @@ export interface IconButtonProps {
   testID?: string;
   /** A toggle that is on. */
   on?: boolean;
+  /** 0..1: what it started goes on (a download): a ring at its edge. */
+  progress?: number;
   /** Nothing happens on press (the first row's Up); still focusable. */
   dim?: boolean;
   overVideo?: boolean;
@@ -38,6 +41,7 @@ export const IconButton = memo(function IconButton({
   focusKey,
   testID,
   on,
+  progress,
   dim,
   overVideo,
   size,
@@ -91,6 +95,7 @@ export const IconButton = memo(function IconButton({
         moved as object,
       ]}
     >
+      {progress === undefined ? null : <ProgressRing value={progress} size={d} color={look.fg} />}
       <View>
         <Icon name={icon} size={Math.round(d * 0.46)} color={look.fg} />
       </View>

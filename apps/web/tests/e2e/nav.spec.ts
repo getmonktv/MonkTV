@@ -382,11 +382,9 @@ test.describe('phone', () => {
     await expect(page.getByTestId('screen-search')).toBeVisible();
     await expect(page.getByTestId('search-scope')).toHaveCount(0);
     await shot(page, 'N17-phone-search-from-library');
-    // A list of the user's pulled down: My library first; "Also in" for the rest.
+    // The Library pulled down: My library first; "Also in" for the rest.
     await page.getByTestId('menu-library').click();
-    await page.getByTestId('library-lists').click();
-    await page.getByTestId('library-list-0').click();
-    await expect(page.getByTestId('library-cell-0')).toBeVisible();
+    await expect(page.getByTestId('card-library-l-nav1-0')).toBeVisible();
     await page.waitForTimeout(800);
     await pullDown(page, 400, 560);
     await expect(page.getByTestId('search-scope')).toHaveText('Library');
@@ -398,18 +396,11 @@ test.describe('phone', () => {
     await expect(page.getByTestId('search-scope')).toHaveText('Movies');
     await expect(page.getByTestId('card-search-row-movies-0')).toBeVisible();
     await expect(page.getByTestId('search-also-library')).toBeVisible();
-    // An empty section and the lists' covers pull down too: My library.
+    // With nothing in it, it pulls down too.
+    await restartWith(page, () => putKv(page, 'app:lists', []));
     await page.getByTestId('menu-library').click();
-    await page.getByTestId('library-favourites').click();
     await expect(page.getByTestId('library-empty')).toBeVisible();
     await shot(page, 'N17-phone-library-empty');
-    await pullDown(page, 400, 560);
-    await expect(page.getByTestId('search-scope')).toHaveText('Library');
-    await shot(page, 'N17-phone-search-from-empty');
-    await page.getByTestId('menu-library').click();
-    await page.getByTestId('library-lists').click();
-    await expect(page.getByTestId('library-list-0')).toBeVisible();
-    await page.waitForTimeout(800);
     await pullDown(page, 400, 560);
     await expect(page.getByTestId('search-scope')).toHaveText('Library');
   });

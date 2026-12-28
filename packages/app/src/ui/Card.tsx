@@ -87,6 +87,8 @@ const styles = themed((u) => {
       width: u.wide.width * 0.6,
       height: u.wide.height * 0.4,
     },
+    // Clear of the progress line, which has the same corner.
+    markOver: { bottom: pad * 2 },
     markScrim: { position: 'absolute' as const, left: 0, right: 0, bottom: 0, height: u.wide.height * 0.6 },
     opened: { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 },
     openScrim: { position: 'absolute' as const, left: 0, right: 0, bottom: 0, height: u.poster.height * 0.8 },
@@ -269,7 +271,7 @@ export const Card = memo(function Card({
       {mark ? (
         <>
           <Fade edge="bottom" size={st.markScrim.height} to="scrim" />
-          <View style={st.mark}>
+          <View style={item.progress ? [st.mark, st.markOver] : st.mark}>
             <Img
               uri={mark}
               ready={images}

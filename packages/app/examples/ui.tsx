@@ -21,7 +21,7 @@ export function TitleActions({ play, saved }: { play(): void; saved: boolean }):
     <Actions>
       <Button play label="Resume S1 E3" focusKey="title-play" onPress={play} />
       <Button
-        label="Watchlist"
+        label={saved ? 'Saved' : 'Save'}
         icon="bookmark"
         selected={saved}
         stays

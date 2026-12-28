@@ -4,10 +4,11 @@
 import { memo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
-import { downloads, useDownload } from '../../play';
-import { downloadLabel, downloadStrings } from '../../shell/downloads';
+import { downloads, useTitleDownloads } from '../../play';
+import { downloadLabel, downloadStrings, sumDownloads, useSumLine, type DownloadSum } from '../../shell/downloads';
+import { useSave } from '../../shell/lists';
 import { useCatalog, useImdbRating } from '../../state';
-import { useLang } from '../../i18n';
+import { useLang, useStrings } from '../../i18n';
 import {
   ActionButton,
   ActionPill,
@@ -16,6 +17,7 @@ import {
   Facts,
   FocusGroup,
   Img,
+  Line,
   Logo,
   Pressable,
   Progress,
@@ -27,6 +29,8 @@ import {
   type Ui,
 } from '../../ui';
 import type { Frame } from '../../shell/screen';
+import { shellStrings } from '../../shell/strings';
+import { strings as libraryStrings } from '../library/strings';
 import { headTop, type HeroBox } from './logic';
 import { strings } from './strings';
 
@@ -88,25 +92,25 @@ export interface HeaderProps {
   resume?: { fraction: number; text: string };
   /** Movies only: series mark their episodes. */
   watched?: boolean;
-  fav: boolean;
   /** The title has a trailer this device can play; else Trailer is faded and does nothing. */
   trailer: boolean;
   onPlay(): void;
   onSources(): void;
   onWatched?(): void;
-  onFav(): void;
-  /** Add to list (the user's lists). */
-  onLists(): void;
+  /** The user's lists, to keep it in. */
+  onSave(): void;
   /** The trailer, full screen with sound. */
   onTrailer(): void;
   /** A film: downloads it, or opens its download's menu; a series: the menu of what to download. */
   onDownload(): void;
+  /** Where the downloads are: the Library's. */
+  onDownloads(): void;
   /** The remote's focus entered or left the actions. */
   onActions(inside: boolean): void;
 }
 
 export const Header = memo(function Header(p: HeaderProps): ReactElement {
-  const { title, detail, frame, box, playLabel, resume, watched, fav, trailer } = p;
+  const { title, detail, frame, box, playLabel, resume, watched, trailer } = p;
   const u = frame.u;
   const t = strings[useLang()];
   // Fingers get the phone actions (phones and tablets); keys and a mouse the TV buttons.
@@ -119,7 +123,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const catalog = useCatalog();
   const logo = detail ? detail.logo : catalog.knownLogo(title.id);
   const overview = detail?.overview || title.overview;
-  // Play, Sources, Trailer, Watched, Watchlist, Add to list. Watched and Watchlist show their state. A tile's words fit
+  // Play, Sources, Trailer, Download, Watched, Save. The last three show their state. A tile's words fit
   // one line: its icon and fill say whether it is on.
   const { code, airs } = p;
   const play: ActionProps = {
@@ -161,22 +165,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
           } satisfies ActionProps,
         ]
       : []),
-    {
-      icon: fav ? 'bookmark-on' : 'bookmark',
-      label: t.addWatchlist,
-      on: fav,
-      onPress: p.onFav,
-      focusKey: 'title-fav',
-      testID: 'title-fav',
-    },
-    {
-      icon: 'list-add',
-      label: t.lists,
-      a11y: t.addToList,
-      onPress: p.onLists,
-      focusKey: 'title-lists',
-      testID: 'title-lists',
-    },
+    { ...useSave(title.id), onPress: p.onSave, focusKey: 'title-save', testID: 'title-save' },
   ];
   const extra = (As: typeof ActionTile): ReactElement[] => {
     const list = more.map((a) => <As key={a.testID} {...a} />);
@@ -198,6 +187,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       {extra(ActionButton)}
     </FocusGroup>
   );
+  const kept = downloads ? <Kept title={title} width={touch ? 560 : u.px(900)} onPress={p.onDownloads} /> : null;
   const name = (
     <Text
       variant={u.stacked ? 'title' : 'display'}
@@ -238,6 +228,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         <View style={{ height: 16 }} />
         {resumeLine}
         {actions}
+        {kept}
         {overview ? <Overview key={title.id} text={overview} /> : null}
         <Streams u={u} detail={detail} />
       </View>
@@ -274,12 +265,14 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         {resume ? <View style={{ marginTop: u.px(20) }}>{resumeLine}</View> : null}
       </View>
       {touch ? <View style={{ width: box.column, marginTop: u.px(24) }}>{actions}</View> : actions}
+      {kept}
       <Streams u={u} detail={detail} />
     </View>
   );
 });
 
-/** Download, or how a film's goes. Its own subscription: a file being saved redraws this alone. */
+/** Download, or how it goes (a series': its episodes together). Its own subscription: a file being saved redraws this
+ *  and the line under the actions alone. */
 function DownloadAction({
   As,
   title,
@@ -290,19 +283,48 @@ function DownloadAction({
   onPress(): void;
 }): ReactElement {
   const lang = useLang();
-  const mine = useDownload(title.id);
+  const mine = sumDownloads(useTitleDownloads(title.id));
+  const state = mine?.now.state;
   const t = downloadStrings[lang];
-  const label = downloadLabel(mine, t, lang);
+  const label = downloadLabel(mine?.now, t, lang, mine?.progress);
   return (
     <As
       icon="download"
       label={label}
-      a11y={mine?.state === 'saving' ? `${t.download}, ${label}` : undefined}
-      on={!!mine}
+      a11y={state === 'saving' ? `${t.download}, ${label}` : undefined}
+      on={state === 'done'}
+      progress={state === 'failed' ? undefined : mine?.progress}
       onPress={onPress}
       focusKey="title-download"
       testID="title-download"
     />
+  );
+}
+
+/** What of the title is on the device, or on its way, and where it is: it opens the Library's Downloads. */
+function Kept({ title, width, onPress }: { title: Title; width: number; onPress(): void }): ReactElement | null {
+  const sum = sumDownloads(useTitleDownloads(title.id));
+  return sum ? <KeptLine sum={sum} width={width} onPress={onPress} /> : null;
+}
+function KeptLine({ sum, width, onPress }: { sum: DownloadSum; width: number; onPress(): void }): ReactElement {
+  const u = useUi();
+  const { downloaded } = useStrings(downloadStrings);
+  const line = useSumLine()(sum);
+  const where = `${useStrings(shellStrings).sections.library} › ${useStrings(libraryStrings).downloads}`;
+  return (
+    <View style={{ width: '100%', maxWidth: width, marginTop: u.size(0, 28), marginBottom: u.size(10, 0) }}>
+      <Line
+        icon="download"
+        label={sum.progress === undefined ? `${downloaded} · ${line}` : line}
+        progress={sum.progress}
+        note={where}
+        value={sum.count > 1 && sum.done < sum.count ? `${sum.done}/${sum.count}` : undefined}
+        chevron
+        onPress={onPress}
+        focusKey="title-kept"
+        testID="title-kept"
+      />
+    </View>
   );
 }
 

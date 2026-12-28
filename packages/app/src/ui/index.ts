@@ -72,7 +72,7 @@ export { liftToasts, toast } from './Toast';
 export { ScrollPage, ringRoom } from './ScrollPage';
 export { IconButton } from './IconButton';
 export { Chip, FilterChip, chipHeight } from './Chip';
-export { Progress } from './Progress';
+export { Progress, ProgressRing } from './Progress';
 export { SyncLine, SyncNote, SyncRing } from './SyncProgress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';

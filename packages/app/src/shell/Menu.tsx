@@ -19,6 +19,7 @@ import { DOCK_EDGE, color, font, motion, pe, tabular, useChrome, useUi, type Chr
 import { Fade } from '../ui/HeroArt';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
+import { useDownloading } from '../play';
 import { profiles, useProfiles } from '../state';
 import { Avatar } from './Avatar';
 import { topBarHeight, useCards, useMinute } from './screen';
@@ -89,6 +90,31 @@ function TopBar({ active }: { active: SectionId | undefined }): ReactElement {
   );
 }
 
+/** A section's icon; the Library's has a dot while something downloads, which is where it goes. */
+function SectionIcon({ s, size, tint }: { s: Section; size: number; tint: string }): ReactElement {
+  const dot = useDownloading() && s.id === 'library';
+  const d = Math.round(size / 3);
+  return (
+    <View>
+      <Icon name={s.icon} size={size} color={tint} />
+      {dot ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: -d / 2,
+            width: d,
+            height: d,
+            borderRadius: d / 2,
+            backgroundColor: tint,
+          }}
+          testID="menu-downloading"
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** A top bar item, as a chip: the section shown selected (washHi with a 1.5 px text edge); the focus a solid pill with
  *  onSolid ink, a slight growth and the ring. */
 const BarItem = memo(function BarItem({
@@ -137,7 +163,7 @@ const BarItem = memo(function BarItem({
           lift as object,
         ]}
       >
-        <Icon name={section.icon} size={u.px(28)} color={ink} />
+        <SectionIcon s={section} size={u.px(28)} tint={ink} />
         {iconOnly ? null : (
           <Text variant="body" numberOfLines={1} style={[{ color: ink, marginLeft: u.px(12) }, font('600')]}>
             {label}
@@ -283,7 +309,7 @@ const RailItem = memo(function RailItem({
         width: open ? u.railOpen - u.px(36) : u.rail - u.px(36),
       }}
     >
-      <Icon name={section.icon} size={icon} color={ink} />
+      <SectionIcon s={section} size={icon} tint={ink} />
       {open ? <RailLabel u={u} label={label} tint={ink} /> : null}
       {active ? (
         <View style={{ position: 'absolute', left: -u.px(18), top: (height - u.px(40)) / 2 }} testID="menu-current">
@@ -454,7 +480,7 @@ function M3Tabs({ c, tab, shown, inset }: BarProps): ReactElement {
               }}
               {...(on ? { testID: 'tabs-indicator' } : {})}
             >
-              <Icon name={s.icon} size={24} color={on ? color.bone : color.ash} />
+              <SectionIcon s={s} size={24} tint={on ? color.bone : color.ash} />
             </View>
             <View style={{ marginTop: 4, alignItems: 'center' }}>
               <TabLabel s={s} on={on} size={12} />
@@ -505,7 +531,7 @@ function DockTabs({ c, tab, shown, inset }: BarProps): ReactElement {
           const on = s.id === tab;
           return (
             <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={s.icon} size={22} color={on ? color.bone : color.ash} />
+              <SectionIcon s={s} size={22} tint={on ? color.bone : color.ash} />
               <View style={{ marginTop: 3, alignItems: 'center' }}>
                 <TabLabel s={s} on={on} size={11} />
                 <Brush kind="tab" width={18} height={4} color={on ? color.bone : 'transparent'} />

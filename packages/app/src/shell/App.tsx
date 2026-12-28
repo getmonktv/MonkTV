@@ -21,7 +21,7 @@ import { animation, platform, Root, Tabs } from '../platform';
 import { underPage, VideoSurface } from '@monktv/player';
 import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
-import { downloads, player, usePlay } from '../play';
+import { downloads, player, useDownloading, usePlay } from '../play';
 import { config } from '../config';
 import {
   openOncePicked,
@@ -218,7 +218,10 @@ export function App(): ReactElement {
       if (platform.online) return;
       // No network: the first screen is what plays without it.
       await loading;
-      if (downloads?.getState().items.some((x) => x.state === 'done')) nav.reset('library');
+      if (downloads?.getState().items.some((x) => x.state === 'done')) {
+        nav.reset('library');
+        nav.push('shelf', { id: 'downloads' });
+      }
     };
     void Promise.all([start(), config.fontsReady]).then(done, done);
     return () => {
@@ -279,6 +282,7 @@ function Shell(): ReactElement {
     } else nav.reset('settings', { page: 'setup' });
   }, [setup, inSetup, gear]);
   const t = useStrings(shellStrings);
+  const downloading = useDownloading();
   const tabs = useMemo(
     () =>
       phoneTabs({ gear })
@@ -289,9 +293,10 @@ function Shell(): ReactElement {
           label: t.sections[s.id],
           symbol: s.symbol,
           search: s === SEARCH,
+          dot: downloading && s.id === 'library',
           testID: menuKey(s.id),
         })),
-    [t, gear],
+    [t, gear, downloading],
   );
   const selected = section?.id ?? 'home';
   /** A tab's content: its section's stack (a tab is drawn once it was shown, so its stack exists). */

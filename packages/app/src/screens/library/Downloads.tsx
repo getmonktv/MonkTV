@@ -1,17 +1,25 @@
-// The Library's Downloads: one row per film or episode kept on the device, newest title first, its episodes in order.
-// A tap plays a whole one; one still on its way, or a held row, opens its menu. What they take and what is left is
-// told above, with Manage (delete the watched ones, delete all).
-import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+// The Library's Downloads: a card per title on its front page, a row per title on their own page, the one asked for last
+// first; a series with several opens its episodes, in order. A tap plays a whole one; one still on its way, or a held
+// row, opens its menu. What they take and what is left is told above, with Manage (delete the watched ones, delete all).
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
+import type { Title } from '@monktv/catalog';
 import { episodeCode, formatSize, plural, useLang, useStrings } from '../../i18n';
 import { nav } from '../../nav';
+import { platform } from '../../platform';
 import { downloads, player, useDownloads, useDownloadsState, type Download } from '../../play';
 import { savedPages, useUser } from '../../state';
-import { DownloadMenu, downloadFraction, useDownloadLine } from '../../shell/downloads';
+import {
+  DownloadMenu,
+  downloadFraction,
+  sumDownloads,
+  useDownloadLine,
+  useSumLine,
+  type DownloadSum,
+} from '../../shell/downloads';
 import { showTitle } from '../../shell/screen';
 import {
   Confirm,
-  EmptyState,
   FilterChip,
   FocusGroup,
   FocusList,
@@ -24,7 +32,9 @@ import {
   Text,
   color,
   font,
+  tabular,
   useUi,
+  type CardItem,
   type ListFocus,
   type Ui,
 } from '../../ui';
@@ -40,8 +50,63 @@ export function useDownloadRows(): readonly Download[] {
   return useMemo(() => downloadRows(items), [items]);
 }
 
-/** Its picture, kept with it: the episode's still, else the title's backdrop. */
-function useSavedArt(x: Download): string | undefined {
+/** The titles that have some, each summed up. */
+export function useDownloadTitles(rows: readonly Download[]): readonly DownloadSum[] {
+  return useMemo(() => {
+    const by = new Map<string, Download[]>();
+    for (const x of rows) {
+      const had = by.get(x.title.id);
+      if (had) had.push(x);
+      else by.set(x.title.id, [x]);
+    }
+    return [...by.values()].map((list) => sumDownloads(list)!);
+  }, [rows]);
+}
+
+/** Their cards. With no network a card's art is the one kept with it, for
+ *  the first ones (the art of many is heavy); a card is made again only when what it says changes. */
+export function useDownloadCards(titles: readonly DownloadSum[]): readonly CardItem[] {
+  const line = useSumLine();
+  const [arts, setArts] = useState<Readonly<Record<string, string>>>({});
+  const first = titles
+    .slice(0, 12)
+    .map((s) => s.now.title.id)
+    .join(' ');
+  useEffect(() => {
+    if (platform.online || !first) return undefined;
+    let gone = false;
+    for (const id of first.split(' '))
+      void savedPages.get(id).then((p) => {
+        const art = p?.detail.backdrop;
+        if (!gone && art) setArts((was) => (was[id] === art ? was : { ...was, [id]: art }));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [first]);
+  const made = useRef(new Map<string, CardItem>());
+  return useMemo(() => {
+    const next = new Map<string, CardItem>();
+    for (const s of titles) {
+      const x = s.now.title;
+      const was = made.current.get(x.id);
+      const item: CardItem = {
+        id: x.id,
+        title: x.name,
+        image: arts[x.id] ?? x.backdrop ?? x.poster,
+        mark: x.logo,
+        sub: line(s),
+        progress: s.progress,
+      };
+      next.set(x.id, was && was.sub === item.sub && was.image === item.image ? was : item);
+    }
+    made.current = next;
+    return [...next.values()];
+  }, [titles, arts, line]);
+}
+
+/** Its picture, kept with it: the episode's still (not for a whole series), else the title's backdrop. */
+function useSavedArt(x: Download, whole: boolean): string | undefined {
   const [art, setArt] = useState<string>();
   // The page is written after the download is asked for: read again once the file starts.
   const begun = x.state !== 'queued' || x.received > 0;
@@ -49,27 +114,41 @@ function useSavedArt(x: Download): string | undefined {
     let gone = false;
     void savedPages.get(x.title.id).then((p) => {
       const still =
-        x.season === undefined ? undefined : p?.seasons[x.season]?.find((e) => e.episode === x.episode)?.still;
+        whole || x.season === undefined ? undefined : p?.seasons[x.season]?.find((e) => e.episode === x.episode)?.still;
       const own = still && still.indexOf('data:') === 0 ? still : p?.detail.backdrop;
       if (!gone) setArt(own ?? x.title.backdrop ?? x.title.poster);
     });
     return () => {
       gone = true;
     };
-  }, [x.id, begun]);
+  }, [x.id, begun, whole]);
   return art;
 }
 
-const Row = memo(function Row({ item: x, focused }: { item: Download; focused: boolean }): ReactElement {
+/** `episodes`: in a page of one series, whose name is on top. */
+const Row = memo(function Row({
+  sum,
+  focused,
+  episodes,
+}: {
+  sum: DownloadSum;
+  focused: boolean;
+  episodes: boolean;
+}): ReactElement {
+  const x = sum.now;
+  const whole = sum.count > 1;
   const u = useUi();
-  const line = useDownloadLine(x);
-  const art = useSavedArt(x);
-  const watched = useUser((s) => !!s.entries[x.key]?.watched);
-  const f = downloadFraction(x);
+  const one = useDownloadLine();
+  const all = useSumLine();
+  const line = whole ? all(sum) : one(x);
+  const art = useSavedArt(x, whole);
+  const watched = useUser((s) => !whole && !!s.entries[x.key]?.watched);
+  const f = whole ? sum.progress : downloadFraction(x);
   const height = rowHeight(u) - gap(u);
   const h = height - u.size(16, 24);
   const w = Math.round((h * 16) / 9);
-  const code = x.episode === undefined ? undefined : episodeCode(x.season!, x.episode);
+  const code = whole || x.episode === undefined ? undefined : episodeCode(x.season!, x.episode);
+  const label = (episodes && x.name) || x.title.name;
   return (
     <LineBox focused={focused} height={height}>
       <View
@@ -87,10 +166,10 @@ const Row = memo(function Row({ item: x, focused }: { item: Download; focused: b
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="body" numberOfLines={1} style={font('500')}>
-          {code ? `${code} · ${x.title.name}` : x.title.name}
+          {code ? `${code} · ${label}` : label}
         </Text>
         <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.size(2, 4) }}>
-          {x.name && !u.stacked ? `${x.name} · ${line}` : line}
+          {code && x.name && !episodes && !u.stacked ? `${x.name} · ${line}` : line}
         </Text>
         {f === undefined ? null : (
           <View style={{ marginTop: u.size(6, 10), maxWidth: u.px(900) }}>
@@ -101,6 +180,16 @@ const Row = memo(function Row({ item: x, focused }: { item: Download; focused: b
       {watched ? (
         <View style={{ marginLeft: u.size(10, 16) }}>
           <Icon name="check" size={u.size(20, 32)} color={color.ash} />
+        </View>
+      ) : null}
+      {whole ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: u.size(10, 16) }}>
+          {sum.done < sum.count ? (
+            <Text variant="caption" tone="ash" style={[tabular, { marginRight: u.size(6, 12) }]}>
+              {`${sum.done}/${sum.count}`}
+            </Text>
+          ) : null}
+          <Icon name="chevron-right" size={u.size(18, 28)} color={color.ash} />
         </View>
       ) : null}
     </LineBox>
@@ -144,10 +233,12 @@ export function DownloadsBody({
   leave,
   onExit,
   onGone,
-  end,
+  onOpen,
+  episodes,
   scroll,
+  end,
 }: {
-  rows: readonly Download[];
+  rows: readonly DownloadSum[];
   focus: ListFocus;
   /** The row whose menu is open. */
   held: number | undefined;
@@ -157,28 +248,33 @@ export function DownloadsBody({
   onExit(dir: 'up' | 'down' | 'left' | 'right'): boolean;
   /** A row at `pos` is about to go. */
   onGone(pos: number): void;
-  end: number;
+  /** A series with several: its episodes. */
+  onOpen(title: Title, pos: number): void;
+  /** The rows are one series' episodes. */
+  episodes: boolean;
+  /** Handlers of its scroll view (the pull-down to Search). */
   scroll: object;
+  end: number;
 }): ReactElement {
   const u = useUi();
-  const t = useStrings(strings);
   const press = useCallback(
-    (x: Download, pos: number) => {
+    ({ now: x, count }: DownloadSum, pos: number) => {
+      if (count > 1) return onOpen(x.title, pos);
       if (x.state !== 'done') return onHeld(pos);
       leave(pos);
       nav.push('player');
       void player.playTitle(x.title, x.episode === undefined ? undefined : { season: x.season!, episode: x.episode });
     },
-    [leave, onHeld],
+    [leave, onHeld, onOpen],
   );
-  const hold = useCallback((_x: Download, pos: number) => onHeld(pos), [onHeld]);
+  const hold = useCallback((_x: DownloadSum, pos: number) => onHeld(pos), [onHeld]);
   const cell = useCallback(
-    ({ item, focused }: { item: Download; focused: boolean }) => <Row item={item} focused={focused} />,
-    [],
+    ({ item, focused }: { item: DownloadSum; focused: boolean }) => (
+      <Row sum={item} focused={focused} episodes={episodes} />
+    ),
+    [episodes],
   );
   const item = held === undefined ? undefined : rows[held];
-  if (!rows.length)
-    return <EmptyState icon="download" title={t.noDownloads} body={t.noDownloadsBody} testID="library-empty" />;
   return (
     <>
       <FocusGroup key="downloads" focusKey="library-grid" preferred={`${focus.prefix}-0`} style={{ flex: 1 }}>
@@ -192,19 +288,19 @@ export function DownloadsBody({
           onExit={onExit}
           radius={u.radius.panel}
           inset={u.gutter}
-          end={end}
           scroll={scroll}
+          end={end}
           testID="library-downloads"
         />
       </FocusGroup>
       {item ? (
         <DownloadMenu
           id="library-dl"
-          item={item}
+          items={item.items}
           onClose={() => onHeld(undefined)}
           onInfo={() => {
             leave(held!);
-            showTitle(item.title, item.season);
+            showTitle(item.now.title, item.now.season);
           }}
           onRemove={() => onGone(held!)}
         />

@@ -41,6 +41,7 @@ export function scopeOf(p: Params): Scope {
 export function entryScope(e: NavEntry): Scope {
   switch (e.screen) {
     case 'library':
+    case 'shelf':
       return { kind: 'library' };
     case 'tv':
       return { kind: 'channels' };

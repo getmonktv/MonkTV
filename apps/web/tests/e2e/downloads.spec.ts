@@ -40,7 +40,21 @@ test.describe('on a phone @phone', () => {
     await shot(page, 'download-tile');
     await page.getByTestId('title-download').tap();
     await expect(page.getByTestId('title-download')).toContainText('%', { timeout: 20_000 });
+    // How far it is and where it goes, in a line under the actions; the Library's tab has a dot meanwhile.
+    await expect(page.getByTestId('title-kept')).toContainText('MB of 2 MB');
+    await expect(page.getByTestId('title-kept')).toContainText('Library › Downloads');
+    await expect(page.getByTestId('menu-downloading')).toBeVisible();
     await shot(page, 'download-saving');
+    await page.getByTestId('title-kept').tap();
+    await expect(page.getByTestId('library-cell-0')).toContainText('MB of 2 MB');
+    await shot(page, 'download-page');
+    await page.getByTestId(/^header-back/).tap();
+    await expect(page.getByTestId('screen-shelf')).toHaveCount(0);
+    // The Library's front page: its card, with its progress.
+    await page.getByTestId('menu-library').tap();
+    await expect(page.getByTestId('card-library-downloads-0')).toContainText('MB of 2 MB');
+    await shot(page, 'download-library-saving');
+    await openFilm(page);
 
     // Playing the same film streams it: the download makes way, and goes on after.
     await page.getByTestId('title-play').tap();
@@ -48,15 +62,19 @@ test.describe('on a phone @phone', () => {
     expect((await stats()).maxStreams).toBe(1);
     await page.goBack();
     await expect(page.getByTestId('title-download')).toContainText('Downloaded', { timeout: 40_000 });
+    await expect(page.getByTestId('title-kept')).toContainText('Downloaded · 2 MB');
+    await expect(page.getByTestId('menu-downloading')).toHaveCount(0);
+    await shot(page, 'download-done');
     expect((await stats()).maxStreams).toBe(1);
     const opens = (await stats()).streamOpens;
 
     await context.setOffline(true);
     await page.goBack();
     await page.getByTestId('menu-library').tap();
-    await page.getByTestId('library-downloaded').tap();
+    await expect(page.getByTestId('card-library-downloads-0')).toContainText('2 MB');
+    await shot(page, 'download-front');
+    await page.getByTestId('row-library-downloads-all').tap();
     await expect(page.getByTestId('library-cell-0')).toContainText('2 MB');
-    await expect(page.getByTestId('library-downloaded')).toBeInViewport({ ratio: 1 });
     await shot(page, 'download-library');
     await page.getByTestId('library-cell-0').tap();
     await expectVideoPlays(page, 1);
@@ -68,7 +86,9 @@ test.describe('on a phone @phone', () => {
     await holdTouch(page, 'library-cell-0');
     await shot(page, 'download-menu');
     await page.getByTestId('library-dl-remove').tap();
-    await expect(page.getByTestId('library-empty')).toBeVisible();
+    // Nothing left: its page closes, and the Library has no such row.
+    await expect(page.getByTestId('screen-shelf')).toHaveCount(0);
+    await expect(page.getByTestId('row-library-downloads')).toHaveCount(0);
     await shot(page, 'download-none');
   });
 });
@@ -88,13 +108,18 @@ test.describe('by remote', () => {
     await expect(page.getByTestId('title-dl-season')).toBeVisible();
     await shot(page, 'download-series-menu');
     await page.getByTestId('title-dl-season').click();
-    await expect(page.getByTestId('title-ep-0-download')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('title-ep-0-saved')).toBeVisible();
+    await expect(page.getByTestId('title-kept')).toContainText('S1 E1');
     for (let i = 0; i < 12 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown');
     await press(page, 'ArrowRight', 2);
     expect(await focusedTestId(page)).toBe('title-ep-0-download');
     await shot(page, 'download-episodes');
     await openSection(page, 'library');
-    await page.getByTestId('library-downloaded').click();
+    await expect(page.getByTestId('card-library-downloads-0')).toContainText('S1 E1');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-library-/);
+    await shot(page, 'download-front-tv');
+    // A series' card: its episodes.
+    await page.getByTestId('card-library-downloads-0').click();
     await expect(page.getByTestId('library-cell-1')).toBeVisible();
     await press(page, 'ArrowDown');
     await shot(page, 'download-library-tv');
@@ -106,7 +131,8 @@ test.describe('by remote', () => {
     await page.getByTestId('library-manage-all').click();
     await shot(page, 'download-delete-all');
     await page.getByTestId('library-dl-all-confirm').click();
-    await expect(page.getByTestId('library-empty')).toBeVisible();
+    await expect(page.getByTestId('screen-shelf')).toHaveCount(0);
+    await expect(page.getByTestId('row-library-downloads')).toHaveCount(0);
     await expect.poll(async () => (await stats()).inFlight.streams).toBe(0);
   });
 });
@@ -127,5 +153,10 @@ test.describe('with no network', () => {
     await shot(page, 'download-offline-start');
     await page.getByTestId('library-cell-0').tap();
     await expectVideoPlays(page, 1);
+    // Back, and Back again: the whole Library.
+    await page.goBack();
+    await page.getByTestId(/^header-back/).tap();
+    await expect(page.getByTestId('card-library-downloads-0')).toContainText('2 MB');
+    await shot(page, 'download-offline-front');
   });
 });
