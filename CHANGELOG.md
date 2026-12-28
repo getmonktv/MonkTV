@@ -2,6 +2,19 @@
 
 <!-- releases -->
 
+## [0.4.2-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.1-alpha...v0.4.2-alpha) - 2026-12-28
+
+- The Mac's file joins a release as soon as it is ready, without waiting for the iPhone and Apple TV ones by @orls0xF ([2db64af](https://github.com/getmonktv/MonkTV/commit/2db64af74082d8aacf58234b0e9dadd826329605))
+- Some films and episodes no longer stay on the loading screen for ever on iPhone, iPad and Apple TV: those with a very large cover image inside the file, which the device's player reads whole and then stops asking for the video by @orls0xF ([f9fc0ad](https://github.com/getmonktv/MonkTV/commit/f9fc0ad5555afbd7e3a14a66b3b028857cd17e57))
+- Settings › a source › Link and sign-in now shows what the source has: its address, username and password (behind the eye), to change or to copy, each with its own button, and an Xtream panel's also as one playlist link by @orls0xF ([998d230](https://github.com/getmonktv/MonkTV/commit/998d230b3a09633085d01607dcbf429af2147f3a))
+- The check of what each build contains finds the Android TV page for typing on a phone again: a ✓ in it changed how the bundle stores its text by @orls0xF ([e44a0ff](https://github.com/getmonktv/MonkTV/commit/e44a0ff3eac4df9d8dfd513e32ffd52f234ff27b))
+- GitHub's iPhone and Apple TV builds keep what they compiled for the next one: Xcode's 30 minutes become 11 and 14 when the libraries have not changed by @orls0xF ([b55f7a6](https://github.com/getmonktv/MonkTV/commit/b55f7a6d4faf27b923103c2ae33ae63c4289a48c))
+- On a phone, a message shows above a form's button instead of over it by @orls0xF ([cfc38c3](https://github.com/getmonktv/MonkTV/commit/cfc38c32ef2daa4d86f2ade38061f4006f760aa1))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.4.1-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.0-alpha...v0.4.1-alpha) - 2026-12-27
 
 - Tablets get a layout made for the hand by @orls0xF ([67004ec](https://github.com/getmonktv/MonkTV/commit/67004ec196b98ea9a9bceba65a688a464237e4a4))
