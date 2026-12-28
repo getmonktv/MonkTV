@@ -2,6 +2,14 @@
 
 <!-- releases -->
 
+## [0.6.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.5.0-alpha...v0.6.0-alpha) - 2026-12-28
+
+- MonkTV speaks French, Spanish, German, Brazilian Portuguese, simplified Chinese, Japanese and Korean too, besides English and Italian: it follows the device's language, or the one chosen in Settings › Appearance by @orls0xF ([2e08e74](https://github.com/getmonktv/MonkTV/commit/2e08e74a5ef702b6a8e0d20ae1effc6df16ac4c4))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.5.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.3-alpha...v0.5.0-alpha) - 2026-12-28
 
 - Films and episodes can be downloaded and watched with no network by @orls0xF ([c211e63](https://github.com/getmonktv/MonkTV/commit/c211e637ea4a0234cb685bc90c74f671252aec36))
