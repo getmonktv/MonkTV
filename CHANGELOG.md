@@ -2,6 +2,14 @@
 
 <!-- releases -->
 
+## [0.5.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.3-alpha...v0.5.0-alpha) - 2026-12-28
+
+- Films and episodes can be downloaded and watched with no network by @orls0xF ([c211e63](https://github.com/getmonktv/MonkTV/commit/c211e637ea4a0234cb685bc90c74f671252aec36))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.4.3-alpha](https://github.com/getmonktv/MonkTV/compare/v0.4.2-alpha...v0.4.3-alpha) - 2026-12-28
 
 - Sport is no longer a row on Home: it stays in its own section, and who wants the row turns it on in Settings › Home by @orls0xF ([2544fdd](https://github.com/getmonktv/MonkTV/commit/2544fdd30af2ced5f17cb8691c853b3106f24a29))
