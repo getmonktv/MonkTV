@@ -1,12 +1,12 @@
 // Sport (the menu's section on wide screens and TVs, the other side of a phone's TV): a day's games and events, from two
 // days ago to six ahead, under their competitions; first those of the teams followed, then the competitions followed,
-// then those with a game on, those the user's channels air first. The chips narrow it: what plays now, what is on the
-// user's channels, a sport, then one competition, which can be followed and has a table. OK plays the channel that
-// shows the game now; any other game, or one held, opens its page.
+// then those with a game on, those the user's channels air first. One row of chips narrows it to what plays now or to a
+// sport, a second one the sport to a competition, whose line has its star and its table. OK plays the channel that shows
+// the game now; any other game, or one held, opens its page.
 // The rows show at once; the channels fill in as they are found, and the order (yours first) follows once all are.
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import { LEAGUES, type League, type Sport, type SportEvent } from '@monktv/catalog';
+import { type League, type Sport, type SportEvent } from '@monktv/catalog';
 import { formatDay, useLang, useStrings } from '../../i18n';
 import { nav, useLatest, usePushed, type Params } from '../../nav';
 import { playLive, useNow } from '../../live/data';
@@ -57,10 +57,10 @@ const TABLE = 'sports-table';
 
 export interface SportsSaved {
   sport?: Sport;
-  /** The competition chosen (its id), and the two filters. */
+  /** The competition chosen (its id). */
   league?: string;
+  /** Only what plays now, of every sport. */
   live?: boolean;
-  onTv?: boolean;
   /** The day shown (its local midnight), when not today. */
   day?: number;
   /** What was focused when the page was left: an event, or the chip of the competition's table. */
@@ -99,42 +99,49 @@ export default function SportsScreen({
   const { found, settled } = useChannels(events, day, top);
   const [sport, setSport] = useState<Sport | undefined>(saved?.sport);
   const [leagueId, setLeagueId] = useState(saved?.league);
-  const league = leagueId ? LEAGUES.find((l) => l.id === leagueId) : undefined;
   const [live, setLive] = useState(!!saved?.live);
-  const [onTv, setOnTv] = useState(!!saved?.onTv);
   const teams = useSettings((s) => s.teams);
   const leagues = useSettings((s) => s.leagues);
   const followed = useMemo(() => new Set(teams), [teams]);
   const mine = useMemo(() => new Set(leagues), [leagues]);
   const next = useNext(teams, today, top && isToday);
-  // One competition shows its whole day. Else the two filters, each only while something passes it: the list is never
-  // emptied by one.
-  const scope = events.filter((e) => (league ? e.league.id === league.id : !sport || e.league.sport === sport));
-  const playing = league ? 0 : scope.filter((e) => e.state === 'in').length;
+  // The sport's competitions: those of the day, those followed, the one chosen.
+  const leaguesHere = useMemo(
+    () =>
+      sport
+        ? leaguesOf(
+            events.filter((e) => e.league.sport === sport),
+            new Set(leagueId ? [...leagues, leagueId] : leagues),
+            (l) => l.sport === sport,
+          )
+        : [],
+    [events, sport, leagues, leagueId],
+  );
+  // The only one there is needs no choosing.
+  const league =
+    leaguesHere.length === 1 ? leaguesHere[0]!.league : leaguesHere.find((x) => x.league.id === leagueId)?.league;
+  const playing = events.filter((e) => e.state === 'in').length;
+  // Only while something plays: it never empties the list.
   const liveOn = live && playing > 0;
-  const aired = (e: SportEvent): boolean => !!found.get(e.id)?.length;
-  const isLive = (e: SportEvent): boolean => !liveOn || e.state === 'in';
-  const hasTv = !league && scope.some((e) => isLive(e) && aired(e));
-  const tvOn = onTv && hasTv;
-  const passes = (e: SportEvent): boolean => isLive(e) && (!tvOn || aired(e));
+  const passes = (e: SportEvent): boolean =>
+    league ? e.league.id === league.id : sport ? e.league.sport === sport : !liveOn || e.state === 'in';
   const list = useMemo(
     () =>
-      sections(scope.filter(passes), {
+      sections(events.filter(passes), {
         teams: followed,
         leagues: mine,
         onYours: (e) => !!settled.get(e.id)?.length,
         next:
-          isToday && !liveOn && !tvOn && (!sport || sport === 'soccer')
+          isToday && !liveOn && (!sport || sport === 'soccer')
             ? next.filter((e) => !league || e.league.id === league.id)
             : [],
       }),
-    // `found` only while its filter is on: the order waits for whole searches.
-    [events, sport, league, liveOn, tvOn, tvOn && found, settled, followed, mine, next, isToday],
+    [events, sport, league, liveOn, settled, followed, mine, next, isToday],
   );
   const shown = useMemo(() => list.flatMap((s) => s.events), [list]);
   const plates = shown.some((e) => !!found.get(e.id)?.length);
   const heads = useMemo(() => {
-    // One competition alone: its chip names it.
+    // One competition alone: its line above names it.
     const named = league && list.length === 1 && !list[0]!.events[0]!.meeting;
     return new Map(named ? [] : list.map((s) => [s.events[0]!.id, s]));
   }, [list, league]);
@@ -187,7 +194,6 @@ export default function SportsScreen({
       ...(sport ? { sport } : {}),
       ...(league ? { league: league.id } : {}),
       live,
-      onTv,
       ...(isToday ? {} : { day }),
       id,
     });
@@ -212,7 +218,9 @@ export default function SportsScreen({
     const e = s.events[0]!;
     const name = nameOf(e.league);
     if (!e.meeting) return name;
-    return e.league.sport === 'tennis' ? e.meeting : `${name} · ${meetingName(e.meeting, lang)}`;
+    if (e.league.sport === 'tennis') return e.meeting;
+    const meeting = meetingName(e.meeting, lang);
+    return league ? meeting : `${name} · ${meeting}`;
   };
   const dayPad = u.size(9, 16);
   const near = [lt.yesterday, lt.today, lt.tomorrow];
@@ -250,99 +258,55 @@ export default function SportsScreen({
       }))}
     />
   );
-  const choose = (of: Sport | undefined, l?: League): void => {
+  const choose = (of: Sport | undefined, l?: League, playingNow = false): void => {
     setSport(of);
     setLeagueId(l?.id);
+    setLive(playingNow);
     anew();
   };
   const chip = (id: string): string => `sports-chip-${id}`;
-  const passed = events.filter((e) => (!liveOn || e.state === 'in') && (!tvOn || aired(e)));
-  // The sport chosen keeps its chip on a day without it.
-  const sports = sportsOf(passed);
-  // A day of one sport has nothing to choose between but its competitions.
-  const only = sport ?? (sports.length === 1 ? sports[0] : undefined);
+  // The same row whatever is chosen; the sport chosen stays on a day without it.
+  const sports = sportsOf(events);
   const chips: ChipOf[] = [
-    {
-      id: chip('all'),
-      label: t.all,
-      on: !sport && !liveOn && !tvOn,
-      onPress: () => {
-        setLive(false);
-        setOnTv(false);
-        choose(undefined);
-      },
-    },
+    { id: chip('all'), label: t.all, on: !sport && !liveOn, onPress: () => choose(undefined) },
+    ...(playing
+      ? [
+          {
+            id: chip('live'),
+            icon: 'playing' as const,
+            label: lt.live,
+            count: playing,
+            on: liveOn,
+            onPress: () => choose(undefined, undefined, true),
+          },
+        ]
+      : []),
+    ...(sport && !sports.includes(sport) ? [...sports, sport] : sports).map((s) => ({
+      id: chip(s),
+      icon: sportIcon(s),
+      label: t.sports[s],
+      on: s === sport,
+      onPress: () => choose(s),
+    })),
   ];
-  const leagueChip = (l: League, count?: number): ChipOf => ({
-    id: chip(l.id),
-    ...(l.logo ? { crest: l.logo } : { icon: sportIcon(l.sport) }),
-    label: nameOf(l),
-    count,
-    on: l === league,
-    close: l === league,
-    onPress: () => (l === league ? choose(l.sport) : choose(l.sport, l)),
-  });
-  const sportChip = (s: Sport): ChipOf => ({
-    id: chip(s),
-    icon: sportIcon(s),
-    // Before its competition only the icon: the row fits a phone.
-    ...(league ? { a11y: t.sports[s] } : { label: t.sports[s] }),
-    on: s === sport,
-    close: s === sport && !league,
-    onPress: () => choose(s === sport && !league ? undefined : s),
-  });
-  if (league) {
-    const star = mine.has(league.id);
-    chips.push(sportChip(league.sport), leagueChip(league), {
-      id: 'sports-star',
-      icon: star ? 'star-on' : 'star',
-      a11y: (star ? t.unfollow : t.follow).replace('{team}', nameOf(league)),
-      onPress: () => toggleLeague(league.id),
-    });
-    if (league.table)
-      chips.push({
-        id: TABLE,
-        icon: 'list',
-        label: t.table,
-        onPress: () => {
-          leave(TABLE);
-          nav.push('league', { league: league.id });
-        },
-      });
-  } else {
-    if (playing)
-      chips.push({
-        id: chip('live'),
-        icon: 'playing',
-        label: lt.live,
-        count: playing,
-        on: liveOn,
-        onPress: () => {
-          setLive(!liveOn);
-          anew();
-        },
-      });
-    if (hasTv)
-      chips.push({
-        id: chip('tv'),
-        icon: 'live',
-        label: t.onTv,
-        on: tvOn,
-        onPress: () => {
-          setOnTv(!tvOn);
-          anew();
-        },
-      });
-    if (sport) chips.push(sportChip(sport));
-    const some = leaguesOf(
-      passed.filter((e) => e.league.sport === only || (!sport && mine.has(e.league.id))),
-      mine,
-      (l) => !sport || l.sport === sport,
-    );
-    chips.push(...some.map((x) => leagueChip(x.league, x.count || undefined)));
-    if (!only) chips.push(...sports.map(sportChip));
-  }
-  const chosen = chip(league?.id ?? sport ?? (liveOn ? 'live' : tvOn ? 'tv' : 'all'));
+  const leagueChips: ChipOf[] =
+    leaguesHere.length > 1
+      ? [
+          { id: chip('leagues'), label: t.allLeagues, on: !league, quiet: true, onPress: () => choose(sport) },
+          ...leaguesHere.map(({ league: l, count }) => ({
+            id: chip(l.id),
+            ...(l.logo ? { crest: l.logo } : { icon: sportIcon(l.sport) }),
+            label: nameOf(l),
+            count: count || undefined,
+            on: l === league,
+            quiet: true,
+            onPress: () => choose(sport, l),
+          })),
+        ]
+      : [];
+  const chosen = chip(sport ?? (liveOn ? 'live' : 'all'));
+  const chosenLeague = chip(league?.id ?? 'leagues');
+  const starred = !!league && mine.has(league.id);
   const nextDay = useNextDay(top && data.loaded && !shown.length ? league : undefined, day);
   // A phone's list runs under the bar (its `end`); anything else stays above it.
   const under = u.stacked && !data.failed && shown.length > 0;
@@ -369,7 +333,7 @@ export default function SportsScreen({
         </View>
       ) : null}
       {room === undefined && !u.stacked ? null : dayRow}
-      {events.length || sport || leagues.length ? (
+      {events.length || sport ? (
         <Strip
           focusKey="sports-chips"
           chosen={chosen}
@@ -377,6 +341,66 @@ export default function SportsScreen({
           pad={u.size(4, 20)}
           items={chips.map((c) => ({ key: c.id, draw: (onFocus) => <FilterChip {...c} onFocus={onFocus} /> }))}
         />
+      ) : null}
+      {leagueChips.length ? (
+        <Strip
+          // Another sport's competitions start from their first.
+          key={sport}
+          focusKey="sports-leagues"
+          chosen={chosenLeague}
+          // Its first word on the page's edge.
+          inset={u.gutter - u.size(12, 14)}
+          pad={u.size(0, 6)}
+          items={leagueChips.map((c) => ({ key: c.id, draw: (onFocus) => <FilterChip {...c} onFocus={onFocus} /> }))}
+        />
+      ) : null}
+      {league ? (
+        <FocusGroup
+          focusKey="sports-league"
+          preferred="sports-star"
+          // In line with the games' text.
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingLeft: u.gutter + (u.stacked ? 0 : sz.pad),
+            paddingRight: u.gutter,
+            marginTop: u.size(4, 14),
+            marginBottom: u.size(0, 10),
+          }}
+        >
+          <View style={{ marginRight: u.size(8, 14) }}>
+            <LeagueMark league={league} size={u.size(22, 34)} />
+          </View>
+          <Text
+            variant="heading"
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={u.stacked ? { flex: 1 } : { flexShrink: 1, marginRight: u.px(20) }}
+            testID="sports-league-name"
+          >
+            {nameOf(league)}
+          </Text>
+          {/* A chip row's own margins are outside. */}
+          <View style={{ flexDirection: 'row', marginRight: -u.size(8, 10), marginBottom: -u.size(0, 10) }}>
+            <FilterChip
+              id="sports-star"
+              icon={starred ? 'star-on' : 'star'}
+              a11y={(starred ? t.unfollow : t.follow).replace('{team}', nameOf(league))}
+              onPress={() => toggleLeague(league.id)}
+            />
+            {league.table ? (
+              <FilterChip
+                id={TABLE}
+                icon="list"
+                label={t.table}
+                onPress={() => {
+                  leave(TABLE);
+                  nav.push('league', { league: league.id });
+                }}
+              />
+            ) : null}
+          </View>
+        </FocusGroup>
       ) : null}
       {data.failed || (data.noFootball && !shown.length) ? (
         <EmptyState
@@ -408,7 +432,7 @@ export default function SportsScreen({
                   testID: 'sports-next',
                   onPress: () => {
                     // The button goes: the remote waits on the competition.
-                    if (focusScrolls()) void setFocus(chosen);
+                    if (focusScrolls()) void setFocus('sports-star');
                     setPicked(nextDay);
                     anew();
                   },
@@ -418,7 +442,7 @@ export default function SportsScreen({
         />
       ) : (
         <FocusList
-          key={[day, sport, leagueId, liveOn, tvOn].join('|')}
+          key={[day, sport, league?.id, liveOn].join('|')}
           items={shown}
           itemHeight={(e) => sz.row + u.focusRoom + (heads.has(e.id) ? heading : 0)}
           focus={focus}
@@ -429,8 +453,8 @@ export default function SportsScreen({
           onExit={(dir) => {
             // Under the last row: the credit, nothing to stop at, unless football is asked again there.
             if (dir === 'down') return !data.noFootball;
-            // Up from the first row: the chip chosen, else the day.
-            const up = [chosen, dayKey(day)].find((k) => doesFocusableExist(k));
+            // Up from the first row: what is right above it.
+            const up = ['sports-star', chosenLeague, chosen, dayKey(day)].find((k) => doesFocusableExist(k));
             if (dir !== 'up' || !up) return false;
             void setFocus(up);
             return true;
@@ -442,7 +466,7 @@ export default function SportsScreen({
             const mark = u.size(22, 34);
             return (
               <Pressable
-                // Touch and a mouse only: the remote has the chips.
+                // Touch and a mouse only: the remote has the rows above.
                 disabled={!of || !!league || u.tv}
                 accessibilityRole="header"
                 wash={false}
@@ -473,6 +497,11 @@ export default function SportsScreen({
                 ) : null}
                 {s.events.some((x) => x.state === 'in') ? (
                   <Chip label={lt.live} tone="live" style={{ marginLeft: u.size(8, 14), alignSelf: 'flex-end' }} />
+                ) : null}
+                {of && !league && !u.tv ? (
+                  <View style={{ marginLeft: u.size(6, 12), marginBottom: u.size(4, 8) }}>
+                    <Icon name="chevron-right" size={u.size(14, 22)} color={color.ash} />
+                  </View>
                 ) : null}
               </Pressable>
             );

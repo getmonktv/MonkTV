@@ -592,8 +592,8 @@ versions.
     has it, again every hour for a few hours: a game's programme ends after it). `onIt` says whether a channel shows
     the game already: OK plays only then. The rows show at once and the channels fill in; the order follows only a
     whole search, and the focus follows its event, not its place.
-  - **Chips** (`index.tsx`): one sport, then one competition; what plays and what is on the channels filter only while
-    something passes, so they never empty the list. A competition with no game that day asks `Sports.nextStart`: its
+  - **Chips** (`index.tsx`): all, what plays now or one sport, then one competition of it (the only one is taken as
+    chosen); what plays filters only while something does, so it never empties the list. A competition with no game that day asks `Sports.nextStart`: its
     calendar of days, or, where ESPN lists rounds or races, month by month (the only range it takes).
   - **A competition's page** (`league.tsx`): `Sports.standings`, asked when it opens (`League.table`: who has one). ESPN
     ranks nobody in American sports: their order is `playoffSeed`.

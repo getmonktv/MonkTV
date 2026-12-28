@@ -620,11 +620,13 @@ What each component adds to that model (rest · focus · selected; pressed and d
   per period, all of them or, where they do not fit, none). The channel as its logo plate and name, "+2" for the others.
   A race shows its session over the first three. Headings (22 pt / 34 px mark, the name at heading size, how many in text2,
   one LIVE stamp while a game of it is on): Your teams (a star), each competition (its logo with no plate, else its sport's
-  icon; in the app's language where it has a name of its own), Next (a calendar). A competition alone has none: its chip
-  names it. Focus inverts the row. The credit "Results: ESPN" under the list.
-- **Sport chips**: All · Live and how many · On TV · the competitions followed · the sports. A sport chosen has a × and the
-  others leave for its competitions; a competition chosen leaves All, its sport's icon alone, its own chip with a ×, a star
-  and Table: the row fits a phone. A chip's logo is 18 pt / 26 px, its count text2.
+  icon; in the app's language where it has a name of its own), Next (a calendar). By touch and mouse it opens its
+  competition, a small chevron says so. A competition alone has none: its line above names it. Focus inverts the row. The credit "Results: ESPN" under the list.
+- **Sport chips**: All · Live and how many · the sports; one is chosen, and none comes or goes with the choice. Under them,
+  for a sport with several competitions, a second, lighter row (FilterChip `quiet`: words with no box, as the days; the chosen one
+  text 700, the others text2): All · its competitions, each with its logo (18 pt / 26 px) and its count in text2. Under
+  that, for one competition, its line: its mark and name as a heading, then a star and Table as chips (at the right edge
+  on phones, by the name on wide screens).
 - **Competition page** (a pushed page, as a game's): its logo (48 pt / 88 px), name and star are one control; the edition
   in text2; the table, two side by side on wide screens when there are several, each under its name. Names and the
   deciding column in the text colour, that column and the teams followed bold.

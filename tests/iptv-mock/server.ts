@@ -1426,11 +1426,12 @@ const CLUBS: readonly [string, string, string][] = [
   ['16', 'Quarzo', 'Quarzo'],
   ['17', 'Salvia', 'Salvia'],
   ['18', 'Ambra', 'Ambra'],
+  ['19', 'Tiglio', 'Tiglio'],
 ];
 
 /** Every event ESPN's mock knows, by competition, around the real clock (a sport day goes from 6 to 6). Today: Serie A
- *  has a game on (Granito FC 1–0 Ebano United, 67'), one later and one ended; the NBA a game on, its score in three
- *  figures; Formula 1 its qualifying over and its race later. Yesterday: a cup game won on penalties and one put off.
+ *  has a game on (Granito FC 1–0 Ebano United, 67'), one later and one ended, the Champions League one later; the NBA a
+ *  game on, its score in three figures; Formula 1 its qualifying over and its race later. Yesterday: a cup game won on penalties and one put off.
  *  Tomorrow: a Serie A game. */
 function espnEvents(): Record<string, { start: number; json: unknown }[]> {
   const now = Date.now();
@@ -1545,6 +1546,15 @@ function espnEvents(): Record<string, { start: number; json: unknown }[]> {
         at(1, 20, 45),
         ['pre', 'STATUS_SCHEDULED', 'Scheduled'],
         [club('17', 'home', '0'), club('18', 'away', '0')],
+      ),
+    ],
+    'soccer/uefa.champions': [
+      game(
+        '775',
+        '9',
+        later,
+        ['pre', 'STATUS_SCHEDULED', 'Scheduled'],
+        [club('19', 'home', '0'), club('18', 'away', '0')],
       ),
     ],
     'soccer/ita.coppa_italia': [
@@ -1749,7 +1759,10 @@ function espnSummary(): unknown {
     'Nespolo',
     'Olmo',
   ];
-  const table = [...CLUBS.map(([id, name]) => [id, name] as const), ...others.map((n, i) => [`${31 + i}`, n] as const)];
+  const table = [
+    ...CLUBS.slice(0, 8).map(([id, name]) => [id, name] as const),
+    ...others.map((n, i) => [`${31 + i}`, n] as const),
+  ];
   return {
     header: { competitions: [{ competitors: [team('11', 'home'), team('12', 'away')] }] },
     rosters: [

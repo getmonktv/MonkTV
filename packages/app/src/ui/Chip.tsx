@@ -105,6 +105,8 @@ export function FilterChip(p: {
   on?: boolean;
   chevron?: boolean;
   close?: boolean;
+  /** A second row under the chips (a sport's competitions): a word with no box, as Sport's days. */
+  quiet?: boolean;
   /** Alone in its row: the label is cut only where the row ends. */
   alone?: boolean;
   onPress(): void;
@@ -131,18 +133,22 @@ export function FilterChip(p: {
         marginRight: u.size(8, 10),
         marginBottom: u.size(0, 10),
         borderRadius: r,
-        borderWidth: on ? 1.5 : 1,
-        borderColor: on ? color.bone : u.stacked ? 'transparent' : color.hairline,
-        backgroundColor: on && u.stacked ? color.cardFocus : u.stacked ? color.wash : color.card,
+        ...(p.quiet
+          ? undefined
+          : {
+              borderWidth: on ? 1.5 : 1,
+              borderColor: on ? color.bone : u.stacked ? 'transparent' : color.hairline,
+              backgroundColor: on && u.stacked ? color.cardFocus : u.stacked ? color.wash : color.card,
+            }),
       }}
     >
       {(focused) => {
         // A remote's focus flips the fill; a keyboard's is the ring alone.
         const flip = focused && u.tv;
-        const fg = flip ? color.onSolid : color.bone;
+        const fg = flip ? color.onSolid : p.quiet && !on ? color.ash : color.bone;
         return (
           <>
-            {on && !u.stacked ? (
+            {on && !p.quiet && !u.stacked ? (
               <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundColor: color.cardFocus }]} />
             ) : null}
             {flip ? <Bleed color={color.solid} radius={r} /> : null}
@@ -159,7 +165,11 @@ export function FilterChip(p: {
               <Text
                 variant="button"
                 numberOfLines={1}
-                style={[p.alone ? { flexShrink: 1 } : { maxWidth: u.size(180, 320) }, { color: fg }]}
+                style={[
+                  p.alone ? { flexShrink: 1 } : { maxWidth: u.size(180, 320) },
+                  { color: fg },
+                  p.quiet ? font(on ? '700' : '500') : undefined,
+                ]}
               >
                 {p.label}
               </Text>

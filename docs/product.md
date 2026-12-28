@@ -37,10 +37,11 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   - **The teams you follow come first**, then each competition once: those you follow, those with a game on, those the
     user's channels show, the most watched; in each, what plays, what is to come, what ended. Today ends with the next
     game of the followed football teams that have one within two weeks.
-  - **One row of chips narrows it**: what plays now (and how many), what is on the user's channels, the competitions you
-    follow, the sports of the day, each with its icon or logo. A sport shows the day's competitions; a competition (a tap on
-    its heading does the same) shows only its games, a star to follow it and its **table**: groups, conferences, a
-    championship's drivers and constructors. A day it does not play offers its next one, however far.
+  - **A row of chips narrows it**, the same whatever is chosen: all, what plays now (and how many), the sports of the
+    day; one press goes from a sport to another. A sport shows its competitions in a second row, those followed first;
+    a competition (a tap on its heading does the same) shows only its games, under a line with a star to follow it and
+    its **table**: groups, conferences, a championship's drivers and constructors. A sport with one competition that
+    day shows that line at once. A day it does not play offers its next one, however far.
   - **A row says how it went**: the score and the minute, the scorers and red cards (wide screens), the points per
     period, penalties, extra time, the two legs' total; who lost is grey.
   - **OK plays the channel that shows the game now** (found in the user's own guides: a programme that names both sides,

@@ -105,13 +105,28 @@ test.describe('phone', () => {
     await expect(page.getByTestId('tv-switch')).toHaveCount(0);
   });
 
-  test('T25b. @phone Sport: a heading opens its competition; its star and its table', async ({ page }) => {
+  test('T25b. @phone Sport: a sport shows its competitions under it; a heading opens its own, with its star and its table', async ({
+    page,
+  }) => {
     await openApp(page);
     await addPanel(page);
     await page.getByTestId('menu-tv').click();
     await page.getByTestId('tv-to-sport').click();
     await expect(page.getByTestId('sports-channel-of-0')).toBeVisible({ timeout: 30_000 });
+    await shot(page, 'T25b-sports');
+    // The first row stays as it is; the competitions come under it.
+    await page.getByTestId('sports-chip-soccer').click();
+    await expect(page.getByTestId('sports-chip-soccer/uefa.champions')).toHaveText('Champions League1');
+    await expect(page.getByTestId('sports-chip-basketball')).toBeVisible();
+    await shot(page, 'T25b-sports-football');
+    // Another sport, in one tap: with one competition there is nothing to choose, its star and its table are there.
+    await page.getByTestId('sports-chip-basketball').click();
+    await expect(page.getByTestId('sports-home-0')).toHaveText('Owls');
+    await expect(page.getByTestId('sports-chip-leagues')).toHaveCount(0);
+    await expect(page.getByTestId('sports-league-name')).toHaveText('NBA');
+    await page.getByTestId('sports-chip-all').click();
     await page.getByTestId('sports-open-soccer/ita.1/').click();
+    await expect(page.getByTestId('sports-chip-soccer')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('sports-chip-soccer/ita.1')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('sports-home-3')).toHaveCount(0);
     await page.getByTestId('sports-star').click();
@@ -120,10 +135,9 @@ test.describe('phone', () => {
     await expect(page.getByTestId('league-table-0-row')).toHaveCount(20);
     await shot(page, 'T25b-table');
     await page.getByTestId('header-back').click();
-    await page.getByTestId('sports-chip-soccer/ita.1').click();
-    await page.getByTestId('sports-chip-soccer').click();
-    await expect(page.getByTestId('sports-chip-motor')).toBeVisible();
-    await shot(page, 'T25b-sports-followed');
+    await page.getByTestId('sports-chip-leagues').click();
+    await expect(page.getByTestId('sports-home-3')).toHaveText('Tiglio');
+    await expect(page.getByTestId('sports-star')).toHaveCount(0);
   });
 
   test('T21b. @phone Sport: a game held opens its page, the pitch upright', async ({ page }) => {
@@ -444,8 +458,6 @@ test.describe('TV', () => {
     await page.getByTestId('sports-chip-basketball').click();
     await expect(page.getByTestId('sports-home-0')).toHaveText('Owls');
     await expect(page.getByTestId('sports-home-1')).toHaveCount(0);
-    // Pressed again, it is taken away.
-    await page.getByTestId('sports-chip-basketball').click();
     await page.getByTestId('sports-chip-motor').click();
     await expect(page.getByTestId('sports-home-0')).toHaveText('Race');
     await expect(page.getByTestId('sports-order-1')).toContainText('1 Rovere');
@@ -588,7 +600,7 @@ test.describe('TV', () => {
     await expect(page.getByTestId('sports-home-0')).toHaveText('Lavanda');
   });
 
-  test('T25. Sport by the remote: a sport, then a competition; its star, its table, its next day; what plays now and what is on the channels', async ({
+  test('T25. Sport by the remote: what plays now; a sport, then a competition; its star, its table, its next day', async ({
     page,
   }) => {
     await openApp(page);
@@ -607,26 +619,22 @@ test.describe('TV', () => {
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('sports-home-1')).toHaveText('Owls');
     await expect(page.getByTestId('sports-home-2')).toHaveCount(0);
-    // And on the user's channels too: one.
-    await to('ArrowRight', 'sports-chip-tv');
-    await press(page, 'Enter', 1, 400);
-    await expect(page.getByTestId('sports-home-0')).toHaveText('Granito');
-    await expect(page.getByTestId('sports-home-1')).toHaveCount(0);
-    await shot(page, 'T25-sports-live-on-tv');
+    await shot(page, 'T25-sports-live');
     await to('ArrowLeft', 'sports-chip-all');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('sports-home-3')).toHaveText('Owls');
-    // Football, then Serie A; the focus stays on what was pressed.
+    // Football, then, under it, Serie A; the focus stays on what was pressed, the other sports stay where they were.
     await to('ArrowRight', 'sports-chip-soccer');
     await press(page, 'Enter', 1, 400);
     expect(await focusedTestId(page)).toBe('sports-chip-soccer');
-    await expect(page.getByTestId('sports-chip-soccer/ita.1')).toHaveText('Serie A3');
-    await expect(page.getByTestId('sports-chip-motor')).toHaveCount(0);
-    await shot(page, 'T25-sports-football');
+    await expect(page.getByTestId('sports-chip-motor')).toBeVisible();
+    await to('ArrowDown', 'sports-chip-leagues');
     await to('ArrowRight', 'sports-chip-soccer/ita.1');
+    await expect(page.getByTestId('sports-chip-soccer/ita.1')).toHaveText('Serie A3');
+    await shot(page, 'T25-sports-football');
     await press(page, 'Enter', 1, 400);
     expect(await focusedTestId(page)).toBe('sports-chip-soccer/ita.1');
-    await press(page, 'ArrowRight', 1, 250);
+    await to('ArrowDown', 'sports-star');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('sports-star')).toHaveAttribute('aria-label', 'Stop following Serie A');
     await shot(page, 'T25-sports-league');
@@ -637,20 +645,20 @@ test.describe('TV', () => {
     await shot(page, 'T25-table');
     await press(page, 'Escape', 1, 500);
     await expect.poll(() => focusedTestId(page)).toBe('sports-table');
+    // Down to the games, and up again to its line, the competitions, the sports.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('sports-row-0');
+    await to('ArrowUp', 'sports-star');
+    await to('ArrowUp', 'sports-chip-soccer/ita.1');
+    await to('ArrowUp', 'sports-chip-soccer');
     // A day without a game of it: its next one is a press away.
     await page.getByTestId('sports-day--2').click();
     await expect(page.getByTestId('sports-empty')).toBeVisible();
     await page.getByTestId('sports-next').click();
     await expect(page.getByTestId('sports-day-0')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('sports-home-0')).toHaveText('Granito');
-    // Followed, it is at hand from the start, before the sports.
-    await page.getByTestId('sports-chip-all').click();
-    await expect(page.getByTestId('sports-chip-soccer/ita.1')).toHaveText('Serie A3');
-    await expect(page.getByTestId('sports-chip-motor')).toBeVisible();
-    await shot(page, 'T25-sports-followed');
     // Two tables side by side.
     await page.getByTestId('sports-chip-basketball').click();
-    await page.getByTestId('sports-chip-basketball/nba').click();
     await page.getByTestId('sports-table').click();
     await expect(page.getByTestId('league-table-1-row')).toHaveCount(15);
     await shot(page, 'T25-table-two');

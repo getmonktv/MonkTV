@@ -5,7 +5,8 @@ export const strings: Dict<{
   title: string;
   all: string;
   /** The games the user's channels air. */
-  onTv: string;
+  /** Every competition of the sport chosen. */
+  allLeagues: string;
   sports: Record<Sport, string>;
   /** The followed teams' games, and the next game of those with none that day. */
   yours: string;
@@ -85,7 +86,7 @@ export const strings: Dict<{
   en: {
     title: 'Sport',
     all: 'All',
-    onTv: 'On TV',
+    allLeagues: 'All',
     sports: {
       soccer: 'Football',
       basketball: 'Basketball',
@@ -184,7 +185,7 @@ export const strings: Dict<{
   it: {
     title: 'Sport',
     all: 'Tutti',
-    onTv: 'In TV',
+    allLeagues: 'Tutte',
     sports: {
       soccer: 'Calcio',
       basketball: 'Basket',
