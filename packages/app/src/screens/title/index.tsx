@@ -12,7 +12,8 @@ import type { Candidate, Source } from '@monktv/sources';
 import { episodeCode, timeLeft, upcomingDate, useLang } from '../../i18n';
 import { nav, useKey, useLatest, type Params } from '../../nav';
 import { lru, platform } from '../../platform';
-import { episodeAfter, player, usePlay } from '../../play';
+import { downloadOf, downloads, episodeAfter, player, useDownloadsState, usePlay } from '../../play';
+import { DownloadMenu, SeriesDownloadMenu } from '../../shell/downloads';
 import {
   getCatalog,
   minutesLeft,
@@ -99,7 +100,12 @@ interface TitleSaved {
   sources?: { season?: number; episode?: number };
 }
 
-type SheetState = { kind: 'sources'; ep?: EpisodeRef; subtitle?: string } | { kind: 'add' } | undefined;
+type SheetState =
+  | { kind: 'sources'; ep?: EpisodeRef; subtitle?: string }
+  /** A download's menu, by its id; none: a series' choice of what to download. */
+  | { kind: 'download'; id?: string }
+  | { kind: 'add' }
+  | undefined;
 /** The trailer that plays: the muted preview in the box, or the Trailer action's, full screen with sound. */
 type Run = 'preview' | 'full';
 
@@ -394,6 +400,9 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
 
   // ── Actions ──
   const [sheet, setSheet] = useState<SheetState>();
+  const downloading = useDownloadsState((s) =>
+    sheet?.kind === 'download' && sheet.id ? s.items.find((x) => x.id === sheet.id) : undefined,
+  );
   const noSource = (): boolean => {
     if (sourcesStore.getState().entries.some(canPlay)) return false;
     opener.current = getCurrentFocusKey();
@@ -431,6 +440,25 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     },
     [leave],
   );
+  /** A film or an episode: asks for it, or opens the menu of the one it has. */
+  const download = useCallback((ep?: EpisodeRef & { name?: string }) => {
+    const b = latest.current.base;
+    if (!b) return;
+    const had = downloadOf(titleKey(b, ep?.season, ep?.episode));
+    if (had) setSheet({ kind: 'download', id: had.id });
+    else if (!noSource()) downloads?.add(b, ep && [ep]);
+  }, []);
+  const onDownload = useCallback(() => {
+    if (!series) download();
+    else if (!noSource()) setSheet({ kind: 'download' });
+  }, [series, download]);
+  const downloadFile = useCallback((source: Source, candidate: Candidate, ep?: EpisodeRef) => {
+    const b = latest.current.base;
+    if (!b) return;
+    setSheet(undefined);
+    const e = latest.current.episodes?.find((x) => x.season === ep?.season && x.episode === ep?.episode);
+    downloads?.add(b, ep && [{ ...ep, name: e?.name }], { source, candidate });
+  }, []);
   const addSource = useCallback(() => {
     setSheet(undefined);
     leave();
@@ -715,6 +743,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   fav={fav}
                   trailer={!!ids?.length}
                   onTrailer={onTrailer}
+                  onDownload={onDownload}
                   onPlay={onPlay}
                   onSources={onSources}
                   onFav={onFav}
@@ -760,6 +789,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
               'episodes',
               <Episodes
                 u={u}
+                titleId={base.id}
                 seasons={seasons}
                 seasonsPending={seasonsPending}
                 season={season ?? -1}
@@ -774,6 +804,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                 onPlay={play}
                 onSources={openSources}
                 onWatched={onEpisodeWatched}
+                onDownload={download}
                 onFocusRow={onFocusRow}
               />,
             )}
@@ -834,8 +865,29 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
           subtitle={sheet.subtitle}
           onClose={closeSheet}
           onPick={pick}
+          onDownload={downloads && downloadFile}
           onAddSource={addSource}
         />
+      ) : sheet?.kind === 'download' ? (
+        downloading ? (
+          <DownloadMenu id="title-dl" item={downloading} onClose={closeSheet} />
+        ) : sheet.id ? null : (
+          <SeriesDownloadMenu
+            id="title-dl"
+            title={base}
+            next={
+              target.ep && !airs
+                ? {
+                    ...target.ep,
+                    name: episodes?.find((e) => e.season === target.ep!.season && e.episode === target.ep!.episode)
+                      ?.name,
+                  }
+                : undefined
+            }
+            season={episodes && season !== undefined ? { number: season, episodes } : undefined}
+            onClose={closeSheet}
+          />
+        )
       ) : sheet?.kind === 'add' ? (
         <AddSourceSheet onClose={closeSheet} onAddSource={addSource} />
       ) : null}

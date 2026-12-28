@@ -116,6 +116,28 @@ const withPictureInPicture: ConfigPlugin = (config) =>
     return c;
   });
 
+// Downloads (packages/player/native/stream-connections Downloads.kt): the service that goes on while the app is not on
+// screen, its notification, and what they ask for. Store builds have no downloads (docs/store.md), so none of it.
+const store = process.env.MONKTV_TRAILER_EMBED === '1';
+const withDownloads: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (c) => {
+    if (store) return c;
+    const app = AndroidConfig.Manifest.getMainApplicationOrThrow(c.modResults);
+    const name = 'tv.monk.streams.DownloadService';
+    const services = (app.service = app.service || []);
+    if (!services.some((s) => s.$['android:name'] === name))
+      services.push({
+        $: { 'android:name': name, 'android:exported': 'false', 'android:foregroundServiceType': 'dataSync' },
+      });
+    AndroidConfig.Permissions.ensurePermissions(
+      c.modResults,
+      ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS', 'WAKE_LOCK'].map(
+        (p) => `android.permission.${p}`,
+      ),
+    );
+    return c;
+  });
+
 // Voice search asks for RECORD_AUDIO, which on its own makes Google Play offer the app only to devices with a microphone:
 // most TVs and boxes have none of their own. Without one, Search shows no microphone or the recognizer says so.
 const withOptionalMicrophone: ConfigPlugin = (config) =>
@@ -252,6 +274,7 @@ export default (): AppConfig => ({
     ],
     withOptionalMicrophone,
     withPictureInPicture,
+    withDownloads,
     // Secrets are device-bound: Android must not restore them on another install.
     ['expo-secure-store', { configureAndroidBackup: true }],
     // No white strip behind the navigation buttons; `light` = light buttons.

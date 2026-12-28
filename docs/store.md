@@ -82,6 +82,10 @@ MonkTV opens one stream at a time on purpose: a provider counts every open strea
 The app collects no data and has no account, ads or in-app purchases.
 ```
 
+Store builds (`MONKTV_TRAILER_EMBED=1`) carry no downloads: Apple's guideline 5.2.3 forbids "the ability to
+save, convert, or download media from third-party sources" without their authorization, and the user's sources are third parties to it. The
+Android ones then ask for no foreground service and no notifications.
+
 ## Screenshots
 
 `docs/store/tv-*.jpg`: the TV stills of `docs/media/` at 1920×1080, under 500 KB each, which every TV store takes

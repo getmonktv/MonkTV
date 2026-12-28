@@ -34,13 +34,17 @@ protocol OpenStream: AnyObject {
 /// Every open source of the app, of both engines (main thread only): a view opens nothing before all of them closed.
 enum Streams {
   private static var open: [OpenStream] = []
+  /// The file being saved (Downloads.swift): a source as the others, but one a file on the device plays beside.
+  static weak var download: OpenStream?
   private static let closeMax: TimeInterval = 3
 
   static func add(_ s: OpenStream) { open.append(s) }
   static func remove(_ s: OpenStream) { open.removeAll { $0 === s } }
 
   /// Closes every source there still is. False when one does not close in time: then nothing new may be opened.
-  static func closeAll(_ done: @escaping (Bool) -> Void) {
+  /// `local`: for a file on the device, which leaves the download going.
+  static func closeAll(local: Bool, _ done: @escaping (Bool) -> Void) {
+    let open = self.open + (local ? [] : [download].compactMap { $0 })
     guard !open.isEmpty else { return done(true) }
     let all = DispatchGroup()
     var answered = false
@@ -70,7 +74,7 @@ final class MpvCore: OpenStream {
 
   private func closed() { Streams.remove(self) }
 
-  /// Main thread. `source` nil: mpv opens `url` itself (HLS).
+  /// Main thread. `source` nil: mpv opens `url` itself (HLS, a file on the device).
   init?(layer: CAMetalLayer, source: HttpSource?, options: [(String, String)], onEvent: @escaping (MpvEvent) -> Void) {
     guard let m = mpv_create() else { return nil }
     mpv = m

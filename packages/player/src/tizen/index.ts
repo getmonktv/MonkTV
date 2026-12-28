@@ -7,8 +7,10 @@ import { createPlayback, type Engine, type EngineEvent, httpError, notMedia } fr
 import { cueText, FileLine, fileIndex, isFile, type Lines, NO_LINES, sameLines, sidecarTracks } from '../subtitles';
 import { DEFAULT_SUBTITLE_STYLE, StreamError } from '../types';
 import { Captions } from '../captions';
+import { tizenDownloads, type TizenDownloads } from './downloads';
 import type {
   Controls,
+  Downloads,
   Fit,
   Format,
   Pip,
@@ -576,6 +578,9 @@ export const trailers: boolean = false;
 export const licences: readonly string[] = [];
 /** No YouTube streams here (docs/platforms.md › YouTube): add-ons' YouTube rows are not listed. */
 export const youtube: YouTubeStream | undefined = undefined;
+export const downloads: Downloads | undefined = tizenDownloads(
+  typeof window === 'undefined' ? undefined : (window as { tizen?: TizenDownloads }).tizen,
+);
 /** Not a page in a browser. */
 export const browser: boolean = false;
 

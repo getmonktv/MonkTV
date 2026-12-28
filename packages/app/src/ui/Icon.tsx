@@ -80,6 +80,7 @@ export type IconName =
   | 'rugby'
   | 'cricket'
   | 'upload'
+  | 'download'
   | 'pip'
   /** Speed: a dial. */
   | 'speed'
@@ -186,6 +187,8 @@ function shapes(name: IconName, c: string): ReactElement {
       return <Path d="M5 12.5l4.5 4.5L19 7.5" />;
     case 'upload':
       return <Path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 15v4.5h14V15" />;
+    case 'download':
+      return <Path d="M12 4.5v11M7.5 11l4.5 4.5L16.5 11M5 15v4.5h14V15" />;
     case 'tip':
       return (
         <>

@@ -178,6 +178,7 @@ export interface SettingsStrings {
   autoplay: string;
   autoSkip: string;
   checkInUse: string;
+  downloadMobile: string;
   // Audio and subtitles: the languages a video starts with, the subtitles' look; Appearance: the app's language
   languagesSection: string;
   lookSection: string;
@@ -503,6 +504,7 @@ export const strings: Dict<SettingsStrings> = {
     autoplay: 'Next episode automatically',
     autoSkip: 'Skip intros automatically',
     checkInUse: 'Warn if the account is in use',
+    downloadMobile: 'Download over mobile data',
     languagesSection: 'Languages',
     lookSection: 'Subtitle appearance',
     appLanguage: 'App language',
@@ -857,6 +859,7 @@ export const strings: Dict<SettingsStrings> = {
     autoplay: 'Prossimo episodio in automatico',
     autoSkip: 'Salta le sigle in automatico',
     checkInUse: 'Avvisa se l’account è già in uso',
+    downloadMobile: 'Scarica anche con i dati mobili',
     languagesSection: 'Lingue',
     lookSection: 'Aspetto dei sottotitoli',
     appLanguage: 'Lingua dell’app',

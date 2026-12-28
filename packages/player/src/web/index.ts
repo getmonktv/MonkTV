@@ -4,6 +4,7 @@ import { createPlayback } from '../gate';
 import { NO_LINES, type Size } from '../subtitles';
 import {
   DEFAULT_SUBTITLE_STYLE,
+  type Downloads,
   type Pip,
   type Playback,
   type TrailerProps,
@@ -36,7 +37,15 @@ const slot = createSlot(
 );
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => slot.release());
 
-export const playback: Playback = createPlayback(engine, platform, slot);
+/** The other user of this tab's slot: browser.ts's downloads. */
+export const tab: { slot: typeof slot; saving?: { readonly running: boolean; taken(): Promise<void> } } = { slot };
+export const playback: Playback = createPlayback(engine, platform, {
+  ...slot,
+  release() {
+    if (!tab.saving?.running) slot.release();
+  },
+  onTaken: (h) => slot.onTaken(async () => void (await Promise.all([tab.saving?.taken(), h()]))),
+});
 
 /** webOS shows no trailers: it runs from file://, which YouTube refuses, and its pages cannot reach YouTube's
  *  streams (CORS): no driver in its bundle. The web and VIDAA entry (browser.ts) has its own. */
@@ -88,5 +97,7 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
     createElement(Captions, { lines: sub.lines, look: sub.look, fit: fit ?? 'contain', natural }),
   );
 }
+/** Not here: docs/platforms.md › Downloads. */
+export const downloads: Downloads | undefined = undefined;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

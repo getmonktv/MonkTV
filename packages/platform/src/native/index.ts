@@ -5,7 +5,7 @@ import { totalMemory } from 'expo-device';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { getLocales } from 'expo-localization';
 import * as NavigationBar from 'expo-navigation-bar';
-import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from 'expo-network';
+import { addNetworkStateListener, getNetworkStateAsync, type NetworkState, NetworkStateType } from 'expo-network';
 import * as SecureStore from 'expo-secure-store';
 import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
@@ -49,14 +49,15 @@ const kv: Kv = {
 };
 
 // Only the link counts: a LAN server (Jellyfin, an IPTV box) works without internet.
-const isOnline = (s: NetworkState): boolean => s.isConnected !== false;
-const online = signal(true);
+const linkOf = (s: NetworkState): 'none' | 'mobile' | 'other' =>
+  s.isConnected === false ? 'none' : s.type === NetworkStateType.CELLULAR ? 'mobile' : 'other';
+const link = signal<ReturnType<typeof linkOf>>('other');
 let watching = false;
 function watch(): void {
   if (watching) return;
   watching = true;
-  addNetworkStateListener((s) => online.emit(isOnline(s)));
-  getNetworkStateAsync().then((s) => online.emit(isOnline(s)), noop);
+  addNetworkStateListener((s) => link.emit(linkOf(s)));
+  getNetworkStateAsync().then((s) => link.emit(linkOf(s)), noop);
 }
 
 const KEEP_AWAKE_TAG = 'monktv-playback';
@@ -153,12 +154,20 @@ export const platform = {
   onVisibility: (h: (v: boolean) => void) => appShown.on(h),
   onNetwork: (h: (v: boolean) => void) => {
     watch();
-    return online.on(h);
+    return link.on((l) => h(l !== 'none'));
   },
   get online() {
     watch();
-    return online.value;
+    return link.value !== 'none';
   },
+  ...(RN.isTV
+    ? {}
+    : {
+        mobileData() {
+          watch();
+          return link.value === 'mobile';
+        },
+      }),
   get visible() {
     return appShown.value;
   },

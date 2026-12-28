@@ -10,7 +10,7 @@
 //   network: it has no packaged apps).
 // - Every target: the sync worker (src/sync-worker.ts) is a classic script of its own, on @monktv/platform/worker
 //   (workerPlatform); on TVs lowered and given its own polyfills (lowerWorker), since plugin-legacy handles no worker.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -224,6 +224,27 @@ const webManifest = (): Plugin => ({
   ],
 });
 
+/** The web target's service worker (src/service-worker.ts), with every file of the build but the source maps. */
+const serviceWorker = (): Plugin => ({
+  name: 'monktv-service-worker',
+  apply: 'build',
+  enforce: 'post',
+  async generateBundle(_, bundle) {
+    const files = Object.keys(bundle).filter((f) => !/\.map$|\.html$|^licenses\//.test(f));
+    const src = fileURLToPath(new URL('./src/service-worker.ts', import.meta.url));
+    const { code } = await transformWithEsbuild(readFileSync(src, 'utf8'), src, {
+      format: 'iife',
+      minify: true,
+      sourcemap: false,
+      define: {
+        __FILES__: JSON.stringify([...files, 'manifest.webmanifest', 'icon.png', 'favicon.svg']),
+        __BUILD__: JSON.stringify(createHash('sha256').update(files.join()).digest('hex').slice(0, 12)),
+      },
+    });
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: code });
+  },
+});
+
 /** Tizen's TV APIs (screensaver control, AVPlay) come from the device. */
 const tizenWebapis = (): Plugin => ({
   name: 'monktv-tizen-webapis',
@@ -417,7 +438,7 @@ export default defineConfig(({ mode, command }) => {
           ]
         : []),
       ...(target === 'tizen' ? [tizenWebapis()] : []),
-      ...(target === 'web' ? [webManifest()] : []),
+      ...(target === 'web' ? [webManifest(), serviceWorker()] : []),
       ...(target === 'vidaa' ? [vidaaPhone()] : []),
     ],
     // A classic script (a module worker would not start from file://), a fresh one for each source's sync.

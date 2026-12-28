@@ -8,7 +8,15 @@ import { createPlayback, type EnginePip, type SystemNow } from '../gate';
 import { systemControls } from '../native/pip';
 import { mpvVideo, type MpvProps, type MpvRef } from '../mpv';
 import { createNativeEngine } from '../native/engine';
-import type { Pip, TrailerProps, VideoSurfaceProps, YouTubeStream } from '../types';
+import type {
+  DownloadEvent,
+  DownloadJob,
+  Downloads,
+  Pip,
+  TrailerProps,
+  VideoSurfaceProps,
+  YouTubeStream,
+} from '../types';
 import { clear, flat, hidden, InkLayer } from '../under';
 
 export * from '../types';
@@ -54,12 +62,54 @@ interface Frame {
   /** A press on those controls (gate.ts SystemCommand). */
   command: Signal<(kind: string, by: number) => void>;
 }
-const objects: Promise<{ mpv: Shell; frame: Frame } | undefined> =
-  (typeof window !== 'undefined' &&
-    (window as { __monktvShell?: Promise<{ mpv: Shell; frame: Frame }> }).__monktvShell) ||
+/** apps/desktop/src/Downloads.h: an answer comes through the last argument (Qt WebChannel). */
+interface Files {
+  start(job: DownloadJob): void;
+  stop(answer: (closed: boolean) => void): void;
+  files(answer: (list: Awaited<ReturnType<Downloads['files']>>) => void): void;
+  remove(ids: readonly string[], answer: () => void): void;
+  url(id: string, answer: (url: string) => void): void;
+  free(answer: (bytes: number) => void): void;
+  event: Signal<(e: DownloadEvent) => void>;
+}
+interface Objects {
+  mpv: Shell;
+  frame: Frame;
+  downloads: Files;
+}
+const objects: Promise<Objects | undefined> =
+  (typeof window !== 'undefined' && (window as { __monktvShell?: Promise<Objects> }).__monktvShell) ||
   Promise.resolve(undefined);
 const shell = objects.then((o) => o?.mpv);
 const frame = objects.then((o) => o?.frame);
+/** Asks the shell; `otherwise` without one. */
+const ask = <T>(otherwise: T, f: (files: Files, answer: (v: T) => void) => void): Promise<T> =>
+  objects.then((o) => (o ? new Promise<T>((resolve) => f(o.downloads, resolve)) : otherwise));
+export const downloads: Downloads | undefined = {
+  start: (job) => objects.then((o) => o?.downloads.start(job)),
+  stop: () => ask(true, (d, answer) => d.stop(answer)),
+  files: () => ask<Awaited<ReturnType<Downloads['files']>>>([], (d, answer) => d.files(answer)),
+  remove: (ids) => ask<void>(undefined, (d, answer) => d.remove(ids, () => answer())),
+  async url(id) {
+    const url = await ask('', (d, answer) => d.url(id, answer));
+    if (!url) throw new Error('not whole');
+    return url;
+  },
+  free: () => ask<number | undefined>(undefined, (d, answer) => d.free(answer)),
+  watch(h) {
+    let off = (): void => undefined;
+    let on = true;
+    void objects.then((o) => {
+      if (!o || !on) return;
+      o.downloads.event.connect(h);
+      off = () => o.downloads.event.disconnect(h);
+    });
+    return () => {
+      on = false;
+      off();
+    };
+  },
+};
 
 let views = 0;
 

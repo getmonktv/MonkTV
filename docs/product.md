@@ -28,6 +28,21 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   lists are also channels in TV, a category per list. A title only an
   add-on knows opens a page made from what the add-on says (its videos as episodes) and plays from that add-on.
   Search shows such titles too, "From add-ons", from the add-ons that can search.
+- **Downloads** keep films and episodes on the device, to watch with no network (a plane, a train), wherever the device
+  can keep them (`docs/platforms.md` › Downloads):
+  - Download is on the title page: a film at once, a series by episode or by season (what is
+    out). It takes the file Play would; the title page's Sources has a download button on each file to choose another.
+    Playlists (HLS) and live channels are not files, so they have none.
+  - **One at a time, never beside a stream**: a download is a stream to the provider. Press Play and it stops, its
+    connection closed first; it goes on from there when the player closes. What is already downloaded plays while
+    another downloads, since it asks the provider nothing. It goes on while the app is not on screen, waits for Wi-Fi
+    on phones (Settings › Playback lets it use mobile data) and starts again by itself when the network comes back.
+  - **Library › Downloads** lists them with what each is doing, the space used and the space free. Hold one, or its
+    menu: pause, go on, delete. Manage deletes the watched ones or all. Nothing is ever deleted by itself, and
+    500 MB of the device always stay free.
+  - **With no network** the app opens on Library › Downloads; a downloaded title's page, its episodes, its art and
+    its subtitles (two per language the profile reads) open from the device, and progress is kept as always.
+  - Play on a downloaded title plays the file on the device, on the network too.
 - **Sport** is a section of the menu on wide screens and TVs and heads TV's categories there; on phones, where the bar
   has no room for a fifth tab, TV opens with the words TV | Sport on top, so it is one tap from the bar. It is what a
   fan opens to know what is on, who scored and where to watch it: the games and events of about sixty competitions

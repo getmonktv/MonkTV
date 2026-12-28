@@ -14,7 +14,9 @@ it once per target, each with only its own code (`vite build --mode <target>` pi
 Every build also emits the sync worker (`assets/sync-worker-<hash>.js`, from [src/sync-worker.ts](src/sync-worker.ts)):
 each source's sync runs there, off the page, on `@monktv/platform/worker` (no DOM). It is a classic script, lowered on
 TVs as the page is (webOS: ES5 by Babel; Tizen, VIDAA: ES2017) with its own polyfills in front (core-js modules its code
-needs, and on webOS AbortController and fetch). The dev server does not use it. Each target's manifest and icons are
+needs, and on webOS AbortController and fetch). The dev server does not use it. The `web` build also has a service
+worker (`sw.js`, from [src/service-worker.ts](src/service-worker.ts)): the page opens with no network, for what was
+downloaded; it keeps the build's own files only. Each target's manifest and icons are
 in [targets/](targets). Every build loads Allo's four static WOFF2
 ([packages/app/fonts/allo.css](../../packages/app/fonts/allo.css)) and ships its licence (`licenses/OFL.txt`).
 

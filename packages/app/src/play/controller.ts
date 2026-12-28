@@ -62,6 +62,8 @@ export type Playing =
       sourceId: string;
       sourceName: string;
       candidate: Candidate;
+      /** It plays from the device: nothing streams. */
+      saved?: boolean;
     }
   | { kind: 'channel'; channel: Channel; catchup?: Programme; userKey: string; sourceId: string; sourceName: string };
 
@@ -171,6 +173,13 @@ export async function episodeAfter(
   }
 }
 
+/** A title or an episode kept on the device (play/downloads.ts). */
+export interface SavedFile {
+  source: { id: string; name: string };
+  candidate: Candidate;
+  stream(): Promise<Stream>;
+}
+
 export interface PlayDeps {
   playback: Pick<Playback, 'open' | 'close' | 'state' | 'subscribe'>;
   support(format: Format): Support;
@@ -182,6 +191,8 @@ export interface PlayDeps {
   /** The add-ons' subtitles for a film or an episode (any source plays it): requests to add-ons, never a stream. */
   subtitles?(query: TitleQuery, signal: AbortSignal): Promise<Subtitle[]>;
   user: UserStore;
+  /** Its file on the device, which plays in place of any stream. */
+  saved?(userKey: string): SavedFile | undefined;
   /** Runs right before every open (stops a sync): the open asks its source nothing until it resolves. */
   beforeOpen?(): void | Promise<void>;
   catalog?(): Catalog;
@@ -367,7 +378,7 @@ const withSubtitles = (s: Stream, extra: Subtitle[], from: string, video: Candid
 const titlePlaying = (
   title: Title,
   userKey: string,
-  source: Source,
+  source: { id: string; name: string },
   candidate: Candidate,
   season?: number,
   episode?: number,
@@ -375,8 +386,8 @@ const titlePlaying = (
   kind: 'title',
   title,
   userKey,
-  sourceId: source.entry.id,
-  sourceName: source.entry.name,
+  sourceId: source.id,
+  sourceName: source.name,
   candidate,
   season,
   episode,
@@ -614,13 +625,18 @@ export function createPlayController(d: PlayDeps): PlayController {
     let check = !!source.inUse && (d.checkInUse?.() ?? true) && !unchecked.has(source.entry.id);
     // The app shows again after hiding closed it, or a live drop is back online: the same item, where it was, through
     // the same check (the provider may still count the stream that just closed: then the user is asked).
-    const again = (at: number | undefined) =>
+    const again = (at: number | undefined) => {
+      // Downloaded while the app was away: the same file, from the device.
+      const file = item.kind === 'title' ? d.saved?.(item.userKey) : undefined;
+      if (item.kind === 'title' && file?.source.id === item.sourceId && file.candidate.key === item.candidate.key)
+        return void openSaved(item.title, item, file, at);
       void single(
         gen,
         item,
         source,
         at === undefined ? build : (signal) => build(signal).then((s) => ({ ...s, startAt: at })),
       );
+    };
     for (;;) {
       // An object: TypeScript does not follow assignments made inside the closure.
       const seen: { full?: InUse } = {};
@@ -658,12 +674,44 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
   }
 
+  /** The file on the device, from where the user stopped; it opens again by itself as any other (openChecked). */
+  async function openSaved(
+    title: Title | TitleDetail,
+    ep: Partial<EpisodeRef> | undefined,
+    file: SavedFile,
+    startAt?: number,
+  ): Promise<PlayOutcome> {
+    const userKey = titleKey(title, ep?.season, ep?.episode);
+    const playing = {
+      ...titlePlaying(title, userKey, file.source, file.candidate, ep?.season, ep?.episode),
+      saved: true,
+    };
+    // Said from the start: a download goes on beside it.
+    const g = begin({ title, season: ep?.season, episode: ep?.episode }, { working: true, playing });
+    zapList = zapListOf([]);
+    const open = async (n: number, startAt: number | undefined): Promise<PlayOutcome> => {
+      const { videoCodec: video, audio } = file.candidate;
+      const res = await d.playback.open(
+        async () => ({ ...(await file.stream()), codecs: { video, audio }, ...(startAt ? { startAt } : {}) }),
+        (at) => void open(gen, at),
+        true,
+      );
+      if (n !== gen || (!res.ok && 'superseded' in res)) return superseded(n);
+      if (!res.ok) return fail(n, res.failure.reason, res.failure.detail, res.failure.browser, res.failure.codec);
+      store.setState({ working: false });
+      return { ok: true };
+    };
+    return open(g, startAt ?? d.user.resumeAt(userKey));
+  }
+
   async function playTitle(
     title: Title | TitleDetail,
     ep?: Partial<EpisodeRef>,
     prefer?: { sourceId: string; group?: string },
     fromStart?: boolean,
   ): Promise<PlayOutcome> {
+    const file = d.saved?.(titleKey(title, ep?.season, ep?.episode));
+    if (file) return openSaved(title, ep, file, fromStart ? 0 : undefined);
     const g = begin({ title, season: ep?.season, episode: ep?.episode });
     zapList = zapListOf([]);
     const subs = addonSubtitles(title, ep);
@@ -725,7 +773,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         const pin = last && last.sourceId === source.entry.id ? last : undefined;
         const cands = playOrder(r.candidates.filter(pickable), pin, d.support);
         for (const c of cands) {
-          const playing = titlePlaying(title, userKey, source, c, season, episode);
+          const playing = titlePlaying(title, userKey, source.entry, c, season, episode);
           const res = await openChecked(
             g,
             source,
@@ -936,13 +984,16 @@ export function createPlayController(d: PlayDeps): PlayController {
     playCandidate(source: Source, candidate: Candidate, title: Title, ep?: Partial<EpisodeRef>) {
       const season = ep?.season,
         episode = ep?.episode;
+      const file = d.saved?.(titleKey(title, season, episode));
+      if (file && file.source.id === source.entry.id && file.candidate.key === candidate.key)
+        return openSaved(title, ep, file);
       const g = begin({ title, season, episode });
       note(source);
       zapList = zapListOf([]);
       const subs = addonSubtitles(title, ep);
       const userKey = titleKey(title, season, episode);
       const startAt = d.user.resumeAt(userKey);
-      const playing = titlePlaying(title, userKey, source, candidate, season, episode);
+      const playing = titlePlaying(title, userKey, source.entry, candidate, season, episode);
       return single(g, playing, source, titleStream(source, candidate, subs, startAt), () => {
         rememberUsed(d.user, playing);
       });

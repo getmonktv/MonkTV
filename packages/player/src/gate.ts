@@ -398,6 +398,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   const shown = () => platform.visible;
   let waiters: Array<() => void> = [];
   let last: ((signal: AbortSignal) => Promise<Stream>) | undefined;
+  /** The newest open is of a file on the device: the network has no part in it. */
+  let onDevice = false;
   let lastReopen: ((at: number | undefined) => void) | undefined;
   /** The next open starts paused: what the app hid was paused. */
   let pauseNext = false;
@@ -533,7 +535,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       active = false;
       anchor = undefined;
       void closeEngine();
-      const offline = !platform.online;
+      const offline = !platform.online && !onDevice;
       reopenOnline = offline && state.live;
       dropped = !offline && state.live && failure.reason === 'network';
       set({ status: 'failed', failure: offline ? OFFLINE : failure });
@@ -559,10 +561,12 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   async function open(
     resolve: (signal: AbortSignal) => Promise<Stream>,
     reopen?: (at: number | undefined) => void,
+    saved = false,
   ): Promise<OpenResult> {
     const my = supersede();
     const ac = (pending = new AbortController());
     last = resolve;
+    onDevice = saved;
     lastReopen = reopen;
     const paused = (startsPaused = pauseNext);
     pauseNext = false;
@@ -589,12 +593,12 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       });
       if (my !== gen) return stale(my);
     }
-    if (slot) {
+    if (slot && !saved) {
       const ok = await slot.take();
       if (my !== gen) return stale(my);
       if (!ok) return fail(BUSY);
     }
-    if (!platform.online) return fail(OFFLINE);
+    if (!platform.online && !saved) return fail(OFFLINE);
 
     let stream: Stream;
     try {

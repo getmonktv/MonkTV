@@ -31,6 +31,7 @@ import { createLists } from './lists';
 import { createSettings, orderNames, type OpenGroups, type Settings } from './settings';
 import { createSources } from './sources';
 import { withAddonTitles } from './addon-titles';
+import { createSavedPages, withSavedPages } from './saved';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
 
@@ -104,6 +105,9 @@ const catalogStore: CatalogStore = {
   save: (v) => void platform.kv.set('catalog', v).catch(() => undefined),
 };
 
+/** The pages of the titles kept on the device. */
+export const savedPages = createSavedPages(platform.kv, platform.fetch);
+
 let made: { id: string; catalog: Catalog } | undefined;
 /** The catalog for the current settings: the user's TMDB key, else the bundled one, else Cinemeta. */
 export function getCatalog(): Catalog {
@@ -114,10 +118,13 @@ export function getCatalog(): Catalog {
   if (!made || made.id !== id) {
     made = {
       id,
-      // Add-ons' own titles have their pages from the add-on.
-      catalog: withAddonTitles(
-        createCatalog(key ? { tmdbKey: key, language, store: catalogStore } : { language, store: catalogStore }),
-        (sourceId) => sources.get(sourceId),
+      // Add-ons' own titles have their pages from the add-on; those kept on the device open with no network.
+      catalog: withSavedPages(
+        withAddonTitles(
+          createCatalog(key ? { tmdbKey: key, language, store: catalogStore } : { language, store: catalogStore }),
+          (sourceId) => sources.get(sourceId),
+        ),
+        savedPages,
       ),
     };
   }

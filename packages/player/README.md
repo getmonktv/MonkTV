@@ -55,8 +55,9 @@ The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and 
 
 From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](test/entries.ts) checks every one):
 
-- `playback`: `open(resolve, reopen?)` (`reopen(at)`: how it opens again once the app shows after hiding closed it,
-  or once back online after a live drop; else `resolve` runs again), `close()`, `pause`, `resume`, `seek`, tracks,
+- `playback`: `open(resolve, reopen?, saved?)` (`reopen(at)`: how it opens again once the app shows after hiding closed
+  it, or once back online after a live drop; else `resolve` runs again; `saved`: a file of `downloads`, which opens with
+  no network), `close()`, `pause`, `resume`, `seek`, tracks,
   `adjust`, `pip`, `setNowPlaying` (what the system's own controls show and do: the lock screen and Control Center on
   Apple devices, a browser's media session and picture-in-picture window, media keys; the title, a second line, the
   artwork, and the app's "next" and "previous"), `state`, `subscribe`, `lend`,
@@ -69,6 +70,10 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
   subtitle files. Where a build has two engines and the open stream's can do less (Apple: AVPlayer
   has no audio delay, mpv has), `state().controls` names that stream's; absent, the build's hold
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
+- `downloads`: files kept on the device, or undefined where it cannot keep them: `start(job)` (one at a time; the same
+  id goes on from the byte reached), `stop()` (true once its connection is closed), `files()`, `remove(ids)`, `url(id)`
+  of a whole one, `free()` bytes, `watch(handler)`. A download is a stream to the provider: the app stops it before
+  `playback.open`
 - `licences`: the libraries this build's engine links into the app, each with its licence (Settings › Licences)
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop, Samsung)

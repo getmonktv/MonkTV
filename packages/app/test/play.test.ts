@@ -13,7 +13,13 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { SourceError } from '@monktv/sources';
-import { createPlayController, orderSubtitles, timedFirst, type PlayDeps } from '../src/play/controller';
+import {
+  createPlayController,
+  orderSubtitles,
+  timedFirst,
+  type PlayDeps,
+  type SavedFile,
+} from '../src/play/controller';
 import { createUser } from '../src/state/user';
 import { testKv } from './kv';
 
@@ -1286,6 +1292,39 @@ describe('play controller: the account in use', () => {
     ]);
     expect(ctl.getState()).toMatchObject({ working: false, playing: { kind: 'title' } });
     expect(playback.maxHeld).toBe(1);
+  });
+
+  it('a downloaded film plays from the device, also one that was downloaded while the app was away', async () => {
+    const a = source('a', [FREE]);
+    let whole = false;
+    const film: SavedFile = {
+      source: { id: 'a', name: 'a' },
+      candidate: cand('k1'),
+      stream: async () => ({ url: 'file:///k1', format: 'mp4', live: false }),
+    };
+    const { ctl, playback, find } = setup(
+      [a],
+      { a: { candidates: [cand('k1')] } },
+      {},
+      { saved: () => (whole ? film : undefined) },
+    );
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    await done;
+    whole = true;
+    playback.reopen!(42);
+    await tick();
+    await ctl.playTitle(movie);
+    expect(playback.opened.map((s) => [s.url, s.startAt])).toEqual([
+      ['a/k1', undefined],
+      ['file:///k1', 42],
+      ['file:///k1', undefined],
+    ]);
+    expect(ctl.getState().playing).toMatchObject({ saved: true, sourceId: 'a' });
+    // Another file, chosen in Sources, streams.
+    await ctl.playCandidate(a, cand('k2'), movie);
+    expect(playback.opened[3]!.url).toBe('a/k2');
   });
 
   it('a refusal the player saw by itself says the account may be in use only for IPTV', async () => {

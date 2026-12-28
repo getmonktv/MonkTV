@@ -27,6 +27,7 @@ export {
   getCatalog,
   useCatalog,
   perCatalog,
+  savedPages,
   startApp,
   openTitle,
   openedTitle,

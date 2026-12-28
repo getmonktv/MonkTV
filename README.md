@@ -41,6 +41,8 @@ add-ons) and it turns them into one library of movies, series and channels. It d
 - Skip intro, recap and credits, by hand or automatically.
 - Two subtitle languages at once, one above the other, in the size, colour and background you choose.
 - Picture in picture on phones, tablets and computers.
+- Films and episodes downloaded to watch offline, with the space they take in view (not on LG, Hisense and Apple TV,
+  which leave apps no room).
 - TV guide (your provider's or any XMLTV link), catch-up, pause and rewind on live channels.
 - Sport: the day's games and results, your teams first, and which of your channels show them.
 - Search, by voice too, for movies, series, people and channels.

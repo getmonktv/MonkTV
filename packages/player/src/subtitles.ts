@@ -5,6 +5,10 @@ import { type Fit, type Subtitle, type SubtitleStyle, SUBTITLE_RGB, type Track }
 
 export const SUB_MAX = 5 * 1024 * 1024;
 
+const SAVED_TEXT = 'data:text/vtt,';
+/** A subtitle file's text as the `url` of one kept on the device. */
+export const savedText = (text: string): string => SAVED_TEXT + encodeURIComponent(text);
+
 /** A subtitle file next to the video (x0…xN), not one of the video's own tracks. */
 export const isFile = (id: string | null | undefined): id is string => !!id && id.charAt(0) === 'x';
 /** A file's place in Stream.subtitles (x3 → 3). */
@@ -50,6 +54,8 @@ export function toVtt(text: string): string {
 
 /** The file as WebVTT: no credentials or referrer sent, at most SUB_MAX bytes. Rejects on any failure. */
 export async function fetchSubtitle(sub: Subtitle, signal: AbortSignal): Promise<string> {
+  // Kept on the device with its film.
+  if (sub.url.indexOf(SAVED_TEXT) === 0) return toVtt(decodeURIComponent(sub.url.slice(SAVED_TEXT.length)));
   const res = await fetch(sub.url, {
     mode: 'cors',
     credentials: 'omit',

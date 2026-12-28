@@ -717,9 +717,12 @@ What each component adds to that model (rest · focus · selected; pressed and d
   title card, whose tap opens the title page:
   Watchlist, Watched, Lists. Search's results have no menu. Back from what the menu opened comes to the held
   card.
-- **Library**: the sections Watching, Watchlist, Favourites and Lists as a Segmented, short names that fit a phone's
-  width whole (never scrolled sideways); it opens on Continue watching, and the nav entry keeps the section,
-  the list and the card. Continue watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are
+- **Library**: the sections Watching, Watchlist, Favourites, Lists and, where the device keeps files, Downloads as a
+  Segmented, which on a phone scrolls sideways when it is wider than the screen, the chosen one always whole in view; it
+  opens on Continue watching (on Downloads with no network), and the nav entry keeps the section, the list and the card.
+  Downloads is a list of rows (the 16:9 art, the name, one line: "1.2 GB of 2.9 GB", "Waits for Wi-Fi", why it
+  stopped) under a line with the space used and free and Manage; a tap plays a whole file and opens
+  the menu of another (Pause or Resume, More info, Delete), as holding does. Continue watching, Watchlist and Favourites are fixed (never renamed or deleted); My lists are
   the user's. Continue watching is every title in progress, the most recent first, drawn as Home's row: 16:9 cards
   (`WideCell`, card rules) with the progress on the art and the name and "S2 E5 · 23 min left" under it; a tap plays, a
   held card has Home's menu; no filters (its order is the point); empty: its own quiet line ("Nothing to continue").

@@ -21,7 +21,7 @@ import { animation, platform, Root, Tabs } from '../platform';
 import { underPage, VideoSurface } from '@monktv/player';
 import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
-import { player, usePlay } from '../play';
+import { downloads, player, usePlay } from '../play';
 import { config } from '../config';
 import {
   openOncePicked,
@@ -212,7 +212,15 @@ export function App(): ReactElement {
       };
       setReady(true);
     };
-    void Promise.all([startApp(), config.fontsReady]).then(done, done);
+    const start = async (): Promise<void> => {
+      await startApp();
+      const loading = downloads?.load();
+      if (platform.online) return;
+      // No network: the first screen is what plays without it.
+      await loading;
+      if (downloads?.getState().items.some((x) => x.state === 'done')) nav.reset('library');
+    };
+    void Promise.all([start(), config.fontsReady]).then(done, done);
     return () => {
       gone = true;
       off?.();

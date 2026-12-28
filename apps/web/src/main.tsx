@@ -33,4 +33,8 @@ configure({
 });
 // Sources sync in a worker in every build; not under the dev server, whose worker would get the page's platform.
 if (!import.meta.env.DEV) setSyncWorker(() => new SyncWorker());
+// The browser build opens with no network too (service-worker.ts); every other build is on the device.
+if (import.meta.env.PROD && import.meta.env.MODE === 'web') {
+  void navigator.serviceWorker?.register('./sw.js').catch(() => undefined);
+}
 createRoot(document.getElementById('root')!).render(<App />);

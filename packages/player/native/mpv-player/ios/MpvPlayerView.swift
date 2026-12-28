@@ -19,6 +19,9 @@ struct MpvSource: Record {
   @Field var start: Double = 0
   /// Extra mpv options (tests: no sound).
   @Field var options: [String: String] = [:]
+
+  /// A file on the device (Downloads.swift).
+  var local: Bool { uri.hasPrefix("file://") }
 }
 
 /// What mpv draws on. It reads the layer's size only when it sets up the video (MPVKit's issue 3), and the box of the player
@@ -246,13 +249,14 @@ final class MpvPlayerView: ExpoView {
     guard !started, !stopped, let s = source else { return }
     started = true
     // The last guard of the one-connection rule, whatever the app does: nothing opens before everything else is closed.
-    Streams.closeAll { [weak self] ok in
+    Streams.closeAll(local: s.local) { [weak self] ok in
       guard let self = self, !self.stopped, self.stopping == nil else { return }
       if ok { self.open(s) } else { self.onFailure(["kind": "stillOpen"]) }
     }
   }
 
   private func open(_ s: MpvSource) {
+    if s.local { return play(s, s.uri) }
     let scheme = URL(string: s.uri)?.scheme?.lowercased()
     guard scheme == "http" || scheme == "https" else { return onFailure(["kind": "source"]) }
     // A link that does not say its format: its first answer says (a playlist, media, or a DASH manifest).
@@ -376,6 +380,9 @@ final class MpvPlayerView: ExpoView {
     var input: HttpSource?
     if hls {
       for (k, v) in s.headers where k.lowercased() == "user-agent" { options.append(("user-agent", v)) }
+    } else if s.local {
+      // Nothing it names is opened (a playlist inside it, another file).
+      options.append(("access-references", "no"))
     } else {
       input = given ?? HttpSource(url: s.uri, headers: s.headers, live: s.live, format: s.format)
     }

@@ -1,1 +1,4 @@
-{ "platforms": ["apple"], "apple": { "modules": ["MpvPlayerModule"] } }
+{
+  "platforms": ["apple"],
+  "apple": { "modules": ["MpvPlayerModule", "DownloadsModule"], "appDelegateSubscribers": ["DownloadsDelegate"] }
+}

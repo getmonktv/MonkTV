@@ -2,7 +2,7 @@ import { platform } from '@monktv/platform';
 import { requireNativeModule } from 'expo';
 import { createElement, lazy, Suspense } from 'react';
 import { createPlayback } from '../gate';
-import type { Pip, Playback, TrailerProps, YouTubeStream } from '../types';
+import type { Downloads, Pip, Playback, TrailerProps, YouTubeStream } from '../types';
 import { createNativeEngine } from './engine';
 import { video } from './video';
 export { licences } from './video';
@@ -12,7 +12,7 @@ export * from '../types';
 
 /** Inlined by Metro (apps/native/metro.config.ts): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
  *  '1' in TV builds (EXPO_TV=1). */
-declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
+declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string; EXPO_OS?: string } };
 
 // TV builds float nothing (tvOS and Android TV keep picture in picture to their own apps).
 const { engine, VideoSurface } = createNativeEngine(
@@ -65,5 +65,11 @@ export const youtube: YouTubeStream | undefined =
         const got = await (await import('./youtube')).resolve(id, platform.fetch, signal);
         return 'url' in got ? { url: got.url, format: got.hls ? 'hls' : 'mp4' } : undefined;
       };
+/** Not on Apple TV, which keeps no file for an app, nor in store builds (docs/store.md): neither carries the module's
+ *  JavaScript. */
+export const downloads: Downloads | undefined =
+  process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' || (process.env.EXPO_PUBLIC_TV === '1' && process.env.EXPO_OS === 'ios')
+    ? undefined
+    : (require('./downloads') as typeof import('./downloads')).nativeDownloads;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

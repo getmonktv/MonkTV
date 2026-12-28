@@ -4,6 +4,8 @@
 import { memo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
+import { downloads, useDownload } from '../../play';
+import { downloadLabel, downloadStrings } from '../../shell/downloads';
 import { useCatalog, useImdbRating } from '../../state';
 import { useLang } from '../../i18n';
 import {
@@ -97,6 +99,8 @@ export interface HeaderProps {
   onLists(): void;
   /** The trailer, full screen with sound. */
   onTrailer(): void;
+  /** A film: downloads it, or opens its download's menu; a series: the menu of what to download. */
+  onDownload(): void;
   /** The remote's focus entered or left the actions. */
   onActions(inside: boolean): void;
 }
@@ -174,20 +178,24 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       testID: 'title-lists',
     },
   ];
+  const extra = (As: typeof ActionTile): ReactElement[] => {
+    const list = more.map((a) => <As key={a.testID} {...a} />);
+    // After the trailer.
+    if (downloads) list.splice(1, 0, <DownloadAction key="download" As={As} title={title} onPress={p.onDownload} />);
+    return list;
+  };
   const actions = touch ? (
     <FocusGroup focusKey="title-actions" onInside={p.onActions}>
       <ActionRows
         pills={[<ActionPill key="play" primary {...play} />, <ActionPill key="sources" {...sources} />]}
-        tiles={more.map((a) => (
-          <ActionTile key={a.testID} {...a} />
-        ))}
+        tiles={extra(ActionTile)}
       />
     </FocusGroup>
   ) : (
     <FocusGroup focusKey="title-actions" style={{ flexDirection: 'row', marginTop: u.px(24) }} onInside={p.onActions}>
-      {[play, sources, ...more].map((a) => (
-        <ActionButton key={a.testID} {...a} />
-      ))}
+      <ActionButton {...play} />
+      <ActionButton {...sources} />
+      {extra(ActionButton)}
     </FocusGroup>
   );
   const name = (
@@ -270,6 +278,33 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     </View>
   );
 });
+
+/** Download, or how a film's goes. Its own subscription: a file being saved redraws this alone. */
+function DownloadAction({
+  As,
+  title,
+  onPress,
+}: {
+  As: typeof ActionTile;
+  title: Title;
+  onPress(): void;
+}): ReactElement {
+  const lang = useLang();
+  const mine = useDownload(title.id);
+  const t = downloadStrings[lang];
+  const label = downloadLabel(mine, t, lang);
+  return (
+    <As
+      icon="download"
+      label={label}
+      a11y={mine?.state === 'saving' ? `${t.download}, ${label}` : undefined}
+      on={!!mine}
+      onPress={onPress}
+      focusKey="title-download"
+      testID="title-download"
+    />
+  );
+}
 
 /** What it is about, in four lines; a tap or a click shows all of it, and again only those. */
 function Overview({ text }: { text: string }): ReactElement {

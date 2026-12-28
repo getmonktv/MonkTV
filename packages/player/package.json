@@ -9,6 +9,10 @@
       "webos": "./src/web/webos.ts",
       "vidaa": "./src/web/vidaa.ts",
       "default": "./src/web/mse.ts"
+    },
+    "#web-downloads": {
+      "vidaa": "./src/web/vidaa-downloads.ts",
+      "default": "./src/web/downloads.ts"
     }
   },
   "exports": {

@@ -2,9 +2,10 @@
 // trailers in YouTube's player, which only pages served over http(s) can have (YouTube refuses file://), so the Tizen and
 // webOS bundles never carry their driver. These exports shadow index.ts's stubs.
 import { animation, platform } from '@monktv/platform';
-import type { NowPlaying, Pip, Playback } from '../types';
+import { webDownloads } from '#web-downloads';
+import type { Downloads, NowPlaying, Pip, Playback } from '../types';
 import { pipSupported } from './engine';
-import { playback as base } from './index';
+import { playback as base, tab } from './index';
 import { createTrailer } from './trailer';
 
 export * from './index';
@@ -16,6 +17,9 @@ export const licences: readonly string[] = ['hls.js, mpegts.js: Apache License 2
 export const browser: boolean = true;
 /** The browser's own small window; never on a TV (VIDAA's browser). */
 export const pip: Pip = !platform.isTV && pipSupported() ? 'system' : false;
+
+/** Kept in the browser's own storage. */
+export const downloads: Downloads | undefined = (tab.saving = webDownloads(tab.slot));
 
 /** The browser's media controls (its picture-in-picture window, media keys, the lock screen) show what plays and go
  *  through the player: play and pause, 10 s back and forward over a title (a live channel only plays and pauses), and

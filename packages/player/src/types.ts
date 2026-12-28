@@ -339,10 +339,11 @@ export interface Preferences {
 export interface Playback {
   /** `reopen`: opens this stream again once the app shows after hiding closed it, or once back online after a live
    *  drop (`at`: where a title was, undefined for a live channel or before the first picture); it must call open() at
-   *  once. Without it `resolve` runs again. */
+   *  once. Without it `resolve` runs again. `saved`: a file on the device (Downloads.url), which opens offline too. */
   open(
     resolve: (signal: AbortSignal) => Promise<Stream>,
     reopen?: (at: number | undefined) => void,
+    saved?: boolean,
   ): Promise<OpenResult>;
   close(): Promise<void>;
   pause(): void;
@@ -417,6 +418,47 @@ export interface VideoSurfaceProps {
 }
 export type Fit = 'contain' | 'cover' | 'fill';
 
+/** A file to keep on the device. */
+export interface DownloadJob {
+  /** Letters and digits: its folder's name. The same id goes on from where it stopped. */
+  id: string;
+  url: string;
+  headers?: Record<string, string>;
+  /** The file's format, else 'other': some players read a file's extension. */
+  format: Format;
+  /** What the system shows while it is saved (Android's notification). */
+  name: string;
+  /** Over mobile data too; else it waits for Wi-Fi (phones and tablets). */
+  mobileData: boolean;
+}
+
+/** Why a file was not saved: the server refused it, it is not there, the answer is not a file (a page, a playlist),
+ *  the network, no room on the device, or a browser that may not read it (`FailReason` 'unsupported' there). */
+export type DownloadFailure = 'refused' | 'not-found' | 'not-a-file' | 'network' | 'no-space' | 'browser';
+
+export type DownloadEvent = { id: string } & (
+  | { type: 'progress'; received: number; total?: number }
+  | { type: 'done'; size: number }
+  | { type: 'failed'; reason: DownloadFailure }
+);
+
+/** Files kept on the device, one saved at a time. It is a stream to the provider: the app stops it before any other
+ *  opens, and starts it only while none does. Where the system can, it goes on while the app is closed. */
+export interface Downloads {
+  /** Starts it, or goes on from what was saved. The one that runs is stopped first. Then its events come. */
+  start(job: DownloadJob): Promise<void>;
+  /** Stops the one that runs, keeping what it saved; no event follows. True once its connection is closed. */
+  stop(): Promise<boolean>;
+  /** What is on the device now: one that runs (the system went on without the app), a part, or a whole file. */
+  files(): Promise<Array<{ id: string; state: 'running' | 'part' | 'done'; size: number }>>;
+  remove(ids: readonly string[]): Promise<void>;
+  /** The whole file, as a stream's `url`. */
+  url(id: string): Promise<string>;
+  /** Bytes the app may still write; undefined when the device does not say. */
+  free(): Promise<number | undefined>;
+  watch(handler: (e: DownloadEvent) => void): () => void;
+}
+
 /** What each platform entry exports, besides this file. */
 export interface PlayerEntry {
   /** One instance per app; engines load on the first open. */
@@ -437,9 +479,12 @@ export interface PlayerEntry {
   underPage: boolean;
   /** How this build floats the picture over other apps (picture in picture, see Pip). Static. */
   pip: Pip;
+  /** Undefined where the device cannot keep a film (docs/platforms.md › Downloads) and in store builds. Static. */
+  downloads: Downloads | undefined;
 }
 
 export { languageEndonym, languageKey, languageName, languageTag } from './language';
+export { fetchSubtitle, savedText } from './subtitles';
 
 /** What an HTML media track's `kind` says: captions are for the deaf and hard of hearing; a commentary or a described
  *  audio is not the film's own sound. */

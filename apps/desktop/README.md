@@ -5,7 +5,7 @@ see-through Qt WebEngine view over libmpv, which draws the video under the page.
 Qt WebChannel ([src/Player.h](src/Player.h)); progressive files go through FFmpeg's libavformat
 ([src/HttpSource.cpp](src/HttpSource.cpp)), its window over the channel's `frame` ([src/Frame.h](src/Frame.h): full screen, and
 picture in picture, which turns it small, frameless and on top), add-on install links (`stremio://`) over `links`
-([src/Links.h](src/Links.h)). One instance at a time; a minimized window closes the stream. It is
+([src/Links.h](src/Links.h)), and films kept on the computer over `downloads` ([src/Downloads.h](src/Downloads.h)). One instance at a time; a minimized window closes the stream. It is
 not a pnpm package: [CMakeLists.txt](CMakeLists.txt) builds it.
 
 ## Build

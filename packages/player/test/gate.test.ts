@@ -154,6 +154,23 @@ describe('gate', () => {
     expect(pb.state()).toMatchObject({ status: 'playing', live: true });
   });
 
+  it('a saved file opens with no network, takes no slot and stays open when the network goes', async () => {
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    const p = fakePlatform();
+    p.online = false;
+    const slot = { take: async () => log.push('take') > 0, release: () => undefined, onTaken: () => undefined };
+    const pb = createPlayback(eng, p, { ...slot, borrow: async () => true });
+    expect(await pb.open(resolveTo(vod, log), undefined, true)).toEqual({ ok: true });
+    expect(log).toEqual(['close', 'closed', 'resolve', 'open']);
+    eng.emit({ type: 'state', patch: { status: 'playing' } });
+    p.network(true);
+    p.network(false);
+    expect(pb.state().status).toBe('playing');
+    // Any other needs the network.
+    expect(await pb.open(resolveTo(vod))).toMatchObject({ ok: false, failure: { reason: 'offline' } });
+  });
+
   it('newest call wins: the older open is superseded and never opens', async () => {
     const log: string[] = [];
     const eng = fakeEngine(log);

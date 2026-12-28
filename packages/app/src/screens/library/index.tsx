@@ -1,6 +1,6 @@
 // Library: Continue watching (first: every title in progress, newest first, as Home's row:
-// a tap plays, a held card has Home's menu), the Watchlist, Favourites and My lists (the lists the user makes, as
-// covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
+// a tap plays, a held card has Home's menu), the Watchlist, Favourites, My lists (the lists the user makes, as
+// covers that open their titles) and Downloads (Downloads.tsx; first with no network), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
 // on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
 // grid under it; phones: the title, the sections and the grid. The remote
 // starts on the first card; Up from the grid goes to the sections (or the open list's menu). Back closes an open
@@ -8,10 +8,12 @@
 // or deletes its list. Searching is Search's: a phone's page pulled down from its top (any section, empty or not, the
 // lists too) opens it scoped to My library (shell/scope.ts, shell/pull.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { cardArt, type Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
+import { downloads } from '../../play';
+import { platform } from '../../platform';
 import { useBack, useKey, useLatest, type Params } from '../../nav';
 import { FAVOURITES, WATCHLIST, lists, useLists, user, useUser, type ContinueEntry, type ListInfo } from '../../state';
 import {
@@ -38,6 +40,7 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
+  glides,
   setFocus,
   type GridCellArgs,
   type SegmentedOption,
@@ -54,10 +57,11 @@ import { openSearch } from '../../shell/sections';
 import { useWatched } from '../browse/data';
 import { gridFit, gridRowH, posterGrid } from '../browse/model';
 import { useStartTitle } from '../home/page';
+import { DownloadsBar, DownloadsBody, ManageDownloads, useDownloadRows } from './Downloads';
 import { DEFAULT_VIEW, KINDS, SORTS, isDefault, viewTitles, type LibraryView } from './model';
 import { strings } from './strings';
 
-type Section = 'continue' | 'watchlist' | 'favourites' | 'lists';
+type Section = 'continue' | 'watchlist' | 'favourites' | 'lists' | 'downloads';
 
 interface LibrarySaved {
   section: Section;
@@ -94,7 +98,12 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const lang = useLang();
   const entries = useUser((s) => s.entries);
   const stored = useLists((s) => s.lists);
-  const [section, setSection] = useState<Section>(saved?.section ?? 'continue');
+  const kept = useDownloadRows();
+  const [section, setSection] = useState<Section>(
+    // With no network, what plays.
+    () => saved?.section ?? (kept.length && !platform.online ? 'downloads' : 'continue'),
+  );
+  const saving = section === 'downloads';
   const [open, setOpen] = useState<string | undefined>(saved?.list);
   const mine = useMemo<Cover[]>(
     () =>
@@ -197,6 +206,14 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [startTitle],
   );
 
+  const leaveRow = useCallback(
+    (pos: number) => {
+      place.current = pos;
+      leave();
+    },
+    [leave],
+  );
+
   // A list opened: its first poster takes the focus, else its menu.
   const toGrid = useRef(false);
   const pressCover = useCallback(
@@ -252,15 +269,24 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const [listMenu, setListMenu] = useState<{ list: ListInfo; pos: number } | undefined>();
   const onLongPressCover = useCallback((l: Cover, pos: number) => setListMenu({ list: l.list, pos }), []);
   const [naming, setNaming] = useState(false);
+  /** Downloads: the row whose menu is open, and Manage. */
+  const [heldRow, setHeldRow] = useState<number | undefined>();
+  const [managing, setManaging] = useState(false);
   const itemsNow = useLatest(shownTitles);
   const contNow = useLatest(cont);
   const resumingNow = useLatest(resuming);
   const listsNow = useLatest(mine);
+  const savingNow = useLatest(saving);
+  const keptNow = useLatest(kept);
   useKey((e) => {
     if (e.key !== 'menu' || e.type !== 'down') return false;
     if (e.repeat) return true;
     const key = getCurrentFocusKey() ?? '';
     const m = /^library-cell-(\d+)$/.exec(key);
+    if (m && savingNow.current) {
+      setHeldRow(Number(m[1]));
+      return true;
+    }
     const held = m && resumingNow.current ? contNow.current[Number(m[1])] : undefined;
     if (held) {
       onLongPressEntry(held, Number(m![1]));
@@ -286,7 +312,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       requestAnimationFrame(() => {
         const k = getCurrentFocusKey();
         if (k && doesFocusableExist(k)) return;
-        const n = what === 'cell' ? (itemsNow.current?.length ?? 0) : listsNow.current.length;
+        const n = (what === 'cover' ? listsNow : savingNow.current ? keptNow : itemsNow).current?.length ?? 0;
         if (n) (what === 'cell' ? focus : coverFocus).want(Math.min(at, n - 1));
         else if (what === 'cover' && doesFocusableExist('library-new')) void setFocus('library-new');
         else toSectionsNow.current();
@@ -325,11 +351,17 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       else setFirst(`${SECTIONS}-${section}`);
       return;
     }
+    if (saving) {
+      arrived.current = true;
+      if (kept.length) focus.want(Math.min(saved?.pos ?? 0, kept.length - 1));
+      else setFirst(`${SECTIONS}-${section}`);
+      return;
+    }
     if (!shownTitles) return;
     arrived.current = true;
     if (saved?.pos !== undefined && shownTitles.length) focus.want(Math.min(saved.pos, shownTitles.length - 1));
     else setFirst(shownTitles.length ? `${CELL}-0` : opened ? EDIT : `${SECTIONS}-${section}`);
-  }, [covers, shownTitles, mine, saved, focus, coverFocus, opened, section]);
+  }, [covers, saving, kept, shownTitles, mine, saved, focus, coverFocus, opened, section]);
   useInitialFocus(first, !!first);
 
   const pull = usePullSearch({ top });
@@ -341,6 +373,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       { id: 'watchlist', label: t.watchlist, testID: 'library-watchlist' },
       { id: 'favourites', label: t.favourites, testID: 'library-favourites' },
       { id: 'lists', label: t.lists, testID: 'library-lists' },
+      ...(downloads ? [{ id: 'downloads', label: t.downloads, testID: 'library-downloaded' } as const] : []),
     ],
     [t],
   );
@@ -398,7 +431,22 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   };
 
   let body: ReactElement;
-  if (resuming) {
+  if (saving) {
+    const list = (
+      <DownloadsBody
+        rows={kept}
+        focus={focus}
+        held={heldRow}
+        onHeld={setHeldRow}
+        leave={leaveRow}
+        onExit={onExit}
+        onGone={(pos) => regain('cell', pos)}
+        end={frame.bottom}
+        scroll={pull.handlers}
+      />
+    );
+    body = kept.length ? list : pull.area(list);
+  } else if (resuming) {
     body = cont.length ? (
       <FocusGroup key="continue" focusKey="library-grid" preferred={`${CELL}-0`} style={{ flex: 1 }}>
         <PosterGrid
@@ -515,6 +563,14 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       onClose={() => setListMenu(undefined)}
       onDeleted={() => regain('cover', listMenu.pos)}
     />
+  ) : managing ? (
+    <ManageDownloads
+      rows={kept}
+      onClose={() => {
+        setManaging(false);
+        regain('cell', 0);
+      }}
+    />
   ) : naming ? (
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
@@ -553,10 +609,13 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         />
       </View>
     );
-  const newButton =
-    covers && mine.length ? (
-      <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
-    ) : null;
+  const newButton = saving ? (
+    kept.length ? (
+      <DownloadsBar rows={kept} onManage={() => setManaging(true)} />
+    ) : null
+  ) : covers && mine.length ? (
+    <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
+  ) : null;
   const set = (v: Partial<LibraryView>): void => {
     setView((was) => ({ ...was, ...v }));
     // On touch, a choice closes it.
@@ -622,7 +681,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   ) : null;
 
   if (u.stacked) {
-    const shows = (resuming ? cont : covers ? mine : (items ?? [])).length > 0;
+    const shows = (saving ? kept : resuming ? cont : covers ? mine : (items ?? [])).length > 0;
     return (
       <View
         // A grid runs under the bar (its `end`); an empty state is centred above it.
@@ -632,7 +691,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         <View style={{ height: 52, justifyContent: 'center', paddingHorizontal: u.gutter }}>
           <PageTitle title={t.title} />
         </View>
-        <View style={{ marginBottom: 12, paddingHorizontal: u.gutter }}>{sections}</View>
+        <SectionsRow u={u} at={sectionOptions.findIndex((o) => o.id === section) / (sectionOptions.length - 1)}>
+          {sections}
+        </SectionsRow>
         {back}
         {(newButton ?? chips) ? (
           <View style={{ flexDirection: 'row', paddingHorizontal: u.gutter, marginBottom: 8 }}>
@@ -672,6 +733,38 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       {menu}
       {filterSheet}
     </View>
+  );
+}
+
+// ── A phone's sections: wider than the narrow ones, they slide; the chosen one (`at`, 0..1 along them) stays in view ──
+
+function SectionsRow({ u, at, children }: { u: Ui; at: number; children: ReactElement }): ReactElement {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const size = useRef({ width: 0, content: 0 });
+  const show = (animated: boolean): void => {
+    const room = size.current.content - size.current.width;
+    if (size.current.width && room > 0) scroll.current?.scrollTo({ x: at * room, animated });
+  };
+  useEffect(() => show(glides()), [at]);
+  return (
+    <ScrollView
+      ref={scroll}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0, marginBottom: 12 }}
+      contentContainerStyle={{ paddingHorizontal: u.gutter }}
+      onLayout={(e) => {
+        size.current.width = e.nativeEvent.layout.width;
+        show(false);
+      }}
+      onContentSizeChange={(w) => {
+        size.current.content = w;
+        show(false);
+      }}
+      testID="library-sections"
+    >
+      {children}
+    </ScrollView>
   );
 }
 

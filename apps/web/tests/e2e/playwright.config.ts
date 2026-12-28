@@ -59,6 +59,8 @@ export default defineConfig({
     headless: true,
     locale: 'en-US',
     actionTimeout: 20_000,
+    // It would answer before the tests' own routes; downloads.spec.ts turns it on.
+    serviceWorkers: 'block',
   },
   projects: [
     {

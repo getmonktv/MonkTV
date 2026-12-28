@@ -107,17 +107,18 @@ final class AvPlayerView: ExpoView, OpenStream {
     guard !started, !stopped, let s = source else { return }
     started = true
     // The last guard of the one-connection rule, whatever the app does: nothing opens before everything else is closed.
-    Streams.closeAll { [weak self] ok in
+    Streams.closeAll(local: s.local) { [weak self] ok in
       guard let self = self, !self.stopped, self.stopping == nil else { return }
       if ok { self.open(s) } else { self.onFailure(["kind": "stillOpen"]) }
     }
   }
 
   private func open(_ s: MpvSource) {
-    guard let url = URL(string: s.uri), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+    guard let url = URL(string: s.uri), s.local || ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
           let address = AvLoader.asset(url) else { return onFailure(["kind": "source"]) }
-    // A server that counts no connections needs no loader of ours: AVFoundation reads it, an HLS master included.
-    let l = s.unlimited ? nil : AvLoader(url: url, headers: s.headers, live: s.live)
+    // A server that counts no connections needs no loader of ours: AVFoundation reads it, an HLS master included; so it
+    // does a file on the device.
+    let l = s.unlimited || s.local ? nil : AvLoader(url: url, headers: s.headers, live: s.live)
     l?.onFailure = { [weak self] f in self?.report(f) }
     var options: [String: Any] = [:]
     if let ua = s.headers.first(where: { $0.key.lowercased() == "user-agent" })?.value { options[AVURLAssetHTTPUserAgentKey] = ua }
@@ -263,7 +264,7 @@ final class AvPlayerView: ExpoView, OpenStream {
 
   private func failed(_ error: Error?) {
     guard !closed, !reported, stopping == nil, !stopped, !inBackground else { return }
-    let seen: (failure: [String: Any]?, media: Bool) = loader?.outcome ?? (nil, false)
+    let seen: (failure: [String: Any]?, media: Bool) = loader?.outcome ?? (nil, source?.local == true)
     if let f = seen.failure { return report(f) }
     let e = error as NSError?
     if !loaded, !fellBack, seen.media, let e = e, e.domain == AVFoundationErrorDomain, Self.undecodable.contains(e.code) {

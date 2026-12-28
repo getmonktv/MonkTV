@@ -2,7 +2,7 @@
 import { platform } from '@monktv/platform';
 import { createPlayback } from '../gate';
 import { createNativeEngine } from '../native/engine';
-import type { Pip, Playback, TrailerProps, YouTubeStream } from '../types';
+import type { Downloads, Pip, Playback, TrailerProps, YouTubeStream } from '../types';
 import { video } from './video';
 
 export * from '../types';
@@ -24,5 +24,7 @@ export const youtube: YouTubeStream | undefined = undefined;
 export const underPage: boolean = false;
 /** A TV floats nothing. */
 export const pip: Pip = false;
+/** Not here: docs/platforms.md › Downloads. */
+export const downloads: Downloads | undefined = undefined;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

@@ -21,6 +21,11 @@ const WAKE_LOCK: Marker = ['Wake Lock', /wakeLock/];
 const YOUTUBE: Marker = ['YouTube driver', /iframe_api|youtube-nocookie/];
 // A profile's photo from the system's file dialog: browsers and the desktop; TVs have none.
 const FILE_PHOTO: Marker = ['photo file dialog', /accept=["`]image\/\*["`]/];
+// Films kept on the device: the browser's private storage, a TV's downloader (`tizen.download`), the shell's files, the
+// phones' and Android TV's module. webOS, VIDAA and Apple TV keep none (docs/platforms.md › Downloads).
+const FILES_WEB: Marker = ['downloads in the browser', /createWritable/];
+const FILES_TIZEN: Marker = ['downloads by tizen.download', /wgt-private\/downloads/];
+const FILES_NATIVE: Marker[] = [['downloads module', /file not whole/]];
 // Typing a form on a phone: Android TV (native/phone-input.ts) and VIDAA (vidaa.ts) carry its page
 // (packages/platform/src/phone-page.ts); only Android TV its native module.
 const PHONE_PAGE: Marker = ['phone input page', /var inputs=C\.fields/];
@@ -32,6 +37,7 @@ const MARK: Record<Target, Marker[]> = {
     ['Tizen Back key', /XF86Back|\b10009:/],
     // Samsung's own player: the build carries no browser engine (hls.js, mpegts.js).
     ['AVPlay', /application\/avplayer/],
+    FILES_TIZEN,
   ],
   webos: [
     ['webOS relaunch', /webOSRelaunch/],
@@ -44,6 +50,7 @@ const MARK: Record<Target, Marker[]> = {
     WAKE_LOCK,
     YOUTUBE,
     FILE_PHOTO,
+    FILES_WEB,
     ['Web Speech API', /webkitSpeechRecognition/],
     ['player gestures', /onPanResponderGrant/],
   ],
@@ -95,6 +102,7 @@ const PHOTO: Marker[] = [['expo-image-picker', /ExponentImagePicker/]];
 // AVPlayer's view (player's video.ios.ts): iPhone, iPad and Apple TV only.
 const AVPLAYER: Marker[] = [['AVPlayer view', /AvPlayerView/]];
 const NATIVE_ONLY: Marker[] = [
+  ...FILES_NATIVE,
   ...PHONE_INPUT,
   ...NATIVE_MARK,
   ...TRAILERS,
@@ -196,6 +204,7 @@ const NATIVE_DENY: Marker[] = [
   // Phones' WebView page loads YouTube's player too; the phone page is Android TV's as well (PHONE_INPUT).
   ...MARK.vidaa.filter((m) => m !== YOUTUBE && m !== PHONE_PAGE),
   ...MARK.desktop,
+  FILES_WEB,
   ...VEGA,
 ];
 const BUNDLES: [name: string, dir: string][] = [
@@ -220,10 +229,10 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
     const own = [
       ...(tvos ? NATIVE_MARK.filter((m) => !SPEECH.includes(m)) : NATIVE_MARK),
       ...(tv
-        ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT, ...PHOTO]
+        ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT, ...PHOTO, ...FILES_NATIVE]
         : tvos
           ? EXTRACT
-          : [...EXTRACT, ...GESTURES, ...HAPTICS, ...PHOTO]),
+          : [...EXTRACT, ...GESTURES, ...HAPTICS, ...PHOTO, ...FILES_NATIVE]),
       ...(name === 'ios' ? APPLE : tvos ? APPLE.filter(([l]) => l === 'expo-video') : []),
       ...(name === 'ios' || tvos ? AVPLAYER : []),
     ];
@@ -233,7 +242,7 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       ...WEBVIEW,
       ...(tv || tvos ? [...GESTURES, ...HAPTICS] : []),
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
-      ...(tvos ? [...SPEECH, ...PHOTO] : []),
+      ...(tvos ? [...SPEECH, ...PHOTO, ...FILES_NATIVE] : []),
     ];
     const errs: string[] = [];
     let all = '';

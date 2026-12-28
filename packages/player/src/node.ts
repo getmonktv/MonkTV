@@ -2,7 +2,17 @@
 import { platform } from '@monktv/platform';
 import { createPlayback, type Engine, NO_CONTROLS } from './gate';
 import { StreamError } from './types';
-import type { Controls, Format, Pip, Playback, Support, TrailerProps, VideoSurfaceProps, YouTubeStream } from './types';
+import type {
+  Controls,
+  Downloads,
+  Format,
+  Pip,
+  Playback,
+  Support,
+  TrailerProps,
+  VideoSurfaceProps,
+  YouTubeStream,
+} from './types';
 
 export * from './types';
 
@@ -31,5 +41,7 @@ export const youtube: YouTubeStream | undefined = undefined;
 export const underPage: boolean = false;
 export const pip: Pip = false;
 export const controls: Controls = none.controls;
+/** Not here: docs/platforms.md › Downloads. */
+export const downloads: Downloads | undefined = undefined;
 /** Not a page in a browser: see browser.ts. */
 export const browser: boolean = false;

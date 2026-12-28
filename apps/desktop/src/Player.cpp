@@ -1,5 +1,6 @@
 #include "Player.h"
 
+#include "Downloads.h"
 #include "HttpSource.h"
 
 #include <QDateTime>
@@ -207,6 +208,10 @@ void Player::begin(int id, const QVariantMap &s) {
   duration_ = sentDuration_ = -1;
   at_ = 0;
   const QString uri = s.value(QStringLiteral("uri")).toString();
+  if (const QString file = Downloads::local(uri); !file.isEmpty()) {
+    hls_ = false;
+    return play(s, file);
+  }
   const QString scheme = QUrl(uri).scheme().toLower();
   if (scheme != QLatin1String("http") && scheme != QLatin1String("https"))
     return fail({{"kind", "source"}});
@@ -325,7 +330,8 @@ void Player::play(const QVariantMap &s, const QString &url, std::shared_ptr<Http
   const QVariantMap options = s.value(QStringLiteral("options")).toMap();
   for (auto it = options.begin(); it != options.end(); ++it)
     if (TUNABLE.contains(it.key())) set(it.key(), it.value().toString());
-  if (!hls_) {
+  const bool saved = QDir::isAbsolutePath(url); // a file of Downloads: mpv reads it itself
+  if (!hls_ && !saved) {
     if (!in)
       in = std::make_shared<HttpSource>(url.toStdString(), headersOf(s), live,
                                         s.value(QStringLiteral("format")).toString().toStdString());
@@ -342,7 +348,7 @@ void Player::play(const QVariantMap &s, const QString &url, std::shared_ptr<Http
     });
   }
   active_ = true;
-  command({QStringLiteral("loadfile"), hls_ ? url : QStringLiteral("tuo://source")});
+  command({QStringLiteral("loadfile"), hls_ || saved ? url : QStringLiteral("tuo://source")});
   emit state(id_, QStringLiteral("started"));
 }
 

@@ -26,6 +26,19 @@ export const strings: Dict<{
   sorts: Record<'added' | 'title' | 'rating' | 'newest' | 'oldest', string>;
   noMatch: string;
   clear: string;
+  downloads: string;
+  noDownloads: string;
+  noDownloadsBody: string;
+  /** {used}, {free} */
+  space: string;
+  used: string;
+  manage: string;
+  removeWatched: string;
+  removeAll: string;
+  removeAsk: { one: string; other: string };
+  /** {size} */
+  removeFrees: string;
+  remove: string;
 }> = {
   en: {
     title: 'Library',
@@ -58,6 +71,17 @@ export const strings: Dict<{
     },
     noMatch: 'No titles',
     clear: 'Clear filters',
+    downloads: 'Downloads',
+    noDownloads: 'No downloads yet',
+    noDownloadsBody: 'Use Download on a title’s page.',
+    space: '{used} used · {free} free',
+    used: '{used} used',
+    manage: 'Manage',
+    removeWatched: 'Delete watched',
+    removeAll: 'Delete all',
+    removeAsk: { one: 'Delete {n} download?', other: 'Delete {n} downloads?' },
+    removeFrees: 'It frees {size}.',
+    remove: 'Delete',
   },
   it: {
     title: 'Libreria',
@@ -90,5 +114,16 @@ export const strings: Dict<{
     },
     noMatch: 'Nessun titolo',
     clear: 'Azzera filtri',
+    downloads: 'Scaricati',
+    noDownloads: 'Ancora nessun download',
+    noDownloadsBody: 'Usa «Scarica» nella pagina di un titolo.',
+    space: '{used} usati · {free} liberi',
+    used: '{used} usati',
+    manage: 'Gestisci',
+    removeWatched: 'Elimina i visti',
+    removeAll: 'Elimina tutto',
+    removeAsk: { one: 'Eliminare {n} download?', other: 'Eliminare {n} download?' },
+    removeFrees: 'Libera {size}.',
+    remove: 'Elimina',
   },
 };

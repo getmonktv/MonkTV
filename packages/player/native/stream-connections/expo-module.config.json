@@ -1,1 +1,4 @@
-{ "platforms": ["android"], "android": { "modules": ["tv.monk.streams.StreamConnectionsModule"] } }
+{
+  "platforms": ["android"],
+  "android": { "modules": ["tv.monk.streams.StreamConnectionsModule", "tv.monk.streams.DownloadsModule"] }
+}

@@ -24,7 +24,8 @@ else()
   target_link_libraries(mpv_av INTERFACE PkgConfig::MPV PkgConfig::AV)
 endif()
 
-qt_add_executable(monktv WIN32 MACOSX_BUNDLE src/main.cpp src/Player.cpp src/HttpSource.cpp src/Frame.cpp src/Links.cpp)
+qt_add_executable(monktv WIN32 MACOSX_BUNDLE src/main.cpp src/Player.cpp src/HttpSource.cpp src/Frame.cpp src/Links.cpp
+  src/Downloads.cpp)
 if(WIN32)
   # The system's media controls (NowPlaying.cpp): C++/WinRT from the Windows SDK.
   target_sources(monktv PRIVATE src/NowPlaying.cpp)

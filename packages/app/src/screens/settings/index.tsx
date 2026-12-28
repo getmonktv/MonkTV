@@ -84,7 +84,7 @@ import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
 import { SubtitleLook } from '../player/Panels';
-import { controls } from '../../play';
+import { controls, downloads } from '../../play';
 import { SetupPage } from './Setup';
 
 /** The order: sources, playback, audio and subtitles, appearance, then the catalog (Home rows). */
@@ -493,6 +493,9 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
         <SettingSwitch name="autoplayNext" label={t.autoplay} id="settings-autoplay" />
         <SettingSwitch name="autoSkip" label={t.autoSkip} id="settings-auto-skip" />
         <SettingSwitch name="checkInUse" label={t.checkInUse} id="settings-check-in-use" />
+        {downloads && platform.mobileData ? (
+          <SettingSwitch name="downloadMobileData" label={t.downloadMobile} id="settings-download-mobile" />
+        ) : null}
         {trailers ? <SettingSwitch name="trailers" label={t.trailers} id="settings-trailers" /> : null}
       </Group>
       <AutoPick t={t} />

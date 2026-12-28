@@ -34,8 +34,9 @@ import {
   glides,
   offsetToShow,
 } from '../../ui';
-import type { EpisodeRef } from '../../play';
-import { stillToAir } from '../../state';
+import { downloads, useDownload, type EpisodeRef } from '../../play';
+import { stillToAir, titleKey } from '../../state';
+import { downloadLabel, downloadStrings } from '../../shell/downloads';
 import { useHintToast } from '../../shell/hints';
 import { strings } from './strings';
 
@@ -64,6 +65,7 @@ export interface EpisodeMark {
 }
 
 interface RowProps {
+  titleId: string;
   ep: Episode;
   pos: number;
   watched: boolean;
@@ -76,12 +78,14 @@ interface RowProps {
   onPlay(pos: number): void;
   onSources(pos: number): void;
   onWatched(pos: number): void;
+  onDownload(pos: number): void;
   /** Phones: the row held. */
   onMenu(pos: number): void;
   onFocusRow(pos: number): void;
 }
 
 const EpisodeRow = memo(function EpisodeRow({
+  titleId,
   ep,
   pos,
   watched,
@@ -92,6 +96,7 @@ const EpisodeRow = memo(function EpisodeRow({
   onPlay,
   onSources,
   onWatched,
+  onDownload,
   onMenu,
   onFocusRow,
 }: RowProps): ReactElement {
@@ -99,6 +104,8 @@ const EpisodeRow = memo(function EpisodeRow({
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
   const still = stillSize(u);
+  const mine = useDownload(titleKey({ id: titleId }, ep.season, ep.episode));
+  const saved = downloadLabel(mine, downloadStrings[lang], lang);
   // Still to air: its day alone, as on a poster ("10 Jan"), beside a calendar.
   const airs = upcomingDate(ep.airDate, lang);
   const fact = airs ?? (ep.runtime ? formatRuntime(ep.runtime) : '');
@@ -148,21 +155,35 @@ const EpisodeRow = memo(function EpisodeRow({
       ) : null}
     </View>
   );
-  const meta = fact ? (
-    <View
-      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(2, 4) }}
-      testID={airs ? `title-ep-${pos}-airs` : undefined}
-    >
-      {airs ? (
-        <View style={{ marginRight: u.size(6, 10) }}>
-          <Icon name="calendar" size={u.size(14, 24)} color={color.ash} />
-        </View>
-      ) : null}
-      <Text variant="caption" tone="ash">
-        {fact}
-      </Text>
-    </View>
-  ) : null;
+  // Phones: a download is told here; wide screens have its button.
+  const kept = mine && u.stacked;
+  const meta =
+    fact || kept ? (
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.size(2, 4) }}
+        testID={airs ? `title-ep-${pos}-airs` : undefined}
+      >
+        {airs ? (
+          <View style={{ marginRight: u.size(6, 10) }}>
+            <Icon name="calendar" size={u.size(14, 24)} color={color.ash} />
+          </View>
+        ) : null}
+        <Text variant="caption" tone="ash">
+          {fact}
+        </Text>
+        {kept ? (
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', marginLeft: fact ? 10 : 0 }}
+            testID={`title-ep-${pos}-saved`}
+          >
+            <Icon name="download" size={14} color={color.ash} />
+            <Text variant="caption" tone="ash" style={{ marginLeft: 4 }}>
+              {saved}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    ) : null;
   const actions = (
     <View style={{ flexDirection: 'row', alignItems: 'center', height: u.px(180), marginLeft: u.px(24) }}>
       <IconButton
@@ -173,6 +194,19 @@ const EpisodeRow = memo(function EpisodeRow({
         onPress={() => onSources(pos)}
         testID={`title-ep-${pos}-sources`}
       />
+      {downloads && !airs ? (
+        <View style={{ marginLeft: u.px(16) }}>
+          <IconButton
+            icon="download"
+            label={saved}
+            hint
+            on={!!mine}
+            focusKey={`${episodeKey(pos)}-dl`}
+            onPress={() => onDownload(pos)}
+            testID={`title-ep-${pos}-download`}
+          />
+        </View>
+      ) : null}
       <View style={{ width: u.px(16) }} />
       {airs ? null : (
         <IconButton
@@ -257,6 +291,7 @@ const EpisodeRow = memo(function EpisodeRow({
 
 interface EpisodesProps {
   u: Ui;
+  titleId: string;
   seasons: readonly Season[];
   /** The seasons are still on their way (the detail): their bar is a skeleton of the same height. */
   seasonsPending?: boolean;
@@ -277,12 +312,14 @@ interface EpisodesProps {
   onPlay(ep: EpisodeRef, name: string): void;
   onSources(ep: EpisodeRef, name: string): void;
   onWatched(ep: EpisodeRef): void;
+  onDownload(ep: EpisodeRef & { name: string }): void;
   onFocusRow(pos: number): void;
 }
 
 export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   const { u, seasons, season, onSeason, episodes, marks, mountLimit, imagesFrom, imagesTo } = p;
-  const t = strings[useLang()];
+  const lang = useLang();
+  const t = strings[lang];
   const rowH = episodeRowHeight(u);
 
   // Seasons: the focus applies after a short rest (a held key does not load every season), OK applies at once.
@@ -334,10 +371,15 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
     const x = refOf(pos);
     if (x) latest.current.onWatched(x.ref);
   }, []);
+  const onDownload = useCallback((pos: number) => {
+    const x = refOf(pos);
+    if (x) latest.current.onDownload({ ...x.ref, name: x.name });
+  }, []);
   const onFocusRow = useCallback((pos: number) => latest.current.onFocusRow(pos), []);
   // Phones: the held row, whose menu is open.
   const [held, setHeld] = useState<number | undefined>();
   const heldEp = held === undefined ? undefined : episodes?.[held];
+  const heldSaved = useDownload(heldEp ? titleKey({ id: p.titleId }, heldEp.season, heldEp.episode) : '');
   useHintToast('title-ep-hold', t.holdEpisode, u.stacked && !!episodes?.length);
 
   // A list that arrives after its skeleton fades in.
@@ -452,6 +494,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
               {shown.map((ep, pos) => (
                 <EpisodeRow
                   key={pos}
+                  titleId={p.titleId}
                   ep={ep}
                   pos={pos}
                   watched={!!marks[pos]?.watched}
@@ -462,6 +505,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
                   onPlay={onPlay}
                   onSources={onSources}
                   onWatched={onWatched}
+                  onDownload={onDownload}
                   onMenu={setHeld}
                   onFocusRow={onFocusRow}
                 />
@@ -488,6 +532,18 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
               onSources(held);
             }}
           />
+          {downloads && !stillToAir(heldEp.airDate) ? (
+            <Line
+              icon="download"
+              label={downloadLabel(heldSaved, downloadStrings[lang], lang)}
+              focusKey="title-ep-menu-download"
+              testID="title-ep-menu-download"
+              onPress={() => {
+                setHeld(undefined);
+                onDownload(held);
+              }}
+            />
+          ) : null}
           {stillToAir(heldEp.airDate) ? null : (
             <Line
               icon="eye"

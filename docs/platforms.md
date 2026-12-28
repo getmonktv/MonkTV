@@ -738,6 +738,27 @@ leave the desktop under the LGPL, as Android and iOS are.
    episode), in `player/src/web/browser.ts`.
 10. **Reduced motion**: slides and zooms become fades or nothing.
 
+## Downloads
+
+Where a film can be kept on the device, researched in December 2026.
+
+- **iPhone, iPad**: background `URLSession`. It goes on while the app is suspended or the phone locked; the user
+  swiping the app away in the app switcher cancels it. A transfer that starts while the app is in the background is
+  treated as discretionary (the system may wait for Wi-Fi and power), so the next file of a queue may wait until the
+  app opens. [Apple](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background)
+- **Android, Android TV**: a foreground service of type `dataSync`, six hours a day from Android 15.
+  [Android](https://developer.android.com/about/versions/15/behavior-changes-15#datasync-timeout)
+- **Samsung**: the Download API, public privileges `download`, `filesystem.read` and `filesystem.write`; AVPlay opens a
+  file by its path. Not yet tried on a set.
+  [Samsung](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/download-api.html)
+- **Browsers**: the origin's private file system; the browser's own quota (`navigator.storage.estimate()`), and it may
+  empty it when the device runs low unless `persist()` is granted. Safari 26 or later (`createWritable`). Only on a
+  page over https or on localhost, as its service worker: a page over plain http has neither.
+- **Not on LG** (an app keeps about 20 MB), **VIDAA** (about 9 MB per site) nor **Apple TV** (500 KB that last; the
+  rest the system deletes at will). **Fire TV on Vega**: not looked into on a device, so off.
+- **Store builds have none**: Apple's guideline 5.2.3 forbids saving media from third-party sources without their
+  authorization (`docs/store.md`).
+
 ## What a player cannot do
 
 A control is hidden only where the device truly cannot; these are the ones, and why.

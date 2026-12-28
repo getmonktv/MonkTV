@@ -1,6 +1,7 @@
 // MonkTV for Windows, macOS and Linux: the web app (apps/web, `vite build --mode desktop`) in Qt WebEngine over libmpv.
 // mpv draws into an OpenGL item under the transparent page, in the box the page names (Player::place). The page talks
 // to the one player over Qt WebChannel (`window.__monktvShell`).
+#include "Downloads.h"
 #include "Frame.h"
 #include "Links.h"
 #include "Player.h"
@@ -130,6 +131,7 @@ int main(int argc, char *argv[]) {
   auto *player = new Player();
   auto *frame = new Frame(&app);
   auto *links = new Links(QCoreApplication::arguments(), &app);
+  auto *downloads = new Downloads(&app);
   // Kept on this device: the app's storage (sources, settings) and its HTTP cache.
   auto *store = new QQuickWebEngineProfile(QStringLiteral("MonkTV"), &app);
   store->setHttpCacheType(QQuickWebEngineProfile::DiskHttpCache);
@@ -141,6 +143,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("shell"), player);
     engine.rootContext()->setContextProperty(QStringLiteral("frame"), frame);
     engine.rootContext()->setContextProperty(QStringLiteral("links"), links);
+    engine.rootContext()->setContextProperty(QStringLiteral("downloads"), downloads);
     engine.rootContext()->setContextProperty(QStringLiteral("page"), page());
     engine.rootContext()->setContextProperty(QStringLiteral("store"), store);
     engine.rootContext()->setContextProperty(QStringLiteral("channelScript"), QString::fromUtf8(lib.readAll()));

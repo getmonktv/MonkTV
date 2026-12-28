@@ -519,9 +519,12 @@ export interface Platform {
   readonly visible: boolean;
   /** false when the app is hidden or backgrounded, true when shown again. */
   onVisibility(handler: (visible: boolean) => void): () => void;
-  /** true when the device comes back online, false when it goes offline. */
+  /** true when the device comes back online (or its connection becomes or stops being mobile data), false when it goes
+   *  offline. */
   onNetwork(handler: (online: boolean) => void): () => void;
   readonly online: boolean;
+  /** Phones and tablets: whether the connection is mobile data now. Absent elsewhere. */
+  readonly mobileData?: () => boolean;
   keepAwake(on: boolean): void;
   /** Full-screen video: hides system bars and allows landscape on phones, a touch screen's browser fills the screen;
    *  no-op on TVs and where the app is a window (`window`). */

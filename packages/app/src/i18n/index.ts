@@ -82,6 +82,10 @@ export function formatNumber(n: number, lang: Lang, digits = 0): string {
 export const localTag = (tag: string, lang: Lang): string =>
   lang === 'it' ? tag.replace(/^(\d+)\.(\d+) (GB|Mbps)$/, '$1,$2 $3') : tag;
 
+/** A file's size: "840 MB", "12.3 GB". */
+export const formatSize = (bytes: number, lang: Lang): string =>
+  bytes < 999.5e6 ? `${formatNumber(Math.round(bytes / 1e6), lang)} MB` : `${formatNumber(bytes / 1e9, lang, 1)} GB`;
+
 /** 'one' or 'other' (the forms English and Italian need). */
 export function plural(n: number, lang: Lang, forms: { one: string; other: string }): string {
   const rules = intl(`p|${lang}`, () => new Intl.PluralRules(lang));

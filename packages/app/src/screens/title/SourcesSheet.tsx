@@ -18,6 +18,7 @@ import {
   EmptyState,
   FocusGroup,
   Focusable,
+  IconButton,
   Inverted,
   ScrollPage,
   Sheet,
@@ -35,7 +36,8 @@ import {
   SyncRing,
 } from '../../ui';
 import { syncWords } from '../../ui/syncText';
-import { player, usePlay } from '../../play';
+import { downloadable, player, usePlay } from '../../play';
+import { downloadStrings } from '../../shell/downloads';
 import type { EpisodeRef } from '../../play';
 import { panelOf, type Group } from './logic';
 import { strings, type TitleStrings } from './strings';
@@ -54,6 +56,7 @@ const Item = memo(function Item({
   focusKey,
   pinned,
   onPick,
+  onDownload,
   t,
   u,
 }: {
@@ -65,6 +68,7 @@ const Item = memo(function Item({
   /** The chip of the item pinned on top. */
   pinned?: string;
   onPick(s: Source, c: Candidate): void;
+  onDownload?(s: Source, c: Candidate): void;
   t: TitleStrings;
   u: Ui;
 }): ReactElement {
@@ -72,12 +76,13 @@ const Item = memo(function Item({
   const reason = no ? (format ? t.cannotPlay.replace('{format}', format) : t.cannotPlayThis) : undefined;
   const chip = { marginRight: u.size(6, 10), marginTop: u.size(6, 10) };
   const lang = useLang();
+  const files = !!onDownload && !no && !c.waits && downloadable(c, supportOf);
   // Where it stands on the user's download service, and a torrent's seeders, before what the release says.
   const state = [
     c.ready ? t.ready : c.waits ? t.waits : undefined,
     c.seeders !== undefined ? plural(c.seeders, lang, { one: t.seedersOne, other: t.seedersOther }) : undefined,
   ].filter((x): x is string => !!x);
-  return (
+  const row = (
     <Focusable
       focusKey={focusKey}
       ringRadius={u.radius.panel}
@@ -89,7 +94,8 @@ const Item = memo(function Item({
         ...surface(color),
         borderRadius: u.radius.panel,
         padding: u.size(12, 20),
-        marginBottom: u.size(8, 14),
+        marginBottom: files ? 0 : u.size(8, 14),
+        ...(files ? { flex: 1 } : {}),
       }}
     >
       {(focused) => (
@@ -120,6 +126,22 @@ const Item = memo(function Item({
       )}
     </Focusable>
   );
+  return files ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.size(8, 14) }}>
+      {row}
+      <View style={{ marginLeft: u.size(8, 16) }}>
+        <IconButton
+          icon="download"
+          label={`${downloadStrings[lang].download}: ${c.label}`}
+          focusKey={`${focusKey}-dl`}
+          testID={`${focusKey}-dl`}
+          onPress={() => onDownload!(source, c)}
+        />
+      </View>
+    </View>
+  ) : (
+    row
+  );
 });
 
 function GroupView({
@@ -128,6 +150,7 @@ function GroupView({
   open,
   onMore,
   onPick,
+  onDownload,
   t,
   u,
 }: {
@@ -137,6 +160,7 @@ function GroupView({
   open: boolean;
   onMore(): void;
   onPick(s: Source, c: Candidate): void;
+  onDownload?(s: Source, c: Candidate): void;
   t: TitleStrings;
   u: Ui;
 }): ReactElement {
@@ -193,6 +217,7 @@ function GroupView({
           source={g.source}
           focusKey={`${SHEET}-${g.index}-${pos}`}
           onPick={onPick}
+          onDownload={onDownload}
           t={t}
           u={u}
         />
@@ -218,6 +243,8 @@ interface SourcesSheetProps {
   subtitle?: string;
   onClose(): void;
   onPick(source: Source, candidate: Candidate, ep?: EpisodeRef): void;
+  /** Downloads a file picked by hand; none where the device keeps none, nor in the player. */
+  onDownload?(source: Source, candidate: Candidate, ep?: EpisodeRef): void;
   onAddSource(): void;
   /** In the player: what plays, pinned on top; the search that found it is shown, not run again. */
   playing?: { sourceId: string; key: string };
@@ -233,6 +260,7 @@ export function SourcesSheet({
   subtitle,
   onClose,
   onPick,
+  onDownload,
   onAddSource,
   playing,
   overVideo,
@@ -274,6 +302,8 @@ export function SourcesSheet({
     });
   }, [panel.waiting]);
   const pick = useCallback((s: Source, c: Candidate) => onPick(s, c, ep), [onPick, ep]);
+
+  const keep = useMemo(() => onDownload && ((s: Source, c: Candidate) => onDownload(s, c, ep)), [onDownload, ep]);
 
   // A source whose only answer is pinned has nothing more to show; one with more goes on under it, when it comes first.
   const groups = panel.groups.filter((g) => g.items.length || !g.total);
@@ -354,6 +384,7 @@ export function SourcesSheet({
               focusKey={`${SHEET}-pin`}
               pinned={playing ? t.playingNow : t.lastUsed}
               onPick={pick}
+              onDownload={keep}
               t={t}
               u={u}
             />
@@ -370,6 +401,7 @@ export function SourcesSheet({
                 t={t}
                 u={u}
                 onPick={pick}
+                onDownload={keep}
                 onMore={() => {
                   want.current = `${SHEET}-${g.index}-${PAGE}`;
                   setOpen((o) => ({ ...o, [g.index]: true }));

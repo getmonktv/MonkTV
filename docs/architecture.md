@@ -315,6 +315,34 @@ VIDAA use YouTube's player framed so its chrome lies outside the box (`embedFram
 `file://`, which YouTube refuses: art only. The client versions go stale: update them to the current YouTube apps'
 versions.
 
+**Downloads** (`play/downloads.ts` in the app: the queue; `Downloads` in the player's `types.ts`: what writes the
+file, one per platform). A download counts as a stream, so the queue is part of the one-connection rule: `play/` calls
+`hold()` and waits for it (the writer's `stop()` answers once its connection is closed) before any stream opens, and
+`release()` when the player closes; a saved file opens through the same `playback.open` with `saved`, which needs no
+network, takes no tab slot and leaves the download running. A download asks for its link as Play does (after a sync has
+stopped, with the account check) and goes to another file only when one is not there or is no file. What a server that
+did not answer stopped is asked for again after 30 s, then less often, and at once when the network changes.
+
+- Writers go on from the byte reached (`Range`), send a panel one redirect per file as films do, and never take a
+  playlist or a page for a film. A file counts as whole only when its length says so.
+- iPhone and iPad (`mpv-player/ios/Downloads.swift`): a background `URLSession`, one for any network and one for
+  Wi-Fi: iOS goes on with the app suspended and starts it to say it is done. Its own resume data needs an ETag or a
+  Last-Modified from the server (Apple's rule), which most panels do not send: a file over http without them is asked
+  for in 64 MB pieces, all handed to the system at once, one connection per host, and joined at the end; a stop loses
+  the piece that was coming. A server without ranges, or one over https (HTTP/2 would open the pieces together), starts
+  over. Files in Application Support, out of backups.
+- Android (`stream-connections/…/Downloads.kt`): OkHttp in a `dataSync` foreground service with its notification. A
+  headless task runs as long as the service: without one React Native stops JavaScript's timers while the app is not on
+  screen, and the queue would end with its first file.
+- Desktop (`apps/desktop/src/Downloads.cpp`): Qt's network in the shell, over the web channel's `downloads`; mpv opens
+  the file itself, and only files in that folder.
+- Browser (`web/downloads.ts`): the page's `fetch` into its private storage (OPFS) in 32 MB parts, played as one Blob;
+  only while the page is open, and only from a server that lets pages read it (CORS). The web app itself opens offline
+  through its service worker (`apps/web/src/service-worker.ts`), which keeps the build's own files and nothing else.
+- Samsung (`tizen/downloads.ts`): the set's own downloader, `tizen.download`, into the app's folder.
+- The page of a kept title (`state/saved.ts`: its detail, the seasons with a kept episode, the art as data URLs) and
+  its subtitles are in the app's store, written when the download is asked for.
+
 ## Data and flows
 
 - **Sources**: one ordered list in kv; the app never sees a credential
