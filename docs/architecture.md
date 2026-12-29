@@ -806,6 +806,8 @@ later: some screens still import another screen's module (`home/page`, `browse/m
 only when its language is shown (`showLang`: the setting, else the device's), with the player's names of languages;
 until then, and where nothing matches, English. `test/i18n.test.ts` checks that every language keeps each text's
 `{placeholders}`. Numbers, dates and hours: `index.ts`, `Intl` where the device has it, else written by hand (old TV engines).
+English and Italian dates are put in the app's order from `formatToParts`; where it is missing (Chromium 38–56: webOS 3) each part is formatted alone, lowercased in Italian (a month alone is its capitalised standalone form), never the
+engine's English `toDateString`.
 `pt` is Brazil's and `zh` the simplified one, also in what is asked of TMDB (`tmdb.ts` `dialect`: a bare `pt` answers
 Portugal's titles). To add a language: `LANGS` and `FILES` (`dict.ts`), its file, `scripts/languages.ts`, and
 `apps/native/locales.ts` (what iPhone and Apple TV ask in their own prompts).

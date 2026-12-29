@@ -89,6 +89,32 @@ describe('i18n', () => {
     expect(formatDate(day(2027, 4, 1), 'fr')).toBe('1 avril 2027');
     expect(formatDate(day(2027, 4, 1), 'ja')).toBe('2027年4月1日');
   });
+
+  it('writes dates in the language where Intl has no formatToParts (webOS 3, Chromium 38)', () => {
+    const proto = Intl.DateTimeFormat.prototype;
+    const parts = Object.getOwnPropertyDescriptor(proto, 'formatToParts')!;
+    // A standalone month as Chromium 38 gives it in Italian.
+    const format = Object.getOwnPropertyDescriptor(proto, 'format')!;
+    Object.defineProperty(proto, 'formatToParts', { configurable: true, value: undefined });
+    Object.defineProperty(proto, 'format', {
+      configurable: true,
+      get(this: Intl.DateTimeFormat) {
+        const f = (format.get as () => (d: Date) => string).call(this);
+        const o = this.resolvedOptions();
+        const alone = o.locale === 'it' && o.month === 'long' && !o.day;
+        return (d: Date) => (alone ? f(d).charAt(0).toUpperCase() + f(d).slice(1) : f(d));
+      },
+    });
+    try {
+      expect(formatDay(day(2026, 12, 30), 'it')).toBe('mercoledì 30 dicembre');
+      expect(formatDay(day(2026, 12, 30), 'en', 'short')).toBe('Wed 30 Dec');
+      expect(formatDate(day(2027, 8, 1), 'it')).toBe('1° agosto 2027');
+      expect(formatShortDate(day(2027, 8, 21), 'it')).toBe('21 ago 2027');
+    } finally {
+      Object.defineProperty(proto, 'formatToParts', parts);
+      Object.defineProperty(proto, 'format', format);
+    }
+  });
 });
 
 describe('atRest', () => {

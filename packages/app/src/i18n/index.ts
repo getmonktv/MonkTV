@@ -107,18 +107,24 @@ export function formatTime(epochSeconds: number, lang: Lang): string {
  *  ("12 mar 2027", not "12 de mar. de 2027"). */
 function dateParts(d: Date, lang: Lang, key: string, opts: Intl.DateTimeFormatOptions, order: string[]): string {
   const own = lang === 'en' || lang === 'it';
-  const f = intl(`${key}|${lang}`, () => {
-    const x = new Intl.DateTimeFormat(lang, opts);
-    if (typeof x.formatToParts !== 'function' && own) throw new Error('no formatToParts');
-    return x;
-  });
+  const f = intl(`${key}|${lang}`, () => new Intl.DateTimeFormat(lang, opts));
   if (!f) return d.toDateString();
   if (!own)
     return lang === 'pt' && opts.month !== 'long'
       ? f.format(d).replace(/ de /g, ' ').replace(/[.,]/g, '')
       : f.format(d);
   const p: Record<string, string> = {};
-  for (const x of f.formatToParts(d)) if (x.type !== 'literal') p[x.type] = x.value;
+  if (typeof f.formatToParts === 'function') {
+    for (const x of f.formatToParts(d)) if (x.type !== 'literal') p[x.type] = x.value;
+  } else {
+    // Old TV engines (Chromium 38–56: webOS 3) have no formatToParts: each part is formatted alone. A month or a
+    // weekday alone is its standalone form, which Italian capitalises ("Agosto"); in a date it is lowercase.
+    for (const k of order) {
+      const v = opts[k as keyof Intl.DateTimeFormatOptions];
+      const one = intl(`${key}.${k}|${lang}`, () => new Intl.DateTimeFormat(lang, { [k]: v, timeZone: opts.timeZone }));
+      if (one) p[k] = lang === 'it' ? one.format(d).toLowerCase() : one.format(d);
+    }
+  }
   // Italian writes the first day of a month as an ordinal.
   if (lang === 'it' && p.day === '1') p.day = '1°';
   return order
