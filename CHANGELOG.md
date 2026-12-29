@@ -2,6 +2,15 @@
 
 <!-- releases -->
 
+## [0.7.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.6.0-alpha...v0.7.0-alpha) - 2026-12-29
+
+- Settings › About links r/MonkTV, the community on Reddit, for questions, ideas and news (on a TV, as a QR code) by @orls0xF ([f70f026](https://github.com/getmonktv/MonkTV/commit/f70f026971cff108fbd017fc0024ef9456de29f3))
+- The Library is one page of rows: Continue watching, Downloads, then every list, the Watchlist, Favourites and your own alike by @orls0xF ([ce17963](https://github.com/getmonktv/MonkTV/commit/ce17963a2324d81246a62826bab22520b33af27d))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.6.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.5.0-alpha...v0.6.0-alpha) - 2026-12-28
 
 - MonkTV speaks French, Spanish, German, Brazilian Portuguese, simplified Chinese, Japanese and Korean too, besides English and Italian: it follows the device's language, or the one chosen in Settings › Appearance by @orls0xF ([2e08e74](https://github.com/getmonktv/MonkTV/commit/2e08e74a5ef702b6a8e0d20ae1effc6df16ac4c4))
