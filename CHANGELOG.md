@@ -2,6 +2,16 @@
 
 <!-- releases -->
 
+## [0.8.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.7.0-alpha...v0.8.0-alpha) - 2026-12-29
+
+- Settings › About says who makes MonkTV, orls0xF and edomod, each with their GitHub profile (on a TV, as a QR code) by @orls0xF ([da6a137](https://github.com/getmonktv/MonkTV/commit/da6a1379f564630b9d7e3cf96502e316001484c1))
+- Emby and Plex join Jellyfin as sources: films and series from your server, in their original files, each version with its quality by @orls0xF ([2a5d008](https://github.com/getmonktv/MonkTV/commit/2a5d00803d806f3beb799df526f13d4aac9956cc))
+- MonkTV says when a new version is out: a tip on Home, once per version, then a line at the top of Settings › About that opens its page (on a TV, as a QR code) by @orls0xF ([e6f8a38](https://github.com/getmonktv/MonkTV/commit/e6f8a38abce3e383e86bc73a40f4281f52d989f8))
+
+### Contributors
+
+- @orls0xF
+
 ## [0.7.0-alpha](https://github.com/getmonktv/MonkTV/compare/v0.6.0-alpha...v0.7.0-alpha) - 2026-12-29
 
 - Settings › About links r/MonkTV, the community on Reddit, for questions, ideas and news (on a TV, as a QR code) by @orls0xF ([f70f026](https://github.com/getmonktv/MonkTV/commit/f70f026971cff108fbd017fc0024ef9456de29f3))
