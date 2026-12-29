@@ -962,6 +962,7 @@ export default {
     version: 'バージョン{v}',
     privacyPolicy: 'プライバシーポリシー',
     communityPage: 'コミュニティ',
+    madeBy: '制作者',
     catalogSection: 'カタログ',
     tmdbKey: 'TMDBキー',
     tmdbBuiltIn: '内蔵',

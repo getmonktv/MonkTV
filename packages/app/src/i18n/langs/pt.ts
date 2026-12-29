@@ -942,6 +942,7 @@ export default {
     version: 'Versão {v}',
     privacyPolicy: 'Política de privacidade',
     communityPage: 'Comunidade',
+    madeBy: 'Criado por',
     catalogSection: 'Catálogo',
     tmdbKey: 'Chave do TMDB',
     tmdbBuiltIn: 'Integrada',

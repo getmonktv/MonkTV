@@ -919,6 +919,7 @@ export default {
     version: '版本 {v}',
     privacyPolicy: '隐私政策',
     communityPage: '社区',
+    madeBy: '制作者',
     catalogSection: '目录',
     tmdbKey: 'TMDB 密钥',
     tmdbBuiltIn: '内置',

@@ -208,6 +208,8 @@ export interface SettingsStrings {
   version: string;
   privacyPolicy: string;
   communityPage: string;
+  /** Over its authors' GitHub names. */
+  madeBy: string;
   catalogSection: string;
   tmdbKey: string;
   tmdbBuiltIn: string;
@@ -538,6 +540,7 @@ export const strings = dict<SettingsStrings>('settings', {
   version: 'Version {v}',
   privacyPolicy: 'Privacy policy',
   communityPage: 'Community',
+  madeBy: 'Made by',
   catalogSection: 'Catalogue',
   tmdbKey: 'TMDB key',
   tmdbBuiltIn: 'Built-in',

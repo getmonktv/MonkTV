@@ -958,6 +958,7 @@ export default {
     version: 'Version {v}',
     privacyPolicy: 'Datenschutz',
     communityPage: 'Community',
+    madeBy: 'Entwickelt von',
     catalogSection: 'Katalog',
     tmdbKey: 'TMDB-Schlüssel',
     tmdbBuiltIn: 'Eingebaut',

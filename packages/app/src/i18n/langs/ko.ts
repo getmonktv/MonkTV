@@ -936,6 +936,7 @@ export default {
     version: '버전 {v}',
     privacyPolicy: '개인정보 처리방침',
     communityPage: '커뮤니티',
+    madeBy: '만든 사람',
     catalogSection: '카탈로그',
     tmdbKey: 'TMDB 키',
     tmdbBuiltIn: '내장',

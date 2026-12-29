@@ -305,7 +305,7 @@ test("V8. Settings by a TV's remote: a section's rows are one block, a focused r
   await shot(page, 'V8-settings-block-last');
 });
 
-test('V9. About by a remote: Privacy policy and Community show their pages as a QR code; Back closes it', async ({
+test('V9. About by a remote: Privacy policy, Community and the authors show their pages as a QR code; Back closes it', async ({
   page,
 }) => {
   await openApp(page, '/');
@@ -329,6 +329,13 @@ test('V9. About by a remote: Privacy policy and Community show their pages as a 
   await shot(page, 'V9-community-qr');
   await remote(page, BACK, 1, 500);
   expect(await focusedTestId(page)).toBe('settings-community');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('settings-author-orls0xF');
+  await press(page, 'Enter', 1, 500);
+  await expect(page.getByTestId('author-orls0xF-dialog')).toContainText('github.com/orls0xF');
+  await shot(page, 'V9-author-qr');
+  await remote(page, BACK, 1, 500);
+  expect(await focusedTestId(page)).toBe('settings-author-orls0xF');
 });
 
 test('V10. a TV pointer: hover takes the focus and shows it, rows stay put and turn by their arrows, OK and its click press once, a key hides the pointer and a move brings it back', async ({

@@ -699,6 +699,9 @@ const privacyUrl = (lang: Lang): string => `https://getmonktv.github.io/website/
 
 const COMMUNITY = 'https://www.reddit.com/r/MonkTV/';
 
+/** Who makes MonkTV, by their GitHub names. */
+const AUTHORS = ['orls0xF', 'edomod'];
+
 /** A page on the web. A TV has no browser to hand it to: its address goes to the phone as a QR code. */
 function PageLine({ id, label, value, url }: { id: string; label: string; value?: string; url: string }): ReactElement {
   const u = useUi();
@@ -744,6 +747,10 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       </Text>
       <PageLine id="privacy" label={t.privacyPolicy} url={privacyUrl(lang)} />
       <PageLine id="community" label={t.communityPage} value="r/MonkTV" url={COMMUNITY} />
+      <Section label={t.madeBy} />
+      {AUTHORS.map((x) => (
+        <PageLine key={x} id={`author-${x}`} label={x} value="GitHub" url={`https://github.com/${x}`} />
+      ))}
       <Section label={t.catalogSection} />
       <Line
         label={t.tmdbKey}

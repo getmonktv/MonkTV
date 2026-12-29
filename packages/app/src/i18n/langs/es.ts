@@ -957,6 +957,7 @@ export default {
     version: 'Versión {v}',
     privacyPolicy: 'Política de privacidad',
     communityPage: 'Comunidad',
+    madeBy: 'Creado por',
     catalogSection: 'Catálogo',
     tmdbKey: 'Clave de TMDB',
     tmdbBuiltIn: 'Integrada',
