@@ -1,4 +1,5 @@
-// Jellyfin: one sign-in (only the token is stored, never the password), then a server-side search per title in the
+// Jellyfin and Emby (the server says which it is; Emby kept the older paths): one sign-in (only the token is stored,
+// never the password), then a server-side search per title in the
 // user's film or series libraries, verified here by provider id, else by exact title and year. Streams are the original
 // file only (static=true): DVD and Blu-ray folders are left out because the server starts ffmpeg for them anyway. No
 // live TV: the server's tuner would hold a second upstream connection.
@@ -6,8 +7,7 @@ import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
 import { getJson } from '../core/http';
-import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
-import type { Wanted } from '../core/match';
+import { formatOfExt, itemRule, wanted } from '../core/match';
 import { best, described, fromMediaSource, fromText } from '../core/media';
 import type { Claim, Probed } from '../core/registry';
 import { memo, saved, secretSet } from '../core/store';
@@ -24,6 +24,8 @@ interface Saved {
   deviceId: string;
   /** The name signed in with (absent in sources added before 0.4.2). The password is never kept: the token is. */
   user?: string;
+  /** An Emby server: other paths, and `api_key` in links. */
+  emby?: true;
 }
 
 const VERSION = '0.7.0';
@@ -37,15 +39,23 @@ const num = (v: unknown): number => (typeof v === 'number' && isFinite(v) ? v : 
 const authorization = (deviceId: string, token?: string): string =>
   `MediaBrowser Client="MonkTV", Device="${enc(platform.name)}", DeviceId="${enc(deviceId)}", Version="${VERSION}"${token ? `, Token="${enc(token)}"` : ''}`;
 
-/** The item's own file can be sent as it is: not a disc folder, a virtual item or a placeholder. */
+/** The item's own file can be sent as it is: not a disc folder (Emby says it as the container), a virtual item or a
+ *  placeholder. */
 const playable = (o: J): boolean =>
-  o.VideoType !== 'Dvd' && o.VideoType !== 'BluRay' && o.LocationType !== 'Virtual' && o.IsPlaceHolder !== true;
+  o.VideoType !== 'Dvd' &&
+  o.VideoType !== 'BluRay' &&
+  !/^(dvd|bluray)/i.test(str(o.Container) ?? '') &&
+  o.LocationType !== 'Virtual' &&
+  o.IsPlaceHolder !== true;
 
-/** `url` with the sign-in: the header where one can be sent, else ApiKey in the query (a simple GET needs no preflight,
- *  and a stream's requests carry no headers on web). */
+/** The token as a link carries it. */
+const keyOf = (s: Saved): string => `${s.emby ? 'api_key' : 'ApiKey'}=${enc(s.token)}`;
+
+/** `url` with the sign-in: the header where one can be sent, else the token in the query (a simple GET needs no
+ *  preflight, and a stream's requests carry no headers on web). */
 const authorized = (s: Saved, url: string): { url: string; headers?: Record<string, string> } =>
   platform.webSecurity
-    ? { url: `${url}${url.indexOf('?') < 0 ? '?' : '&'}ApiKey=${enc(s.token)}` }
+    ? { url: `${url}${url.indexOf('?') < 0 ? '?' : '&'}${keyOf(s)}` }
     : { url, headers: { Authorization: authorization(s.deviceId, s.token) } };
 
 /** One container name, or FFmpeg's ISO media family ("mov,mp4,m4a,3gp,3g2,mj2"), which players open as MP4. */
@@ -67,7 +77,7 @@ function subtitlesOf(s: Saved, item: string, msid: string, source: J): Subtitle[
     const format: Subtitle['format'] = codec === 'srt' || codec === 'subrip' ? 'srt' : 'vtt';
     const language = str(x.Language);
     out.push({
-      url: `${s.base}/Videos/${enc(item)}/${enc(msid)}/Subtitles/${num(x.Index)}/0/Stream.${format}?ApiKey=${enc(s.token)}`,
+      url: `${s.base}/Videos/${enc(item)}/${enc(msid)}/Subtitles/${num(x.Index)}/0/Stream.${format}?${keyOf(s)}`,
       label: str(x.DisplayTitle) || str(x.Title) || '',
       format,
       ...(language ? { language } : {}),
@@ -80,15 +90,18 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const base = claim.data.base!;
   let info: J;
   try {
-    // Anonymous: nothing of the user goes to a server that is not Jellyfin.
+    // Anonymous: nothing of the user goes to a server that is neither.
     info = obj(await getJson(`${base}/System/Info/Public`, { signal, force: true, timeout: 15_000 }));
   } catch (e) {
     if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'not-a-source'))
-      throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
+      throw new SourceError('not-a-source', 'This is not a Jellyfin or Emby server.');
     throw e;
   }
-  if (!str(info.Id) || (str(info.ProductName) && !/jellyfin/i.test(str(info.ProductName)!)))
-    throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
+  const product = str(info.ProductName);
+  if (!str(info.Id) || (product && !/jellyfin/i.test(product)))
+    throw new SourceError('not-a-source', 'This is not a Jellyfin or Emby server.');
+  // Only Jellyfin names its product.
+  const emby = !product;
   const deviceId = randomId('monktv-', 16);
   const j = obj(
     await getJson(`${base}/Users/AuthenticateByName`, {
@@ -102,9 +115,14 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   );
   const token = str(j.AccessToken),
     userId = str(obj(j.User).Id);
-  if (!token || !userId) throw new SourceError('not-a-source', 'The server did not sign in as Jellyfin does.');
-  const saved: Saved = { base, token, userId, deviceId, user: claim.data.user };
-  return { name: str(info.ServerName) || brand(base) || 'Jellyfin', save: (id) => secretSet(id, saved) };
+  if (!token || !userId) throw new SourceError('not-a-source', 'The server gave no sign-in.');
+  const saved: Saved = { base, token, userId, deviceId, user: claim.data.user, ...(emby ? { emby } : {}) };
+  const kind = emby ? 'emby' : 'jellyfin';
+  return {
+    kind,
+    name: str(info.ServerName) || brand(base) || (emby ? 'Emby' : 'Jellyfin'),
+    save: (id) => secretSet(id, saved),
+  };
 }
 
 const signInOf = (id: string): Promise<Saved> => saved(id, 'auth', 'This server has no sign-in stored. Add it again.');
@@ -128,7 +146,7 @@ export function open(entry: SourceEntry): Source {
   async function search(q: TitleQuery, signal: AbortSignal): Promise<J[]> {
     const s = await signIn();
     const views = await memo(id, 'views', signal, async () =>
-      list(await api(`/UserViews?userId=${enc(s.userId)}`, signal)),
+      list(await api(s.emby ? `/Users/${enc(s.userId)}/Views` : `/UserViews?userId=${enc(s.userId)}`, signal)),
     );
     const want = q.type === 'movie' ? 'movies' : 'tvshows';
     const libs = views.filter((v) => {
@@ -143,7 +161,7 @@ export function open(entry: SourceEntry): Source {
         const items = list(
           await api(
             `/Items?userId=${enc(s.userId)}&ParentId=${enc(String(lib.Id))}&Recursive=true` +
-              `&IncludeItemTypes=${q.type === 'movie' ? 'Movie' : 'Series'}&searchTerm=${enc(t)}&Fields=ProviderIds,MediaSources` +
+              `&IncludeItemTypes=${q.type === 'movie' ? 'Movie' : 'Series'}&searchTerm=${enc(t)}&Fields=ProviderIds,MediaSources${s.emby ? ',ProductionYear' : ''}` +
               '&SortBy=DateCreated,SortName&SortOrder=Ascending&EnableUserData=false&EnableImages=false&Limit=100',
             signal,
           ),
@@ -157,22 +175,18 @@ export function open(entry: SourceEntry): Source {
     return Array.from(found.values());
   }
 
-  /** 'sure' on an equal provider id (unless the years are far apart), else the shared title rule. */
-  function rule(q: TitleQuery, w: Wanted, o: J): 'sure' | 'possible' | undefined {
-    const p = obj(o.ProviderIds),
-      tmdb = Number(str(p.Tmdb)) || 0,
-      year = num(o.ProductionYear);
-    if ((w.tmdb && tmdb === w.tmdb) || (q.imdb && str(p.Imdb) === q.imdb))
-      return w.year && year && Math.abs(w.year - year) > 1 ? 'possible' : 'sure';
-    return matchRule(w, { tmdb, title: comparable(str(o.Name) || '').title, year });
-  }
-
   /** Items that match the title (rule), a film only when its own file can be sent. */
   async function hits(q: TitleQuery, signal: AbortSignal): Promise<Array<{ o: J; sure: boolean }>> {
     const out: Array<{ o: J; sure: boolean }> = [];
     const w = wanted(q);
     for (const o of await search(q, signal)) {
-      const r = rule(q, w, o);
+      const p = obj(o.ProviderIds);
+      const r = itemRule(q, w, {
+        tmdb: Number(str(p.Tmdb)) || 0,
+        imdb: str(p.Imdb),
+        names: [str(o.Name)],
+        year: num(o.ProductionYear),
+      });
       if (r && (q.type === 'series' || playable(o))) out.push({ o, sure: r === 'sure' });
     }
     return out;
@@ -227,7 +241,14 @@ export function open(entry: SourceEntry): Source {
       let s: Saved, info: J;
       try {
         s = await signIn();
-        info = obj(await api(`/Items/${enc(item)}?userId=${enc(s.userId)}&Fields=MediaSources`, signal));
+        info = obj(
+          await api(
+            s.emby
+              ? `/Users/${enc(s.userId)}/Items/${enc(item)}?Fields=MediaSources`
+              : `/Items/${enc(item)}?userId=${enc(s.userId)}&Fields=MediaSources`,
+            signal,
+          ),
+        );
       } catch (e) {
         // The item is gone; anything else as every kind says it (openSource).
         if (e instanceof SourceError && e.reason === 'not-a-source')

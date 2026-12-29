@@ -196,7 +196,7 @@ export default (): AppConfig => ({
     infoPlist: {
       // Most IPTV panels are http only.
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
-      NSLocalNetworkUsageDescription: 'MonkTV reaches servers on your home network, such as Jellyfin.',
+      NSLocalNetworkUsageDescription: 'MonkTV reaches servers on your home network, such as Jellyfin, Emby or Plex.',
       ITSAppUsesNonExemptEncryption: false,
       // Picture in picture (AVKit asks for it): the picture plays on in its window while the app is in the background.
       // The app is not kept awake otherwise: hidden without a floating picture, the player closes its stream at once

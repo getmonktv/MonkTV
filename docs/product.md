@@ -120,7 +120,12 @@ What MonkTV does for its users and why. The pillars are in `AGENTS.md`; how scre
   since names are often missing or wrong.
 - **A source's link and sign-in stay readable**: its page opens them in the form they were typed in, filled in (the
   password behind the eye), to change or, on phones, tablets, browsers and the desktop, to copy; an Xtream panel's also
-  as one playlist link. A Jellyfin password is not kept, so it is typed again to save a change.
+  as one playlist link. A Jellyfin or Emby password is not kept, so it is typed again to save a change.
+- **Plex is signed in to on Plex's own site**, so MonkTV never sees the password: a TV shows a QR code that opens it, the
+  other devices a button, and both the code to type at plex.tv/link. The page adds the account's server by itself; with
+  several it asks which one. The server is found again at home and away. Its page has Sign in again in place of a link.
+- **From a media server** (Jellyfin, Emby, Plex) MonkTV plays the original files, never a converted copy: every version
+  is listed with its quality, and what the device cannot play says why. Their live TV is not shown.
 - **Sources update by themselves** once a day while nothing plays. In a browser and on TVs they also update beside a
   video that has played for 30 seconds, and Refresh works while watching; the video always comes first (a stall stops
   the update for an hour), and a TV that closed twice during such an update keeps them for when nothing plays.

@@ -45,6 +45,8 @@ body:
         - M3U playlist
         - Stalker portal
         - Jellyfin
+        - Emby
+        - Plex
         - Stremio add-on
         - No source involved
   - type: input

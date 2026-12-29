@@ -78,6 +78,8 @@ export interface SettingsStrings {
   name: string;
   renameTitle: string;
   editLink: string;
+  /** A source signed in with a code (Plex). */
+  signInAgain: string;
   guideSection: string;
   guideCover: string;
   guideUntil: string;
@@ -118,6 +120,17 @@ export interface SettingsStrings {
   editNote: string;
   /** A Jellyfin source's password is not on the device. */
   passNote: string;
+  /** The sign-in with a code: `type` takes {page}. */
+  code: {
+    scan: string;
+    open: string;
+    type: string;
+    waiting: string;
+    expired: string;
+    renew: string;
+    choose: string;
+    none: string;
+  };
   /** The one link with a panel's server and sign-in. */
   copyWhole: string;
   user: string;
@@ -370,7 +383,15 @@ export const strings = dict<SettingsStrings>('settings', {
   setUpLink: 'New link',
   updated: 'Updated: {name}',
   homeRows: 'Home rows',
-  kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Add-on' },
+  kindsShort: {
+    xtream: 'Xtream',
+    m3u: 'M3U',
+    stalker: 'Stalker',
+    jellyfin: 'Jellyfin',
+    emby: 'Emby',
+    plex: 'Plex',
+    stremio: 'Add-on',
+  },
   rowSyncing: 'Updating…',
   rowFailed: 'Not updated',
   rowExpired: 'Expired',
@@ -389,6 +410,7 @@ export const strings = dict<SettingsStrings>('settings', {
   name: 'Name',
   renameTitle: 'Rename',
   editLink: 'Link and sign-in',
+  signInAgain: 'Sign in again',
   guideSection: 'TV guide',
   guideCover: '{n}/{total} channels',
   guideUntil: 'until {day}',
@@ -435,6 +457,16 @@ export const strings = dict<SettingsStrings>('settings', {
   link: 'Link',
   editNote: 'Favourites and history stay',
   passNote: 'Not kept on this device: type it to save a change',
+  code: {
+    scan: 'Scan the code with your phone',
+    open: 'Sign in to Plex',
+    type: 'Or type this code at {page}',
+    waiting: 'Waiting for your sign-in…',
+    expired: 'Code expired',
+    renew: 'New code',
+    choose: 'Choose a server',
+    none: 'This account has no server',
+  },
   copyWhole: 'Copy playlist link',
   user: 'Username',
   pass: 'Password',
@@ -484,6 +516,8 @@ export const strings = dict<SettingsStrings>('settings', {
       m3u: 'Not a playlist',
       stalker: 'Not a Stalker portal',
       jellyfin: 'Not a Jellyfin server',
+      emby: 'Not an Emby server',
+      plex: 'Not a Plex server',
       stremio: 'Not a Stremio add-on',
     },
   },
@@ -651,6 +685,8 @@ export const strings = dict<SettingsStrings>('settings', {
     m3u: 'M3U playlist',
     stalker: 'Stalker portal',
     jellyfin: 'Jellyfin server',
+    emby: 'Emby server',
+    plex: 'Plex',
     stremio: 'Stremio add-on',
     link: 'Paste any link',
   },
@@ -658,6 +694,8 @@ export const strings = dict<SettingsStrings>('settings', {
     xtream: 'Server, username and password',
     stalker: 'Portal and MAC address',
     jellyfin: 'Server and account',
+    emby: 'Server and account',
+    plex: 'Sign in on Plex’s site',
     stremio: 'manifest.json link',
   },
   server: 'Server address',

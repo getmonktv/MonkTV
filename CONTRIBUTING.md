@@ -7,7 +7,7 @@ easiest to review.
 ## Before you start
 
 - **Bugs**: open an issue with the template. Say the device, the build and the source kind (Xtream, M3U, Stalker,
-  Jellyfin, Stremio add-on), never the source itself.
+  Jellyfin, Emby, Plex, Stremio add-on), never the source itself.
 - **Features**: open an issue first. MonkTV keeps screens and settings to a minimum, so new ones are discussed before
   anyone builds them.
 - **Security**: never in a public issue. See [SECURITY.md](SECURITY.md).

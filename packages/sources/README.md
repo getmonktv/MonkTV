@@ -1,7 +1,7 @@
 # @monktv/sources
 
-The user's sources behind one `Source` interface: Xtream panels, M3U playlists, Stalker portals, Jellyfin servers and
-Stremio add-ons. It recognizes what the user typed, keeps the credentials in the device's secrets, syncs lists and the
+The user's sources behind one `Source` interface: Xtream panels, M3U playlists, Stalker portals, Jellyfin, Emby
+and Plex servers, and Stremio add-ons. It recognizes what the user typed, keeps the credentials in the device's secrets, syncs lists and the
 guide into storage, finds films and episodes, reads channels and the guide page by page, and builds a stream when
 asked. It never opens a stream to probe, sync, find or check a source: `stream()` and `inUse()` run only inside
 `playback.open`'s `resolve` ([@monktv/player](../player/README.md)). The app never branches on a source's kind and sees
@@ -19,7 +19,10 @@ From `@monktv/sources`:
   `twins` is the same source behind another link (an add-on's manifest id, `entry.key`). With `replaceId` the source keeps
   its id, the user's guide link (unless the input has one) and their guide shift
 - `sourceInput(entry)`: a saved source's link and sign-in, for its form (to see, copy or change); `whole`: a panel's one
-  playlist link with both. Without the password for Jellyfin, whose token is kept instead
+  playlist link with both. Without the password for Jellyfin and Emby, whose token is kept instead
+- `codeSignIn(signal)`: starts Plex's sign-in: the `code`, the `page` to type it on, the `url` that opens it with the code
+  in, and `servers(signal)`, which waits for the user and gives the account's servers, each with the input for `addSource`
+  (undefined: the code ran out)
 - `openSource(entry)`: the `Source` of a saved entry (loads its kind's code lazily)
 - `removeSource(id)`: stops its sync, wipes its secrets and stored data
 - `offersOf(entry)`: what it gives (video, channels, subtitles, rows…), with no request
@@ -57,7 +60,7 @@ stream: `resolution` (lines), `release`, `videoCodec`, `hdr`, `audio` and `chann
 `sizeBytes`, `bitrate` (kbit/s), `container`; `tags` are their chips in that fixed order (`src/core/media.ts`). It
 comes from the name and the add-on's lines (all kinds), the container extension (Xtream), the link's extension (M3U,
 add-ons), `get_vod_info` for the films found and the episode info of `get_series_info` (Xtream: API calls, at most 6
-films, kept for the last titles), and the first media source's streams (Jellyfin). No link or credential is in them.
+films, kept for the last titles), and the first media source's streams (Jellyfin, Emby, Plex). No link or credential is in them.
 
 ## Usage
 
@@ -162,6 +165,7 @@ pnpm --filter @monktv/sources typecheck
 
 For tests only, `@monktv/sources/testing` gives `listOf(channels)`: a `ChannelList` held in memory.
 
-Silent, offline, against `tests/iptv-mock`, `tests/stremio-mock` and `tests/jellyfin-mock`. Some tests stream the test
+Silent, offline, against `tests/iptv-mock`, `tests/stremio-mock`, `tests/jellyfin-mock` (Emby too) and
+`tests/plex-mock`. Some tests stream the test
 media: run `pnpm fixtures` once; in a worktree outside the main checkout set
 `MONKTV_TEST_STREAMS=<main checkout>/test-streams`.

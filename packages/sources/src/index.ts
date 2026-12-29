@@ -8,6 +8,7 @@ import { StreamError } from '@monktv/player/types';
 import { SourceError } from './types';
 import type {
   Added,
+  CodeSignIn,
   FindListener,
   Offers,
   FindResult,
@@ -33,9 +34,9 @@ export { onChannelsChanged, syncPlace } from './core/library';
 const FIND_TIMEOUT_MS = 8000;
 
 /** A claim of the kind the user chose. A playlist chosen as such may be a panel's own (get.php with its login): that
- *  panel, with the playlist kept as its fallback. */
+ *  panel, with the playlist kept as its fallback. Emby's sign-in is Jellyfin's: the server says which it is. */
 const accepts = (k: SourceKind, c: Claim): boolean =>
-  c.kind === k || (k === 'm3u' && c.kind === 'xtream' && !!c.data.m3u);
+  c.kind === k || (k === 'm3u' && c.kind === 'xtream' && !!c.data.m3u) || (k === 'emby' && c.kind === 'jellyfin');
 
 /**
  * Recognizes the input (only as the chosen `kind` when there is one), then probes the most likely kinds in turn (API or playlist endpoints only, never a stream)
@@ -99,7 +100,8 @@ export async function addSource(
         break;
       continue;
     }
-    const twin = probed.key ? twins?.find((e) => e.kind === c.kind && e.key === probed.key) : undefined;
+    const kind = probed.kind ?? c.kind;
+    const twin = probed.key ? twins?.find((e) => e.kind === kind && e.key === probed.key) : undefined;
     if (twin) return { twin };
     // The server answered. Saving is the device's part: its failure (a keychain that refuses) is not the server's and
     // no other kind would fare better, so it is thrown as it is.
@@ -108,11 +110,11 @@ export async function addSource(
     if (replaceId) await wipe(replaceId, true);
     await probed.save(id);
     if (shift) await kvSet(id, GUIDE_SHIFT, shift);
-    const offers = probed.offers ?? kinds[c.kind]!.offers;
+    const offers = probed.offers ?? kinds[kind]!.offers;
     return {
       entry: {
         id,
-        kind: c.kind,
+        kind,
         name: probed.name,
         enabled: probed.enabled ?? true,
         ...(offers ? { offers } : {}),
@@ -124,8 +126,14 @@ export async function addSource(
   throw failure;
 }
 
+/** Starts a sign-in with a code (Plex): the code to show at once; its `servers` then waits for the user. */
+export async function codeSignIn(signal: AbortSignal): Promise<CodeSignIn> {
+  return (await import('./plex/signin')).codeSignIn(signal);
+}
+
 /** The link and sign-in of a saved source, for the user to see, copy or change in its form: the only call that gives a
- *  credential to the app, which keeps it in that form alone. Jellyfin's has no password: it is not kept. */
+ *  credential to the app, which keeps it in that form alone. Jellyfin's and Emby's have no password: it is not kept.
+ *  Plex's has nothing: its sign-in is on Plex's own page. */
 export async function sourceInput(entry: SourceEntry): Promise<SavedInput> {
   const kind = kinds[entry.kind];
   if (!kind) throw new SourceError('not-a-source', 'This kind of source is not available in this build.');

@@ -2,6 +2,7 @@
 import { expect, type ElementHandle, type Page, type Route } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import type { MockStats } from '../../../../tests/iptv-mock/server.ts';
+import type { PlexMock } from '../../../../tests/plex-mock/server.ts';
 import { join } from 'node:path';
 
 export const mock = (): string => process.env.MONKTV_E2E_MOCK!;
@@ -211,6 +212,16 @@ export async function offline(page: Page): Promise<void> {
       ),
     (r) => r.abort('blockedbyclient'),
   );
+}
+
+/** plex.tv and the account's server at its secure name, both answered by the Plex mock (tests/plex-mock). */
+export async function plexTv(page: Page, plex: PlexMock): Promise<void> {
+  const secure = (plex.options.uri = 'https://127-0-0-1.mock.plex.direct:32400');
+  for (const host of ['https://plex.tv', secure])
+    await page.context().route(
+      (u) => u.href.startsWith(`${host}/`),
+      (r) => forward(r, r.request().url().replace(host, plex.url)),
+    );
 }
 
 /** Skip segments, as the public databases answer them, in seconds. */

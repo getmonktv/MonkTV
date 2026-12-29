@@ -62,6 +62,7 @@ import {
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Page, after } from './controls';
+import { CodeForm } from './CodeForm';
 import { KindPage, SourceForm } from './Form';
 import { CommunityPage } from './Community';
 import { GroundTiles, LayoutTiles, ModePicker, Swatches } from './Looks';
@@ -158,7 +159,9 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
   if (page === 'row') return <RowForm t={t} id={params.id} />;
   if (page === 'add')
-    return isAddKind(params.kind) ? (
+    return params.kind === 'plex' ? (
+      <CodeForm />
+    ) : isAddKind(params.kind) ? (
       <SourceForm kind={params.kind} url={params.url} />
     ) : (
       <KindPage
@@ -167,7 +170,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
       />
     );
   if (page === 'community') return <CommunityPage />;
-  if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
+  if (page === 'edit' && params.id) return <EditPage id={params.id} />;
   if (page === 'source' && params.id)
     return <SourcePage id={params.id} go={go()} focus={saved?.focus ?? params.focus} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
@@ -178,6 +181,12 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   ) : (
     <WideRoot go={go} keep={keep} saved={saved} shown={shown} />
   );
+}
+
+/** A source's link and sign-in, or for one signed in with a code, the sign-in again. */
+function EditPage({ id }: { id: string }): ReactElement {
+  const plex = useSources((s) => s.entries.find((e) => e.id === id)?.kind === 'plex');
+  return plex ? <CodeForm id={id} /> : <SourceForm id={id} />;
 }
 
 /** The saved focus on the Sources page, or the row that took its place (sourcesFocus). */

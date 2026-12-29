@@ -1,4 +1,4 @@
-// Jellyfin against the Jellyfin mock: sign-in, server-side search verified by id or title and year, original files only.
+// Jellyfin, and Emby by the same code, against the Jellyfin mock: sign-in, server-side search verified by id or title and year, original files only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { addSource, openSource, sourceInput, SourceError } from '../src/index';
@@ -175,5 +175,50 @@ describe('a signed-in server', () => {
       name: 'StreamError',
       reason: 'refused',
     });
+  });
+});
+
+describe('an Emby server', () => {
+  let emby: JellyfinMock;
+  beforeAll(async () => {
+    emby = await start({ emby: true });
+  });
+  afterAll(async () => {
+    expect(emby.transcodeUrls).toEqual([]);
+    expect(emby.stats.unknown).toBe(0);
+    await emby.close();
+  });
+
+  it('is an Emby source whichever kind was chosen, or none', async () => {
+    for (const kind of ['emby', 'jellyfin', undefined] as const)
+      expect(await add({ url: emby.url, user: USER, pass: PASSWORD, ...(kind ? { kind } : {}) })).toMatchObject({
+        kind: 'emby',
+        name: 'Mock Emby',
+      });
+    expect(await reason(addSource({ url: emby.url, user: USER, pass: 'wrong', kind: 'emby' }, signal()))).toBe('auth');
+  });
+
+  it('finds films and episodes and plays the original file', async () => {
+    const src = await openSource(await add({ url: emby.url, user: USER, pass: PASSWORD, kind: 'emby' }));
+    // Sure by title and year: Emby says the year only when asked.
+    expect(await src.find({ type: 'movie', titles: ['Mock Film 3'], year: 1953 }, signal())).toEqual([
+      { key: `${movieId(3)}.mkv`, label: 'Mock Film 3 (1953)', format: 'mkv', sure: true },
+    ]);
+    expect(await src.find({ type: 'movie', tmdb: 100007, titles: ['Mock Film 7'], year: 1957 }, signal())).toEqual([]);
+    expect(
+      await src.find({ type: 'series', tmdb: 5003, titles: ['Mock Series 3'], season: 1, episode: 2 }, signal()),
+    ).toHaveLength(1);
+    web(true);
+    try {
+      const s = await src.stream(`${movieId(12)}.mp4`, signal());
+      expect(s.url).toMatch(/&api_key=\w+$/);
+      for (const url of [s.url, s.subtitles![0]!.url]) {
+        const res = await fetch(url);
+        expect(res.status).toBe(200);
+        await res.arrayBuffer();
+      }
+    } finally {
+      web(false);
+    }
   });
 });

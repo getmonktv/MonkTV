@@ -63,6 +63,8 @@ const KIND_ICON: Record<AddKind, IconName> = {
   m3u: 'list',
   stalker: 'live',
   jellyfin: 'movies',
+  emby: 'movies',
+  plex: 'movies',
   stremio: 'addon',
   link: 'link',
 };
@@ -71,6 +73,22 @@ const KIND_ICON: Record<AddKind, IconName> = {
  *  with the form once it added. */
 const isAddPage = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
   e.screen === 'settings' && (e.params.page === 'add' || e.params.page === 'community');
+
+/** Leaves a form, and the pages it was reached through with it. */
+export function leaveForm(): void {
+  nav.back();
+  while (isAddPage(nav.top())) nav.back();
+}
+
+/** A new source is in: says so, leaves its form and puts the focus on its row, where the list shows it. */
+export function leaveAdded(id: string, added: string): void {
+  toast(added, 'success');
+  const row = addedRow(id);
+  leaveForm();
+  after(() => {
+    if (doesFocusableExist(row)) void setFocus(row);
+  });
+}
 
 /** "What do you want to add?": the kind chooser as a page. `focus`: the line to come back to. */
 export function KindPage({
@@ -228,12 +246,6 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
     ctl.current?.abort();
     nav.back();
   };
-  /** Added: the form goes, and the pages it came through with it. */
-  const done = (): void => {
-    nav.back();
-    while (isAddPage(nav.top())) nav.back();
-  };
-
   /** `playlist`: the answer to the playlist question; `replace` and `both`: the answer to the twin question. */
   const submit = ({ playlist, replace, both }: { playlist?: boolean; replace?: string; both?: true } = {}): void => {
     if (busy) return;
@@ -288,16 +300,10 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
         const name = sources.getState().entries.find((e) => e.id === r.entry.id)?.name ?? r.entry.name;
         if (entry || replace) {
           toast(t.saved.replace('{name}', name), 'success');
-          done();
+          leaveForm();
           return;
         }
-        toast(t.added, 'success');
-        // The focus on its row, where the list shows it.
-        const row = addedRow(r.entry.id);
-        done();
-        after(() => {
-          if (doesFocusableExist(row)) void setFocus(row);
-        });
+        leaveAdded(r.entry.id, t.added);
       },
       (e: unknown) => {
         if (c.signal.aborted) return;
@@ -464,7 +470,7 @@ export function SourceForm({ id, kind, url }: { id?: string; kind?: AddKind; url
           onChangeText={set(n)}
           secret={n === 'pass'}
           copies={!!entry}
-          note={n === 'pass' && k === 'jellyfin' && entry ? t.passNote : undefined}
+          note={n === 'pass' && (k === 'jellyfin' || k === 'emby') && entry ? t.passNote : undefined}
           next={nextOf(n)}
           then={main}
           focusKey={`add-${n}`}

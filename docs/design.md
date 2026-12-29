@@ -662,6 +662,10 @@ What each component adds to that model (rest · focus · selected; pressed and d
 - **Type on your phone** (TV dialog, `PhoneInput`; beside Save wherever a link or a key is typed): the QR code on white left; on its right three numbered steps (Seal
   numbers at rest: scan, fill in, tap Send), one caption ("Same network as the TV, no VPN. Page address:"), and the
   TV's address as an outline chip to compare with the page's.
+- **Code sign-in** (`CodeForm`: Plex): its own page, in a form's place. On a TV the QR code on white left; on its right
+  the heading, the page to type the code on in text2, the code (title size, spaced letters), a progress ring with
+  "Waiting for your sign-in…", and New code. Elsewhere the filled button that opens the page first, then the same lines.
+  Several servers: a list under "Choose a server". A failure or an expired code is one sentence and one button.
 - **Sport card** (Home's Sport row, wide in the Cards layout too: a score between two crests needs it): no art; on media stone the score or the start
   big (bold tabular, a quarter of the art's height; "112–108" a size down) between the two crests, and under it the
   minute, the "PM" or the session; Live as the live chip; the caption is the sides over the competition · the channel

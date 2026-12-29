@@ -153,6 +153,7 @@ const AUDIO_CODECS: Record<string, string> = {
   ac3: 'AC3',
   aac: 'AAC',
   dts: 'DTS',
+  dca: 'DTS',
   truehd: 'TrueHD',
   mp3: 'MP3',
   opus: 'Opus',
@@ -167,7 +168,7 @@ const s = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const audioName = (codec: string, profile: string): string | undefined => {
   // TrueHD keeps its name: some players decode Atmos over E-AC-3 but not over TrueHD (iOS gives it to mpv).
   if (/atmos/i.test(profile)) return codec === 'truehd' ? 'TrueHD Atmos' : 'Atmos';
-  if (/dts[\s-]?hd|ma\b/i.test(profile) && codec === 'dts') return 'DTS-HD MA';
+  if (/dts[\s-]?hd|ma\b/i.test(profile) && (codec === 'dts' || codec === 'dca')) return 'DTS-HD MA';
   if (/dts:?x/i.test(profile)) return 'DTS:X';
   return AUDIO_CODECS[codec] ?? (codec ? codec.toUpperCase() : undefined);
 };
@@ -207,9 +208,12 @@ const RANGE: Record<string, MediaInfo['hdr']> = {
   hdr10: 'HDR10',
   hlg: 'HLG',
   hdr: 'HDR',
+  // Emby's ExtendedVideoType.
+  dolbyvision: 'DV',
+  hyperloggamma: 'HLG',
 };
 
-/** A Jellyfin media source: its streams, size (bytes), bitrate (bit/s) and container. */
+/** A Jellyfin or Emby media source (a Plex one is put in its form): its streams, size (bytes), bitrate (bit/s) and container. */
 export function fromMediaSource(ms: J): MediaInfo {
   const streams = (Array.isArray(ms.MediaStreams) ? ms.MediaStreams : []).map(obj);
   const v = streams.filter((x) => x.Type === 'Video')[0];
@@ -221,7 +225,10 @@ export function fromMediaSource(ms: J): MediaInfo {
     if (res) out.resolution = res;
     const vc = VIDEO_CODECS[s(v.Codec).toLowerCase()];
     if (vc) out.videoCodec = vc;
-    const hdr = RANGE[s(v.VideoRangeType).toLowerCase()] ?? RANGE[s(v.VideoRange).toLowerCase()];
+    const hdr =
+      RANGE[s(v.VideoRangeType).toLowerCase()] ??
+      RANGE[s(v.ExtendedVideoType).toLowerCase()] ??
+      RANGE[s(v.VideoRange).toLowerCase()];
     if (hdr) out.hdr = hdr;
   }
   if (a) {

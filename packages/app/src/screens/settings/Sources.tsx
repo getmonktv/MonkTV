@@ -684,7 +684,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           onPress={() => setOverlay('rename')}
         />
         <Line
-          label={KIND_FORM[entry.kind].fields.length ? t.editLink : t.link}
+          label={entry.kind === 'plex' ? t.signInAgain : KIND_FORM[entry.kind].fields.length ? t.editLink : t.link}
           chevron
           focusKey="src-edit"
           testID="src-edit"

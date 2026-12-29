@@ -1,8 +1,12 @@
 // Every kind of source a user adds by hand, and what they do with it afterwards: a playlist by link with a guide link,
-// a Stremio add-on with subtitle files, a Jellyfin server, editing and refreshing a source, a failed update, start
+// a Stremio add-on with subtitle files, Jellyfin, Emby and Plex servers, editing and refreshing a source, a failed update, start
 // over, and the parental PIN. Clicks like a touch screen, at 1920×1080, against the mocks (fixtures.ts).
-import { expect, test } from './fixtures';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { start as startJellyfin } from '../../../../tests/jellyfin-mock/server.ts';
+import { start as startPlex } from '../../../../tests/plex-mock/server.ts';
+import { STREAMS } from '../../../../tests/test-streams.ts';
+import { expect, test } from './fixtures';
 import {
   PASS,
   USER,
@@ -18,6 +22,7 @@ import {
   openSourcePage,
   openSources,
   panelLink,
+  plexTv,
   press,
   putKv,
   quiet,
@@ -33,6 +38,8 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 
 const stremio = (): string => process.env.MONKTV_E2E_STREMIO!;
 const jellyfin = (): string => process.env.MONKTV_E2E_JELLYFIN!;
+/** What a media server mock plays. */
+const VIDEO = STREAMS && join(STREAMS, 'mp4_h264_aac.mp4');
 /** The Jellyfin mock's synthetic account (tests/jellyfin-mock). */
 const JF_USER = 'mock user',
   JF_PASS = 'p"ä,ss=1';
@@ -282,8 +289,8 @@ test('S9. add-ons: any manifest is taken by what it offers; the built-in OpenSub
   expect(subs.length).toBe(before);
 });
 
-test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) => {
-  // The mock library's films are "Mock Film n" with TMDB id 100000 + n: the catalog mock learns film 2.
+/** The media server mocks' films are "Mock Film n" with TMDB id 100000 + n: the catalog mock learns film 2. */
+async function mockFilm(page: Page): Promise<void> {
   const film = {
     id: 100002,
     title: 'Mock Film 2',
@@ -294,7 +301,6 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
     genres: [],
     poster_path: '/mock2.jpg',
   };
-  await openApp(page);
   // Registered after the offline routes, so it answers first.
   await page.context().route(/^https:\/\/api\.themoviedb\.org\/3\/(movie\/100002|search\/(multi|movie))\b/, (r) => {
     const url = r.request().url();
@@ -323,14 +329,9 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
       },
     });
   });
-  await addSource(page, jellyfin());
-  await expect(page.getByTestId('add-user')).toBeVisible({ timeout: 20_000 });
-  // The form puts the keyboard on the first sign-in field by itself: type once it has.
-  await expect(page.getByTestId('add-user')).toBeFocused();
-  await page.getByTestId('add-user').fill(JF_USER);
-  await page.getByTestId('add-pass').fill(JF_PASS);
-  await page.getByTestId('add-go').click();
-  await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
+}
+/** Finds that film in Search and plays it from the first source. */
+async function playMockFilm(page: Page, name: string): Promise<void> {
   await page.getByTestId('menu-search').click();
   await page.getByTestId('search-input').fill('Mock Film');
   await page.locator('[data-testid^="card-search-row-"][aria-label="Mock Film 2"]').first().click();
@@ -338,10 +339,117 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
   await page.getByTestId('title-sources').click();
   const candidate = page.locator('[data-testid^="title-src-0-"]').first();
   await expect(candidate).toBeVisible({ timeout: 30_000 });
-  await shot(page, 'S5-jellyfin-sources');
+  await shot(page, `${name}-sources`);
   await candidate.click();
   await expectVideoPlays(page, 1);
-  await shot(page, 'S5-jellyfin-play');
+  await shot(page, `${name}-play`);
+}
+async function signInToServer(page: Page): Promise<void> {
+  await expect(page.getByTestId('add-user')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('add-user').fill(JF_USER);
+  await page.getByTestId('add-pass').fill(JF_PASS);
+  await page.getByTestId('add-go').click();
+}
+
+test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) => {
+  await openApp(page);
+  await mockFilm(page);
+  await addSource(page, jellyfin());
+  // The form puts the keyboard on the first sign-in field by itself: type once it has.
+  await expect(page.getByTestId('add-user')).toBeFocused({ timeout: 20_000 });
+  await signInToServer(page);
+  await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
+  await playMockFilm(page, 'S5-jellyfin');
+});
+
+test('S5b. an Emby server, chosen in the list: sign in, find a film, play it', async ({ page }) => {
+  const emby = await startJellyfin({ emby: true, movies: 30, file: VIDEO });
+  await openApp(page);
+  await mockFilm(page);
+  await openSources(page);
+  await page.getByTestId('settings-add').click();
+  await expect(page.getByTestId('add-kind-emby')).toBeVisible();
+  await quiet(page);
+  await shot(page, 'S5b-kinds');
+  await page.getByTestId('add-kind-emby').click();
+  await page.getByTestId('add-url').fill(emby.url);
+  await shot(page, 'S5b-form');
+  await signInToServer(page);
+  await expect(page.getByTestId('src-0-status')).toContainText('Emby', { timeout: 30_000 });
+  await playMockFilm(page, 'S5b-emby');
+  await emby.close();
+});
+
+for (const [device, viewport] of [
+  ['phone', { width: 390, height: 844 }],
+  ['wide', { width: 1920, height: 1080 }],
+] as const)
+  test(`S5c. ${device}: Plex signs in with a code, opened on its page; the account's server is added and plays`, async ({
+    page,
+  }) => {
+    const plex = await startPlex({ file: VIDEO });
+    await page.setViewportSize(viewport);
+    await openApp(page);
+    await mockFilm(page);
+    await plexTv(page, plex);
+    const opened: string[] = [];
+    await page.exposeFunction('__opened', (url: string) => void opened.push(url));
+    await page.evaluate(() => {
+      window.open = (url) => {
+        (window as unknown as { __opened(u: string): void }).__opened(String(url));
+        return null;
+      };
+    });
+    await openSources(page);
+    await page.getByTestId('settings-add').click();
+    await page.getByTestId('add-kind-plex').click();
+    await expect(page.getByTestId('code-code')).toHaveText('M0CK');
+    await quiet(page);
+    await shot(page, `S5c-${device}-code`);
+    await page.getByTestId('code-open').click();
+    await expect.poll(() => opened).toEqual(['https://www.plex.tv/link/?pin=M0CK']);
+    plex.signIn();
+    await expect(page.getByTestId('src-0-status')).toContainText('Plex', { timeout: 30_000 });
+    await quiet(page);
+    await shot(page, `S5c-${device}-added`);
+    await playMockFilm(page, `S5c-${device}-plex`);
+    await plex.close();
+  });
+
+test('S5d. a Plex account with several servers asks which one, and with none says so; signed in again it keeps its server', async ({
+  page,
+}) => {
+  const plex = await startPlex({ resources: [] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await plexTv(page, plex);
+  await openSources(page);
+  await page.getByTestId('settings-add').click();
+  await page.getByTestId('add-kind-plex').click();
+  await expect(page.getByTestId('code-code')).toBeVisible();
+  plex.signIn();
+  await expect(page.getByTestId('code-message')).toContainText('no server', { timeout: 20_000 });
+  await shot(page, 'S5d-none');
+  plex.options.resources = [
+    plex.resource(),
+    plex.resource({ name: 'Another house', clientIdentifier: 'mockplex0002', owned: false }),
+  ];
+  await page.getByTestId('code-again').click();
+  await expect(page.getByTestId('code-code')).toBeVisible();
+  plex.signIn();
+  await expect(page.getByTestId('code-server-1')).toContainText('Another house', { timeout: 20_000 });
+  await shot(page, 'S5d-choose');
+  await page.getByTestId('code-server-0').click();
+  await expect(page.getByTestId('src-0-status')).toContainText('Plex', { timeout: 30_000 });
+  await openSourcePage(page);
+  await shot(page, 'S5d-page');
+  await page.getByTestId('src-edit').click();
+  await expect(page.getByTestId('code-code')).toBeVisible();
+  plex.signIn();
+  await expect(page.getByTestId('src-page')).toBeVisible({ timeout: 20_000 });
+  await openSources(page);
+  await expect(page.getByTestId('src-1')).toHaveCount(0);
+  await plex.close();
 });
 
 test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) => {

@@ -3,6 +3,7 @@
 //   addSource(input, signal, replaceId?, twins?): Promise<Added>  probes API/playlist endpoints only, saves the secrets
 //   removeSource(id): Promise<void>                           wipes the secrets and every stored blob of that source
 //   sourceInput(entry): Promise<SavedInput>                   its link and sign-in, for its form
+//   codeSignIn(signal): Promise<CodeSignIn>                   Plex's sign-in with a code, then the account's servers
 //   openSource(entry): Promise<Source>                        lazy-loads the kind's module
 //   offersOf(entry): Promise<Offers>                          what it gives, from the entry or its kind: no request
 //   findAll(sources, query, signal, onResult: FindListener): Promise<void>  all in parallel, onResult once per source
@@ -11,7 +12,7 @@
 // Tests only (src/testing.ts, @monktv/sources/testing): listOf(channels): ChannelList, a list held in memory.
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 
-export type SourceKind = 'xtream' | 'm3u' | 'stalker' | 'jellyfin' | 'stremio';
+export type SourceKind = 'xtream' | 'm3u' | 'stalker' | 'jellyfin' | 'emby' | 'plex' | 'stremio';
 
 /** What the app persists, in the user's order. Everything else (credentials, config, indexes) the package stores
  *  itself under keys that start with `src:<id>:` (kv) and `source:<id>` (secrets). */
@@ -59,6 +60,28 @@ export interface SourceInput {
   /** The kind the user chose: only that kind is tried (a playlist link of a panel, get.php with its login, still
    *  becomes that panel, as without a kind). Absent: every kind is detected. */
   kind?: SourceKind;
+  /** A Plex server of the account that signed in (codeSignIn gives it whole). */
+  plex?: PlexSignIn;
+}
+
+/** The account's token, the id it was given to, and the server chosen. Holds a credential: never shown, never logged. */
+export interface PlexSignIn {
+  token: string;
+  client: string;
+  server: string;
+}
+
+/** A sign-in made on the service's own page, with a code instead of a password (Plex). */
+export interface CodeSignIn {
+  /** What the user types there… */
+  code: string;
+  /** …at this address, as people write it ("plex.tv/link")… */
+  page: string;
+  /** …or the link that opens it with the code already in (the QR code, a button). */
+  url: string;
+  /** Asks the service until the user has signed in, then gives the servers of that account, each as addSource takes it.
+   *  Undefined once the code has expired. */
+  servers(signal: AbortSignal): Promise<Array<{ name: string; input: SourceInput }> | undefined>;
 }
 
 /** A saved source's link and sign-in, as its form shows them. */

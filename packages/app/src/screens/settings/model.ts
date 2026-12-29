@@ -47,7 +47,7 @@ export type AddKind = SourceKind | 'link';
 /** The chooser: any link first, alone (MonkTV works out what it is), then each kind. */
 export const ADD_BLOCKS: readonly (readonly AddKind[])[] = [
   ['link'],
-  ['xtream', 'm3u', 'stalker', 'jellyfin', 'stremio'],
+  ['xtream', 'm3u', 'stalker', 'jellyfin', 'emby', 'plex', 'stremio'],
 ];
 
 interface KindForm {
@@ -61,18 +61,23 @@ interface KindForm {
   placeholder: string;
 }
 
-/** Each kind's form. 'link' is one field: the sign-in fields come only when the source asks for them. */
+const SERVER: KindForm = {
+  url: 'server',
+  fields: ['user'],
+  optional: ['pass'],
+  guide: false,
+  placeholder: 'http://192.168.1.10:8096',
+};
+
+/** Each kind's form. 'link' is one field: the sign-in fields come only when the source asks for them. Plex has none: its
+ *  sign-in is a code (CodeForm). */
 export const KIND_FORM: Readonly<Record<AddKind, KindForm>> = {
   xtream: { url: 'server', fields: ['user', 'pass'], guide: true, placeholder: 'http://example.com:8080' },
   m3u: { url: 'playlist', fields: [], guide: true, placeholder: 'http://…/playlist.m3u' },
   stalker: { url: 'portal', fields: ['mac'], optional: ['user', 'pass'], guide: false, placeholder: 'http://…/c/' },
-  jellyfin: {
-    url: 'server',
-    fields: ['user'],
-    optional: ['pass'],
-    guide: false,
-    placeholder: 'http://192.168.1.10:8096',
-  },
+  jellyfin: SERVER,
+  emby: SERVER,
+  plex: { url: 'server', fields: [], guide: false, placeholder: '' },
   stremio: { url: 'addon', fields: [], guide: false, placeholder: 'https://…/manifest.json' },
   link: { url: 'link', fields: [], guide: true, placeholder: 'http://' },
 };

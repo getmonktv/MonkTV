@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>Movies, series and live TV from your IPTV, playlists, Jellyfin and Stremio add-ons.</b><br>
+  <b>Movies, series and live TV from your IPTV, playlists, Jellyfin, Emby, Plex and Stremio add-ons.</b><br>
   On phones, tablets, TVs, computers and the web.
 </p>
 
@@ -35,8 +35,8 @@
 
 ## What it is
 
-MonkTV is a media player: you bring the sources (an IPTV subscription, an M3U playlist, a Jellyfin server, Stremio
-add-ons) and it turns them into one library of movies, series and channels. It does not provide any content.
+MonkTV is a media player: you bring the sources (an IPTV subscription, an M3U playlist, a Jellyfin, Emby
+or Plex server, Stremio add-ons) and it turns them into one library of movies, series and channels. It does not provide any content.
 
 - Play uses the first of your sources that has the title, in the order you set; the title page lists the others.
 - Skip intro, recap and credits, by hand or automatically.
@@ -175,7 +175,7 @@ flowchart LR
   desktop -. hosts .-> web
   app --> platform["platform<br/>device-specific code"]
   app --> player["player<br/>video playback"]
-  app --> sources["sources<br/>IPTV, playlists,<br/>Jellyfin, add-ons"]
+  app --> sources["sources<br/>IPTV, playlists,<br/>media servers, add-ons"]
   app --> catalog["catalog<br/>TMDB, Cinemeta, MDBList"]
 ```
 

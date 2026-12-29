@@ -3,6 +3,7 @@
 import type { Need, Offers, SavedInput, Source, SourceEntry, SourceInput, SourceKind } from '../types';
 import { detectJellyfin } from '../jellyfin/detect';
 import { detectM3u } from '../m3u/detect';
+import { detectPlex } from '../plex/detect';
 import { platform } from '@monktv/platform';
 import { detectStalker } from '../stalker/detect';
 import { detectStremio } from '../stremio/detect';
@@ -20,6 +21,8 @@ export interface Claim {
 }
 
 export interface Probed {
+  /** What the server turned out to be, when not the claim's kind (Emby answers Jellyfin's probe). */
+  kind?: SourceKind;
   /** Display name (never a credential). */
   name: string;
   /** false: kept switched off (a Stremio add-on that must be configured first). */
@@ -50,6 +53,8 @@ export interface Kind {
   load(): Promise<KindModule>;
 }
 
+/** A server of the user's own films and series. */
+const LIBRARY: Offers = { video: true, films: true, series: true };
 const IPTV: Offers = { video: true, channels: true, films: true, series: true };
 
 export const kinds: Record<SourceKind, Kind | undefined> = {
@@ -65,7 +70,10 @@ export const kinds: Record<SourceKind, Kind | undefined> = {
   jellyfin: {
     detect: detectJellyfin,
     load: () => import('../jellyfin'),
-    offers: { video: true, films: true, series: true },
+    offers: LIBRARY,
   },
+  // Found by Jellyfin's probe, and opened by the same code.
+  emby: { detect: () => [], load: () => import('../jellyfin'), offers: LIBRARY },
+  plex: { detect: detectPlex, load: () => import('../plex'), offers: LIBRARY },
   stremio: { detect: detectStremio, load: () => import('../stremio') },
 };

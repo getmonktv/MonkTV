@@ -9,7 +9,7 @@ libraries, tools and UI can all be replaced when something better comes along.
   packages behind a common API; the app does not know which implementation it uses, and each build contains only what
   its platform needs.
 - **Content is separate from sources.** Posters, lists and details come from public catalogs (TMDB, Cinemeta,
-  MDBList); streams come from the user's own sources (Xtream, M3U, Stalker, Jellyfin, Stremio add-ons). Users order
+  MDBList); streams come from the user's own sources (Xtream, M3U, Stalker, Jellyfin, Emby, Plex, Stremio add-ons). Users order
   their sources; Play tries them in that order, one at a time, and the title page lets them pick any source found.
 - **Minimal.** As little setup as possible, few sections, few options, nothing that strays from watching. Every screen
   follows `docs/design.md` and moves as `docs/motion.md` says. Scrolling stays fast, even on slow TVs.

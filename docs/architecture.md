@@ -9,7 +9,8 @@ apps/desktop       Qt shell (Windows, macOS, Linux): the web app's `desktop` bui
 apps/vega          React Native for Vega shell: Fire TV on Vega OS (Amazon's React Native 0.83).
 packages/app       Shared screens and state (React + React Native primitives; react-native-web on the DOM).
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
-packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV.
+packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin and Emby, Plex, Stremio add-ons. Credentials,
+                   indexes, XMLTV.
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta; user rows (TMDB, MDBList links);
                    skip segments (IntroDB, AniSkip through ARM); IMDb ratings.
 packages/platform  Keys, lifecycle, network, storage (kv + secrets), fetch, locale, speech, images, the device's
@@ -147,7 +148,7 @@ the app is its only caller (oxlint's `monktv/no-playback`).
   error, measured with libmpv 0.42), so a film cut by a dropped connection or a refused seek would count as watched.
   `HttpSource.cut` (the last read failed, or stopped short of the file's size) makes it a failure; an HLS film, which
   FFmpeg reads itself, is one when it ends more than 30 s before its length.
-- Subtitle files (`Stream.subtitles`: add-ons, Jellyfin) are fetched only when selected; they are not streams. Engines
+- Subtitle files (`Stream.subtitles`: add-ons, media servers) are fetched only when selected; they are not streams. Engines
   list them after the video's own tracks with `Track.from` (who gives them). Media3 would take one only in a new
   source and Vega's URL mode never: there `captions.ts` (`useLines`, shared with AVPlayer) fetches the picked file and reads its
   cues at the picture's time minus the subtitle delay. Media3's delays come from MonkTV's react-native-video patch:
@@ -465,7 +466,7 @@ read it through `shell/downloads.tsx` (`sumDownloads`: a title's files as one; t
   generation; kept in memory until a sync replaces the list) and read only the pages holding the rows they need.
   `has` answers from that index alone (no page, no request): whether the list holds the title's TMDB id or one of its
   names; undefined while nothing is stored. Kinds that can tell only over the network have `lookup` instead: an
-  add-on's list of streams (a series by its first episode), Jellyfin's items; one request, metadata only.
+  add-on's list of streams (a series by its first episode), a media server's items; one request, metadata only.
 - **Card notes** (`ui/Poster.tsx` `TitleNote`): a release still to come is the catalog's day (`Title.released`, from
   the list answers: TMDB's release or first air date, Cinemeta's `released`) after the device's (`upcomingDate`).
   "No source" comes from `state/available.ts`, for the enabled sources that may give the type: every mounted card asks
@@ -979,7 +980,7 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
   workers (about 2 min), each worker with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed:
   screenshots are looked at instead. Playwright on a production build of the web target (`vite preview`;
   `MONKTV_E2E_BUILD=1` keeps `?phone=1` and `?look=`) in Chromium (keys at 1920×1080, taps at 390×844), offline against
-  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock` (its syncs run in the sync worker, as in every build); `pnpm
+  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock` (Emby too), `plex-mock` (its syncs run in the sync worker, as in every build); `pnpm
   e2e:iphone` runs `@phone` tests in WebKit. No fixed sleeps: after a key `press` waits for the app to answer
   (`quiet`: two frames, animations ended, the page unchanged for 100 ms), keys of a run 130 ms apart (less is a held
   key for the app); a test waits for what it checks (`expect.poll`, the mock's counters), and sleeps only to prove that
@@ -1099,5 +1100,18 @@ CommonJS through its own transform: no `import.meta` there. `scripts/ts-only.ts`
 - Match titles by TMDB id, then by title and year. Never autoplay an uncertain match.
 - Stalker: only the identity the user entered; create a link only on Play.
 - Jellyfin: DVD and Blu-ray folders start ffmpeg even with `static=true`; exclude them.
+- Emby (4.10, a real server) is one module with Jellyfin: the same sign-in, whatever kind the user chose, and the server
+  says which it is (only Jellyfin gives a `ProductName`). It keeps the older paths (`/Users/{id}/Views`), takes the token
+  in a link as `api_key` only (Jellyfin: `ApiKey`), and gives a film's year only when `ProductionYear` is asked for:
+  without it no match by name is sure.
+- Plex (1.43, a real server without an account; plex.tv's codes too) is found through the account
+  (`plex/account.ts`), which knows its addresses: all are asked `/identity` at once and the best that answers is kept,
+  then looked for again when it stops answering. A plain http address may be anyone's on another network, so it gets the
+  token only after it has said the server's id. A server answers another site's page only with its token in the
+  link, so in a browser only its secure address (`*.plex.direct`) works. `title=` finds names that contain the text, a
+  list leaves out the tracks (asked by id, up to all at once), and a film split in several files is left out. Away from home Plex itself
+  asks the server's owner for a Plex Pass, or the user for a Remote Watch Pass
+  ([Plex](https://support.plex.tv/articles/requirements-for-remote-playback-of-personal-media/)). **Not yet
+  tried with a real account**: the list of servers follows what known clients read.
 - MDBList's public list JSON sends no CORS headers, and IntroDB's allow only its own site: only where `platform.cors`
   is false (native, desktop, Samsung, LG).

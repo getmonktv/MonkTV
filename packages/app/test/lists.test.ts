@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
 import { createLists, FAVOURITES, WATCHLIST } from '../src/state/lists';
 import { createUser } from '../src/state/user';
@@ -32,8 +32,11 @@ describe('lists store', () => {
   it('creates, renames and deletes the user lists, after the fixed ones', async () => {
     const { lists } = await make();
     expect(lists.create('   ')).toBeUndefined();
+    // Made at the same moment, so the order is the one they were made in, not the last used first.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
     const a = lists.create('  Sunday   films ')!;
     const b = lists.create('x'.repeat(60))!;
+    now.mockRestore();
     expect(lists.all().map((l) => [l.name, l.fixed])).toEqual([
       ['', true],
       ['', true],

@@ -1,6 +1,7 @@
 // A Hisense VIDAA TV's remote on the VIDAA build: Back is Backspace (8), CH± are 427/428, the app leaves through the
 // TV's Hisense_Exit (a stand-in here). A source added and a channel played and zapped by keys, one stream at a time.
 import { expect, test, type Page } from '@playwright/test';
+import { start as startPlex } from '../../../../tests/plex-mock/server.ts';
 import {
   addPanel,
   addSource,
@@ -12,6 +13,7 @@ import {
   openSection,
   openSourcePage,
   PASS,
+  plexTv,
   press,
   resetStats,
   saveSettings,
@@ -453,4 +455,33 @@ test('V11. a source’s categories by a remote: OK opens the category’s sheet,
   await page.getByTestId('settings-tmdb').click();
   await expect(page.getByTestId('tmdb-dialog').getByTestId('phone-input')).toBeVisible();
   await shot(page, 'V11-tmdb');
+});
+
+test('V12. Plex by a remote: a QR code opens its sign-in with the code in; signed in, the server is added', async ({
+  page,
+}) => {
+  const plex = await startPlex();
+  await openApp(page, '/');
+  await plexTv(page, plex);
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'Enter', 1, 600);
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
+  await shot(page, 'V12-kinds');
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'add-kind-plex'; i++) await press(page, 'ArrowDown', 1, 250);
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('code-qr')).toBeVisible();
+  await expect(page.getByTestId('code-code')).toHaveText('M0CK');
+  await expect(page.getByTestId('code-open')).toHaveCount(0);
+  await expect.poll(() => focusedTestId(page)).toBe('code-again');
+  await shot(page, 'V12-plex-code');
+  // A new code takes the old one's place.
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('code-qr')).toBeVisible();
+  expect(plex.stats.pins).toBe(2);
+  plex.signIn();
+  await expect(page.getByTestId('src-0-status')).toContainText('Plex', { timeout: 30_000 });
+  await shot(page, 'V12-plex-added');
+  await plex.close();
 });

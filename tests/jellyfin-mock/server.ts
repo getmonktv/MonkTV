@@ -4,6 +4,8 @@
 // `api_key`; a sign-in revokes the user's older tokens of the same DeviceId; image GETs need no token.
 //   import { start } from './server.ts';  const jf = await start({ movies: 1200 });  …  await jf.close();
 //   node tests/jellyfin-mock/server.ts [port]     GET /__stats answers the counters.
+// With `emby` it answers as an Emby server does (4.10, checked against a real one): no product name, the older paths, the
+// token in links as `api_key`, years only when asked, disc folders told by their container.
 // `options` can be changed while it runs (see DEFAULTS).
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
@@ -41,6 +43,8 @@ export interface JellyfinState {
 export type PageKind = 'movies' | 'series' | 'episodes';
 export interface JellyfinOptions {
   port: number;
+  /** An Emby server. */
+  emby: boolean;
   /** Sub-path of the server ('/jellyfin'). */
   base: string;
   movies: number;
@@ -70,6 +74,8 @@ export interface JellyfinOptions {
 }
 const DEFAULTS: JellyfinOptions = {
   port: 0,
+  /** An Emby server. */
+  emby: false,
   /** Sub-path of the server ('/jellyfin'). */
   base: '',
   movies: 120,
@@ -247,9 +253,10 @@ export async function start(options: Partial<JellyfinOptions> = {}): Promise<Jel
       Array.from((h ?? '').matchAll(/(\w+)="([^"]*)"/g), (m) => [m[1], decodeURIComponent(m[2] ?? '')]),
     );
   const tokenOf = (req: IncomingMessage, q: URLSearchParams): string | null => {
+    if (o.emby && q.has('api_key')) return q.get('api_key');
     if (q.has('api_key') || req.headers['x-emby-token'] || req.headers['x-mediabrowser-token']) stats.legacyToken++;
     const h = req.headers.authorization;
-    return (h && /^MediaBrowser /i.test(h) && parts(h).Token) || q.get('ApiKey');
+    return (h && /^MediaBrowser /i.test(h) && parts(h).Token) || (o.emby ? null : q.get('ApiKey'));
   };
   /** Only the untouched original file may be asked for (a subtitle file is not the video). */
   const transcodes = (path: string, q: URLSearchParams): boolean =>
@@ -257,7 +264,7 @@ export async function start(options: Partial<JellyfinOptions> = {}): Promise<Jel
       /\.(m3u8|mpd)$|\/(hls\d?|live|master|main)\b|PlaybackInfo|\/stream\.|\/universal/i.test(path)) ||
     (/\/stream$/.test(path) &&
       (q.get('static') !== 'true' ||
-        Array.from(q.keys()).some((k) => !['static', 'mediaSourceId', 'ApiKey'].includes(k))));
+        Array.from(q.keys()).some((k) => !['static', 'mediaSourceId', o.emby ? 'api_key' : 'ApiKey'].includes(k))));
 
   const server = createServer(async (req, res) => {
     const u = new URL(req.url ?? '/', 'http://mock');
@@ -370,10 +377,9 @@ export async function start(options: Partial<JellyfinOptions> = {}): Promise<Jel
     if (path === '/System/Info/Public' && req.method === 'GET')
       return json(200, {
         Id: 'mockserver',
-        ServerName: 'Mock JF',
-        ProductName: 'Jellyfin Server',
-        Version: '10.10.0',
-        LocalAddress: '',
+        ...(o.emby
+          ? { ServerName: 'Mock Emby', Version: '4.10.3.0', LocalAddresses: [], RemoteAddresses: [] }
+          : { ServerName: 'Mock JF', ProductName: 'Jellyfin Server', Version: '10.10.0', LocalAddress: '' }),
       });
     if (path === '/Users/AuthenticateByName' && req.method === 'POST') {
       let body = '';
@@ -410,7 +416,7 @@ export async function start(options: Partial<JellyfinOptions> = {}): Promise<Jel
       stats.me++;
       return json(200, { Id: USER_ID, Name: USER });
     }
-    if (path === '/UserViews') {
+    if (path === (o.emby ? `/Users/${USER_ID}/Views` : '/UserViews')) {
       stats.views++;
       const items = [
         ['1', 'Films', 'movies'],
@@ -452,9 +458,16 @@ export async function start(options: Partial<JellyfinOptions> = {}): Promise<Jel
         mixed = id('f', 4);
       const parent = q.get('ParentId');
       const all = o.empty ? [] : parent === own ? state[kind] : parent === mixed ? state[kind].slice(0, 1) : [];
-      return page(all, kind);
+      if (!o.emby) return page(all, kind);
+      const years = (q.get('Fields') ?? '').split(',').includes('ProductionYear');
+      const asEmby = all.map(({ VideoType, ProductionYear, ...x }) => ({
+        ...x,
+        ...(years ? { ProductionYear } : {}),
+        ...(VideoType === 'Dvd' || VideoType === 'BluRay' ? { Container: VideoType.toLowerCase() } : {}),
+      }));
+      return page(asEmby, kind);
     }
-    m = /^\/Items\/([0-9a-f]+)$/.exec(path);
+    m = (o.emby ? /^\/Users\/0+1\/Items\/([0-9a-f]+)$/ : /^\/Items\/([0-9a-f]+)$/).exec(path);
     if (m) {
       stats.item++;
       const want = m[1];

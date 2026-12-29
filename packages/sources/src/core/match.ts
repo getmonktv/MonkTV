@@ -281,6 +281,20 @@ export function matchRule(
   return gap === 0 ? 'sure' : 'possible';
 }
 
+/** An item of the user's own server (0 or absent: unknown): 'sure' on an equal provider id (unless the years are far
+ *  apart), else the shared title rule on its names, best answer first. */
+export function itemRule(
+  q: TitleQuery,
+  w: Wanted,
+  item: { tmdb: number; imdb?: string; names: ReadonlyArray<string | undefined>; year: number },
+): 'sure' | 'possible' | undefined {
+  const { tmdb, imdb, year } = item;
+  if ((w.tmdb && tmdb === w.tmdb) || (q.imdb && imdb === q.imdb))
+    return w.year && year && Math.abs(w.year - year) > 1 ? 'possible' : 'sure';
+  const rules = item.names.map((name) => name && matchRule(w, { tmdb, title: comparable(name).title, year }));
+  return rules.find((r) => r === 'sure') || rules.find((r) => r === 'possible') || undefined;
+}
+
 const FORMATS = new Map<string, Format>([
   ['m3u8', 'hls'],
   ['ts', 'ts'],

@@ -20,7 +20,7 @@ hold adult channels, which the parental PIN locks.
 
 | Field                         | English                                                                           | Italiano                                                                   |
 | ----------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Short (Play, 80)              | Your IPTV, M3U and Jellyfin sources in one library, with a TV guide.              | Le tue fonti IPTV, M3U e Jellyfin in un’unica libreria, con la guida TV.   |
+| Short (Play, 80)              | Your IPTV, M3U, Jellyfin, Emby and Plex in one library, with a TV guide.          | IPTV, M3U, Jellyfin, Emby e Plex in un’unica libreria, con la guida TV.    |
 | Subtitle (Apple, 30)          | Your sources, one library                                                         | Le tue fonti, una libreria                                                 |
 | Keywords (Apple, 100 bytes)   | iptv,m3u,m3u8,xtream,playlist,epg,tv guide,jellyfin,media player,live tv          | iptv,m3u,m3u8,xtream,playlist,epg,guida tv,jellyfin,lettore,tv in diretta  |
 | Promotional text (Apple, 170) | Movies, series and live channels from the sources you already have, in one place. | Film, serie e canali in diretta dalle fonti che hai già, in un solo posto. |
@@ -29,7 +29,7 @@ hold adult channels, which the parental PIN locks.
 on LG and Samsung drop "Stalker portals", which TV web engines cannot reach):
 
 ```text
-MonkTV is a player for the sources you already have: your IPTV subscription (Xtream account or M3U playlist), Stalker portals and your Jellyfin server. It puts their movies, series and channels in one library, with a player made for the remote.
+MonkTV is a player for the sources you already have: your IPTV subscription (Xtream account or M3U playlist), Stalker portals and your Jellyfin, Emby or Plex server. It puts their movies, series and channels in one library, with a player made for the remote.
 
 • TV guide for live channels
 • Posters, plots and cast from TMDB
@@ -48,7 +48,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. The fil
 **Descrizione, italiano** (same rules):
 
 ```text
-MonkTV è un lettore per le fonti che hai già: il tuo abbonamento IPTV (account Xtream o playlist M3U), i portali Stalker e il tuo server Jellyfin. Riunisce film, serie e canali in un’unica libreria, con un player fatto per il telecomando.
+MonkTV è un lettore per le fonti che hai già: il tuo abbonamento IPTV (account Xtream o playlist M3U), i portali Stalker e il tuo server Jellyfin, Emby o Plex. Riunisce film, serie e canali in un’unica libreria, con un player fatto per il telecomando.
 
 • Guida TV per i canali in diretta
 • Locandine, trame e cast da TMDB
