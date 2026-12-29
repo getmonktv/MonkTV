@@ -10,6 +10,8 @@ const FACES = { '400': 'Allo-Regular', '500': 'Allo-Medium', '600': 'Allo-SemiBo
 configure({
   tmdbKey: process.env.EXPO_PUBLIC_TMDB_KEY || '',
   version,
+  // Not a store build: a store updates its own.
+  updates: process.env.EXPO_PUBLIC_TRAILER_EMBED !== '1',
   font: (weight) => ({ fontFamily: FACES[weight] }),
 });
 registerRootComponent(App);

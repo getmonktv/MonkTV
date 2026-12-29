@@ -5,6 +5,9 @@ import type { TextStyle } from 'react-native';
 export interface AppConfig {
   /** The app's version, as the shell's package.json says (Settings › About). */
   version?: string;
+  /** The user updates this build by hand, so it says when a newer release is out. Not where someone else does: a store, a
+   *  web server. */
+  updates?: boolean;
   /** TMDB key bundled at build time (web: MONKTV_TMDB_KEY in .env.local, native: EXPO_PUBLIC_TMDB_KEY). Never logged. */
   tmdbKey?: string;
   /** In a browser only: where this device gets the MonkTV app (the desktop app on a computer, the iPhone or Android app

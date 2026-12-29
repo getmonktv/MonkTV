@@ -732,6 +732,9 @@ read it through `shell/downloads.tsx` (`sumDownloads`: a title's files as one; t
   react-native-web applies `pointerEvents` only from `StyleSheet.create`; inline, `'box-none'` is no CSS value and the
   view takes every touch (the toasts' box blocked the screen's width above the bar), so its box and the tip's row use
   the kit's created `pe` (`ui/theme.ts`), as the menu, the player and the guide do.
+- **A new version** (`state/update.ts`, kv `app:update`): where the shell sets `config.updates`, the app asks GitHub's
+  API for the latest release as it opens or comes back, if a day has passed since the last answer and nothing plays. The
+  numbers alone are compared ("v0.8.0-alpha" is 0.8.0). `useUpdateTip` (Home) tells it once per version on the device.
 - **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`),
   Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
   are Settings' Home rows). "Save to" (`shell/lists.tsx`: `ListPicker`, and
@@ -891,7 +894,7 @@ Portugal's titles). To add a language: `LANGS` and `FILES` (`dict.ts`), its file
   (`PageScroll.lock`). On the DOM a drag cancels its touch's moves only while it drags; one that cancelled every move
   while its grip was armed (always) kept the finger from scrolling the page.
 - **Forms** are full-screen pages; `KeyboardRoom` (ui) wraps the form and the layer. Phone touch targets: 44 pt.
-- Shells call `configure({ tmdbKey, version, … })` before mounting `App`. Keys come from the
+- Shells call `configure({ tmdbKey, version, updates, … })` before mounting `App`. Keys come from the
   repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed. The web target also takes
   `MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID`: the "Use the MonkTV app" button when the browser cannot play
   (`PlayFailure.browser`, set by the web player only). A browser cannot tell a server without CORS from one that does

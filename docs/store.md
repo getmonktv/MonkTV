@@ -97,6 +97,7 @@ Android ones then ask for no foreground service and no notifications.
 
 ## Still to do
 
+- **LG, Samsung**: the store packages must leave `config.updates` off (apps/web/src/main.tsx): the store updates them.
 - **Everywhere**: the support e-mail is getmonktv@gmail.com, also on the privacy page. The privacy page
   (https://getmonktv.github.io/website/privacy/) is in Settings › About › Privacy policy: opened in the browser, or as a
   QR code on a TV (Google Play wants it in the app).

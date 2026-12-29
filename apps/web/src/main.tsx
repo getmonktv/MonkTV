@@ -27,6 +27,8 @@ configure({
   tmdbKey: __MONKTV_TMDB_KEY__,
   appLink,
   version: __MONKTV_VERSION__,
+  // In a browser whoever serves the page updates it.
+  updates: import.meta.env.MODE !== 'web',
   // Greek and Arabic names fall back to the system's sans-serif.
   font: (fontWeight) => ({ fontFamily: 'Allo, sans-serif', fontWeight }),
   fontsReady,

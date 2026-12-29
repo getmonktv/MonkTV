@@ -445,7 +445,9 @@ ring is shown. Sizes are phone pt / TV px (1080p, before `u.px`; `u.size(phone, 
   Only with two profiles or more: a new device has none (its first run opens at once)
 - **Exit dialog** (Samsung, LG to webOS 22, Hisense): Still 64/96 above "Leave MonkTV?" (he closes his eyes as it opens); [Cancel]
   focused, [Exit] on its right
-- **About** (Settings › About): the lockup 40/44, Still; under Community, who makes MonkTV, each GitHub name a line to
+- **About** (Settings › About): the lockup 40/44, Still; under the version, when a newer one is out, New version as the
+  first line, its number as the value (the phone's list of settings says New version beside About, as a source that needs
+  attention does); under Community, who makes MonkTV, each GitHub name a line to
   its profile (a QR code on a TV)
 - **Crash** (`Crash` boundary): One eye open 88/176, Stone Play (brush on TV)
 - **No mark** (tips, PIN, the player lock, skeletons, NoGuide, a list's own empty state (Library), cards, rows, the

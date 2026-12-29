@@ -57,6 +57,7 @@ import {
 } from '../../ui';
 import { refocus, showTitle, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
+import { useUpdateTip } from '../../shell/hints';
 import { ContinueMenu, useContinueCards } from '../../shell/continue';
 import { useAddonRows } from './addons';
 import { watchedIds } from '../browse/model';
@@ -170,6 +171,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // A held card's actions (the Watchlist, watched, taking it off Continue watching): said once, the first time the
   // user has a row of their own (Continue watching, the Watchlist).
   useCardHint(cont.length > 0 || mine.length > 0);
+  useUpdateTip();
 
   // ── Rows in the user's order ──
   const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);

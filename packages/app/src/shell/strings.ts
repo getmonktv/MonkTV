@@ -2,7 +2,7 @@ import { dict } from '../i18n/dict';
 
 /** `sections`: the menus' names (the phone tabs' and Search's too). `back` and `close`: the header buttons (a11y).
  *  `sheetHint`: a sheet's grabber (a11y hint). `crash`: the screen when a part of the app failed. `tip`: a one-time
- *  hint's label. `clear`: a search field's × (a11y). `save` and `cancel`: the kit's dialogs (ui/Dialogs). `voice`: the search field's microphone. `inUse`:
+ *  hint's label. `update`: a new version ({v}), told once on Home. `clear`: a search field's × (a11y). `save` and `cancel`: the kit's dialogs (ui/Dialogs). `voice`: the search field's microphone. `inUse`:
  *  the account-in-use dialog (`other` takes {source}, {active} and {max}). `profiles`: the profile picker (`enter`
  *  takes {name}). `pin`: the PIN dialog. `rowBack` and `rowOn`: a row's arrows for a TV's pointer (a11y). */
 const en = {
@@ -30,6 +30,7 @@ const en = {
   rowOn: 'Next',
   crash: { title: 'Something went wrong', restart: 'Back to Home' },
   tip: 'Tip',
+  update: 'MonkTV {v} is out: Settings › About',
   pullSearch: 'Pull down to search',
   sheetHint: 'Swipe down to close',
   showPassword: 'Show the password',

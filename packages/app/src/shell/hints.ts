@@ -2,7 +2,7 @@
 import { useContext, useEffect } from 'react';
 import { useStrings } from '../i18n';
 import { TopContext } from '../nav';
-import { useHint } from '../state';
+import { update, useHint, useKids, useUpdate } from '../state';
 import { wantTip } from '../ui/Toast';
 import { shellStrings } from './strings';
 
@@ -12,10 +12,23 @@ import { shellStrings } from './strings';
  *  and it shows the next time. */
 export function useHintToast(id: string, text: string, when: boolean): void {
   const [due, seen] = useHint(id);
+  useTip(id, text, due && when, seen);
+}
+
+/** A new version of MonkTV, said once on this device while Home is there; Settings › About then keeps it. Not to a kids
+ *  profile. */
+export function useUpdateTip(): void {
+  const { version = '', told } = useUpdate((s) => s);
+  const kids = useKids();
+  const t = useStrings(shellStrings);
+  useTip('update', t.update.replace('{v}', version), !!version && !told && !kids, update.told);
+}
+
+function useTip(id: string, text: string, when: boolean, seen: () => void): void {
   const onTop = useContext(TopContext);
   const t = useStrings(shellStrings);
   useEffect(() => {
-    if (!due || !when || !onTop) return undefined;
+    if (!when || !onTop) return undefined;
     return wantTip({ id, text, label: t.tip, close: t.close, seen });
-  }, [due, when, onTop, text, t, seen]);
+  }, [id, when, onTop, text, t, seen]);
 }

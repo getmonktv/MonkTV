@@ -4,12 +4,13 @@ import { useLatest } from '../nav/keys';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { lru } from '../platform';
-import { getCatalog, lists, openGroups, profiles, settings, sources, user } from './app';
+import { getCatalog, lists, openGroups, profiles, settings, sources, update, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
 import type { OpenGroups, Settings } from './settings';
 import type { SourcesState } from './sources';
 import type { UserState } from './user';
 import type { ListsState } from './lists';
+import type { UpdateState } from './update';
 
 export {
   settings,
@@ -17,6 +18,7 @@ export {
   user,
   lists,
   profiles,
+  update,
   adultShown,
   onAdultShown,
   openGroups,
@@ -52,6 +54,7 @@ export {
   type Settings,
 } from './settings';
 export { minutesLeft, stillToAir, titleKey, type ContinueEntry, type UserEntry } from './user';
+export { RELEASE_PAGE, type UpdateState } from './update';
 export { FAVOURITES, WATCHLIST, type ListInfo } from './lists';
 export { canPlay, playable } from './sources';
 export { countHas, knownHas, lookupHas, shownList, useAvailable } from './available';
@@ -97,6 +100,9 @@ export function useLists<T>(selector: (s: ListsState) => T): T {
 }
 export function useProfiles<T>(selector: (s: ProfilesState) => T): T {
   return useStore(profiles, selector);
+}
+export function useUpdate<T>(selector: (s: UpdateState) => T): T {
+  return useStore(update, selector);
 }
 /** The profile in use. */
 export function useProfile(): Profile {

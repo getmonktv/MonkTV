@@ -161,3 +161,8 @@ is in Settings › About too. Commits that start with README, Docs, docs/, Store
 Every release has a file for every device. A Tizen package is signed with the owners' certificates and Fire TV is built
 with Amazon's SDK, both by hand. Each release is the latest one (never a pre-release, whatever its name says), so the
 README's Get it table links each device's file as `releases/latest/download/<file>` and never needs a change.
+
+**The app says when a newer version is out**, since outside a store nothing else would: once per version a tip on Home,
+then a line at the top of Settings › About that opens the release's page (a QR code on a TV). It downloads nothing by
+itself. Not in a browser, whose page is updated by whoever serves it, in store builds, on Fire TV's Vega OS (Amazon's
+store only) or in a kids profile.

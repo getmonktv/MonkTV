@@ -15,6 +15,7 @@ import { config } from '../../config';
 import { LANGS, currentLocale, useLang, useStrings, type Lang } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
 import {
+  RELEASE_PAGE,
   getCatalog,
   playable,
   recentHeroes,
@@ -25,6 +26,7 @@ import {
   useProfiles,
   useSettings,
   useSources,
+  useUpdate,
   type Settings as SettingsState,
 } from '../../state';
 import { profileName } from '../../shell/Avatar';
@@ -231,6 +233,7 @@ function PhoneRoot({
   const rows = useHomeRows();
   const deep = usePushed();
   const profile = useProfile();
+  const newer = useUpdate((s) => !!s.version);
   const main = useStrings(shellStrings).profiles.main;
   useInitialFocus(saved?.focus ?? `settings-go-${shown[0]}`);
   const values: Record<CategoryId, string | undefined> = {
@@ -243,7 +246,7 @@ function PhoneRoot({
       .replace('{accent}', t.accents[accentId] ?? t.accents.vermilion),
     adult: adult ? t.adultShown : t.adultHidden,
     profiles: profileName(profile, main),
-    about: VERSION,
+    about: newer ? t.newVersion : VERSION,
   };
   const lines = shown.map((id) => (
     <Line
@@ -251,7 +254,7 @@ function PhoneRoot({
       icon={ICONS[id]}
       label={t.sections[id]}
       value={values[id]}
-      attention={id === 'sources' && src.tone === 'bone'}
+      attention={(id === 'sources' && src.tone === 'bone') || (id === 'about' && newer)}
       chevron
       focusKey={`settings-go-${id}`}
       testID={`settings-go-${id}`}
@@ -745,6 +748,7 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const own = useSettings((s) => s.tmdbKey);
   const lang = useLang();
   const [open, setOpen] = useState(false);
+  const newer = useUpdate((s) => s.version);
   const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
   return (
     <View testID="settings-about">
@@ -754,6 +758,7 @@ function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
       <Text variant="heading" style={{ marginBottom: u.size(12, 24) }}>
         {t.version.replace('{v}', VERSION)}
       </Text>
+      {newer ? <PageLine id="update" label={t.newVersion} value={newer} url={RELEASE_PAGE} /> : null}
       <PageLine id="privacy" label={t.privacyPolicy} url={privacyUrl(lang)} />
       <PageLine id="community" label={t.communityPage} value="r/MonkTV" url={COMMUNITY} />
       <Section label={t.madeBy} />

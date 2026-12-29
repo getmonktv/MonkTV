@@ -34,6 +34,7 @@ import { createSources } from './sources';
 import { withAddonTitles } from './addon-titles';
 import { createSavedPages, withSavedPages } from './saved';
 import { syncLauncher } from './launcher';
+import { createUpdate } from './update';
 import { createUser } from './user';
 
 // The audio languages start the player's tracks and put the releases that state them first (sources' best).
@@ -91,6 +92,12 @@ export const sources = createSources(
     removed: (id) => settings.forgetSource(id),
   },
 );
+
+/** Whether a newer release is out: asked where `config.updates`, as the app opens or comes back, never beside a stream. */
+export const update = createUpdate(platform.kv, platform.fetch, () => config.version ?? '');
+const checkUpdate = (): void => {
+  if (config.updates && playback.state().status === 'idle') void update.check();
+};
 
 /** The catalog's first pages, kept between runs (one kv value; the catalog owns its format). Read at boot beside the
  *  other stores, so the catalog made after the settings finds it in memory. */
@@ -203,6 +210,8 @@ export function startApp(): Promise<void> {
     });
     if (platform.launcher) syncLauncher(user, platform.launcher, (h) => platform.onVisibility(h));
     sources.startSync();
+    checkUpdate();
+    platform.onVisibility((v) => v && checkUpdate());
   })();
   return started;
 }

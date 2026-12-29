@@ -16,6 +16,7 @@ import {
   plexTv,
   press,
   resetStats,
+  restartWith,
   saveSettings,
   shot,
   stats,
@@ -484,4 +485,33 @@ test('V12. Plex by a remote: a QR code opens its sign-in with the code in; signe
   await expect(page.getByTestId('src-0-status')).toContainText('Plex', { timeout: 30_000 });
   await shot(page, 'V12-plex-added');
   await plex.close();
+});
+
+test('V13. a new version: Home tells it once, asked once a day; About keeps it, with its page as a QR code', async ({
+  page,
+}) => {
+  await openApp(page, '/');
+  let asked = 0;
+  await page.context().route(/^https:\/\/api\.github\.com\//, (r) => {
+    asked++;
+    return r.fulfill({ json: { tag_name: 'v99.1.0-alpha' }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await restartWith(page, async () => undefined);
+  await expect(page.getByText('MonkTV 99.1.0 is out')).toBeVisible();
+  await shot(page, 'V13-home');
+  await page.waitForTimeout(1100);
+  await press(page, 'ArrowRight', 1, 400);
+  await expect(page.getByText('MonkTV 99.1.0 is out')).toHaveCount(0);
+  await restartWith(page, async () => undefined);
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowDown', 7, 300);
+  await press(page, 'Enter', 1, 500);
+  await expect.poll(() => focusedTestId(page)).toBe('settings-update');
+  await expect(page.getByTestId('settings-update')).toContainText('99.1.0');
+  await shot(page, 'V13-about');
+  await press(page, 'Enter', 1, 500);
+  await expect(page.getByTestId('update-qr')).toBeVisible();
+  await expect(page.getByTestId('update-dialog')).toContainText('github.com/getmonktv/MonkTV/releases/latest');
+  expect(asked).toBe(1);
 });

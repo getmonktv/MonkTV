@@ -219,6 +219,7 @@ export interface SettingsStrings {
   profiles: ProfilesStrings;
   // About
   version: string;
+  newVersion: string;
   privacyPolicy: string;
   communityPage: string;
   /** Over its authors' GitHub names. */
@@ -572,6 +573,7 @@ export const strings = dict<SettingsStrings>('settings', {
     removeBody: 'Its history and Watchlist are deleted from this device.',
   },
   version: 'Version {v}',
+  newVersion: 'New version',
   privacyPolicy: 'Privacy policy',
   communityPage: 'Community',
   madeBy: 'Made by',
