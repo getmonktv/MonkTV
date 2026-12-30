@@ -12,6 +12,8 @@ interface DownloadsModule {
   remove(ids: readonly string[]): Promise<void>;
   url(id: string): Promise<string | null>;
   free(): Promise<number | null>;
+  /** iOS's: Android's service runs as long as a file is saved. */
+  left?(files: number, name: string): Promise<void>;
   addListener(name: 'download', h: (e: DownloadEvent) => void): { remove(): void };
 }
 
@@ -47,4 +49,5 @@ export const nativeDownloads: Downloads = {
     const s = native.addListener('download', h);
     return () => s.remove();
   },
+  left: (files, name) => void native.left?.(files, name).catch(() => undefined),
 };

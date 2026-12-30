@@ -199,9 +199,11 @@ export default (): AppConfig => ({
       NSLocalNetworkUsageDescription: 'MonkTV reaches servers on your home network, such as Jellyfin, Emby or Plex.',
       ITSAppUsesNonExemptEncryption: false,
       // Picture in picture (AVKit asks for it): the picture plays on in its window while the app is in the background.
-      // The app is not kept awake otherwise: hidden without a floating picture, the player closes its stream at once
+      // The app is not kept awake otherwise, but for its downloads (below): hidden without a floating picture, the player closes its stream at once
       // (MpvPlayerView), and with nothing playing iOS suspends it as before.
       ...(tv ? {} : { UIBackgroundModes: ['audio'] }),
+      // Downloads.swift: the queue goes on in the background (iOS 26). Store builds have no downloads.
+      ...(tv || store ? {} : { BGTaskSchedulerPermittedIdentifiers: ['tv.monk.app.downloads'] }),
     },
   },
   plugins: [

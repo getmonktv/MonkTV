@@ -744,8 +744,15 @@ Where a film can be kept on the device, researched in December 2026.
 
 - **iPhone, iPad**: background `URLSession`. It goes on while the app is suspended or the phone locked; the user
   swiping the app away in the app switcher cancels it. A transfer that starts while the app is in the background is
-  treated as discretionary (the system may wait for Wi-Fi and power), so the next file of a queue may wait until the
-  app opens. [Apple](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background)
+  treated as discretionary (the system may wait for Wi-Fi and power).
+  [Apple](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background) One an app starts
+  when woken for the end of another also waits 60 s, then 120 (measured in the Simulator: nsurlsessiond's "Set request
+  delay"): a season got slower with each episode. From iOS 26 an app that asks while on screen may run on until its work ends
+  (`BGContinuedProcessingTask`), with a Live Activity where the user can end it; the app is not told who ended it, so
+  the file goes on in the system's session.
+  [Apple](https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados)
+  The Simulator has no such tasks, and this one is not yet tried on an iPhone. Before iOS 26 a season still waits
+  between its episodes.
 - **Android, Android TV**: a foreground service of type `dataSync`, six hours a day from Android 15.
   [Android](https://developer.android.com/about/versions/15/behavior-changes-15#datasync-timeout)
 - **Samsung**: the Download API, public privileges `download`, `filesystem.read` and `filesystem.write`; AVPlay opens a

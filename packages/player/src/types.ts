@@ -431,7 +431,7 @@ export interface DownloadJob {
   headers?: Record<string, string>;
   /** The file's format, else 'other': some players read a file's extension. */
   format: Format;
-  /** What the system shows while it is saved (Android's notification). */
+  /** What the system shows while it is saved (Android's notification, iOS 26's Live Activity). */
   name: string;
   /** Over mobile data too; else it waits for Wi-Fi (phones and tablets). */
   mobileData: boolean;
@@ -462,6 +462,9 @@ export interface Downloads {
   /** Bytes the app may still write; undefined when the device does not say. */
   free(): Promise<number | undefined>;
   watch(handler: (e: DownloadEvent) => void): () => void;
+  /** How many files are still to save, the one that runs included, and the first one's title: the system is asked to let
+   *  the app run until none is left, though it is not on screen (iOS 26). */
+  left?(files: number, name: string): void;
 }
 
 /** What each platform entry exports, besides this file. */

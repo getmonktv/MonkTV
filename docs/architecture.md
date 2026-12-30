@@ -333,7 +333,11 @@ read it through `shell/downloads.tsx` (`sumDownloads`: a title's files as one; t
   Last-Modified from the server (Apple's rule), which most panels do not send: a file over http without them is asked
   for in 64 MB pieces, all handed to the system at once, one connection per host, and joined at the end; a stop loses
   the piece that was coming. A server without ranges, or one over https (HTTP/2 would open the pieces together), starts
-  over. Files in Application Support, out of backups.
+  over. Files in Application Support, out of backups. Between two files the app has to run, to ask for the next link:
+  the queue says how many are left (`Downloads.left`), and from iOS 26 the system lets the app run until none is
+  (`BGContinuedProcessingTask`, whose Live Activity shows them). What starts meanwhile in the background goes in a
+  session of the app's own, as the system's would put it off; when that time ends, it goes on in the system's from the
+  byte reached.
 - Android (`stream-connections/…/Downloads.kt`): OkHttp in a `dataSync` foreground service with its notification. A
   headless task runs as long as the service: without one React Native stops JavaScript's timers while the app is not on
   screen, and the queue would end with its first file.

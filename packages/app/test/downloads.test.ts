@@ -117,6 +117,22 @@ describe('Downloads', () => {
     expect(t.store.saved('y')).toBeUndefined();
   });
 
+  it('says how many are left, and none while something streams', async () => {
+    const t = make();
+    const left: string[] = [];
+    t.files.left = (n, name) => void left.push(`${n} ${name}`);
+    await t.store.load();
+    t.store.add(film('x'));
+    t.store.add(film('y'));
+    await settle();
+    await t.emit({ type: 'done', size: 5 });
+    await t.store.hold();
+    t.store.release();
+    await settle();
+    await t.emit({ type: 'done', size: 5 });
+    expect(left).toEqual(['1 x', '2 x', '1 y', '0 ', '1 y', '0 ']);
+  });
+
   it('its connection is closed before a stream opens, and it goes on after', async () => {
     const t = make();
     await t.store.load();

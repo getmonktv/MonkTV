@@ -206,6 +206,12 @@ export function createDownloads(d: DownloadsDeps, languageKey: (l: string | unde
       finish(e.id);
     }
   });
+  // While something streams none is coming: the app has no reason to run on in the background.
+  let left = 0;
+  store.subscribe(({ items, waits }) => {
+    const next = waits === 'stream' ? [] : items.filter((x) => x.state === 'saving' || x.state === 'queued');
+    if (next.length !== left) d.files.left?.((left = next.length), next[0]?.title.name ?? '');
+  });
   const roomFor = async (bytes: number): Promise<boolean> => {
     const free = await d.files.free().catch(() => undefined);
     return free === undefined || free - bytes >= RESERVE;

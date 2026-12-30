@@ -73,7 +73,7 @@ From `@monktv/player` (each build's entry, a `PlayerEntry`: [test/entries.ts](te
 - `Trailer`, `trailers`: a YouTube trailer's bare picture in a box; whether this device shows trailers
 - `downloads`: files kept on the device, or undefined where it cannot keep them: `start(job)` (one at a time; the same
   id goes on from the byte reached), `stop()` (true once its connection is closed), `files()`, `remove(ids)`, `url(id)`
-  of a whole one, `free()` bytes, `watch(handler)`. A download is a stream to the provider: the app stops it before
+  of a whole one, `free()` bytes, `watch(handler)`, `left(files, name)`. A download is a stream to the provider: the app stops it before
   `playback.open`
 - `licences`: the libraries this build's engine links into the app, each with its licence (Settings › Licences)
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page

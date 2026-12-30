@@ -1,3 +1,4 @@
+import BackgroundTasks
 import ExpoModulesCore
 
 /// Films kept on an iPhone or iPad (src/native/downloads.ts), one at a time in a background session of the system's: it
@@ -9,6 +10,10 @@ import ExpoModulesCore
 ///   once so it goes through them without the app; a stop loses only the piece that was coming. One connection per host
 ///   in the session's settings, and HTTP/1.1 (http never has another), make them follow each other.
 /// Whole files are in Application Support, out of iCloud's backup. Main thread only, but for joining the pieces.
+///
+/// Between two files the app has to run, to ask for the next one's link. Woken by the system for that, it gets the next
+/// file put off: a minute at least, more each time, and until there is Wi-Fi and power. So from iOS 26 the app asks to run
+/// on until the queue ends (`awake`), and what it starts in the background goes in a session of its own (`own`).
 final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
   static let shared = Downloads()
 
@@ -17,6 +22,7 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
     @Field var url: String = ""
     @Field var headers: [String: String] = [:]
     @Field var format: String = "other"
+    @Field var name: String = ""
     @Field var mobileData: Bool = false
   }
 
@@ -44,6 +50,15 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
     c.timeoutIntervalForResource = 24 * 3600
     return URLSession(configuration: c, delegate: self, delegateQueue: .main)
   }
+  /// In the app itself: only while the system lets it run (`awake`).
+  private lazy var own: URLSession = {
+    let c = URLSessionConfiguration.ephemeral
+    c.httpMaximumConnectionsPerHost = 1
+    c.httpCookieStorage = nil
+    c.urlCredentialStorage = nil
+    c.timeoutIntervalForRequest = 60
+    return URLSession(configuration: c, delegate: self, delegateQueue: .main)
+  }()
   private var job: Job?
   /// The file's tasks that have not ended: one, or its pieces.
   private var tasks: [URLSessionDownloadTask] = [] {
@@ -53,6 +68,8 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
   private var old = false
   /// A piece from that address came: it serves pieces.
   private var gave = false
+  /// They are in the app's own session.
+  private var local = false
   /// Changes with every start and stop: what was put off is dropped.
   private var turn = 0
   /// What the task that ends brought.
@@ -181,16 +198,20 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
   private func request(_ j: Job) -> URLRequest {
     var r = URLRequest(url: URL(string: j.url)!)
     r.cachePolicy = .reloadIgnoringLocalCacheData
+    r.allowsCellularAccess = j.mobileData
     for (k, v) in j.headers { r.setValue(v, forHTTPHeaderField: k) }
     return r
   }
-  private func session(_ j: Job) -> URLSession { sessions[j.mobileData ? 0 : 1] }
+  private func session(_ j: Job) -> URLSession {
+    awake != nil && UIApplication.shared.applicationState == .background ? own : sessions[j.mobileData ? 0 : 1]
+  }
 
   /// The whole file in one request.
   private func run(_ j: Job, _ resume: Data?) {
     let t = resume.map { session(j).downloadTask(withResumeData: $0) } ?? session(j).downloadTask(with: request(j))
     t.taskDescription = "\(j.id) \(j.format)"
     old = resume != nil
+    local = session(j) === own
     tasks = [t]
     t.resume()
   }
@@ -202,9 +223,11 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
     send(j.id, j.format, [next.lowerBound..<min(next.lowerBound + Self.first, next.upperBound)], request(j), session(j))
   }
 
-  /// Every missing piece, where the request of `t` landed.
-  private func askRest(_ id: String, _ format: String, _ total: Int64, _ t: URLSessionTask, _ s: URLSession) {
+  /// Every missing piece, where the request of `t` landed; in the app's own session only the next one, as those that wait
+  /// there would run out of time.
+  private func askRest(_ id: String, _ format: String, _ total: Int64, _ t: URLSessionTask, _ last: URLSession) {
     let missing = Self.missing(id, total)
+    let s = job.flatMap { $0.id == id ? session($0) : nil } ?? last
     if missing.isEmpty { return whole(id, format) }
     guard var r = t.originalRequest, let landed = t.currentRequest?.url else { return tell(id, failed: "network") }
     if landed.host != r.url?.host || landed.port != r.url?.port || landed.scheme != r.url?.scheme {
@@ -212,12 +235,14 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
     }
     r.url = landed
     old = true
-    send(id, format, missing.flatMap { m in
+    let ranges = missing.flatMap { m in
       stride(from: m.lowerBound, to: m.upperBound, by: Int(Self.piece)).map { $0..<min($0 + Self.piece, m.upperBound) }
-    }, r, s)
+    }
+    send(id, format, s === own ? Array(ranges.prefix(1)) : ranges, r, s)
   }
   private func send(_ id: String, _ format: String, _ ranges: [Range<Int64>], _ request: URLRequest, _ s: URLSession) {
     var r = request
+    local = s === own
     tasks = ranges.map { p in
       r.setValue("bytes=\(p.lowerBound)-\(p.upperBound - 1)", forHTTPHeaderField: "Range")
       let t = s.downloadTask(with: r)
@@ -290,6 +315,82 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
     #endif
   }
 
+  // MARK: running on in the background
+
+  /// The system lets the app run until this ends (iOS 26), and shows how far it is.
+  private var awake: BGTask?
+  /// The files still to save, and those saved since there were none.
+  private var left = 0
+  private var saved = 0
+
+  /// `n` files are to be saved, this one among them.
+  func left(_ n: Int, _ name: String) {
+    let more = n > left
+    saved = n == 0 ? 0 : saved + max(0, left - n)
+    left = n
+    #if os(iOS)
+    guard #available(iOS 26, *) else { return }
+    if n == 0 { rest(true) } else if more { stayAwake(name) }
+    #endif
+  }
+
+  private func rest(_ success: Bool) {
+    awake?.setTaskCompleted(success: success)
+    awake = nil
+  }
+
+  #if os(iOS)
+  /// From Info.plist (app.config.ts): whoever signs the app may rename its bundle.
+  private static let task = (Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])?.first
+
+  /// The system takes one identifier's handler once.
+  @available(iOS 26, *)
+  private static let registered: Bool = {
+    guard let task else { return false }
+    NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+      // It may have ended the one before.
+      if shared.left > 0 { shared.stayAwake(shared.job?.name ?? "") }
+    }
+    return BGTaskScheduler.shared.register(forTaskWithIdentifier: task, using: .main) { t in
+      guard let t = t as? BGContinuedProcessingTask, shared.left > 0, shared.awake == nil else { return t.setTaskCompleted(success: true) }
+      shared.awake = t
+      t.expirationHandler = { DispatchQueue.main.async { shared.expire(t) } }
+      shared.show(0, 0)
+    }
+  }()
+
+  /// Only from the screen: the system refuses it in the background.
+  @available(iOS 26, *)
+  private func stayAwake(_ name: String) {
+    guard Self.registered, let task = Self.task, awake == nil, UIApplication.shared.applicationState != .background else { return }
+    let r = BGContinuedProcessingTaskRequest(identifier: task, title: name.isEmpty ? "MonkTV" : name, subtitle: "")
+    // Refused, the files go on as they did before iOS 26.
+    DispatchQueue.global().async { try? BGTaskScheduler.shared.submit(r) }
+  }
+
+  /// The user or the system ended it: what the app was saving itself goes on in the system's session.
+  private func expire(_ t: BGTask) {
+    guard awake === t else { return }
+    awake = nil
+    let end = { DispatchQueue.main.async { t.setTaskCompleted(success: false) } }
+    guard let j = job, tasks.contains(where: { $0.taskDescription?.hasPrefix(j.id) == true }), local else { return end() }
+    start(j, end)
+  }
+  #endif
+
+  /// How far the queue is, each file counting the same.
+  private func show(_ received: Int64, _ size: Int64) {
+    #if os(iOS)
+    guard #available(iOS 26, *), let t = awake as? BGContinuedProcessingTask else { return }
+    let all = saved + left, part = size > 0 ? min(999, received * 1000 / size) : 0
+    t.progress.totalUnitCount = Int64(all) * 1000
+    t.progress.completedUnitCount = Int64(saved) * 1000 + part
+    let bytes = { (n: Int64) in ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+    let far = [all > 1 ? "\(saved + 1)/\(all)" : "", size > 0 ? "\(bytes(received)) / \(bytes(size))" : ""]
+    t.updateTitle(job?.name ?? t.title, subtitle: far.filter { !$0.isEmpty }.joined(separator: " · "))
+    #endif
+  }
+
   // MARK: what the session says
 
   /// A task's file, and its bytes when it is a piece.
@@ -318,6 +419,7 @@ final class Downloads: NSObject, URLSessionDownloadDelegate, OpenStream {
     var e: [String: Any] = ["id": id, "type": "progress", "received": piece ? Self.received(id) + n : n]
     if total > 0 { e["total"] = total }
     emit?(e)
+    show(e["received"] as? Int64 ?? 0, total)
   }
 
   /// The server would give nothing to resume with: better in pieces, unless it was seen not to give any.
@@ -481,6 +583,7 @@ public class DownloadsModule: Module {
     OnCreate { Downloads.shared.emit = { [weak self] e in self?.sendEvent("download", e) } }
     AsyncFunction("start") { (j: Downloads.Job, promise: Promise) in Downloads.shared.start(j) { promise.resolve(nil) } }.runOnQueue(.main)
     AsyncFunction("stop") { (promise: Promise) in Downloads.shared.stop { promise.resolve($0) } }.runOnQueue(.main)
+    AsyncFunction("left") { (n: Int, name: String) in Downloads.shared.left(n, name) }.runOnQueue(.main)
     AsyncFunction("files") { (promise: Promise) in Downloads.shared.files { promise.resolve($0) } }.runOnQueue(.main)
     AsyncFunction("remove") { (ids: [String], promise: Promise) in Downloads.shared.remove(ids) { promise.resolve(nil) } }.runOnQueue(.main)
     AsyncFunction("url") { (id: String) -> String? in Downloads.shared.url(id) }.runOnQueue(.main)
