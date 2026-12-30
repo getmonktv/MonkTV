@@ -751,6 +751,8 @@ Where a film can be kept on the device, researched in December 2026.
   (`BGContinuedProcessingTask`), with a Live Activity where the user can end it; the app is not told who ended it, so
   the file goes on in the system's session.
   [Apple](https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados)
+  Apple wants the task's identifier to start with the bundle's: signed again under another one, the app may be
+  refused, and its files go on as before iOS 26.
   The Simulator has no such tasks, and this one is not yet tried on an iPhone. Before iOS 26 a season still waits
   between its episodes.
 - **Android, Android TV**: a foreground service of type `dataSync`, six hours a day from Android 15.
